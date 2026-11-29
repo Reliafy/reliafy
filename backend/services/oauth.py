@@ -186,7 +186,7 @@ def authorization_server_metadata() -> dict:
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["none", "client_secret_post", "client_secret_basic"],
         "revocation_endpoint_auth_methods_supported": ["none", "client_secret_post", "client_secret_basic"],
-        "client_id_metadata_document_supported": True,
+        "client_id_metadata_document_supported": bool(config.OAUTH_CIMD),
         "authorization_response_iss_parameter_supported": True,
         "service_documentation": f"{base}/api-docs",
     }
@@ -541,6 +541,9 @@ def get_client(db, client_id: str) -> dict:
     if client_id == NATIVE_CLIENT_ID:
         return dict(NATIVE_CLIENT)
     if is_cimd_client_id(client_id):
+        if not config.OAUTH_CIMD:
+            raise OAuthError("invalid_client", "This server doesn't fetch client metadata documents: "
+                             "register the client (dynamic client registration) or use an API token.", 401)
         return fetch_client_metadata(client_id)
     doc = db.oauth_clients.find_one({"_id": client_id})
     if doc is None:

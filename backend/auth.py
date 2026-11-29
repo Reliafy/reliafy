@@ -51,15 +51,19 @@ def _ensure_init() -> None:
     _initialized = True
 
 
-def get_current_user(authorization: str | None = Header(default=None)) -> dict:
+def get_current_user(authorization: str | None = Header(default=None),
+                     request: Request = None) -> dict:  # type: ignore[assignment]
     """FastAPI dependency: the authenticated user as ``{uid, email, name}``.
 
     Raises 401 (so the SPA redirects to /login) when the token is missing or
-    invalid. Returns a fixed dev user when ``AUTH_DISABLED`` is set.
+    invalid. Returns a fixed dev user when ``AUTH_DISABLED`` is set, and the
+    session cookie's account with local accounts (``AUTH_PROVIDER=local``).
     """
     if config.AUTH_DISABLED:
         return _noted({"uid": config.DEV_USER_ID, "email": "dev@local", "name": "Dev User",
                        "email_verified": True})
+    if config.LOCAL_AUTH:
+        return _noted(_local_user(request))
 
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing bearer token.")
@@ -80,6 +84,37 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
         # email/password accounts once the user follows Firebase's link.
         "email_verified": decoded.get("email_verified") is True,
     })
+
+
+def _local_user(request: Request | None) -> dict:
+    """The signed-in local account, from its session cookie.
+
+    A request that changes something must carry the session's CSRF token in
+    ``X-CSRF-Token`` (the app sends it from the ``reliafy_csrf`` cookie), so
+    another site can't make a signed-in browser act. Read-only accounts, and
+    accounts that must still choose a new password, may only read."""
+    import hmac
+
+    from backend import local_accounts, read_only
+    from backend.db import get_db
+
+    if request is None:
+        raise HTTPException(status_code=401, detail="Sign in to continue.")
+    found = local_accounts.session_for(get_db(), request.cookies.get(local_accounts.SESSION_COOKIE))
+    if found is None:
+        raise HTTPException(status_code=401, detail="Sign in to continue.")
+    session, account = found
+    method = request.method.upper()
+    path = request.url.path
+    if method not in read_only.SAFE_METHODS:
+        sent = request.headers.get(local_accounts.CSRF_HEADER) or ""
+        if not hmac.compare_digest(sent, session.get("csrf") or ""):
+            raise HTTPException(status_code=403, detail="This page is out of date: reload it and try again.")
+        if account.get("must_change_password") and not path.startswith("/api/auth/local/"):
+            raise HTTPException(status_code=403, detail="Choose a new password first.")
+        if account.get("role") == "read_only" and read_only.changes_something(method, path):
+            raise HTTPException(status_code=403, detail=read_only.READ_ONLY_MESSAGE)
+    return local_accounts.user_of(account)
 
 
 # Successful verifications are remembered briefly: ``check_revoked`` looks the
@@ -125,6 +160,12 @@ def _verified_claims(token: str) -> dict:
 def _noted(user: dict) -> dict:
     """Tell product-usage logging who this request is for (no-op outside a
     request, and never raises)."""
+    try:
+        from backend import structured_log
+
+        structured_log.note_user(user.get("uid"))
+    except Exception:  # noqa: BLE001
+        pass
     try:
         from backend.services import usage as usage_service
 
@@ -199,10 +240,14 @@ def current_user_doc(request: Request, user: dict = Depends(get_current_user),
     upsert_user(db, user, ip=client_ip(request), user_agent=request.headers.get("user-agent", ""))
     doc = db.users.find_one({"_id": user["uid"]}) or {}
     created = doc.get("created_at")
-    return {
+    out = {
         "uid": user["uid"],
         "email": user.get("email"),
         "name": user.get("name"),
         "email_verified": bool(user.get("email_verified")),
         "created_at": created.isoformat() if hasattr(created, "isoformat") else None,
     }
+    if user.get("org_role"):
+        # Local accounts: the role in the organisation (admin, member, read_only).
+        out["org_role"] = user["org_role"]
+    return out

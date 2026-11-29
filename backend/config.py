@@ -83,6 +83,54 @@ ALLOWED_EMAILS = {
     if e.strip()
 }
 
+# Which sign-in a multi-user deployment uses: "firebase" (the default, as on
+# reliafy.com) or "local" (email-and-password accounts kept in this app's own
+# database, for a self-hosted organisation; see backend/local_accounts.py).
+# AUTH_DISABLED (single-user mode) wins over both.
+AUTH_PROVIDER = (os.environ.get("AUTH_PROVIDER") or "firebase").strip().lower()
+if AUTH_PROVIDER not in ("firebase", "local"):
+    raise RuntimeError(f"AUTH_PROVIDER must be 'firebase' or 'local', not {AUTH_PROVIDER!r}.")
+if AUTH_DISABLED and AUTH_PROVIDER == "local":
+    raise RuntimeError("AUTH_DISABLED and AUTH_PROVIDER=local can't both be set: pick one.")
+LOCAL_AUTH = AUTH_PROVIDER == "local"
+
+
+def _env_or_file(name: str) -> str:
+    """``NAME``, or the contents of the file named by ``NAME_FILE`` (Docker and
+    Kubernetes secrets), stripped. Empty when neither is set."""
+    path = (os.environ.get(f"{name}_FILE") or "").strip()
+    if path:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return fh.read().strip()
+        except OSError as exc:
+            raise RuntimeError(f"{name}_FILE points at a file that can't be read: {path}") from exc
+    return (os.environ.get(name) or "").strip()
+
+
+# Local accounts (AUTH_PROVIDER=local). The first administrator is created on
+# first start from these when the database has no accounts yet; without them,
+# the sign-in page offers a one-time setup form instead.
+LOCAL_ADMIN_EMAIL = (os.environ.get("LOCAL_ADMIN_EMAIL") or "").strip()
+LOCAL_ADMIN_PASSWORD = _env_or_file("LOCAL_ADMIN_PASSWORD") if LOCAL_AUTH else ""
+LOCAL_ADMIN_NAME = (os.environ.get("LOCAL_ADMIN_NAME") or "").strip()
+# The shared workspace every local account joins.
+LOCAL_ORG_NAME = (os.environ.get("LOCAL_ORG_NAME") or "Organisation").strip() or "Organisation"
+# How long a sign-in lasts without use, and at most.
+LOCAL_SESSION_IDLE_HOURS = float(os.environ.get("LOCAL_SESSION_IDLE_HOURS") or 12)
+LOCAL_SESSION_MAX_HOURS = float(os.environ.get("LOCAL_SESSION_MAX_HOURS") or 24 * 7)
+# Session cookies are Secure (HTTPS only) unless PUBLIC_BASE_URL is plain
+# http:// (a trial on a private network without TLS) or this says otherwise.
+_secure_default = not (os.environ.get("PUBLIC_BASE_URL") or "").strip().lower().startswith("http://")
+SESSION_COOKIE_SECURE = _truthy(os.environ.get("SESSION_COOKIE_SECURE", "true" if _secure_default else "false"))
+# A self-hosted organisation's install: local accounts. Some cloud-only
+# defaults below (telemetry, Google front ends, outbound fetches) follow it.
+SELF_HOSTED = LOCAL_AUTH
+
+# OAuth clients named by a metadata URL (CIMD) are fetched from the internet;
+# off by default on a self-hosted install, which makes no outbound calls.
+OAUTH_CIMD = _truthy(os.environ.get("OAUTH_CIMD", "false" if SELF_HOSTED else "true"))
+
 # Shows the menu's placeholder entries (pages not built yet) so its structure
 # can be tried; set on a private test site only. Off by default.
 MENU_PREVIEW = _truthy(os.environ.get("MENU_PREVIEW"))
@@ -105,7 +153,7 @@ TRUSTED_PROXY_CIDRS = [
 # Treat Google's own front-end addresses (goog.json minus Google Cloud
 # customer ranges; snapshot in backend/google_ip_ranges.json) as proxy
 # hops: requests through Firebase Hosting reach Cloud Run from them.
-TRUST_GOOGLE_FRONTENDS = _truthy(os.environ.get("TRUST_GOOGLE_FRONTENDS", "true"))
+TRUST_GOOGLE_FRONTENDS = _truthy(os.environ.get("TRUST_GOOGLE_FRONTENDS", "false" if SELF_HOSTED else "true"))
 
 # ---- Response security headers ------------------------------------------------
 # Extra sources for the Content-Security-Policy connect-src (space-separated):
@@ -149,11 +197,11 @@ ADMIN_EMAILS = {
 
 # Operator support replies (POST /api/v1/support/replies): replies to mail sent
 # to the support inbox, sent over the SMTP settings above. Inert without SMTP.
-SUPPORT_FROM = os.environ.get("SUPPORT_FROM", "hello@reliafy.com").strip()
+SUPPORT_FROM = os.environ.get("SUPPORT_FROM", "" if SELF_HOSTED else "hello@reliafy.com").strip()
 SUPPORT_FROM_NAME = os.environ.get("SUPPORT_FROM_NAME", "Reliafy support").strip()
 # A blind copy of every reply, so the sent reply shows in the support inbox.
 # Set it empty to send no copy.
-SUPPORT_COPY_TO = os.environ.get("SUPPORT_COPY_TO", "hello@reliafy.com").strip()
+SUPPORT_COPY_TO = os.environ.get("SUPPORT_COPY_TO", "" if SELF_HOSTED else "hello@reliafy.com").strip()
 SUPPORT_REPLIES_PER_HOUR = _int("SUPPORT_REPLIES_PER_HOUR", 20)
 
 # Salt for the daily visitor hash in first-party analytics. Any stable value
@@ -166,7 +214,7 @@ METRICS_SALT = os.environ.get("METRICS_SALT", "reliafy-metrics")
 # after 90 days; only identifier-free daily totals are kept longer. On by
 # default (a self-hosted install logs into its own database); set
 # USAGE_LOGGING=false to record nothing.
-USAGE_LOGGING = _truthy(os.environ.get("USAGE_LOGGING", "true"))
+USAGE_LOGGING = _truthy(os.environ.get("USAGE_LOGGING", "false" if SELF_HOSTED else "true"))
 
 # Free-tier caps (owned items, excluding shared samples). Pro lifts them.
 FREE_MAX_DATASETS = _int("FREE_MAX_DATASETS", 3)

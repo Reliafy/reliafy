@@ -178,7 +178,10 @@ def delete_team(
         return err
     if denied := _owner_only(team, user["uid"]):
         return denied
-    teams_service.delete_team(session, team)
+    try:
+        teams_service.delete_team(session, team)
+    except teams_service.TeamError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
     return JSONResponse(content={"ok": True})
 
 

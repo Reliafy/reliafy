@@ -3,7 +3,7 @@
 What fills the Explorer's table area, the tree kept beside it. Two things use that room, by one mechanism in `views/AssetExplorer.jsx` (`expanded` / `wideDetails`: the table's columns give way and the details or the pane take their room):
 
 - **A row's details, across the table** — the panel that opens beside the table on a click (a task, a work package, a measuring point, a model, an RCM or FME(C)A row, a position's RCM or criticality panel), widened. Its head carries **Expand the details** (⤢) beside, and **Back to table** (⤡) across; `is-expanded` on the panel.
-- **Work in the table's room** — `components/TablePane.jsx`: Fit a life model…, Add a prediction…, the RBD builder, Optimise…, Package the tasks…, New mission… and a mission (its setup, phases and answers). A heading saying what it does and for which position, × to go back (Esc does the same). On a phone it takes the screen, with ‹ Back.
+- **Work in the table's room** — `components/TablePane.jsx`: Fit a life model…, Add a prediction…, the RBD builder, Optimise…, Package the tasks…, New mission… and a mission (its setup, phases and answers). Outside the Explorer, the Organisation page (local accounts) uses it the same way for Add a person and a person's new sign-in: it replaces the people table at its full width, × or Esc back to the table, and on a phone it takes the screen. A heading saying what it does and for which position, × to go back (Esc does the same). On a phone it takes the screen, with ‹ Back.
 
 ## Double-click opens it across the table, everywhere (Derryn, 23 Nov 2026)
 

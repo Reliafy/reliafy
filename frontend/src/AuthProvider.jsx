@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AUTH_DISABLED, loadAuth } from "./firebase.js";
+import { AUTH_DISABLED, LOCAL_AUTH, loadAuth } from "./firebase.js";
+import { localLogin, localLogout, localSession, localSetup, toUser } from "./localAuth.js";
 
 const AuthContext = createContext(null);
 
@@ -17,8 +18,18 @@ export function AuthProvider({ children }) {
   // after mount so it's ready long before anyone clicks "Sign in" — the Google
   // popup must open synchronously inside the click, or browsers block it.
   const fb = useRef(null);
+  // Local accounts: the session cookie decides; ask the server who it is.
   useEffect(() => {
-    if (AUTH_DISABLED) return;
+    if (!LOCAL_AUTH) return;
+    let cancelled = false;
+    localSession()
+      .then((view) => { if (!cancelled) setUser(toUser(view)); })
+      .catch(() => { if (!cancelled) setUser(null); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    if (AUTH_DISABLED || LOCAL_AUTH) return;
     let unsubscribe = () => {};
     let cancelled = false;
     loadAuth()
@@ -48,6 +59,32 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(() => {
+    if (LOCAL_AUTH) {
+      // A new user (or none): the frame's settings are read afresh.
+      const adopt = async (view) => {
+        const { getMe, resetBootstrap, shellRead } = await import("./api.js");
+        resetBootstrap();
+        const u = toUser(view);
+        setUser(u);
+        if (u) shellRead("me", getMe).catch(() => {});
+        return u;
+      };
+      return {
+        user,
+        loading,
+        verifiedTick,
+        signIn: (email, password) => localLogin(email, password).then(adopt),
+        setUp: (email, name, password) => localSetup(email, name, password).then(adopt),
+        adoptSession: adopt,
+        refreshSession: () => localSession().then(adopt),
+        signOut: () => localLogout().catch(() => {}).then(() => adopt(null)),
+        signUp: () => Promise.reject(new Error("Ask your administrator for an account.")),
+        signInWithGoogle: () => Promise.reject(new Error("Sign in with your email address and password.")),
+        resetPassword: () => Promise.reject(new Error("Ask your administrator to reset your password.")),
+        resendVerification: () => Promise.resolve(null),
+        refreshVerification: () => Promise.resolve(true),
+      };
+    }
     // Run `fn(module)` with the auth SDK — synchronously when it's already
     // loaded (keeps the Google popup inside the click's user activation).
     const withAuth = (fn) => (fb.current ? fn(fb.current) : loadAuth().then((m) => fn((fb.current = m))));

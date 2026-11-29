@@ -34,7 +34,7 @@ def test_config_is_public_and_reports_capabilities(client, monkeypatch):
 
     r = client.get("/api/config")  # no Authorization header
     assert r.status_code == 200
-    assert r.json() == {"auth": True, "ai": True, "billing": True, "reliability_agent": False,
+    assert r.json() == {"auth": True, "auth_provider": "firebase", "local_accounts": False, "notices": [], "ai": True, "billing": True, "reliability_agent": False,
                         "mcp": False,  # the MCP connector: off by default on the cloud
                         "maintenance": False,
                         "work_management": False, "maintenance_work_orders": False,
@@ -57,6 +57,9 @@ def test_config_single_user_self_host(client, monkeypatch):
 
     assert client.get("/api/config").json() == {
         "auth": False,
+        "auth_provider": "none",
+        "local_accounts": False,
+        "notices": [],
         "ai": False,
         "billing": False,
         "reliability_agent": False,
@@ -84,6 +87,9 @@ def test_config_byo_key_self_host_enables_ai_only(client, monkeypatch):
 
     assert client.get("/api/config").json() == {
         "auth": False,
+        "auth_provider": "none",
+        "local_accounts": False,
+        "notices": [],
         "ai": True,
         "billing": False,
         "reliability_agent": False,

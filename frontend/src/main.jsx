@@ -2,6 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
 import "./index.css";
+import { SELF_HOSTED } from "./firebase.js";
+
+// Self-hosted builds serve the fonts themselves (fontsLocal.js).
+if (SELF_HOSTED) import("./fontsLocal.js");
 
 // After a deploy, a page loaded from an older build (an open tab, or a copy the
 // browser kept) asks for code/style chunks by their old hashed names — which no

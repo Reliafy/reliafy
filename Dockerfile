@@ -14,6 +14,11 @@ COPY frontend/ ./
 # login) applies — Vite gives real env vars priority over .env files.
 ARG VITE_AUTH_DISABLED=false
 ENV VITE_AUTH_DISABLED=${VITE_AUTH_DISABLED}
+# An organisation's self-hosted build passes --build-arg VITE_AUTH_MODE=local:
+# sign-in with local accounts (AUTH_PROVIDER=local on the backend), no
+# marketing pages, fonts served from the image.
+ARG VITE_AUTH_MODE=""
+ENV VITE_AUTH_MODE=${VITE_AUTH_MODE}
 # One id per image build (frontend/src/buildCheck.js compares it with the
 # server's X-Reliafy-Build header); pass --build-arg BUILD_ID=<git sha> to pick it.
 ARG BUILD_ID=""
@@ -21,8 +26,8 @@ RUN VITE_BUILD_ID="${BUILD_ID:-$(date -u +%Y%m%d%H%M%S)-$(od -An -N3 -tx1 /dev/u
     && export VITE_BUILD_ID && npm run build
 # Cloud builds also prerender the marketing pages (landing/blog/legal) to
 # static HTML for search indexing, plus sitemap.xml and robots.txt. Self-host
-# builds skip it — they have no marketing pages.
-RUN if [ "$VITE_AUTH_DISABLED" != "true" ]; then npm run prerender; fi
+# builds (either kind) skip it — they have no marketing pages.
+RUN if [ "$VITE_AUTH_DISABLED" != "true" ] && [ "$VITE_AUTH_MODE" != "local" ]; then npm run prerender; fi
 
 # ---- Stage 2: Python backend serving the built frontend ----
 FROM python:3.11-slim@sha256:bab1b7ef4b450c81002278d035eff85ebe394ae94df904f7a3ba14f7e16e487b

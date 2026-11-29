@@ -32,7 +32,11 @@ function productPaths() {
 }
 
 // The gates in AppShell.jsx, as the /api/config flags behind them.
-const GATE_FLAGS = { agentEnabled: "reliability_agent", maintenanceEnabled: "maintenance", billing: "billing" };
+const GATE_FLAGS = {
+  agentEnabled: "reliability_agent", maintenanceEnabled: "maintenance", billing: "billing",
+  // Local accounts (a self-hosted organisation's build): off in the smoke run.
+  LOCAL_AUTH: "local_accounts",
+};
 
 // The signed-in app's pages, minus the catch-all; `flag` is the /api/config
 // capability a gated route needs (the test skips it when that's off). The
@@ -57,9 +61,9 @@ export function appRoutes() {
 // (sign-in off) run has its own test (sharepage.spec.js).
 export const BOTH_MODES = new Set(["/guides", "/guides/:slug", "/p/:token"]);
 
-// The public pages (cloud builds: App.jsx gates most on !AUTH_DISABLED).
+// The public pages (cloud builds: App.jsx gates most on !SELF_HOSTED).
 export function publicRoutes() {
-  return routesIn("App.jsx").filter((r) => r.gate === "!AUTH_DISABLED" || BOTH_MODES.has(r.path));
+  return routesIn("App.jsx").filter((r) => r.gate === "!SELF_HOSTED" || BOTH_MODES.has(r.path));
 }
 
 export const hasParam = (path) => path.includes("/:");

@@ -24,7 +24,7 @@ import {
   getEmailPreferences,
   setEmailPreferences,
 } from "../api.js";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 import Tabs from "../components/ui/Tabs.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
@@ -278,7 +278,7 @@ export default function SettingsPage() {
 
           <EditingPreferences />
 
-          {!AUTH_DISABLED && <EmailPreferences />}
+          {!SELF_HOSTED && <EmailPreferences />}
         </div>
       )}
 

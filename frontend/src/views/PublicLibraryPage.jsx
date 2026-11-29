@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Logo from "../components/Logo.jsx";
 import { useAuth } from "../AuthProvider.jsx";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 import { getLibrary } from "../api.js";
 import { EntryList, LibraryAbout, LibraryChips, useRobots } from "../components/LibraryEntries.jsx";
 import { countsText, libraryPath } from "../libraries.js";
@@ -42,7 +42,7 @@ export default function PublicLibraryPage({ id, preview = false }) {
           <span className="brand-name">Reliafy</span>
         </Link>
         {/* Only once auth has settled, so a signed-in viewer never sees it flash. */}
-        {!AUTH_DISABLED && !loading && !user && (
+        {!SELF_HOSTED && !loading && !user && (
           <Link className="cta cta-solid" to="/login?signup">Create free account</Link>
         )}
       </header>
