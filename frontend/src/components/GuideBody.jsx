@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { renderMarkdown } from "../guides.js";
-import { AUTH_DISABLED, publicUrl } from "../firebase.js";
+import { SELF_HOSTED, publicUrl } from "../firebase.js";
 
 // Marketing sections that only exist in the public build (guides are routed
 // in every build).
@@ -19,7 +19,7 @@ export default function GuideBody({ guide, compact = false }) {
     // Guides cross-link to /learn, /blog and /reference. Those routes don't
     // exist in an auth-disabled build, where they'd fall through to the app
     // shell and bounce to /home — so send them to the public site instead.
-    if (AUTH_DISABLED) {
+    if (SELF_HOSTED) {
       root.querySelectorAll("a[href^='/']").forEach((a) => {
         const href = a.getAttribute("href") || "";
         if (!PUBLIC_PREFIXES.some((p) => href === p || href.startsWith(`${p}/`))) return;

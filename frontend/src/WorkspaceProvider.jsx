@@ -5,6 +5,16 @@ import {
   setMyCurrency, setMyTimeZone,
 } from "./api.js";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
+import { LOCAL_AUTH } from "./firebase.js";
+
+// Whether this browser has a workspace choice stored (api.js keeps it).
+function workspaceChosen() {
+  try {
+    return localStorage.getItem("reliafy.workspace") !== null;
+  } catch {
+    return false;
+  }
+}
 import { setWorkspaceCurrency } from "./money.js";
 
 const WorkspaceContext = createContext({
@@ -87,6 +97,17 @@ export function WorkspaceProvider({ children }) {
     (symbol) => setMyCurrency(symbol).then((d) => setPersonalCurrency(d.currency_symbol || "$")),
     [],
   );
+
+  // Local accounts: everyone works in the organisation's shared workspace, so
+  // it's where a person starts until they pick another one themselves.
+  useEffect(() => {
+    if (!LOCAL_AUTH || !user || teams === null || workspaceChosen()) return;
+    const org = teams.find((t) => t.organisation);
+    if (org && workspace !== org.id) {
+      persistWorkspace(org.id);
+      setWorkspaceState(org.id);
+    }
+  }, [user, teams, workspace]);
 
   // Drop a stored workspace the user no longer belongs to.
   useEffect(() => {

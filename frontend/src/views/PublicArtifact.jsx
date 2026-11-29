@@ -11,7 +11,7 @@ import { answerParts, plainAnswer } from "../modelFrame.js";
 import AltResultView from "../components/AltResultView.jsx";
 import FaultTreeResult from "../components/FaultTreeResult.jsx";
 import PredictionResult from "../components/PredictionResult.jsx";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 import { degradationAnswer } from "../degradationFrame.js";
 import DegradationResultView from "../components/DegradationResultView.jsx";
 import RecurrentResultView from "../components/RecurrentResultView.jsx";
@@ -368,7 +368,7 @@ export default function PublicArtifact() {
           <span className="brand-name">Reliafy</span>
         </Link>
         {/* Only once auth has settled, so a signed-in viewer never sees it flash. */}
-        {!AUTH_DISABLED && !loading && !user && (
+        {!SELF_HOSTED && !loading && !user && (
           <Link className="cta cta-solid" to="/login?signup">Create free account</Link>
         )}
       </header>

@@ -1,0 +1,92 @@
+/* The Organisation page (local accounts): the people table and the
+   add-a-person pane. Tokens only (docs/design-system). */
+.org-page .org-table td {
+  vertical-align: middle;
+}
+
+.org-name {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.org-you,
+.org-email {
+  color: var(--text-secondary);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 400;
+}
+
+.org-email {
+  overflow-wrap: break-word;
+}
+
+.org-off .org-name,
+.org-off .org-email {
+  color: var(--text-tertiary);
+}
+
+.org-role {
+  min-width: calc(var(--space-12) * 3);
+}
+
+.org-roles-help {
+  margin: var(--space-3) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  max-width: 72ch;
+}
+
+.org-limit {
+  margin-bottom: var(--space-4);
+}
+
+.org-form,
+.org-issued {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  max-width: 560px;
+}
+
+.org-issued-lead {
+  margin: 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.org-secret {
+  font-family: var(--font-mono);
+  width: 100%;
+}
+
+.org-form-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .org-form,
+  .org-issued {
+    padding: var(--space-4);
+    max-width: none;
+  }
+}
+
+/* The pane takes the table's room (the table's full width), as in the Explorer. */
+.org-page .rw-panel.table-pane:not(.table-pane-phone) {
+  width: 100%;
+}
+
+/* On a phone it takes the screen, as in the Explorer. */
+.org-page .rw-panel.table-pane.table-pane-phone {
+  width: auto;
+}
+
+.org-page .org-status {
+  margin-top: var(--space-1);
+}

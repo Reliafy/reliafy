@@ -29,6 +29,8 @@ firebase-admin
 # Already installed with firebase-admin (PyJWT[crypto]); named here because
 # the backend imports it directly.
 cryptography
+# Password hashes for local accounts (backend/local_accounts.py, AUTH_PROVIDER=local).
+argon2-cffi
 stripe
 httpx
 # Safe XML parsing for uploaded Open-PSA fault trees (no entity expansion,

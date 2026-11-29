@@ -6,8 +6,13 @@ import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import ChatPanel from "./components/ChatPanel.jsx";
 import VerifyEmailBanner from "./components/VerifyEmailBanner.jsx";
+import NoticeBanner from "./components/NoticeBanner.jsx";
+import { useAuth } from "./AuthProvider.jsx";
+import { LOCAL_AUTH } from "./firebase.js";
 import { WalkthroughProvider } from "./components/Walkthrough.jsx";
 const BillingPage = lazy(() => import("./views/BillingPage.jsx"));
+// Local accounts (self-hosted): the administrators' page of people.
+const OrganisationPage = lazy(() => import("./views/OrganisationPage.jsx"));
 const HomePage = lazy(() => import("./views/HomePage.jsx"));
 const ReportsPage = lazy(() => import("./views/ReportsPage.jsx"));
 const PlannedPage = lazy(() => import("./views/PlannedPage.jsx"));
@@ -191,6 +196,7 @@ function Shell() {
   // Keying the routed content on the workspace remounts every view on switch,
   // so all lists refetch under the new X-Workspace-Id without any per-view code.
   const { workspace } = useWorkspace();
+  const { user } = useAuth();
   const { mounts: extensionMounts, loaded: extensionsLoaded } = useExtensions();
   useEffect(() => {
     const prefetch = () => import("./components/Plot.jsx").catch(() => {});
@@ -216,6 +222,7 @@ function Shell() {
         menuButtonRef={menuButtonRef}
       />
       <VerifyEmailBanner />
+      <NoticeBanner />
       <div className="layout">
         <Sidebar
           collapsed={!phone && collapsed}
@@ -346,6 +353,7 @@ function Shell() {
             {/* Account. */}
             <Route path="/team" element={<TeamSettingsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            {LOCAL_AUTH && user?.role === "admin" && <Route path="/organisation" element={<OrganisationPage />} />}
             <Route path="/api-docs" element={<ApiDocsPage page="" />} />
             <Route path="/api-docs/authentication" element={<ApiDocsPage page="authentication" />} />
             <Route path="/api-docs/tools" element={<ApiDocsPage page="tools" />} />

@@ -116,7 +116,12 @@ from backend.services import access as access_service
 from backend.services import datasets as datasets_service
 from backend.errors import client_message
 
-logging.basicConfig(level=logging.INFO)
+from backend import structured_log  # noqa: E402
+
+# JSON lines with no data in them (LOG_FORMAT=json, the self-hosted default);
+# otherwise plain text as before.
+if not structured_log.configure():
+    logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -205,6 +210,10 @@ app.add_middleware(SecurityHeadersMiddleware)
 from backend.build_id import BuildIdMiddleware, current_build_id  # noqa: E402
 
 app.add_middleware(BuildIdMiddleware)
+# Outermost of all with JSON logs: a request id and one line per request
+# (route template, status, duration; never the path's values or the query).
+if structured_log.enabled():
+    app.add_middleware(structured_log.RequestLogMiddleware)
 
 
 def _startup() -> None:
@@ -213,7 +222,12 @@ def _startup() -> None:
     from backend.services.samples import seed_samples
     from backend.services import push as push_service
 
+    if _config.LOCAL_AUTH:
+        from backend import local_accounts
+
+        local_accounts.init(get_db())
     seed_samples(get_db())
+    _extensions.run_startup(get_db())
     # Operator crash alerts. A no-op unless Pushover is configured, so
     # self-hosted and dev instances are unaffected.
     push_service.install_error_alerts()
@@ -227,14 +241,21 @@ async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
     other crash, and answered with a generic 500 — the detail goes to the
     logs, not to the user.
     """
-    logger.exception("unhandled error on %s %s", request.method, request.url.path)
+    error_id = structured_log.new_error_id()
+    logger.error("unhandled error on %s %s", request.method, request.url.path,
+                 exc_info=exc, extra={"error_id": error_id})
     return JSONResponse(
         status_code=500,
-        content={"detail": "Something went wrong. The error has been logged."},
+        content={"detail": f"Something went wrong, reference {error_id}. The error has been logged.",
+                 "error_id": error_id},
     )
 
 
 app.include_router(auth_router.router)
+# Local accounts (AUTH_PROVIDER=local): every route 404s otherwise.
+from backend.routers import local_auth as local_auth_router  # noqa: E402
+
+app.include_router(local_auth_router.router)
 app.include_router(models_router.router)
 # The one search for everything (the header's search box, ⌘K).
 app.include_router(search_router.router)
@@ -363,8 +384,15 @@ def app_config() -> dict:
     from backend.services import assistant as assistant_service
     from backend.services import mcp_switch
 
+    from backend import extensions
+
     return {
         "auth": not config.AUTH_DISABLED,
+        # Which sign-in: "firebase", "local" (accounts in this install) or "none".
+        "auth_provider": "none" if config.AUTH_DISABLED else config.AUTH_PROVIDER,
+        "local_accounts": bool(config.LOCAL_AUTH),
+        # Notices for everyone (a banner), from installed extensions.
+        "notices": extensions.notices(),
         "ai": assistant_service.enabled(),
         "billing": bool(config.BILLING_ENABLED or config.STRIPE_API_KEY),
         "reliability_agent": bool(config.RELIABILITY_AGENT_ENABLED),
@@ -641,11 +669,14 @@ def fit_endpoint(
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except HTTPException:
         raise
-    except Exception:  # pragma: no cover - defensive
-        logger.exception("Unexpected error fitting %s model", distribution)
+    except Exception as exc:  # defensive: a bug, or a library failing unexpectedly
+        from backend.errors import log_internal
+
+        ref = log_internal(exc, "fit")
         return JSONResponse(
             status_code=500,
-            content={"detail": "Failed to fit the model. The error has been logged."},
+            content={"detail": f"Failed to fit the model, reference {ref}. The error has been logged.",
+                     "error_id": ref},
         )
     # Point the (unsaved) calculator at the in-memory evaluate / confidence
     # endpoints. A parametric regression model has bands at its covariates
@@ -812,6 +843,8 @@ SPA_ROOTS = frozenset({
     # Public pages (cloud builds) and sign-in.
     "blog", "whats-new", "learn", "guides", "reference", "api-docs", "p", "terms", "privacy",
     "unsubscribe", "login", "oauth",
+    # Local accounts (self-hosted): choosing a password from a one-time link.
+    "set-password",
     "weibull-analysis-software", "rcm-software", "reliability-block-diagram-software",
     "reliability-analysis-software",
     # The signed-in app.
@@ -819,6 +852,8 @@ SPA_ROOTS = frozenset({
     "forecasts", "predictions", "reports",
     "maintainability", "libraries",
     "agent", "team", "settings", "tokens", "billing", "changes", "data-model",
+    # Local accounts (self-hosted): the administrators' page of people.
+    "organisation",
     # Placeholder pages (frontend/src/plannedPages.js).
     "requirements", "failures", "risk",
     # Its earlier addresses, which redirect (frontend/src/redirects.js).

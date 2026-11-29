@@ -1,5 +1,6 @@
 // Thin wrappers around the backend endpoints.
-import { loadAuth } from "./firebase.js";
+import { LOCAL_AUTH, loadAuth } from "./firebase.js";
+import { csrfHeaders } from "./localAuth.js";
 import { BUILD_HEADER, noteServerBuild } from "./buildCheck.js";
 import { trackEvent } from "./telemetry.js";
 import { mappingFields } from "./lifeData.js";
@@ -11,7 +12,7 @@ import { recurrentFields } from "./recurrentMapping.js";
 // to the run.app host (allowed via backend CORS). Same-origin everywhere the CDN
 // isn't in front: self-host (auth disabled) and local dev (no VITE_STREAM_ORIGIN).
 const STREAM_ORIGIN =
-  import.meta.env.VITE_AUTH_DISABLED === "true"
+  import.meta.env.VITE_AUTH_DISABLED === "true" || String(import.meta.env.VITE_AUTH_MODE || "").toLowerCase() === "local"
     ? ""
     : (import.meta.env.VITE_STREAM_ORIGIN || "").replace(/\/+$/, "");
 
@@ -37,6 +38,8 @@ async function currentUser() {
 // Attach the current user's Firebase ID token (auto-refreshed by the SDK) to
 // every request.
 async function authHeaders(forceRefresh = false) {
+  // Local accounts: the session cookie goes by itself; changes carry its CSRF token.
+  if (LOCAL_AUTH) return csrfHeaders();
   const token = await (await currentUser())?.getIdToken(forceRefresh);
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
@@ -4353,4 +4356,10 @@ export function getPackageParts(packageId, { leaveOut } = {}) {
 // A stock count: {location_id, counted, on, by?, reason?}: what was on the shelf on the day counted.
 export function countMaintenanceStock(partId, body) {
   return postJson(`/api/maintenance/parts/${partId}/count`, body);
+}
+
+// The organisation's diagnostic bundle (local accounts, administrators): a zip
+// of redacted logs, versions and health checks. Nothing is sent anywhere.
+export function downloadDiagnostics() {
+  return downloadFile("/api/org/diagnostics", "reliafy-diagnostics.zip");
 }

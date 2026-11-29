@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import Modal from "./Modal.jsx";
-import { publicUrl } from "../firebase.js";
+import { LOCAL_AUTH, publicUrl } from "../firebase.js";
 import { useRoles } from "../RolesProvider.jsx";
 import { activeTrail } from "../navigation.js";
 import {
@@ -49,6 +49,15 @@ const SettingsIcon = () => (
     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
   </svg>
 );
+const PeopleIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
+    <circle cx="17" cy="9" r="2.4" />
+    <path d="M16 14.2c2.4-.3 4.1 1.2 4.6 3.8" />
+  </svg>
+);
+
 const BillingIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -371,6 +380,17 @@ export default function Sidebar({ collapsed, onToggle, phone = false, open = fal
         <span className="side-icon"><SettingsIcon /></span>
         {!collapsed && <span className="side-label">Settings</span>}
       </NavLink>
+      {/* Local accounts (self-hosted): the administrators' page of people. */}
+      {LOCAL_AUTH && user?.role === "admin" && (
+        <NavLink
+          to="/organisation"
+          className={({ isActive }) => "side-item" + (isActive ? " active" : "")}
+          title="Organisation — who can sign in, and their roles"
+        >
+          <span className="side-icon"><PeopleIcon /></span>
+          {!collapsed && <span className="side-label">Organisation</span>}
+        </NavLink>
+      )}
       {billing && (
         <NavLink
           to="/billing"

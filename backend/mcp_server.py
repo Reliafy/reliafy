@@ -297,6 +297,16 @@ def resolve_bearer(db, raw: str) -> dict | None:
     for resolver in BEARER_RESOLVERS:
         user = resolver(db, raw)
         if user:
+            if config.LOCAL_AUTH:
+                # A local account that's been disabled: its tokens stop too.
+                from backend import local_accounts
+
+                role = local_accounts.account_role(db, user.get("uid") or "")
+                if role in ("disabled", None):  # switched off, or no longer an account
+                    return None
+                if role == "read_only":
+                    # A read-only account's tokens and connectors only read.
+                    user = {**user, "via_token": True, "token_scopes": ["read"]}
             return user
     return None
 

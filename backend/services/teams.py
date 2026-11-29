@@ -58,6 +58,16 @@ class TeamError(ValueError):
         self.status = status
 
 
+ORG_MANAGED_MSG = "People join and leave the organisation on the Organisation page."
+
+
+def _not_organisation(team: dict) -> None:
+    """The organisation's own team (local accounts) is managed on the
+    Organisation page: it can't be deleted, left or invited to here."""
+    if team.get("organisation"):
+        raise TeamError(ORG_MANAGED_MSG, 409)
+
+
 def _now():
     return datetime.now(timezone.utc)
 
@@ -140,6 +150,7 @@ def rename_team(db, team: dict, name: str) -> dict:
 
 def delete_team(db, team: dict) -> None:
     """Delete the team and every artifact in its workspace."""
+    _not_organisation(team)
     principal = access.team_principal(team["_id"])
     ids = {coll: [d["_id"] for d in db[coll].find({"owner_id": principal}, {"_id": 1})]
            for coll in {parent for _, parent in DEPENDENT_COLLECTIONS.values()}}
@@ -161,6 +172,7 @@ def add_member_or_invite(db, team: dict, email: str, inviter: dict | None = None
     SMTP is configured). Invites are rate-limited per inviting user and per
     team (429).
     """
+    _not_organisation(team)
     email_lc = _norm_email(email)
     if not email_lc or "@" not in email_lc or len(email_lc) > MAX_EMAIL:
         raise TeamError("Enter a valid email address.", 422)
@@ -197,6 +209,7 @@ def _consume_invite(db, team: dict, inviter: dict | None) -> None:
 
 
 def remove_member(db, team: dict, member_uid: str) -> None:
+    _not_organisation(team)
     if member_uid == team["owner_uid"]:
         raise TeamError("The team owner can't be removed — delete the team instead.")
     if role_of(team, member_uid) is None:
@@ -215,6 +228,7 @@ def remove_invite(db, team: dict, email: str) -> None:
 
 
 def leave_team(db, team: dict, uid: str) -> None:
+    _not_organisation(team)
     if uid == team["owner_uid"]:
         raise TeamError("The owner can't leave — delete the team instead.")
     remove_member(db, team, uid)
@@ -292,6 +306,8 @@ def summary(db, team: dict, user: dict, billing_service) -> dict:
         # The symbol shown in front of costs ("$" unless set).
         "currency_symbol": currency.symbol(team.get("currency_symbol")),
         "pending_invites": len(team.get("invites", [])),
+        # The organisation's own team (local accounts): managed on the Organisation page.
+        "organisation": bool(team.get("organisation")),
     }
 
 

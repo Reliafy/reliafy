@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import { useAuth } from "../AuthProvider.jsx";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 
 // Shared top bar for the public (marketing + blog) pages. With sign-in off
 // (the self-hosted single-user app) only the guides are public pages here:
 // the bar is the guides and the way back into the app.
 export default function PublicNav() {
   const { user } = useAuth();
-  if (AUTH_DISABLED) {
+  if (SELF_HOSTED) {
     return (
       <header className="landing-nav">
         <Link className="brand" to="/home">

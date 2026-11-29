@@ -15,7 +15,6 @@ log entry by.
 from __future__ import annotations
 
 import logging
-import uuid
 
 logger = logging.getLogger("reliafy.errors")
 
@@ -52,8 +51,11 @@ def _text(exc: BaseException) -> str:
 
 def log_internal(exc: BaseException, where: str = "") -> str:
     """Log ``exc`` with its traceback; the reference id the log line carries."""
-    ref = uuid.uuid4().hex[:10]
-    logger.error("Unexpected error%s (ref %s)", f" in {where}" if where else "", ref, exc_info=exc)
+    from backend.structured_log import new_error_id
+
+    ref = new_error_id()
+    logger.error("Unexpected error%s (ref %s)", f" in {where}" if where else "", ref, exc_info=exc,
+                 extra={"error_id": ref, "where": where or None})
     return ref
 
 

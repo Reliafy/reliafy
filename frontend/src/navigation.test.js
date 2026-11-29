@@ -43,6 +43,7 @@ const REACHED_FROM = {
   "/maintenance/field-reports": "by address for now: reports arrive from the field app, and its place in the menu isn't decided",
   "/settings": "the menu's Account group",
   "/billing": "the menu's Account group",
+  "/organisation": "the menu's Account group, for administrators where local accounts are on (self-hosted)",
   "/api-docs": "the menu's Account group",
   "/team": "the top bar's team settings",
   "/data-model": "graph-access users: the menu's Account group where the preview is on, or by address",

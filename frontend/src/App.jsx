@@ -9,6 +9,8 @@ import {
 } from "react-router-dom";
 import BuildUpdateWatcher from "./components/BuildUpdateWatcher.jsx";
 import Login from "./views/Login.jsx";
+import LocalLogin from "./views/LocalLogin.jsx";
+import SetPassword from "./views/SetPassword.jsx";
 import Landing from "./views/Landing.jsx";
 import Blog from "./views/Blog.jsx";
 import BlogPost from "./views/BlogPost.jsx";
@@ -29,7 +31,7 @@ import { AuthProvider, useAuth } from "./AuthProvider.jsx";
 import { ConfigProvider } from "./ConfigProvider.jsx";
 import { ConfirmProvider } from "./components/ConfirmProvider.jsx";
 import { WorkspaceProvider } from "./WorkspaceProvider.jsx";
-import { AUTH_DISABLED } from "./firebase.js";
+import { LOCAL_AUTH, SELF_HOSTED } from "./firebase.js";
 import { installTelemetry, trackEvent } from "./telemetry.js";
 import { publicLibraryId, showsPublicLibrary } from "./libraries.js";
 import Loading from "./components/ui/Loading.jsx";
@@ -54,6 +56,8 @@ function RequireAuth({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="auth-loading"><Loading inline /></div>;
   if (!user) return <Navigate to="/login" replace />;
+  // Local accounts: a temporary password is changed before anything else.
+  if (user.mustChangePassword) return <Navigate to="/login" replace />;
   return children;
 }
 
@@ -123,36 +127,39 @@ export default function App() {
                 multi-user (cloud) builds. Single-user self-host builds go
                 straight into the app: these routes fall through to the shell,
                 whose catch-all redirects to /home. */}
-            {!AUTH_DISABLED && <Route path="/" element={<Landing />} />}
-            {!AUTH_DISABLED && <Route path="/blog" element={<Blog />} />}
-            {!AUTH_DISABLED && <Route path="/blog/:slug" element={<BlogPost />} />}
-            {!AUTH_DISABLED && <Route path="/whats-new" element={<WhatsNew />} />}
-            {!AUTH_DISABLED && <Route path="/whats-new/:slug" element={<WhatsNewPost />} />}
+            {!SELF_HOSTED && <Route path="/" element={<Landing />} />}
+            {!SELF_HOSTED && <Route path="/blog" element={<Blog />} />}
+            {!SELF_HOSTED && <Route path="/blog/:slug" element={<BlogPost />} />}
+            {!SELF_HOSTED && <Route path="/whats-new" element={<WhatsNew />} />}
+            {!SELF_HOSTED && <Route path="/whats-new/:slug" element={<WhatsNewPost />} />}
             {/* The Learn index is consolidated into /blog; articles keep their
                 own /learn/:slug URLs (those are the indexed pages). */}
-            {!AUTH_DISABLED && <Route path="/learn" element={<Navigate to="/blog" replace />} />}
-            {!AUTH_DISABLED && <Route path="/learn/:slug" element={<LearnArticle />} />}
-            {!AUTH_DISABLED && <Route path="/reference" element={<ReferenceIndex />} />}
-            {!AUTH_DISABLED && <Route path="/reference/:family" element={<ReferenceFamily />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs" element={<ApiDocsPublicPage page="" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/authentication" element={<ApiDocsPublicPage page="authentication" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/tools" element={<ApiDocsPublicPage page="tools" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/examples" element={<ApiDocsPublicPage page="examples" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/cli" element={<ApiDocsPublicPage page="cli" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/python" element={<ApiDocsPublicPage page="python" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/files" element={<ApiDocsPublicPage page="files" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/mcp" element={<ApiDocsPublicPage page="mcp" />} />}
-            {!AUTH_DISABLED && <Route path="/api-docs/v1-routes" element={<ApiDocsPublicPage page="v1-routes" />} />}
-            {!AUTH_DISABLED &&
+            {!SELF_HOSTED && <Route path="/learn" element={<Navigate to="/blog" replace />} />}
+            {!SELF_HOSTED && <Route path="/learn/:slug" element={<LearnArticle />} />}
+            {!SELF_HOSTED && <Route path="/reference" element={<ReferenceIndex />} />}
+            {!SELF_HOSTED && <Route path="/reference/:family" element={<ReferenceFamily />} />}
+            {!SELF_HOSTED && <Route path="/api-docs" element={<ApiDocsPublicPage page="" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/authentication" element={<ApiDocsPublicPage page="authentication" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/tools" element={<ApiDocsPublicPage page="tools" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/examples" element={<ApiDocsPublicPage page="examples" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/cli" element={<ApiDocsPublicPage page="cli" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/python" element={<ApiDocsPublicPage page="python" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/files" element={<ApiDocsPublicPage page="files" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/mcp" element={<ApiDocsPublicPage page="mcp" />} />}
+            {!SELF_HOSTED && <Route path="/api-docs/v1-routes" element={<ApiDocsPublicPage page="v1-routes" />} />}
+            {!SELF_HOSTED &&
               PRODUCT_PAGES.map((p) => (
                 <Route key={p.path} path={p.path} element={<ProductPage page={p} />} />
               ))}
-            {!AUTH_DISABLED && <Route path="/terms" element={<TermsPage />} />}
-            {!AUTH_DISABLED && <Route path="/privacy" element={<PrivacyPage />} />}
+            {!SELF_HOSTED && <Route path="/terms" element={<TermsPage />} />}
+            {!SELF_HOSTED && <Route path="/privacy" element={<PrivacyPage />} />}
             {/* Signed-token unsubscribe from product-update emails: public,
                 client-rendered only (not prerendered, not in the sitemap). */}
-            {!AUTH_DISABLED && <Route path="/unsubscribe" element={<Unsubscribe />} />}
-            {!AUTH_DISABLED && <Route path="/login" element={<Login />} />}
+            {!SELF_HOSTED && <Route path="/unsubscribe" element={<Unsubscribe />} />}
+            {!SELF_HOSTED && <Route path="/login" element={<Login />} />}
+            {/* Local accounts: their own sign-in, and choosing a password from a one-time link. */}
+            {LOCAL_AUTH && <Route path="/login" element={<LocalLogin />} />}
+            {LOCAL_AUTH && <Route path="/set-password" element={<SetPassword />} />}
             {/* In both modes: the how-to guides and share pages (/p/:token).
                 With sign-in off (tst, the self-hosted single-user app) a
                 share link must still open the shared page, never the
