@@ -546,7 +546,10 @@ def _nonparametric_script(model: Model, df: pd.DataFrame) -> str:
         *_READ_DATA,
         "",
         f"# The {entry['name']} estimate: the data's own reliability curve, no distribution assumed.",
-        f"model = {name}.fit(**fit_inputs{unit_arg(model)})",
+        *(["# Turnbull's NPMLE: the product-limit over its risk sets (SurPyval's default is Fleming-Harrington)."]
+          if entry.get("fit_kwargs") else []),
+        f"model = {name}.fit(**fit_inputs"
+        + "".join(f", {k}={v!r}" for k, v in (entry.get("fit_kwargs") or {}).items()) + f"{unit_arg(model)})",
     ]
     if interval:
         body += ["", B_LIVES, "", *_INTERVAL_POINTS, "", "", "interval_b_lives(model)",
