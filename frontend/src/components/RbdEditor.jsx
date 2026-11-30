@@ -1971,7 +1971,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setNodes(out.nodes);
     setEdges(out.edges);
     fitWhenMeasured([block]);
-    const name2 = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
+    const name2 = (id) => blockName(nodes.find((x) => x.id === id) || { id });
     setConnectHint(
       out.how === "after" ? `Added ${label} after ${name2(out.target)}, in series.`
         : out.how === "split" ? `Added ${label} on the line, in series.`
@@ -2144,7 +2144,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           ["subsystem", "Sub-system"]].filter(([kind]) => !(repairable && kind === "parallel")).map(([kind, text]) => (
           <button key={kind} className="ovm-item" disabled={repairable}
                   title={repairable ? REPAIRABLE_GREYED : undefined}
-                  onClick={() => placeNew(makeBlock(kind))}>
+                  onClick={() => placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`)}>
             {text}
           </button>
         ))}

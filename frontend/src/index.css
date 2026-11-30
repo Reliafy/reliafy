@@ -1609,6 +1609,7 @@ h6 {
 }
 .rbd-unit-ask .muted { color: var(--text-secondary); }
 .rbd-unit-ask-select { min-width: 120px; }
+.rbd-builder.is-narrow .rbd-unit-ask .muted { display: none; }
 
 /* The hint says how to connect for the pointer in use: a mouse and
    keyboard, or a finger. */
