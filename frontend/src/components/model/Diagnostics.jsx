@@ -333,7 +333,15 @@ function DiscreteDiagnostics({ result, name }) {
   const u = result.unit ? unitInText(result.unit) : "count";
   const s = countsSummary(k, result.unit);
   return (
-    <ChecksGrid side={<><WarningCard result={result} /><FitStatsCard gof={result.gof} n={result.n} /></>}>
+    <ChecksGrid side={<>
+      <WarningCard result={result} />
+      {/* Best fit for counts: the ranking of every discrete model on the same counts. */}
+      {(result.selection?.candidates?.length || 0) > 1 && (
+        <CompareCheck result={result} currentId={result.distribution_id} showParams showReasons
+                      question="Would another count model fit better?" />
+      )}
+      <FitStatsCard gof={result.gof} n={result.n} />
+    </>}>
       <CheckCard chart question="Do the failures at each count match the model?" term="observed against expected"
                  verdict={s ? `${s.words} Units still running count only up to the count they reached.` : null}>
         {k ? (

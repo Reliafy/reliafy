@@ -293,6 +293,13 @@ discrete distributions for cycles-to-failure data, non-parametric estimators
 (Kaplan-Meier and friends) when you don't want to assume a shape at all, and
 regression models when failure depends on covariates like temperature or load.
 
+For counts (cycles, demands or shots to failure), **Best fit for counts (auto)**
+does what Best fit does for times: it fits every count model (Poisson,
+Geometric, Negative Binomial, Discrete Weibull, Beta-Geometric and the
+discretized ones) to the same counts and keeps the winner on the score you
+choose. The Diagnostics tab shows the whole ranking, with the same "within 2"
+rule and what couldn't be fitted.
+
 ## A few failures: fit with a prior
 
 With only a few failures, the data alone says little. Often you already trust

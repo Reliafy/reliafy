@@ -557,6 +557,12 @@ def _discrete_script(model: Model, df: pd.DataFrame) -> str:
     dist_id = spec.get("distribution_id") or model.distribution_id
     entry = fitting.DISCRETE.get(dist_id)
     name = _surpyval_name(entry["dist"]) if entry else None
+    imports = [name]
+    base = getattr(entry["dist"], "dist", None) if entry and not name else None
+    base_name = _surpyval_name(base) if base is not None else None
+    if base_name:
+        # A discretized continuous distribution: SurPyval's Discretize(<distribution>).
+        name, imports = f"Discretize({base_name})", ["Discretize", base_name]
     if not name:
         raise ExportError(f"Download as Python isn't available for {(model.results or {}).get('distribution')} "
                           "models yet.")
@@ -580,7 +586,7 @@ def _discrete_script(model: Model, df: pd.DataFrame) -> str:
         'print_value("Mean life", model.mean())',
     ]
     return px.assemble(px.header(model.name, f"a {entry['name']} (discrete) life model.", notes=notes),
-                       _imports(name), px.PRINT_HELPERS, [""], _WALD, ["", ""], body)
+                       _imports(*imports), px.PRINT_HELPERS, [""], _WALD, ["", ""], body)
 
 
 _INTERVAL_POINTS = '''

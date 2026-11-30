@@ -1641,7 +1641,7 @@ _FitDistribution = Annotated[str, Field(
                 "expo_weibull, gumbel, logistic, … — or 'best' to fit every plain (unbounded) distribution and "
                 "keep the lowest-AIC one. Bounded: beta (data in 0–1), beta4, uniform. Counts to failure (1, 2, "
                 "…): discrete_weibull, geometric, …, discretized_lognormal, discretized_gamma, "
-                "discretized_loglogistic. Flexible spline: royston_parmar. Regression ids need covariates and a "
+                "discretized_loglogistic, or 'best_discrete' to rank them all. Flexible spline: royston_parmar. Regression ids need covariates and a "
                 "dataset: weibull_ph, weibull_aft, …, cox_ph, and the semi-parametric additive_hazards "
                 "(Lin-Ying), proportional_odds and buckley_james; shared frailty (weibull_frailty, "
                 "exponential_frailty, lognormal_frailty, gamma_frailty, cox_frailty) also needs group_column. "
@@ -1924,7 +1924,7 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
             raise ToolError(f"covariate_units names {', '.join(unknown)}, which "
                             f"{'is' if len(unknown) == 1 else 'are'} not in covariates "
                             f"({', '.join(covariates or []) or 'none given'}).")
-    known = {fitting.BEST_ID, fitting.MIXTURE_ID, *fitting.DISTRIBUTIONS, *fitting.DISCRETE,
+    known = {fitting.BEST_ID, fitting.DISCRETE_BEST_ID, fitting.MIXTURE_ID, *fitting.DISTRIBUTIONS, *fitting.DISCRETE,
              *fitting.NONPARAMETRIC, *fitting.REGRESSION_MODELS, *fitting.FLEXIBLE, *competing_risks.CR_MODELS,
              *two_clocks.MODELS}
     dist = (distribution or "weibull").strip()
@@ -2065,9 +2065,9 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
                             "purpose, use distribution='mixture'.")
         options["include_mixtures"] = True
     if criterion:
-        if dist != fitting.BEST_ID:
-            raise ToolError("criterion applies to distribution='best' only (it chooses how the distributions "
-                            "are ranked).")
+        if dist not in (fitting.BEST_ID, fitting.DISCRETE_BEST_ID):
+            raise ToolError("criterion applies to distribution='best' or 'best_discrete' only (it chooses how "
+                            "the distributions are ranked).")
         options[fitting.CRITERION_KEY] = criterion
     if frailty_family:
         if not (fitting.REGRESSION_MODELS.get(dist) or {}).get("frailty"):

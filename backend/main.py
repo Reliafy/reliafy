@@ -29,6 +29,7 @@ from backend.fitting import (
     DISTRIBUTIONS,
     best_candidates,
     MIXTURE_ID,
+    DISCRETE_BEST_ID,
     FIT_METHODS,
     MPP_DIRECTIONS,
     MPP_POSITIONS,
@@ -492,6 +493,10 @@ def distributions_endpoint() -> dict:
         ),
     ]
     discrete = [
+        # Best fit for counts (#927): every discrete model on the same counts, ranked as Best fit ranks.
+        {"id": DISCRETE_BEST_ID, "name": "Best fit for counts (auto)", "covariates": False, "discrete": True,
+         "params": []},
+    ] + [
         {"id": key, "name": entry["name"], "covariates": False,
          "discrete": True, "params": list(getattr(entry["dist"], "parameter_names", [])),
          **more_models.picker_flags(entry)}
