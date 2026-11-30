@@ -43,7 +43,7 @@ selected, it goes in series after it.
 Load-sharing, *n*-identical series and parallel blocks and sub-systems are shown
 greyed, because a repairable diagram can't solve them yet, so you can't build
 something Reliafy can't solve. The note under the menu says what to use instead:
-for more units side by side, select a block and use **Add alongside**; for *k*
+for more units side by side, select a block and use **New block beside it**; for *k*
 of *n*, a voting node; for a spare that starts when needed, a standby group.
 
 ![The + Add block menu in repairable mode](/guides/img/availability-03-add.png)
@@ -77,8 +77,8 @@ same for the whole diagram.
 
 Wire the diagram up as you normally would: drag from the input handle through
 your components to the output, with redundant units in parallel. Or select a
-block and use **+ Add block → Add alongside (in parallel)** to add its redundant
-partner already wired in.
+block and use **+ Add block → Copy of it beside it (in parallel)** to add its redundant
+partner already wired in (or **New block beside it** for a different one).
 
 ![A controller in series with two redundant pumps](/guides/img/availability-05-wired.png)
 

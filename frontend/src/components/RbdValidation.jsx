@@ -83,6 +83,34 @@ export function NeedsModels({ blocks, onOpenBlock = null }) {
   );
 }
 
+// Blocks whose model counts in another kind of unit from the diagram's (cycles in hours) and has no
+// usage rate yet (the check's ``needs_rate``: [{id, label, from, to}], #904): nothing is worked out
+// until each says how many of its units it uses per unit of the diagram's time. Each name opens the
+// block where the page can.
+export function NeedsRates({ blocks, onOpenBlock = null }) {
+  if (!blocks?.length) return null;
+  const per = (b) => (b.to || "").replace(/s$/, "") || "unit";
+  return (
+    <div className="rbd-needs-models">
+      <p>{blocks.length === 1 ? "This block's model counts" : "These blocks' models count"} in another unit from the
+        diagram's, so no number is worked out yet:</p>
+      <ul className="rbd-check-list">
+        {blocks.map((b) => (
+          <li key={b.id}>
+            {onOpenBlock ? (
+              <button type="button" className="link" onClick={() => onOpenBlock(b.id)}
+                title={`Set how many ${b.from} ${b.label} uses per ${per(b)}`}>
+                {b.label}: set {b.from} per {per(b)}
+              </button>
+            ) : `${b.label}: set ${b.from} per ${per(b)}`}
+          </li>
+        ))}
+      </ul>
+      <p className="rbd-check-note">Or give the block a model in {blocks[0].to}.</p>
+    </div>
+  );
+}
+
 // Renders the outcome of a validate call: a green pass, an amber pass that
 // carries warnings (never green, #305), or a red panel that explains what
 // makes the RBD invalid, and notes which nodes are simulated.
@@ -191,9 +219,11 @@ function routesSentence(routes) {
     );
   }
 
-  // The blocks on no life model are listed once, with links (their sentence is errors[0]).
+  // The blocks on no life model are listed once, with links (their sentence is errors[0]); the blocks
+  // needing a usage rate likewise (their sentence is the last error).
   const needs = validation.needs_model || [];
-  const others = needs.length ? (errors || []).slice(1) : errors || [];
+  const rates = validation.needs_rate || [];
+  const others = (needs.length ? (errors || []).slice(1) : errors || []).slice(0, rates.length ? -1 : undefined);
   return (
     <div className="rbd-check rbd-check-bad">
       <span className="rbd-check-icon">✕</span>
@@ -201,11 +231,14 @@ function routesSentence(routes) {
         {!valid && (
           <>
             <strong>
-              {needs.length && others.length === 0
+              {needs.length && !rates.length && others.length === 0
                 ? "Not calculated yet: some blocks have no life model."
-                : "This isn’t a valid reliability block diagram yet."}
+                : rates.length && !needs.length && others.length === 0
+                  ? "Not calculated yet: a model counts in another unit."
+                  : "This isn’t a valid reliability block diagram yet."}
             </strong>
             <NeedsModels blocks={needs} onOpenBlock={onOpenBlock} />
+            <NeedsRates blocks={rates} onOpenBlock={onOpenBlock} />
             {others.length > 0 && (
               <ul className="rbd-check-list">
                 {others.map((e, i) => (

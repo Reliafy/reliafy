@@ -135,7 +135,7 @@ Suppose the function has to reach SIL 3. The valve dominates, so give it a
 partner:
 
 1. On the **Builder** tab, select **Shutdown valve** and choose **+ Add block →
-   Add alongside (in parallel)**. The new block is wired beside the valve, the
+   New block beside it (in parallel)**. The new block is wired beside the valve, the
    pair merged through a junction: either valve closing is enough, a 1oo2.
 2. Double-click the new block. Name it *Shutdown valve B*, choose
    **Parameters**, Exponential, failure rate **1e-6**, and under **Proof test**

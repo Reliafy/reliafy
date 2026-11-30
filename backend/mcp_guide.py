@@ -105,8 +105,10 @@ number, and ask the user when unsure: never assume hours.
 Download as Python) and every model read returns it. Any text works ("landings"); blank means unknown.
 - A saved model on a diagram block in another unit of the same kind (days on an hours diagram; km and miles) is \
 converted to the diagram's unit before the analysis (24 hours a day, 7 days a week, 365.25/12 days a month, \
-365.25 days a year): the result's unit_conversions says which blocks. Units of different kinds (cycles on an \
-hours diagram) and blank units aren't converted; analyses warn about those.
+365.25 days a year): the result's unit_conversions says which blocks. A model in a unit of another kind (cycles, \
+landings or starts on an hours diagram) needs the block's usage_rate on its model (its units per diagram unit: \
+30 cycles an hour is 30); without one the diagram isn't worked out (validation lists needs_rate). Blank units \
+aren't converted.
 - The same rule wherever a saved model meets another clock: a calculator given model_id and a unit of the same \
 kind (a model in days, unit=months) converts the model and answers in that unit (unit_conversion says so); \
 RCM evidence in another time unit is read in the task interval's unit; a class model by use in km proposes for \

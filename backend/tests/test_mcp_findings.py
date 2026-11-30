@@ -225,7 +225,8 @@ def test_unit_mismatch_is_in_the_apps_validation_and_blank_is_unknown():
             {"id": "output", "type": "output", "data": {}}],
             "edges": [{"source": "input", "target": "a"}, {"source": "a", "target": "output"}]}
 
-    assert any("Seal life" in w for w in rbd_analysis.validate_graph(graph("hours", "cycles"))["warnings"])
+    check = rbd_analysis.validate_graph(graph("hours", "cycles"))
+    assert not check["valid"] and any("Seal" in e and "usage rate" in e for e in check["errors"])
     for d, m in (("Hours", "hrs"), ("hours", ""), ("", "cycles"), ("Hours", None)):
         assert rbd_analysis.unit_warnings(graph(d, m)) == [], (d, m)
 

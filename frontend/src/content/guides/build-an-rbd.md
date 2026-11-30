@@ -47,15 +47,30 @@ under the canvas says so and names these ways. Series is a straight chain;
 parallel is two blocks that both branch from the same predecessor and both
 feed the same successor.
 
-**+ Add block** can do more of the wiring for you. Select a block first and it offers
-**Add after (in series)**, which puts the new block between that block and
-whatever it fed, and **Add alongside (in parallel)**, which adds a copy of the
-selected block (its model and settings, named "Pump 2") with the same
-connections and merges the pair through a junction. Change the copy's model if
-the redundant unit differs. Select a line of
-blocks joined one after another and **Add alongside the selection** bypasses the
-whole line. Select a connection and **Insert on this line** splits it. A
-connection never fails, so there's nothing to put alongside one.
+**+ Add block** can do more of the wiring for you. Select a block first and its
+menu starts with three choices, next to that block:
+
+- **New block after it (in series)** puts a new block between that block and
+  whatever it fed.
+- **New block beside it (in parallel)** puts a new, empty block beside it: fed
+  by what feeds it and merged with it through a junction, so either one is
+  enough. Give it its own model. This is how you build two different trains
+  side by side.
+- **Copy of it beside it (in parallel)** does the same with a copy of the
+  selected block (its model and settings, named "Pump 2"), for another of the
+  same.
+
+Select a line of blocks joined one after another and **New block beside them**
+bypasses the whole line. Select a connection and **Insert on this line** splits
+it. A connection never fails, so there's nothing to put beside one.
+
+**A vote over several blocks:** select the blocks (`Shift`-click each, or drag a
+box round them), then choose **+ Add block → Voting node over the 3 selected…**
+and set how many must work. The selected blocks become its branches, side by
+side, each fed by what fed them, and the vote feeds what came after them. That
+works on blocks + Add block laid in series too: three transmitters in a row
+become a 2 of 3 vote in one step. **Junction joining the selected** does the same
+with any one branch enough.
 
 Dragging every link gets tedious once a diagram grows, so there's a shortcut:
 **select two or more blocks and press `C`**. Blocks are grouped into columns by
@@ -78,8 +93,12 @@ which shows them at a glance (for example "Hours · Non-repairable"). Open it to
 set the **Time unit**: pick one from its list or type your own. Everything in
 the diagram should share one time base. A block whose model was fitted in
 another unit of time (days in an hours diagram) shows its figures in that unit
-and is converted for the results; one in a unit that can't be converted
-(cycles in an hours diagram) is flagged on the block ("! cycles, not hours"). **Kind** says what the diagram is: **Non-repairable** (reliability over
+and is converted for the results. A model in a measure of use rather than time
+(cycles, landings or starts in an hours diagram) needs to know how much the block
+is used: open the block and set its **usage rate** (for example "Cycles per hour:
+30"), and its life is put on the diagram's clock (3,000 cycles at 30 an hour is
+100 hours). Until it has one, the block is flagged ("! set cycles per hour") and
+no number is worked out: Reliafy never reads cycles as hours. **Kind** says what the diagram is: **Non-repairable** (reliability over
 time, this guide), **Repairable** (availability) or **Network**. The **Safety
 function** switch is there too. The **⋯** menu at the right holds the rest,
 including **Auto-arrange** to tidy the layout.

@@ -328,7 +328,7 @@ test("a sample diagram fits a phone's canvas", async ({ page }) => {
 
 // A new diagram built from the Add block menu alone is connected: the first
 // block goes between Input and Output, "add after" keeps Output ahead of the
-// chain, and "add alongside" merges the pair through a junction into Output.
+// chain, and "new block beside it" merges the pair through a junction into Output.
 test("a new diagram built with Add block is connected from Input to Output", async ({ page, problems }) => {
   await open(page, "/systems/b");
   const nodes = page.locator(".react-flow__node");
@@ -339,9 +339,9 @@ test("a new diagram built with Add block is connected from Input to Output", asy
   await menuItem(/^Component$/);
   await expect(nodes.filter({ hasText: "Component 1" })).toHaveCount(1);
   await expect(page.locator(".react-flow__edge")).toHaveCount(2);
-  await menuItem("Add after (in series)");
+  await menuItem("New block after it (in series)");
   await expect(nodes.filter({ hasText: "Component 2" })).toHaveCount(1);
-  await menuItem("Add alongside (in parallel)");
+  await menuItem("New block beside it (in parallel)");
   await expect(nodes.filter({ hasText: "Component 3" })).toHaveCount(1);
   await expect(page.locator(".react-flow__node-knode")).toHaveCount(1);
 

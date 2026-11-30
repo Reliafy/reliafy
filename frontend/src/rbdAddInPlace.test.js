@@ -196,7 +196,11 @@ test("the menu's in-place items for each selection", () => {
   assert.equal(inPlaceItems(g.nodes, g.edges), null);
   const one = inPlaceItems(sel(["a"]), g.edges);
   assert.deepEqual(one.ids, ["a"]);
-  assert.deepEqual(one.items.map((i) => [i.key, i.reason]), [["after", null], ["alongside", null]]);
+  assert.deepEqual(one.items.map((i) => [i.key, i.reason]), [["after", null], ["beside", null], ["alongside", null]]);
+  // Series and parallel worded alike, so beside is as easy to find as after (#898).
+  assert.deepEqual(one.items.map((i) => i.label), ["New block after it (in series)", "New block beside it (in parallel)",
+    "Copy of it beside it (in parallel)"]);
+  assert.equal(one.name, "a");
   const ends = inPlaceItems(sel(["input"]), g.edges);
   assert.ok(ends.items.every((i) => /Input and Output/.test(i.reason)));
   const chain = inPlaceItems(sel(["b", "a"]), g.edges);
@@ -205,6 +209,7 @@ test("the menu's in-place items for each selection", () => {
   const vote = inPlaceItems(gate.nodes.map((x) => ({ ...x, selected: x.id === "vote" })), gate.edges);
   assert.equal(vote.items[0].reason, null);
   assert.match(vote.items[1].reason, /never fail/);
+  assert.match(vote.items[2].reason, /never fail/);
   const edge = inPlaceItems(g.nodes, g.edges.map((x) => ({ ...x, selected: x.id === "a-b" })));
   assert.deepEqual([edge.edge, edge.items.map((i) => i.key)], ["a-b", ["split"]]);
   const two = inPlaceItems(g.nodes, g.edges.map((x) => ({ ...x, selected: true })));

@@ -36,7 +36,7 @@ import pandas as pd
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
 from backend.services import model_units, rbd_repeats, rbd_unavailability
 from backend.services.method_labels import generic_engine_fields, hide_engine_names, route_reason
-from backend.units import normalize_unit, unit_in_text
+from backend.units import normalize_unit, singular_unit, unit_in_text
 from repyability.rbd.helper_classes import PerfectReliability
 from repyability.rbd.non_repairable_rbd import NonRepairableRBD
 from repyability.rbd.repairable_rbd import RepairableRBD
@@ -1003,6 +1003,7 @@ def _build_rbd(
     # Blocks fitted in another unit of the same kind, converted to the diagram's (and a
     # sub-system's blocks to this diagram's, the clock they're evaluated on).
     graph, _ = model_units.convert_graph(graph)
+    refuse_unconverted(graph)  # a model in cycles, landings or starts with no usage rate: no number
     resolve_subsystem = model_units.subsystem_resolver(resolve_subsystem, graph.get("unit"))
     if isinstance(graph.get("network"), dict):  # #160: an undirected network has its own analysis
         from backend.services.rbd_network import NETWORK_ONLY
@@ -1260,6 +1261,7 @@ def validate_graph(
     with rbd_standby.simulation("check") as simulated:
         out = _validate_graph(graph, resolve_subsystem)
     out = _with_needed_models(out, graph)
+    out = _with_unconverted(out, graph, resolve_subsystem)
     if not out.get("empty"):
         # The vote nodes whose number needed doesn't fit their wiring, for the builder to mark on
         # the node and offer its fix (``all_must_work``: "Make it 1 of 2").
@@ -1276,6 +1278,22 @@ def validate_graph(
             **(out.get("non_analytic_nodes") or {}),
             **{label: f"standby, simulated from {rbd_standby.SIM_LIVES:,} lifetimes with Pro" for label in labels}}
     return out
+
+
+def _with_unconverted(out: dict, graph: dict, resolve_subsystem=None) -> dict:
+    """A check whose blocks have models in another kind of unit and no usage rate: not valid, no
+    calculation, one message naming them (``needs_rate``: [{id, label, from, to}], for the app to
+    link each block), never "Valid" beside a number read in the wrong unit."""
+    if out.get("empty"):
+        return out
+    blocks = unconverted_blocks(graph)
+    if resolve_subsystem is not None:
+        blocks += _subsystem_unconverted(graph, resolve_subsystem, (graph or {}).get("unit"))
+    if not blocks:
+        return out
+    errors = [e for e in out.get("errors") or [] if "Nothing is worked out until" not in e]
+    return {**out, "valid": False, "can_calculate": False, "errors": [*errors, unconverted_message(blocks)],
+            "needs_rate": blocks}
 
 
 def _with_needed_models(out: dict, graph: dict) -> dict:
@@ -1590,6 +1608,8 @@ def unit_warnings(graph: dict, labels: Optional[dict] = None) -> list:
         running = _operating_base(model.get("unit")) == diagram
         if running and repairable and _runs_part_time(data):
             continue  # the duty turns the diagram's clock into running time
+        if _needs_rate(model, graph.get("unit")):
+            continue  # refused until it has a usage rate (unconverted_blocks), never read as it is
         label = (labels or {}).get(node.get("id")) or data.get("label") or node.get("id")
         name = f" “{model['name']}”" if model.get("name") else ""
         in_diagram = unit_in_text(graph.get("unit"))
@@ -1606,6 +1626,84 @@ def unit_warnings(graph: dict, labels: Optional[dict] = None) -> list:
             f"diagram's unit is {in_diagram} — its parameters are read as "
             f"{in_diagram}, not converted. Use a model in the diagram's unit, or "
             "change the diagram's unit.")
+    return out
+
+
+def _needs_rate(model, diagram_unit) -> bool:
+    """Whether a block's model counts in a unit of another kind from the diagram's (cycles,
+    landings or starts in an hours diagram) with no usage rate to convert it: its numbers would be
+    read as the diagram's unit, so nothing is worked out from it. A model in running time of the
+    diagram's own unit ("flight hours" in hours) is a warning instead (unit_warnings)."""
+    if not isinstance(model, dict) or not model_units.convertible_kind(model):
+        return False
+    if not model_units.other_kind(model.get("unit"), diagram_unit):
+        return False
+    if _operating_base(model.get("unit")) == normalize_unit(diagram_unit):
+        return False
+    return model_units.usage_rate(model) is None
+
+
+def unconverted_blocks(graph: dict, labels: Optional[dict] = None, prefix: str = "") -> list:
+    """The blocks whose model counts in a unit of another kind from the diagram's and has no usage
+    rate (:func:`_needs_rate`): ``[{id, label, from, to}]``, in the diagram's order."""
+    diagram = (graph or {}).get("unit")
+    out = []
+    for node in (graph or {}).get("nodes") or []:
+        if not isinstance(node, dict):
+            continue
+        data = node.get("data") or {}
+        model = data.get("model")
+        if not _needs_rate(model, diagram):
+            continue
+        label = prefix + str((labels or {}).get(node.get("id")) or data.get("label") or node.get("id"))
+        out.append({"id": node.get("id"), "label": label, "from": unit_in_text(model.get("unit")),
+                    "to": unit_in_text(diagram)})
+    return out
+
+
+def unconverted_message(blocks: list) -> str:
+    """What to do about blocks in another unit, in plain words, naming each."""
+    one = blocks[0]
+    per = singular_unit(one["to"]) or one["to"]
+    if len(blocks) == 1:
+        return (f"“{one['label']}” has a model in {one['from']}, but this diagram counts in {one['to']}. Nothing is "
+                f"worked out until it says how many {one['from']} it uses per {per}: open the block and set its usage "
+                f"rate ({one['from']} per {per}), or use a model in {one['to']}.")
+    names = ", ".join(f"“{b['label']}” ({b['from']})" for b in blocks)
+    return (f"These blocks have models in another unit from this diagram's {one['to']}: {names}. Nothing is worked "
+            f"out until each says how many of its units it uses per {per}: open each block and set its usage rate, "
+            f"or use models in {one['to']}.")
+
+
+def refuse_unconverted(graph: dict, resolve_subsystem=None) -> None:
+    """Raise :class:`AnalysisError` when a block (or a sub-system's block) has a model in a unit of
+    another kind and no usage rate: never a number read in the wrong unit."""
+    blocks = unconverted_blocks(graph)
+    if resolve_subsystem is not None:
+        blocks += _subsystem_unconverted(graph, resolve_subsystem, (graph or {}).get("unit"))
+    if blocks:
+        raise AnalysisError(unconverted_message(blocks))
+
+
+def _subsystem_unconverted(graph: dict, resolve_subsystem, unit, prefix: str = "",
+                           visited: frozenset = frozenset()) -> list:
+    out: list = []
+    for node in (graph or {}).get("nodes") or []:
+        if not isinstance(node, dict) or node.get("type") != "subsystem":
+            continue
+        data = node.get("data") or {}
+        sub_id = (data.get("rbd") or {}).get("id")
+        if not sub_id or sub_id in visited:
+            continue
+        try:
+            sub = resolve_subsystem(sub_id)
+        except Exception:  # noqa: BLE001 - the analysis reports a missing sub-system itself
+            sub = None
+        if not isinstance(sub, dict):
+            continue
+        label = prefix + str(data.get("label") or node.get("id")) + " › "
+        out += unconverted_blocks({**sub, "unit": unit}, prefix=label)
+        out += _subsystem_unconverted(sub, resolve_subsystem, unit, label, visited | {sub_id})
     return out
 
 
@@ -2972,6 +3070,7 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
 
     current_state = state  # the blocks' states now (the loop below reads each block's pin as ``state``)
     graph, _ = model_units.convert_graph(graph)  # blocks fitted in another unit of the same kind
+    refuse_unconverted(graph)  # a model in cycles, landings or starts with no usage rate: no number
     if isinstance(graph.get("network"), dict):  # #160: a network is never an availability diagram
         from backend.services.rbd_network import NETWORK_ONLY
 
