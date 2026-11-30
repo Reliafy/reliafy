@@ -125,6 +125,12 @@ steady rate.
 
 ![The mean cumulative function: observed steps against the fitted curve](/guides/img/recurrent-02-mcf.png)
 
+Every chart on a repairable model (the MCF, failures by cause, the Calculator's
+curve, each system's next failure and the Duane plot) has a **CSV** button
+beside PNG and SVG. It saves the numbers drawn, at full precision: for the MCF,
+the observed steps with their 90% two-sided band, then the fitted curve, with
+the time unit in the column names.
+
 The number that formalises this is **β**:
 
 - **β below 1** — failures come slower as time goes on.

@@ -6,6 +6,8 @@ import { ciText, effectTone, familyOf } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { ciPct } from "../levels.js";
+import { csvFileName } from "../csv.js";
+import { causesCsvRows, mcfCsvRows, nextFailureCsvRows } from "../recurrentCsv.js";
 
 // The charts of a repairable model's tabs, each filling its box in the model
 // frame (components/model/): the mean cumulative function (all failures, or
@@ -58,7 +60,9 @@ export function McfPlot({ r, name }) {
     xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero" },
     yaxis: { title: { text: "Cumulative failures per system (MCF)" }, rangemode: "tozero" },
   };
-  return <Plot fill data={traces} layout={layout} download={`${name || r.model?.name || "Repairable model"} — MCF`} />;
+  const title = name || r.model?.name || "Repairable model";
+  return <Plot fill data={traces} layout={layout} download={`${title} — MCF`}
+               csv={{ rows: () => mcfCsvRows(r), filename: csvFileName(title, "MCF") }} />;
 }
 
 // "#2f6df6" → "rgba(47,109,246,a)".
@@ -90,7 +94,8 @@ export function CausesPlot({ r, name, chosen }) {
     xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero" },
     yaxis: { title: { text: "Cumulative failures per system" }, rangemode: "tozero" },
   };
-  return <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — MCF by cause`} />;
+  return <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — MCF by cause`}
+               csv={{ rows: () => causesCsvRows(r), filename: csvFileName(name || "Repairable model", "MCF by cause") }} />;
 }
 
 // The Effects tab (covariate models): each covariate's rate ratio with its 90%
@@ -174,7 +179,8 @@ export function NextFailureView({ r, name }) {
       className="rec-next"
       main={
         <PlotCard title="Each system's chance of running on without a failure">
-          <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — next failure`} />
+          <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — next failure`}
+                csv={{ rows: () => nextFailureCsvRows(r), filename: csvFileName(name || "Repairable model", "next failure") }} />
         </PlotCard>
       }
       side={
