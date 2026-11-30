@@ -1577,6 +1577,31 @@ def model_at_rate(
         return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid usage rate.")})
 
 
+@router.post("/models/{model_id}/gof-test")
+def gof_test_model(
+    model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
+) -> JSONResponse:
+    """The Anderson-Darling goodness-of-fit test (backend.gof_test) of a saved non-repairable model on its
+    own data, for a model saved before fits carried it. Saves nothing."""
+    from backend import gof_test
+
+    model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
+    if model is None:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    if model.kind != "distribution" or (model.results or {}).get("no_finite_maximum"):
+        return JSONResponse(status_code=422, content={
+            "detail": "The goodness-of-fit test is for a single distribution fitted with a finite maximum."})
+    try:
+        entry = models_service.get_live_model(session, model_id, [*ctx.read_owners, model.owner_id]) or {}
+    except (models_service.ModelNotFound, FitError):
+        entry = {}
+    out = gof_test.test(entry.get("model"))
+    if out is None:
+        return JSONResponse(status_code=422, content={
+            "detail": "This model can't be tested: it needs its data, and a single fitted distribution."})
+    return JSONResponse(content=out)
+
+
 @router.post("/models/{model_id}/compare")
 def compare_model(
     model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)

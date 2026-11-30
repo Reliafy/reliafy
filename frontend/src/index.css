@@ -3215,6 +3215,9 @@ h1 .chip,
 }
 
 /* Goodness-of-fit tab: same card format as the side-rail cards. */
+.gof-test-card { margin-top: var(--space-4); }
+.gof-test-card .gof-test-words { margin: 0; padding: var(--space-2) var(--space-4); }
+.gof-test-bare .gof-test-words { margin: var(--space-2) 0 0; }
 .gof-metrics-card {
   max-width: 420px;
   border: 1px solid var(--border);

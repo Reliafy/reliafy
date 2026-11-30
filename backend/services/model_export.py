@@ -443,12 +443,35 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
         *_print_params_lines(name, with_intervals=not no_max),
         *([""] + ["# The extra fitted quantities from the fit options."] + extras if extras else []),
         *_life_lines(unit, bounds=bounds),
+        *_gof_test_lines(results),
     ]
     return px.assemble(
         px.header(model.name, f"a {entry['name']} life model.", notes=[what[0].upper() + what[1:] + ".",
                                                                      *head_notes], unit=unit),
         _imports(name, *(["from_dict"] if _hazard_ratio(results) else [])), px.PRINT_HELPERS, [""], _WALD,
         ["", ""], body)
+
+
+def _gof_test_lines(results: dict) -> list[str]:
+    """The Anderson-Darling test as the page shows it (backend/gof_test.py): SurPyval's statistic and its
+    parametric-bootstrap p-value, with the same refits and seed."""
+    gt = results.get("gof_test") or {}
+    if not gt.get("n_boot"):
+        return []
+    from backend import gof_test
+
+    return [
+        "",
+        "# Does the distribution describe the data at all? The Anderson-Darling statistic (how far the data",
+        "# sit from the fitted curve, tails weighted) and how often data drawn from this fitted model sit at",
+        "# least that far off (the p-value, from refits to simulated data). A small p-value is evidence the",
+        "# distribution doesn't fit; a large one is no proof that it does.",
+        "from surpyval.diagnostics.univariate import bootstrap",
+        "",
+        f"gof = bootstrap(model, {int(gt['n_boot'])}, random_state={gof_test.SEED})",
+        "print_value(\"Anderson-Darling\", gof[\"observed\"][\"AD\"])",
+        "print_value(\"Anderson-Darling p-value\", gof[\"p\"][\"AD\"])",
+    ]
 
 
 def _hazard_ratio(results: dict) -> float | None:

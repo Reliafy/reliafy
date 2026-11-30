@@ -381,6 +381,18 @@ model expects them, the ranking of every other distribution on the same data,
 and the fit statistics (log-likelihood, AIC, AICc and BIC). **Data** lists the
 failures, how the model was fitted and every parameter.
 
+AIC only ranks distributions against each other: the best of a bad bunch still
+comes first. The **Goodness-of-fit test** card answers the other question,
+whether the distribution describes the data at all. It gives the
+Anderson-Darling statistic (how far the data sit from the fitted curve, with
+extra weight in the tails) and a p-value: how often data drawn from the fitted
+model would sit at least that far off, found by refitting simulated data
+censored as yours were. A small p-value (under 0.05 or 0.10, say) is evidence
+the distribution doesn't fit; a large one means the data give no reason to
+doubt it, which isn't proof it is right. The Best fit ranking lists each
+candidate's Anderson-Darling statistic beside its AIC. Inspection data (failures
+found between two checks) has no such test, and the card says so.
+
 ![A fitted Weibull model: probability plot, parameters and the failure pattern](/guides/img/fit-02-result.png)
 
 The **probability plot** is the one to look at first. It puts your data on paper

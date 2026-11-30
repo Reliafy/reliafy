@@ -414,6 +414,11 @@ export function compareModel(id) {
   return request(`/api/models/${id}/compare`, { method: "POST" });
 }
 
+// The Anderson-Darling goodness-of-fit test of a saved model saved before fits carried it.
+export function gofTestModel(id) {
+  return request(`/api/models/${id}/gof-test`, { method: "POST" });
+}
+
 export function listModels() {
   return request("/api/models");
 }

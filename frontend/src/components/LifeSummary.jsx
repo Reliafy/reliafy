@@ -195,6 +195,10 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
   const current = currentId !== undefined ? currentId
     : result.distribution_id === "mixture" ? null : result.distribution_id;
   const rows = compareRows(selection.candidates, key, current);
+  // Each candidate's Anderson-Darling statistic (a column added beside the ranking): how far the data
+  // sit from its curve. Its p-value is the fit's own, in Goodness of fit.
+  const adOf = Object.fromEntries((selection.candidates || []).filter((c) => c.ad != null).map((c) => [c.id, c.ad]));
+  const hasAd = Object.keys(adOf).length > 0;
   return (
     <div className="compare-dists">
       {title && <div className="gofh">{title}</div>}
@@ -207,6 +211,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
               <th>{nameHeading}</th><th title="Number of parameters fitted">Parameters</th><th>{label}</th>
               <th>Δ{label}</th><th>Verdict</th>
               {columns.map((c) => <th key={c.key} title={c.title}>{c.label}</th>)}
+              {hasAd && <th title="Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.">Anderson-Darling</th>}
             </tr>
           </thead>
           <tbody>
@@ -229,6 +234,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
                   </td>
                   {columns.map((c) => <td key={c.key}>{c.render(r.source)}</td>)}
+                  {hasAd && <td>{adOf[r.id] != null ? formatNumber(adOf[r.id], { sig: 3 }) : "—"}</td>}
                 </tr>
               );
             })}
@@ -237,6 +243,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
       </ScrollCue>
       <p className="muted-line">
         Lower {label} is better.{key === "neg_ll" ? "" : ` Under 2 apart, the data can't tell two ${nameHeading === "Distribution" ? "distributions" : "models"} apart.`}
+        {hasAd ? " AIC only ranks the distributions; Anderson-Darling says how far each sits from the data (lower is closer), and Goodness of fit gives this fit's p-value." : ""}
         {onPick ? " Pick a name to fit that one instead." : ""}
       </p>
       {(selection.guidance || []).map((g) => <p key={g} className="muted-line compare-guidance">{g}</p>)}
@@ -396,7 +403,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
         <Modal title="Fit statistics" onClose={() => setStatsOpen(false)}
                footer={<div className="row m-0 ml-auto">
                  <button onClick={() => setStatsOpen(false)}>Done</button></div>}>
-          <GoodnessOfFit gof={result.gof} n={result.n} note={result.gof_note} bestFit={bestFit || !!compare} />
+          <GoodnessOfFit gof={result.gof} n={result.n} note={result.gof_note} bestFit={bestFit || !!compare}
+                         test={result.gof_test} />
           {result.kind === "distribution" && (
             <CompareDistributions result={result} compare={compare}
                                   onPick={onPick && ((id) => { setStatsOpen(false); onPick(id); })} />
