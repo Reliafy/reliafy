@@ -1378,11 +1378,7 @@ def next_failure(model, age, within=None, quantiles=None) -> dict:
     if _is_renewal(model):
         from backend import recurrent_models as extra
 
-        out = extra.renewal_next_failure(model, age, within=within, quantiles=quantiles)
-        if float(getattr(model, "restoration", 1.0)) == 0.0 and getattr(model, "kijima_type", None):
-            out["assumption"] = ("As good as new: every repair renews the system, so its next failure depends only "
-                                 "on the time since its last repair (the age given here).")
-        return out
+        return extra.renewal_next_failure(model, age, within=within, quantiles=quantiles)
     age = float(age)
     if not np.isfinite(age) or age < 0:
         raise FitError("The age must be zero or a positive time.")
