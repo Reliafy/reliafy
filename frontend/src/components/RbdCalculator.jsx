@@ -1,3 +1,4 @@
+import { needsUsageRate } from "../unitConvert.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link } from "react-router-dom";
@@ -1539,6 +1540,9 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                         onChange={(e) => onChange(b.id, { value: e.target.value })}
                       />
                     )}
+                    {timed && b.own && (
+                      <small className="muted"> {String(b.own).toLowerCase()}</small>
+                    )}
                   </td>
                 </tr>
               );
@@ -1703,10 +1707,14 @@ export default function RbdCalculator({
       (graph.nodes || [])
         // A condition-based block is already as of now (its unit's age from
         // its readings): another age would condition it twice.
+        // A one-shot block (a chance per demand) has no age either.
         .filter((n) => n.type === "component" && !["working", "failed"].includes(n.data?.state)
-          && n.data?.model?.kind !== "joint")
-        .map((n) => ({ id: n.id, label: n.data?.label || n.id })),
-    [graph.nodes]
+          && n.data?.model?.kind !== "joint" && n.data?.model?.kind !== "per_demand")
+        // A block counted in landings or starts (no usage rate) takes its age in them: a mission whose
+        // phases count them runs it on them.
+        .map((n) => ({ id: n.id, label: n.data?.label || n.id,
+                       own: needsUsageRate(n.data?.model, graph.unit) ? n.data.model.unit : null })),
+    [graph.nodes, graph.unit]
   );
 
   // "As of now" on a diagram saved from (or linked to) the tree: read each block's age from the
@@ -1870,7 +1878,7 @@ export default function RbdCalculator({
       setRunBand({ asked: bandOn && !graph.repairable, reason: bandOn ? null : band.on === false ? "off" : bandAuto.reason });
       setResultSig(sentSig);
       // The blocks' states the figures are from, for the phased mission beside them.
-      if (onCurrentState && !graph.repairable) onCurrentState(res.current_state || null);
+      if (onCurrentState) onCurrentState(res.current_state || null);
       if (res.free_sims) setQuickOffer(res.free_sims);
       if (res.job) {
         // The exact figures now; the simulation is queued on the calculation

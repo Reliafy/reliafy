@@ -2306,11 +2306,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           </button>
           <div className="rbd-menu-sep" role="separator" />
           <button className="ovm-item" onClick={autoLayout}>Auto-arrange</button>
-          {!repairable && !network && (
+          {!network && (
             <button
               className="ovm-item"
               onClick={() => setModal("phases")}
-              title="A mission through phases (take-off, cruise, landing), each with its own duration and the blocks it needs"
+              title={repairable ? "Its next mission through phases, with no repairs during it: each phase with its own duration and the blocks it needs"
+                : "A mission through phases (take-off, cruise, landing), each with its own duration and the blocks it needs"}
             >
               Phased mission…{mission.phases?.length ? " ✓" : ""}
             </button>
@@ -2690,7 +2691,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         active={tab === "calc"}
         name={savedRbdName}
         onEdit={savedRbdReadOnly ? null : () => setModal("phases")}
-        currentState={repairable ? null : asOfState}
+        currentState={asOfState}
       />
       <RbdRepairAvailability
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}

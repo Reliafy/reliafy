@@ -80,8 +80,8 @@ def test_missions_are_saved_renamed_and_deleted_on_the_rbd():
         rm.remove(g, one["id"])
     with pytest.raises(GraphError, match="two missions are named"):
         normalize_graph({**g, "missions": [{"id": "x1", "name": "A"}, {"id": "x2", "name": "a"}]})
-    with pytest.raises(rm.MissionError, match="non-repairable"):
-        rm.save({**g, "repairable": True}, name="No")
+    # A repairable diagram takes a mission too: its next one, flown with no repairs.
+    assert rm.save({**g, "repairable": True}, name="Next run")[1]["name"] == "Next run"
 
 
 def test_a_diagram_s_own_phases_read_as_one_mission_and_stay_where_they_are():

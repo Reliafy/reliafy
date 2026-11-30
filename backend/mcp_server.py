@@ -4398,7 +4398,7 @@ def create_rbd(
         "analyse rbd then reports the production availability — the share of the demand delivered — and "
         "the output lost over the period."))] = None,
     phases: Annotated[Optional[list[MissionPhase]], Field(max_length=50, description=(
-        "Non-repairable only: a phased mission — the phases in order, each with a duration, the blocks it doesn't "
+        "A phased mission (on a repairable diagram: its next mission, no repairs during it) — the phases in order, each with a duration, the blocks it doesn't "
         "need and per-phase knode counts. analyse rbd then adds phased_mission (mission reliability, each "
         "phase's failure probability, the riskiest phase)."))] = None,
     conditions: Annotated[Optional[list[dict]], Field(description=(
@@ -4458,8 +4458,8 @@ def create_rbd(
 def _mission_settings(phases, network, repairable: bool, stages: bool) -> dict:
     """change rbd_create's phased mission and network settings (#160) as graph keys."""
     out: dict[str, Any] = {}
-    if (phases or network) and repairable:
-        raise ToolError("phases and network apply to non-repairable diagrams — drop repairable=true.")
+    if network and repairable:
+        raise ToolError("a network applies to non-repairable diagrams — drop repairable=true.")
     if phases and network:
         raise ToolError("A diagram is either a phased mission or a network, not both.")
     if network is not None:
@@ -4631,7 +4631,7 @@ class SetOp(_Op):
         "The demand, capacity unit and period for the production availability; fields left out are kept, 0 or "
         "\"\" clears one. Blocks' capacities are update_node capacity."))
     phases: Optional[list[MissionPhase]] = Field(None, max_length=50, description=(
-        "Non-repairable: replaces the phased mission's phases ([] clears them)."))
+        "Replaces the phased mission's phases ([] clears them); on a repairable diagram, its next mission."))
     network: Optional[Union[bool, NetworkTerminals]] = Field(None, description=(
         "true or {source, target}: read the diagram as an undirected network between those terminals (default "
         "input and output); false: back to a block diagram."))
@@ -5741,7 +5741,7 @@ def save_rbd_mission(
         "'calendar', label?: e.g. 'flight hours', start: 'now' | 'YYYY-MM-DD', calendar: {linked: true} (its "
         "position's duty) | {hours_per_day, days_per_week}, from: 'new' | 'today' (blocks at today's ages)}."))] = None,
 ) -> dict[str, Any]:
-    """Add, change or delete a named phased mission on a non-repairable diagram: phases with durations, blocks
+    """Add, change or delete a named phased mission (on a repairable diagram: its next one): phases, blocks
     not needed, vote counts and Use / Environment values per phase (values once per phase, block_values per
     block). Missions belong to the positions the RBD is linked to."""
     user, db = _caller(ctx), _db()

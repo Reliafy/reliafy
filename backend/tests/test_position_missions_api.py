@@ -129,7 +129,7 @@ def test_its_answers_are_read_through_analyse_rbd_mission(maint):
 
 def test_a_repairable_rbd_is_flown_as_the_app_flies_it(maint):
     """The app copies a repairable RBD without its repairs; the API does the same, and the
-    repairable diagram itself still takes no mission (change rbd_mission's rule is unchanged)."""
+    repairable diagram itself now takes a mission too (its next one, with no repairs)."""
     pid, rbd_id = _position_with_rbd(maint, repairable=True)
     models = maint.post("/api/v1/maintenance/get.position", {"id": pid}).json().get("models") or []
     link = next(x["id"] for x in models if x.get("model_id") == rbd_id)
@@ -139,5 +139,5 @@ def test_a_repairable_rbd_is_flown_as_the_app_flies_it(maint):
     assert got["built_from"] == "copy" and "repairs and planned work" in got["notes"][0]
     copy = maint.post("/api/v1/get/rbd", {"id": got["rbd"]["id"]}).json()
     assert copy.get("repairable") is False
-    refused = maint.post("/api/v1/change/rbd_mission", {"rbd_id": rbd_id, "name": "x", "phases": SORTIE})
-    assert refused.status_code >= 400 and "non-repairable" in refused.text
+    added = maint.post("/api/v1/change/rbd_mission", {"rbd_id": rbd_id, "name": "x", "phases": SORTIE})
+    assert added.status_code == 200, added.text

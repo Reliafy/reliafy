@@ -108,7 +108,7 @@ class OnMissionClock:
 def wanted(phases: list[dict]) -> bool:
     """Whether a mission is put on this clock: some phase counts a one-shot block's demands, or a
     measure of use other than time (landings, starts)."""
-    return any(p.get("demands") or p.get("usage") for p in phases or [])
+    return any(p.get("demands") or p.get("usage") or p.get("usage_rates") for p in phases or [])
 
 
 def counted_units(phases) -> dict[str, str]:

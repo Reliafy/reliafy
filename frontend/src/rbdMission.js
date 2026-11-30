@@ -147,6 +147,13 @@ export function usageText(usage) {
     .map(([u, v]) => `${Number(v).toLocaleString("en-GB")} ${String(u).toLowerCase()}`).join(" · ");
 }
 
+// The diagram's blocks on a life on two clocks (hours and starts): a phase can set how many starts an
+// hour each makes in it. [{ id, label, words }] with the model's clock words.
+export function twoClockBlocks(nodes) {
+  return (nodes || []).filter((n) => n.type === "component" && n.data?.model?.kind === "two_clock")
+    .map((n) => ({ id: n.id, label: n.data?.label || n.id, model: n.data.model }));
+}
+
 // The diagram's one-shot blocks called on a number of times (a chance per demand, not at a rate):
 // the blocks a phase can count demands for.
 export function oneShotBlocks(nodes) {
@@ -223,6 +230,16 @@ export function cleanPhases(rows, nodes) {
       else use[u] = num;
     }
     if (Object.keys(use).length) out.usage = use;
+    // A two-clock block's rate in the phase (starts per hour), in place of its own.
+    const twoClock = new Set(twoClockBlocks(nodes).map((b) => b.id));
+    const rates = {};
+    for (const [id, v] of Object.entries(r.usage_rates || {})) {
+      if (!twoClock.has(id) || String(v ?? "").trim() === "") continue;
+      const num = Number(v);
+      if (!Number.isFinite(num) || num < 0) errors.push(`${where}: a usage rate must be a number of 0 or more.`);
+      else rates[id] = num;
+    }
+    if (Object.keys(rates).length) out.usage_rates = rates;
     if (r.values && Object.keys(r.values).length) out.values = { ...r.values };
     const bv = Object.fromEntries(Object.entries(r.block_values || {}).filter(([id]) => blocks.has(id)));
     if (Object.keys(bv).length) out.block_values = bv;
