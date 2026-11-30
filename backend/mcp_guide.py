@@ -181,7 +181,7 @@ grp_i / grp_ii, ara, ari, g1. windows give observation gaps; causes add each cau
 demonstrated MTBF's lower bound, trend and goodness-of-fit tests, and (imperfect repair) the repair \
 effectiveness and each system's next failure.
 - analyse next_failure: at a system's age, the chance of a failure within given times and the \
-time to the next one; on a fitted minimal-repair model, each chance has its 90% one-sided upper bound \
+time to the next one; on a fitted model (minimal or imperfect repair), each chance has its 90% one-sided upper bound \
 (prob_failure_upper) and each quantile its 90% one-sided lower bound (time_ahead_lower). analyse growth_projection: the MTBF a growth test reaches once its fixes \
 are in (BD modes with fix-effectiveness factors).
 - analyse optimal_overhaul: the overhaul interval for a system whose failure rate rises (minimal-repair model, β > 1).

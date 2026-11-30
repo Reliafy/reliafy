@@ -1483,9 +1483,9 @@ def next_failure(model, age, within=None, quantiles=None) -> dict:
         from backend import recurrent_models as extra
 
         out = extra.renewal_next_failure(model, age, within=within, quantiles=quantiles)
-        out["bounds_note"] = ("No bounds for an imperfect-repair model's next failure yet: the figures are the "
-                              "fit's best estimate.")
-        return out
+        out["level"] = NEXT_FAILURE_LEVEL
+        out["bounds_note"] = _renewal_next_failure_bounds(model, out["age"], out["within"], out["quantiles"])
+        return _json_safe(out)
     age = float(age)
     if not np.isfinite(age) or age < 0:
         raise FitError("The age must be zero or a positive time.")
@@ -1579,6 +1579,78 @@ def _next_failure_bounds(model, age: float, rows: list, qs: list) -> str:
     return ("90% one-sided bounds on the safe side (an upper bound on the chance of a failure, a lower bound on the "
             f"time to it), from {P.shape[0]:,} draws of the fitted parameters.")
 
+
+
+def _renewal_next_failure_bounds(model, age: float, rows: list, qs: list) -> str:
+    """Add the fit's uncertainty to an imperfect-repair (or renewal) model's next failure, in place,
+    as :func:`_next_failure_bounds` does for minimal repair: each ``within`` row's 90% one-sided upper
+    bound on the chance of a failure and each quantile's 90% one-sided lower bound on the time to it.
+
+    The answer is for a system that has run ``age`` since new (or since its last renewal) with no
+    failure since, so no repair has happened yet and the repair parameter (Kijima q, ARA/ARI rho, G1 q)
+    doesn't enter: the next failure depends on the life parameters alone. They are drawn from their
+    block of the fit's covariance, which carries their correlation with the repair parameter (normal on
+    the log scale for a positive parameter, the same 2,000 draws and fixed seed as the minimal-repair
+    bounds), the chance and the time worked out under each draw, and the bound is their 90th or 10th
+    percentile. Returns the note the result states; a model with no covariance gets no bounds."""
+    from backend import recurrent_forecast as rf
+
+    cov = model_covariance(model)
+    p = np.asarray(model.params, dtype=float)
+    none = "No bounds: this model has no fit uncertainty (it was built from parameters)."
+    if cov is None or cov.shape != (p.size, p.size) or p.size < 2:
+        return none
+    life, sub = p[1:], cov[1:, 1:]  # the repair parameter leads
+    if not np.all(np.isfinite(sub)) or not np.all(np.diag(sub) > 0):
+        return none
+    logs = life > 0
+    J = np.where(logs, 1.0 / np.where(logs, life, 1.0), 1.0)
+    sub = sub * np.outer(J, J)
+    centre = np.where(logs, np.log(np.where(logs, life, 1.0)), life)
+    try:
+        z = rf._rng().multivariate_normal(centre, (sub + sub.T) / 2.0, size=rf.DRAWS, check_valid="raise",
+                                          method="eigh")
+    except (ValueError, np.linalg.LinAlgError):
+        return "No bounds: the fit's covariance can't be sampled (it isn't positive definite)."
+    draws = np.where(logs, np.exp(z), z)
+    spec = model.to_dict()
+    ahead = np.array([r["time_ahead"] for r in rows], dtype=float)
+    targets = np.array([1.0 - q["q"] for q in qs], dtype=float)  # the survival each quantile is reached at
+    probs = np.full((draws.shape[0], ahead.size), np.nan)
+    times = np.full((draws.shape[0], targets.size), np.nan)
+    horizon = max(float(age), 1.0)
+    with ignore_warnings(), np.errstate(all="ignore"):
+        for d, row in enumerate(draws):
+            try:
+                m = type(model).from_dict({**spec, "params": [float(v) for v in row]})
+                if ahead.size:
+                    sf = np.asarray(m.next_failure_sf(ahead, age=[age]), dtype=float).reshape(-1)
+                    probs[d] = 1.0 - sf
+                if targets.size:
+                    h = horizon
+                    for _ in range(40):
+                        grid = np.linspace(0.0, h, 2000)
+                        sf = np.asarray(m.next_failure_sf(grid, age=[age]), dtype=float).reshape(-1)
+                        if sf[-1] < 1e-4:
+                            break
+                        h *= 2.0
+                    if np.all(np.isfinite(sf)):
+                        times[d] = np.interp(targets, sf[::-1], grid[::-1])
+            except Exception:  # noqa: BLE001 - a draw the model can't take is left out
+                continue
+    hi_q, lo_q = NEXT_FAILURE_LEVEL, 1.0 - NEXT_FAILURE_LEVEL
+    for k, r in enumerate(rows):
+        v = probs[:, k]
+        v = v[np.isfinite(v)]
+        r["prob_failure_upper"] = float(np.quantile(v, hi_q)) if v.size else None
+    for k, q in enumerate(qs):
+        v = times[:, k]
+        v = v[np.isfinite(v)]
+        q["time_ahead_lower"] = max(0.0, float(np.quantile(v, lo_q))) if v.size else None
+    return ("90% one-sided bounds on the safe side (an upper bound on the chance of a failure, a lower bound on the "
+            f"time to it), from {draws.shape[0]:,} draws of the fitted life parameters. With no repair since that "
+            "age, the repair parameter doesn't change the next failure, so only the life parameters' uncertainty "
+            "enters.")
 
 # ---------------------------------------------------------------------------
 # Optimal overhaul interval (Barlow–Hunter minimal repair + overhaul)

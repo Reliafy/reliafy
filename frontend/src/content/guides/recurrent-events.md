@@ -243,9 +243,13 @@ lead time, use the spares card in a
 
 **Next failure**, on a saved model, takes one system's age now and a stretch
 ahead: the chance it fails in that stretch, the chance of none, the failures
-to expect, and the median time to its next failure. On a fitted minimal-repair
-model each comes with its 90% one-sided bound on the safe side: at most this
-chance of a failure, at least this long to the next one. The figures are the
+to expect, and the median time to its next failure. On a fitted model each
+comes with its 90% one-sided bound on the safe side: at most this chance of a
+failure, at least this long to the next one. On an imperfect-repair model
+(Kijima, ARA, ARI, G1) or a renewal model the age is the time since new (or
+since the last repair, for renewal) with no failure since: no repair has
+happened yet, so how good the repairs are doesn't change the answer, and the
+bounds come from the uncertainty in the life parameters alone. The figures are the
 same as the `analyse next_failure` tool's, and Download as Python prints them.
 
 ## Plan ahead
