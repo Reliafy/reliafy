@@ -159,7 +159,10 @@ process: shape per unit of time α and rate per unit of wear β; its mean wear i
 Give the wear limit and, if you like, its unit and a new part's wear. Under
 **As of now**, choose **Measured wear** and type today's reading: its life is
 then the time its wear takes to climb from that reading to the limit, whatever
-its age. A liner at 9.6 mm of 12 mm, wearing 1 mm per 1,000 hours on average,
+its age. Fitted the wear already? **From a saved model** takes a gamma or
+Wiener process saved on the [Degradation page](/guides/degradation-modelling):
+its numbers fill the fields, and the block follows the model when it is
+refitted (change a number to use your own instead). A liner at 9.6 mm of 12 mm, wearing 1 mm per 1,000 hours on average,
 has a 98.6% chance of the next 1,000 hours; by its 9,000 hours alone it would
 look worse than it is. A wear block in a unit of use (tonnes) runs in a phased
 mission whose phases count that unit, so a busy month wears it faster.

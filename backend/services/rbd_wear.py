@@ -35,6 +35,31 @@ def is_wear(model) -> bool:
     return isinstance(model, dict) and model.get("kind") == KIND
 
 
+# A block linked to a saved wear-process model (the Degradation page's gamma or Wiener fit) holds
+# its id with this prefix; every read of the diagram and every analysis puts the model's current
+# fit in (rbd_live_models.current_wear).
+LINK_PREFIX = "degradation:"
+
+
+def linked_id(model: dict) -> str | None:
+    """``degradation:<id>`` for a block linked to a saved wear-process model, else None. Takes the
+    builder's ``source: saved`` + ``modelId`` or an agent's ``saved_model_id``."""
+    if not isinstance(model, dict):
+        return None
+    ref = model.get("modelId") if model.get("source") == "saved" else None
+    ref = ref or model.get("saved_model_id")
+    if not isinstance(ref, str) or not ref.strip():
+        return None
+    ref = ref.strip()
+    return ref if ref.startswith(LINK_PREFIX) else f"{LINK_PREFIX}{ref}"
+
+
+def from_saved(results: dict) -> dict | None:
+    """The block settings a saved wear-process model's results give (its ``wear_block``)."""
+    block = (results or {}).get("wear_block")
+    return dict(block) if isinstance(block, dict) and block.get("kind") == KIND else None
+
+
 def _num(model: dict, key: str, what: str, where: str) -> float:
     raw = model.get(key)
     try:

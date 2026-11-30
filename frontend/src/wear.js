@@ -53,3 +53,19 @@ export function wearEcho(model) {
   return `Wears ${formatNumber(m, { sig: 3 })}${u} a ${one(model.unit)} on average: a new part reaches `
     + `${formatNumber(model.threshold)}${u} after about ${formatNumber(reach, { sig: 3 })} ${String(model.unit || "units").toLowerCase()}.`;
 }
+
+// A block linked to a saved wear-process model (the Degradation page's gamma or Wiener fit): its
+// numbers from the model's results (``wear_block``), with the link the backend keeps current
+// (``modelId: "degradation:<id>"``; backend/services/rbd_live_models.py). Null when the model
+// isn't a wear process.
+export function wearFromSaved(id, name, results) {
+  const block = results?.wear_block;
+  if (!id || !block || block.kind !== "wear") return null;
+  return { ...block, source: "saved", modelId: `degradation:${id}`, ...(name ? { name } : {}) };
+}
+
+// The saved model a block is linked to: its id (without the prefix), or null.
+export function linkedWearId(model) {
+  const ref = isWear(model) && model.source === "saved" ? String(model.modelId || "") : "";
+  return ref.startsWith("degradation:") ? ref.slice("degradation:".length) : null;
+}

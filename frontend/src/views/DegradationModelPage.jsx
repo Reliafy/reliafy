@@ -63,7 +63,7 @@ export default function DegradationModelPage() {
       badges={model?.is_sample && <Chip>Sample</Chip>}
       answer={model ? degradationAnswer(model.results, { saved: `saved ${relativeTime(model.updated_at || model.created_at)}` }) : null}
       id={model?.id}
-      primary={model && (
+      primary={model && model.results?.model_type !== "process" && (
         <button type="button" onClick={() => navigate(`/risk?model=${encodeURIComponent(model.id)}`)}
                 title="Track items in service against this model: its fleet, or a new one">
           Track items{nItems > 0 ? ` (${nItems})` : ""}

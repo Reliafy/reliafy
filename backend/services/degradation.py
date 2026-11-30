@@ -70,6 +70,7 @@ def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> Degradation
         population_method=spec.get("population_method", "moments"),
         unit=spec.get("unit", ""),
         measurement_unit=spec.get("measurement_unit", ""),
+        y0=spec.get("y0"),
     )
     doc = DegradationModelDoc(
         id=uuid.uuid4().hex,
@@ -191,6 +192,7 @@ def _refit(db, doc: DegradationModelDoc):
         population_method=spec.get("population_method", "moments"),
         unit=spec.get("unit", ""),
         measurement_unit=spec.get("measurement_unit", ""),
+        y0=spec.get("y0"),
     )
     _remember_live(doc.id, cache_id)
     return degradation_fit.get_live(cache_id)
@@ -216,11 +218,22 @@ def _clean_measurements(measurements) -> list[dict]:
     return [{"t": t, "y": cleaned[t]} for t in sorted(cleaned)]
 
 
+PROCESS_NO_TRACKING = ("Tracked items need a path model: a wear process gives the whole population's time to "
+                       "the limit, not each item's own path. Fit a path model to the same readings to track "
+                       "items, or use this one in an RBD wear block with an item's measured wear.")
+
+
+def _tracking_allowed(doc) -> None:
+    if degradation_fit.is_process(doc.results or {}):
+        raise FitError(PROCESS_NO_TRACKING)
+
+
 def create_item(db, model_id: str, name: str, measurements, owner_id: str,
                 meta: dict | None = None, fleet_id: str | None = None) -> TrackedItem:
     doc = get_model(db, model_id, owner_id)
     if doc is None:
         raise ModelNotFound(model_id)
+    _tracking_allowed(doc)
     if not (name or "").strip():
         raise FitError("The item needs a name.")
 
@@ -363,8 +376,10 @@ def create_tracked_fleet(db, name: str, model_id: str, owner_id: str) -> "Tracke
 
     if not (name or "").strip():
         raise FitError("The fleet needs a name.")
-    if get_model(db, model_id, owner_id) is None:
+    doc = get_model(db, model_id, owner_id)
+    if doc is None:
         raise ModelNotFound(model_id)
+    _tracking_allowed(doc)
     fleet = TrackedFleet(id=uuid.uuid4().hex, name=name.strip(),
                          owner_id=owner_id, model_id=model_id)
     db.tracked_fleets.insert_one(to_doc(fleet))

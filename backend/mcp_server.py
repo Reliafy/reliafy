@@ -3386,9 +3386,36 @@ def _deg_time_at(xs: list, curve: Optional[list], target: float) -> Optional[flo
     return None
 
 
+def _process_report(results: dict) -> dict:
+    """A wear-process fit for an agent: its two parameters with 90% two-sided intervals, the
+    mean wear rate, the B-lives with 90% one-sided lower bounds, and the RBD wear block it is."""
+    life = results.get("life") or {}
+    return {
+        "process": results.get("process"), "threshold": results.get("threshold"), "y0": results.get("y0"),
+        "unit": results.get("unit"), "measurement_unit": results.get("measurement_unit"),
+        "counts": {"n_units": results.get("n_units"), "n_measurements": results.get("n_measurements"),
+                   "n_increments": results.get("n_increments")},
+        "params": [{"name": p.get("name"), "value": _sig(_finite(p.get("value"))),
+                    "ci_90": [_sig(_finite(v)) for v in p.get("ci") or []] or None}
+                   for p in results.get("params") or []],
+        "mean_rate": _sig(_finite(results.get("mean_rate"))),
+        "mean_life": _sig(_finite(life.get("mean"))),
+        "b_lives": {f"B{round(b['p'] * 100):g}": {"value": _sig(_finite(b.get("value"))),
+                                                   **({"lower_90": _sig(_finite(b.get("lower")))}
+                                                      if "lower" in b else {})}
+                    for b in life.get("b_lives") or []},
+        "gof": {g["id"]: _finite(g["value"]) for g in results.get("gof") or []},
+        "wear_block": results.get("wear_block"),
+        "note": ("An RBD wear block takes this model by saved_model_id (it follows the model when refitted), "
+                 "or wear_block's numbers inline."),
+    }
+
+
 def _degradation_report(results: dict, top: int = 20) -> dict:
     """A degradation fit for an agent: the path chosen (and the others by AICc), the life it
     implies with B-lives and their 90% one-sided lower bounds, and each unit's crossing."""
+    if results.get("model_type") == "process":
+        return _process_report(results)
     life = results.get("life_model") or {}
     curves = life.get("curves") or {}
     xs = curves.get("x") or []
@@ -3421,13 +3448,15 @@ def _degradation_report(results: dict, top: int = 20) -> dict:
 def _degradation_brief(doc) -> dict:
     r = doc.results or {}
     return {"id": doc.id, "name": doc.name, "model_type": "degradation",
-            "path_model": (r.get("path_model") or {}).get("name"), "threshold": r.get("threshold"),
+            "path_model": (r.get("path_model") or {}).get("name") or r.get("process_name"),
+            "threshold": r.get("threshold"),
             "unit": r.get("unit"), "measurement_unit": r.get("measurement_unit"),
             "dataset_id": doc.dataset_id, "url": _url(f"/models/degradation/{doc.id}")}
 
 
 _DegPath = Annotated[Literal[tuple(degradation_fit.PATH_CHOICES)], Field(  # type: ignore[valid-type]
-    description="The reading's path with age: best (the lowest AICc of them all) or one by name.")]
+    description="The reading's path with age: best (the lowest AICc of them all) or one by name; "
+                "gamma_process / wiener_process fit a wear process (shared parameters, no per-unit path).")]
 
 
 def fit_degradation_model(
@@ -3449,6 +3478,8 @@ def fit_degradation_model(
     unit: Annotated[Optional[str], Field(description=(
         "The ages' time unit, e.g. hours. Default: the dataset's reading's."))] = None,
     measurement_unit: Annotated[Optional[str], Field(max_length=40, description="The reading's unit, e.g. mm.")] = None,
+    y0: Annotated[Optional[float], Field(description=(
+        "Wear processes only: a new part's reading; every unit then starts there at age 0."))] = None,
     dry_run: Annotated[bool, Field(description="true: fit and report only, nothing saved.")] = False,
 ) -> dict[str, Any]:
     """Fit a degradation model (readings drifting to a failure threshold) and save it, as the app's
@@ -3467,10 +3498,20 @@ def fit_degradation_model(
     spec = {"mapping": {"i": unit_id_column, "x": age_column, "y": value_column}, "threshold": threshold,
             "path": path, "distribution_id": distribution, "population_method": population_method,
             "unit": canonical_unit(unit), "measurement_unit": (measurement_unit or "").strip()}
+    if degradation_fit.is_process(spec):
+        spec.pop("distribution_id")
+        spec.pop("population_method")
+        if y0 is not None:
+            spec["y0"] = float(y0)
+    elif y0 is not None:
+        raise ToolError("y0 applies to a wear process only: path gamma_process or wiener_process.")
     if dry_run:
-        payload, _ = degradation_fit.fit(
-            datasets_service.load_measurements(dataset), spec["mapping"], threshold, path, distribution,
-            population_method, spec["unit"], spec["measurement_unit"])
+        try:
+            payload, _ = degradation_fit.fit(
+                datasets_service.load_measurements(dataset), spec["mapping"], threshold, path, distribution,
+                population_method, spec["unit"], spec["measurement_unit"], y0=spec.get("y0"))
+        except FitError as exc:
+            raise ToolError(str(exc)) from None
         return {"saved": False, "dataset_id": dataset.id, **_degradation_report(payload),
                 "note": "Nothing was saved: run again with dry_run false to save it."}
     _cap(db, user, "degradation_models", "degradation models")

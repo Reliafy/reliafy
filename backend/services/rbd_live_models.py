@@ -23,7 +23,7 @@ _KINDS = {"distribution": (None, "distribution"), "two_clock": ("two_clock",)}
 
 
 def _linked_id(model: Any) -> Optional[str]:
-    if not isinstance(model, dict) or model.get("source") != "saved":
+    if not isinstance(model, dict) or model.get("source") != "saved" or model.get("kind") == "wear":
         return None
     ref = model.get("modelId") or model.get("model_id")
     if not isinstance(ref, str) or not ref or ref.startswith(("repairable:", "alt:")):
@@ -61,6 +61,23 @@ def current_model(model: dict, saved) -> dict:
     return out
 
 
+def current_wear(model: dict, saved) -> dict:
+    """A wear block linked to a saved wear-process model (``saved``: its DegradationModelDoc), on
+    the model's current fit: its process, parameters, limit, new part's wear and units. As it is
+    when the model can't be read or isn't a wear process."""
+    from backend.services import rbd_wear
+
+    fresh = rbd_wear.from_saved(getattr(saved, "results", None) or {}) if saved is not None else None
+    if not fresh:
+        return model
+    keep = {k: v for k, v in model.items()
+            if k not in ("process", "alpha", "beta", "mu", "sigma", "threshold", "y0", "unit", "level_unit")}
+    out = {**keep, **fresh, "source": "saved", "modelId": model.get("modelId")}
+    if getattr(saved, "name", None):
+        out["name"] = saved.name
+    return model if out == model else out
+
+
 def _values(params) -> dict:
     out = {}
     for p in params or []:
@@ -81,10 +98,11 @@ def _same_fit(model: dict, fresh: dict) -> bool:
             and (own.get("extras") or None) == (fresh.get("extras") or None))
 
 
-def refresh_graph(graph: Any, lookup: Callable[[str], Any]) -> Any:
+def refresh_graph(graph: Any, lookup: Callable[[str], Any], wear_lookup: Optional[Callable[[str], Any]] = None) -> Any:
     """``graph`` with every block linked to a saved model on that model's current fit.
-    ``lookup(model_id)`` gives the Model document (or None). The graph passed in is not changed;
-    one with nothing to refresh comes back as it is."""
+    ``lookup(model_id)`` gives the Model document (or None); ``wear_lookup(id)`` a saved
+    wear-process model (a DegradationModelDoc) for a wear block linked to one. The graph passed in
+    is not changed; one with nothing to refresh comes back as it is."""
     if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list):
         return graph
     from backend.services import rbd_standby
@@ -108,6 +126,20 @@ def refresh_graph(graph: Any, lookup: Callable[[str], Any]) -> Any:
         new_data = None
         for path in rbd_standby.model_paths(data):
             model = rbd_standby.get_path(data, path)
+            if (wear_lookup is not None and isinstance(model, dict) and model.get("kind") == "wear"
+                    and model.get("source") == "saved" and str(model.get("modelId") or "").startswith("degradation:")):
+                wref = str(model["modelId"])
+                if wref not in seen:
+                    try:
+                        seen[wref] = wear_lookup(wref.split(":", 1)[1])
+                    except Exception:  # noqa: BLE001 - an unreadable model keeps the block's copy
+                        seen[wref] = None
+                new = current_wear(model, seen[wref])
+                if new != model:
+                    if new_data is None:
+                        new_data = dict(data)
+                    rbd_standby.set_path(new_data, path, new)
+                continue
             ref = _linked_id(model)
             if ref is None:
                 continue
@@ -126,9 +158,11 @@ def refresh_graph(graph: Any, lookup: Callable[[str], Any]) -> Any:
 
 def refresh(db, graph: Any, owners) -> Any:
     """:func:`refresh_graph` with saved models read in ``owners``' scope."""
+    from backend.services import degradation as degradation_service
     from backend.services import models as models_service
 
-    return refresh_graph(graph, lambda ref: models_service.get_model(db, ref, owners))
+    return refresh_graph(graph, lambda ref: models_service.get_model(db, ref, owners),
+                         lambda ref: degradation_service.get_model(db, ref, owners))
 
 
 def refresh_doc(db, doc: Optional[dict], owners) -> Optional[dict]:

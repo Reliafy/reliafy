@@ -179,8 +179,32 @@ export function itemsWords(r) {
 }
 
 // The three or four numbers that answer "what does this model say?".
+// ---- A wear process (gamma or Wiener) ---------------------------------------
+
+// Its kind in two words: "Gamma wear", "Wiener wear".
+export const processLabel = (r) => (r?.process === "wiener" ? "Wiener wear" : "Gamma wear");
+
+// A B-life row of a wear process ({ p, value, lower?, level? }) by its share: 0.1 is B10.
+export function processBLife(results, p) {
+  return (results?.life?.b_lives || []).find((b) => Math.abs(b.p - p) < 1e-9) || null;
+}
+
+// The answer line: the process to its limit, B10 with its 90% one-sided lower bound, the mean life.
+export function processAnswer(r, saved = null) {
+  const parts = [`${processLabel(r)} to ${thresholdText(r)}`];
+  const b10 = processBLife(r, 0.1);
+  if (b10?.value != null) {
+    const bound = b10.lower != null ? lowerBoundWords(b10, Math.round((b10.level || 0.9) * 100)) : "";
+    parts.push(`B10 ${withUnit(b10.value, r.unit)}${bound ? ` (${bound})` : ""}`);
+  }
+  if (r.life?.mean != null) parts.push(`mean ${withUnit(r.life.mean, r.unit)}`);
+  if (saved) parts.push(saved);
+  return parts;
+}
+
 export function degradationAnswer(results, { saved = null } = {}) {
   const r = results || {};
+  if (r.model_type === "process") return processAnswer(r, saved);
   const parts = [];
   const add = (p) => p && parts.push(p);
   add(r.path_model?.name && `${r.path_model.name} path to ${thresholdText(r)}`);

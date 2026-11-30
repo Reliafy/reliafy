@@ -1752,7 +1752,7 @@ export function altBounds(id, { useStress, method, confidence, missionTime, tMax
   });
 }
 
-function degradationForm(file, { datasetId, mapping, threshold, path, distribution, populationMethod, unit, measurementUnit, name } = {}) {
+function degradationForm(file, { datasetId, mapping, threshold, path, distribution, populationMethod, unit, measurementUnit, name, y0 } = {}) {
   const form = new FormData();
   if (name) form.append("name", name);
   if (datasetId) form.append("dataset_id", datasetId);
@@ -1766,6 +1766,8 @@ function degradationForm(file, { datasetId, mapping, threshold, path, distributi
   if (populationMethod) form.append("population_method", populationMethod);
   if (unit) form.append("unit", unit);
   if (measurementUnit) form.append("measurement_unit", measurementUnit);
+  // A wear process's new part's reading (every item starts there at time 0).
+  if (y0 !== undefined && y0 !== null && y0 !== "") form.append("y0", y0);
   return form;
 }
 
