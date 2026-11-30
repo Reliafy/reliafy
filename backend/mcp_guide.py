@@ -222,7 +222,9 @@ common_cause_beta on a stage, or edit add_ccf (mgl for 3+ members).
 - covariate_schedules on a block with a saved regression model: {name: {expression in t} | {table: [{t, value}], \
 period?}}. Non-repairable: exact. Repairable: the schedule follows the plant's clock (a repaired or replaced unit \
 carries on under the load in force then), simulated only (Pro); PO, Cox, AFT with imperfect repair, duty, \
-standby and common-cause members are refused with the reason.
+standby and common-cause members are refused with the reason. A result with a changing covariate (a schedule, \
+or a mission's phases) carries covariate_schedules [{label, method, held}]: how each block applies it (proportional \
+hazards: the value then only; cumulative wear: AFT or accelerated life) and values held at its data's edge. Say it.
 - Missions: change rbd_mission adds named phased missions to a diagram (several over the same blocks, e.g. \
 "Corridor inspection", "Survey grid"); each phase has a duration, a state per block (default working; \
 not_needed; standby: idle until the phase needs it (a block it backs up fails), then runs, called on in \

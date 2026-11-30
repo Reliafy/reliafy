@@ -101,8 +101,9 @@ SIM_CONFIDENCE = 0.90  # the simulated mission reliability's interval, two-sided
 STRESS_NOTE = ("Each block keeps one non-repairable model through the whole mission, ageing from the start of the "
                "first phase to the end of the last.")
 #: When some blocks' covariates change from phase to phase.
-PHASE_VALUES_NOTE = ("Blocks whose covariates change from phase to phase carry their age into each phase: a block "
-                     "wears faster in a harsher phase, and that wear stays with it for the rest of the mission.")
+PHASE_VALUES_NOTE = ("Blocks whose covariates change from phase to phase carry their age into each phase and take "
+                     "that phase's values. How each one applies the change (the current value only, or wear carried "
+                     "into the next phase) is said with the answer.")
 #: With covariate schedules (#52): those blocks follow their schedule through
 #: the phases (it is a function of mission time); the others keep one model.
 SCHEDULE_NOTE = ("Blocks with a covariate schedule follow it through the mission, so their stress changes "
@@ -1107,6 +1108,13 @@ def analyze_phases(
     }
     if curve is not None:
         out["curve"] = curve
+    from backend.services import rbd_tvc
+
+    # How each block's changing covariate is applied (proportional hazards or cumulative wear) and what is
+    # held at the edge of its model's data: the RBD Calculator's lines (rbd_analysis), for the mission's cards.
+    scheduled = rbd_tvc.info_of(raw_built[3], (graph.get("unit") or "").strip())
+    if scheduled:
+        out["covariate_schedules"] = scheduled
     if shown_state:
         out["current_state"] = shown_state
         out["notes"].insert(0, AS_OF_NOW_NOTE)

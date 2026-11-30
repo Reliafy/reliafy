@@ -736,19 +736,20 @@ def build_node(entry: dict, schedules: dict, constants: Optional[dict], label: s
     return node
 
 
-def method_words(model, names: list) -> Optional[str]:
+def method_words(model, names: list, kind: Optional[str] = None) -> Optional[str]:
     """How a changing covariate acts on this model, in plain words: the current value only
     (proportional hazards, odds, additive hazards) or wear carried from one level to the next
     (accelerated failure time and accelerated life: Nelson's cumulative exposure). The two give
     different answers on the same schedule, so the result says which it is. None for a model
-    whose family isn't known here."""
+    whose family isn't known here. ``kind`` "accelerated_life": a block that is cumulative
+    exposure by construction (an accelerated life model on a mission's step stresses)."""
     try:
         from surpyval.univariate.regression._tvc_evaluation import (
             ACCELERATED_FAILURE_TIME, ACCELERATED_LIFE, ADDITIVE_HAZARD, PROPORTIONAL_HAZARD, PROPORTIONAL_ODDS)
     except ImportError:  # pragma: no cover - SurPyval without TVC evaluation
         return None
     what = " and ".join(names) if names else "covariate"
-    kind = getattr(model, "kind", None)
+    kind = ACCELERATED_LIFE if kind == "accelerated_life" else getattr(model, "kind", None)
     if kind == PROPORTIONAL_HAZARD:
         return (f"The changing {what} is applied as proportional hazards: at each moment the failure rate is the "
                 f"one for the {what} then, and wear done at one level isn't carried into the next. For wear that "

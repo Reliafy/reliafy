@@ -279,3 +279,27 @@ def test_the_clock_saved_before_the_choice_and_its_checks():
     with pytest.raises(ma.AnalysisError, match="rate per operating hour"):
         ma.running_length({"value": 100, "unit": "cycles"}, "hours", running_clock.CONTINUOUS)
     assert ma.running_length({"value": 1, "unit": "weeks"}, "hours", running_clock.CONTINUOUS) == pytest.approx(168)
+
+
+def test_the_cards_say_how_a_changing_load_is_applied(m, sdb):
+    """A proportional-hazards block whose covariate changes by phase: the answers say it's applied as
+    proportional hazards (the value then only; wear isn't carried into the next phase), in the RBD
+    Calculator's words (rbd_tvc.method_words); a plain block says nothing."""
+    from backend.maintenance import position_models as pm
+
+    owners = [OWNER, "__samples__"]
+    seal = m.create_position("Seal")["id"]
+    ph = pm.link_saved(m, sdb, owners, set(), seal, "model", "sample-model-seal-weibull-ph")
+    made = pm.build_mission_rbd(m, sdb, owners, set(), seal, OWNER, "Hot then cool", link_id=ph["id"])
+    graph = sdb.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    z1, z2 = {"temp_C": 95, "load": 0.85}, {"temp_C": 65, "load": 0.6}
+    g, mission = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Hot", "duration": 300, "values": z1},
+                                                      {"name": "Cool", "duration": 400, "values": z2}])
+    got = ma.answers(sdb, owners, g, mission, m=m, position_id=seal, today=m.today(), simulate=True)
+    [info] = got["covariate_schedules"]
+    assert info["method"].startswith("The changing ") and "proportional hazards" in info["method"]
+    assert "isn't carried into the next" in info["method"]
+    assert info["label"] == next(n["data"]["label"] for n in g["nodes"] if n.get("type") == "component")
+    # No phase-to-phase change: nothing to say.
+    one, plain = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Hot", "duration": 700, "values": z1}])
+    assert ma.answers(sdb, owners, one, plain, m=m, position_id=seal, today=m.today())["covariate_schedules"] == []

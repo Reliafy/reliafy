@@ -109,6 +109,10 @@ def test_an_aged_accelerated_life_block_carries_its_wear_into_the_phases(db):
     # From new it is the same exposure without the past.
     new = _two_phases(_alt(s1), _alt(s2), d1=t1, d2=t2, resolve_model=resolve_model)
     assert new["reliability"] == pytest.approx(math.exp(-((t1 * eta2 / eta1 + t2) / eta2) ** b1), rel=1e-6)
+    # The answer says the changing stress is applied as cumulative wear (the RBD Calculator's words, #939).
+    [info] = new["covariate_schedules"]
+    assert info["label"] == "A" and info["held"] == []
+    assert info["method"].startswith("The changing stress is applied as cumulative wear (accelerated failure time)")
 
 
 def test_an_aged_proportional_hazards_block_through_the_whole_mission(db, monkeypatch):

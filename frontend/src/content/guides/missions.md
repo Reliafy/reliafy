@@ -71,6 +71,16 @@ Open a mission (double-click it, or **Open** in its menu) to see two cards:
   system failure"; "97.8% chance of completing a 10-flight-hour mission"). Its bound is **90% one-sided**: at
   least this chance, from the fitted models' uncertainty. A mission of several
   phases has no bound yet, and says so.
+
+  When a block's load (or another covariate) changes from phase to phase, the
+  card says how the change is applied, as the RBD Calculator does: as
+  **proportional hazards** (the failure rate follows the value in each phase,
+  and wear done at one level isn't carried into the next) or as **cumulative
+  wear** (accelerated failure time or accelerated life: each hour ages the part
+  at the rate for that phase, and the wear carries on). The two give different
+  answers for the same phases. A value outside the model's data is held at the
+  edge of it, and the card says so ("50% is held at 60%, the lowest in the
+  model's data").
 - **Failures to expect:** the part failures during the mission when each failed
   part is replaced at once with a like new one, with a **90% two-sided range**
   of outcomes ("in 90 of 100 missions like this, between 0 and 2"). The range
