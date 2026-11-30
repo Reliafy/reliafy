@@ -119,7 +119,7 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
                canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenanceLocation({
                  name, parent_id: top, ...(designOf && !top ? { design_of: designOf } : {}),
-               }))}>
+               }), { parentId: top })}>
       {designOf && (
         <p className="lib-date">A part of the product's physical layout (an arm, a bay). Place its positions there;
           items built from it carry a copy.</p>

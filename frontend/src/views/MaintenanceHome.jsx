@@ -88,7 +88,7 @@ export function NewPositionModal({ positions, parentId = null, locations = null,
       onClose={onClose}
       onSubmit={async () => onCreated(await createMaintenancePosition({
         name, tag, position_class: positionClass, parent_id: parent, ...(location ? { location_id: location } : {}),
-      }))}
+      }), { parentId: parent || null, locationId: location || null })}
     >
       <Field label="Name" text={name} hint={DESCRIPTION_HINT}>
         <input autoFocus value={name} placeholder="e.g. Hot water system" onChange={(e) => setName(e.target.value)} />
