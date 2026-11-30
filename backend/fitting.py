@@ -2116,6 +2116,8 @@ def methods_for_data(mapping: Optional[dict]) -> dict:
 
 # Pseudo-distribution id: fit every plain distribution and keep the lowest-AIC.
 BEST_ID = "best"
+# The same for count data (cycles, demands, shots): every discrete model, ranked the same way (#927).
+DISCRETE_BEST_ID = "best_discrete"
 
 # Best fit's score: AIC unless asked (SurPyval's fit_best metrics).
 CRITERION_KEY = "criterion"
@@ -2137,9 +2139,9 @@ def clean_criterion(distribution: str, value) -> Optional[str]:
     key = {"aicc": "aic_c", "nll": "neg_ll", "negll": "neg_ll", "neg_log_likelihood": "neg_ll"}.get(key, key)
     if key not in CRITERIA:
         raise FitError(f"criterion must be one of: {', '.join(CRITERIA)}.")
-    if distribution != BEST_ID:
+    if distribution not in (BEST_ID, DISCRETE_BEST_ID):
         raise FitError("criterion chooses how Best fit ranks the distributions: choose Best fit "
-                       "(distribution 'best'), or drop it.")
+                       "(distribution 'best', or 'best_discrete' for counts), or drop it.")
     return None if key == DEFAULT_CRITERION else key
 
 
@@ -2442,6 +2444,8 @@ def fit(
         result = _fit_nonparametric(distribution, df, mapping, unit=unit)
     elif distribution in DISCRETE:
         result = _fit_discrete(distribution, df, mapping, unit=unit)
+    elif distribution == DISCRETE_BEST_ID:
+        result = _fit_discrete_best(df, mapping, options, unit=unit)
     elif distribution == MIXTURE_ID:
         result = _fit_mixture(mixture_base(options), df, mapping,
                               options.get("mixture") or MIXTURE_DEFAULT_COMPONENTS, unit=unit)
@@ -3647,6 +3651,50 @@ def _validate_discrete_inputs(kwargs: dict) -> None:
                 "Discrete distributions count from 1 (the first cycle or demand); "
                 "values below 1 aren't supported. Shift a zero-based count by 1."
             )
+
+
+def _fit_discrete_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *,
+                       unit: Optional[str] = None) -> dict:
+    """Best fit for count data: every discrete model fitted to the same counts and ranked by AIC (or the
+    criterion asked for), best first, with the same table, deltas, guidance and list of what couldn't be
+    fitted as Best fit for times. The winner's payload is its own discrete fit."""
+    options = dict(options or {})
+    criterion = options.pop(CRITERION_KEY, None) or DEFAULT_CRITERION
+    if any(options.get(k) for k in ("offset", "zi", "lfp", "fixed", "how", "include_mixtures")):
+        raise FitError("Best fit for counts compares the discrete models as they are: drop the fit options.")
+    try:
+        kwargs = build_fit_inputs(df, mapping)
+        _validate_discrete_inputs(kwargs)
+    except FitError:
+        raise
+    except Exception as exc:
+        raise FitError(str(exc) or f"{type(exc).__name__}") from exc
+    ranking, failed = [], []
+    for dist_id, entry in DISCRETE.items():
+        try:
+            with collect_warnings():
+                model = note_fit(entry["dist"].fit(**kwargs))
+            scores = _criteria(_goodness_of_fit(model))
+        except Exception as exc:  # noqa: BLE001 - skipped, and listed
+            failed.append({"id": dist_id, "name": entry["name"], "reason": _short_reason(
+                client_message(exc).splitlines() or [type(exc).__name__])})
+            continue
+        if criterion not in scores:
+            failed.append({"id": dist_id, "name": entry["name"], "reason": f"no finite {criterion.upper()}"})
+            continue
+        ranking.append({"id": dist_id, "name": entry["name"], "k": _param_count(model, kwargs), **scores})
+    if not ranking:
+        raise FitError("None of the discrete models could be fitted to these counts.")
+    ranking.sort(key=lambda r: r[criterion])
+    result = _fit_discrete(ranking[0]["id"], df, mapping, unit=unit)
+    top = float(ranking[0][criterion])
+    for row in ranking:
+        row["delta"] = float(row[criterion]) - top
+    result["selection"] = {"criterion": criterion, "criterion_label": CRITERIA[criterion], "candidates": ranking,
+                           "guidance": best_fit_guidance(ranking, criterion, _failure_count(kwargs))}
+    if failed:
+        result["selection"]["failed"] = failed
+    return result
 
 
 def _fit_discrete(distribution: str, df: pd.DataFrame, mapping: dict, *, unit: Optional[str] = None) -> dict:

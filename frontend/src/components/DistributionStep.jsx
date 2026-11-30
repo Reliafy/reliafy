@@ -7,6 +7,7 @@ import { Checkbox } from "./ui/Controls.jsx";
 // Short blurbs shown under the dropdown for context (keyed by distribution id).
 const DESCRIPTIONS = {
   best: "Fits every distribution and keeps the winner on the score you choose (AIC unless changed) — let the data decide.",
+  best_discrete: "Fits every count model (Poisson, Geometric, Negative Binomial, Discrete Weibull, Beta-Geometric, the discretized ones) and keeps the winner on the score you choose.",
   weibull: "Two-parameter (α scale, β shape). The most common non-repairable model.",
   exponential: "Single rate parameter; constant hazard.",
   normal: "Gaussian location–scale model.",
@@ -227,7 +228,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
           </span>
         </div>
       )}
-      {value === "best" && (
+      {(value === "best" || value === "best_discrete") && (
         <div className="dist-field">
           <span className="dist-label">Rank by</span>
           <Select

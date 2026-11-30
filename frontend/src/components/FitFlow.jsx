@@ -226,7 +226,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const selectedOpt = distributions.find((d) => d.id === distribution);
   const fitMapping = withGroup(mapping, selectedOpt, group);
   const distName =
-    distribution === "best"
+    distribution === "best" || distribution === "best_discrete"
       ? "best model"
       : mapping.e
       ? "by failure mode"
