@@ -229,7 +229,13 @@ def _startup() -> None:
         from backend import local_accounts
 
         local_accounts.init(get_db())
-    seed_samples(get_db())
+    from backend.startup_once import once
+
+    # With several worker processes (uvicorn --workers), one seeds the samples
+    # and the others wait for it rather than writing the same documents at once.
+    with once("seed-samples") as first:
+        if first:
+            seed_samples(get_db())
     _extensions.run_startup(get_db())
     # Operator crash alerts. A no-op unless Pushover is configured, so
     # self-hosted and dev instances are unaffected.

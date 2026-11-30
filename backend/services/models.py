@@ -27,6 +27,33 @@ from backend.services import datasets as datasets_service
 # re-fitted model. Bounded; entries are rebuilt on a miss.
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
+# The saved model's ``updated_at`` each live model was built from, where known.
+# With several worker processes, another one may refit or change the model:
+# a live model built from an older version is then rebuilt, not served.
+_LIVE_AT: dict[str, str] = {}
+
+
+def _version(updated_at) -> str:
+    """``updated_at`` as stored: MongoDB keeps milliseconds, and may hand it
+    back without a time zone (UTC)."""
+    if isinstance(updated_at, datetime):
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        updated_at = updated_at.astimezone(timezone.utc)
+        return updated_at.replace(microsecond=updated_at.microsecond // 1000 * 1000).isoformat()
+    return str(updated_at)
+
+
+def _stale(model_id: str, model) -> bool:
+    """Whether the live model kept for ``model_id`` was built from an older
+    version of the saved model than ``model`` (another worker changed it)."""
+    seen = _LIVE_AT.get(model_id)
+    return seen is not None and seen != _version(getattr(model, "updated_at", None))
+
+
+def _forget_live(model_id: str) -> None:
+    _LIVE.pop(model_id, None)
+    _LIVE_AT.pop(model_id, None)
 
 
 
@@ -102,7 +129,7 @@ def save_model(
     db.models.insert_one(to_doc(model))
     # The fit just made is the saved model's live one: the calculator answers
     # from it at once, rather than each of its first requests fitting again.
-    keep_live(model.id, fcache)
+    keep_live(model.id, fcache, updated_at=model.updated_at)
     return model
 
 
@@ -211,7 +238,7 @@ def update_params(db, model_id: str, owner_id: str, distribution: str, params: l
     db.models.update_one({"_id": model_id, "owner_id": owner_id}, {"$set": {
         "results": result, "distribution_id": distribution_id, "spec": spec, "updated_at": now,
         "surpyval_version": getattr(surpyval, "__version__", None)}})
-    _LIVE.pop(model_id, None)
+    _forget_live(model_id)
     from backend.services import workspace_changes
 
     workspace_changes.record_refit(db, model_id, owner_id, before, result)
@@ -360,8 +387,8 @@ def update_fit(
         }},
     )
     # The cached live model is stale now: this refit's takes its place.
-    _LIVE.pop(model_id, None)
-    keep_live(model_id, fcache)
+    _forget_live(model_id)
+    keep_live(model_id, fcache, updated_at=model.updated_at)
     # Its answer before and after, for "what changed" (#41).
     from backend.services import workspace_changes
 
@@ -380,6 +407,7 @@ def rename_model(db, model_id: str, name: str, owner_id: str) -> Model:
         {"_id": model_id, "owner_id": owner_id},
         {"$set": {"name": model.name, "updated_at": model.updated_at}},
     )
+    _restamp(model_id, model.updated_at)
     return model
 
 
@@ -398,6 +426,7 @@ def set_notes(db, model_id: str, notes: str, owner_id: str) -> Model:
         update["$unset"] = {"spec.notes": ""}
         model.spec = {k: v for k, v in (model.spec or {}).items() if k != "notes"}
     db.models.update_one({"_id": model_id, "owner_id": owner_id}, update)
+    _restamp(model_id, model.updated_at)
     return model
 
 
@@ -405,7 +434,7 @@ def delete_model(db, model_id: str, owner_id: str) -> None:
     result = db.models.delete_one({"_id": model_id, "owner_id": owner_id})
     if result.deleted_count == 0:
         raise ModelNotFound(model_id)
-    _LIVE.pop(model_id, None)
+    _forget_live(model_id)
 
 
 def public_results(model: Model) -> dict:
@@ -531,7 +560,9 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
 
     def cached():
         cache_id = _LIVE.get(model_id)
-        return cache_id if cache_id is not None and cache_id in fitting._MODEL_STORE else None
+        if cache_id is None or cache_id not in fitting._MODEL_STORE or _stale(model_id, model):
+            return None
+        return cache_id
 
     cache_id = cached()
     if cache_id is not None:
@@ -565,8 +596,9 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
             fitting.stamp_unit((fitting._MODEL_STORE.get(cache_id) or {}).get("model"),
                                (model.results or {}).get("unit") or _spec(model).get("unit"))
             _LIVE[model_id] = cache_id
+            _LIVE_AT[model_id] = _version(model.updated_at)
             while len(_LIVE) > _LIVE_MAX:
-                _LIVE.popitem(last=False)
+                _LIVE_AT.pop(_LIVE.popitem(last=False)[0], None)
     return cache_id
 
 
@@ -877,15 +909,27 @@ def _refit_result(model: Model, dataset) -> dict:
     return result
 
 
-def keep_live(model_id: str, cache_id: str | None, replace: bool = False) -> None:
+def keep_live(model_id: str, cache_id: str | None, replace: bool = False, updated_at=None) -> None:
     """Keep a refit's live model as the saved model's (for the calculator),
-    unless it already has one and ``replace`` is false."""
+    unless it already has one and ``replace`` is false. ``updated_at`` is the
+    saved version it was fitted for, when known (see :func:`_stale`)."""
     if not cache_id or (model_id in _LIVE and not replace):
         return
     _LIVE[model_id] = cache_id
     _LIVE.move_to_end(model_id)
+    if updated_at is not None:
+        _LIVE_AT[model_id] = _version(updated_at)
+    else:
+        _LIVE_AT.pop(model_id, None)
     while len(_LIVE) > _LIVE_MAX:
-        _LIVE.popitem(last=False)
+        _LIVE_AT.pop(_LIVE.popitem(last=False)[0], None)
+
+
+def _restamp(model_id: str, updated_at) -> None:
+    """A change that leaves the fit as it was (a name, notes): the live model
+    kept here still stands for the new version."""
+    if model_id in _LIVE_AT:
+        _LIVE_AT[model_id] = _version(updated_at)
 
 
 def ensure_validation(db, model: Model) -> dict | None:
