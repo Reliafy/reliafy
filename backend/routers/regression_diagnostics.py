@@ -65,6 +65,9 @@ def fit_residuals(cache_id: str, user: dict = Depends(get_current_user)):
     except fitting.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found — re-fit to see residuals."})
     diag = entry.get("diag")
+    if diag is None and entry.get("residuals") is not None:
+        # The fit came from another worker: its plots were worked out when it was fitted.
+        return JSONResponse(content=entry["residuals"])
     if diag is None:
         return JSONResponse(content=rd.unavailable("No residuals for this model."))
     source = "model" if diag is getattr(entry.get("model"), "inner", entry.get("model")) else "cox"
