@@ -150,6 +150,20 @@ model**. The two sources are both legitimate:
 You don't need data for every block to get value out of a diagram. A model built
 from typical values still tells you where the weak points are.
 
+### Wear blocks: a measured wear to a limit
+
+A part that fails when its wear reaches a limit (a liner worn to 12 mm, a brake
+lining) can be a **Wear** block. Choose how it wears: **Only grows** (a gamma
+process: shape per unit of time α and rate per unit of wear β; its mean wear is
+α ÷ β a unit of time) or **Can dip** (a Wiener process: drift μ and spread σ).
+Give the wear limit and, if you like, its unit and a new part's wear. Under
+**As of now**, choose **Measured wear** and type today's reading: its life is
+then the time its wear takes to climb from that reading to the limit, whatever
+its age. A liner at 9.6 mm of 12 mm, wearing 1 mm per 1,000 hours on average,
+has a 98.6% chance of the next 1,000 hours; by its 9,000 hours alone it would
+look worse than it is. A wear block in a unit of use (tonnes) runs in a phased
+mission whose phases count that unit, so a busy month wears it faster.
+
 ### One-shot blocks: a chance per demand
 
 Some parts don't wear out with time: they work or fail each time they're called

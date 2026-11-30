@@ -214,13 +214,20 @@ survival with typical covariates.
 
 A unit's risk can drive a block in a reliability block diagram, so the system's
 reliability reflects the condition of the actual units in it. In a
-non-repairable diagram, open a block, choose **Condition-based** as its life
-model, pick the model, and then **A running unit** (or **Enter a unit**).
+non-repairable diagram, open a block, choose **Condition and life** as its life
+model, pick the model, and then **A running unit** (or **Enter a unit**). It
+works in a phased mission on the diagram too. A repairable diagram can't take
+one: a replacement unit has none of its readings.
 
 ![A block that is one unit of a condition and life model](/guides/img/cbr-04-rbd.png)
 
 The block's reliability runs from the unit's age now, given its readings, and
-the results say so: *Pump P8 (runs from age 120 days)*. Two worn pumps in
+the results say so: *Pump P8 (runs from age 120 days)*. They also say what it
+was judged on: its readings up to its age now, or, when the latest reading is
+older than the unit (samples stopped at 20 months on a gearbox now 28 months
+old), how old that reading is. Its condition since then is projected from the
+readings' trend by the model, not measured, so take a new reading to judge it
+on today's condition. Two worn pumps in
 parallel are a weaker pair than two new ones, and the diagram now shows it. See
 [build an RBD](/guides/build-an-rbd) for the rest of the diagram.
 

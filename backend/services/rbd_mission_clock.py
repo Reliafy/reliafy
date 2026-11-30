@@ -133,7 +133,7 @@ def _unit_of(model) -> Optional[str]:
 def is_counted(model, counted: dict) -> bool:
     """Whether a block's model is in a measure the mission counts (its life then runs on it)."""
     return bool(counted) and _unit_of(model) in counted and isinstance(model, dict) \
-        and model.get("kind") in (None, "", "distribution", "regression")
+        and model.get("kind") in (None, "", "distribution", "regression", "wear")
 
 
 def counted_graph(graph: dict, phases) -> dict:
@@ -152,9 +152,10 @@ def counted_graph(graph: dict, phases) -> dict:
     for n in graph.get("nodes") or []:
         data = n.get("data") or {}
         model = data.get("model")
-        if n.get("type") in ("component", "series", "parallel") and is_counted(model, counted) \
-                and model.get("usage_rate") not in (None, ""):
+        if n.get("type") in ("component", "series", "parallel") and is_counted(model, counted):
             model = {k: v for k, v in model.items() if k != "usage_rate"}
+            if model.get("kind") == "wear":
+                model["_own_measure"] = True  # its wear builds up per counted unit, on that measure
             n = {**n, "data": {**data, "model": model}}
         nodes.append(n)
     return {**graph, "nodes": nodes, "_mission_counts": sorted(counted)}

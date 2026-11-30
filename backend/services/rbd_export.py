@@ -537,6 +537,10 @@ class _Script:
 
         if rbd_one_shot.is_one_shot(spec):
             return self.one_shot(spec, label, var, prefix_comment)
+        from backend.services import rbd_wear
+
+        if rbd_wear.is_wear(spec):
+            return self.wear(spec, label, var, prefix_comment)
         recipe = bayes_recipe(spec, self.resolve_model)
         conv = model_units.conversion(spec, self.unit) if model_units.convertible_kind(spec) else None
         if recipe is not None:
@@ -664,6 +668,35 @@ class _Script:
             self.lines.append(f"{var} = PerfectReliability")
             return var, None
         return expr, None
+
+    def wear(self, spec, label, var, prefix_comment: str = "") -> str:
+        """A wear-process block: SurPyval's gamma or Wiener process to its limit, its rates per diagram
+        unit (as the app builds it, rbd_wear)."""
+        import math
+
+        from backend.services import rbd_wear
+        from backend.units import normalize_unit, unit_factor
+
+        try:
+            s = rbd_wear.spec(spec, label)
+        except rbd_wear.WearError as exc:
+            return self.missing(var, str(exc), label)
+        c = 1.0
+        if normalize_unit(spec.get("unit")) and normalize_unit(self.unit) \
+                and normalize_unit(spec.get("unit")) != normalize_unit(self.unit):
+            c = unit_factor(spec.get("unit"), self.unit)
+            if c is None:
+                return self.missing(var, f"Block '{label}' wears per {spec.get('unit')}, which this diagram's "
+                                         f"{self.unit} can't be converted to.", label)
+        self.uses_surv = True
+        self.comment(f"{prefix_comment or label}: {rbd_wear.words(spec)}.")
+        if s["process"] == "gamma":
+            self.lines.append(f"{var} = surv.degradation.GammaProcessModel(alpha={s['a'] / c!r}, beta={s['b']!r}, "
+                              f"threshold={s['threshold']!r}, y0={s['y0']!r})")
+        else:
+            self.lines.append(f"{var} = surv.degradation.WienerProcessModel(mu={s['a'] / c!r}, "
+                              f"sigma={s['b'] / math.sqrt(c)!r}, threshold={s['threshold']!r}, y0={s['y0']!r})")
+        return var
 
     def one_shot(self, spec, label, var, prefix_comment: str = "") -> str:
         """A one-shot block: a fixed probability of failing over its demands, or an exponential in

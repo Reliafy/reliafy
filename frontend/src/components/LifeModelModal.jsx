@@ -287,15 +287,16 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                          value={initial?.model} onChange={setModel} rbdBlock unit={unit}
                          repairableModels={repairable && !safety && !!capacity}
                          oneShot={!repairable && !safety}
+                         wear={!safety}
                          joint={jointBlock && !safety ? { repairable } : null}
                          meanEntry={safety ? "Mean time to a dangerous failure" : "Mean life, MTBF"} />
             {needsUsageRate(model, unit, { withRate: true }) && (
               <UsageRateField key={model.modelId || model.name || "rate"} model={model} unit={unit} onChange={setModel} />
             )}
-            {model?.kind !== "per_demand" && <MeanEcho model={model} unit={unit} label="Mean life" />}
+            {model?.kind !== "per_demand" && model?.kind !== "wear" && <MeanEcho model={model} unit={unit} label="Mean life" />}
           </>
         )}
-        {!keepBound && !processBlock && model?.kind !== "per_demand" && <RbdMixtureBuilder on={mixture} initial={initial?.model} unit={unit} onChange={setModel}
+        {!keepBound && !processBlock && model?.kind !== "per_demand" && model?.kind !== "wear" && <RbdMixtureBuilder on={mixture} initial={initial?.model} unit={unit} onChange={setModel}
                            onToggle={(on) => {
                              setMixture(on);
                              if (!on) setModel(isMixture(initial?.model) ? null : initial?.model ?? null);

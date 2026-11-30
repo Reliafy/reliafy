@@ -222,7 +222,9 @@ function AsOfToggle({ checked, onChange }) {
 function AsOfNote({ result, idToLabel }) {
   const unit = result.unit ? ` ${unitInText(result.unit)}` : "";
   const parts = Object.entries(result.current_state || {}).map(([id, st]) =>
-    st.failed ? `${idToLabel[id] || id} failed` : `${idToLabel[id] || id} running ${fmtLife(st.age)}${unit}`
+    st.failed ? `${idToLabel[id] || id} failed`
+      : st.level != null ? `${idToLabel[id] || id} at its measured wear of ${st.level}`
+        : `${idToLabel[id] || id} running ${fmtLife(st.age)}${unit}`
   );
   const failed = parts.length > 0 && result.reliability_now === 0;
   const asNew = takenAsNew(result);
@@ -1504,7 +1506,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
               const st = states[b.id] || { mode: "new", value: "" };
               // A state set before the diagram changed kind reads as this kind's.
               const mode = st.mode === "down" || st.mode === "failed" ? outMode : st.mode;
-              const timed = mode === "age" || (repairable && mode === "down");
+              const timed = mode === "age" || mode === "level" || (repairable && mode === "down");
               return (
                 <tr key={b.id} className={mode === outMode ? "is-down" : ""}>
                   <td className="calc-row-label">
@@ -1523,6 +1525,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                     >
                       <option value="new">New</option>
                       <option value="age">Running</option>
+                      {b.wear && !repairable && <option value="level">Measured wear</option>}
                       <option value={outMode}>{repairable ? "Down" : "Failed"}</option>
                     </Select>
                   </td>
@@ -1535,12 +1538,15 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                         min="0"
                         step="any"
                         value={st.value}
-                        placeholder={mode === "down" ? "in repair for" : "age"}
-                        aria-label={mode === "down" ? `${b.label}: time into its repair` : `${b.label}: age`}
+                        placeholder={mode === "down" ? "in repair for" : mode === "level" ? "wear now" : "age"}
+                        aria-label={mode === "down" ? `${b.label}: time into its repair` : mode === "level" ? `${b.label}: wear measured now` : `${b.label}: age`}
                         onChange={(e) => onChange(b.id, { value: e.target.value })}
                       />
                     )}
-                    {timed && b.own && (
+                    {mode === "level" && b.wear && (
+                      <small className="muted"> {b.wear.unit} (limit {b.wear.limit}{b.wear.unit ? ` ${b.wear.unit}` : ""})</small>
+                    )}
+                    {timed && mode !== "level" && b.own && (
                       <small className="muted"> {String(b.own).toLowerCase()}</small>
                     )}
                   </td>
@@ -1713,7 +1719,9 @@ export default function RbdCalculator({
         // A block counted in landings or starts (no usage rate) takes its age in them: a mission whose
         // phases count them runs it on them.
         .map((n) => ({ id: n.id, label: n.data?.label || n.id,
-                       own: needsUsageRate(n.data?.model, graph.unit) ? n.data.model.unit : null })),
+                       own: needsUsageRate(n.data?.model, graph.unit) ? n.data.model.unit : null,
+                       // A wear block can be given its wear measured today instead of an age.
+                       wear: n.data?.model?.kind === "wear" ? { unit: n.data.model.level_unit || "", limit: n.data.model.threshold } : null })),
     [graph.nodes, graph.unit]
   );
 
@@ -1762,6 +1770,7 @@ export default function RbdCalculator({
       if (isOut && graph.repairable) out[b.id] = { down: true, since: v };
       else if (isOut) out[b.id] = { failed: true };
       else if (st.mode === "age" && v > 0) out[b.id] = { age: v };
+      else if (st.mode === "level" && b.wear && st.value !== "" && st.value != null) out[b.id] = { level: v };
     }
     return Object.keys(out).length ? out : null;
   };
