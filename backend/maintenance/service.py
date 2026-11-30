@@ -15179,10 +15179,18 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             "position": position and {"id": position[0]["id"], "name": position[0]["name"]},
         }
 
-    def _tree_read(self) -> dict:
+    def _tree_read(self, within: str | None = None, shape_only: bool = False) -> dict:
         """The whole register read in bulk for the asset trees: a fixed number of
         store reads (nodes by label, edges by type), whatever its size, plus one
         per task by use and one per condition point with alarm limits.
+
+        ``within`` (one asset: a position or a place): the read cut down to it, as
+        _tree_within gives it, with what's on each thing (the per-task and per-point
+        work) worked out only for that asset's own positions, the items fitted there,
+        its places and the spares at them, so a small asset costs little in a big
+        register. ``shape_only``: the tree's shape alone (each row's id, name, tag,
+        position_class, parent_id, carried_by, item, location_id and location; no
+        status), for reads that only need what's where (positions_inside, subtree_ids).
 
         positions: {id: row} for every live position. A row's parent is the
         position it sits in. A position carried by an item (an engine's turbo)
@@ -15284,6 +15292,44 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 located[c] = found
             return found
 
+        # The shape: what's where, before anything on it is worked out.
+        shape = {}
+        for pid, p in live.items():
+            loc_id, source = locate(pid)
+            up = carried.get(pid)
+            shape[pid] = {
+                "id": pid, "name": p["name"], "tag": p.get("tag", ""),
+                "position_class": p.get("position_class", ""), "parent_id": parent[pid],
+                "carried_by": {"id": up, "name": items[up].get("name", "")} if up else None,
+                "item": self._item_brief(items.get(fitted_item.get(pid, ""))),
+                "location_id": located_at.get(pid) if located_at.get(pid) in locations else None,
+                "location": {"id": loc_id, "name": locations[loc_id]["name"], "inherited": source != pid}
+                if loc_id else None,
+            }
+        location_rows = [{"id": lid, "name": loc["name"],
+                          "parent_id": part_of.get(lid) if part_of.get(lid) in locations else None,
+                          # A product's design location, or one a built unit carries (a tree's own).
+                          "design_of": loc.get("design_of"), "carried_by": loc.get("carried_by")}
+                         for lid, loc in locations.items()]
+        if shape_only:
+            return {
+                "positions": shape, "locations": location_rows,
+                "spares": [{"id": iid, "name": items[iid].get("name", ""), "serial": items[iid].get("serial", ""),
+                            "location_id": lid} for iid, lid in placed_at.items()],
+                "unhomed": [{"id": iid, "name": i.get("name", ""), "serial": i.get("serial", "")}
+                            for iid, i in items.items() if iid not in fitted_at and iid not in placed_at],
+            }
+
+        # One asset: what's on each thing is needed only for the things it shows (its
+        # positions, the items fitted there, its places and the spares at them).
+        keep: set[str] | None = None
+        wanted: set[str] | None = None
+        if within is not None:
+            keep = self.positions_inside(within, {"positions": shape, "locations": location_rows})
+            places = self._tree_places(within, location_rows)
+            wanted = keep | places | {fitted_item[pid] for pid in keep if pid in fitted_item} \
+                | {iid for iid, lid in placed_at.items() if lid in places}
+
         # What's on each thing (a position, an item, a location): overdue tasks and
         # the next due date, open work orders, points past an alarm limit.
         status: dict[str, dict] = {}
@@ -15333,7 +15379,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
 
         for t in s.nodes(org, "Task"):
             subject = on.get(t["id"])
-            if t.get("retired") or not subject:
+            if t.get("retired") or not subject or (wanted is not None and subject not in wanted):
                 continue
             tasks[subject] = tasks.get(subject, 0) + 1
             packaged = self._package_index().get(t["id"])
@@ -15361,14 +15407,16 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 # Work management off: a plan has no to-do, so nothing on the tree is overdue.
                 st["overdue"] += overdue and work_management_on()
         for w in open_wos.values():
-            if on.get(w["id"]):
+            if on.get(w["id"]) and (wanted is None or on[w["id"]] in wanted):
                 on_node(on[w["id"]])["open_work"] += 1
         for r in s.nodes(org, "FailureReport"):
-            if r["status"] in OPEN_REPORT_STATUSES and r.get("position_id") in live:
+            if r["status"] in OPEN_REPORT_STATUSES and r.get("position_id") in live \
+                    and (wanted is None or r["position_id"] in wanted):
                 on_node(r["position_id"])["open_reports"] += 1
         for mp in s.nodes(org, "MeasurementPoint"):
             above, below = mp.get("alarm_above"), mp.get("alarm_below")
-            if not on.get(mp["id"]) or (above is None and below is None):
+            if not on.get(mp["id"]) or (above is None and below is None) \
+                    or (wanted is not None and on[mp["id"]] not in wanted):
                 continue
             value = self._latest_value(mp)
             if value is not None and ((above is not None and value >= above) or (below is not None and value <= below)):
@@ -15376,19 +15424,16 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
 
         rows = {}
         for pid, p in live.items():
-            loc_id, source = locate(pid)
-            item = items.get(fitted_item.get(pid, ""))
-            up = carried.get(pid)
+            row = shape[pid]
+            if keep is not None and pid not in keep:
+                rows[pid] = row  # another asset's: its shape only, for _tree_within's way up
+                continue
+            item = row["item"]
             own = status.get(pid) or _blank_status()
             rows[pid] = {
-                "id": pid, "name": p["name"], "tag": p.get("tag", ""),
-                "position_class": p.get("position_class", ""), "parent_id": parent[pid],
+                **{k: row[k] for k in ("id", "name", "tag", "position_class", "parent_id")},
                 "class_key": self._class_key(p),
-                "carried_by": {"id": up, "name": items[up].get("name", "")} if up else None,
-                "item": self._item_brief(item),
-                "location_id": located_at.get(pid) if located_at.get(pid) in locations else None,
-                "location": {"id": loc_id, "name": locations[loc_id]["name"], "inherited": source != pid}
-                if loc_id else None,
+                **{k: row[k] for k in ("carried_by", "item", "location_id", "location")},
                 # On it and on the item fitted there now (whose tasks show on its page).
                 "status": _add_status(_blank_status(), own, status.get(item["id"]) if item else None),
                 # The position's own, as the tree always gave them.
@@ -15397,19 +15442,28 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 "item_status": status.get(item["id"]) if item else None,
                 **_product_marks(p, part_of.get(pid) is None, every),
             }
-        return {
+        read = {
             "positions": rows,
-            "locations": [{"id": lid, "name": loc["name"],
-                           "parent_id": part_of.get(lid) if part_of.get(lid) in locations else None,
-                           "status": status.get(lid),
-                           # A product's design location, or one a built unit carries (a tree's own).
-                           "design_of": loc.get("design_of"), "carried_by": loc.get("carried_by")}
-                          for lid, loc in locations.items()],
+            "locations": [{**{k: loc[k] for k in ("id", "name", "parent_id")}, "status": status.get(loc["id"]),
+                           "design_of": loc["design_of"], "carried_by": loc["carried_by"]} for loc in location_rows],
             "spares": [{"id": iid, "name": items[iid].get("name", ""), "serial": items[iid].get("serial", ""),
                         "location_id": lid, "status": status.get(iid)} for iid, lid in placed_at.items()],
             "unhomed": [{"id": iid, "name": i.get("name", ""), "serial": i.get("serial", ""), "status": status.get(iid)}
                         for iid, i in items.items() if iid not in fitted_at and iid not in placed_at],
         }
+        return read if within is None else self._tree_within(read, within)
+
+    @staticmethod
+    def _tree_places(within: str, locations: list[dict]) -> set[str]:
+        """The places one asset shows (_tree_within's): for a place, it and the places
+        inside it; for a position, its tree's own (a product's layout, or the ones a
+        built item carries)."""
+        if any(loc["id"] == within for loc in locations):
+            kids: dict[str | None, list[str]] = {}
+            for loc in locations:
+                kids.setdefault(loc["parent_id"], []).append(loc["id"])
+            return _walk_down(within, kids)
+        return {loc["id"] for loc in locations if within in (loc.get("design_of"), loc.get("carried_by"))}
 
     def positions_inside(self, root_id: str, read: dict | None = None) -> set[str]:
         """One asset's positions, as the Explorer opened on it shows them (its ?root=):
@@ -15420,7 +15474,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         node = self.s.node(self.org, root_id)
         if node is None or node.get("retired") or node["label"] not in ("Position", "Location"):
             raise NotFound(root_id)
-        read = read or self._tree_read()
+        read = read or self._tree_read(shape_only=True)
         rows = read["positions"]
         if node["label"] == "Location":
             kids: dict[str | None, list[str]] = {}
@@ -15439,11 +15493,17 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         carries included); for a place (a location), it, the places inside it and every position
         there, set or inherited. ``within``: the asset opened (?root=): the node must be inside
         it, and nothing outside it is given, so another asset's positions never show. One tree
-        read, for any tab that rolls a node's records up (the Maintenance tab's tasks first)."""
+        read (its shape only), for any tab that rolls a node's records up (the Maintenance tab's
+        tasks first)."""
+        return self._subtree(node_id, within, to)[0]
+
+    def _subtree(self, node_id: str, within: str | None = None, to: str = "see") -> tuple[set[str], dict]:
+        """subtree_ids, and the tree's shape it was worked out from (_tree_read(shape_only=True)),
+        so a caller that needs what's fitted where (rollup) doesn't read the register again."""
         node = self.s.node(self.org, str(node_id or ""))
         if node is None or node.get("retired") or node["label"] not in ("Position", "Location"):
             raise NotFound(node_id)
-        read = self._tree_read()
+        read = self._tree_read(shape_only=True)
         ids = set(self.positions_inside(node["id"], read))
         if node["label"] == "Location":
             ids.update(self._location_ids_in(node["id"]))
@@ -15463,7 +15523,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 raise Invalid(f"{node.get('name') or node_id} isn't inside the asset opened. "
                               f"Open the Explorer on the whole register to {to} it.")
             ids &= allowed
-        return ids
+        return ids, read
 
     def forecast_within(self, position_id: str, root: str | None) -> set[str] | None:
         """The one isolation check for a position's forecast with an asset opened (?root=): the
@@ -15664,12 +15724,14 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         Positions arrangement keeps its shape (House > Climate control > the bedroom's air
         conditioner); a top under one says which (``via``). They are context, not part of
         the asset: not in ``positions``, nor in any count."""
-        read = self._tree_read()
-        if within is not None:
-            read = self._tree_within(read, within)
+        # One asset: only its own part of the register is worked out (_tree_read's within).
+        read = self._tree_read(within)
         rows = read["positions"]
         _, inside = self._tree_rollup(rows)
-        rcm = self._rcm_index()
+        # A position with no function isn't analysed (_analysed), so an asset with none skips
+        # reading the whole RCM spine.
+        has_functions = {src for src, _ in self.s.pairs(self.org, "PERFORMS")}
+        rcm = self._rcm_index() if within is None or has_functions & rows.keys() else None
         context = {p["id"] for p in self.s.nodes(self.org, "Position") if p.get("operating_context")}
         from backend.maintenance import class_fleet
 
@@ -15704,7 +15766,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 if value:
                     row[key] = value
             # RCM not done here yet (see _analysed).
-            if not self._analysed(rcm, pid):
+            if rcm is None or not self._analysed(rcm, pid):
                 row["not_analysed"] = True
             if pid in context:  # it has an operating context (a working can point at it)
                 row["context"] = True
