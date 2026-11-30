@@ -180,6 +180,8 @@ def test_download_as_python_carries_the_ratio(client, tmp_path):
     assert r.status_code == 200, r.text
     script = r.text
     assert 'fitted["hr"] = 1.5' in script
+    # Not fitted to the data, so no goodness-of-fit test: neither on the page nor in the script.
+    assert "gof_test" not in child["results"] and "bootstrap(model" not in script
     path = tmp_path / "model.py"
     path.write_text(script)
     out = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, timeout=120)
