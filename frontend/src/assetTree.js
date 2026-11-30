@@ -107,6 +107,34 @@ export function assetOf(data, row) {
   return p ? p.id : null;
 }
 
+// A position or place just created, put into the tree read at once (the tree is read again
+// after, and that read replaces this): so the new row can be picked and shown straight away
+// instead of after the read lands. kind "position" or "location"; `made` is what the create
+// answered ({id, name, tag, position_class}); parentId and locationId what the dialog sent.
+// A position at no place of its own sits where its parent is (inherited). The same read back
+// when the row is already there or the read hasn't loaded.
+export function withNewRow(data, kind, made, { parentId = null, locationId = null } = {}) {
+  if (!data || !made?.id) return data;
+  if (kind === "location") {
+    const locations = data.locations || [];
+    if (locations.some((l) => l.id === made.id)) return data;
+    return { ...data, locations: [...locations, { id: made.id, name: made.name || "", parent_id: parentId ?? null }] };
+  }
+  const positions = data.positions || [];
+  if (positions.some((p) => p.id === made.id)) return data;
+  const parent = parentId ? positions.find((p) => p.id === parentId) : null;
+  const place = locationId ? (data.locations || []).find((l) => l.id === locationId) : null;
+  const location = place ? { id: place.id, name: place.name || "", inherited: false }
+    : parent?.location ? { ...parent.location, inherited: true } : null;
+  const row = { id: made.id, name: made.name || "", parent_id: parent ? parent.id : null };
+  if (made.tag) row.tag = made.tag;
+  if (made.position_class) row.position_class = made.position_class;
+  if (place) row.location_id = place.id;
+  if (location) row.location = location;
+  if (data.scope?.kind === "design") row.in_design = true; // as scopeTree marks a design's positions
+  return { ...data, positions: [...positions, row] };
+}
+
 // The asset a row id is in (assetOf's answer, from the id alone): a position, a place, or an item
 // placed at one. null for an id that's none of them (a class, a group, an item with no home).
 export function assetOfId(data, id) {

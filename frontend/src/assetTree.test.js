@@ -5,7 +5,7 @@ import {
   ARRANGEMENTS, CHIPS, CHIP_MARK, chipsFor, ancestorsOf, arrangementFor, arrangementOf, buildDisplay, carryOver, clampWidth, computeFilter, explorerPath,
   filterOpen, findByPrefix, flatten, insideWords, levelSet, loadTreeState, markersOf, TREE_ROW_MARKERS, pinnedRows, saveTreeState,
   classKey, scopedArrangeQuery, scopedArrangements, statusWords, structuralRow, viaKey, windowOf,
-  riskWord, scheduleFix, summaryStatus,
+  riskWord, scheduleFix, summaryStatus, withNewRow,
 } from "./assetTree.js";
 import { scopeHasClasses, scopeTree } from "./products.js";
 import { addressTab } from "./explorerTabs.js";
@@ -788,4 +788,31 @@ test("the green 'nothing overdue' shows only once the risk has answered and noth
   // A row whose risk isn't asked for (a location): as before.
   assert.equal(summaryStatus(pump(), {}).clear, true);
   assert.equal(summaryStatus(pump({ overdue: 1 }), {}).clear, false);
+});
+
+test("withNewRow puts a just-created position or place into the tree read at once", () => {
+  const data = {
+    positions: [{ id: "top", name: "Plant", parent_id: null, location: { id: "site", name: "Site", inherited: false } }],
+    locations: [{ id: "site", name: "Site", parent_id: null }],
+  };
+  const out = withNewRow(data, "position", { id: "p1", name: "Pump", position_class: "Pump" }, { parentId: "top" });
+  assert.deepEqual(out.positions.at(-1), {
+    id: "p1", name: "Pump", parent_id: "top", position_class: "Pump", location: { id: "site", name: "Site", inherited: true },
+  });
+  assert.equal(data.positions.length, 1); // the read itself isn't changed
+  // It shows as a row under its parent straight away.
+  const display = buildDisplay(out, "positions");
+  assert.ok(display.rows.has("p1"));
+  // A place of its own; a parent outside this tree: a top here.
+  const atSite = withNewRow(data, "position", { id: "p2", name: "Shed" }, { parentId: "elsewhere", locationId: "site" });
+  assert.deepEqual(atSite.positions.at(-1), { id: "p2", name: "Shed", parent_id: null, location_id: "site",
+    location: { id: "site", name: "Site", inherited: false } });
+  // A place; already there (the read landed first): the same read.
+  const placed = withNewRow(data, "location", { id: "l1", name: "Store" }, { parentId: "site" });
+  assert.deepEqual(placed.locations.at(-1), { id: "l1", name: "Store", parent_id: "site" });
+  assert.equal(withNewRow(out, "position", { id: "p1", name: "Pump" }), out);
+  assert.equal(withNewRow(null, "position", { id: "x" }), null);
+  // In a product's design: marked as the design's, as scopeTree marks the rest.
+  const design = withNewRow({ ...data, scope: { kind: "design", id: "top" } }, "position", { id: "d1", name: "Arm" }, { parentId: "top" });
+  assert.equal(design.positions.at(-1).in_design, true);
 });

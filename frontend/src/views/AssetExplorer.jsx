@@ -115,7 +115,7 @@ import { ImportModal, NewPositionModal } from "./MaintenanceHome.jsx";
 import { DEFAULT_LEVEL, changedFromUsual, levelShown, showingOnly } from "../treeControls.js";
 import {
   ARRANGEMENTS, CHIPS, PANE, ancestorsOf, arrangementFor, arrivalNamed, arrivalRoot, assetOf, assetOfId, opensAsset, rcmPositionOf, scopedArrangeQuery, scopedArrangements, buildDisplay, carryOver, clampWidth, computeFilter, explorerPath, fitTreeWidth, treeColumnWidth,
-  filterOpen, flatten, levelSet, loadTreeState, panelRow, saveTreeState,
+  filterOpen, flatten, levelSet, loadTreeState, panelRow, saveTreeState, withNewRow,
 } from "../assetTree.js";
 import { keepLevel } from "../outlineTree.js";
 import { canPin, crumbAction, inBranch, levelMatches, pinCoversAll, pinDisplay, pinPath, pinTarget } from "../treePin.js";
@@ -437,10 +437,15 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // The address and router state as they are now, for the tree read's answer (it lands later).
   const here = useRef(null);
   here.current = { params, location, navigate, root };
+  // Each tree read is numbered: only the latest one asked for is shown, so a slow earlier read
+  // (several quick adds) can't land after a newer one and put back an older tree and count.
+  const reads = useRef(0);
   const load = useCallback(() => {
     setError(null);
+    const asked = ++reads.current;
     const show = (d) => {
       if (here.current.root !== root) return; // a read for a tree no longer asked for
+      if (asked !== reads.current) return; // a newer read is on its way
       forgetPositions();
       setData(scopeTree(d, root));
       setDataRoot(root);
@@ -485,6 +490,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
         return show(d);
       })
       .catch((e) => {
+        if (asked !== reads.current) return;
         const refused = e.status === 404 || e.status === 403;
         // One asset asked for and not found: gone (deleted, or an old link) when the whole
         // register still reads; else Maintenance isn't on here.
@@ -2724,11 +2730,15 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const created = (id) => {
+  // A position or place created from the dialog: the row in the tree and picked at once, with a
+  // few words to say so, then the tree read again (its counts and roll-up).
+  const created = (kind, made, sent) => {
     setModal(null);
     setNewParent(null);
     setNewAt(null);
-    pending.current = id;
+    pending.current = made.id;
+    setData((d) => withNewRow(d, kind, made, sent));
+    say(`Added ${made.name || (kind === "location" ? "the location" : "the position")}.`, "ok", { fade: true });
     load();
   };
   const closeModal = () => {
@@ -3868,7 +3878,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                           locationId={newAt ?? (newParent == null && mode === "locations" && display.rows.get(selPos)?.type === "loc" ? selPos
                             // One place open on its own: a new position with no parent is at that place (else it'd be in no asset on show).
                             : (newParent == null || newParent === TOP) && data?.scope?.kind === "place" ? data.scope.id : null)}
-                          onClose={closeModal} onCreated={(p) => created(p.id)} />
+                          onClose={closeModal} onCreated={(p, sent) => created("position", p, sent)} />
       )}
       {modal === "location" && (
         <NewLocationModal
@@ -3876,7 +3886,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
           locations={(data?.locations || []).map((l) => ({ ...l, parent: l.parent_id ? { name: data.locations.find((x) => x.id === l.parent_id)?.name } : null }))}
           parentId={newParent === TOP ? (data?.scope?.kind === "place" ? data.scope.id : null)
             : newParent ?? (focus && display.rows.get(focus)?.type === "loc" ? focus : data?.scope?.kind === "place" ? data.scope.id : null)}
-          onClose={closeModal} onDone={(l) => created(l.id)} />
+          onClose={closeModal} onDone={(l, sent) => created("location", l, sent)} />
       )}
       {modal === "import" && <ImportModal onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />}
       {rowModal?.kind === "rename" && (
