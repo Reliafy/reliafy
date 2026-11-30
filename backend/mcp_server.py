@@ -1488,6 +1488,9 @@ def _fit_summary(result: dict) -> dict:
         out["maximum"] = result["maximum"]
     if result.get("mpp"):
         out["mpp"] = result["mpp"]  # the plotting position and regression direction of a probability-plot fit
+    if result.get("gof_test"):
+        # Anderson-Darling with its bootstrap p-value: whether the distribution fits at all (AIC only ranks).
+        out["gof_test"] = {k: v for k, v in result["gof_test"].items() if k != "meaning"}
     if result.get("life") and not failed:
         # #288: B1/B5/B10/B50 and MTTF with 90% one-sided lower bounds.
         out["life"] = result["life"]

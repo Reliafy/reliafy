@@ -86,7 +86,7 @@ from surpyval import GumbelPH, LogisticPH
 from surpyval import AFT, AH, PH, PO
 from surpyval.univariate.regression import CoxPH
 
-from backend import levels, life_bounds, np_life, param_intervals, two_clocks
+from backend import gof_test, levels, life_bounds, np_life, param_intervals, two_clocks
 from backend.units import canonical_unit, unit_in_text
 from backend.formula_check import FormulaRejected, check_formula
 from backend.model_validation import validate_regression
@@ -3009,7 +3009,11 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
             failed.append({"id": dist_id, "name": entry["name"],
                            "reason": f"no finite {criterion.upper()}"})
             continue
-        ranking.append({"id": dist_id, "name": entry["name"], "k": _param_count(model, kwargs), **scores})
+        # The Anderson-Darling statistic beside the AIC: how far the data sit from this candidate's curve
+        # (its p-value comes with the fit itself: the bootstrap is too slow for every candidate).
+        ad = gof_test.statistic(model)
+        ranking.append({"id": dist_id, "name": entry["name"], "k": _param_count(model, kwargs), **scores,
+                        **({"ad": ad} if ad is not None else {})})
 
     mixtures = {}  # candidate id -> (base id, fitted SurPyval mixture)
     mixture_ranking = []
@@ -3572,6 +3576,11 @@ def _fit_distribution(
             result["mpp"] = {"plotting_position": options.get("heuristic") or DEFAULT_MPP_POSITION,
                              "regression": options.get("rr") or DEFAULT_MPP_DIRECTION, "words": mpp_words(options)}
     result["maximum"] = getattr(model, "maximum", None)
+    if not no_max:
+        # Does the distribution describe the data at all? (AIC only ranks.) Anderson-Darling with its p-value.
+        gt = gof_test.test(model)
+        if gt is not None:
+            result["gof_test"] = gt
     if no_max:
         result["no_finite_maximum"] = no_max
         fit_warning = f"{no_max['message']} {no_max['suggestion']}"

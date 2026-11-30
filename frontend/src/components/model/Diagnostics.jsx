@@ -2,7 +2,8 @@
 // or table titled with its question, the technical name in brackets and a
 // one-line verdict; the fit statistics and the comparison with other models
 // sit in the column beside them. Every number is one the fit (or the
-// model's own endpoints) already gives: nothing here resamples.
+// model's own endpoints) already gives; the goodness-of-fit test's
+// bootstrap runs with the fit (or once, on asking, for a model saved before).
 import { useEffect, useRef, useState } from "react";
 import Plot from "../Plot.jsx";
 import Select from "../Select.jsx";
@@ -10,7 +11,8 @@ import Chip from "../ui/Chip.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
-import { getModelValidation, getResiduals } from "../../api.js";
+import { getModelValidation, getResiduals, gofTestModel } from "../../api.js";
+import { FitTest } from "../GoodnessOfFit.jsx";
 import { formatNumber } from "../../format.js";
 import { bestFitSentence, compareRows, criterionLabel } from "../../lifeResults.js";
 import { COLORWAY, DATA_INK, dataPoints, fitLine, referenceShape, legendBg } from "../../plotTheme.js";
@@ -105,6 +107,9 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
     candidates = [...candidates, { id: "self", name: `${result.distribution} (this model)`, [key]: ownValue }];
   }
   const rows = compareRows(candidates, key, current);
+  // Each candidate's Anderson-Darling statistic, where the ranking carries it (a column, added only then).
+  const adOf = Object.fromEntries(candidates.filter((c) => c.ad != null).map((c) => [c.id, c.ad]));
+  const hasAd = Object.keys(adOf).length > 0;
   const mine = rows.find((r) => r.current);
   let tone;
   let verdict;
@@ -133,7 +138,8 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                )}>
       {rows.length > 0 && (
         <table className="mini-table compare-table">
-          <thead><tr><th>Model</th>{showParams && <th title="Number of parameters">k</th>}<th>Δ{label}</th><th>Verdict</th></tr></thead>
+          <thead><tr><th>Model</th>{showParams && <th title="Number of parameters">k</th>}<th>Δ{label}</th><th>Verdict</th>
+            {hasAd && <th title="Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.">A-D</th>}</tr></thead>
           <tbody>
             {rows.map((r) => {
               const pick = onPick && !r.current && r.id !== "self" && !String(r.id).includes(":");
@@ -152,11 +158,18 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
                   </td>
+                  {hasAd && <td>{adOf[r.id] != null ? formatNumber(adOf[r.id], { sig: 3 }) : "—"}</td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
+      )}
+      {hasAd && (
+        <p className="muted-line">
+          A-D: each candidate's Anderson-Darling statistic, how far the data sit from its curve (lower is closer).
+          Whether this model fits at all is the goodness-of-fit test below.
+        </p>
       )}
       {selection?.failed?.length > 0 && (showReasons ? (
         <ul className="muted-line compare-notes">
@@ -236,6 +249,35 @@ function PPCheck({ result, name }) {
   );
 }
 
+// "Does the distribution fit the data at all?": the Anderson-Darling test with its bootstrap p-value.
+// AIC only ranks; this is the check that the best of them describes the data. Shown as the numbers and
+// what they mean, never a verdict. A model saved before fits carried it runs it once, on asking.
+function GofTestCheck({ result, modelId }) {
+  const [state, setState] = useState(null);
+  const test = result.gof_test || state?.data || null;
+  if (result.distribution_id === "mixture" || result.no_finite_maximum) return null;
+  const run = () => {
+    setState({ busy: true });
+    gofTestModel(modelId).then((data) => setState({ data })).catch((err) => setState({ error: err.message }));
+  };
+  const p = test?.p_value;
+  return (
+    <CheckCard question="Does the distribution fit the data at all?" term="Anderson-Darling test"
+               verdict={p != null ? `p-value ${p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })}: data drawn from this model sit this far off ${p < 0.01 ? "1 time in 100 or less" : `about ${Math.round(p * 100)} times in 100`}.` : null}>
+      {test ? <FitTest test={test} bare />
+        : modelId ? (
+          <>
+            <p className="muted-line">Not stored with this model. It takes a second or two.</p>
+            <button type="button" className="secondary" onClick={run} disabled={state?.busy}>
+              {state?.busy ? "Testing…" : "Run the test"}
+            </button>
+            {state?.error && <p className="error mt-2">{state.error}</p>}
+          </>
+        ) : <p className="muted-line">No test for this fit.</p>}
+    </CheckCard>
+  );
+}
+
 function DistributionDiagnostics({ result, name, compare, onPick, modelId }) {
   return (
     <ChecksGrid
@@ -244,6 +286,7 @@ function DistributionDiagnostics({ result, name, compare, onPick, modelId }) {
           <WarningCard result={result} />
           <CompareCheck result={result} compare={compare} onPick={onPick} cacheKey={modelId} showReasons
                         question={result.distribution_id === "mixture" ? "Is a mixture worth it?" : undefined} />
+          <GofTestCheck result={result} modelId={modelId} />
           <FitStatsCard gof={result.gof} n={result.n} note={result.gof_note} />
         </>
       }
