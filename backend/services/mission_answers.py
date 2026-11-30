@@ -371,4 +371,6 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         "plan": plan_of(m, position_id, graph) if position_id else [],
         "assumed": [*notes, *(chance.get("notes") or [])[:4], PLAN_NOTE],
         "series_warning": chance.get("series_warning"),
+        # How each block's changing covariate is applied, and what is held: said on the cards (#939).
+        "covariate_schedules": chance.get("covariate_schedules") or [],
     }

@@ -3,11 +3,14 @@ import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
 import { fmt, lengthText, pct } from "../explorerMissions.js";
 import { boundText, calendarText, chanceOf, chanceSentence, failuresSentence, missionLength, rangeShort } from "../missionSetup.js";
+import CovariateMethod from "./CovariateMethod.jsx";
+import { heldSaidBeside } from "../covariateMethod.js";
 
 // A mission's two answers as plain cards (the Missions tab, 23 Nov 2026): the chance of completing
 // the whole phased mission, with its 90% one-sided lower bound, and the part failures to expect
 // during it, with a 90% two-sided range. The plain sentence first, then the numbers; under them,
-// what it assumed (its calendar, starting state, the plan not counted yet). Blocks with no model, or
+// what it assumed (its calendar, starting state, the plan not counted yet). A block whose covariates change
+// by phase says how the change is applied (CovariateMethod, as beside the RBD Calculator's answer). Blocks with no model, or
 // only a placeholder, stop both and are named (nothing is worked out on a guess).
 //
 //   answers   POST …/answers' payload (null: not worked out yet)   busy   error
@@ -42,6 +45,9 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
             </p>
           )}
           {!lb && chance?.value != null && <Chip tone="neutral">No bound</Chip>}
+          {/* How each block's changing covariate is applied across the phases, and what is held (the RBD
+              Calculator's lines): proportional hazards and cumulative wear give different answers. */}
+          {chance?.value != null && <CovariateMethod schedules={answers.covariate_schedules} as="p" className="mission-method" />}
         </Card>
         <Card className="mission-card">
           <CardHeader title="Failures to expect" level={3} subtitle={failuresSentence(failures, length, unit, answers.clock)} />
@@ -68,7 +74,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           {` in ${answers.phases} phase${answers.phases === 1 ? "" : "s"}`}{answers.calendar ? ` · ${calendarText(answers.calendar)}` : ""}.
         </li>
         <li>{answers.setup?.from === "today" ? "Blocks start at their items' ages today." : "Every block starts new."}</li>
-        {(answers.assumed || []).map((a) => <li key={a}>{a}</li>)}
+        {(answers.assumed || []).filter((a) => !heldSaidBeside(a, answers.covariate_schedules)).map((a) => <li key={a}>{a}</li>)}
       </ul>
       {answers.plan?.length > 0 && (
         <details className="mission-plan">

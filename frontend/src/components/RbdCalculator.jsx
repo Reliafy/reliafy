@@ -48,6 +48,8 @@ import ProTag from "./ProTag.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import CovariateMethod from "./CovariateMethod.jsx";
+import { heldSaidBeside } from "../covariateMethod.js";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -136,8 +138,7 @@ export function DesignLife({ result }) {
 // A schedule's "held at the edge of the model's data" warning, already said beside the answer
 // (covariate_schedules): not repeated above it (it stays in Details).
 function heldBesideAnswer(w, result) {
-  return (result.covariate_schedules || []).some((c) => c.held?.length > 0 && w.startsWith(`${c.label}: `)
-    && w.includes("the model's data"));
+  return heldSaidBeside(w, result.covariate_schedules);
 }
 
 function AnswerAtTime({ result, t, now, survived }) {
@@ -170,11 +171,7 @@ function AnswerAtTime({ result, t, now, survived }) {
       </span>
       {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
           cumulative wear give different answers) and what is held at the fitted range, by the number. */}
-      {(result.covariate_schedules || []).map((c) => (
-        <span className="rbd-answer-words" key={c.label}>
-          <b>{c.label}:</b> {c.method}{c.held?.length > 0 && <> {c.held.join("; ")}.</>}
-        </span>
-      ))}
+      <CovariateMethod schedules={result.covariate_schedules} className="rbd-answer-words" />
       {shotLow != null && (
         <span className="rbd-answer-words" title={shot.note}>
           At least <b>{formatReliability(shotLow)}</b> ({Math.round((shot.level || 0.9) * 100)}% one-sided lower bound,

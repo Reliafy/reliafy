@@ -409,8 +409,14 @@ def _alt_stress_reliability(model: dict, where: str, resolve_model):
     steps = model.get("steps") or []
     try:
         if len(steps) > 1:
-            return _ALTSteps(entry["model"], [s["t"] for s in steps], [s["stress"] for s in steps],
+            node = _ALTSteps(entry["model"], [s["t"] for s in steps], [s["stress"] for s in steps],
                              entry.get("name") or "Accelerated life", scale)
+            from backend.services import rbd_tvc
+
+            # How the changing stress is applied, beside a mission's answer (rbd_tvc.info_of).
+            node.schedule_info = {"label": where, "held": [],
+                                  "method": rbd_tvc.method_words(entry["model"], ["stress"], kind="accelerated_life")}
+            return node
         return _ALTStress(entry["model"], model.get("stress") or [], entry.get("name") or "Accelerated life", scale)
     except Exception as exc:  # noqa: BLE001 - a stress row the model can't take
         raise AnalysisError(f"{where}: {exc}") from None
