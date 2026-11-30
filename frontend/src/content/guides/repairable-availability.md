@@ -77,7 +77,7 @@ same for the whole diagram.
 
 Wire the diagram up as you normally would: drag from the input handle through
 your components to the output, with redundant units in parallel. Or select a
-block and use **+ Add block → Copy of it beside it (in parallel)** to add its redundant
+block and use **+ Add block → Copy of it beside it (a separate unit, in parallel)** to add its redundant
 partner already wired in (or **New block beside it** for a different one).
 
 ![A controller in series with two redundant pumps](/guides/img/availability-05-wired.png)

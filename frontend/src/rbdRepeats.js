@@ -66,3 +66,20 @@ export function promoteRepeats(nodes, removedIds) {
 export function copiesOf(nodes, id) {
   return nodes.filter((n) => n.data?.repeat_of === id).map((n) => n.id);
 }
+
+// The check's "same part drawn twice on parallel paths?" item for a warning (the check's
+// ``parallel_copies``: [{ids: [original, copy], labels, message}]), or null.
+export function repeatFixFor(message, copies) {
+  return (copies || []).find((x) => x.message === message && x.ids?.length === 2) || null;
+}
+
+// "Make it a Repeat block": the block ``copyId`` becomes a linked copy of ``origId`` where it
+// stands, keeping its connections and place; its own model goes, as it is now the original.
+// The nodes unchanged when either isn't an ordinary component.
+export function turnIntoRepeat(nodes, origId, copyId) {
+  const orig = nodes.find((n) => n.id === origId);
+  const copy = nodes.find((n) => n.id === copyId);
+  if (!orig || !copy || orig.type !== "component" || copy.type !== "component" || isRepeat(orig)) return nodes;
+  return nodes.map((n) => (n.id === copyId
+    ? { ...n, data: { label: orig.data?.label || origId, repeat_of: origId } } : n));
+}

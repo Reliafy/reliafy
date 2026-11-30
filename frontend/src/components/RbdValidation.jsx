@@ -2,6 +2,7 @@
 import { NO_BLOCKS } from "../rbdReadiness.js";
 import { foldWarnings } from "../rbdWarnings.js";
 import { voteFixFor } from "../rbdVotes.js";
+import { repeatFixFor } from "../rbdRepeats.js";
 import Button from "./ui/Button.jsx";
 
 // A structural signature of the diagram (ignoring node positions): rbdSignature.js.
@@ -29,16 +30,31 @@ export function VoteFix({ message, voteNodes, onFix }) {
   );
 }
 
+// "Make it a Repeat block" beside a warning that two like blocks on parallel paths may be one part
+// drawn twice: the second becomes a repeat of the first. ``onFix(originalId, copyId)`` is the
+// builder's; without it, or for any other warning, nothing.
+export function RepeatFix({ message, copies, onFix }) {
+  const fix = onFix ? repeatFixFor(message, copies) : null;
+  if (!fix) return null;
+  return (
+    <Button variant="secondary" size="sm" className="rbd-vote-fix" onClick={() => onFix(fix.ids[0], fix.ids[1])}
+            title={`${fix.labels?.[1] || "The second block"} becomes the same unit as ${fix.labels?.[0] || "the first"}`}>
+      Make it a Repeat block
+    </Button>
+  );
+}
+
 // A result's warnings: each on its own line, the "like blocks in series" hints
 // folded into one line that opens to the list when there are several
 // (rbdWarnings.js), so they never bury the answer.
-function Warnings({ validation, onFixVote = null }) {
+function Warnings({ validation, onFixVote = null, onMakeRepeat = null }) {
   const { plain, hints, summary } = foldWarnings(validation);
   if (!plain.length && !hints.length) return null;
   const list = (items) => (
     <ul className="rbd-check-list rbd-check-warn">
       {items.map((w, i) => (
-        <li key={i}>⚠ {w} <VoteFix message={w} voteNodes={validation.vote_nodes} onFix={onFixVote} /></li>
+        <li key={i}>⚠ {w} <VoteFix message={w} voteNodes={validation.vote_nodes} onFix={onFixVote} />
+          <RepeatFix message={w} copies={validation.parallel_copies} onFix={onMakeRepeat} /></li>
       ))}
     </ul>
   );
@@ -115,7 +131,7 @@ export function NeedsRates({ blocks, onOpenBlock = null }) {
 // carries warnings (never green, #305), or a red panel that explains what
 // makes the RBD invalid, and notes which nodes are simulated.
 // ``stale`` means the diagram has changed since this result was produced.
-export default function ValidationPanel({ validation, stale, onOpenBlock = null, onFixVote = null }) {
+export default function ValidationPanel({ validation, stale, onOpenBlock = null, onFixVote = null, onMakeRepeat = null }) {
   if (!validation) return null;
 
   if (stale) {
@@ -189,7 +205,7 @@ function routesSentence(routes) {
               ? "The simulation adds the spread of outcomes (distributions, criticality)."
               : routes.over_time?.reason || ""}
           </p>
-          <Warnings validation={validation} onFixVote={onFixVote} />
+          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} />
         </div>
       </div>
     );
@@ -213,7 +229,7 @@ function routesSentence(routes) {
               {nonAnalyticList.map(([label, type]) => `${label} (${type})`).join(", ")}.
             </p>
           )}
-          <Warnings validation={validation} onFixVote={onFixVote} />
+          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} />
         </div>
       </div>
     );
@@ -248,7 +264,7 @@ function routesSentence(routes) {
             )}
           </>
         )}
-        <Warnings validation={validation} onFixVote={onFixVote} />
+        <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} />
       </div>
     </div>
   );

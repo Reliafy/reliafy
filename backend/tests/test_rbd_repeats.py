@@ -301,3 +301,42 @@ def test_confidence_band_draws_a_repeated_block_once():
     sf = np.asarray(res["system"]["sf"])
     mid = len(sf) // 3
     assert lower[mid] <= sf[mid] <= upper[mid] and upper[mid] - lower[mid] > 1e-3
+
+
+def _copied_psu():
+    """The shared supply copied, not repeated: "Power supply 2" has its own (identical) model, so
+    the system counts two supplies that fail on their own."""
+    graph = _shared_psu()
+    graph["nodes"] = [n if n["id"] != "psu2" else _node("psu2", "component", "Power supply 2", model=_exp(LAM["psu"]))
+                      for n in graph["nodes"]]
+    return graph
+
+
+def test_a_shared_part_copied_onto_parallel_paths_is_questioned():
+    graph = _copied_psu()
+    copies = ra.parallel_copies(graph)
+    assert [c["ids"] for c in copies] == [["psu", "psu2"]]
+    msg = copies[0]["message"]
+    assert "“Power supply” and “Power supply 2”" in msg and "same part" in msg and "Repeat block" in msg
+    check = ra.validate_graph(graph)
+    assert msg in check["warnings"]
+    assert check["parallel_copies"] == copies
+    # Made a repeat, the question goes and the supply counts once (the exact answer).
+    assert not ra.parallel_copies(_shared_psu())
+    assert "parallel_copies" not in ra.validate_graph(_shared_psu())
+
+
+def test_plain_redundancy_and_unlike_blocks_are_not_questioned():
+    # Two like pumps side by side (same feeds, same outlet): ordinary redundancy, never asked.
+    pair = {"unit": "hours", "nodes": [*_io(),
+            _node("p1", "component", "Pump", model=_exp(1e-3)),
+            _node("p2", "component", "Pump 2", model=_exp(1e-3))],
+            "edges": [{"source": "input", "target": "p1"}, {"source": "input", "target": "p2"},
+                      {"source": "p1", "target": "output"}, {"source": "p2", "target": "output"}]}
+    assert not ra.parallel_copies(pair)
+    # A different model, or a repairable diagram (which can't take repeats), isn't asked either.
+    graph = _copied_psu()
+    graph["nodes"] = [n if n["id"] != "psu2" else _node("psu2", "component", "Power supply 2", model=_exp(1e-3))
+                      for n in graph["nodes"]]
+    assert not ra.parallel_copies(graph)
+    assert not ra.parallel_copies({**_copied_psu(), "repairable": True})
