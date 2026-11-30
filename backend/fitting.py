@@ -961,6 +961,31 @@ def data_warnings(kwargs: dict) -> list[str]:
     return []
 
 
+def below_zero_warning(model, dist, name: str, kwargs: dict, unit: Optional[str] = None) -> Optional[str]:
+    """A whole-line distribution (Normal, Logistic, Gumbel) fitted to times that are all 0 or more puts some
+    chance on failing before time 0, which can't happen: said in words with the share, from 0.1% up, or
+    None. Data with values below 0 aren't times from new, so they get nothing."""
+    if np.isfinite(getattr(dist, "support", (0.0, np.inf))[0]):
+        return None
+    values = [np.asarray(kwargs[k], dtype=float).ravel() for k in ("x", "xl", "xr") if kwargs.get(k) is not None]
+    allv = np.concatenate(values) if values else np.array([])
+    allv = allv[np.isfinite(allv)]
+    if not allv.size or allv.min() < 0:
+        return None
+    try:
+        with np.errstate(all="ignore"):
+            f0 = float(np.ravel(model.ff(np.array([0.0])))[0])
+    except Exception:  # noqa: BLE001 - no warning rather than a wrong one
+        return None
+    if not np.isfinite(f0) or f0 < 0.001:
+        return None
+    u = f" {str(unit).strip().lower()}" if unit and str(unit).strip() else ""
+    share = f"{f0:.1%}" if f0 >= 0.01 else f"{f0:.2%}"
+    return (f"This {name} puts the chance of failing before 0{u} at {share}, which can't happen: it runs over "
+            "the whole number line, below zero too. For life data, a distribution that starts at 0 (Weibull, "
+            "Lognormal, Gamma) avoids this; Best fit compares them.")
+
+
 def _rows_phrase(rows: np.ndarray, times: np.ndarray, limit: int = 6) -> str:
     """'row 3 (time -1)' / 'rows 3, 7 and 9 (times -1, -2 and inf)', data rows
     counted from 1 under the header, at most ``limit`` named."""
@@ -3436,6 +3461,9 @@ def _fit_distribution(
     # from a fit that didn't converge (fit_warning says why).
     result["fit_ok"] = not fit_warning
     notes = data_warnings(kwargs)
+    below = below_zero_warning(model, dist, entry["name"], kwargs, unit)
+    if below:
+        notes = [*notes, below]
     if notes:
         result["warnings"] = notes
     randomness = _randomness_verdict(distribution, params)
