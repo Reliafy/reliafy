@@ -456,7 +456,9 @@ def _gof_test_lines(results: dict) -> list[str]:
     """The Anderson-Darling test as the page shows it (backend/gof_test.py): SurPyval's statistic and its
     parametric-bootstrap p-value, with the same refits and seed."""
     gt = results.get("gof_test") or {}
-    if not gt.get("n_boot"):
+    if not gt.get("n_boot") or _hazard_ratio(results) is not None:
+        # A model adjusted for conditions isn't fitted to the data, so it has no test (as on its page);
+        # its rebuilt model carries no data to test either.
         return []
     from backend import gof_test
 

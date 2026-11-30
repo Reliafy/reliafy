@@ -258,7 +258,7 @@ def adjust(db, model: Model, owners, owner_id: str, hazard_ratio=None, life_scal
             results["life"] = life
         else:
             results.pop("life", None)
-        for key in ("selection", "randomness_note", "validation"):
+        for key in ("selection", "randomness_note", "validation", "gof_test"):
             results.pop(key, None)
         serialized = {"model": child.to_dict(), "grid": grid.tolist(), "fields": []}
     results["adjusted"] = record
