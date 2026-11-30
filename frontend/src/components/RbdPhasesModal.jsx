@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Modal from "./Modal.jsx";
 import { getPhaseCovariates } from "../api.js";
-import { cleanPhases, oneShotBlocks, phaseBlocks, voteNodes } from "../rbdMission.js";
+import { cleanPhases, oneShotBlocks, phaseBlocks, usageUnits, voteNodes } from "../rbdMission.js";
 import { BLOCK_STATES, STATE_SHORT, blockState, covValueText, isSchedule, withBlockState } from "../explorerMissions.js";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./RbdMission.css";
@@ -21,7 +21,7 @@ import { Select } from "./ui/Controls.jsx";
 //   onSubmit(phases | null), onClose
 
 let rowKey = 0;
-const newRow = (i) => ({ key: ++rowKey, name: `Phase ${i + 1}`, duration: "", not_needed: [], standby: [], guaranteed: [], dormancy: {}, votes: {}, values: {}, demands: {} });
+const newRow = (i) => ({ key: ++rowKey, name: `Phase ${i + 1}`, duration: "", not_needed: [], standby: [], guaranteed: [], dormancy: {}, votes: {}, values: {}, demands: {}, usage: {} });
 const fromStored = (p) => ({
   key: ++rowKey,
   name: p.name || "",
@@ -37,6 +37,7 @@ const fromStored = (p) => ({
   start_probability: { ...(p.start_probability || {}) },
   models: p.models || null,
   demands: { ...(p.demands || {}) },
+  usage: { ...(p.usage || {}) },
 });
 
 export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions = [], onClose, onSubmit }) {
@@ -48,6 +49,8 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
   // One-shot blocks: how many times each is called on in a phase (blank: its own count, in the
   // first phase that needs it).
   const shots = useMemo(() => blocks.filter((b) => oneShotBlocks(nodes).has(b.id)), [blocks, nodes]);
+  // The measures besides time the blocks are counted in (landings, starts): each phase can count them.
+  const measures = useMemo(() => usageUnits(nodes), [nodes]);
   const { phases, errors } = cleanPhases(rows, nodes);
   const u = unit ? ` (${unit})` : "";
   // The covariates a phase can set: worked out from the diagram's life models by the server (one
@@ -103,6 +106,12 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
         The mission runs through its phases in order. A block that fails in one phase stays failed for
         the rest of the mission, even through phases that don't need it.
       </p>
+      {measures.length > 0 && (
+        <p className="muted-line">
+          Blocks with a life in {measures.join(" or ").toLowerCase()} wear by what each phase counts (none where it
+          counts none); the others by its duration. A phase of {measures[0].toLowerCase()} only can last no time.
+        </p>
+      )}
       <ol className="rbd-phase-list">
         {rows.map((row, i) => {
           const skipped = row.not_needed.filter((id) => labelOf.has(id));
@@ -137,6 +146,14 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                   <input type="number" inputMode="decimal" min="0" step="any" value={row.duration} placeholder="—"
                          onChange={(e) => update(row.key, { duration: e.target.value })} />
                 </label>
+                {measures.map((m) => (
+                  <label key={m} className="rbd-phase-duration">
+                    <span>{m}</span>
+                    <input type="number" inputMode="decimal" min="0" step="any" value={row.usage?.[m] ?? ""} placeholder="0"
+                           aria-label={`${m} in ${row.name || `phase ${i + 1}`}`}
+                           onChange={(e) => update(row.key, { usage: { ...(row.usage || {}), [m]: e.target.value } })} />
+                  </label>
+                ))}
                 <div className="rbd-phase-tools">
                   <button type="button" className="ghost sm" onClick={() => move(i, -1)} disabled={i === 0}
                           aria-label={`Move phase ${i + 1} earlier`} title="Earlier">↑</button>

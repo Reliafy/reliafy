@@ -247,6 +247,40 @@ def _demands(value, where: str) -> dict[str, int]:
     return out
 
 
+_TIME_UNITS = ("second", "minute", "hour", "day", "week", "month", "year")
+
+
+def _usage(value, where: str) -> dict[str, float]:
+    """A phase's ``usage``: ``{unit: amount}``, how much of a measure other than time the phase
+    uses (``{"Landings": 50}``): 0 or more of each, in a unit that isn't a time (the phase's
+    duration is its time)."""
+    from backend.units import canonical_unit, normalize_unit
+
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise PhaseError(f"{where}: usage must be an object of unit → amount, e.g. {{\"Landings\": 50}}.")
+    out: dict[str, float] = {}
+    for unit, amount in value.items():
+        key = normalize_unit(unit)
+        if key is None:
+            raise PhaseError(f"{where}: give each usage amount a unit (landings, starts, cycles).")
+        if key in _TIME_UNITS:
+            raise PhaseError(f"{where}: {unit} is a time; the phase's duration is its time, and usage is for "
+                             "counts such as landings, starts or cycles.")
+        try:
+            f = float(amount)
+        except (TypeError, ValueError):
+            f = float("nan")
+        if isinstance(amount, bool) or not math.isfinite(f) or f < 0:
+            raise PhaseError(f"{where}: its {unit} must be a number of at least 0.")
+        name = canonical_unit(unit)
+        if any(normalize_unit(k) == key for k in out):
+            raise PhaseError(f"{where}: {unit} is given twice.")
+        out[name] = f
+    return out
+
+
 MAX_PHASE_MODELS = 50
 
 
@@ -406,6 +440,9 @@ def parse_phases(raw) -> list[dict]:
         demands = _demands(phase.get("demands"), where)
         if demands:
             clean["demands"] = demands
+        usage = _usage(phase.get("usage"), where)
+        if usage:
+            clean["usage"] = usage
         values = _values(phase.get("values"), where)
         if values:
             clean["values"] = values
@@ -721,7 +758,8 @@ def build_mission(
             if spec is None or base.get(nid) is PerfectUnreliability or node_types.get(nid) != "component":
                 return None
             got = _phase_model(spec, labels.get(nid, nid), name, resolve_model, ages.get(nid))
-            return rbd_mission_clock.OnMissionClock(got, rbd_mission_clock.time_exposure(phases)) if on_clock else got
+            own = ((by_id.get(nid) or {}).get("data") or {}).get("model")
+            return rbd_mission_clock.OnMissionClock(got, rbd_mission_clock.exposure(own, phases)) if on_clock else got
 
         for nid in phase.get("not_needed", []):
             original = repeats.get(nid, nid)
@@ -775,7 +813,6 @@ def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict,
                 raise AnalysisError(f"Phase “{phase['name']}”: demands are counted for one-shot blocks only "
                                     f"(a chance per demand, called on a number of times); "
                                     f"“{labels.get(nid, nid)}” isn't one.")
-    hours = rbd_mission_clock.time_exposure(phases)
     out = {}
     for nid, model in base.items():
         if isinstance(model, str) or model is PerfectReliability or model is PerfectUnreliability:
@@ -788,7 +825,7 @@ def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict,
             out[nid] = rbd_mission_clock.OnMissionClock(
                 life, rbd_mission_clock.one_shot_exposure(nid, spec, phases))
         else:
-            out[nid] = rbd_mission_clock.OnMissionClock(model, hours)
+            out[nid] = rbd_mission_clock.OnMissionClock(model, rbd_mission_clock.exposure(spec, phases))
     return out
 
 
@@ -857,6 +894,8 @@ def analyze_phases(
     from backend.services import rbd_standby
 
     _refuse(graph)
+    # Blocks whose life is counted in a unit the phases count (landings): on their own measure.
+    graph = rbd_mission_clock.counted_graph(graph, phases if phases is not None else graph.get("phases"))
     graph, held = _needs_models(graph, phases)
     state = ra.parse_nonrepairable_state(graph, current_state)
     built = with_state(ra._build_rbd(graph, resolve_subsystem, None, resolve_model, covariates), state)
@@ -952,6 +991,8 @@ def analyze_phases(
         dem = [{"label": labels.get(n, n), "n": v} for n, v in (phase.get("demands") or {}).items() if n in labels]
         if dem:
             row["demands"] = dem
+        if phase.get("usage"):
+            row["usage"] = dict(phase["usage"])
         reached = row["reliability_at_end"]
         start = end
     riskiest = max(rows, key=lambda r: r["failure_probability"]) if unreliability > 0 else None
@@ -985,8 +1026,11 @@ def analyze_phases(
         out["notes"].append(MODEL_NOTE)
     from backend.services import rbd_one_shot
 
-    if on_clock:
+    if on_clock and any(p.get("demands") for p in phases):
         out["notes"].append(rbd_mission_clock.NOTE)
+    counted = rbd_mission_clock.counted_units(phases)
+    if counted:
+        out["notes"].append(rbd_mission_clock.usage_note(counted))
     elif rbd_one_shot.blocks(graph):
         out["notes"].append(ONE_SHOT_NOTE)
     if interval is not None:

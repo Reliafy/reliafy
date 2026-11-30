@@ -28,6 +28,15 @@ Phases belong to a non-repairable diagram. Open it from **Modelling → System m
 **⋯** menu at the right of the toolbar and choose **Phased mission…**.
 
 For each phase, give a **Name** and a **Duration** in the diagram's unit.
+When some blocks have lives counted in something other than time (landings,
+starts, cycles), each phase also has a box for each of those measures: how
+many the phase uses. A block whose life is in landings wears only by the
+landings the phases count (none in a phase that counts none, whatever usage
+rate the block has for the Calculator); every other block wears by the
+phases' durations. A phase of landings alone can last no time: a spray drone's
+day is *Spraying* for 10 hours, then *Landings* for 0 hours with 50 landings.
+Each part's age from **As of now** is in its own measure too (a leg's
+landings since it was fitted).
 **Add phase** adds the next one, and the arrows reorder them. Open a phase's
 summary line to say what it needs:
 

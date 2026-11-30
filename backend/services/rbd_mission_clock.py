@@ -106,8 +106,80 @@ class OnMissionClock:
 
 
 def wanted(phases: list[dict]) -> bool:
-    """Whether a mission is put on this clock: some phase counts a one-shot block's demands."""
-    return any(p.get("demands") for p in phases or [])
+    """Whether a mission is put on this clock: some phase counts a one-shot block's demands, or a
+    measure of use other than time (landings, starts)."""
+    return any(p.get("demands") or p.get("usage") for p in phases or [])
+
+
+def counted_units(phases) -> dict[str, str]:
+    """The measures the phases count besides time: ``{normalised unit: as written}``."""
+    from backend.units import normalize_unit
+
+    out: dict[str, str] = {}
+    for p in phases or []:
+        for unit in (p.get("usage") or {}) if isinstance(p, dict) else {}:
+            key = normalize_unit(unit)
+            if key and key not in out:
+                out[key] = unit
+    return out
+
+
+def _unit_of(model) -> Optional[str]:
+    from backend.units import normalize_unit
+
+    return normalize_unit(model.get("unit")) if isinstance(model, dict) else None
+
+
+def is_counted(model, counted: dict) -> bool:
+    """Whether a block's model is in a measure the mission counts (its life then runs on it)."""
+    return bool(counted) and _unit_of(model) in counted and isinstance(model, dict) \
+        and model.get("kind") in (None, "", "distribution", "regression")
+
+
+def counted_graph(graph: dict, phases) -> dict:
+    """``graph`` for a mission whose phases count a measure (landings): each block whose model is in
+    that measure keeps its life on it (any usage rate, which would put it on the diagram's clock, is
+    set aside for the mission) and isn't refused for having no rate (``_mission_counts``)."""
+    try:
+        from backend.services.rbd_phases import parse_phases
+
+        counted = counted_units(parse_phases(phases))
+    except Exception:  # noqa: BLE001 - phases that can't be read are refused where they are built
+        return graph
+    if not counted:
+        return graph
+    nodes = []
+    for n in graph.get("nodes") or []:
+        data = n.get("data") or {}
+        model = data.get("model")
+        if n.get("type") in ("component", "series", "parallel") and is_counted(model, counted) \
+                and model.get("usage_rate") not in (None, ""):
+            model = {k: v for k, v in model.items() if k != "usage_rate"}
+            n = {**n, "data": {**data, "model": model}}
+        nodes.append(n)
+    return {**graph, "nodes": nodes, "_mission_counts": sorted(counted)}
+
+
+def exposure(model, phases: list[dict]) -> list[float]:
+    """How much of its own measure a block uses in each phase: the phase's count of it (none where a
+    phase counts none) for a model in a measure the phases count, else the phase's time."""
+    from backend.units import normalize_unit
+
+    counted = counted_units(phases)
+    if is_counted(model, counted):
+        unit = _unit_of(model)
+        return [float(next((v for k, v in (p.get("usage") or {}).items() if normalize_unit(k) == unit), 0.0))
+                for p in phases]
+    return time_exposure(phases)
+
+
+def usage_note(counted: dict) -> str:
+    from backend.units import unit_in_text
+
+    names = " and ".join(unit_in_text(u).lower() for u in counted.values())
+    return (f"Phases count {names} as well as time: a block whose life is in {names} wears by the {names} each "
+            "phase counts (none in a phase that counts none, whatever its usage rate); every other block by the "
+            "phase's time. A phase can last no time and still count them.")
 
 
 def one_shot_exposure(nid: str, model: dict, phases: list[dict]) -> list[float]:

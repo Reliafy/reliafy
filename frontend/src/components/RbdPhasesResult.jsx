@@ -1,3 +1,4 @@
+import { usageText } from "../rbdMission.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Plot from "./Plot.jsx";
 import { rbdPhases } from "../api.js";
@@ -181,7 +182,13 @@ function MissionAnswer({ result, unit, name, dim }) {
                       </span>
                     ) : null}
                   </td>
-                  <td>{formatNumber(r.duration)}</td>
+                  <td>
+                    {formatNumber(r.duration)}
+                    {usageText(r.usage) && <span className="rbd-mission-needs">{usageText(r.usage)}</span>}
+                    {(r.demands || []).length > 0 && (
+                      <span className="rbd-mission-needs">{r.demands.map((d) => `${d.label} called on ${d.n}×`).join(" · ")}</span>
+                    )}
+                  </td>
                   <td>{formatNumber(r.end)}</td>
                   <td>{formatNumber(r.failure_probability)}</td>
                   <td>{pct(r.reliability_at_end)}</td>

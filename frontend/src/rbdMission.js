@@ -126,6 +126,27 @@ export function voteNodes(nodes, edges) {
 
 // Phases as they're stored: trimmed names, numeric durations, no empty or
 // unknown entries. Returns { phases, errors } — errors in plain words.
+// The measures besides time that the diagram's blocks are counted in (landings, starts, cycles), as
+// written: a phase can say how much of each it uses. Time units (hours, days) aren't among them.
+const TIME_WORDS = /^(s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|d|days?|wks?|weeks?|mo|mons?|mths?|months?|y|yrs?|years?)$/i;
+export function usageUnits(nodes) {
+  const seen = new Map();
+  for (const n of nodes || []) {
+    if (!["component", "series", "parallel"].includes(n.type)) continue;
+    const m = n.data?.model;
+    const u = String(m?.unit || "").trim();
+    if (!u || TIME_WORDS.test(u) || m?.kind === "per_demand" || m?.kind === "two_clock") continue;
+    if (!seen.has(u.toLowerCase())) seen.set(u.toLowerCase(), u);
+  }
+  return [...seen.values()];
+}
+
+// "50 landings · 2 starts" for a phase's usage.
+export function usageText(usage) {
+  return Object.entries(usage || {}).filter(([, v]) => v != null && v !== "")
+    .map(([u, v]) => `${Number(v).toLocaleString("en-GB")} ${String(u).toLowerCase()}`).join(" · ");
+}
+
 // The diagram's one-shot blocks called on a number of times (a chance per demand, not at a rate):
 // the blocks a phase can count demands for.
 export function oneShotBlocks(nodes) {
@@ -193,6 +214,15 @@ export function cleanPhases(rows, nodes) {
       else d[id] = num;
     }
     if (Object.keys(d).length) out.demands = d;
+    // How much of a measure besides time the phase uses ({Landings: 50}): numbers of 0 or more.
+    const use = {};
+    for (const [u, v] of Object.entries(r.usage || {})) {
+      if (String(v ?? "").trim() === "") continue;
+      const num = Number(v);
+      if (!Number.isFinite(num) || num < 0) errors.push(`${where}: its ${String(u).toLowerCase()} must be a number of 0 or more.`);
+      else use[u] = num;
+    }
+    if (Object.keys(use).length) out.usage = use;
     if (r.values && Object.keys(r.values).length) out.values = { ...r.values };
     const bv = Object.fromEntries(Object.entries(r.block_values || {}).filter(([id]) => blocks.has(id)));
     if (Object.keys(bv).length) out.block_values = bv;
