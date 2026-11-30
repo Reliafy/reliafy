@@ -17,6 +17,10 @@ import RbdRepairQuality from "./RbdRepairQuality.jsx";
 import RbdRepairsReplacement from "./RbdRepairsReplacement.jsx";
 import RbdCapacityFold from "./RbdCapacityFields.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
+import { CountField, countError } from "./CountModal.jsx";
+import { rateLooksLikeMean } from "../rateCheck.js";
+import { formatPlain } from "../format.js";
+import { singular } from "../paramLabels.js";
 
 // "Mean 13.6 h · median 12 h" under a model's inputs, so what the parameters
 // mean is visible as they're typed (#299): SurPyval's mean and median.
@@ -80,7 +84,14 @@ function Fold({ title, summary, open: initialOpen, children }) {
 export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = false,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, tree = null, onTreeLink = null,
-                                         canNeverFail = false }) {
+                                         canNeverFail = false, countKind = null }) {
+  // A Series or Parallel (n identical) block: its count is here as well as on its menu.
+  const [count, setCount] = useState(String(initial?.n ?? 2));
+  const countOk = !countKind || !countError(count);
+  // A failure rate that reads like an MTBF (4,000 per hour): asked once on Save, never refused,
+  // as a rate above 1 is right in days or years. The value it was confirmed for.
+  const [rateAsk, setRateAsk] = useState(null);
+  const [rateOkFor, setRateOkFor] = useState(null);
   // A block whose model's covariates were left open at its position (covariate_binding.py): its
   // covariates are set here (or from the diagram's values) unless another model is chosen.
   const wasBound = initial?.model?.kind === "bound";
@@ -107,8 +118,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const processBlock = repairable && model?.kind === "repairable";
   // Throughput while it works (#122): its own section, for component blocks.
   const [cap, setCap] = useState({ value: initial?.capacity ?? null, valid: true });
-  const valid = (neverFails && canNeverFail) || (model && (!repairable || repair || instant) && extras.valid && cap.valid
-    && (processBlock ? replacement.valid : quality.valid));
+  const valid = countOk && ((neverFails && canNeverFail) || (model && (!repairable || repair || instant) && extras.valid && cap.valid
+    && (processBlock ? replacement.valid : quality.valid)));
   // Ticking it sets the pin; unticking clears only a pin it set (a block pinned failed stays so).
   const stateExtras = !canNeverFail ? {} : neverFails ? { state: "working" }
     : initial?.state === "working" ? { state: null } : {};
@@ -117,6 +128,10 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
 
   const payload = () => {
     const label = name.trim() || initial?.label;
+    if (countKind) return { ...payloadModel(label), n: Number(count) };
+    return payloadModel(label);
+  };
+  const payloadModel = (label) => {
     if (neverFails && canNeverFail) {
       // Left out of the model: whatever was set on it stays, for when it's put back in.
       return { model: initial?.model ?? model ?? null, repair: undefined, label, extras: stateExtras };
@@ -134,8 +149,21 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                 replacement: processBlock ? replacement.value : null, ...capExtras, ...stateExtras },
     };
   };
+  // The typed failure rate that looks like a mean life, if any (not yet confirmed).
+  const rateDoubt = () => {
+    if (neverFails && canNeverFail) return null;
+    if (!model || model.source !== "params") return null;
+    const p = (model.params || []).find((x) => x.name === "failure_rate");
+    const looks = p ? rateLooksLikeMean(model.distribution_id, "failure_rate", p.value, unit) : null;
+    return looks && rateOkFor !== p.value ? { value: p.value, rate: looks.rate } : null;
+  };
   const submit = () => {
     if (!valid) return;
+    const doubt = rateDoubt();
+    if (doubt) {
+      setRateAsk(doubt);
+      return;
+    }
     onSubmit(payload());
   };
   // Save the block, then open the Maintenance plan on it.
@@ -143,7 +171,20 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
     if (valid) onEditPlan(payload());
   };
 
-  const footer = (
+  const u = unit ? ` ${unitAbbr(unit) || unit}` : "";
+  const footer = rateAsk ? (
+    <>
+      <span className="hint is-warn" role="alert">
+        ! A failure rate of {formatPlain(rateAsk.value)} per {unit ? singular(unit) : "unit of time"} is a mean life of{" "}
+        {formatPlain(1 / rateAsk.value)}{u}. Save it as it is? (Right for a rate in days or years; for an
+        MTBF of {formatPlain(rateAsk.value)}{u}, go back and use “Enter {formatPlain(rateAsk.value)} as the mean life”.)
+      </span>
+      <div className="row m-0">
+        <button className="secondary" onClick={() => setRateAsk(null)}>Go back</button>
+        <button onClick={() => { setRateOkFor(rateAsk.value); setRateAsk(null); onSubmit(payload()); }}>Save this rate</button>
+      </div>
+    </>
+  ) : (
     <>
       <span className="hint">
         {repairable ? (
@@ -208,6 +249,11 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
     <Modal title={initial?.label || "Block"} onClose={onClose} footer={footer}>
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
       {initial?.label != null && <BlockNameField value={name} onChange={setName} />}
+      {countKind && (
+        <section className="rbd-dlg-sec">
+          <CountField kind={countKind} value={count} onChange={setCount} />
+        </section>
+      )}
       {canNeverFail && (
         <section className="rbd-dlg-sec">
           <Checkbox className="rbd-never-fails" checked={neverFails} onChange={(e) => setNeverFails(e.target.checked)}

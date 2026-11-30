@@ -117,7 +117,8 @@ export default function PublicRbd({ a, token, unlock }) {
           {analysis && analysis.kind !== "repairable" && (
             <div className="card rbd-calc mt-4">
               <h2>System reliability</h2>
-              <Results result={analysis} t={evalT} tMax={null} conditionalAge={analysis.conditional_age || 0} />
+              <Results result={analysis} t={evalT} tMax={null} conditionalAge={analysis.conditional_age || 0}
+                       bandAsked={!!analysis.band} bandReason="shared" graphNodes={graph.nodes} />
             </div>
           )}
         </RbdCcfContext.Provider>

@@ -15,6 +15,11 @@ unreliability ``1 - R(t)``. On top of ``from_rbd``:
 
 * a **sub-system** block is developed into its own gates (under a gate named
   after the block), rather than left as one opaque event;
+* a **Series or Parallel (n identical)** block is developed into its n units,
+  one event each, under an OR gate (series: the first unit to fail fails it)
+  or an AND gate (parallel: all must fail), named after the block. The gate's
+  probability is the block's own (the units are independent and identical),
+  so the top event doesn't change; the tree only shows what the block holds;
 * a **common-cause** (beta-factor) group becomes the textbook construction —
   each member fails independently OR by the group's shared cause, one event
   feeding every member's gate — which is exactly how RePyability evaluates the
@@ -224,6 +229,28 @@ def _develop(
         events[e] = b.gates.pop(sub_top)
         b.gate_info[f"{prefix}{e}"] = {
             "label": labels.get(e, str(e)), "path": list(path), "role": "subsystem",
+        }
+
+    # Series / Parallel (n identical): the block's n units as events of their own under a gate
+    # named after it (OR for series, AND for parallel), so the tree shows the AND inside a
+    # Parallel ×2 rather than one event. A block pinned working/failed stays one event.
+    for e in list(tree.events):
+        model = events[e]
+        kind = node_types.get(e)
+        if kind not in ("series", "parallel") or e in in_groups or not isinstance(model, ra._ReducedModel):
+            continue
+        n_units = len(model.models)
+        if n_units < 2:
+            continue
+        units = []
+        for i, unit in enumerate(model.models, start=1):
+            name = f"{prefix}{e}:unit{i}"
+            b.events[name] = unit
+            b.event_info[name] = {**info[e], "label": f"{info[e]['label']}, unit {i} of {n_units}", "node_type": "unit"}
+            units.append(name)
+        events[e] = ("or" if kind == "series" else "and", units)
+        b.gate_info[f"{prefix}{e}"] = {
+            "label": info[e]["label"], "path": list(path), "role": "n_identical", "arrangement": kind,
         }
 
     # Common cause: each member fails independently OR by the shared cause.
@@ -653,7 +680,7 @@ def _payload(
             "probability": ra._f(gate_p[g]),
             "repeated": uses.get(g, 0) > 1,
         }
-        for key in ("label", "role", "path", "beta", "basis"):
+        for key in ("label", "role", "path", "beta", "basis", "arrangement"):
             if key in info:
                 row[key] = info[key]
         return row
@@ -791,6 +818,12 @@ def fault_tree(
     out["t_basis"] = "given" if t is not None else t_default_basis
     out["unit"] = unit
     out["notes"] = _ccf_notes(out["common_cause"])
+    n_blocks = [g["label"] for g in out["gates"] if g.get("role") == "n_identical"]
+    if n_blocks:
+        out["notes"].append(
+            f"The units of {', '.join(n_blocks)} fail independently here. For a cause they share, split "
+            "the block into separate blocks (right-click › Split into n blocks) and make them a "
+            "common-cause group.")
     return out
 
 

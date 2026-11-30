@@ -149,6 +149,13 @@ function gateText(gate, events, gates, name) {
   }
   if (gate.role === "gate" && gate.label) return { title: gate.label, sub: null };
   if (gate.role === "subsystem") return { title: `${gate.label} fails`, sub: "Sub-system" };
+  // A Series / Parallel (n identical) block, shown as its units. Their failures are independent:
+  // for a shared cause, split the block into separate blocks and group them in the builder.
+  if (gate.role === "n_identical") {
+    return gate.arrangement === "series"
+      ? { title: `${gate.label} fails`, sub: `Any of its ${n} identical units fails` }
+      : { title: `${gate.label} fails`, sub: `All ${n} identical units fail (independently)` };
+  }
   if (gate.role === "ccf_member") {
     return { title: `${gate.label} fails`, sub: `Independently or by common cause (β = ${formatPercent(gate.beta)})` };
   }

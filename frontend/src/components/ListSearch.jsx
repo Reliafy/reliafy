@@ -8,7 +8,7 @@ const SearchIcon = () => (
   </svg>
 );
 
-export default function ListSearch({ value, onChange, placeholder = "Search…" }) {
+export default function ListSearch({ value, onChange, placeholder = "Search…", autoFocus = false }) {
   return (
     <div className="search live">
       <SearchIcon />
@@ -18,6 +18,7 @@ export default function ListSearch({ value, onChange, placeholder = "Search…" 
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         aria-label={placeholder}
+        autoFocus={autoFocus}
       />
     </div>
   );

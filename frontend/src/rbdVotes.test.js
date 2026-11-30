@@ -34,3 +34,14 @@ test("removing wires below what a vote node needs clamps it, and says so", () =>
   const three = [{ id: "v", type: "knode", data: { n: 2 } }];
   assert.equal(clampVotes(three, { v: 3 }, { v: 2 }).clamped.length, 0);
 });
+
+test("a warning's Make it 1 of N comes from the check's vote node with the same words", async () => {
+  const { voteFixFor } = await import("./rbdVotes.js");
+  const nodes = [
+    { id: "k1", kind: "all_must_work", inputs: 2, message: "“Vote” is 2 of 2: both must work" },
+    { id: "k2", kind: "too_many", inputs: 1, message: "“Other” needs 2" },
+  ];
+  assert.deepEqual(voteFixFor("“Vote” is 2 of 2: both must work", nodes), { id: "k1", inputs: 2 });
+  assert.equal(voteFixFor("“Other” needs 2", nodes), null);
+  assert.equal(voteFixFor("anything", null), null);
+});

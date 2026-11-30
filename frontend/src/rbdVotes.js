@@ -59,3 +59,11 @@ export function clampNote(clamped) {
   const one = (c) => `${c.label ? `“${c.label}”` : "A vote node"} now needs ${c.to} of ${c.to} (it needed ${c.from}, more than are wired in)`;
   return clamped.length === 1 ? `${one(clamped[0])}.` : `${clamped.map(one).join("; ")}.`;
 }
+
+// The fix a result's or check's warning offers ("Make it 1 of 2"): the check's vote node
+// (validation.vote_nodes, the same rule and words as the warning) that needs all of its inputs
+// and says exactly this; ``{ id, inputs }`` or null.
+export function voteFixFor(message, voteNodes) {
+  const v = (voteNodes || []).find((x) => x?.kind === "all_must_work" && x.message === message);
+  return v && v.id ? { id: v.id, inputs: v.inputs } : null;
+}

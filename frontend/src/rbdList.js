@@ -26,3 +26,16 @@ export function nestRbds(rows = []) {
 // A nested row and everything under it, for the list's search: finding "Propulsion" finds the
 // drone's diagram it sits under.
 export const rbdNames = (r) => [r.name, ...(r.children || []).flatMap(rbdNames)];
+
+// The sub-system picker's rows: the diagrams whose name holds every word typed, sorted by
+// name (A to Z) or by when they were last changed (newest first). ``exclude`` is the diagram
+// being edited (a diagram can't be its own sub-system).
+export function subsystemRows(rows, { query = "", sort = "updated", exclude = null } = {}) {
+  const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const out = (rows || []).filter((r) => r && r.id !== exclude
+    && words.every((w) => String(r.name || "").toLowerCase().includes(w)));
+  const when = (r) => Date.parse(r.updated_at || r.created_at || "") || 0;
+  return out.sort(sort === "name"
+    ? (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "en", { sensitivity: "base" })
+    : (a, b) => when(b) - when(a));
+}

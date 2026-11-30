@@ -41,7 +41,7 @@ While the diagram has no lines, or any block isn't connected, one quiet line at 
 
 ## Saving
 
-- **Autosave** (the default): a diagram the user can write, once named, saves itself 1.2 s after the last change, one save at a time (`rbdAutosave.js`). The status reads **Saving…**, **Saved**, or **Couldn't save** with a **Retry** link (or **Save a copy…** when someone else saved it meanwhile). Closing the pane or the page saves what's waiting.
+- **Autosave** (the default): a diagram the user can write, once named, saves itself 1.2 s after the last change, one save at a time (`rbdAutosave.js`). The status reads **Saving…**, **Saved**, or **Couldn't save** with a **Retry** link (or **Save a copy…** when someone else saved it meanwhile). Closing the pane or the page saves what's waiting. Until the diagram is saved and named, ⋯ › Autosave reads **Autosave ✓ (starts after the first save)**, so the tick never sits beside **Not saved yet** unexplained.
 - **Not saved yet / a sample**: the status says so and **Save…** / **Save a copy…** asks for a name.
 - **Autosave off** (Settings › Editing, or ⋯ › Autosave; one account setting): **Save** and **Unsaved changes** as before, and leaving asks first (the pane's discard question, a link away, or the browser's own prompt on closing the tab).
 - **Save as new…** is in ⋯.
