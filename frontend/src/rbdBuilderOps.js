@@ -203,22 +203,88 @@ export function inPlaceItems(nodes, edges) {
   if (picked.length === 1) {
     const n = picked[0];
     const end = isEnd(n) ? "Input and Output are the diagram's ends; select a block between them." : null;
+    const beside = end || (isGate(n) ? "Junctions and voting nodes never fail, so there's nothing to put beside one." : null);
     return {
       ids: [n.id],
+      name: blockName(n),
+      // Series and parallel side by side, worded alike (#898): a different block beside it is as
+      // easy to find as one after it; a copy (another of the same) is the third choice.
       items: [
-        { key: "after", label: "Add after (in series)", reason: end },
-        {
-          key: "alongside", label: "Add alongside (in parallel)",
-          reason: end || (isGate(n) ? "Junctions and voting nodes never fail, so there's nothing to put alongside one." : null),
-        },
+        { key: "after", label: "New block after it (in series)", reason: end },
+        { key: "beside", label: "New block beside it (in parallel)", reason: beside },
+        { key: "alongside", label: "Copy of it beside it (in parallel)", reason: beside },
       ],
     };
   }
   const chain = chainOf(nodes, edges, picked.map((n) => n.id));
   return {
     ids: chain.ok ? chain.order : picked.map((n) => n.id),
-    items: [{ key: "bypass", label: "Add alongside the selection (in parallel)", reason: chain.ok ? null : chain.reason }],
+    name: `the ${picked.length} selected blocks`,
+    items: [{ key: "bypass", label: "New block beside them (in parallel)", reason: chain.ok ? null : chain.reason }],
   };
+}
+
+// The selected blocks a new voting node or junction gathers (#898): two or more, none of them Input
+// or Output. Their ids, or null.
+export function gatherable(nodes) {
+  const picked = nodes.filter((n) => n.selected && !isEnd(n));
+  return picked.length >= 2 ? picked.map((n) => n.id) : null;
+}
+
+// A new voting node or junction (``gate``) with the blocks ``ids`` wired into it, each a branch:
+// "three transmitters into a 2 of 3 vote". Blocks joined one after another (the way + Add block
+// lays them, in series) become side-by-side branches: each is fed by what fed the first, and the
+// gate feeds what the last fed. Blocks that aren't one line keep what feeds them (one fed by
+// nothing takes what feeds the others; lines between them go, as they're now branches), and their
+// lines out go to the gate, which feeds where they went. The gate counts its inputs (``k``).
+// ``{nodes, edges, how: "branches", count}`` or null for fewer than two blocks.
+export function gatherInto({ nodes, edges }, ids, gate) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const picked = ids.map((id) => byId.get(id)).filter((n) => n && !isEnd(n) && n.id !== gate.id);
+  if (picked.length < 2) return null;
+  const sel = new Set(picked.map((n) => n.id));
+  const taken = new Set(edges.map((e) => e.id));
+  const chain = chainOf(nodes, edges, picked.map((n) => n.id));
+  const order = chain.ok ? chain.order : picked.map((n) => n.id);
+  const ins = chain.ok ? edges.filter((e) => e.target === order[0])
+    : edges.filter((e) => sel.has(e.target) && !sel.has(e.source));
+  const outs = chain.ok ? edges.filter((e) => e.source === order[order.length - 1])
+    : edges.filter((e) => sel.has(e.source) && !sel.has(e.target));
+  const like = outs[0] || ins[0] || edges[0] || {};
+  const kept = edges.filter((e) => !sel.has(e.source) && !(chain.ok && sel.has(e.target)));
+  const feeds = [...new Map(ins.map((e) => [e.source, e])).values()];
+  // Each branch keeps what feeds it from outside the selection (kept, below); one fed by nothing
+  // else (every branch of a line) takes what fed the others.
+  const fed = order.filter((id) => chain.ok || !ins.some((e) => e.target === id))
+    .flatMap((id) => feeds.map((e) => link(e, e.source, id, taken)));
+  const onward = [...new Map(outs.map((e) => [e.target, e])).values()].filter((e) => e.target !== gate.id);
+
+  // Lay the branches out as a column where the line started, the gate a column to their right.
+  let laid = nodes;
+  if (chain.ok) {
+    const first = byId.get(order[0]);
+    const top = first.position.y - ((order.length - 1) * STEP_Y) / 2;
+    laid = laid.filter((n) => !sel.has(n.id));
+    order.forEach((id, i) => {
+      const n = byId.get(id);
+      const spot = place(laid, n, { x: first.position.x, y: top + i * STEP_Y });
+      laid = [...spot.nodes, { ...n, position: spot.position }];
+    });
+  }
+  const branches = laid.filter((n) => sel.has(n.id));
+  const right = Math.max(...branches.map((n) => n.position.x + sizeOf(n).w));
+  const mid = branches.reduce((t, n) => t + n.position.y + sizeOf(n).h / 2, 0) / branches.length;
+  const g = { ...gate, data: { ...gate.data, k: order.length } };
+  const spot = place(laid, g, { x: right + (STEP_X - BLOCK.w) / 2, y: mid - sizeOf(g).h / 2 },
+    new Set([...onward.map((e) => e.target), ...downstreamOf(edges, onward.map((e) => e.target))].filter((id) => !sel.has(id))));
+  const outNodes = [...spot.nodes, { ...g, position: spot.position }];
+  const outEdges = [
+    ...kept,
+    ...fed,
+    ...order.map((id) => link(like, id, g.id, taken)),
+    ...onward.map((e) => link(e, g.id, e.target, taken)),
+  ];
+  return { nodes: selectOnly(outNodes, g.id), edges: unselectEdges(outEdges), how: "branches", count: order.length };
 }
 
 // Series, after ``id``: the new block takes over everything ``id`` fed, and
@@ -289,6 +355,12 @@ export function insertFirst({ nodes, edges }, block, look = {}) {
 // unwired where asked.
 export function wireNewBlock({ nodes, edges }, block, look = {}) {
   const styled = (out) => ({ ...out, edges: out.edges.map((e) => (e.type ? e : { ...look, ...e })) });
+  // A voting node or junction added with two or more blocks selected gathers them as its branches.
+  const branches = isGate(block) ? gatherable(nodes) : null;
+  if (branches) {
+    const out = gatherInto({ nodes, edges }, branches, block);
+    if (out) return { ...styled(out), target: branches };
+  }
   const choice = inPlaceItems(nodes, edges);
   if (choice) {
     const has = (key) => choice.items.some((i) => i.key === key && !i.reason);

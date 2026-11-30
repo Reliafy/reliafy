@@ -959,6 +959,48 @@ def combine(bound: list[dict], covs: list[Optional[dict]], starts: list[float]) 
     return {**first, "nodes": nodes}, merged_covs, frozenset(varying)
 
 
+#: Said on a mission flown from today's ages when a block whose covariates change by phase has an age.
+AGED_VARYING_NOTE = ("A block whose covariates change by phase starts the mission at its age, its past taken at the "
+                     "first phase's values; the phases' values then apply from the mission's start.")
+
+
+def _shift(rows: list, age: float) -> list:
+    return [r if float(r.get("t") or 0.0) <= 0 else {**r, "t": float(r["t"]) + age} for r in rows]
+
+
+def from_ages(graph: dict, varying: frozenset, current_state: Optional[dict]) -> tuple[dict, bool]:
+    """``graph`` (from :func:`combine`) with each aged block's phase schedule moved on by its age:
+    the block's model is conditioned on its age (``rbd_phases.with_state``, R(age + t) / R(age)), so
+    its schedule must change at age + the phase's start, not at the phase's start, and its past is
+    the first phase's values. ``(graph, any block moved)``."""
+    ages = {}
+    for nid, v in (current_state or {}).items():
+        try:
+            age = float((v or {}).get("age") or 0.0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if nid in varying and age > 0 and not (v or {}).get("failed"):
+            ages[nid] = age
+    if not ages:
+        return graph, False
+    nodes = []
+    for n in graph.get("nodes") or []:
+        age = ages.get(n.get("id"))
+        if age is None:
+            nodes.append(n)
+            continue
+        data = dict(n.get("data") or {})
+        model = data.get("model") or {}
+        if model.get("kind") in ("alt_stress", "phase_rates") and model.get("steps"):
+            data["model"] = {**model, "steps": _shift(model["steps"], age)}
+        if data.get("covariate_schedules"):
+            data["covariate_schedules"] = {
+                k: {**v, "table": _shift(v["table"], age)} if isinstance(v, dict) and v.get("table") else v
+                for k, v in data["covariate_schedules"].items()}
+        nodes.append({**n, "data": data})
+    return {**graph, "nodes": nodes}, True
+
+
 def needs_message(needs: list[dict]) -> str:
     """'Set the covariates these blocks need first: Take-off: Pump A needs Temperature (…).'"""
     parts = [f"{n['phase']}: {'; '.join(n['lines'])}" for n in needs]
@@ -1074,9 +1116,12 @@ def _analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = Non
         raise AnalysisError(f"{', '.join(labels.get(b, b) for b in own)}: its covariates change from phase to phase, "
                             "so it can't also take a life model of a phase's own. Give it one or the other.")
     resolve_subsystem, resolve_model = rbds_service.resolvers(db, owner_id)
+    merged, aged = from_ages(merged, varying, current_state)
     out = rbd_phases.analyze_phases(merged, resolve_subsystem, resolve_model, merged_covs or None,
                                     phases=clean[:gap], varying=varying, weakest=weakest,
                                     current_state=current_state)
+    if aged:
+        out["notes"] = [*(out.get("notes") or []), AGED_VARYING_NOTE]
     out["duration"] = duration(clean)
     if gap < len(clean):
         last = out["phases"][-1]

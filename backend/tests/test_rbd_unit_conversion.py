@@ -128,18 +128,61 @@ def test_a_family_with_no_rule_is_wrapped():
 
 # ---- what isn't converted ---------------------------------------------------------------
 
-@pytest.mark.parametrize("model_unit,diagram", [("Cycles", "Hours"), ("Kilometres", "Hours"),
-                                                ("Starts", "Hours"), ("", "Hours"), ("Days", "")])
-def test_other_kinds_and_blank_units_are_as_before(model_unit, diagram):
+@pytest.mark.parametrize("model_unit,diagram", [("", "Hours"), ("Days", "")])
+def test_blank_units_are_as_before(model_unit, diagram):
     model = _model("weibull", [100, 2], model_unit)
     g = _graph(model, unit=diagram)
     got, out = _sf(g)
     want = sp.Weibull.from_params([100, 2]).sf(np.array(TIMES_H))
-    assert np.max(np.abs(got - want)) < 1e-12  # read as it is, as today
+    assert np.max(np.abs(got - want)) < 1e-12  # read as it is: an unknown unit is no mismatch
     assert "unit_conversions" not in out
-    if model_unit and diagram:
-        (w,) = rbd_analysis.unit_warnings(g)
-        assert "not converted" in w
+    assert rbd_analysis.unit_warnings(g) == []
+
+
+@pytest.mark.parametrize("model_unit", ["Cycles", "Kilometres", "Starts", "Landings"])
+def test_a_model_in_another_kind_of_unit_is_refused_until_it_has_a_usage_rate(model_unit):
+    """Never a number read in the wrong unit: the check isn't valid (and says which block and what to
+    do), and every analysis refuses."""
+    g = _graph(_model("weibull", [3000, 2], model_unit))
+    check = rbd_analysis.validate_graph(g)
+    assert not check["valid"] and not check["can_calculate"]
+    assert check["needs_rate"] == [{"id": "a", "label": "Pump", "from": units.unit_in_text(model_unit),
+                                    "to": "hours"}]
+    (msg,) = [e for e in check["errors"] if "Pump" in e]
+    assert "usage rate" in msg and f"per hour" in msg
+    assert not any("not converted" in w for w in check["warnings"])
+    with pytest.raises(rbd_analysis.AnalysisError, match="Pump"):
+        rbd_analysis.analyze(g, at_times=TIMES_H)
+    with pytest.raises(rbd_analysis.AnalysisError, match="usage rate"):
+        rbd_analysis.analyze({**g, "repairable": True}, at_times=TIMES_H)
+
+
+def test_a_usage_rate_converts_a_cycles_model_onto_the_hours_clock():
+    """Weibull 3,000 cycles, shape 2, at 30 cycles an hour: 50 hours is 1,500 cycles, so
+    R(50 h) = exp(-(1500 / 3000)^2) = exp(-0.25) = 0.77880; the life is 100 hours at R = e^-1."""
+    g = _graph(_model("weibull", [3000, 2], "Cycles", usage_rate=30))
+    check = rbd_analysis.validate_graph(g)
+    assert check["valid"] and "needs_rate" not in check
+    got, out = _sf(g, [50.0, 100.0])
+    assert got == pytest.approx([math.exp(-0.25), math.exp(-1.0)], rel=1e-12)
+    (conv,) = out["unit_conversions"]
+    assert "fitted in cycles, used at 30 cycles per hour" in str(conv)
+    # A rate on a model in the diagram's own kind of unit changes nothing: days convert by the calendar.
+    days = _sf(_graph(_model("weibull", [10, 2], "Days", usage_rate=30)), [24.0])[0]
+    assert days == pytest.approx([math.exp(-(1 / 10) ** 2)], rel=1e-12)
+
+
+def test_a_sub_systems_block_in_cycles_is_named_from_the_parent():
+    sub = _graph(_model("weibull", [3000, 2], "Cycles"))
+    parent = {"unit": "Hours", "nodes": [
+        {"id": "input", "type": "input", "data": {}},
+        {"id": "s", "type": "subsystem", "data": {"label": "Gearbox", "rbd": {"id": "sub1"}}},
+        {"id": "output", "type": "output", "data": {}}],
+        "edges": [{"source": "input", "target": "s"}, {"source": "s", "target": "output"}]}
+    check = rbd_analysis.validate_graph(parent, resolve_subsystem=lambda sid: sub)
+    assert not check["valid"]
+    assert [b["label"] for b in check["needs_rate"]] == ["Gearbox › Pump"]
+    assert sum("Nothing is worked out until" in e for e in check["errors"]) == 1
 
 
 def test_converting_twice_changes_nothing():
@@ -289,3 +332,21 @@ def test_repyability_json_holds_the_converted_parameters():
     rbd = rbd_from_json(text)
     want = sp.Weibull.from_params([2400, 2]).sf(np.array(TIMES_H))
     np.testing.assert_allclose(rbd.sf(np.array(TIMES_H)), want, atol=1e-12)
+
+
+def test_a_usage_rate_round_trips_the_api_graph_and_a_bad_one_is_refused():
+    from backend.services import rbd_graph
+
+    compact = {"unit": "Hours", "nodes": [
+        {"id": "input", "type": "input"}, {"id": "output", "type": "output"},
+        {"id": "a", "type": "component", "label": "Relay",
+         "model": {"distribution_id": "weibull", "params": [{"name": "alpha", "value": 3000}, {"name": "beta", "value": 2}],
+                   "usage_rate": 30}}],
+        "edges": [{"source": "input", "target": "a"}, {"source": "a", "target": "output"}]}
+    g = rbd_graph.normalize_graph(compact)
+    node = next(n for n in g["nodes"] if n["id"] == "a")
+    assert node["data"]["model"]["usage_rate"] == 30
+    assert next(n for n in rbd_graph.compact_graph(g)["nodes"] if n["id"] == "a")["model"]["usage_rate"] == 30
+    compact["nodes"][2]["model"]["usage_rate"] = 0
+    with pytest.raises(rbd_graph.GraphError, match="usage_rate"):
+        rbd_graph.normalize_graph(compact)

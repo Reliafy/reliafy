@@ -39,7 +39,7 @@ from typing import Optional
 
 import numpy as np
 
-from backend.units import canonical_unit, conversion_note, normalize_unit, unit_factor, unit_in_text
+from backend.units import canonical_unit, conversion_note, normalize_unit, singular_unit, unit_factor, unit_in_text
 
 # Per distribution, how each parameter converts: "mul" (× c), "div" (÷ c), "log" (+ ln c);
 # a parameter not listed (a shape) is unchanged.
@@ -245,16 +245,57 @@ class TimeScaled:
 
 # -- a block's model -----------------------------------------------------------------------
 
+def usage_rate(model) -> Optional[float]:
+    """A block's usage rate (``model.usage_rate``): how many of its model's units it uses in one of
+    the diagram's (30 cycles per hour), when one is set and is a number above 0; else None."""
+    if not isinstance(model, dict) or model.get("kind") == "two_clock":
+        return None  # a life on two clocks reads its own rate (two_clocks.py)
+    raw = model.get("usage_rate")
+    if isinstance(raw, bool) or raw in (None, ""):
+        return None
+    try:
+        rate = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return rate if math.isfinite(rate) and rate > 0 else None
+
+
+def other_kind(model_unit, to_unit) -> bool:
+    """Whether a model's unit and the diagram's are both known and of different kinds (cycles in an
+    hours diagram): no calendar converts them, only a usage rate."""
+    a, b = normalize_unit(model_unit), normalize_unit(to_unit)
+    return a is not None and b is not None and a != b and unit_factor(model_unit, to_unit) is None
+
+
+def rate_words(rate: float, model_unit, to_unit) -> str:
+    """"30 cycles per hour"."""
+    per = singular_unit(unit_in_text(canonical_unit(to_unit))) or unit_in_text(canonical_unit(to_unit))
+    return f"{rate:,.6g} {unit_in_text(canonical_unit(model_unit))} per {per}"
+
+
 def conversion(model, to_unit) -> Optional[dict]:
     """``{"from", "to", "factor"}`` when ``model`` (a block's stored model) has a unit that
     converts to ``to_unit``; None when the units are the same, differ in kind, or either is
-    blank or unknown."""
+    blank or unknown. Units of different kinds (cycles in an hours diagram) convert through the
+    block's usage rate when it has one (``rate`` in the result: 30 cycles an hour makes each
+    diagram hour 30 of the model's cycles, so ``factor`` is 1 / 30)."""
     if not isinstance(model, dict):
         return None
     c = unit_factor(model.get("unit"), to_unit)
     if c is None:
-        return None
+        rate = usage_rate(model)
+        if rate is None or not other_kind(model.get("unit"), to_unit):
+            return None
+        return {"from": canonical_unit(model.get("unit")), "to": canonical_unit(to_unit), "factor": 1.0 / rate,
+                "rate": rate}
     return {"from": canonical_unit(model.get("unit")), "to": canonical_unit(to_unit), "factor": c}
+
+
+def conversion_rule(conv: dict) -> str:
+    """The rule a conversion used: "1 day = 24 hours", or a usage rate "30 cycles per hour"."""
+    if conv.get("rate"):
+        return rate_words(conv["rate"], conv["from"], conv["to"])
+    return conversion_note(conv["from"], conv["to"])
 
 
 def convertible_kind(model) -> bool:
@@ -348,7 +389,7 @@ def used_note(conv: dict, what: str = "answer", source: str = "model") -> str:
     # No position, so no duty: an hour is a calendar hour (running_clock has the rule at a position).
     running = " (running all the time)" if "hour" in keys and keys & {"day", "week", "month", "year"} else ""
     return (f"{source} in {unit_in_text(conv['from'])}, {what} in {unit_in_text(conv['to'])}: converted at "
-            f"{conversion_note(conv['from'], conv['to'])}{running}")
+            f"{conversion_rule(conv)}{running}")
 
 
 def convert_spec(distribution_id, params, extras, from_unit, to_unit) -> tuple[list, Optional[dict], Optional[dict]]:
@@ -365,7 +406,10 @@ def convert_spec(distribution_id, params, extras, from_unit, to_unit) -> tuple[l
 
 
 def words(conv: dict) -> str:
-    """"fitted in days, shown in hours" — what a converted block says."""
+    """"fitted in days, shown in hours" — what a converted block says; "fitted in cycles, used at
+    30 cycles per hour" for one converted by its usage rate."""
+    if conv.get("rate"):
+        return f"fitted in {unit_in_text(conv['from'])}, used at {conversion_rule(conv)}"
     return f"fitted in {unit_in_text(conv['from'])}, shown in {unit_in_text(conv['to'])}"
 
 
@@ -403,7 +447,9 @@ def convert_graph(graph: dict, unit=None, prefix: str = "") -> tuple[dict, list]
             conversions.append({
                 "id": node.get("id"), "label": label, "from": conv["from"], "to": conv["to"],
                 "factor": conv["factor"], "repair": repair,
-                "note": (f"“{label}”{' (repair time)' if repair else ''}: {text} "
+                "note": (f"“{label}”{' (repair time)' if repair else ''}: {text}."
+                         if conv.get("rate") else
+                         f"“{label}”{' (repair time)' if repair else ''}: {text} "
                          f"({conversion_note(conv['from'], conv['to'])})."),
             })
         if new_data is not None:

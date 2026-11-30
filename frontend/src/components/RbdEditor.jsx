@@ -70,7 +70,7 @@ import { createAutosaver, leaveLosesChanges, unloadAction, savePending } from ".
 import { canRedo, canUndo, emptyHistory, historyKey, recordHistory, redoHistory, resetHistory, undoHistory } from "../rbdHistory.js";
 import { formatPercent } from "../format.js";
 import {
-  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets, splitIdentical,
+  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets, splitIdentical,
 } from "../rbdBuilderOps.js";
 // Phased missions and undirected networks (#160).
 import RbdPhasesModal from "./RbdPhasesModal.jsx";
@@ -1941,6 +1941,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // parallel, merged through a junction; a network shares the connections).
   // It becomes the selection.
   const inPlace = useMemo(() => inPlaceItems(nodes, edges), [nodes, edges]);
+  const gathering = useMemo(() => (network ? null : gatherable(nodes)), [nodes, network]);
   const unwired = useMemo(() => unwiredBlocks(nodes, edges), [nodes, edges]);
   const addInPlace = useCallback((key) => {
     const choice = inPlaceItems(nodes, edges);
@@ -1958,6 +1959,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       ...HORIZONTAL,
     };
     const graph = { nodes, edges };
+    // "beside" and "bypass" are a new, different block in parallel; "alongside" a copy.
     const out = key === "after" ? insertAfter(graph, choice.ids[0], block)
       : key === "split" ? insertOnEdge(graph, choice.edge, block)
       : insertAlongside(graph, choice.ids, block, { junctionId: newId("knode"), junctions: !network });
@@ -1967,10 +1969,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     fitWhenMeasured([block]);
     const name = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
     setConnectHint(
-      key === "after" ? `Added ${block.data.label} after ${name(choice.ids[0])}, in series.`
-        : key === "split" ? `Added ${block.data.label} on the line, in series.`
-        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, alongside it in parallel. Change its model if it differs.`
-        : `Added ${block.data.label} alongside the ${choice.ids.length} selected blocks, in parallel.`
+      key === "after" ? `Added ${block.data.label} after ${name(choice.ids[0])}, in series. ${BESIDE_HINT}`
+        : key === "split" ? `Added ${block.data.label} on the line, in series. ${BESIDE_HINT}`
+        : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough. Give it its model.`
+        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, beside it in parallel. Change its model if it differs.`
+        : `Added ${block.data.label} beside the ${choice.ids.length} selected blocks, in parallel.`
     );
   }, [nodes, edges, repairable, network, newId, setNodes, setEdges, fitWhenMeasured]);
 
@@ -2013,7 +2016,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     fitWhenMeasured([block]);
     const name2 = (id) => blockName(nodes.find((x) => x.id === id) || { id });
     setConnectHint(
-      out.how === "after" ? `Added ${label} after ${name2(out.target)}, in series.`
+      out.how === "branches" ? `Added ${label} with the ${out.count} selected blocks wired into it, side by side.`
+        : out.how === "after" ? `Added ${label} after ${name2(out.target)}, in series. ${BESIDE_HINT}`
         : out.how === "split" ? `Added ${label} on the line, in series.`
         : out.how === "first" ? `Added ${label} between Input and Output, in series.`
         : `Added ${label} last in series, before Output. Select a block or a line first to put it elsewhere.`
@@ -2152,6 +2156,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         {/* In place first, when something is selected (#282); then anywhere. */}
         {inPlace && (
           <>
+            {inPlace.name && <p className="rbd-menu-note">Next to {inPlace.name}:</p>}
             {inPlace.items.map((i) => (
               <button key={i.key} className="ovm-item" disabled={!!i.reason} title={i.reason || undefined}
                       onClick={() => addInPlace(i.key)}>
@@ -2162,15 +2167,18 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           </>
         )}
         <button className="ovm-item" onClick={addComponentFromMenu}>Component</button>
-        <button className="ovm-item" onClick={() => placeNew(makeKNode(1, 2), "a junction")}
-                title="Merge parallel branches back into one — any branch is enough">
-          Junction
+        {/* With two or more blocks selected, a junction or vote gathers them as its branches. */}
+        <button className="ovm-item" onClick={() => placeNew(makeKNode(1, gathering ? gathering.length : 2), "a junction")}
+                title={gathering ? `The ${gathering.length} selected blocks become branches into it, side by side: any one is enough`
+                  : "Merge parallel branches back into one — any branch is enough"}>
+          {gathering ? `Junction joining the ${gathering.length} selected` : "Junction"}
         </button>
         <button className="ovm-item" onClick={() => {
-          setKnodeCtx({ mode: "add", wire: true, n: 1 });
+          setKnodeCtx({ mode: "add", wire: true, n: 1, ...(gathering ? { inputs: gathering.length } : {}) });
           setModal("knode");
-        }}>
-          Voting node (MooN)…
+        }} title={gathering ? `The ${gathering.length} selected blocks become its branches, side by side; you set how many must work`
+          : "A k-of-n vote: select the blocks that vote first, and they're wired into it"}>
+          {gathering ? `Voting node over the ${gathering.length} selected…` : "Voting node (MooN)…"}
         </button>
         <button className="ovm-item" onClick={() => placeNew(makeBlock("standby"), "a standby group")}>Standby group</button>
         {repairable && (
@@ -2191,7 +2199,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         ))}
         {repairable && (
           <p className="rbd-menu-note">
-            Greyed: not on repairable diagrams yet. For more units side by side, select a block and use Add alongside;
+            Greyed: not on repairable diagrams yet. For more units side by side, select a block and use New block beside it;
             for k of n, a voting node; for a spare that starts when needed, a standby group.
           </p>
         )}
@@ -2468,10 +2476,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           <span className="rbd-hint-mouse">
             {edges.length === 0 ? "Add blocks with + Add block · " : `${unwiredText(unwired.length)} · `}
             To connect: drag from a block's dot to another's, or select two blocks and press C · or right-click › Connect to
+            {" · "}{PARALLEL_HINT}
           </span>
           <span className="rbd-hint-touch">
             {edges.length === 0 ? "" : `${unwiredText(unwired.length)} · `}
-            To connect: tap a block's dot, then another block's dot
+            To connect: tap a block's dot, then another block's dot · {PARALLEL_HINT}
           </span>
         </div>
       )}
@@ -2780,7 +2789,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 //   addModel, onModelAdded   a model's "Add to an RBD" (#294), on the page
 // Why a block is greyed on a repairable diagram, and what to use instead.
 const REPAIRABLE_GREYED = "Not on repairable diagrams yet: each unit is repaired on its own, so draw each as a component "
-  + "(Parallel, or select a block and Add alongside), use a voting node for k of n, or a standby group for a spare";
+  + "(Parallel, or select a block and New block beside it), use a voting node for k of n, or a standby group for a spare";
 
 // Connect to › Another block… (more blocks than fit in the menu): the block
 // to draw a line to, picked from a searchable list.
@@ -2804,6 +2813,9 @@ function ConnectToModal({ from, targets, onClose, onConnect }) {
 
 // How to connect blocks, in words (the hint under the canvas names the same ways).
 const WIRING_HINT = "To connect it, drag from its dot to another block's dot, select two blocks and press C, or right-click it › Connect to.";
+// How to put blocks side by side (#898): said after a block lands in series, and under the canvas.
+const BESIDE_HINT = "For a block beside it instead, select it and choose + Add block › New block beside it.";
+const PARALLEL_HINT = "Side by side: select a block, then + Add block › New block beside it; select several, then + Add block › Voting node";
 const unwiredText = (n) => `${n} block${n === 1 ? " isn't" : "s aren't"} connected`;
 
 export default function RbdEditor({ embedded = false, ...props }) {

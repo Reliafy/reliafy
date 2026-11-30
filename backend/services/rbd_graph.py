@@ -550,8 +550,24 @@ def _model(model, where: str, resolve_saved_model) -> dict:
                 "model, or drop saved_model_id to use them.")
         if model.get("placeholder"):
             out["placeholder"] = True
+        return _with_usage_rate(out, model, where)
+    return _with_usage_rate(_inline_model(model, where), model, where)
+
+
+def _with_usage_rate(out: dict, model: dict, where: str) -> dict:
+    """``out`` with the block's usage rate (``usage_rate``: the model's units per diagram unit, 30
+    cycles per hour), for a model counted in another kind of unit from the diagram's."""
+    raw = model.get("usage_rate")
+    if raw in (None, ""):
         return out
-    return _inline_model(model, where)
+    try:
+        rate = float(raw)
+    except (TypeError, ValueError):
+        rate = None
+    if isinstance(raw, bool) or rate is None or not math.isfinite(rate) or rate <= 0:
+        raise GraphError(f"{where}: usage_rate is how many of the model's units the block uses per unit of the "
+                         "diagram (30 cycles per hour is 30): a number above 0.")
+    return {**out, "usage_rate": rate}
 
 
 def _repairable_model(model: dict, where: str, resolve_saved_model) -> dict:
@@ -846,6 +862,8 @@ def _compact_model(m: dict) -> dict:
             cm["repairable_model_id"] = m["modelId"]
     if m.get("placeholder"):
         cm["placeholder"] = True
+    if m.get("usage_rate") and m.get("kind") in (None, "", "distribution", "regression"):
+        cm["usage_rate"] = m["usage_rate"]  # its units per diagram unit (30 cycles per hour)
     if m.get("extras") and not m.get("modelId"):
         cm["extras"] = m["extras"]
     return cm

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef } from "react
 import { Handle, Position, useStore } from "reactflow";
 import { maintenanceChips } from "./RbdBlockCosts.jsx";
 import { unitInText } from "./unitText.js";
-import { blockConversion, normalizeUnit } from "../unitConvert.js";
+import { blockConversion, needsUsageRate, normalizeUnit, rateWords } from "../unitConvert.js";
 import { formatPercent } from "../format.js";
 import { blockUnit, lifeLine, repairLine } from "./rbdModelText.js";
 import { jointBlockLine } from "../joint.js";
@@ -97,6 +97,11 @@ export function unitWarning(model, rbdUnit) {
   const u = (model.unit || "").trim();
   if (!u || u === rbdUnit || normalizeUnit(u) === normalizeUnit(rbdUnit)) return null;
   if (blockConversion(model, rbdUnit)) return null;
+  if (needsUsageRate(model, rbdUnit)) {
+    const w = rateWords(u, rbdUnit);
+    return `Model in ${w.from}, diagram in ${w.to}: nothing is worked out until you set its usage rate `
+      + `(${w.from} per ${w.per}). Double-click the block to set it.`;
+  }
   return `Unit mismatch — model is ${unitInText(u)}, RBD is ${unitInText(rbdUnit)}`;
 }
 
@@ -112,7 +117,9 @@ export function lineUnit(model, rbdUnit) {
 export function mismatchChip(model, rbdUnit) {
   const warn = unitWarning(model, rbdUnit);
   if (!warn) return null;
-  return { key: "unit-mismatch", text: `! ${unitInText(model.unit)}, not ${unitInText(rbdUnit)}`, title: warn, warn: true };
+  const text = needsUsageRate(model, rbdUnit) ? `! set ${unitInText(model.unit)} per ${rateWords(model.unit, rbdUnit).per}`
+    : `! ${unitInText(model.unit)}, not ${unitInText(rbdUnit)}`;
+  return { key: "unit-mismatch", text, title: warn, warn: true };
 }
 
 function UnitWarn({ title }) {

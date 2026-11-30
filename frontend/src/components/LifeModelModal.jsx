@@ -11,7 +11,8 @@ import { RbdUnitContext } from "./RbdNodes.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import useModelSummary from "./useModelSummary.js";
 import { formatNumber } from "../format.js";
-import { echoUnits } from "../unitConvert.js";
+import { echoUnits, needsUsageRate } from "../unitConvert.js";
+import UsageRateField from "./UsageRateField.jsx";
 import RbdMixtureBuilder, { isMixture } from "./RbdMixtureBuilder.jsx";
 import RbdRepairQuality from "./RbdRepairQuality.jsx";
 import RbdRepairsReplacement from "./RbdRepairsReplacement.jsx";
@@ -287,6 +288,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                          repairableModels={repairable && !safety && !!capacity}
                          joint={jointBlock && !safety ? { repairable } : null}
                          meanEntry={safety ? "Mean time to a dangerous failure" : "Mean life, MTBF"} />
+            {needsUsageRate(model, unit, { withRate: true }) && (
+              <UsageRateField key={model.modelId || model.name || "rate"} model={model} unit={unit} onChange={setModel} />
+            )}
             <MeanEcho model={model} unit={unit} label="Mean life" />
           </>
         )}
