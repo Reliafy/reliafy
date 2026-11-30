@@ -279,6 +279,78 @@ export function insertFirst({ nodes, edges }, block, look = {}) {
   return out.edges.length === 2 ? out : null;
 }
 
+// Where "+ Add block" wires a new block of any kind (a component, a standby
+// group, a voting block, a junction, a sub-system…), the same way for each:
+// after the one selected block, or on the one selected connection (in
+// series); on a new diagram, between Input and Output; with nothing
+// selected, last in series, on the one line into Output. ``{nodes, edges,
+// how}`` with ``how`` one of "after", "split", "first", "last"; null when
+// none applies (several lines into Output, say), so the block is added
+// unwired where asked.
+export function wireNewBlock({ nodes, edges }, block, look = {}) {
+  const styled = (out) => ({ ...out, edges: out.edges.map((e) => (e.type ? e : { ...look, ...e })) });
+  const choice = inPlaceItems(nodes, edges);
+  if (choice) {
+    const has = (key) => choice.items.some((i) => i.key === key && !i.reason);
+    if (has("split") && choice.edge) return { ...styled(insertOnEdge({ nodes, edges }, choice.edge, block)), how: "split", target: choice.edge };
+    if (has("after")) return { ...styled(insertAfter({ nodes, edges }, choice.ids[0], block)), how: "after", target: choice.ids[0] };
+  }
+  const first = insertFirst({ nodes, edges }, block, look);
+  if (first) return { ...first, how: "first" };
+  const output = nodes.find((n) => n.type === "output");
+  const intoOut = output ? edges.filter((e) => e.target === output.id) : [];
+  if (intoOut.length === 1 && !nodes.some((n) => n.selected)) {
+    return { ...styled(insertOnEdge({ nodes, edges }, intoOut[0].id, block)), how: "last", target: intoOut[0].source };
+  }
+  return null;
+}
+
+// The blocks no line reaches or leaves: every block but Input and Output
+// needs a line in and a line out to count in the diagram. Their ids.
+export function unwiredBlocks(nodes, edges) {
+  const ins = new Set(edges.map((e) => e.target));
+  const outs = new Set(edges.map((e) => e.source));
+  return nodes.filter((n) => !isEnd(n) && !n.parentId && (!ins.has(n.id) || !outs.has(n.id))).map((n) => n.id);
+}
+
+// The blocks ``id`` can be connected to (Connect to ›, on a block's menu):
+// every other block and Output, not Input, not itself, not one it already
+// feeds. Nearest first, those to its right before those to its left, as
+// lines run left to right. ``[{id, label}]``.
+export function connectTargets(nodes, edges, id) {
+  const from = nodes.find((n) => n.id === id);
+  if (!from || from.type === "output") return [];
+  const fed = new Set(edges.filter((e) => e.source === id).map((e) => e.target));
+  const x0 = from.position?.x ?? 0;
+  const y0 = from.position?.y ?? 0;
+  const score = (n) => {
+    const dx = (n.position?.x ?? 0) - x0;
+    const dy = (n.position?.y ?? 0) - y0;
+    return (dx > 0 ? 0 : 1e9) + Math.hypot(dx, dy);
+  };
+  return nodes
+    .filter((n) => n.id !== id && n.type !== "input" && !fed.has(n.id))
+    .sort((a, b) => score(a) - score(b))
+    .map((n) => ({ id: n.id, label: blockName(n) }));
+}
+
+// A block's name as the builder shows it.
+export function blockName(n) {
+  if (n.type === "output") return "Output";
+  if (n.type === "input") return "Input";
+  if (n.data?.label) return n.data.label;
+  if (isGate(n)) return isJunction(n) ? "Junction" : `Voting node (${n.data?.n ?? 1} of N)`;
+  return n.id;
+}
+
+// Connect to ›'s items: every target when they fit in one menu level (10),
+// else the nearest nine and "Another block…" (``more: true``), which asks in
+// a dialog. ``[{id, label, more?}]``.
+export function connectMenuItems(targets, max = 10) {
+  if (targets.length <= max) return targets;
+  return [...targets.slice(0, max - 1), { id: "connect-more", label: "Another block…", more: true }];
+}
+
 // Parallel, alongside a block or a line of blocks (``order``, first to
 // last): the new block is fed by whatever feeds the first and joins the
 // line again after the last, through a junction — the one already there if

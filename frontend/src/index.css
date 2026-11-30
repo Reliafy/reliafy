@@ -1345,6 +1345,33 @@ h6 {
   background: var(--text-disabled);
   border: 2px solid var(--bg-surface);
 }
+/* The dot is small, its target isn't (#891): an invisible area round it,
+   control-sm (28px) with a mouse and control-lg (40px, the touch minimum) on a
+   touch screen, so a drag that starts near the dot connects instead of moving
+   the block. It reaches out of the block more than into it, so the two dots of
+   a narrow junction never share one. */
+.rbd-canvas .react-flow__handle::before {
+  content: "";
+  position: absolute;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-full);
+}
+.rbd-canvas .react-flow__handle-left::before { transform: translate(-80%, -50%); }
+.rbd-canvas .react-flow__handle-right::before { transform: translate(-20%, -50%); }
+@media (pointer: coarse) {
+  .rbd-canvas .react-flow__handle {
+    width: 14px;
+    height: 14px;
+  }
+  .rbd-canvas .react-flow__handle::before {
+    width: var(--control-lg);
+    height: var(--control-lg);
+  }
+}
 .rbd-canvas .react-flow__node:hover .react-flow__handle,
 .rbd-canvas .react-flow__node.selected .react-flow__handle,
 .rbd-canvas .react-flow__handle.connectingfrom,
@@ -1564,6 +1591,32 @@ h6 {
   color: var(--text-secondary);
 }
 
+/* A new diagram asks its time unit once, in a line between the toolbar and
+   the canvas (never over the blocks). */
+.rbd-unit-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text);
+}
+.rbd-unit-ask .muted { color: var(--text-secondary); }
+.rbd-unit-ask-select { min-width: 120px; }
+
+/* The hint says how to connect for the pointer in use: a mouse and
+   keyboard, or a finger. */
+.rbd-hint-touch { display: none; }
+@media (pointer: coarse) {
+  .rbd-hint-mouse { display: none; }
+  .rbd-hint-touch { display: inline; }
+}
 .rbd-hint {
   position: absolute;
   left: 50%;
@@ -9395,6 +9448,9 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
   color: var(--text); background: var(--bg-surface); border: 1px solid var(--border); white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* A model in a unit the diagram's can't be converted to (cycles in an hours
+   diagram): the caveat colours, with "!" so colour isn't the only sign. */
+.rbd-chip.is-warn { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
 /* Repair crews, groups and safety (#156, #157). */
 .rbd-groups-table { width: 100%; margin: var(--space-1) 0 var(--space-2); }
 .rbd-groups-table input[type="number"] { width: 100%; max-width: 160px; }
@@ -9777,10 +9833,11 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
      width: .rbd-builder.is-narrow, below.) */
   .rbd-toolbar .rbd-valid-toggle { height: var(--control-lg); }
   .rbd-toolbar button.rbd-icon-btn, .rbd-toolbar .full-screen-btn { min-width: var(--control-lg); min-height: var(--control-lg); }
-  /* The standing hint (right-click, shift-click, keys) is for a mouse and
-     keyboard: on a phone, show the diagram. */
+  /* On a phone the hint wraps to two lines at most rather than run off. */
   .rbd-hint {
-    display: none;
+    max-width: calc(100% - var(--space-8));
+    white-space: normal;
+    text-align: center;
   }
 }
 /* A narrow builder (rbdEditorLayout.js: a phone, or the Explorer's table area beside the

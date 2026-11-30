@@ -28,13 +28,26 @@ Open **Modelling → System models → RBDs → New diagram**. Every diagram run
 them.
 
 Everything for laying out the diagram is in the one toolbar above the canvas.
-**+ Add block** at its left (the blue button) adds a component, a junction, a voting node or one of
-the other block types in the middle of the canvas (a right-click on the canvas
-offers the same list where you clicked). Drag from one block's handle to another
-to connect them. Series is a straight chain; parallel is two blocks that both
-branch from the same predecessor and both feed the same successor.
+A new diagram first asks what its times are in, just above the canvas: hours
+unless you pick another unit (days, years, cycles…). You can change it any time
+in the diagram's settings (below).
 
-**+ Add block** can also do the wiring for you. Select a block first and it offers
+**+ Add block** at its left (the blue button) adds a component, a junction, a
+voting node or one of the other block types, and wires it in for you, whatever
+the type: on a new diagram between Input and Output, after the block you've
+selected, on the connection you've selected, or otherwise last in series,
+just before Output. (A right-click on the canvas offers the same list and drops
+the block where you clicked, unconnected.)
+
+There are three ways to connect blocks yourself. Drag from one block's dot to
+another's; select two blocks and press `C` (below); or right-click a block and
+choose **Connect to**, then the block to draw the line to. On a phone or tablet,
+tap one block's dot, then the other's. While any block isn't connected, a line
+under the canvas says so and names these ways. Series is a straight chain;
+parallel is two blocks that both branch from the same predecessor and both
+feed the same successor.
+
+**+ Add block** can do more of the wiring for you. Select a block first and it offers
 **Add after (in series)**, which puts the new block between that block and
 whatever it fed, and **Add alongside (in parallel)**, which adds a copy of the
 selected block (its model and settings, named "Pump 2") with the same
@@ -62,9 +75,11 @@ enough.)
 
 The diagram's own settings are behind the button beside **Undo** and **Redo**,
 which shows them at a glance (for example "Hours · Non-repairable"). Open it to
-set the **Time unit**: everything in the diagram should share one time base, and
-Reliafy will warn you if you drop in a saved model that was fitted in different
-units. **Kind** says what the diagram is: **Non-repairable** (reliability over
+set the **Time unit**: pick one from its list or type your own. Everything in
+the diagram should share one time base. A block whose model was fitted in
+another unit of time (days in an hours diagram) shows its figures in that unit
+and is converted for the results; one in a unit that can't be converted
+(cycles in an hours diagram) is flagged on the block ("! cycles, not hours"). **Kind** says what the diagram is: **Non-repairable** (reliability over
 time, this guide), **Repairable** (availability) or **Network**. The **Safety
 function** switch is there too. The **⋯** menu at the right holds the rest,
 including **Auto-arrange** to tidy the layout.
@@ -209,6 +224,8 @@ the equipment you have today](/guides/rbd-as-it-is-today).
 You get the system reliability curve over time, the **MTTF**, and system
 **B-lives** (B10 is the time by which 10% of systems have failed) — the same
 quantities you'd get from a single fitted model, but for the whole assembly.
+The B-lives are solved exactly, so B10 is also the design life at 90%
+reliability; at that default target it's shown once, as B10.
 
 Two things are worth more attention than they usually get:
 

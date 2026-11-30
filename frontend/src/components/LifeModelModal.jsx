@@ -11,6 +11,7 @@ import { RbdUnitContext } from "./RbdNodes.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import useModelSummary from "./useModelSummary.js";
 import { formatNumber } from "../format.js";
+import { echoUnits } from "../unitConvert.js";
 import RbdMixtureBuilder, { isMixture } from "./RbdMixtureBuilder.jsx";
 import RbdRepairQuality from "./RbdRepairQuality.jsx";
 import RbdRepairsReplacement from "./RbdRepairsReplacement.jsx";
@@ -19,14 +20,25 @@ import { Checkbox } from "./ui/Controls.jsx";
 
 // "Mean 13.6 h · median 12 h" under a model's inputs, so what the parameters
 // mean is visible as they're typed (#299): SurPyval's mean and median.
+// In the model's own unit when it has one (a days model: "Mean life 133 d"),
+// with the diagram's figure beside it when the analysis converts it
+// ("133 d (3,201 h)"); else in the diagram's unit.
 export function MeanEcho({ model, unit, label = "Mean" }) {
   const summary = useModelSummary(model);
   if (summary?.mean == null) return null;
-  const u = unitAbbr(unit) ? ` ${unitAbbr(unit)}` : "";
+  const { own, other, factor } = echoUnits(model, unit);
+  const u = unitAbbr(own) ? ` ${unitAbbr(own)}` : "";
+  const v = unitAbbr(other) ? ` ${unitAbbr(other)}` : "";
+  const text = (x) => (
+    <>
+      {formatNumber(x)}{u}
+      {factor != null && <span className="muted"> ({formatNumber(x * factor)}{v})</span>}
+    </>
+  );
   return (
     <p className="rbd-dlg-echo">
-      {label} {formatNumber(summary.mean)}{u}
-      {summary.median != null && <> · median {formatNumber(summary.median)}{u}</>}
+      {label} {text(summary.mean)}
+      {summary.median != null && <> · median {text(summary.median)}</>}
     </p>
   );
 }
