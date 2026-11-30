@@ -2899,6 +2899,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     from backend.services import rbd_tvc  # #52: where a schedule leaves the fitted range
 
     notes.extend(rbd_tvc.notes_of(reliabilities))
+    scheduled = rbd_tvc.info_of(reliabilities, (graph.get("unit") or "").strip())  # how each changing covariate is applied, beside the answer
     notes.extend(reading_notes(reliabilities))
     # RePyability's native what-if override for the system-level calls.
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
@@ -3158,6 +3159,8 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         "ccf": ccf,
         "repyability_version": _repyability_version(),
     }
+    if scheduled:
+        result["covariate_schedules"] = scheduled
     low = _one_shot_bound(graph, resolve_subsystem, resolve_model, covariates, grid, s, state, at)
     if low:
         result["one_shot_bound"] = low
