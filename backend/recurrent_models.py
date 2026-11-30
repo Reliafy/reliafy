@@ -655,7 +655,7 @@ def _cvm_fixed(live) -> dict | None:
 
 
 def _base(np_model, inputs: dict, model_id: str, opts: dict, unit: str) -> dict:
-    from backend.recurrent import end_of_observation
+    from backend.recurrent import end_of_observation, failure_count
 
     x, i = inputs["x"], inputs["i"]
     return {
@@ -664,7 +664,8 @@ def _base(np_model, inputs: dict, model_id: str, opts: dict, unit: str) -> dict:
         "family": family(model_id),
         "unit": canonical_unit(unit),
         "n_systems": int(len(set(np.asarray(i).tolist()))),
-        "n_events": int(len(x)),
+        "n_events": failure_count(inputs),
+        "n_events_basis": "failures",  # end-of-record rows not counted (results saved before counted them)
         "model": {"id": model_id, "name": model_name(model_id, opts)},
         "options": opts,
         "end_of_observation": end_of_observation(inputs),

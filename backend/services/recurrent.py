@@ -288,6 +288,8 @@ def _stale_results(doc: RecurrentModelDoc) -> bool:
         return False
     if results.get("ci_level") != recurrent_fit.CI_LEVEL:
         return True
+    if results.get("n_events_basis") != "failures":  # counted end-of-record rows as failures
+        return True
     return results.get("family") == "renewal" and "ci_method" not in (results.get("restoration") or {})
 
 
