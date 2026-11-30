@@ -532,9 +532,6 @@ def validation_warnings(graph: dict) -> list[str]:
         phases = parse_phases(graph.get("phases"))
     except PhaseError as exc:
         return [f"Phased mission: {client_message(exc)}"]
-    if graph.get("repairable"):
-        return ["Phased mission: phases apply to a non-repairable diagram; this one is repairable, so its "
-                "phases aren't analysed."]
     nodes = {n.get("id"): n for n in graph.get("nodes") or [] if isinstance(n, dict)}
     feeding: dict = {}
     for e in graph.get("edges") or []:

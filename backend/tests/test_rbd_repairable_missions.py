@@ -136,3 +136,8 @@ def test_a_repairable_diagrams_down_block_is_failed_for_the_mission():
     out = rp.analyze_phases(g, resolve_model=resolve, current_state={"A": {"down": True, "since": 2}})
     assert out["reliability"] == pytest.approx(0.0, abs=1e-12)  # the peak needs both pumps
     assert out["renewals"][0]["reliability"] == pytest.approx(hand_ps2(0.1, 0.1), rel=1e-9)
+
+
+def test_the_check_has_no_warning_for_a_repairable_diagrams_phases():
+    g = ps2(0, 0, repairable=True, phase_rates=False)
+    assert rp.validation_warnings(g) == []
