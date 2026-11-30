@@ -31,7 +31,7 @@ import "./alt/AltFrame.css";
 // one kept with the saved model), as typed.
 export default function AltResultView({ results, modelId = null, name = null, datasetId = null,
                                         tab: wanted = undefined, onTab = null, onUseStress = null,
-                                        initialUse = null, onUseTyped = null }) {
+                                        initialUse = null, onUseTyped = null, onPick = null }) {
   const r = results || {};
   const tabs = altTabs(r, { saved: !!modelId });
   const [own, setOwn] = useState(() => resolveAltTab(tabs, wanted));
@@ -66,12 +66,20 @@ export default function AltResultView({ results, modelId = null, name = null, da
   } else if (tab === "calc") {
     body = <AltCalculator modelId={modelId} results={r} use={use} onUse={setUse} state={calc} setState={setCalc} />;
   } else if (tab === "diag") {
-    body = <AltDiagnostics results={r} modelId={modelId} name={name} use={edited ? useForModel(r, use) : null} />;
+    body = <AltDiagnostics results={r} modelId={modelId} name={name} use={edited ? useForModel(r, use) : null}
+                           onPick={onPick} />;
   } else if (tab === "data") {
     body = <AltData results={r} datasetId={datasetId} />;
   }
 
+  const ranked = (r.selection?.candidates?.length || 0) > 1;
   const notices = [
+    ranked && tab !== "diag" && (
+      <div className="detail-note" key="best">
+        Chosen by Best fit: <b>{r.life_model} · {r.distribution}</b> scored lowest of {r.selection.candidates.length}.{" "}
+        <button type="button" className="link" onClick={() => setTab("diag")}>See the ranking</button>
+      </div>
+    ),
     ...[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <div className="detail-note warn" key={w}>⚠ {w}</div>),
     r.no_finite_maximum && <NoMaximumNotice key="nfm" notice={r.no_finite_maximum} style={{ margin: 0 }} />,
   ].filter(Boolean);

@@ -32,6 +32,9 @@ const STEPS = ["Source", "Model", "Result"];
 // stresses are picked from the reading's covariates (Z).
 const USES = ["x", "c", "n", "tl", "tr", "z"];
 // Stress units offered (any other can be typed).
+// Best fit over the life-stress relationships taking one or two stresses
+// (the form's choice; the API's "best" counts the stress columns posted).
+const BEST_LIFE_MODELS = { best1: 1, best2: 2 };
 const STRESS_UNITS = ["°C", "K", "°F", "V", "kV", "MPa", "kPa", "psi", "bar", "%RH", "A", "W", "g", "rpm", "N", "kN"];
 
 // New Accelerated Life model — a 3-step wizard like the life-data flow: a
@@ -77,7 +80,11 @@ export default function AltNewPage() {
   }, []);
 
   const lm = useMemo(() => lifeModels.find((m) => m.id === lifeModel), [lifeModels, lifeModel]);
-  const nStress = lm?.n_stress || 1;
+  const bestLm = lifeModel in BEST_LIFE_MODELS;
+  const nStress = bestLm ? BEST_LIFE_MODELS[lifeModel] : (lm?.n_stress || 1);
+  // What's posted: Best fit's "best" for either choice.
+  const postLifeModel = bestLm ? "best" : lifeModel;
+  const isBest = bestLm || distribution === "best";
 
   // How the dataset's columns are read (kept with it): x with its range, c,
   // n, tl and tr come from there; the stresses are offered from its Z.
@@ -156,18 +163,32 @@ export default function AltNewPage() {
   const setStressAt = (j, patch) =>
     setStress((cur) => cur.map((s, k) => (k === j ? { ...s, ...patch } : s)));
 
-  const onFit = async () => {
+  // Best fit with every use stress typed: each candidate's B10 there too.
+  const typedUse = () => {
+    const u = useStress.slice(0, nStress);
+    return u.every((v, j) => useFor(j) != null && Number.isFinite(Number(v))) ? u : null;
+  };
+
+  // ``pick`` ({ distribution, lifeModel }): a row of Best fit's table, fitted instead.
+  const onFit = async (pick = null) => {
     if (!mappingValid) return;
     setLoading(true); setError(null);
+    const dist = pick?.distribution || distribution;
+    const lmId = pick?.lifeModel || postLifeModel;
+    const best = dist === "best" || lmId === "best";
     try {
       const opts = {
         datasetId, mapping, stress: stress.slice(0, nStress),
-        distribution, lifeModel, unit,
+        distribution: dist, lifeModel: lmId, unit,
+        ...(best && typedUse() ? { useStress: typedUse() } : {}),
       };
       const res = await fitAlt(null, opts);
       setResult(res);
+      if (pick) { setDistribution(pick.distribution); setLifeModel(pick.lifeModel); }
       const src = (sourceName || "dataset").replace(/\.csv$/i, "");
-      setName(`${dists.find((d) => d.id === distribution)?.name || "ALT"} — ${src}`);
+      const chosen = best ? `${res.results?.life_model} · ${res.results?.distribution}`
+        : dists.find((d) => d.id === dist)?.name || "ALT";
+      setName(`${chosen} — ${src}`);
       setStep(3);
     } catch (err) { setError(err); } finally { setLoading(false); }
   };
@@ -176,12 +197,13 @@ export default function AltNewPage() {
     if (!name.trim()) return;
     setSaving(true); setError(null);
     try {
-      const typedUse = useStress.slice(0, nStress);
+      const use = typedUse();
       const saved = await saveAltModel(name.trim(), null, {
         datasetId: result.dataset_id || datasetId, mapping, stress: stress.slice(0, nStress),
-        distribution, lifeModel, unit,
+        // Best fit runs again on save (the same data give the same winner) and keeps its ranking.
+        distribution, lifeModel: postLifeModel, unit,
         // The use stress typed on the Model step goes with the model, so its page opens at it.
-        ...(typedUse.every((v, j) => useFor(j) != null && Number.isFinite(Number(v))) ? { useStress: typedUse } : {}),
+        ...(use ? { useStress: use } : {}),
       });
       navigate(`/models/alt/${saved.id}`);
     } catch (err) { setError(err); setSaving(false); }
@@ -214,7 +236,9 @@ export default function AltNewPage() {
       : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
       {why && <span className="hint ds-next-why m-0" role="status">{why}</span>}
-      <button onClick={onFit} disabled={!mappingValid || loading}>{loading ? "Fitting…" : "Fit model"}</button></>);
+      <button onClick={() => onFit()} disabled={!mappingValid || loading}>
+        {loading ? (isBest ? "Fitting every candidate…" : "Fitting…") : "Fit model"}
+      </button></>);
   } else {
     nav = (<><button className="secondary" onClick={goBack} disabled={saving}>Back</button>
       <button onClick={onSave} disabled={!name.trim() || saving}>{saving ? "Saving…" : "Save model"}</button></>);
@@ -304,14 +328,28 @@ export default function AltNewPage() {
               <div className="dist-field" style={{ width: 260 }}>
                 <span className="dist-label">Life distribution</span>
                 <Select value={distribution} onChange={setDistribution} ariaLabel="Life distribution"
-                        options={dists.map((d) => ({ value: d.id, label: d.name }))} />
+                        options={[...dists.map((d) => ({ value: d.id, label: d.name })),
+                                  { value: "best", label: "The best fit of these" }]} />
               </div>
               <div className="dist-field" style={{ width: 320 }}>
                 <span className="dist-label">Life-stress relationship</span>
                 <Select value={lifeModel} onChange={setLifeModel} ariaLabel="Life-stress relationship"
-                        options={lifeModels.map((m) => ({ value: m.id, label: `${m.name} · ${m.n_stress} stress${m.n_stress > 1 ? "es" : ""}` }))} />
+                        options={[
+                          ...lifeModels.map((m) => ({ value: m.id, label: `${m.name} · ${m.n_stress} stress${m.n_stress > 1 ? "es" : ""}` })),
+                          { value: "best1", label: "The best fit of these · 1 stress" },
+                          { value: "best2", label: "The best fit of these · 2 stresses" },
+                        ]} />
               </div>
             </div>
+            {isBest && (
+              <p className="muted-line m-0">
+                Best fit fits every {distribution === "best" ? "distribution" : "chosen distribution"}
+                {bestLm ? ` with every ${nStress === 1 ? "one-stress" : "two-stress"} relationship` : ""} to the same
+                data and keeps the lowest AIC; the ranking is on the result's Diagnostics tab. Give a temperature's unit
+                (°C, K or °F) so the thermal relationships can take part, and a use stress to compare each
+                candidate's B10 there.
+              </p>
+            )}
             {lm?.desc && (
               <p className="muted-line m-0">
                 {lm.desc}{" "}
@@ -387,7 +425,8 @@ export default function AltNewPage() {
             </p>
             {/* The model page's frame, inside the wizard: the answer line over the tabs. */}
             <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={altAnswerParts(result.results)} /></div>}>
-              <AltResultView results={result.results} initialUse={useStress.slice(0, nStress).every((v, j) => useFor(j) != null) ? useStress.slice(0, nStress) : null} />
+              <AltResultView results={result.results} initialUse={useStress.slice(0, nStress).every((v, j) => useFor(j) != null) ? useStress.slice(0, nStress) : null}
+                             onPick={loading ? null : (d, l) => onFit({ distribution: d, lifeModel: l })} />
             </ModelFrame>
           </div>
         )}

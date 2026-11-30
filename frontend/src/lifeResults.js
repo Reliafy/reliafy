@@ -32,13 +32,14 @@ const LABELS = { aic: "AIC", aic_c: "AICc", bic: "BIC", neg_ll: "−log L" };
 export const criterionLabel = (key) => LABELS[key] || "AIC";
 
 // Best fit's candidates as table rows, lowest criterion first:
-// { id, name, value, delta, verdict, verdictLabel, current }. ``currentId``
+// { id, name, value, delta, verdict, verdictLabel, current, source } (``source``
+// the candidate as given, for a caller's own columns). ``currentId``
 // marks the distribution on screen. Candidates without a finite value for
 // the criterion are left out.
 export function compareRows(candidates, criterion = "aic", currentId = null) {
   const rows = (candidates || [])
     .filter((c) => Number.isFinite(Number(c?.[criterion])))
-    .map((c) => ({ id: c.id, name: c.name, value: Number(c[criterion]), k: c.k ?? null }))
+    .map((c) => ({ id: c.id, name: c.name, value: Number(c[criterion]), k: c.k ?? null, source: c }))
     .sort((a, b) => a.value - b.value);
   if (!rows.length) return [];
   const best = rows[0].value;

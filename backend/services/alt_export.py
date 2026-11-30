@@ -271,7 +271,54 @@ def python_script(name: str, df: pd.DataFrame, spec: dict) -> str:
         '    print_bound("B10 at the use stress", b10, lows[0], unit=UNIT)',
         '    print_bound("B1 at the use stress", b1, lows[1], unit=UNIT)',
     ]
+    lines += _best_fit_lines(spec, fit_args)
     return px.assemble(lines)
+
+
+# How each Best-fit score is read off a fitted model in the script.
+_SCORE_CALL = {"aic": "aic()", "aic_c": "aic_c()", "bic": "bic()", "neg_ll": "neg_ll()"}
+_SCORE_NAME = {"aic": "AIC", "aic_c": "AICc", "bic": "BIC", "neg_ll": "negative log-likelihood"}
+
+
+def _best_fit_lines(spec: dict, fit_args: list) -> list:
+    """A model chosen by Best fit: every candidate the app tried, fitted to
+    the same data and ranked by the same score, so the script reproduces the
+    page's table. Nothing for a model whose choice was made by hand."""
+    chosen = spec.get("chosen_by") or {}
+    pairs = [p for p in chosen.get("candidates") or []
+             if isinstance(p, (list, tuple)) and len(p) == 2
+             and p[0] in _DIST_CLASS and p[1] in alt_fit.LIFE_MODELS]
+    if chosen.get("method") != alt_fit.BEST_ID or not pairs:
+        return []
+    key = chosen.get("criterion") if chosen.get("criterion") in _SCORE_CALL else "aic"
+    rows = [(f"{alt_fit.LIFE_MODELS[lm]['name']} · {DISTRIBUTIONS[d]['name']}", _DIST_CLASS[d],
+             _surpyval_life_model(lm)) for d, lm in pairs]
+    loop_args = [" " * 8 + a.strip() + "," for a in fit_args]
+    return [
+        "",
+        f"# Best fit: the app chose this model from {len(rows)} candidates, each fitted to the same",
+        f"# data and ranked by {_SCORE_NAME[key]} (lower is better; under 2 apart, the data can't",
+        "# tell two apart). The same ranking:",
+        "import surpyval",
+        "",
+        "CANDIDATES = [",
+        *[f"    ({label!r}, {cls!r}, {lm!r})," for label, cls, lm in rows],
+        "]",
+        "ranking = []",
+        "for label, dist_name, life_model in CANDIDATES:",
+        "    try:",
+        "        m = AcceleratedLife(getattr(surpyval, dist_name), LIFE_MODELS[life_model]).fit(",
+        *[" " * 4 + a for a in loop_args],
+        "        )",
+        f"        ranking.append((float(m.{_SCORE_CALL[key]}), label, int(m.k)))",
+        "    except Exception as exc:  # the app lists a candidate that won't fit, and why",
+        '        print(f"Couldn\'t fit {label}: {exc}")',
+        "ranking.sort()",
+        f'print("Best fit, ranked by {_SCORE_NAME[key]}:")',
+        "for score, label, k in ranking:",
+        f'    print(f"  {{label}} ({{k}} parameters): {_SCORE_NAME[key]} {{score:.3f}}, '
+        f'difference {{score - ranking[0][0]:.3f}}")',
+    ]
 
 
 def export_python(db, model, owners) -> tuple[str, str]:

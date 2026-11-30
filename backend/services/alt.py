@@ -54,26 +54,36 @@ def _with_evaluate_path(results: dict, model_id: str) -> dict:
     return results
 
 
-def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> AltModelDoc:
-    """Fit and persist an ALT model. Raises ``FitError`` on a bad fit."""
+def save_model(db, name: str, dataset, spec: dict, owner_id: str, *, criterion: str | None = None) -> AltModelDoc:
+    """Fit and persist an ALT model. Raises ``FitError`` on a bad fit.
+    A spec whose distribution or life model is "best" runs Best fit
+    (ranked by ``criterion``, AIC unless given) and keeps the winner."""
     from backend.services import dataset_reading
 
     spec = dataset_reading.with_reading(spec, dataset)
     df = datasets_service.load_dataframe(dataset)
-    # A temperature in °C or °F is fitted in kelvin (and a bare one that reads
-    # as °C refused): the spec keeps how, so every refit converts the same way.
-    spec = alt_fit.with_kelvin(spec, df)
-    payload, cache_id = alt_fit.fit(
-        df,
-        spec.get("mapping", {}),
-        spec.get("stress_cols", []),
-        distribution_id=spec.get("distribution_id", "weibull"),
-        life_model_id=spec.get("life_model_id", "arrhenius"),
-        unit=spec.get("unit", ""),
-        stress_labels=spec.get("stress_labels"),
-        stress_units=spec.get("stress_units"),
-        kelvin_from=spec.get("kelvin_from"),
-    )
+    if alt_fit.is_best(spec):
+        # Best fit: the model keeps the winner (and how its stresses were
+        # converted), so every refit is that one fit; the ranking stays in
+        # its results.
+        payload, cache_id, spec = alt_fit.fit_best(df, spec, criterion=criterion,
+                                                   use_stress=spec.get("use_stress"))
+    else:
+        # A temperature in °C or °F is fitted in kelvin (and a bare one that
+        # reads as °C refused): the spec keeps how, so every refit converts
+        # the same way.
+        spec = alt_fit.with_kelvin(spec, df)
+        payload, cache_id = alt_fit.fit(
+            df,
+            spec.get("mapping", {}),
+            spec.get("stress_cols", []),
+            distribution_id=spec.get("distribution_id", "weibull"),
+            life_model_id=spec.get("life_model_id", "arrhenius"),
+            unit=spec.get("unit", ""),
+            stress_labels=spec.get("stress_labels"),
+            stress_units=spec.get("stress_units"),
+            kelvin_from=spec.get("kelvin_from"),
+        )
     model_id = uuid.uuid4().hex
     doc = AltModelDoc(
         id=model_id,

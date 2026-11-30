@@ -155,7 +155,12 @@ function dataText(result, split) {
 // in words. A Best fit carries the ranking; any other fit can run it
 // (``compare``: () => Promise<selection>). ``onPick(id)`` (a fit not yet
 // saved) refits with the chosen distribution.
-function CompareDistributions({ result, compare, onPick }) {
+// Other model kinds reuse it (accelerated life's Best fit): ``title`` and
+// ``nameHeading`` name what is ranked, ``currentId`` marks the row on screen
+// (else the result's distribution), and ``columns`` ([{ key, label, title,
+// render(candidate) }]) add columns after the verdict.
+export function CompareDistributions({ result, compare, onPick, title = "Compare distributions",
+                                       nameHeading = "Distribution", currentId = undefined, columns = [] }) {
   const own = (result.selection?.candidates?.length || 0) > 1 ? result.selection : null;
   const [ran, setRan] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -187,17 +192,22 @@ function CompareDistributions({ result, compare, onPick }) {
   }
   const key = selection.criterion || "aic";
   const label = criterionLabel(key);
-  const current = result.distribution_id === "mixture" ? null : result.distribution_id;
+  const current = currentId !== undefined ? currentId
+    : result.distribution_id === "mixture" ? null : result.distribution_id;
   const rows = compareRows(selection.candidates, key, current);
   return (
     <div className="compare-dists">
-      <div className="gofh">Compare distributions</div>
+      {title && <div className="gofh">{title}</div>}
       <p className="compare-sentence">{bestFitSentence(rows)}</p>
       {selection.summary && <p className="muted-line">{selection.summary}</p>}
       <ScrollCue className="rs-table-wrap">
         <table className="mini-table compare-table">
           <thead>
-            <tr><th>Distribution</th><th title="Number of parameters fitted">Parameters</th><th>{label}</th><th>Δ{label}</th><th>Verdict</th></tr>
+            <tr>
+              <th>{nameHeading}</th><th title="Number of parameters fitted">Parameters</th><th>{label}</th>
+              <th>Δ{label}</th><th>Verdict</th>
+              {columns.map((c) => <th key={c.key} title={c.title}>{c.label}</th>)}
+            </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
@@ -218,6 +228,7 @@ function CompareDistributions({ result, compare, onPick }) {
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
                   </td>
+                  {columns.map((c) => <td key={c.key}>{c.render(r.source)}</td>)}
                 </tr>
               );
             })}
@@ -225,7 +236,7 @@ function CompareDistributions({ result, compare, onPick }) {
         </table>
       </ScrollCue>
       <p className="muted-line">
-        Lower {label} is better.{key === "neg_ll" ? "" : " Under 2 apart, the data can't tell two distributions apart."}
+        Lower {label} is better.{key === "neg_ll" ? "" : ` Under 2 apart, the data can't tell two ${nameHeading === "Distribution" ? "distributions" : "models"} apart.`}
         {onPick ? " Pick a name to fit that one instead." : ""}
       </p>
       {(selection.guidance || []).map((g) => <p key={g} className="muted-line compare-guidance">{g}</p>)}
