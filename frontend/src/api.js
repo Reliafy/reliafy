@@ -239,7 +239,7 @@ export function getDataReading(file, mapping, datasetId = null) {
 // the fit method, Best fit's "consider two-mode mixtures" (#236) and Cox PH's
 // tie method, strata and cluster columns (#61).
 function appendFitOptions(form, { offset, zi, lfp, fixed, mixture, mixture_distribution, how,
-                                  include_mixtures, criterion, frailty_family, cox } = {}) {
+                                  include_mixtures, criterion, frailty_family, cox, heuristic, rr } = {}) {
   if (offset) form.append("offset", "true");
   if (zi) form.append("zi", "true");
   if (lfp) form.append("lfp", "true");
@@ -247,6 +247,9 @@ function appendFitOptions(form, { offset, zi, lfp, fixed, mixture, mixture_distr
   if (Number(mixture) > 1) form.append("mixture", String(Number(mixture)));
   if (mixture_distribution) form.append("mixture_distribution", mixture_distribution);
   if (how) form.append("how", how);
+  // A probability-plot fit's plotting position and regression direction (only with how = MPP).
+  if (how === "MPP" && heuristic) form.append("heuristic", heuristic);
+  if (how === "MPP" && rr) form.append("rr", rr);
   if (include_mixtures) form.append("include_mixtures", "true");
   if (criterion) form.append("criterion", criterion);
   if (frailty_family) form.append("frailty_family", frailty_family);

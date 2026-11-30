@@ -9219,6 +9219,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* Fit-method picker in the advanced options, and the warning a fitter emits
    when its optimisation failed but it returned numbers anyway. */
 .fitopts-method { margin-bottom: var(--space-3); }
+.fitopts-mpp { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
 .fitopts-mixture { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-end; margin-bottom: var(--space-3); }
 .detail-note.warn {
   background: var(--warning-bg);

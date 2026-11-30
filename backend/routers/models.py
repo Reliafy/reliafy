@@ -1010,6 +1010,8 @@ def save_model(
     mixture: str | None = Form(default=None),
     mixture_distribution: str | None = Form(default=None),
     how: str | None = Form(default=None),
+    heuristic: str | None = Form(default=None),
+    rr: str | None = Form(default=None),
     c_invert: str | None = Form(default=None),
     include_mixtures: str | None = Form(default=None),
     criterion: str | None = Form(default=None),
@@ -1063,6 +1065,7 @@ def save_model(
                 offset, zi, lfp, fixed, mixture, mixture_distribution, how, c_invert=c_invert,
                 include_mixtures=include_mixtures, c_map=c_map, criterion=criterion,
             frailty_family=frailty_family, u_col=u_col, item_lives=item_lives, x2_unit=x2_unit,
+            heuristic=heuristic, rr=rr,
             ), cox),
             covariate_units=covariate_units_from_form(covariate_units),
         )

@@ -338,7 +338,7 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
     options = fitting.normalize_options(dist_id, options)
     kwargs = fitting.build_fit_inputs(df, mapping)
     call = []
-    for key in ("offset", "zi", "lfp", "fixed", "how"):
+    for key in ("offset", "zi", "lfp", "fixed", "how", "heuristic", "rr"):
         if options.get(key):
             value = options[key]
             if key == "fixed":
@@ -351,6 +351,8 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
     what = f"a {entry['name']} fitted by " + {
         "MLE": "maximum likelihood", "MPP": "probability plotting", "MPS": "maximum spacings",
         "MSE": "least squares (MSE)", "MOM": "the method of moments"}.get(how, how)
+    if fitting.mpp_words(options):
+        what += f" ({fitting.mpp_words(options)})"
     head_notes = list(notes)
     if not bounds:
         head_notes.append("This fit has no confidence bounds on its B-lives, as on the page: "

@@ -1876,6 +1876,8 @@ def options_from_form(
     u_col: Optional[str] = None,
     item_lives: Optional[str] = None,
     x2_unit: Optional[str] = None,
+    heuristic: Optional[str] = None,
+    rr: Optional[str] = None,
 ) -> Optional[dict]:
     """Build an options dict from HTML-form string fields (both fit routers).
     ``c_map`` is a JSON object of status words to censor codes; ``x2_unit`` the
@@ -1909,6 +1911,10 @@ def options_from_form(
         opts["mixture_distribution"] = str(mixture_distribution).strip()
     if how and str(how).strip():
         opts["how"] = str(how).strip()
+    if heuristic and str(heuristic).strip():
+        opts["heuristic"] = str(heuristic).strip()
+    if rr and str(rr).strip():
+        opts["rr"] = str(rr).strip()
     if truthy(include_mixtures):
         opts["include_mixtures"] = True
     if criterion and str(criterion).strip():
@@ -1936,7 +1942,8 @@ FIT_METHODS = [
     {"id": "MLE", "name": "Maximum likelihood (MLE)",
      "hint": "The default. Uses all the information in the data, including censoring."},
     {"id": "MPP", "name": "Probability plot (MPP)",
-     "hint": "Median-rank regression on probability paper — what a hand-drawn fit does."},
+     "hint": "A straight line through the plotting positions on probability paper — what a hand-drawn fit "
+             "does. Choose the plotting position and the regression direction below."},
     {"id": "MPS", "name": "Maximum product spacing (MPS)",
      "hint": "Robust where MLE struggles, e.g. small samples or a threshold near the data."},
     {"id": "MSE", "name": "Mean square error (MSE)",
@@ -1946,6 +1953,48 @@ FIT_METHODS = [
 ]
 FIT_METHOD_IDS = [m["id"] for m in FIT_METHODS]
 DEFAULT_FIT_METHOD = "MLE"
+
+# A probability-plot (MPP) fit's plotting position (SurPyval's ``heuristic``) and which way the line is
+# regressed (``rr``). The defaults are SurPyval's: Nelson-Aalen positions, y (probability) on x (time).
+# Desktop Weibull tools usually use median ranks (Benard) and regress x on y; both are a choice here.
+MPP_POSITIONS = [
+    {"id": "Nelson-Aalen", "name": "Nelson-Aalen (default)",
+     "hint": "From the cumulative hazard; handles suspensions directly."},
+    {"id": "Median", "name": "Median ranks (Benard)",
+     "hint": "(i − 0.3) / (n + 0.4), with Johnson's adjusted ranks for suspensions: the usual hand-plotted "
+             "Weibull paper."},
+    {"id": "Kaplan-Meier", "name": "Kaplan-Meier",
+     "hint": "The product-limit estimate at each failure."},
+    {"id": "Fleming-Harrington", "name": "Fleming-Harrington",
+     "hint": "Nelson-Aalen with tied failures counted one at a time."},
+    {"id": "Mean", "name": "Mean ranks (Herd-Johnson)", "hint": "i / (n + 1)."},
+    {"id": "Blom", "name": "Blom", "hint": "(i − 0.375) / (n + 0.25)."},
+    {"id": "Hazen", "name": "Hazen (midpoint)", "hint": "(i − 0.5) / n."},
+    {"id": "Filliben", "name": "Filliben", "hint": "Filliben's order-statistic medians."},
+]
+MPP_POSITION_IDS = [m["id"] for m in MPP_POSITIONS]
+DEFAULT_MPP_POSITION = "Nelson-Aalen"
+MPP_DIRECTIONS = [
+    {"id": "y", "name": "Probability on time (y on x, default)",
+     "hint": "Minimises the vertical distances: the error is taken to be in the plotted probability."},
+    {"id": "x", "name": "Time on probability (x on y)",
+     "hint": "Minimises the horizontal distances: the error is taken to be in the time, as most desktop "
+             "Weibull tools do."},
+]
+MPP_DIRECTION_IDS = [m["id"] for m in MPP_DIRECTIONS]
+DEFAULT_MPP_DIRECTION = "y"
+
+
+def mpp_words(options: Optional[dict]) -> Optional[str]:
+    """'Median ranks (Benard), time on probability (x on y)' for an MPP fit's choices, or None."""
+    options = options or {}
+    if (options.get("how") or "").upper() != "MPP":
+        return None
+    pos = options.get("heuristic") or DEFAULT_MPP_POSITION
+    rr = options.get("rr") or DEFAULT_MPP_DIRECTION
+    pos_name = next(m["name"] for m in MPP_POSITIONS if m["id"] == pos).replace(" (default)", "")
+    dir_name = next(m["name"] for m in MPP_DIRECTIONS if m["id"] == rr).replace(", default", "")
+    return f"{pos_name} plotting positions, {dir_name[0].lower()}{dir_name[1:]}"
 
 
 def _supports_offset(dist) -> bool:
@@ -2042,6 +2091,17 @@ def _normalize_mixture(value) -> int:
     return m
 
 
+def _clean_choice(value, allowed: list, what: str) -> Optional[str]:
+    """``value`` matched (case and spaces aside) to one of ``allowed``, None when blank; FitError otherwise."""
+    if value in (None, ""):
+        return None
+    key = str(value).strip().lower().replace(" ", "-").replace("_", "-")
+    for a in allowed:
+        if a.lower() == key:
+            return a
+    raise FitError(f"Unknown {what} '{value}'. Choose one of: {', '.join(allowed)}.")
+
+
 def normalize_options(distribution: str, options: Optional[dict]) -> dict:
     """Validate/clean fit options (offset, zi, lfp, fixed) for a distribution.
 
@@ -2058,7 +2118,21 @@ def normalize_options(distribution: str, options: Optional[dict]) -> dict:
         "how": (opts.get("how") or "").strip().upper() or None,
         # Best fit only: let two-component mixtures compete (#236).
         "include_mixtures": bool(opts.get("include_mixtures")),
+        # MPP only: the plotting position and the regression direction.
+        "heuristic": _clean_choice(opts.get("heuristic"), MPP_POSITION_IDS, "plotting position"),
+        "rr": _clean_choice(opts.get("rr"), MPP_DIRECTION_IDS, "regression direction"),
     }
+    if out["heuristic"] or out["rr"]:
+        if out["how"] != "MPP":
+            raise FitError("The plotting position and regression direction apply to a probability-plot fit: "
+                           "set the fit method to MPP, or drop them.")
+        if distribution in (BEST_ID, MIXTURE_ID):
+            raise FitError("The plotting position and regression direction apply to one distribution fitted by "
+                           "probability plotting: choose a distribution, not Best fit or a mixture.")
+    if out["heuristic"] == DEFAULT_MPP_POSITION:
+        out["heuristic"] = None  # the default carries no information; keep specs clean
+    if out["rr"] == DEFAULT_MPP_DIRECTION:
+        out["rr"] = None
     # Shared-frailty models: the frailty's own distribution (gamma or log-normal).
     family = more_models.clean_family(distribution, opts.get(more_models.FAMILY_KEY))
     # Best fit only: the score the candidates are ranked by.
@@ -2066,7 +2140,7 @@ def normalize_options(distribution: str, options: Optional[dict]) -> dict:
     if family:
         extra = {more_models.FAMILY_KEY: family}
         if any([out["offset"], out["zi"], out["lfp"], out["fixed"], out["how"], out["include_mixtures"],
-                out["mixture"]]):
+                out["mixture"], out["heuristic"], out["rr"]]):
             raise FitError("Fit options (offset/zi/lfp/fixed/method) apply to plain distributions only, "
                            "not regression models.")
         return extra
@@ -2112,7 +2186,7 @@ def normalize_options(distribution: str, options: Optional[dict]) -> dict:
             "model list first."
         )
     if not any([out["offset"], out["zi"], out["lfp"], out["fixed"], out["how"],
-                out["include_mixtures"]]):
+                out["include_mixtures"], out["heuristic"], out["rr"]]):
         return {CRITERION_KEY: criterion} if criterion else {}
     if out["include_mixtures"]:
         # A mixture is fitted by maximum likelihood (EM) with none of these:
@@ -3323,7 +3397,7 @@ def _fit_distribution(
     try:
         kwargs = build_fit_inputs(df, mapping)
         check_fittable(kwargs, entry["name"])
-        for key in ("offset", "zi", "lfp", "fixed", "how"):
+        for key in ("offset", "zi", "lfp", "fixed", "how", "heuristic", "rr"):
             if options.get(key):
                 kwargs[key] = options[key]
         if kwargs.get("fixed") and "p" in kwargs["fixed"]:
@@ -3359,7 +3433,7 @@ def _fit_distribution(
         t = model.data.get("t")
         right_truncated = t is not None and np.any(np.isfinite(np.asarray(t, dtype=float)[..., -1]))
         heuristic = ("Turnbull" if np.any((c == -1) | (c == 2)) or right_truncated
-                     else "Nelson-Aalen")
+                     else options.get("heuristic") or "Nelson-Aalen")  # an MPP fit's points are its own
         plot = _shape_plot(model, dist, heuristic=heuristic)
         curves = _function_curves(model)
         gof = _goodness_of_fit(model)
@@ -3403,9 +3477,12 @@ def _fit_distribution(
                 {"name": _EXTRA_LABELS[k], "value": v} for k, v in extras.items()
             ]
         result["options"] = {
-            k: options[k] for k in ("offset", "zi", "lfp", "fixed", "how")
+            k: options[k] for k in ("offset", "zi", "lfp", "fixed", "how", "heuristic", "rr")
             if options.get(k)
         }
+        if mpp_words(options):
+            result["mpp"] = {"plotting_position": options.get("heuristic") or DEFAULT_MPP_POSITION,
+                             "regression": options.get("rr") or DEFAULT_MPP_DIRECTION, "words": mpp_words(options)}
     result["maximum"] = getattr(model, "maximum", None)
     if no_max:
         result["no_finite_maximum"] = no_max

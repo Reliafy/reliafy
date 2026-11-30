@@ -30,6 +30,8 @@ from backend.fitting import (
     best_candidates,
     MIXTURE_ID,
     FIT_METHODS,
+    MPP_DIRECTIONS,
+    MPP_POSITIONS,
     distribution_capabilities,
     NONPARAMETRIC,
     REGRESSION_MODELS,
@@ -515,7 +517,9 @@ def distributions_endpoint() -> dict:
     ]
     return {"distributions": plain + discrete + nonparametric + more_models.flexible_listing() + regression
             + two_clock,
-            "fit_methods": FIT_METHODS}
+            "fit_methods": FIT_METHODS,
+            # A probability-plot fit's choices: the plotting position and the regression direction.
+            "mpp_positions": MPP_POSITIONS, "mpp_directions": MPP_DIRECTIONS}
 
 
 def _readable_dataset(session, dataset_id: str, ctx):
@@ -599,6 +603,8 @@ def fit_endpoint(
     mixture: str | None = Form(default=None),
     mixture_distribution: str | None = Form(default=None),
     how: str | None = Form(default=None),
+    heuristic: str | None = Form(default=None),
+    rr: str | None = Form(default=None),
     c_invert: str | None = Form(default=None),
     include_mixtures: str | None = Form(default=None),
     criterion: str | None = Form(default=None),
@@ -651,6 +657,7 @@ def fit_endpoint(
             offset, zi, lfp, fixed, mixture, mixture_distribution, how, c_invert=c_invert,
             include_mixtures=include_mixtures, c_map=c_map, criterion=criterion,
             frailty_family=frailty_family, u_col=u_col, item_lives=item_lives, x2_unit=x2_unit,
+            heuristic=heuristic, rr=rr,
         )
         options = regression_diagnostics.with_cox_form(options, cox)  # Cox ties / strata / cluster (#61)
         result = fit(
