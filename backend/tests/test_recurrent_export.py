@@ -217,3 +217,19 @@ def test_a_repairable_model_saved_before_the_unit_loads_with_its_saved_unit(api)
     assert "unit" not in (before["serialized"].get("model") or {})
     assert _fresh_live(detail["id"]).unit == "Hours"
     assert coll.find_one(key)["serialized"] == before["serialized"]
+
+
+@pytest.mark.parametrize("model", ["crow_amsaa", "duane", "hpp", "cox_lewis"])
+def test_the_script_prints_the_next_failure_the_calculator_gives(api, tmp_path, model):
+    detail = _save(api, {**FLEET_FORM, "model": model}, _events_csv())
+    res = detail["results"]
+    age = float(res["end_of_observation"])
+    nf = api.post(f"/api/recurrent/models/{detail['id']}/next-failure",
+                  json={"age": age, "within": [age / 10], "quantiles": [0.5]}).json()
+    out = python_scripts.run(_script(api, detail["id"]), tmp_path)
+    row = out[f"Chance of a failure in the next {age / 10:g}"]
+    python_scripts.close(row["value"], nf["within"][0]["prob_failure"])
+    python_scripts.close(row["bound"], nf["within"][0]["prob_failure_upper"])
+    med = out["Median time to the next failure"]
+    python_scripts.close(med["value"], nf["quantiles"][0]["time_ahead"])
+    python_scripts.close(med["bound"], nf["quantiles"][0]["time_ahead_lower"])

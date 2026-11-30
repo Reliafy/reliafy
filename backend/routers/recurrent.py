@@ -457,6 +457,33 @@ def calculate(
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
 
 
+@router.post("/recurrent/models/{model_id}/next-failure")
+def next_failure(
+    model_id: str, body: dict = Body(...),
+    session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """A system's next failure at its age, from the saved model (the same
+    numbers as the ``analyse next_failure`` tool). JSON ``{age, within?,
+    quantiles?}``: the failure rate and MTBF now, the chance of a failure
+    within each time ahead with its 90% one-sided upper bound, and the
+    quantiles of the time to the next failure with their 90% one-sided lower
+    bounds (minimal repair). Read-only, not metered."""
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    if body.get("age") is None:
+        return JSONResponse(status_code=422, content={"detail": "Give the system's age now."})
+    try:
+        live = recurrent_service.get_live_model(session, model_id, [*ctx.read_owners, doc.owner_id])
+        out = recurrent_fit.next_failure(live, body["age"], within=body.get("within"),
+                                         quantiles=body.get("quantiles"))
+        return JSONResponse(content={**out, "unit": (doc.results or {}).get("unit", "")})
+    except recurrent_service.ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    except (FitError, ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
 @router.post("/recurrent/models/{model_id}/from-now")
 def from_now(
     model_id: str, horizon: float = Body(..., embed=True), service_level: float | None = Body(None, embed=True),

@@ -8048,7 +8048,8 @@ def next_failure(
 ) -> dict[str, Any]:
     """A repairable system's next failure from a saved recurrent model at its age: the failure
     intensity and MTBF now, the mean and quantiles of the time to the next failure, and the chance of a failure
-    within each time ahead. Exact. An imperfect-repair model answers for a system that has run `age` since new."""
+    within each time ahead. Exact; a fitted minimal-repair model adds 90% one-sided bounds on the safe side.
+    An imperfect-repair model answers for a system that has run `age` since new."""
     user, db = _caller(ctx), _db()
     owners = _owners(user["uid"])
     doc = recurrent_service.get_model(db, model_id, owners)
