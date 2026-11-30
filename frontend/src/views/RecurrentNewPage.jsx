@@ -58,7 +58,7 @@ const MEMORY = [
 // Short blurbs under the model dropdown (keyed by recurrent model id).
 const MODEL_DESC = {
   crow_amsaa: "NHPP power-law (Crow-AMSAA) — the standard reliability-growth model. β below 1: failures come slower over time; above 1, faster.",
-  duane: "Duane growth model — a log–log fit of cumulative MTBF against cumulative time.",
+  duane: "Duane growth model — cumulative MTBF against time as a power law. Fitted by maximum likelihood (not a straight line through the Duane plot), so its curve matches Crow-AMSAA's.",
   hpp: "Homogeneous Poisson — a constant failure rate with no trend; the null model.",
   cox_lewis: "Cox-Lewis log-linear NHPP — the rate changes by a fixed proportion per unit time. β above 0: failures come faster over time; below 0, slower.",
 };
