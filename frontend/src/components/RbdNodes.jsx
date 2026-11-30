@@ -403,7 +403,7 @@ export function StructureNode({ id, data: nodeData, type }) {
   } else if (data.kind === "subsystem") {
     body = (
       <div className={data.rbd ? "rbd-block-model" : "rbd-block-sub"}>
-        {data.rbd ? data.rbd.name : "No RBD selected"}
+        {data.rbd ? data.rbd.name : "No RBD — double-click"}
       </div>
     );
   } else {
@@ -417,6 +417,7 @@ export function StructureNode({ id, data: nodeData, type }) {
     data.model ? `Life: ${modelSummary(data.model)}` : null,
     data.model_source ? `From: ${data.model_source}` : null,
     repairable && data.repair ? `Repair: ${modelSummary(data.repair)}` : null,
+    data.kind === "subsystem" && !data.rbd ? "Double-click (or right-click › Select RBD…) to pick a saved RBD" : null,
   ].filter(Boolean).join("\n");
 
   return (
