@@ -10439,3 +10439,15 @@ main.content:focus { outline: none; }
 .life-head-actions { display: inline-flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; justify-content: flex-end; }
 .life-head-actions .csv-btn { margin-left: 0; }
 .calc-params-h { display: flex; align-items: center; gap: var(--space-2); }
+
+/* The zero-failure bound on the fit form's model step (ZeroFailureBound.jsx). */
+.zero-failure {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.zero-failure-title { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; margin: 0 0 var(--space-2); }
+.zero-failure-fields { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
+.zero-failure-answer { font-size: var(--fs-16); line-height: var(--lh-16); margin: var(--space-3) 0; }

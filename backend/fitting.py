@@ -923,6 +923,8 @@ def check_fittable(kwargs: dict, distribution_name: str) -> None:
         raise FitError(
             f"Every one of the {total} rows is marked as censored, so there is "
             f"nothing for {distribution_name} to fit. " + CENSOR_CONVENTION
+            + " If no unit really has failed, the zero-failure bound says what you can still claim (in the "
+              "app, on the Model step; over the API, analyse zero_failure)."
         )
 
 

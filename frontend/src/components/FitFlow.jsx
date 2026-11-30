@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ZeroFailureBound from "./ZeroFailureBound.jsx";
 import { Link } from "react-router-dom";
 import { ErrorNotice } from "./StorageCap.jsx";
 import {
@@ -940,6 +941,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
 
       {step === 3 && !rd.editing && (
         <div className="fit-step">
+          {/* No failures at all: nothing to fit, so the zero-failure bound is offered instead. */}
+          {summary && summary.failed === 0 && summary.running > 0 && summary.left === 0 && summary.interval === 0 && (
+            <ZeroFailureBound file={file} datasetId={datasetId} mapping={fitMapping} unit={unit} />
+          )}
           <div className="fit-method" role="group" aria-label="Method">
             <span className="fit-method-l">Method</span>
             <ChoiceChips

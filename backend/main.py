@@ -527,6 +527,50 @@ def _readable_dataset(session, dataset_id: str, ctx):
     return None if dataset is None or dataset.id in ctx.hidden else dataset
 
 
+@app.post("/api/zero-failure")
+def zero_failure_endpoint(
+    file: UploadFile | None = File(default=None),
+    dataset_id: str | None = Form(default=None),
+    x: str | None = Form(default=None),
+    c: str | None = Form(default=None),
+    n: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    shape: float = Form(default=1.0),
+    confidence: float = Form(default=0.9),
+    mission: float | None = Form(default=None),
+    unit: str | None = Form(default=None),
+    session=Depends(get_session),
+    user: dict = Depends(get_current_user),
+    ctx: access_service.AccessCtx = Depends(access_service.get_access),
+) -> JSONResponse:
+    """The zero-failure bound (backend.zero_failure) for data in which no unit has failed: each unit's time
+    on test from the mapped columns, an assumed Weibull shape (1: exponential), the confidence and the
+    mission time. Saves nothing."""
+    from backend import zero_failure
+
+    mapping = {k: v for k, v in {"x": x, "c": c, "n": n}.items() if v}
+    try:
+        if dataset_id:
+            dataset = _readable_dataset(session, dataset_id, ctx)
+            if dataset is None:
+                return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
+            df = datasets_service.load_dataframe(dataset)
+        elif file is not None:
+            df = read_dataframe(read_upload(file))
+        else:
+            return JSONResponse(status_code=422, content={"detail": "Provide a CSV file or a dataset_id."})
+        options = options_from_form(c_invert=c_invert, c_map=c_map) or {}
+        if mapping.get("c") and options.get(fitting_module.CENSOR_MAP_KEY):
+            df = fitting_module.map_censor_column(df, mapping["c"], options[fitting_module.CENSOR_MAP_KEY])
+        elif mapping.get("c") and options.get(fitting_module.CENSOR_INVERT_KEY):
+            df = fitting_module.invert_censor_column(df, mapping["c"])
+        times, counts = zero_failure.from_fit_inputs(fitting_module.build_fit_inputs(df, mapping))
+        return JSONResponse(content=zero_failure.bound(times, counts, shape, confidence, mission, unit or ""))
+    except (FitError, ValueError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
 @app.post("/api/data-reading")
 def data_reading_endpoint(
     file: UploadFile | None = File(default=None),

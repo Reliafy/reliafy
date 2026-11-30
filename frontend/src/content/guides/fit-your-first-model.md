@@ -326,6 +326,24 @@ A fit with a prior takes one time column and a status column. Counts,
 interval times, truncation, covariates and failure-mode columns are for a plain
 fit.
 
+## No failures yet: the zero-failure bound
+
+When every unit in the data is still running, there's nothing to fit a
+distribution to, and the Model step says so with a panel headed **No failures
+in this data**. It still answers the question you have: *these units ran this
+long without failing, so how reliable are they at least?*
+
+Give it the **assumed shape β** (1, the default, is a constant failure rate,
+the exponential), the **confidence** (90% by default) and, if you like, a
+**mission time** (the longest run otherwise). It gives the reliability over the
+mission, the B10 life and the mean life, each as the value we can be 90% sure
+it is at least, plus the most the failure rate can be for a shape of 1. The
+shape is an assumption, not something the data can tell you, so it is stated
+with the answer: a different shape gives a different bound. When every unit
+ran the same time, the reliability over that time is the success run,
+(1 − confidence)^(1/units), whatever the shape. **Download as Python** gives
+the same numbers from SurPyval.
+
 ## Reading the fit
 
 The answer comes first, in one line under the model's name: the failure
