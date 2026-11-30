@@ -18,6 +18,9 @@ import RbdRepairQuality from "./RbdRepairQuality.jsx";
 import RbdRepairsReplacement from "./RbdRepairsReplacement.jsx";
 import RbdCapacityFold from "./RbdCapacityFields.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { startChanceValue, startPctError } from "../rbdStartChance.js";
 import { CountField, countError } from "./CountModal.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
 import { formatPlain } from "../format.js";
@@ -102,6 +105,11 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [model, setModel] = useState(initial?.model ?? null);
   const [repair, setRepair] = useState(initial?.repair ?? null);
   const [instant, setInstant] = useState(!!initial?.instant_repair);
+  // Its chance of starting when the window starts with a demand (a generator set 98% to start), in %:
+  // blank is "always starts". Counted once, at the start of the window (rbd_start_chance on the server).
+  const [startPct, setStartPct] = useState(initial?.start_chance != null ? String(Number((initial.start_chance * 100).toPrecision(6))) : "");
+  const startOk = startPctError(startPct) == null;
+  const startsOn = repairable && !safety && !countKind;
   // Never fails (``state: "working"``): structure such as a frame or a base, left out of the model,
   // so it needs no life model or repair time. The same pin as the block's Status › Working.
   const [neverFails, setNeverFails] = useState(initial?.state === "working");
@@ -120,6 +128,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   // Throughput while it works (#122): its own section, for component blocks.
   const [cap, setCap] = useState({ value: initial?.capacity ?? null, valid: true });
   const valid = countOk && ((neverFails && canNeverFail) || (model && (!repairable || repair || instant) && extras.valid && cap.valid
+    && (!startsOn || startOk)
     && (processBlock ? replacement.valid : quality.valid)));
   // Ticking it sets the pin; unticking clears only a pin it set (a block pinned failed stays so).
   const stateExtras = !canNeverFail ? {} : neverFails ? { state: "working" }
@@ -147,7 +156,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       repair: instant ? repair ?? undefined : repair,
       extras: { ...(extras.extras || {}), instant_repair: instant || null,
                 repair_quality: processBlock ? null : quality.value,
-                replacement: processBlock ? replacement.value : null, ...capExtras, ...stateExtras },
+                replacement: processBlock ? replacement.value : null,
+                ...(startsOn ? { start_chance: startChanceValue(startPct) } : {}), ...capExtras, ...stateExtras },
     };
   };
   // The typed failure rate that looks like a mean life, if any (not yet confirmed).
@@ -323,6 +333,16 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
             </>
           )}
           {crews && <PriorityField ctl={ctl} />}
+        </section>
+      )}
+      {startsOn && (
+        <section className="rbd-dlg-sec">
+          <h3>Start on demand</h3>
+          <Field label="Chance it starts" optional error={startPctError(startPct)}
+                 help="When the window starts with a demand (the mains fail): counted once, then. One that fails to start goes straight into repair; after a repair it’s taken to start. Blank: it always starts.">
+            <QuantityInput label="Chance it starts" suffix="%" chars={4} min="0" max="100" value={startPct}
+                           placeholder="100" onChange={setStartPct} />
+          </Field>
         </section>
       )}
       {processBlock ? (

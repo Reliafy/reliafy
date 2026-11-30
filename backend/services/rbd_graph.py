@@ -20,6 +20,7 @@ Compact node (what an assistant writes and reads)::
      "inspection": {"interval": 8760, "duration": 0, "cost": 300},  # hidden failures
      # a task counted in running hours: "basis": "operating" in preventive or inspection
      "duty": 0.25,                            # repairable: runs a quarter of the time (life in operating time)
+     "start_chance": 0.98,                    # repairable component: chance it starts at the window's start
      # a per-action cost may be a range, drawn uniformly: "repair": {"min": 150, "max": 250}
      "n": 2, "k": 3, "spares": 1, "cold": true,
      "standbyModel": {...}, "startProb": 0.98,  # every spare's own model; chance a spare starts
@@ -63,7 +64,7 @@ _ARROW = {"type": "arrowclosed", "width": 18, "height": 18}
 #: Repairable block fields beyond the models (#99/#100), carried as given.
 MAINTENANCE_KEYS = ("instant_repair", "costs", "preventive", "inspection",
                     "maintenance_group", "crew_priority", "repair_one_at_a_time", "repair_quality", "duty",
-                    "replacement")
+                    "replacement", "start_chance")
 #: Diagram-level settings of a repairable diagram (#99, #156, #157), carried as given.
 DIAGRAM_KEYS = ("costs", "repair_crews", "maintenance_groups", "safety_function", "target_sil", "conditions")
 #: A block's values for the covariates its position left open, and which of the diagram's

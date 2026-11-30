@@ -213,7 +213,11 @@ may carry costs, preventive (age / block / condition replacement), inspection (h
 tests: offset staggers, coverage + full_test for partial tests), maintenance_group, crew_priority, \
 repair_quality (Kijima: simulated figures), duty (0-1, the share of the time it runs, shown as 'Runs X% of \
 the time': its model is then a life in operating time; a task's intervals stay on the clock unless its \
-basis is operating, counted in running hours through the duty); the diagram repair_crews, \
+basis is operating, counted in running hours through the duty), start_chance (0-1, a component's chance of \
+starting when the window starts with a demand, e.g. a generator at 0.98: counted ONCE at t=0, a failed start goes \
+straight into repair, after any repair it is taken to start; window figures, no_stoppage and the simulation mix \
+the start states, long-run figures unchanged; result.exact.start_chance says so; up to 6 blocks; for spares that \
+may not start use a standby group's startProb); the diagram repair_crews, \
 safety_function + target_sil (needs proof \
 tests), costs (downtime_rate, horizon, discount_rate) and production (capacity demand). Common cause: \
 common_cause_beta on a stage, or edit add_ccf (mgl for 3+ members).
