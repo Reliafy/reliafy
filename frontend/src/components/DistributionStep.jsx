@@ -84,7 +84,7 @@ const OPTION_HELP = {
 // (#179) asks for its Group by column: ``columns`` to choose from (less
 // ``usedColumns``), ``group`` / ``onGroup``.
 export default function DistributionStep({ options, value, onChange, fitOpts, onFitOpts,
-                                          fitMethods = [], mapping = {}, columns = [], usedColumns = null,
+                                          fitMethods = [], mppChoices = null, mapping = {}, columns = [], usedColumns = null,
                                           group = "", onGroup = null }) {
   const [open, setOpen] = useState(false);
   const selected = options.find((d) => d.id === value);
@@ -308,6 +308,32 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                     {methodBlockers[how]
                       || fitMethods.find((m) => m.id === how)?.hint}
                   </p>
+                  {/* A probability-plot fit: which plotting positions, and which way the line is regressed. */}
+                  {how === "MPP" && value !== "best" && mppChoices?.positions?.length > 0 && (
+                    <div className="fitopts-mpp">
+                      <div className="dist-field" style={{ width: 280 }}>
+                        <span className="dist-label">Plotting position</span>
+                        <Select
+                          ariaLabel="Plotting position"
+                          value={opts.heuristic || mppChoices.positions[0].id}
+                          onChange={(v) => setOpt("heuristic", v === mppChoices.positions[0].id ? "" : v)}
+                          options={mppChoices.positions.map((m) => ({ value: m.id, label: m.name, hint: m.hint }))}
+                        />
+                      </div>
+                      <div className="dist-field" style={{ width: 280 }}>
+                        <span className="dist-label">Regression</span>
+                        <Select
+                          ariaLabel="Regression direction"
+                          value={opts.rr || mppChoices.directions[0].id}
+                          onChange={(v) => setOpt("rr", v === mppChoices.directions[0].id ? "" : v)}
+                          options={mppChoices.directions.map((m) => ({ value: m.id, label: m.name, hint: m.hint }))}
+                        />
+                      </div>
+                      <p className="muted-line" style={{ margin: "0.3rem 0 0", width: "100%" }}>
+                        {mppChoices.directions.find((m) => m.id === (opts.rr || mppChoices.directions[0].id))?.hint}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
               <span className="dist-label">Model adjustments (optional)</span>

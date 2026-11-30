@@ -145,6 +145,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const askText = useAskText();
   const [saving, setSaving] = useState(false);
   const [fitMethods, setFitMethods] = useState([]);
+  const [mppChoices, setMppChoices] = useState({ positions: [], directions: [] });
 
   // "With a prior" (the Model step's Method): the prior asked for the way the Explorer's "Fit a life
   // model…" asks (PriorFit.jsx, fitDialog.js), fitted through the same prior path on the server
@@ -181,7 +182,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
 
   useEffect(() => {
     getDistributions()
-      .then((d) => { setDistributions(d.distributions); setFitMethods(d.fit_methods || []); })
+      .then((d) => {
+        setDistributions(d.distributions);
+        setFitMethods(d.fit_methods || []);
+        setMppChoices({ positions: d.mpp_positions || [], directions: d.mpp_directions || [] });
+      })
       .catch(() =>
         setDistributions([{ id: "weibull", name: "Weibull", covariates: false }])
       );
@@ -1022,6 +1027,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             fitOpts={fitOpts}
             onFitOpts={setFitOpts}
             fitMethods={fitMethods}
+            mppChoices={mppChoices}
             mapping={mapping}
             columns={csv?.columns || []}
             usedColumns={new Set([...mappedColumns, ...covariates])}

@@ -368,6 +368,17 @@ systematically, or fall into two distinct groups, that's telling you something
 real — often that you have two failure modes mixed together and would be better
 off splitting the data.
 
+To fit the line on the paper itself, as by hand, set **Fit method** under
+Advanced fit options to **Probability plot (MPP)**. Two more choices then
+appear. **Plotting position** is how each failure's point is placed:
+Nelson-Aalen by default, or median ranks (Benard), Kaplan-Meier and others.
+**Regression** is which way the line is fitted: probability on time (the
+default), or time on probability, as most desktop Weibull tools do. Median
+ranks with time on probability gives the numbers those tools give. The result
+names the choices, and Download as Python repeats them. Only a
+maximum-likelihood fit gives confidence bounds on the B-lives, so an MPP fit
+shows its values without them, and says why.
+
 For the sample bearing model, 30 failures fit a Weibull with shape **β = 2.50**
 (90% 1.96–3.17) and scale **α = 1,440 hours**. For a Weibull fit, **β is the
 number worth understanding**:

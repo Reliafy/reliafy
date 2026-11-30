@@ -378,7 +378,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
           no spread): beside the numbers, not only on Diagnostics. */}
       {(result.warnings || []).map((w) => <div key={w} className="life-reading caveat">{w}</div>)}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
-      {method && <p className="life-method">{method} fit.</p>}
+      {method && <p className="life-method">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
       {readingOpen && reading && (
         <Modal title={reading.title} className="modal-sm reading-modal" onClose={() => setReadingOpen(false)}
                footer={<div className="row m-0 ml-auto">

@@ -1486,6 +1486,8 @@ def _fit_summary(result: dict) -> dict:
     }
     if result.get("maximum") and "maximum" not in out:
         out["maximum"] = result["maximum"]
+    if result.get("mpp"):
+        out["mpp"] = result["mpp"]  # the plotting position and regression direction of a probability-plot fit
     if result.get("life") and not failed:
         # #288: B1/B5/B10/B50 and MTTF with 90% one-sided lower bounds.
         out["life"] = result["life"]
@@ -1669,9 +1671,13 @@ _FitTruncRight = Annotated[Optional[Union[float, list[Optional[float]]]], Field(
     description="Right truncation: the age beyond which a unit couldn't have been observed (a later failure "
                 "would never have been recorded). One number for every row, or one per row (null = not "
                 "truncated).")]
+_FitMpp = Annotated[Optional[dict[str, str]], Field(
+    description="method MPP only: {\"plotting_position\": Nelson-Aalen (default) | Median (Benard median "
+                "ranks) | Kaplan-Meier | Fleming-Harrington | Mean | Blom | Hazen | Filliben, \"regress\": "
+                "\"y_on_x\" (default) | \"x_on_y\" (as most desktop Weibull tools)}.")]
 _FitMethod = Annotated[Optional[Literal["MLE", "MPS", "MPP", "MSE", "MOM"]], Field(
-    description="Fit method (default MLE, maximum likelihood): MPP = probability-plot (median-rank) "
-                "regression, MPS = maximum product spacing, MSE = least squares against the empirical CDF, "
+    description="Fit method (default MLE, maximum likelihood): MPP = probability-plot "
+                "regression (choose its plotting position and direction with `mpp`), MPS = maximum product spacing, MSE = least squares against the empirical CDF, "
                 "MOM = method of moments. MOM takes no censoring or truncation, MSE no truncation, and "
                 "interval-censored data needs MLE or MSE.")]
 _FitCounts = Annotated[Optional[list[int]], Field(
@@ -1900,7 +1906,7 @@ def _per_row(values, n: int, label: str) -> list:
 def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, dataset_id, time_column,
               censor_column, count_column, covariates, unit, data_right, trunc_left, trunc_right,
               time_right_column, trunc_left_column, trunc_right_column, method,
-              save: bool, name: str | None, include_mixtures: bool = False,
+              save: bool, mpp: dict | None = None, name: str | None, include_mixtures: bool = False,
               criterion: str | None = None, frailty_family: str | None = None,
               covariate_units: dict | None = None, cox_options: CoxOptions | None = None,
               id_column: str | None = None, causes=None, groups=None, cause_column=None,
@@ -2037,6 +2043,19 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
         if method in ruled_out:
             raise ToolError(f"{ruled_out[method]} Use MLE (the default) or another method.")
         options["how"] = method
+    if mpp:
+        unknown = sorted(set(mpp) - {"plotting_position", "regress"})
+        if unknown:
+            raise ToolError(f"mpp takes plotting_position and regress; not {', '.join(unknown)}.")
+        if method != "MPP":
+            raise ToolError("mpp applies to method='MPP' (a probability-plot fit): set method, or drop mpp.")
+        if mpp.get("plotting_position"):
+            options["heuristic"] = mpp["plotting_position"]
+        if mpp.get("regress"):
+            regress = str(mpp["regress"]).strip().lower()
+            if regress not in ("y_on_x", "x_on_y"):
+                raise ToolError("mpp.regress is y_on_x (the default) or x_on_y.")
+            options["rr"] = regress[0]
     if include_mixtures:
         if dist != fitting.BEST_ID:
             raise ToolError("include_mixtures applies to distribution='best' only. To fit a mixture on "
@@ -2129,6 +2148,7 @@ def fit_distribution(
     trunc_right_column: _FitTruncRightCol = None,
     covariates: _FitCovariates = None,
     method: _FitMethod = None,
+    mpp: _FitMpp = None,
     unit: _FitUnit = None,
     include_mixtures: _FitIncludeMixtures = False,
     criterion: _FitCriterion = None,
@@ -2153,7 +2173,7 @@ def fit_distribution(
                 counts=counts, trunc_left=trunc_left, trunc_right=trunc_right, c_invert=c_invert,
                 dataset_id=dataset_id, time_column=time_column, time_right_column=time_right_column,
                 censor_column=censor_column, count_column=count_column, trunc_left_column=trunc_left_column,
-                trunc_right_column=trunc_right_column, covariates=covariates, method=method, unit=unit,
+                trunc_right_column=trunc_right_column, covariates=covariates, method=method, mpp=mpp, unit=unit,
                 include_mixtures=include_mixtures, criterion=criterion, frailty_family=frailty_family, save=False, name=None, covariate_units=covariate_units,
                 cox_options=cox_options, id_column=id_column, causes=causes, groups=groups,
                 cause_column=cause_column, group_column=group_column, second_clock=second_clock,
@@ -2180,6 +2200,7 @@ def fit_and_save_model(
     trunc_right_column: _FitTruncRightCol = None,
     covariates: _FitCovariates = None,
     method: _FitMethod = None,
+    mpp: _FitMpp = None,
     unit: _FitUnit = None,
     include_mixtures: _FitIncludeMixtures = False,
     criterion: _FitCriterion = None,
@@ -2222,7 +2243,7 @@ def fit_and_save_model(
                 counts=counts, trunc_left=trunc_left, trunc_right=trunc_right, c_invert=c_invert,
                 dataset_id=dataset_id, time_column=time_column, time_right_column=time_right_column,
                 censor_column=censor_column, count_column=count_column, trunc_left_column=trunc_left_column,
-                trunc_right_column=trunc_right_column, covariates=covariates, method=method, unit=unit,
+                trunc_right_column=trunc_right_column, covariates=covariates, method=method, mpp=mpp, unit=unit,
                 include_mixtures=include_mixtures, criterion=criterion, frailty_family=frailty_family, save=True, name=name, covariate_units=covariate_units,
                 cox_options=cox_options, id_column=id_column, causes=causes, groups=groups,
                 cause_column=cause_column, group_column=group_column, second_clock=second_clock,
