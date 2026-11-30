@@ -529,6 +529,23 @@ def _model(model, where: str, resolve_saved_model) -> dict:
             return rbd_one_shot.normalise(model, where)
         except rbd_one_shot.OneShotError as exc:
             raise GraphError(str(exc)) from None
+    from backend.services import rbd_wear
+
+    if rbd_wear.is_wear(model):
+        # A wear process to a limit (gamma or Wiener), typed: its settings as given, checked.
+        try:
+            s = rbd_wear.spec(model, where)
+        except rbd_wear.WearError as exc:
+            raise GraphError(str(exc)) from None
+        names = ("alpha", "beta") if s["process"] == "gamma" else ("mu", "sigma")
+        out = {"kind": "wear", "source": "params", "process": s["process"], names[0]: s["a"], names[1]: s["b"],
+               "threshold": s["threshold"]}
+        if s["y0"]:
+            out["y0"] = s["y0"]
+        for key in ("unit", "level_unit", "name"):
+            if model.get(key):
+                out[key] = str(model[key])[:40]
+        return out
     if model.get("repairable_form") and not model.get("form"):  # the MCP spelling
         model = {**model, "kind": "repairable", "form": model["repairable_form"],
                  **({"options": model["repairable_options"]} if model.get("repairable_options") else {})}
@@ -880,6 +897,9 @@ def _compact_model(m: dict) -> dict:
             cm["repairable_options"] = m["options"]
         if m.get("source") == "saved" and m.get("modelId"):
             cm["repairable_model_id"] = m["modelId"]
+    if m.get("kind") == "wear":  # a wear process to a limit
+        cm = {k: m[k] for k in ("kind", "process", "alpha", "beta", "mu", "sigma", "threshold", "y0", "unit",
+                                "level_unit") if m.get(k) is not None}
     if m.get("kind") == "per_demand":  # a one-shot block: its chance per demand and its demands
         cm = {k: m[k] for k in ("kind", "reliability", "demands", "demand_rate", "demand_rate_unit", "bound")
               if m.get(k) is not None}

@@ -80,7 +80,9 @@ position and the mission ("Pump station — Summer peak"), and renamed with the 
 inside and no RBD is a single block: the position's own model in use. A
 position with nothing inside and no model can't have a mission yet: its row says
 why ("needs a life model or positions inside"). Give it a life model on the
-**Models** tab first; a condition-and-life model can't be a block, so its menu says that instead.
+**Models** tab first. A condition-and-life model can't be a position's mission block on this tab yet,
+so its menu says that instead; in an RBD you build yourself, a block can be one unit of one (see
+[condition-based risk](/guides/condition-based-risk)).
 
 A covariate model (a proportional-hazards model, an accelerated life model or
 an NSWC-11 record, however it was fitted: one fitted from readings that change
@@ -112,9 +114,13 @@ row under the model with its chance of completing.
 
 ### Condition-and-life models
 
-A mission on a condition-and-life (joint) model would be the chance a unit
-lasts the length given its readings so far and how they're expected to go.
-That isn't built yet.
+A mission on a position's condition-and-life (joint) model, flown from the
+readings on its measuring points, isn't built yet on this tab. In an RBD you
+build, a block can be one unit of such a model, given its readings, and a
+phased mission or the Calculator then runs it from its age now: see
+[condition-based risk](/guides/condition-based-risk). A part whose wear is
+measured (a liner's thickness) can be a **Wear** block instead, started from
+today's reading.
 
 ## The mission tree and its details
 

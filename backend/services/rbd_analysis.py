@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
-from backend.services import model_units, rbd_one_shot, rbd_repeats, rbd_unavailability
+from backend.services import model_units, rbd_one_shot, rbd_repeats, rbd_unavailability, rbd_wear
 from backend.services.method_labels import generic_engine_fields, hide_engine_names, route_reason
 from backend.units import normalize_unit, singular_unit, unit_in_text
 from repyability.rbd.helper_classes import PerfectReliability
@@ -456,6 +456,36 @@ def joint_unit_inputs(model: dict, entry: dict, where: str) -> dict:
     return {"age": age, "covariates": unit.get("covariates") or {}, "markers": markers}
 
 
+def reading_notes(reliabilities: dict) -> list:
+    """What each condition-based block is conditioned on (its readings, and whether they're out of date)."""
+    return [m.reading_note for m in reliabilities.values() if getattr(m, "reading_note", None)]
+
+
+def joint_reading_note(label: str, inp: dict, unit=None) -> str:
+    """What a condition-based block is conditioned on, and whether its latest reading is out of date:
+    its readings up to their last age, against the unit's age now."""
+    u = f" {unit_in_text(unit)}" if unit else ""
+    try:
+        age = float(inp.get("age"))
+    except (TypeError, ValueError):
+        age = None
+    marks = []
+    for m in inp.get("markers") or []:
+        try:
+            marks.append((float(m[0]), float(m[1])))
+        except (TypeError, ValueError, IndexError):
+            continue
+    if not marks:
+        at = "" if age is None else f" ({age:g}{u})"
+        return f"{label}: no readings, so it is judged by its age{at} and covariates alone."
+    last_age, last_value = max(marks)
+    if age is None or age - last_age <= 1e-9:
+        return f"{label}: from its readings up to its age now ({last_age:g}{u}; latest {last_value:g})."
+    return (f"{label}: its latest reading ({last_value:g}) is {age - last_age:g}{u} old, taken at {last_age:g}{u}, and "
+            f"it is {age:g}{u} now. Its condition since is projected from its readings' trend by the condition and "
+            "life model, not measured: take a new reading to judge it on its condition today.")
+
+
 def _joint_reliability(model: dict, where: str, resolve_model):
     """A condition-based block: one unit of a saved joint model, given its
     readings (RePyability's ``JointNode``): at mission time ``t`` its
@@ -479,7 +509,9 @@ def _joint_reliability(model: dict, where: str, resolve_model):
     inp = joint_unit_inputs(model, entry, where)
     try:
         pred = joint_fit.predict(entry["model"], inp.get("covariates"), inp.get("markers"), inp.get("age"))
-        return JointNode(pred)
+        node = JointNode(pred)
+        node.reading_note = joint_reading_note(where, inp, model.get("unit") or entry.get("unit"))
+        return node
     except (FitError, TypeError, ValueError) as exc:
         raise AnalysisError(f"{where}: {exc}") from None
 
@@ -566,6 +598,8 @@ def _build_distribution(
             return rbd_one_shot.build(model, where, _DIAGRAM_UNIT.get())
         except rbd_one_shot.OneShotError as exc:
             raise AnalysisError(str(exc)) from None
+    if rbd_wear.is_wear(model):
+        return _wear_reliability(model, where)
     if model.get("kind") == "regression":
         # A model in another unit of the same kind is read on the diagram's clock (model_units).
         return model_units.wrap(_ph_reliability(model, where, resolve_model, cov_values), model)
@@ -638,6 +672,50 @@ def _build_distribution(
         raise AnalysisError(f"{where}: {exc}") from exc
     # A family with no parameter rule for a change of unit (the 0-to-1 beta) is wrapped instead.
     return model_units.wrap(built, model) if model_units.needs_wrap(model) else built
+
+
+def _wear_reliability(model: dict, where: str):
+    """A wear-process block (:mod:`.rbd_wear`): its process on the diagram's clock (a model in months
+    on a diagram in hours has its rates per hour), from its measured level when one was given
+    (``_level``, put on it by :func:`apply_levels`). A model counted in another kind of unit
+    (tonnes, landings) runs on it only in a mission whose phases count it (``_own_measure``)."""
+    from backend.units import unit_factor
+
+    diagram = _DIAGRAM_UNIT.get()
+    scale = 1.0
+    if not model.get("_own_measure") and normalize_unit(model.get("unit")) and normalize_unit(diagram) \
+            and normalize_unit(model.get("unit")) != normalize_unit(diagram):
+        c = unit_factor(model.get("unit"), diagram)
+        if c is None:
+            raise AnalysisError(f"{where}: its wear builds up per {singular_unit(unit_in_text(model.get('unit')))}, "
+                                f"and this diagram counts in {unit_in_text(diagram)}. Give it rates per "
+                                f"{singular_unit(unit_in_text(diagram))}, or fly it in a phased mission whose phases "
+                                f"count {unit_in_text(model.get('unit'))}.")
+        scale = c
+    try:
+        return rbd_wear.build(model, where, model.get("_level"), scale)
+    except rbd_wear.WearError as exc:
+        raise AnalysisError(str(exc)) from None
+
+
+def apply_levels(graph: dict, state: Optional[dict]) -> tuple[dict, Optional[dict], list]:
+    """``(graph, state, notes)``: each wear block given a measured level now started at it (its model's
+    ``_level``) and taken out of the state (its level, not its age, says how worn it is)."""
+    if not state:
+        return graph, state, []
+    levels = {nid: v["level"] for nid, v in state.items() if isinstance(v, dict) and "level" in v}
+    if not levels:
+        return graph, state, []
+    nodes, notes = [], []
+    for n in graph.get("nodes") or []:
+        if n.get("id") in levels:
+            data = n.get("data") or {}
+            notes.append(rbd_wear.level_note(data.get("label") or n.get("id"), data.get("model") or {},
+                                             levels[n["id"]]))
+            n = {**n, "data": {**data, "model": {**(data.get("model") or {}), "_level": levels[n["id"]]}}}
+        nodes.append(n)
+    rest = {k: v for k, v in state.items() if k not in levels}
+    return {**graph, "nodes": nodes}, (rest or None), notes
 
 
 def _loadshare_model(data: dict, label: str, resolve_model=None):
@@ -2525,7 +2603,7 @@ def _clean(arr) -> list:
 # the time at which the system reliability falls to a target
 # (``time_to_reliability``; from now, ``remaining_life``).
 
-_NOW_FIELDS = {"failed", "down", "age"}
+_NOW_FIELDS = {"failed", "down", "age", "level"}
 
 
 def parse_nonrepairable_state(graph: dict, raw) -> Optional[dict]:
@@ -2585,6 +2663,15 @@ def parse_nonrepairable_state(graph: dict, raw) -> Optional[dict]:
             if spec.get("age") not in (None, 0):
                 raise AnalysisError(f"{label} has failed, so it has no age: give failed: true alone.")
             out[str(nid)] = {"failed": True}
+            continue
+        if spec.get("level") is not None:
+            # A wear block's measured wear now: its life is from that level (its age doesn't matter).
+            if not rbd_wear.is_wear(data.get("model")):
+                raise AnalysisError(f"{label}: only a wear-process block takes a measured level; give its age.")
+            try:
+                out[str(nid)] = {"level": rbd_wear.check_level(data["model"], spec["level"], label)}
+            except rbd_wear.WearError as exc:
+                raise AnalysisError(str(exc)) from None
             continue
         age = spec.get("age")
         age = 0.0 if age is None else _number(age, f"{label}: age")
@@ -2798,6 +2885,9 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     """:func:`analyze`'s work: ``(result, block labels, notes for its warnings)``."""
     notes: list[str] = []
     state = parse_nonrepairable_state(graph, current_state)
+    shown_state = state
+    graph, state, level_notes = apply_levels(graph, state)
+    notes.extend(level_notes)
     target = parse_target(target_reliability)
     asked_at = parse_evaluate_at(evaluate_at)
     s = float(conditional_age) if conditional_age and conditional_age > 0 else 0.0
@@ -2809,6 +2899,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     from backend.services import rbd_tvc  # #52: where a schedule leaves the fitted range
 
     notes.extend(rbd_tvc.notes_of(reliabilities))
+    notes.extend(reading_notes(reliabilities))
     # RePyability's native what-if override for the system-level calls.
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
     sets = _structure_sets(rbd)
@@ -3073,10 +3164,12 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     if state:
         # As of now (#173): the state used, and the system reliability now
         # (0 when the failed blocks cut every path).
-        result["current_state"] = state
+        result["current_state"] = shown_state
         result["reliability_now"] = float(np.clip(system.sf(0.0), 0.0, 1.0))
         if mrl is not None:
             result["mean_residual_life"] = mrl
+    elif shown_state:
+        result["current_state"] = shown_state  # measured wear levels only: their blocks start from them
     if target is not None:
         result["design_life"] = _design_life(rbd, system, target, s, overrides, now=bool(state))
     from backend.services import rbd_standby as _rs

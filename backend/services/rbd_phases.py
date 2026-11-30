@@ -991,6 +991,8 @@ def analyze_phases(
     graph = rbd_mission_clock.counted_graph(graph, phases if phases is not None else graph.get("phases"))
     graph, held = _needs_models(graph, phases)
     state = ra.parse_nonrepairable_state(graph, current_state)
+    shown_state = state
+    graph, state, level_notes = ra.apply_levels(graph, state)  # wear blocks from their measured level
     raw_built = ra._build_rbd(graph, resolve_subsystem, None, resolve_model, covariates)
     built = with_state(raw_built, state)
     mission, phases, labels, schedule_notes = build_mission(graph, resolve_subsystem, resolve_model, covariates,
@@ -1105,8 +1107,8 @@ def analyze_phases(
     }
     if curve is not None:
         out["curve"] = curve
-    if state:
-        out["current_state"] = state
+    if shown_state:
+        out["current_state"] = shown_state
         out["notes"].insert(0, AS_OF_NOW_NOTE)
     if any(p.get("not_needed") for p in phases):
         out["notes"].append(NOT_NEEDED_NOTE)
@@ -1122,6 +1124,7 @@ def analyze_phases(
 
     if from_repairable:
         out["notes"].insert(0, REPAIRABLE_NOTE)
+    out["notes"].extend(level_notes + ra.reading_notes(built[3]))
     if on_clock and any(p.get("demands") for p in phases):
         out["notes"].append(rbd_mission_clock.NOTE)
     counted = rbd_mission_clock.counted_units(phases)

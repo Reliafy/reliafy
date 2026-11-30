@@ -239,6 +239,10 @@ the mission, default 1) or demand_rate + demand_rate_unit (40 per Days)}, or {sa
 which keeps its 90% one-sided bound (analyse rbd gives one_shot_bound). N demands: r^N, however long; a rate: \
 r^(d t). In a mission it is called on in the first phase that needs it, or a phase's demands {id: n} counts \
 it by phase. A changeover switch belongs in a standby group's start chance, not in series.
+- Wear block (a part that fails when its wear reaches a limit): model = {kind: wear, process: gamma (alpha \
+shape per time unit, beta rate per wear unit) or wiener (mu, sigma), threshold, y0?, unit, level_unit?}. \
+current_state {block: {level: 9.6}} starts it from today's measured wear (its age then doesn't matter); a wear \
+block in a unit of use (tonnes) runs in a mission whose phases count it (usage).
 - Condition and life block (non-repairable diagrams only, one component block per unit): model = \
 {saved_model_id: <joint model id>, joint_unit: {id: <running unit id>}} or joint_unit {age, readings: [[age, \
 value], ...], covariates}. The block runs from its unit's age now: at mission time t its reliability is the \

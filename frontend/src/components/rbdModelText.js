@@ -4,6 +4,7 @@
 import { formatNumber } from "../format.js";
 import { jointBlockLine } from "../joint.js";
 import { oneShotLine } from "../oneShot.js";
+import { wearLine } from "../wear.js";
 
 // "h" for Hours, "d" for Days … ; anything else (Cycles, a custom unit) as typed.
 const ABBR = {
@@ -99,6 +100,7 @@ export function lifeLine(model, unit, { short = false, repairable = false } = {}
   if (model.kind === "bound") return `${model.name || "Covariate model"} · covariates set here`;
   if (model.kind === "joint") return jointBlockLine(model, u); // a condition-based unit
   if (model.kind === "per_demand") return oneShotLine(model); // a chance per demand
+  if (model.kind === "wear") return wearLine(model); // wear to a limit
   if (model.kind === "repairable") return repairableLine(model); // a fitted repairable model (#367)
   const k = distKey(model);
   if (k === "mixture") return model.distribution || "Mixture of failure modes"; // #318
