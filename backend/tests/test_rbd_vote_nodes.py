@@ -178,3 +178,18 @@ def test_import_says_so_without_changing_the_file():
     assert any(MSG_2_OF_1 in w for w in diagrams[0].warnings)
     assert MSG_2_OF_2 in diagrams[1].warnings
     assert next(n for n in diagrams[0].graph["nodes"] if n["id"] == "v")["n"] == 2  # unchanged
+
+
+def test_an_unnamed_vote_node_is_named_by_what_feeds_it_never_by_its_id():
+    nodes = [{"id": "input", "type": "input", "data": {}}, {"id": "output", "type": "output", "data": {}},
+             _comp("a", "Pump A"), _comp("b", "Pump B"),
+             {"id": "k5", "type": "knode", "data": {"n": 2}}, {"id": "k4", "type": "knode", "data": {"n": 1}}]
+    edges = [("input", "a"), ("input", "b"), ("a", "k5"), ("b", "k5"), ("k5", "k4"), ("k4", "output")]
+    notes = {n["id"]: n for n in ra.vote_node_notes(nodes, edges, {"k4": "k4", "k5": "k5"})}
+    assert notes["k5"]["message"].startswith("The vote node after “Pump A” and “Pump B” is 2 of 2")
+    # A one-input junction fed by an unnamed gate has nothing to be named after.
+    assert notes["k4"]["message"].startswith("An unnamed vote node has one input and needs 1")
+    assert not any("k4" in n["message"] or "k5" in n["message"] for n in notes.values())
+    # A name the user gave is used, quoted.
+    nodes[-2] = {"id": "k5", "type": "knode", "data": {"n": 2, "label": "Pumps vote"}}
+    assert ra.vote_node_notes(nodes, edges)[0]["message"].startswith("“Pumps vote” is 2 of 2")

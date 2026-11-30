@@ -981,19 +981,43 @@ def _vote_required(node: dict):
     return int(raw if raw is not None else 1)
 
 
-def _vote_label(node: dict, labels: dict) -> str:
+def _own_label(node: dict, labels: dict) -> Optional[str]:
+    # The analysis's label map falls back to the id: an id is no name the user gave.
     data = node.get("data") or {}
     nid = node.get("id")
-    return str(labels.get(nid) or data.get("label") or node.get("label") or nid)
+    got = data.get("label") or node.get("label") or (labels.get(nid) if labels.get(nid) != nid else None)
+    return str(got) if got else None
 
 
-def all_must_work_message(label: str, need: int) -> str:
+def _vote_label(node: dict, labels: dict, feeders: Optional[list] = None, need=None) -> tuple[str, str]:
+    """``(label, subject)`` for a vote node or junction in a message. A named one is quoted
+    (“Pumps vote”, subject "Vote node “Pumps vote”"); an unnamed one is described by the blocks
+    feeding it ("the junction after “Pump A” and “Pump B”"), never by its internal id, which the
+    user has never seen. ``feeders``: the nodes wired into it."""
+    own = _own_label(node, labels)
+    if own:
+        return own, f"Vote node “{own}”"
+    names = [f"“{x}”" for x in (_own_label(f, labels) for f in feeders or []
+                                if f.get("type") not in ("input", "output")) if x]
+    if not names:
+        return "an unnamed vote node", "An unnamed vote node"
+    if len(names) > 3:
+        names = names[:2] + [f"{len(names) - 2} more"]
+    what = "junction" if need == 1 else "vote node"
+    joined = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    label = f"the {what} after {joined}"
+    return label, label[0].upper() + label[1:]
+
+
+def all_must_work_message(label: str, need: int, subject: Optional[str] = None) -> str:
     """The note for a vote node that needs every one of its inputs (k = n, two or more): valid,
-    but it adds no redundancy, so it behaves as series."""
+    but it adds no redundancy, so it behaves as series. ``subject`` names the node at the start
+    of the sentence (the label quoted by default)."""
+    who = subject or f"“{label}”"
     if need == 2:
-        return (f"“{label}” is 2 of 2: both must work, so this pair adds no redundancy. "
+        return (f"{who} is 2 of 2: both must work, so this pair adds no redundancy. "
                 "Did you mean 1 of 2?")
-    return (f"“{label}” is {need} of {need}: all {need} must work, so it adds no redundancy (it acts as "
+    return (f"{who} is {need} of {need}: all {need} must work, so it adds no redundancy (it acts as "
             f"series). Did you mean fewer, such as 1 of {need}?")
 
 
@@ -1008,41 +1032,46 @@ def vote_node_notes(nodes: list, edges: list, labels: Optional[dict] = None) -> 
     input, one output, needs 1: does nothing) or ``bad_number`` (not a whole number of at least 1:
     refused)."""
     labels = labels or {}
+    by_id = {n.get("id"): n for n in nodes}
     into: dict = {}
     out_of: dict = {}
+    feeders: dict = {}
     for src, tgt in edges:
         into[tgt] = into.get(tgt, 0) + 1
         out_of[src] = out_of.get(src, 0) + 1
+        if src in by_id:
+            feeders.setdefault(tgt, []).append(by_id[src])
     notes: list[dict] = []
     for node in nodes:
         if node.get("type") != "knode":
             continue
         nid = node.get("id")
-        label = _vote_label(node, labels)
         inputs = into.get(nid, 0)
-        base = {"id": nid, "label": label, "inputs": inputs}
         try:
             need = _vote_required(node)
         except (TypeError, ValueError):
-            notes.append({**base, "need": None, "kind": "bad_number", "message":
-                          f"Vote node “{label}”: the number of working inputs needed must be a whole number."})
+            label, who = _vote_label(node, labels, feeders.get(nid))
+            notes.append({"id": nid, "label": label, "inputs": inputs, "need": None, "kind": "bad_number",
+                          "message": f"{who}: the number of working inputs needed must be a whole number."})
             continue
-        base["need"] = need
+        label, who = _vote_label(node, labels, feeders.get(nid), need)
+        base = {"id": nid, "label": label, "inputs": inputs, "need": need}
         if need < 1:
             notes.append({**base, "kind": "bad_number", "message":
-                          f"Vote node “{label}” must need at least 1 working input (it's set to {need})."})
+                          f"{who} must need at least 1 working input (it's set to {need})."})
         elif need > inputs:
             has = "nothing is wired into it" if inputs == 0 else f"it has {inputs}"
             fix = (f"Wire in {need - inputs} more, or lower the number needed to {inputs}" if inputs
                    else "Wire its inputs into it")
             notes.append({**base, "kind": "too_many", "message":
-                          f"Vote node “{label}” needs at least {need} inputs for {need}-of-n; {has}, so the "
+                          f"{who} needs at least {need} inputs for {need}-of-n; {has}, so the "
                           f"diagram can't be calculated. {fix}."})
         elif need == inputs and need > 1:
-            notes.append({**base, "kind": "all_must_work", "message": all_must_work_message(label, need)})
+            subject = None if _own_label(node, labels) else who
+            notes.append({**base, "kind": "all_must_work", "message": all_must_work_message(label, need, subject)})
         elif need == 1 and inputs == 1 and out_of.get(nid, 0) <= 1:
             notes.append({**base, "kind": "pass_through", "message":
-                          f"Vote node “{label}” has one input and needs 1, so it does nothing: you can delete it "
+                          f"{who} has one input and needs 1, so it does nothing: you can delete it "
                           "and wire straight through."})
     return notes
 
