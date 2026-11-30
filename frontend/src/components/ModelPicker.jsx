@@ -5,6 +5,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import JointBlockSource from "./JointBlockSource.jsx";
+import OneShotFields from "./OneShotFields.jsx";
 import { paramLabel } from "../paramLabels.js";
 import { unitInText } from "./unitText.js";
 import { blockConversion } from "../unitConvert.js";
@@ -84,10 +85,11 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                                       preferSaved = false, wanted = null, autoPick = true, initialSavedId = "", wt,
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
-                                      typeLabel = "Parameters", savedFirst = false, children = null }) {
+                                      typeLabel = "Parameters", savedFirst = false, children = null,
+                                      oneShot = false }) {
   const hasParams = value?.source === "params" && (value.params || []).length > 0;
   const [source, setSource] = useState(
-    joint && value?.kind === "joint" ? "joint" : value?.source === "saved" || initialSavedId || (preferSaved && !hasParams) ? "saved" : hasParams || !meanEntry ? "params" : "mean"
+    oneShot && value?.kind === "per_demand" ? "oneshot" : joint && value?.kind === "joint" ? "joint" : value?.source === "saved" || initialSavedId || (preferSaved && !hasParams) ? "saved" : hasParams || !meanEntry ? "params" : "mean"
   );
   const [dists, setDists] = useState([]);
   const [saved, setSaved] = useState([]);
@@ -126,7 +128,9 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     listModels()
       // Fits by failure mode (#177) have no single life distribution to pick.
       .then((d) => setSaved(d.models.filter((m) => m.kind !== "competing_risks"
-        && !(rbdBlock && m.kind === "nonparametric"))))
+        && !(rbdBlock && m.kind === "nonparametric")
+        // A per-demand fit is a chance per demand, not a life: picked under One-shot.
+        && !(rbdBlock && m.kind === "per_demand"))))
       .catch(() => {})
       .finally(() => setSavedLoaded(true));
     if (meanEntry) rbdMeanForms().then(setForms).catch(() => setForms({}));
@@ -331,7 +335,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           setSource(v);
           if (v === "mean") toMean();
           else if (v === "params") emitParams(distId, pvals);
-          else if (v === "joint") onChange(null);
+          else if (v === "joint" || v === "oneshot") onChange(null);
           else onPickSaved(savedId);
         }}
         options={[
@@ -339,6 +343,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           ...(savedFirst ? [{ value: "saved", label: "Saved model" }] : []),
           { value: "params", label: typeLabel },
           ...(savedFirst ? [] : [{ value: "saved", label: "Saved model" }]),
+          ...(oneShot ? [{ value: "oneshot", label: "One-shot", title: "A chance per demand: it works or fails each time it's called on (an igniter, a relay)" }] : []),
           ...(joint ? [{ value: "joint", label: "Condition and life", title: "One unit of a condition and life model (remaining life from its readings)" }] : []),
         ]}
       />}
@@ -347,7 +352,9 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
         <JointBlockSource value={value} onChange={onChange} repairable={!!joint?.repairable} />
       ) : null}
 
-      {source === "joint" ? null : source === "mean" ? (
+      {source === "oneshot" ? <OneShotFields value={value} onChange={onChange} unit={unit} /> : null}
+
+      {source === "joint" || source === "oneshot" ? null : source === "mean" ? (
         <>
           {distSelect(meanDists, meanDistId, (id) => {
             const need = forms?.[id]?.given || [];

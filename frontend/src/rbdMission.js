@@ -126,6 +126,13 @@ export function voteNodes(nodes, edges) {
 
 // Phases as they're stored: trimmed names, numeric durations, no empty or
 // unknown entries. Returns { phases, errors } — errors in plain words.
+// The diagram's one-shot blocks called on a number of times (a chance per demand, not at a rate):
+// the blocks a phase can count demands for.
+export function oneShotBlocks(nodes) {
+  return new Set((nodes || []).filter((n) => n.type === "component" && n.data?.model?.kind === "per_demand"
+    && (n.data.model.demand_rate == null || n.data.model.demand_rate === "")).map((n) => n.id));
+}
+
 export function cleanPhases(rows, nodes) {
   const blocks = new Set(phaseBlocks(nodes).map((b) => b.id));
   const votes = new Map(voteNodes(nodes, []).map((v) => [v.id, v]));
@@ -176,6 +183,16 @@ export function cleanPhases(rows, nodes) {
     if (Object.keys(v).length) out.votes = v;
     // A phase's covariate values (set on the Missions tab) ride along: the blocks' own kept only
     // for blocks still in the diagram.
+    // A one-shot block's demands in the phase (how many times it is called on): whole numbers from 0.
+    const shots = oneShotBlocks(nodes);
+    const d = {};
+    for (const [id, n] of Object.entries(r.demands || {})) {
+      if (!shots.has(id) || String(n ?? "").trim() === "") continue;
+      const num = Number(n);
+      if (!Number.isInteger(num) || num < 0) errors.push(`${where}: a one-shot block's demands must be a whole number of 0 or more.`);
+      else d[id] = num;
+    }
+    if (Object.keys(d).length) out.demands = d;
     if (r.values && Object.keys(r.values).length) out.values = { ...r.values };
     const bv = Object.fromEntries(Object.entries(r.block_values || {}).filter(([id]) => blocks.has(id)));
     if (Object.keys(bv).length) out.block_values = bv;

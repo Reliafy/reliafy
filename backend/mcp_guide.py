@@ -229,6 +229,12 @@ its age, a failed block stays failed, and the notes say "As of now". A mission o
 with no covariates (one block) is a length from a starting age saved on it (new, an age, or "now": the fitted \
 item's age): analyse rbd_mission gives R(age + length) / R(age) with start and lower_bound (90% one-sided, \
 for a fitted model).
+- One-shot block (works or fails each time it is called on: an igniter, a squib, a relay; non-repairable \
+diagrams only): model = {kind: per_demand, reliability: 0.9995 (chance it works per demand), demands: N (over \
+the mission, default 1) or demand_rate + demand_rate_unit (40 per Days)}, or {saved_model_id: <per-demand fit>} \
+which keeps its 90% one-sided bound (analyse rbd gives one_shot_bound). N demands: r^N, however long; a rate: \
+r^(d t). In a mission it is called on in the first phase that needs it, or a phase's demands {id: n} counts \
+it by phase. A changeover switch belongs in a standby group's start chance, not in series.
 - Condition and life block (non-repairable diagrams only, one component block per unit): model = \
 {saved_model_id: <joint model id>, joint_unit: {id: <running unit id>}} or joint_unit {age, readings: [[age, \
 value], ...], covariates}. The block runs from its unit's age now: at mission time t its reliability is the \

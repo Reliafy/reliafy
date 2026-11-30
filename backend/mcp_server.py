@@ -4274,6 +4274,8 @@ class MissionPhase(BaseModel):
         "block's model; it runs on it through the phase, its age carried in and out."))
     votes: Optional[dict[str, int]] = Field(None, description=(
         "knode id -> working inputs it needs in this phase (instead of its n), e.g. both engines at take-off."))
+    demands: Optional[dict[str, int]] = Field(None, description=(
+        "one-shot block id -> how many times it is called on in this phase (instead of its own count)."))
     values: Optional[dict[str, Union[float, str, dict[str, Any]]]] = Field(None, description=(
         "Use / Environment covariate name -> its value in this phase, set once for every block it feeds "
         "(analyse rbd_mission lists them); or a schedule over the phase, t from the phase's start: "

@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import ChoiceChips from "./ui/ChoiceChips.jsx";
+import Select from "./Select.jsx";
+import { getModel, listModels } from "../api.js";
+import { RATE_UNITS, chanceText, demandsHow, oneShotEcho, oneShotModel, savedOneShot } from "../oneShot.js";
+
+const TYPED = "";
+
+// A one-shot block's model in the block dialog: the chance it works each time it is called on (typed,
+// or a saved per-demand fit, which keeps its one-sided bound from the test counts), and how often it
+// is called on over the mission: once, a number of times, or at a rate through time. Emits the block
+// model (oneShot.js) or null while it's incomplete.
+export default function OneShotFields({ value, onChange, unit = "" }) {
+  const initial = value?.kind === "per_demand" ? value : null;
+  const [savedList, setSavedList] = useState([]);
+  const [savedId, setSavedId] = useState(initial?.source === "saved" ? initial.modelId : TYPED);
+  const [saved, setSaved] = useState(initial?.source === "saved"
+    ? { modelId: initial.modelId, name: initial.name, reliability: initial.reliability, bound: initial.bound } : null);
+  const [chance, setChance] = useState(initial && initial.source !== "saved" ? chanceText(initial.reliability).replace("%", "") : "");
+  const [how, setHow] = useState(demandsHow(initial));
+  const [count, setCount] = useState(initial?.demands != null ? String(initial.demands) : "");
+  const [rate, setRate] = useState(initial?.demand_rate != null ? String(initial.demand_rate) : "");
+  const [rateUnit, setRateUnit] = useState(initial?.demand_rate_unit || unit || "Hours");
+
+  useEffect(() => {
+    listModels().then((d) => setSavedList((d.models || []).filter((m) => m.kind === "per_demand"))).catch(() => {});
+  }, []);
+
+  const emit = (next) => {
+    const s = { chance, how, count, rate, rateUnit, saved, ...next };
+    onChange(oneShotModel(s));
+  };
+  const pickSaved = async (id) => {
+    setSavedId(id);
+    if (!id) {
+      setSaved(null);
+      emit({ saved: null });
+      return;
+    }
+    try {
+      const ref = savedOneShot({ ...(await getModel(id)), id });
+      setSaved(ref);
+      emit({ saved: ref });
+    } catch {
+      setSaved(null);
+      onChange(null);
+    }
+  };
+
+  const model = oneShotModel({ chance, how, count, rate, rateUnit, saved });
+  const chanceBad = !saved && chance.trim() !== "" && model == null && how === "once";
+  const units = RATE_UNITS.includes(unit) || !unit ? RATE_UNITS : [unit, ...RATE_UNITS];
+  const bound = saved?.bound;
+  return (
+    <div className="picker">
+      {savedList.length > 0 && (
+        <Field label="Chance from" help={bound ? `Fitted from ${bound.demands ?? "its"} demands: at least ${chanceText(bound.reliability_lower)} `
+          + `(90% one-sided lower bound), carried into the system's answer.` : "Type it, or pick a per-demand model fitted from test counts."}>
+          <Select value={savedId} onChange={pickSaved} ariaLabel="Chance from"
+                  options={[{ value: TYPED, label: "Typed here" },
+                    ...savedList.map((m) => ({ value: m.id, label: m.name, hint: "Per demand" }))]} />
+        </Field>
+      )}
+      {!saved && (
+        <Field label="Chance it works per demand (%)" error={chanceBad ? "Enter a chance above 0 and at most 100%, e.g. 99.95." : null}
+               help="Each time it is called on, it works or it doesn't, however long the mission.">
+          <TextInput inputMode="decimal" value={chance} placeholder="e.g. 99.95"
+                     onChange={(e) => { setChance(e.target.value); emit({ chance: e.target.value }); }} />
+        </Field>
+      )}
+      <Field label="Called on" as="fieldset">
+        <ChoiceChips label="Called on" value={how}
+                     onChange={(v) => { const h = v || "once"; setHow(h); emit({ how: h }); }}
+                     options={[{ value: "once", label: "Once" }, { value: "count", label: "A number of times" },
+                       { value: "rate", label: "At a rate" }]} />
+      </Field>
+      {how === "count" && (
+        <Field label="Demands over the mission" help="Works on all of them: its chance to the power of this number.">
+          <TextInput inputMode="numeric" value={count} placeholder="e.g. 42"
+                     onChange={(e) => { setCount(e.target.value); emit({ count: e.target.value }); }} />
+        </Field>
+      )}
+      {how === "rate" && (
+        <div className="param-fields">
+          <Field label="Demands">
+            <TextInput inputMode="decimal" value={rate} placeholder="e.g. 40"
+                       onChange={(e) => { setRate(e.target.value); emit({ rate: e.target.value }); }} />
+          </Field>
+          <Field label="Per">
+            <Select value={rateUnit} ariaLabel="Demands per"
+                    onChange={(u) => { setRateUnit(u); emit({ rateUnit: u }); }}
+                    options={units.map((u) => ({ value: u, label: u.replace(/s$/, "").toLowerCase() }))} />
+          </Field>
+        </div>
+      )}
+      {model && <p className="rbd-dlg-echo">{oneShotEcho(model)}</p>}
+      <p className="muted-line">
+        A changeover switch that only acts when a spare is switched in belongs in its standby group’s
+        Chance a spare starts (multiply the two), not in series.
+      </p>
+    </div>
+  );
+}

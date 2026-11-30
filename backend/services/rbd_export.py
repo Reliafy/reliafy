@@ -533,6 +533,10 @@ class _Script:
 
         if rrb.is_repairable(spec):
             return self.repairable_model(spec, label, var)
+        from backend.services import rbd_one_shot
+
+        if rbd_one_shot.is_one_shot(spec):
+            return self.one_shot(spec, label, var, prefix_comment)
         recipe = bayes_recipe(spec, self.resolve_model)
         conv = model_units.conversion(spec, self.unit) if model_units.convertible_kind(spec) else None
         if recipe is not None:
@@ -660,6 +664,31 @@ class _Script:
             self.lines.append(f"{var} = PerfectReliability")
             return var, None
         return expr, None
+
+    def one_shot(self, spec, label, var, prefix_comment: str = "") -> str:
+        """A one-shot block: a fixed probability of failing over its demands, or an exponential in
+        time when it is demanded at a rate (as the app builds it, rbd_one_shot)."""
+        from backend.services import rbd_one_shot
+
+        try:
+            r = rbd_one_shot.reliability(spec, label)
+            rate = rbd_one_shot.demand_rate(spec, self.unit, label)
+            n = rbd_one_shot.demand_count(spec, label)
+        except rbd_one_shot.OneShotError as exc:
+            return self.missing(var, str(exc), label)
+        self.uses_surv = True
+        self.comment(f"{prefix_comment or label}: one-shot, {rbd_one_shot.words(spec, self.unit)}.")
+        if rate is not None:
+            self.comment(f"Demanded {rate:.6g} times per unit of time: R(t) = {r!r} ** ({rate:.6g} t), an "
+                         "exponential life.")
+            import math
+
+            self.lines.append(f"{var} = surv.Exponential.from_params([{-rate * math.log(r)!r}])")
+        else:
+            self.comment(f"Works on every one of its {int(n)} demands with {r!r} ** {int(n)}; failing is a fixed "
+                         "probability, however long the mission.")
+            self.lines.append(f"{var} = surv.FixedEventProbability.from_params([1 - {r!r} ** {int(n)}])")
+        return var
 
     def _nonrepairable_block(self, node, ntype, data, label, var, visited):
         if ntype == "component":
@@ -990,7 +1019,7 @@ def _default_t_max(graph: dict, resolve_model, resolve_subsystem,
 
         try:
             # A standby block set to be simulated: its scale from the simulation (as the app's).
-            with rbd_standby.simulation("run"):
+            with rbd_standby.simulation("run"), rbd_analysis.in_unit(unit):
                 model, _ = rbd_analysis._node_reliability(
                     {**node, "data": data}, None, set(), fits.get if fits else None, None
                 )

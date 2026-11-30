@@ -34,6 +34,12 @@ def _linked_id(model: Any) -> Optional[str]:
 def current_model(model: dict, saved) -> dict:
     """``model`` (a block's stored model) with ``saved``'s (a Model document's) current fit in
     place of its copy. As it is when the kinds don't match or the saved fit has no parameters."""
+    if saved is not None and saved.kind == "per_demand" and model.get("kind") == "per_demand":
+        # A one-shot block on a per-demand fit: its chance and bound as the fit has them now.
+        from backend.services import rbd_one_shot
+
+        fresh = rbd_one_shot.refreshed(model, saved)
+        return model if all(model.get(k) == fresh.get(k) for k in fresh) else {**model, **fresh}
     if saved is None or saved.kind not in _KINDS or model.get("kind") not in _KINDS[saved.kind]:
         return model
     from backend.services.rbd_graph import GraphError, _saved_model

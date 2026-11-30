@@ -150,6 +150,36 @@ model**. The two sources are both legitimate:
 You don't need data for every block to get value out of a diagram. A model built
 from typical values still tells you where the weak points are.
 
+### One-shot blocks: a chance per demand
+
+Some parts don't wear out with time: they work or fail each time they're called
+on. An igniter, a squib, a parachute, a relay. Choose **One-shot** in the block's
+model and give its **Chance it works per demand** (99.95%), or pick a per-demand
+model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)).
+Then say how often it's **Called on**:
+
+- **Once** over the mission (the default);
+- **A number of times**: it must work every time, so its chance is raised to that
+  power (99.98% at each of 42 landings is 99.16%);
+- **At a rate**: 40 a day, say, so over *t* its chance is 0.9995^(40 t / 24 h).
+
+A one-shot block's chance doesn't change with the mission's length, so it is
+never turned into a failure rate. A block in series with a one-shot never fails
+for ever, so the Calculator shows no mean life (MTTF) for a system that could
+keep working once its demands are past.
+
+A per-demand model keeps its bound: the Calculator's answer adds **At least …
+(90% one-sided lower bound)**, with each fitted one-shot at its own upper chance
+of failing from the test counts and every other block at its point values.
+
+A changeover switch that only acts when a standby spare is switched in belongs
+in the standby group's **Chance a spare starts** (multiply the spare's chance by
+the switch's), not as a block in series: in series it is charged on every
+mission, even when no changeover happens, and the check says so.
+
+One-shot blocks are for non-repairable diagrams. In an availability diagram a
+demand that fails is a standby spare's chance of starting.
+
 ## Beyond series and parallel
 
 Plain series/parallel covers a lot, but real systems need more, and the canvas

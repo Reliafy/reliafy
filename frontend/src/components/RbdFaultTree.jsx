@@ -111,6 +111,9 @@ function EventNode({ data }) {
         </div>
         {event.pinned && <span className="ft-tag ft-tag-pin">pinned {event.pinned}</span>}
         {!event.pinned && event.repeated && <span className="ft-tag">{ccf ? "shared" : "repeated"}</span>}
+        {!event.pinned && event.one_shot && (
+          <span className="ft-tag" title={event.one_shot}>{event.fixed_probability ? "fixed probability" : "per demand"}</span>
+        )}
       </div>
       <div className="ft-stem" />
       <span className={"ft-circle" + (ccf ? " ft-circle-ccf" : "")}>{ccf ? "CC" : ""}</span>

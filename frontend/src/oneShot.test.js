@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chanceText, demandsHow, oneShotEcho, oneShotLine, oneShotModel, parseChance, parseCount, savedOneShot } from "./oneShot.js";
+
+test("a chance is read as a percentage above 1, a fraction at or below", () => {
+  assert.equal(parseChance("99.95"), 0.9995);
+  assert.equal(parseChance("99.95%"), 0.9995);
+  assert.equal(parseChance("0.9995"), 0.9995);
+  assert.equal(parseChance("100"), 1);
+  assert.equal(parseChance("0"), null);
+  assert.equal(parseChance("101"), null);
+  assert.equal(parseChance("abc"), null);
+});
+
+test("demand counts are whole numbers", () => {
+  assert.equal(parseCount("42"), 42);
+  assert.equal(parseCount("1,000"), 1000);
+  assert.equal(parseCount("2.5"), null);
+  assert.equal(parseCount("-1"), null);
+});
+
+test("the model for each way it is called on", () => {
+  assert.deepEqual(oneShotModel({ chance: "99.9", how: "once" }), { kind: "per_demand", source: "params", reliability: 0.999 });
+  assert.deepEqual(oneShotModel({ chance: "99.95", how: "rate", rate: "40", rateUnit: "Days" }),
+    { kind: "per_demand", source: "params", reliability: 0.9995, demand_rate: 40, demand_rate_unit: "Days" });
+  assert.equal(oneShotModel({ chance: "99.98", how: "count", count: "" }), null);
+  const saved = { modelId: "m1", name: "Squib lot", reliability: 0.995, bound: { reliability_lower: 0.9867, confidence: 0.9 } };
+  assert.deepEqual(oneShotModel({ saved, how: "once" }),
+    { kind: "per_demand", source: "saved", modelId: "m1", name: "Squib lot", reliability: 0.995, bound: saved.bound });
+});
+
+test("words for the canvas and the echo", () => {
+  assert.equal(chanceText(0.9995), "99.95%");
+  assert.equal(oneShotLine({ kind: "per_demand", reliability: 0.9995, demand_rate: 40, demand_rate_unit: "Days" }),
+    "One-shot · 99.95% · 40 per day");
+  assert.equal(oneShotLine({ kind: "per_demand", reliability: 0.9998, demands: 42 }), "One-shot · 99.98% · 42 demands");
+  assert.equal(demandsHow({ demands: 1 }), "once");
+  // ANA-OSD-01's week: 280 demands at 99.95%.
+  assert.equal(oneShotEcho({ reliability: 0.9995, demands: 280 }),
+    "Works on all 280 demands: 86.93% (at least one miss 13.07%, 0.14 expected).");
+  assert.equal(oneShotEcho({ reliability: 0.999 }), "Works when called on: 99.9%; fails 0.1% of the time.");
+});
+
+test("a saved per-demand fit keeps its one-sided bound", () => {
+  const doc = { id: "m1", name: "Squib lot", results: { per_demand: { reliability: 0.995, reliability_lower: 0.98675, confidence: 0.9, demands: 400, failures: 2 } } };
+  assert.deepEqual(savedOneShot(doc), { modelId: "m1", name: "Squib lot", reliability: 0.995,
+    bound: { reliability_lower: 0.98675, confidence: 0.9, demands: 400, failures: 2 } });
+});
+
+test("a rate's echo says the demands once", () => {
+  assert.equal(oneShotEcho({ reliability: 0.9995, demand_rate: 40, demand_rate_unit: "Days" }),
+    "In one day (40 demands), works on all of them: 98.02% (at least one miss 1.981%, 0.02 expected).");
+});
