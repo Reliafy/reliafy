@@ -374,6 +374,9 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
         )}
       </div>
       {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
+      {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with
+          no spread): beside the numbers, not only on Diagnostics. */}
+      {(result.warnings || []).map((w) => <div key={w} className="life-reading caveat">{w}</div>)}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
       {method && <p className="life-method">{method} fit.</p>}
       {readingOpen && reading && (
