@@ -2897,7 +2897,7 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
             continue
         mixtures[cid] = (base, raw)
         mixture_ranking.append({"id": cid, "name": label, "mixture": BEST_MIXTURE_COMPONENTS,
-                                "base_distribution_id": base, "k": _param_count(raw, {}), **scores})
+                                "base_distribution_id": base, "k": _param_count(fit, {}), **scores})
 
     if not ranking and not mixture_ranking:
         if support_msg:
@@ -2948,7 +2948,19 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
 
 def _param_count(model, kwargs: dict) -> Optional[int]:
     """How many parameters the fitted model has (offset, cure fraction
-    and zero-inflation included)."""
+    and zero-inflation included): the count its AIC and BIC charge for.
+
+    SurPyval keeps the offset (gamma), cure fraction (p) and zero-inflation
+    (f0) outside ``params``, so ``params.size`` undercounts an offset fit by
+    one; its ``k`` counts them. A Best-fit mixture's count includes its free
+    weights (``_MixtureFit._k``)."""
+    for attr in ("_k", "k"):
+        try:
+            k = getattr(model, attr, None)
+        except Exception:  # noqa: BLE001
+            k = None
+        if isinstance(k, (int, np.integer)) and not isinstance(k, bool) and k > 0:
+            return int(k)
     try:
         return int(np.atleast_1d(model.params).size)
     except Exception:  # noqa: BLE001 - a column the table can do without

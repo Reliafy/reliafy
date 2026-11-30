@@ -412,3 +412,36 @@ def test_create_from_params_with_offset_and_validation(client):
     assert client.post("/api/models/from-params",
                        json={"name": "", "distribution": "weibull", "params": [{"value": 1}]}
                        ).status_code == 422
+
+
+def test_best_fit_counts_the_offset_as_a_parameter():
+    # An offset fit estimates gamma too, so a 2-parameter distribution with an
+    # offset has 3 parameters, and that is what its AIC charges for
+    # (AIC = 2k - 2 log L). The table's count used to leave the offset out.
+    rng = np.random.default_rng(24)
+    df = pd.DataFrame({"t": rng.weibull(2, 60) * 1000 + 500})
+    r = fitting.fit("best", df, {"x": "t"}, None, None, None, options={"offset": True})
+    rows = {c["id"]: c for c in r["selection"]["candidates"]}
+    offsetable = {k for k, v in fitting.DISTRIBUTIONS.items() if v.get("offsetable")}
+    for cid, row in rows.items():
+        model = fitting.DISTRIBUTIONS[cid]["dist"].fit(
+            x=df["t"].to_numpy(float), **({"offset": True} if cid in offsetable else {}))
+        plain = int(np.size(model.params))
+        expected = plain + (1 if cid in offsetable else 0)
+        assert row["k"] == expected, (cid, row["k"], expected)
+        # The count matches the AIC's own penalty: 2k - 2 log L.
+        assert row["aic"] == pytest.approx(2 * row["k"] + 2 * model.neg_ll(), rel=1e-6)
+    assert rows["weibull"]["k"] == 3 and rows["exponential"]["k"] == 2 and rows["normal"]["k"] == 2
+
+
+def test_best_fit_counts_a_mixtures_weights():
+    # A two-component Weibull mixture: 2 x (alpha, beta) plus one free weight = 5.
+    rng = np.random.default_rng(25)
+    t = np.r_[rng.weibull(1.2, 80) * 100, rng.weibull(6, 80) * 2000]
+    df = pd.DataFrame({"t": t})
+    r = fitting.fit("best", df, {"x": "t"}, None, None, None, options={"include_mixtures": True})
+    mix = [c for c in r["selection"]["candidates"] if c.get("mixture")]
+    assert mix, r["selection"].get("failed")
+    for row in mix:
+        assert row["k"] == 5
+        assert row["aic"] == pytest.approx(2 * 5 + 2 * row["neg_ll"], rel=1e-9)
