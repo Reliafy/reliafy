@@ -85,11 +85,14 @@ Cumulative MTBF = t / M(t),   linear on log-log
 
 **Use it for** the familiar Duane plot, and when reporting to an audience that
 expects it — it remains the convention in defence and aerospace development
-programmes. **Watch out:** it is the same power law as Crow-AMSAA, fitted by
-regression on cumulative points rather than by maximum likelihood. Those
-cumulative points are not independent, so the fit is less efficient and the
-apparent tightness of the line overstates the confidence. Use it to communicate,
-and Crow-AMSAA to decide.
+programmes. **How Reliafy fits it:** by maximum likelihood, not by the classic
+straight-line (least-squares) fit to the cumulative points. Those points are
+not independent, so the line fit is less efficient and its apparent tightness
+overstates the confidence. Fitted by maximum likelihood, Duane is the same
+power law and the same likelihood as Crow-AMSAA, written with other
+parameters (Duane's α is Crow-AMSAA's β), so its curve, rates and bounds
+match Crow-AMSAA's. The Duane plot on Diagnostics still shows the cumulative
+points and their slope. Use it to communicate in Duane's terms.
 
 ## hpp
 

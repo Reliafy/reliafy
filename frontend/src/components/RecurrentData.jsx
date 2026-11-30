@@ -18,7 +18,7 @@ export function howWords(r) {
   if (r.from_params) {
     out.push(`${r.model?.name || "Model"} made from parameters, not fitted to data: the calculator and the planning tools work, but there's nothing to check it against.`);
   } else {
-    out.push(`${r.model?.name || "Model"}, fitted by maximum likelihood.`);
+    out.push(r.fit_method?.text || `${r.model?.name || "Model"}, fitted by maximum likelihood.`);
   }
   if (fam === "nhpp") out.push("Minimal repair: each repair puts a system back as it was just before the failure (as bad as old).");
   if (fam === "regression") {

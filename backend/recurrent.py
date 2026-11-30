@@ -137,9 +137,10 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> dict:
             raise FitError(f"Column '{col}' is not in the dataset.")
     x = pd.to_numeric(df[mapping["x"]], errors="coerce")
     i = df[mapping["i"]].astype(str)
-    keep = x.notna() & i.notna()
+    # A blank system id is no system: astype(str) would make it one called "nan".
+    keep = x.notna() & ~_blank_ids(df[mapping["i"]])
     if not keep.any():
-        raise FitError("No usable rows: event time must be numeric.")
+        raise FitError("No usable rows: each row needs a system id and a numeric event time.")
     x = x[keep].to_numpy(dtype=float)
     i = i[keep].to_numpy()
     out: dict = {"x": x, "i": i}
@@ -173,6 +174,75 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> dict:
         fill = float(np.nanmax(tr))
         tr = np.where(np.isnan(tr), np.maximum(x, fill), tr)
         out["tr"] = np.maximum(tr, x)  # window can't precede the event
+    return out
+
+
+def _blank_ids(col: pd.Series) -> pd.Series:
+    """Rows whose system id is missing: empty, blank, or read as missing."""
+    return col.isna() | col.astype(str).str.strip().isin(["", "nan", "NaN", "None"])
+
+
+_LISTED_ROWS = 5  # rows named in a data note before "and N more"
+
+
+def _rows_text(rows) -> str:
+    rows = [int(r) for r in rows]
+    shown = ", ".join(str(r) for r in rows[:_LISTED_ROWS])
+    more = f" and {len(rows) - _LISTED_ROWS} more" if len(rows) > _LISTED_ROWS else ""
+    return f"row{'s' if len(rows) != 1 else ''} {shown}{more}"
+
+
+def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
+    """What the fit did with rows that don't read cleanly, each said rather
+    than silently fixed (rows counted from 1, as the dataset lists them):
+    rows with no system id or no numeric time are left out; a failure after
+    its system's end of record moves that system's end to the failure (the
+    record can't end before a failure in it), which changes the fit, so it
+    is named; two failures of one system at the same time are pointed out in
+    case one is a duplicate."""
+    xcol, icol = mapping.get("x"), mapping.get("i")
+    if not xcol or not icol or xcol not in df.columns or icol not in df.columns:
+        return []
+    out = []
+    pos = pd.Series(np.arange(1, len(df) + 1), index=df.index)
+    blank = _blank_ids(df[icol])
+    if blank.any():
+        many = blank.sum() != 1
+        out.append({"id": "blank_system", "text": f"{_rows_text(pos[blank]).capitalize()} {'have' if many else 'has'} "
+                    f"no system id, so the fit leaves {'them' if many else 'it'} out. Give each row its system, or "
+                    f"remove {'them' if many else 'it'}."})
+    x = pd.to_numeric(df[xcol], errors="coerce")
+    bad_x = x.isna() & ~blank
+    if bad_x.any():
+        many = bad_x.sum() != 1
+        vals = [str(v) for v in df[xcol][bad_x].unique()[:3] if pd.notna(v) and str(v).strip()]
+        what = f" ({', '.join(repr(v) for v in vals)})" if vals else ""
+        out.append({"id": "bad_time", "text": f"{_rows_text(pos[bad_x]).capitalize()} {'have' if many else 'has'} no "
+                    f"time, or one that isn't a number{what}, so the fit leaves {'them' if many else 'it'} out."})
+    good = x.notna() & ~blank
+    ids = df[icol].astype(str).str.strip()
+    c = None
+    if mapping.get("c") and mapping["c"] in df.columns:
+        c = pd.to_numeric(df[mapping["c"]], errors="coerce").fillna(0)
+    fails = good & (c.eq(0) if c is not None else True)
+    tr_col = mapping.get("tr") or mapping.get("t")
+    if tr_col and tr_col in df.columns:
+        end = pd.to_numeric(df[tr_col], errors="coerce")
+        late = fails & end.notna() & (x > end)
+        for k in list(np.flatnonzero(late.to_numpy()))[:_LISTED_ROWS]:
+            idx = df.index[k]
+            out.append({"id": "event_after_record_end",
+                        "text": (f"{ids[idx]} has a failure at {x[idx]:,.6g} (row {int(pos[idx])}), after its end of "
+                                 f"record at {end[idx]:,.6g}. A record can't end before a failure in it, so the fit "
+                                 f"takes {ids[idx]}'s record to end at {x[idx]:,.6g}, which changes the numbers. Check "
+                                 "the end of record or the time, and fix the data if either is wrong.")})
+    dup = fails & pd.DataFrame({"i": ids, "x": x}).duplicated(keep=False)
+    if dup.any():
+        pairs = pd.DataFrame({"i": ids[dup], "x": x[dup]}).drop_duplicates().head(_LISTED_ROWS)
+        named = "; ".join(f"{r.i} at {r.x:,.6g}" for r in pairs.itertuples())
+        out.append({"id": "same_time_failures",
+                    "text": (f"Two or more failures of one system at the same time ({named}). The fit counts each; "
+                             "if one is a duplicate row, remove it.")})
     return out
 
 
@@ -308,6 +378,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
                                   windows=windows)
         _add_marks(payload, df, mapping)
         _record_end_note(payload, df, mapping, windows)
+        _add_data_notes(payload, df, mapping)
         _termination(payload, given, record_end)
         _per_system(payload, df, mapping, windows, chosen)
         return payload, store_live(live)
@@ -340,6 +411,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
         payload["windows"] = gaps
     _add_marks(payload, df, mapping, inputs=None if gaps else inputs)
     _record_end_note(payload, df, mapping, windows)
+    _add_data_notes(payload, df, mapping)
     _termination(payload, given, record_end)
     _per_system(payload, df, mapping, windows, chosen)
     return payload, store_live(para)
@@ -400,6 +472,12 @@ def _record_end_note(payload: dict, df: pd.DataFrame, mapping: dict, windows=Non
         if (flags == 1).any():
             return
     payload.setdefault("warnings", []).append({"id": "no_record_end", "text": RECORD_END_NOTE})
+
+
+def _add_data_notes(payload: dict, df: pd.DataFrame, mapping: dict) -> None:
+    notes = data_notes(df, mapping)
+    if notes:
+        payload.setdefault("warnings", []).extend(notes)
 
 
 def _fit_nhpp(model_id: str, inputs: dict, unit: str | None = None):
@@ -581,6 +659,20 @@ def _param_names(model_id: str, n: int) -> list:
     return names if len(names) == n else [f"p{k}" for k in range(n)]
 
 
+def fit_method(model_id: str) -> dict:
+    """How a minimal-repair model is fitted, said on the result. Every one by
+    maximum likelihood (SurPyval's fit); Duane too, not by the classic least-
+    squares line through the Duane plot, so it is the same likelihood as
+    Crow-AMSAA with other parameters and its numbers match Crow-AMSAA's."""
+    text = f"{MODELS[model_id]['name']}, fitted by maximum likelihood."
+    if model_id == "duane":
+        text = ("Duane, fitted by maximum likelihood: not the classic straight line through the Duane plot "
+                "(least squares on the cumulative MTBF, whose points aren't independent). It is the same power "
+                "law and likelihood as Crow-AMSAA with other parameters (Duane's α is Crow-AMSAA's β), so its "
+                "curve, rates and bounds match Crow-AMSAA's.")
+    return {"id": "mle", "text": text}
+
+
 def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_test: bool = True) -> dict:
     x, i = inputs["x"], inputs["i"]
     n_systems = int(len(set(i.tolist())))
@@ -620,6 +712,7 @@ def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_t
         "n_events": n_events,
         "n_events_basis": "failures",  # end-of-record rows not counted (results saved before counted them)
         "model": {"id": model_id, "name": MODELS[model_id]["name"]},
+        "fit_method": fit_method(model_id),
         "params": [{"name": n, "value": float(v), **({"ci": cis[n]} if n in cis else {})}
                    for n, v in zip(param_names, params_arr)],
         "beta": beta,

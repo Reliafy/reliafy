@@ -160,8 +160,10 @@ def _memory(opts: dict):
 
 def keep_mask(df: pd.DataFrame, mapping: dict) -> pd.Series:
     """The event rows: a numeric event time and a system id."""
+    from backend.recurrent import _blank_ids
+
     x = pd.to_numeric(df[mapping["x"]], errors="coerce")
-    return x.notna() & df[mapping["i"]].notna()
+    return x.notna() & ~_blank_ids(df[mapping["i"]])
 
 
 def covariates(df: pd.DataFrame, mapping: dict, keep: pd.Series) -> tuple[np.ndarray, list, list]:

@@ -87,7 +87,10 @@ any new dataset, where you say how its columns are read. Then choose a model. Th
 
 - **Crow-AMSAA (NHPP)** — the standard reliability-growth model, and the right
   default.
-- **Duane** — the classic log-log formulation of the same idea.
+- **Duane** — the same power law in Duane's terms (cumulative MTBF against
+  time). Reliafy fits it by maximum likelihood, not by the classic straight
+  line through the Duane plot, so its numbers match Crow-AMSAA's; the Data tab
+  says so.
 - **Homogeneous Poisson (HPP)** — a constant failure rate with no trend. Useful
   mainly as a null model to compare against.
 - **Cox-Lewis (log-linear NHPP)** — a rate that changes by a fixed proportion
