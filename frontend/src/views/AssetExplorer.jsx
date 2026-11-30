@@ -26,6 +26,7 @@ import {
   rollupText as missionRollupText,
 } from "../explorerMissions.js";
 import TaskOptimisePane from "../components/TaskOptimisePane.jsx";
+import TabLanding from "../components/TabLanding.jsx";
 import {
   DraftPackagesPane, PackageCell, PackagePane, PackageSide, TASK_COLUMNS, TASK_TREE_HEAD, TaskCell, TaskSide, levelDue, taskPhoneRow,
   useTreeTasks,
@@ -3422,6 +3423,24 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // The Models tab with a mission, phase, covariate or rule row picked: its details beside the
   // table (a sheet on a phone).
   const missionRow = missionsOn && panel && isMissionRow(focusRow) ? focusRow : null;
+  // The Models tab on a position with no model here or below (nothing picked in the table): its
+  // empty state beside the table, with the two usual ways to add one and the guide; every other
+  // way stays in the row's ⋯ menu. Not on a phone, where the tree is the screen (the ⋯ menu has them).
+  const modelsLanding = modelsOn && !phone && !panePosition && !!pmodels.links && posRow?.type === "pos"
+    && (display.rows.get(posRow.key)?.lall?.n || 0) === 0;
+  const landingItems = modelsLanding
+    ? modelGroups(posRow.key, classKey(posRow.ref)).flatMap((g) => g.items)
+      .filter((it) => it.id === "model-attach-fit-life" || it.id === "model-attach-params") : [];
+  const modelLandingSide = modelsLanding ? (
+    <div className="rw tt-side">
+      <TabLanding title={`No model on ${posRow.ref.name || "this position"} yet`} guide="models-on-your-asset-tree" className="models-landing"
+                  actions={landingItems.map((it) => ({ ...it, primary: it.id === "model-attach-fit-life", onSelect: () => attachAt(posRow.key, it.id) }))}>
+        A life model says how this position fails over time. Fit one from its failure history, or type in parameters you
+        already have (from a data sheet or handbook). The row's ⋯ menu has the other ways: a saved model, the data
+        library, its class, an RBD or a parts-count prediction.
+      </TabLanding>
+    </div>
+  ) : null;
   const missionSide = missionRow ? (
     <div className="rw tt-side">
       {phone && <div className="rw-scrim" onClick={() => setPanel(false)} aria-hidden="true" />}
@@ -3656,7 +3675,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                    readOnly={viewOnly || null} onClose={() => setSheet(null)}
                    onChanged={(text) => { say(text, "ok", { fade: true }); load(); }} />
   ) : null;
-  const side = mergeSide && !phone ? mergeSide : sheetSide && !phone ? sheetSide : opsOn ? paneSide : rcmOn ? rcmSide : measOn ? paneSide || measSide : modelsOn ? paneSide || modelSide || missionSide : missionTabOn ? paneSide || (missionsLanding ? (
+  const side = mergeSide && !phone ? mergeSide : sheetSide && !phone ? sheetSide : opsOn ? paneSide : rcmOn ? rcmSide : measOn ? paneSide || measSide : modelsOn ? paneSide || modelSide || missionSide || modelLandingSide : missionTabOn ? paneSide || (missionsLanding ? (
       <div className="rw tt-side">
         <MissionsLanding row={display.rows.get(posRow.key) || posRow} onAdd={viewOnly ? null : () => addMission(posRow.key)} />
       </div>

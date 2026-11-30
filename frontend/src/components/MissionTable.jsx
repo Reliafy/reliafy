@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listPositionMissions } from "../api.js";
 import Chip from "./ui/Chip.jsx";
-import { ShowMe } from "./SectionPage.jsx";
+import TabLanding from "./TabLanding.jsx";
 import {
   canAddMission, noMissionWhy, completesText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, lengthText, pct, phaseLengthText, phaseOfText, phasesText,
   placeholderTitle, placeholderTone, ruleText,
@@ -52,15 +52,11 @@ export function MissionRollup({ text, onAdd = null, label = "Add a mission" }) {
 export function MissionsLanding({ row, onAdd = null }) {
   const can = canAddMission(row);
   return (
-    <section className="card missions-landing" aria-labelledby="missions-landing-h">
-      <h3 id="missions-landing-h">No missions here</h3>
-      <p>A mission is a saved what-if: this system run through phases over a stretch of time (a 10-hour sortie, a year of use), for the chance it completes and the failures to expect.</p>
-      <div className="missions-landing-actions">
-        {can && onAdd ? <button type="button" onClick={onAdd}>New mission…</button>
-          : !can ? <span className="rim-tquiet">None can be added here yet: {noMissionWhy(row, true)}.</span> : null}
-        <ShowMe help={{ guide: "missions" }}>Read the guide</ShowMe>
-      </div>
-    </section>
+    <TabLanding title="No missions here" guide="missions" className="missions-landing"
+                actions={can && onAdd ? [{ id: "mission-new", label: "New mission…", primary: true, onSelect: onAdd }] : []}
+                none={!can ? `None can be added here yet: ${noMissionWhy(row, true)}.` : null}>
+      A mission is a saved what-if: this system run through phases over a stretch of time (a 10-hour sortie, a year of use), for the chance it completes and the failures to expect.
+    </TabLanding>
   );
 }
 
