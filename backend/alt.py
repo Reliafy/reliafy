@@ -129,6 +129,60 @@ LIFE_MODEL_CHOICES = list(LIFE_MODELS)
 ALT_DISTRIBUTIONS = ("weibull", "lognormal", "normal", "exponential", "gamma")
 
 
+# Which of each distribution's parameters SurPyval's AcceleratedLife sets
+# from the life-stress relationship, and how it relates to the
+# characteristic life phi(stress) the app shows: the Weibull's alpha and the
+# normal's mu are phi itself; the lognormal's mu is log(phi); the
+# exponential's failure rate and the gamma's rate beta are 1/phi. The other
+# parameters are the shape, one for every stress. (test_alt_life_parameter
+# checks this against SurPyval's own model at a stress.)
+_LIFE_PARAM = {
+    "weibull": ("alpha", None),
+    "normal": ("mu", None),
+    "lognormal": ("mu", "log"),
+    "exponential": ("failure_rate", "reciprocal"),
+    "gamma": ("beta", "reciprocal"),
+}
+
+
+def life_index(distribution_id: str) -> int:
+    """The index (in the distribution's parameters) of the one the life-stress
+    relationship sets."""
+    names = list(DISTRIBUTIONS[distribution_id]["dist"].parameter_names)
+    return names.index(_LIFE_PARAM[distribution_id][0])
+
+
+def shape_indices(distribution_id: str) -> list:
+    """The distribution's other parameters: its shape (none for the exponential)."""
+    k = len(DISTRIBUTIONS[distribution_id]["dist"].parameter_names)
+    return [i for i in range(k) if i != life_index(distribution_id)]
+
+
+def life_to_param(distribution_id: str, life):
+    """The life parameter's value for characteristic life ``life``."""
+    form = _LIFE_PARAM[distribution_id][1]
+    life = np.asarray(life, dtype=float)
+    with np.errstate(all="ignore"):
+        return np.log(life) if form == "log" else 1.0 / life if form == "reciprocal" else life
+
+
+def param_to_life(distribution_id: str, value):
+    """The characteristic life a value of the life parameter stands for."""
+    form = _LIFE_PARAM[distribution_id][1]
+    value = np.asarray(value, dtype=float)
+    with np.errstate(all="ignore"):
+        return np.exp(value) if form == "log" else 1.0 / value if form == "reciprocal" else value
+
+
+def dist_params_at(distribution_id: str, model, life: float) -> list:
+    """The plain distribution's parameters at a stress whose characteristic
+    life is ``life``: the fitted shape, the life parameter from ``life``."""
+    k = len(DISTRIBUTIONS[distribution_id]["dist"].parameter_names)
+    params = [float(v) for v in np.asarray(model.params, dtype=float)[:k]]
+    params[life_index(distribution_id)] = float(life_to_param(distribution_id, life))
+    return params
+
+
 _STORE: "OrderedDict[str, object]" = OrderedDict()
 _STORE_MAX = 64
 
@@ -570,11 +624,12 @@ def _build_payload(
                 return None  # never a symmetric interval that leaves its support
         return [float(params[i] - rule.Z * ses[i]), float(params[i] + rule.Z * ses[i])]
 
-    # Distribution shape parameters: everything after the substituted scale
-    # (index 0, a fixed placeholder). Names come from the distribution.
+    # Distribution shape parameters: every one but the life parameter (a
+    # fixed placeholder the life-stress relationship replaces: index 0 for
+    # most, the gamma's rate beta at index 1). Names come from the distribution.
     dist_param_names = list(getattr(dist_of(distribution_id), "parameter_names", []) or [])
     shape_params = []
-    for i in range(1, k_dist):
+    for i in shape_indices(distribution_id):
         name = dist_param_names[i] if i < len(dist_param_names) else f"p{i}"
         shape_params.append({"name": name, "value": float(params[i]), "ci": _ci(i)})
 
@@ -600,7 +655,7 @@ def _build_payload(
     uniq, counts = _unique_rows(Z)
     life_at_uniq = _characteristic_life(model, uniq)
     failed = _level_failures(inputs, uniq)
-    own = _own_fits(dist_of(distribution_id), inputs, uniq, failed)
+    own = _own_fits(dist_of(distribution_id), inputs, uniq, failed, distribution_id)
     levels = []
     for row, cnt, life, nf, mine in zip(uniq, counts, life_at_uniq, failed, own):
         levels.append({
@@ -635,7 +690,7 @@ def _build_payload(
                                                     primary=1)}
            if Z.shape[1] > 1 else {}),
         "probability_plot": _probability_plot(
-            model, dist_of(distribution_id), inputs, k_dist, uniq, life_at_uniq, labels
+            model, dist_of(distribution_id), inputs, k_dist, uniq, life_at_uniq, labels, distribution_id
         ),
         "gof": _gof(model),
         **({"activation_energy": ea} if (ea := activation_energy(model)) else {}),
@@ -682,7 +737,7 @@ def _level_failures(inputs: dict, uniq: np.ndarray) -> np.ndarray:
 _MAX_OWN_FITS = 40
 
 
-def _own_fits(dist, inputs: dict, uniq: np.ndarray, failed: np.ndarray) -> list:
+def _own_fits(dist, inputs: dict, uniq: np.ndarray, failed: np.ndarray, distribution_id: str = "weibull") -> list:
     """Each tested level's distribution fitted on its own data alone (as the
     probability plot's points are placed): its own characteristic life (the
     parameter the life-stress model replaces) and shape, with 90% intervals,
@@ -722,11 +777,17 @@ def _own_fits(dist, inputs: dict, uniq: np.ndarray, failed: np.ndarray) -> list:
                 return None
             return [float(ci[0]), float(ci[1])] if ci.size == 2 and np.all(np.isfinite(ci)) else None
 
+        # On the model's scale: the characteristic life the life parameter
+        # stands for (a lognormal's exp(mu), a gamma's 1/beta), its interval
+        # mapped the same way (the reciprocal swaps the ends).
+        li = life_index(distribution_id)
+        ci = interval(fit_names[li]) if li < len(fit_names) else None
+        life_ci = sorted(float(v) for v in param_to_life(distribution_id, ci)) if ci else None
         out[i] = {
-            "life": float(params[0]),
-            "life_ci": interval(fit_names[0]) if fit_names else None,
+            "life": float(param_to_life(distribution_id, params[li])),
+            "life_ci": life_ci if life_ci and all(np.isfinite(life_ci)) else None,
             "shape": [{"name": fit_names[k], "value": float(params[k]), "ci": interval(fit_names[k])}
-                      for k in range(1, min(params.size, len(fit_names)))],
+                      for k in shape_indices(distribution_id) if k < min(params.size, len(fit_names))],
         }
     return out
 
@@ -839,7 +900,8 @@ def _num(v: float) -> str:
     return f"{v:g}"
 
 
-def _probability_plot(model, dist, inputs, k_dist, uniq, life_at_uniq, labels) -> dict | None:
+def _probability_plot(model, dist, inputs, k_dist, uniq, life_at_uniq, labels,
+                      distribution_id: str = "weibull") -> dict | None:
     """Per-stress-level probability plot on the distribution's own paper.
 
     For each tested stress level: the failure points (empirical plotting
@@ -855,7 +917,7 @@ def _probability_plot(model, dist, inputs, k_dist, uniq, life_at_uniq, labels) -
     c = inputs.get("c")
     n = inputs.get("n")
     t = inputs.get("t")
-    shape = [float(v) for v in np.asarray(model.params, dtype=float)[1:k_dist]]
+    shape = [float(np.asarray(model.params, dtype=float)[i]) for i in shape_indices(distribution_id)]
 
     def tx(vals):
         return np.asarray(dist.mpp_x_transform(np.asarray(vals, dtype=float)), dtype=float)
@@ -907,7 +969,7 @@ def _probability_plot(model, dist, inputs, k_dist, uniq, life_at_uniq, labels) -
 
         # Fitted line for this level: the base distribution at (characteristic
         # life, shape) evaluated over the level's time range.
-        lv = dist.from_params([float(life), *shape])
+        lv = dist.from_params(dist_params_at(distribution_id, model, float(life)))
         obs = np.asarray(xs, dtype=float).ravel()
         obs = obs[np.isfinite(obs) & (obs > 0)]
         lo = float(obs.min()) * 0.6 if obs.size else float(life) * 0.1
@@ -1756,9 +1818,10 @@ def use_level_bounds(
     k_dist = int(getattr(model, "k_dist", 1) or 1)
     with collect_warnings() as caught:
         coefficients = []
+        life_name = getattr(model, "life_parameter", None) or (names[0] if names else None)
         for i, name in enumerate(names):
-            if i == 0:
-                continue  # the substituted scale: the life-stress relation itself
+            if i < k_dist and name == life_name:
+                continue  # the substituted scale: the life-stress relation itself (the gamma's is beta)
             coefficients.append({
                 "name": name,
                 "value": float(np.asarray(model.params, dtype=float)[i]),
