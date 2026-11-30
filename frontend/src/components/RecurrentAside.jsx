@@ -30,6 +30,8 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
     reading = { title: repairTitle(r.repair_test.verdict), text: <>{rest?.short || rest?.sentence} {verdict}</> };
   } else if (fam === "renewal" && rest) {
     reading = { title: "Repair effectiveness", text: rest.sentence };
+  } else if (r.renewal) {
+    reading = { title: "As good as new", text: <>{r.renewal.sentence} {r.renewal.method}</> };
   } else {
     reading = growthReading(r);
   }

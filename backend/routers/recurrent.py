@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api")
 
 
 def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=None, mode=None,
-                    z=None, ws=None, we=None, windows=None, baseline=None, m=None, record_end=None,
+                    z=None, ws=None, we=None, windows=None, baseline=None, m=None, dist=None, record_end=None,
                     systems=None, downtime=None, cost=None, one_stream=None) -> dict:
     mapping = {"i": i or "", "x": x}
     # No item column: every row is one stream of events (one system).
@@ -51,7 +51,7 @@ def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=No
     if cols:
         mapping["z"] = [col.strip() for col in cols]
     spec = {"mapping": mapping, "model_id": (model or "crow_amsaa"), "unit": canonical_unit(unit)}
-    options = {k: v for k, v in (("baseline", baseline), ("m", m)) if v not in (None, "")}
+    options = {k: v for k, v in (("baseline", baseline), ("m", m), ("dist", dist)) if v not in (None, "")}
     if options:
         spec["options"] = options
     if windows:
@@ -123,7 +123,9 @@ def recurrent_options(ctx: AccessCtx = Depends(get_access)) -> dict:
     (covariates) and ``renewal`` (imperfect repair), with the baselines the
     regression and ARI models take."""
     return {"models": recurrent_fit.all_models(),
-            "baselines": [{"id": k, "name": v} for k, v in recurrent_models.BASELINE_NAMES.items()]}
+            "baselines": [{"id": k, "name": v} for k, v in recurrent_models.BASELINE_NAMES.items()],
+            "renewal_dists": [{"id": k, "name": v[:1].upper() + v[1:]}
+                              for k, v in recurrent_models.RENEWAL_DIST_NAMES.items()]}
 
 
 @router.post("/recurrent/fit")
@@ -148,6 +150,7 @@ def fit_preview(
     downtime: str | None = Form(default=None),
     cost: str | None = Form(default=None),
     baseline: str | None = Form(default=None),
+    dist: str | None = Form(default=None),
     m: str | None = Form(default=None),
     model: str = Form(default="crow_amsaa"),
     unit: str | None = Form(default=None),
@@ -160,7 +163,7 @@ def fit_preview(
         contents = read_upload(file) if (file is not None and not dataset_id) else None
         df, preview_dataset_id = datasets_service.preview_frame(session, ctx.write_owner, dataset_id, contents)
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
-                               windows=windows, baseline=baseline, m=m, record_end=record_end,
+                               windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream)
         spec = with_dataset_end(session, ctx, dataset_id, spec)
         payload, _ = recurrent_fit.fit_spec(df, spec)
@@ -197,6 +200,7 @@ def save_model(
     downtime: str | None = Form(default=None),
     cost: str | None = Form(default=None),
     baseline: str | None = Form(default=None),
+    dist: str | None = Form(default=None),
     m: str | None = Form(default=None),
     model: str = Form(default="crow_amsaa"),
     unit: str | None = Form(default=None),
@@ -218,7 +222,7 @@ def save_model(
     try:
         dataset = _resolve_dataset(session, ctx, dataset_id, file)
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
-                               windows=windows, baseline=baseline, m=m, record_end=record_end,
+                               windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream)
         spec = with_dataset_end(session, ctx, dataset.id, spec)
         doc = recurrent_service.save_model(session, name, dataset, spec, ctx.write_owner)

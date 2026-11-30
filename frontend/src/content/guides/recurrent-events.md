@@ -102,6 +102,15 @@ Two more kinds sit beside **Minimal repair**:
   Crow-AMSAA assumes each repair puts the system back as it was just before the
   failure ("as bad as old"). These models estimate how much a repair really
   restores, somewhere between that and "as good as new".
+  The **Renewal (as good as new)** model sits at the other end: every repair
+  renews the system, so each time between failures comes from one distribution
+  you choose under **Time between failures** (Weibull, lognormal, gamma or
+  exponential). It is fitted by maximum likelihood to the times between
+  failures, each system's time since its last failure counted as still running.
+  The result gives the mean time between failures (how often failures come in
+  the long run) with its 90% one-sided lower bound; the Calculator simulates the
+  expected failures in a window with their range, and each system's next
+  failure under **Plan ahead** starts from the time since its last repair.
 
 You can also build one **from parameters** if you already know α and β and just
 want the calculator — handy for growth planning before you have data.

@@ -2,7 +2,7 @@
 // names in full, the growth verdict and why, a rate in words, and the
 // model's family. Pure functions, so `node --test` covers them.
 import { formatNumber } from "./format.js";
-import { ciPct } from "./levels.js";
+import { ciPct, levelPct } from "./levels.js";
 
 // "Hours" → "hour", for "per hour"; any other unit as written, lower case.
 export function perUnit(unit) {
@@ -29,9 +29,18 @@ const NAMES = {
 // "renewal" (imperfect repair). Results saved before #65 carry none.
 export const familyOf = (r) => r?.family || "nhpp";
 
+// The renewal model's parameters are its distribution's (time between failures).
+const RENEWAL_NAMES = {
+  weibull: { alpha: ["Scale α", "time"], beta: ["Shape β"] },
+  lognormal: { mu: ["Log-mean μ"], sigma: ["Log-spread σ"] },
+  gamma: { alpha: ["Shape α"], beta: ["Rate β", "rate"] },
+  exponential: { failure_rate: ["Failure rate λ", "rate"] },
+};
+
 function namesFor(r) {
   const id = r?.model?.id;
   if (id === "g1") return NAMES.g1;
+  if (id === "renewal") return RENEWAL_NAMES[r?.renewal?.dist || "weibull"] || RENEWAL_NAMES.weibull;
   if (familyOf(r) === "renewal") {
     // ARI's own parameters are its baseline's.
     return id === "ari" ? { ...NAMES[r.baseline?.id || "crow_amsaa"], rho: NAMES.renewal.rho } : NAMES.renewal;
@@ -410,6 +419,11 @@ export function recurrentAnswer(r, { saved = null } = {}) {
       add(`repairs ${verb} ${pct(Math.max(rest.effectiveness, 0))} ${what}${range ? ` (${ciPct(r)} two-sided range ${range.words})` : ""}`);
     } else if (rest?.ratio != null) {
       add(`gap ratio ${ratioText(rest.ratio)}${rest.ratio_ci ? ` (${ciPct(r)} ${ciText(rest.ratio_ci)})` : ""}`);
+    }
+    const ren = r.renewal;
+    if (ren?.mean_gap != null) {
+      add(`mean time between failures ${withUnitR(ren.mean_gap, r)}${ren.mean_gap_lower != null
+        ? ` (at least ${withUnitR(ren.mean_gap_lower, r)}, ${levelPct(ren.level ?? 0.9)} one-sided)` : ""}`);
     }
     const soon = r.next_failure?.units?.[0];
     if (soon?.median != null) add(`next failure: ${soon.system} in about ${withUnitR(soon.median, r)} (median)`);

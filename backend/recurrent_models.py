@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import surpyval
 
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.services.method_labels import note_fit
@@ -77,7 +78,18 @@ EXTRA_MODELS = {
         "desc": "Each time between failures is a fixed multiple of the one before: shrinking gaps mean "
                 "deterioration (Weibull time to failure).",
     },
+    "renewal": {
+        "name": "Renewal (as good as new)", "short": "Renewal", "family": "renewal",
+        "desc": "Every repair leaves the system as good as new: each time between failures comes from one "
+                "fitted distribution (Weibull, lognormal, gamma or exponential).",
+    },
 }
+
+#: The renewal model's distributions of the time between failures.
+RENEWAL_DISTS = {"weibull": surpyval.Weibull, "lognormal": surpyval.LogNormal, "gamma": surpyval.Gamma,
+                 "exponential": surpyval.Exponential}
+RENEWAL_DIST_NAMES = {"weibull": "Weibull", "lognormal": "lognormal", "gamma": "gamma",
+                      "exponential": "exponential"}
 
 BASELINES = {"crow_amsaa": CrowAMSAA, "duane": Duane, "cox_lewis": CoxLewis}
 BASELINE_NAMES = {"crow_amsaa": "Crow-AMSAA", "duane": "Duane", "cox_lewis": "Cox-Lewis"}
@@ -105,6 +117,8 @@ def model_name(model_id: str, options: dict | None = None) -> str:
         return f"{entry['name']}, {BASELINE_NAMES[opts['baseline']]} baseline"
     if model_id in ("ara", "ari"):
         return f"{entry['name'].split(' (')[0]} ({entry['short']}, {_memory_label(opts.get('m'))})"
+    if model_id == "renewal":
+        return f"{entry['name']}, {RENEWAL_DIST_NAMES[opts.get('dist', 'weibull')]} gaps"
     return entry["name"]
 
 
@@ -132,6 +146,12 @@ def clean_options(model_id: str, options: dict | None) -> dict:
         if baseline not in BASELINES:
             raise FitError(f"Unknown baseline '{baseline}'. Choose one of: {', '.join(BASELINES)}.")
         out["baseline"] = baseline
+    if model_id == "renewal":
+        dist = str(opts.get("dist") or "weibull").strip().lower()
+        if dist not in RENEWAL_DISTS:
+            raise FitError(f"Unknown distribution '{dist}' for the renewal model. Choose one of: "
+                           f"{', '.join(RENEWAL_DISTS)}.")
+        out["dist"] = dist
     if model_id in ("ara", "ari"):
         m = opts.get("m")
         if m in (None, ""):
@@ -561,6 +581,9 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str, unit: str = "", gof_test
             if family(model_id) == "regression":
                 Z, names, meta = covariates(df, mapping, keep)
                 live = note_fit(_fit_regression(inputs, Z, names, opts, unit=unit))
+            elif model_id == "renewal":
+                live, gap_fit = fit_plain_renewal(inputs, opts, unit=unit)
+                note_fit(gap_fit)
             else:
                 live = note_fit(_fit_renewal(model_id, inputs, opts, unit=unit))
     except FitError:
@@ -569,6 +592,8 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str, unit: str = "", gof_test
         raise FitError(plain_error(exc)) from exc
     if family(model_id) == "regression":
         payload = regression_payload(np_model, live, inputs, Z, meta, model_id, opts, unit, gof_test)
+    elif model_id == "renewal":
+        payload = plain_renewal_payload(np_model, live, gap_fit, inputs, opts, unit)
     else:
         payload = renewal_payload(np_model, live, inputs, model_id, opts, unit, gof_test)
     if getattr(live, "maximum", "verified") not in ("verified", "not applicable"):
@@ -1103,6 +1128,164 @@ def mcf_mismatch(observed: dict | None, grid, fitted, unit: str = "") -> str | N
     return (f"The fitted curve doesn't follow the data: by {t:,.4g}{u} it expects about {fit:,.3g} failures per "
             f"system, where the data have {obs:,.3g}. Don't use this model's numbers; compare the models' AIC "
             "on Diagnostics and pick one that follows the data.")
+
+
+# ---- The renewal process (as good as new) ----------------------------------------
+
+def renewal_gaps(inputs: dict) -> tuple[np.ndarray, np.ndarray, object]:
+    """``(gaps, c, data)``: each system's times between failures, from new
+    to its first failure and from each failure to the next, and the time
+    from its last failure to the end of its record as a censored gap
+    (``c = 1``); ``data`` the same rows as SurPyval event-history data, so the
+    model can say where each system is now. Refused with a reason where a
+    renewal process can't be fitted as given: delayed entry, a row counting
+    several failures, or two failures of one system at the same time."""
+    if inputs.get("tl") is not None and np.any(np.asarray(inputs["tl"], dtype=float) > 0):
+        raise FitError("The renewal model needs each system watched from new (time 0): this data has an "
+                       "entry time (delayed entry). Fit an imperfect-repair or minimal-repair model instead.")
+    ins = with_end_rows(inputs)
+    if ins.get("n") is not None and np.any(np.asarray(ins["n"]) > 1):
+        raise FitError("The renewal model takes one failure a row: repeat the row for failures at the same time.")
+    x, i, c = np.asarray(ins["x"], dtype=float), np.asarray(ins["i"]).astype(str), np.asarray(ins["c"], dtype=int)
+    order = np.lexsort((c, x, i))
+    x, i, c = x[order], i[order], c[order]
+    data = surpyval.EventHistoryData(x, i, c, np.ones(x.size, dtype=int))
+    gaps = np.asarray(data.interarrival_times, dtype=float)
+    gc = np.asarray(data.c, dtype=int)
+    bad = (gaps <= 0) & (gc == 0)
+    if bad.any():
+        k = int(np.flatnonzero(bad)[0])
+        raise FitError(f"{i[k]} has two failures at {x[k]:g}: the renewal model needs a time between "
+                       "failures above 0. Remove the repeated row if it's a duplicate.")
+    keep = ~((gaps <= 0) & (gc == 1))  # a record that ends at its last failure adds no censored gap
+    return gaps[keep], gc[keep], data
+
+
+def fit_plain_renewal(inputs: dict, opts: dict, unit: str | None = None) -> tuple[object, object]:
+    """``(live, gap_fit)``: the renewal process (every repair as good as new)
+    fitted by maximum likelihood. Its likelihood is the chosen distribution's
+    for the times between failures, the time since the last failure
+    censored: SurPyval's generalised renewal with the restoration q held at
+    0 (as good as new), whose own start is this fit. ``live`` is that
+    process (SurPyval's ``RenewalModel``, q = 0) with the gap fit's
+    parameters and covariance and each system's history, so its expected
+    failures, each system's next failure and the forecasts come from
+    SurPyval's simulation as for the other renewal models."""
+    dist = RENEWAL_DISTS[opts.get("dist", "weibull")]
+    gaps, gc, data = renewal_gaps(inputs)
+    if not np.any(gc == 0):
+        raise FitError("No failures to fit: the renewal model needs at least one time between failures.")
+    gap_fit = dist.fit(gaps, gc, unit=surpyval_unit(unit))
+    params = np.asarray(gap_fit.params, dtype=float)
+    if not np.all(np.isfinite(params)):
+        raise FitError("The time between failures couldn't be fitted with this distribution: try another.")
+    base = GeneralizedRenewal.from_params(params.tolist(), 0.0, kijima="i", dist=dist)
+    d = base.to_dict()
+    cov = np.full((params.size + 1, params.size + 1), np.nan)
+    try:
+        cov[1:, 1:] = np.asarray(gap_fit.covariance(), dtype=float)
+    except Exception:  # noqa: BLE001 - no covariance: no bounds
+        pass
+    d.update(covariance=cov.tolist(), how="MLE")
+    live = type(base).from_dict(d)
+    live.data = data
+    try:
+        live.unit = gap_fit.unit
+    except Exception:  # noqa: BLE001
+        pass
+    return live, gap_fit
+
+
+def _gap_params(gap_fit) -> list:
+    """The distribution's parameters with their 90% two-sided Wald intervals."""
+    out = []
+    for name, value in zip(gap_fit.parameter_names, np.asarray(gap_fit.params, dtype=float)):
+        row = {"name": str(name), "value": float(value)}
+        try:
+            with ignore_warnings(), np.errstate(all="ignore"):
+                lo, hi = (float(v) for v in np.asarray(gap_fit.param_cb(name, alpha_ci=1 - CI_LEVEL), dtype=float))
+            if np.isfinite(lo) and np.isfinite(hi) and lo <= hi:
+                row["ci"] = [lo, hi]
+        except Exception:  # noqa: BLE001
+            pass
+        out.append(row)
+    return out
+
+
+def _gap_gof(gap_fit) -> list:
+    out = []
+    for attr, label in (("aic", "AIC"), ("bic", "BIC"), ("neg_ll", "Neg. log-likelihood")):
+        try:
+            v = float(getattr(gap_fit, attr)())
+        except Exception:  # noqa: BLE001
+            continue
+        if np.isfinite(v):
+            out.append({"id": attr, "label": label, "value": v})
+    return out
+
+
+def _renewal_sentence(mean: float, lower, u: str) -> str:
+    bound = f"; at least {lower:,.4g}{u}, 90% one-sided" if lower is not None and np.isfinite(lower) else ""
+    return (f"Every repair leaves the system as good as new, so failures come on average once every {mean:,.4g}{u} "
+            f"in the long run (the mean time between failures{bound}).")
+
+
+def plain_renewal_payload(np_model, live, gap_fit, inputs: dict, opts: dict, unit: str) -> dict:
+    """The renewal model's result: the distribution of the time between
+    failures with its parameters' 90% intervals, the mean time between
+    failures with its 90% one-sided lower bound (the long-run MTBF: in a
+    renewal process failures come on average once per mean gap), the
+    simulated expected failures per system, each system's next failure, the
+    trend tests and the fit statistics."""
+    out = _base(np_model, inputs, "renewal", opts, unit)
+    dist = opts.get("dist", "weibull")
+    grid = np.linspace(0.0, float(out["end_of_observation"]) or 1.0, _GRID)
+    with ignore_warnings(), np.errstate(all="ignore"):
+        fitted = np.asarray(live.mcf(grid, items=1000, random_state=0), dtype=float)
+        mean = float(gap_fit.mean())
+        try:
+            mean_lower = float(np.ravel(gap_fit.mean_cb(alpha_ci=1 - CI_LEVEL, bound="lower"))[0])
+        except Exception:  # noqa: BLE001
+            mean_lower = None
+    params = _gap_params(gap_fit)
+    shape = next((p for p in params if p["name"] == "beta"), None) if dist == "weibull" else None
+    from backend.recurrent import trend_tests
+
+    tests = trend_tests(live)
+    u = f" {str(unit).strip().lower()}" if str(unit or "").strip() else ""
+    out.update({
+        "params": params,
+        "beta": shape["value"] if shape else None,
+        "beta_ci": shape.get("ci") if shape else None,
+        "growth": None, "growth_basis": None,
+        "rocof": None, "mtbf": None, "rocof_ci": None, "mtbf_ci": None, "demonstrated_mtbf": None,
+        "bounds_method": None,
+        "lifetime": RENEWAL_DIST_NAMES[dist][:1].upper() + RENEWAL_DIST_NAMES[dist][1:],
+        "restoration": None,
+        "repair_test": None,
+        "renewal": {
+            "dist": dist,
+            "mean_gap": mean if np.isfinite(mean) else None,
+            "mean_gap_lower": mean_lower if mean_lower is not None and np.isfinite(mean_lower) else None,
+            "level": CI_LEVEL,
+            "sentence": _renewal_sentence(mean, mean_lower, u),
+            "method": (f"Maximum likelihood: a {RENEWAL_DIST_NAMES[dist]} distribution fitted to the times between "
+                       "failures, each system's time since its last failure censored."),
+        },
+        "next_failure": next_failures(live, inputs),
+        "mcf": {**out["mcf"], "fitted": {"x": grid.tolist(), "mcf": fitted.tolist(), "simulated": True}},
+        "trend": next((t for t in tests if t["id"] == "laplace"), None),
+        "trend_tests": tests,
+        "gof": _gap_gof(gap_fit),
+        "gof_test": {"test": "Cramér-von Mises", "null": "the events follow the fitted intensity", "statistic": None,
+                     "p_value": None, "n_boot": 0, "adequate": None,
+                     "reason": "Not available for the renewal model yet: compare it with the other models by AIC."},
+        "system_residuals": None,
+    })
+    mismatch = mcf_mismatch(out["mcf"].get("observed"), grid, fitted, unit)
+    if mismatch:
+        out.setdefault("warnings", []).append({"id": "mcf_mismatch", "text": mismatch})
+    return _json_safe(out)
 
 
 # ---- A renewal model's next failure at a given age (MCP) ----------------------

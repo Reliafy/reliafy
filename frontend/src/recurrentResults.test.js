@@ -275,3 +275,14 @@ test("rateWords: a small rate per 1,000 hours, never in scientific notation", ()
   assert.equal(rateWords(2e-6, "hours").per, "per 100,000 hours");
   assert.equal(rateWords(null, "hours").value, "—");
 });
+
+test("a renewal model's answer gives its mean time between failures with the one-sided bound, and names its distribution's parameters", async () => {
+  const { recurrentAnswer, paramLabel } = await import("./recurrentResults.js");
+  const r = { family: "renewal", unit: "Hours", model: { id: "renewal", name: "Renewal (as good as new), gamma gaps" },
+    renewal: { dist: "gamma", mean_gap: 417.8, mean_gap_lower: 359.0, level: 0.9 }, n_systems: 6, n_events: 82 };
+  const parts = recurrentAnswer(r);
+  assert.equal(parts[0], "Renewal (as good as new), gamma gaps");
+  assert.equal(parts[1], "mean time between failures 418 hours (at least 359 hours, 90% one-sided)");
+  assert.equal(paramLabel(r, "beta"), "Rate β (per hour)");
+  assert.equal(paramLabel({ ...r, renewal: { dist: "lognormal" } }, "sigma"), "Log-spread σ");
+});
