@@ -118,3 +118,32 @@ test("a what-if beside the answer: as planned, with the change, and the differen
   assert.deepEqual(body.work.whatif, { interval: 500 });
   assert.equal(req({ ...f, work: { ...f.work, whatif: "drop" } }, { distribution_id: "weibull", params: [] }, "hours").work.whatif.drop, true);
 });
+
+
+test("the window: the month presets as before; days, operating hours or the part's own unit as a window", async () => {
+  const { windowOf, windowUnits, windowWords, formWindowWords } = await import("./quickForecast.js");
+  assert.deepEqual(windowOf({ horizon: "24", horizonUnit: "months" }), { months: 24 });
+  assert.deepEqual(windowOf({ horizon: "18", horizonUnit: "months" }), { window: { value: 18, unit: "months" } });
+  assert.deepEqual(windowOf({ horizon: "60", horizonUnit: "days" }), { window: { value: 60, unit: "days" } });
+  assert.deepEqual(windowOf({ horizon: "500", horizonUnit: "operating hours" }), { window: { value: 500, unit: "hours" } });
+  assert.deepEqual(windowOf({ horizon: "300", horizonUnit: "landings" }), { window: { value: 300, unit: "landings" } });
+  // The part's own unit is offered only when it's a use (not hours, not the calendar).
+  assert.deepEqual(windowUnits("landings"), ["days", "weeks", "months", "years", "operating hours", "landings"]);
+  assert.deepEqual(windowUnits("hours"), ["days", "weeks", "months", "years", "operating hours"]);
+  assert.equal(windowWords({ window: { text: "the next 300 landings (60 days)" }, months: null }), "the next 300 landings (60 days)");
+  assert.equal(windowWords({ window: null, months: 24 }), "the next 2 years");
+  assert.equal(formWindowWords({ horizon: "1", horizonUnit: "weeks" }), "the next 1 week");
+  assert.equal(formWindowWords({ horizon: "12", horizonUnit: "months" }), "the next 12 months");
+});
+
+test("a window that can't be read, or in a unit the part doesn't have, is said beside it", async () => {
+  const { BLANK, problems } = await import("./quickForecast.js");
+  const model = { distribution_id: "weibull", params: [] };
+  const f = { ...BLANK, part: true, ages: "100", usePerDay: "5" };
+  assert.equal(problems({ ...f, horizon: "" }, model, "landings").find((p) => p.field === "horizon").text,
+    "Enter how long the window is: so many days, weeks, months or more.");
+  assert.ok(!problems({ ...f, horizon: "300", horizonUnit: "landings" }, model, "landings").some((p) => p.field === "horizon"));
+  assert.ok(problems({ ...f, horizon: "300", horizonUnit: "landings" }, model, "cycles").some((p) => p.field === "horizon"));
+  // A window in landings still needs the landings a unit adds a day.
+  assert.ok(problems({ ...f, usePerDay: "", horizon: "300", horizonUnit: "landings" }, model, "landings").some((p) => p.field === "usePerDay"));
+});

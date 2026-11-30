@@ -23,8 +23,8 @@ import { downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
 import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
-  BLANK, BLANK_WORK, EFFECTS, HORIZON_OPTIONS, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, boundText, changeText,
-  horizonWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey,
+  BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, boundText,
+  changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
 import { cells, countText, headline, hoursText, metaLine, tableRows, tidyMoney } from "../forecastLines.js";
@@ -144,6 +144,7 @@ function Answer({ out, view, money }) {
   const bound = boundText(out);
   if (bound) notes.push(bound);
   notes.push(`Running ${out.running.text}.`);
+  if (out.window?.conversion) notes.push(`The window: ${out.window.conversion}`);
   return (
     <ResultSummary sentence={<b className="ft-lead">{a.lead}</b>}
                    stats={a.detail}>
@@ -237,19 +238,23 @@ function useMoney() {
 // Opened from the Explorer (Open in ›): no form; the records are the inputs, shown as lines by owner.
 function FromRecords({ view, from, root }) {
   const money = useMoney();
-  const [months, setMonths] = useState("12");
+  // The window: 12 months to start with; or so many days, weeks, months or operating hours (the hours go on
+  // dates through the position's own duty or hours rate, said under the answer; refused with neither).
+  const [span, setSpan] = useState({ value: "12", unit: "months" });
   const [got, setGot] = useState({ key: "", out: null, error: null });
   // Supporting tasks changed for a what-if (step 7): {task_id: {mode: "" | "stretch" | "drop", every}}.
   const [changes, setChanges] = useState({});
   const whatif = whatifOf(changes);
-  const key = `${from.kind}:${from.id}:${root || ""}:${months}:${JSON.stringify(whatif)}`;
+  const ask = recordsWindow(span);
+  const key = `${from.kind}:${from.id}:${root || ""}:${JSON.stringify(ask)}:${JSON.stringify(whatif)}`;
   useEffect(() => {
+    if (ask.invalid) return undefined;
     let live = true;
     const t = setTimeout(() => {
-      getForecastLines({ kind: from.kind, id: from.id, root, months, whatif })
+      getForecastLines({ kind: from.kind, id: from.id, root, ...ask, whatif })
         .then((out) => live && setGot({ key, out, error: null }))
         .catch((e) => live && setGot({ key, out: null, error: e.message }));
-    }, Object.keys(whatif).length ? 350 : 0);
+    }, Object.keys(whatif).length || !ask.months ? 350 : 0);
     return () => { live = false; clearTimeout(t); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const out = got.out;
@@ -280,11 +285,14 @@ function FromRecords({ view, from, root }) {
       {out && (
         <Card className={"ft-result" + (busy ? " is-busy" : "")} aria-busy={busy || undefined}>
           <CardHeader title={view.title} subtitle={metaLine(out)}
-                      actions={<Select ariaLabel="Horizon" value={months} onChange={setMonths}
-                                       options={HORIZON_OPTIONS.map((o) => ({ ...o, label: `Next ${o.label}` }))} />} />
+                      actions={<QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={ask.invalid}
+                                              units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
+                                              onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
+                                              onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />} />
           <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>
             Ranges are 90% two-sided. Each task is counted from its schedule (certain); failures are worked out
             from each life model, as the plan leaves them. Nothing here is written back.
+            {out.of?.window?.conversion ? ` The window: ${out.of.window.conversion}` : ""}
           </ResultSummary>
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} />
@@ -325,10 +333,10 @@ function FromRecords({ view, from, root }) {
               <p className="rs-note">A total with a gap is the known total: it leaves these out rather than guess them.</p>
             </section>
           )}
-          <ResultDetails summary="By month">
+          <ResultDetails summary={out.of?.period === "week" ? "By week" : "By month"}>
             <div className="maint-scroll">
               <table className="lib-table ft-table">
-                <caption className="sr-only">By month</caption>
+                <caption className="sr-only">{out.of?.period === "week" ? "By week" : "By month"}</caption>
                 <thead><tr><th scope="col">From</th><th scope="col" className="num">Tasks</th><th scope="col" className="num">Labour hours</th>
                   <th scope="col" className="num">Planned</th><th scope="col" className="num">Failures</th><th scope="col" className="num">Unplanned</th></tr></thead>
                 <tbody>{(out.rows || []).map((r) => (
@@ -343,6 +351,15 @@ function FromRecords({ view, from, root }) {
       )}
     </div>
   );
+}
+
+// The Explorer forecast's window as the server takes it: {months} for 12, 24, 36 or 60 months, else
+// {window, windowUnit}; {invalid} for a value that isn't a number above 0 (nothing is asked).
+function recordsWindow(span) {
+  const v = Number(String(span.value).replace(/,/g, ""));
+  if (!(v > 0)) return { invalid: true };
+  if (span.unit === "months" && [12, 24, 36, 60].includes(v)) return { months: v };
+  return { window: v, windowUnit: span.unit === HOURS_WINDOW ? "hours" : span.unit };
 }
 
 // {task_id: {mode, every}} → the what-if the server takes ({task_id: {drop} | {interval}}), changed tasks only.
@@ -395,6 +412,15 @@ export default function ForecastTool() {
   const from = fromParam(params);
   if (from) return <FromRecords key={`${from.kind}:${from.id}`} view={view} from={from} root={params.get("root")} />;
   return <SentenceTool view={view} />;
+}
+
+// What the window's unit goes by, said under it: a window in use is put on the calendar at its rate.
+function horizonHelp(windowUnit, partUnit, runPer) {
+  if (windowUnit === HOURS_WINDOW) return runPer === "all" ? "Put on the calendar at 24 h a day (running all the time)." : "Put on the calendar at the running hours above.";
+  if (windowUnit && partUnit && windowUnit === partUnit && !isHours(partUnit) && !isCalendar(partUnit)) {
+    return `Put on the calendar at the ${unitInText(partUnit)} a unit adds a day.`;
+  }
+  return null;
 }
 
 function SentenceTool({ view }) {
@@ -460,8 +486,11 @@ function SentenceTool({ view }) {
                                onChange={(x) => set({ runHours: x })} />
               </Field>
             )}
-            <Field label="Horizon">
-              <Select value={form.horizon} options={HORIZON_OPTIONS.map((h) => ({ ...h, label: `Next ${h.label}` }))} onChange={(v) => set({ horizon: v })} />
+            <Field label="Next" id="ft-horizon" error={errorOf("horizon")}
+                   help={horizonHelp(form.horizonUnit, unit, form.runPer)}>
+              <QuantityInput type="text" label="Next" chars={5} value={form.horizon} placeholder="12"
+                             units={windowUnits(form.part ? unit : "")} unit={form.horizonUnit || "months"} unitLabel="Unit of the window"
+                             onChange={(x) => set({ horizon: x })} onUnitChange={(v) => set({ horizonUnit: v })} />
             </Field>
           </div>
 
@@ -619,14 +648,14 @@ function SentenceTool({ view }) {
       {!run.out && !run.error && (
         <Card className="ft-result ft-empty">
           <p className="ft-empty-text">{run.busy ? "Working it out…" : <>Set the inputs and press <b>Calculate</b>.</>}</p>
-          <p className="ft-quiet">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over the next {form.horizon} months, by month, with the likely range (90% two-sided). Nothing is saved.</p>
+          <p className="ft-quiet">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over {formWindowWords(form)}, by period, with the likely range (90% two-sided). Nothing is saved.</p>
         </Card>
       )}
       {out && (
         <Card className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined}>
           <CardHeader title={view.title}
                       subtitle={stale ? "Inputs changed: Calculate again to update this answer."
-                        : `${out.units.toLocaleString("en-GB")} ${out.units === 1 ? "unit" : "units"} · ${horizonWords(out.months)}`}
+                        : `${out.units.toLocaleString("en-GB")} ${out.units === 1 ? "unit" : "units"} · ${windowWords(out)}`}
                       actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), `${view.title.toLowerCase().replace(/ /g, "-")}.csv`)}>Export CSV</button>} />
           <Answer out={out} view={view.value} money={money} />
           <WhatIf out={out} view={view.value} money={money} />

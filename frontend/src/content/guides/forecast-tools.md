@@ -32,8 +32,10 @@ For a forecast you keep, with each item named and its own usage, use
 ## Fill in the inputs
 
 At the top: **Units**, **Running** (all the time, so many hours a day, or so
-many hours a week) and the **Horizon**. Then add one or both of these
-sections (each has **Add** and **Remove** at its right):
+many hours a week) and **Next**, the window to forecast: so many days, weeks,
+months or years, so many **operating hours**, or so many of the part's own
+unit when its life is counted in use (landings, cycles, starts). Then add one
+or both of these sections (each has **Add** and **Remove** at its right):
 
 - **Work on a schedule**: what the work is, how often (every so many hours,
   days, weeks, months or years) and what it needs **each time**. No model is
@@ -49,6 +51,15 @@ sections (each has **Add** and **Remove** at its right):
   come with a likely range. They're *worked out* (exact arithmetic, the same
   as a forecast opened from the Explorer), not simulated; only a list of more
   than 60 different ages is simulated, and the answer says so.
+
+A window in use is put on the calendar at its rate, and the answer says how:
+operating hours through **Running** ("500 operating hours at 10 h a day is 50
+days on the calendar"), and the part's own unit through the use a unit adds a
+day (four aircraft deploying for 300 landings each at 5 landings a day: "300
+landings at 5 landings a day (each unit) is 60 days"). With no rate given, it
+says what's missing rather than guess one. A window of up to 92 days is shown
+by day, whole weeks by week, whole months by month; any other length is split
+into equal periods of about a week, and the answer says how long each is.
 
 Each view asks only its own extra: on **Labour hours**, the hours each time and
 the hours if it fails; on **Costs**, the cost each time and the cost if it
@@ -158,10 +169,14 @@ and one whose finds have nothing recorded for them (**Add** opens the form for
 a follow-on there). A total
 with a gap says it's the **known** total; nothing is guessed.
 
-The horizon is from today, 12 months unless you choose 2, 3 or 5 years. The
-running hours come from the position's duty, else the rate of its hours
+The window is from today: 12 months unless you set another number of days,
+weeks or months, or **operating hours**. Operating hours go on dates through
+the position's own duty, else the rate of its hours readings, and the answer
+says when they're reached ("Haul truck 7 runs 500 operating hours by 18 Dec
+2026, 25 days"). A position with neither is refused for a window in hours
+rather than assumed to run all day. The running hours come from the position's duty, else the rate of its hours
 readings, else 24 hours a day, and the line under the title says which. **By
-month** gives the tasks, labour hours, planned cost, failures and unplanned cost
+month** (by week for a window under about four months) gives the tasks, labour hours, planned cost, failures and unplanned cost
 for each month. Nothing is written back to the Explorer.
 
 **Open in › Optimise** opens [Optimal replacement](/strategy/replacement) with

@@ -24,6 +24,7 @@ certain lines are added to both ends. Built from ``position_forecast``'s answer;
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 
 import numpy as np
@@ -573,10 +574,91 @@ def worth(base: dict, dropped: dict, task: dict) -> dict:
     return out
 
 
-def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None) -> dict:
+WINDOW_UNITS = {"days": 1, "weeks": 7}
+HOURS_WORDS = {"h", "hr", "hrs", "hour", "hours", "operating hours", "running hours"}
+MAX_WINDOW_DAYS = 3653
+
+
+def _plural(value: float, unit: str) -> str:
+    word = unit[:-1] if abs(value - 1) < 1e-12 and unit.endswith("s") else unit
+    return f"{value:,.6g} {word}"
+
+
+def window_end(m, position_id: str, root, start, window) -> tuple:
+    """``(last day, window)`` for a window of so many days, weeks or months, or operating hours: those
+    go on the calendar through the position's own hours (its duty, else its hours counter's rate, as
+    its forecast counts them), and the conversion is said. With neither, refused: never assumed."""
+    from datetime import timedelta
+
+    from dateutil.relativedelta import relativedelta
+
+    from backend.maintenance import position_forecast as pf
+    from backend.maintenance.service import Invalid
+
+    if not isinstance(window, dict):
+        raise Invalid("window is {value, unit}: days, weeks, months or operating hours.")
+    try:
+        value = float(window.get("value"))
+    except (TypeError, ValueError):
+        raise Invalid("Say how long the window is: so many days, weeks, months or operating hours.") from None
+    if not (math.isfinite(value) and value > 0):
+        raise Invalid("The window must be more than 0.")
+    unit = str(window.get("unit") or "days").strip().lower()
+    unit = unit if unit.endswith("s") or unit in HOURS_WORDS else unit + "s"
+    out = {"value": value, "conversion": None, "basis": None}
+    if unit in WINDOW_UNITS:
+        end = start + timedelta(days=max(1, math.ceil(value * WINDOW_UNITS[unit] - 1e-9)) - 1)
+        out["unit"] = unit
+    elif unit in ("months", "years"):
+        months = value * (12 if unit == "years" else 1)
+        if abs(months - round(months)) > 1e-9:
+            raise Invalid(f"A window in {unit} is a whole number of months: give it in days or weeks instead.")
+        end = start + relativedelta(months=int(round(months))) - relativedelta(days=1)
+        out["unit"] = unit
+    elif unit in HOURS_WORDS:
+        pos = m._get(position_id, "Position")
+        far = start + timedelta(days=MAX_WINDOW_DAYS + 1)
+        hours = pf._hours_map(m, pos, root, start, far)
+        name = (m.s.node(m.org, pos["id"]) or {}).get("name") or "This position"
+        if hours is None:
+            raise Invalid(f"{name} has no duty and no hours readings to give a rate, so a window in operating hours "
+                          "can't be put on dates. Set its duty (operating plan), or give the window in days, weeks or "
+                          "months. It isn't assumed.")
+        usage = hours["usage"]
+        try:
+            now = float(usage.at(start)["hours"])
+            crossing = usage.when(hours=now + value)
+        except (KeyError, ValueError, TypeError):
+            crossing = None
+        moment = getattr(crossing, "moment", None)
+        if moment is None:
+            raise Invalid(f"{name} doesn't run {_plural(value, 'operating hours')} within 10 years on its duty: give a "
+                          "shorter window, or one in days, weeks or months.")
+        day = moment.date() if hasattr(moment, "date") else moment
+        if hasattr(moment, "hour") and (moment.hour, moment.minute, moment.second, moment.microsecond) == (0, 0, 0, 0):
+            day = day - timedelta(days=1)  # reached at midnight: the day before is the window's last
+        end = max(start, day)
+        out["unit"] = "operating hours"
+        out["basis"] = hours["basis"]["text"]
+        out["conversion"] = (f"{name} runs {_plural(value, 'operating hours')} by {end.day} {end:%b %Y}, "
+                             f"{_plural((end - start).days + 1, 'days')}. {hours['basis']['text']}.")
+    else:
+        raise Invalid("The window is in days, weeks, months or operating hours.")
+    days = (end - start).days + 1
+    if days > MAX_WINDOW_DAYS:
+        raise Invalid("The window is at most 10 years.")
+    out["days"] = days
+    out["text"] = f"the next {_plural(value, out['unit'])}" + (f" ({_plural(days, 'days')})" if out["conversion"] else "")
+    return end, out
+
+
+def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None,
+                  window=None) -> dict:
     """The forecast with its lines for an Explorer node (Open in ›): a position and everything
     below it, one task (the position it's on, that task and the failures of the modes it serves),
-    or a work package (its tasks, from where they meet). From today for ``months`` whole months."""
+    or a work package (its tasks, from where they meet). From today for ``months`` whole months, or
+    for ``window`` {value, unit}: days, weeks, months or the opened position's operating hours
+    (:func:`window_end`)."""
     from datetime import date
 
     from dateutil.relativedelta import relativedelta
@@ -585,12 +667,13 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
     from backend.maintenance.forecast_details import _package_tasks
     from backend.maintenance.service import Invalid, _subject
 
-    try:
-        months = int(months or 12)
-    except (TypeError, ValueError):
-        raise Invalid("months is 12, 24, 36 or 60.") from None
-    if months not in MONTHS:
-        raise Invalid("months is 12, 24, 36 or 60.")
+    if window in (None, "", {}):
+        try:
+            months = int(months or 12)
+        except (TypeError, ValueError):
+            raise Invalid("months is 12, 24, 36 or 60.") from None
+        if months not in MONTHS:
+            raise Invalid("months is 12, 24, 36 or 60.")
     task_ids = None
     if kind == "position":
         position_id = m._get(str(node_id), "Position")["id"]
@@ -637,13 +720,22 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
     else:
         raise Invalid("Forecast a position, a task or a package.")
     start = date.fromisoformat(m.today())
-    end = start + relativedelta(months=months) - relativedelta(days=1)
+    said = None
+    if window in (None, "", {}):
+        end = start + relativedelta(months=months) - relativedelta(days=1)
+    else:
+        end, said = window_end(m, position_id, root, start, window)
+        months = None
+    # By month; a window under about four months by week.
+    period = "week" if said and said["days"] <= 122 else "month"
+
     def run(plan=None):
-        return pf.position_forecast(m, position_id, root, "month", None, fetch=fetch, end=end.isoformat(),
+        return pf.position_forecast(m, position_id, root, period, None, fetch=fetch, end=end.isoformat(),
                                     task_ids=task_ids, whatif=plan)
 
     out = run()
-    out["of"] = {"kind": kind, "id": str(node_id), "name": name, "months": months}
+    out["of"] = {"kind": kind, "id": str(node_id), "name": name, "months": months, "window": said,
+                 "period": period, "end": end.isoformat()}
     # Supporting tasks: each one's worth (dropped against as planned), and the what-if asked for.
     from backend.maintenance import support_whatif
 

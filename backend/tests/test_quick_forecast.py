@@ -4,6 +4,8 @@ or both, as lines with one owner each. The figures are the plan's worked example
 schedule counts exactly, and the part's failures are worked out (RePyability, not simulated), so they
 agree with the lines by owner from the Explorer."""
 
+import math
+
 import pytest
 
 from backend.services.fleet import FleetValidationError
@@ -189,3 +191,103 @@ def test_supporting_work_stretched_and_its_worth():
                               "part": {**ENGINE, "age": 9000, "cost_if_fails": 180000}})
     assert [x["owner_kind"] for x in dropped["whatif"]["lines"]] == ["failure"]
     assert dropped["whatif"]["lines"][0]["times"]["expected"] == pytest.approx(1.139, abs=0.003)
+
+
+# ---- a window in days, operating hours or the part's own unit (spares by landings) -------------------
+
+BRAKE = {"distribution_id": "weibull", "params": [{"name": "alpha", "value": 300}, {"name": "beta", "value": 3}],
+         "unit": "landings", "name": "Brake"}
+BRAKE_AGES = [220, 40, 180, 260, 90, 150, 10, 200]
+
+
+def _renewals_from_age(age: float, window: float, h: float = 0.25) -> float:
+    """Expected renewals in ``window`` for a Weibull(300, 3) part now ``age`` old, replaced as new at each
+    failure: M_a(w) = F_a(w) + ∫ m(w - s) dF_a(s), with m the renewal function from new (m = F + m * dF),
+    on a grid of step h. Worked here independently of the app's engine."""
+    import numpy as np
+
+    t = np.arange(0.0, window + h / 2, h)
+    F = 1.0 - np.exp(-(t / 300.0) ** 3)
+    dF = np.diff(F)
+    m = np.zeros_like(t)
+    for k in range(1, len(t)):
+        m[k] = F[k] + float(np.dot(m[k - 1::-1][:k], dF[:k]))
+    s0 = math.exp(-(age / 300.0) ** 3)
+    Fa = 1.0 - np.exp(-((age + t) / 300.0) ** 3) / s0
+    dFa = np.diff(Fa)
+    return float(Fa[-1] + np.dot(m[-2::-1], dFa))
+
+
+def test_brake_spares_for_a_window_counted_in_landings():
+    """Eight brakes (Weibull 300 landings, shape 3) at their wear today, a deployment of 300 landings each at
+    5 landings a day: 300 landings is 60 days, said; 8.92 brake changes expected (the renewal equation from
+    each age, worked here: 8.920); 11 to hold for a 95% chance of not running out over the 60 days."""
+
+    part = {**BRAKE, "ages": BRAKE_AGES, "use_per_day": 5}
+    out = quick_forecast({"start": "2026-12-01", "window": {"value": 300, "unit": "landings"}, "part": part,
+                          "spares": {"service_level": 0.95, "lead_time": 60}})
+    w = out["window"]
+    assert w["unit"] == "landings" and w["days"] == 60 and w["text"] == "the next 300 landings (60 days)"
+    assert w["conversion"] == "300 landings at 5 landings a day (each unit) is 60 days on the calendar."
+    assert out["notes"][0] == f"The window: {w['conversion']}"
+    assert out["period_label"] == "days" and out["periods"] == 60 and out["end"] == "2027-01-29"
+    hand = sum(_renewals_from_age(a, 300.0) for a in BRAKE_AGES)
+    assert hand == pytest.approx(8.920, abs=0.005)
+    fail = _line(out, "failure")
+    assert fail["times"]["expected"] == pytest.approx(hand, abs=0.01)
+    assert out["part"]["spares"]["hold"] == 11
+    # The same window in days gives the same answer; from new it would be far fewer (5.38).
+    days = quick_forecast({"start": "2026-12-01", "window": {"value": 60, "unit": "days"}, "part": part})
+    assert _line(days, "failure")["times"]["expected"] == pytest.approx(fail["times"]["expected"], rel=1e-9)
+    assert days["window"]["conversion"] is None and days["window"]["text"] == "the next 60 days"
+    new = quick_forecast({"start": "2026-12-01", "window": {"value": 300, "unit": "landings"},
+                          "part": {**part, "ages": [0] * 8}})
+    assert _line(new, "failure")["times"]["expected"] == pytest.approx(8 * _renewals_from_age(0.0, 300.0), abs=0.01)
+    assert _line(new, "failure")["times"]["expected"] == pytest.approx(5.38, abs=0.01)
+
+
+def test_a_window_in_use_with_no_rate_is_refused_never_assumed():
+    part = {**BRAKE, "ages": BRAKE_AGES}
+    with pytest.raises(FleetValidationError, match="landings a unit adds a day.*isn't assumed"):
+        quick_forecast({"window": {"value": 300, "unit": "landings"}, "part": part})
+    # Operating hours with no running hours given: refused (the default "all the time" isn't used for it).
+    with pytest.raises(FleetValidationError, match="operating hours needs how many hours a unit runs"):
+        quick_forecast({"window": {"value": 500, "unit": "hours"}, "part": {**ENGINE, "age": 0}})
+    with pytest.raises(FleetValidationError, match="days, weeks, months, years or operating hours, or the part's own"):
+        quick_forecast({"window": {"value": 300, "unit": "cycles"}, "part": {**part, "use_per_day": 5}})
+    with pytest.raises(FleetValidationError, match="from 1 day to 10 years"):
+        quick_forecast({"window": {"value": 20, "unit": "years"}, "part": {**ENGINE, "age": 0}})
+
+
+def test_a_window_in_operating_hours_goes_on_the_calendar_at_the_running_hours():
+    """500 operating hours at 10 h a day is 50 days: the engine's failures over 500 h of running from 9,000 h,
+    exactly F(9,500 | 9,000) plus the (negligible) chance of a second, and the same as a 50-day window."""
+    out = quick_forecast({"start": START, "running": {"hours": 10, "per": "day"},
+                          "window": {"value": 500, "unit": "hours"}, "part": {**ENGINE, "age": 9000}})
+    assert out["window"]["days"] == 50 and out["window"]["unit"] == "operating hours"
+    assert out["window"]["conversion"] == "500 operating hours at 10 h a day is 50 days on the calendar."
+    days = quick_forecast({"start": START, "running": {"hours": 10, "per": "day"},
+                           "window": {"value": 50, "unit": "days"}, "part": {**ENGINE, "age": 9000}})
+    assert _line(out, "failure")["times"]["expected"] == pytest.approx(_line(days, "failure")["times"]["expected"],
+                                                                      rel=1e-9)
+    once = 1 - math.exp(-((9500 / 14000) ** 2.2 - (9000 / 14000) ** 2.2))
+    assert _line(out, "failure")["times"]["expected"] == pytest.approx(once, rel=2e-3)
+
+
+def test_how_a_window_is_split():
+    """Up to 92 whole days by day; whole weeks by week; whole months as before; anything else in equal
+    periods of about a week, said."""
+    part = {**ENGINE, "age": 0}
+    six = quick_forecast({"start": START, "window": {"value": 6, "unit": "weeks"}, "part": part})
+    assert (six["period_label"], six["periods"], six["end"]) == ("days", 42, "2027-01-04")
+    year = quick_forecast({"start": START, "window": {"value": 52, "unit": "weeks"}, "part": part})
+    assert (year["period_label"], year["periods"]) == ("weeks", 52)
+    months = quick_forecast({"start": START, "window": {"value": 18, "unit": "months"}, "part": part})
+    assert (months["period_label"], months["periods"], months["months"]) == ("months", 18, 18)
+    odd = quick_forecast({"start": START, "running": {"hours": 8, "per": "day"},
+                          "window": {"value": 500, "unit": "hours"}, "part": part})
+    assert odd["window"]["days"] == 62.5 and odd["period_label"] == "periods" and odd["periods"] == 9
+    assert odd["period_days"] == pytest.approx(62.5 / 9) and odd["end"] == "2027-01-25"
+    assert any(n.startswith("Split into 9 equal periods of 6.94444 days") for n in odd["notes"])
+    # The four month presets are unchanged.
+    assert quick_forecast({"start": START, "months": 12, "part": part})["window"] is None
