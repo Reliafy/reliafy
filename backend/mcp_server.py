@@ -7971,7 +7971,7 @@ def growth_projection(
     return _projection_out(payload)
 
 
-_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1")
+_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1", "renewal")
 
 
 def fit_recurrent_model(
@@ -7981,7 +7981,8 @@ def fit_recurrent_model(
         "reliability-growth model), duane, hpp (constant rate), cox_lewis (log-linear). Covariates on the repair "
         "rate: pi_nhpp (proportional intensity; needs covariates). Imperfect repair (each repair restores part "
         "of the age; Weibull time to failure): grp_i / grp_ii (generalized renewal, Kijima I / II), ara, ari, "
-        "g1."))] = "crow_amsaa",
+        "g1. renewal: every repair as good as new, the times between failures from one distribution (dist)."
+        ))] = "crow_amsaa",
     name: Annotated[Optional[str], Field(description="Name for the saved model (required unless save=false).")] = None,
     save: Annotated[bool, Field(description="Save the model (default). false: fit and report only, nothing "
                                             "stored.")] = True,
@@ -8025,6 +8026,8 @@ def fit_recurrent_model(
         "pi_nhpp and ari: the baseline failure-rate model (default crow_amsaa)."))] = None,
     memory: Annotated[Optional[Union[int, Literal["all"]]], Field(description=(
         "ara and ari: how many past repairs each repair acts on (default 2 for ara, 1 for ari), or 'all'."))] = None,
+    dist: Annotated[Optional[Literal["weibull", "lognormal", "gamma", "exponential"]], Field(description=(
+        "renewal: the distribution of the time between failures (default weibull)."))] = None,
     unit: _FitUnit = None,
 ) -> dict[str, Any]:
     """Fit a recurrent-event (repairable-system) model to failure histories, many
@@ -8084,7 +8087,7 @@ def fit_recurrent_model(
             mapping["z"] = list(covariates)
         df = pd.DataFrame(cols)
         dataset = None
-    options = {k: v for k, v in (("baseline", baseline), ("m", memory)) if v is not None}
+    options = {k: v for k, v in (("baseline", baseline), ("m", memory), ("dist", dist)) if v is not None}
     spec = {"mapping": mapping, "model_id": model, "unit": (unit or "").strip(), **({"options": options} if options else {}),
             **({"windows": recurrent_models.parse_windows(windows)} if windows else {}),
             **({"record_end": float(observed_to)} if dataset is not None and observed_to is not None

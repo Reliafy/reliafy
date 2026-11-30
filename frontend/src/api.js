@@ -1545,6 +1545,7 @@ function recurrentForm(file, { datasetId, mapping, model, unit, name, options, w
   for (const [k, v] of recurrentFields(mapping)) form.append(k, v);
   if (options?.baseline) form.append("baseline", options.baseline);
   if (options?.m != null && options.m !== "") form.append("m", String(options.m));
+  if (options?.dist) form.append("dist", options.dist);
   if (windows && String(windows).trim()) form.append("windows", windows);
   // One end of test for every system with no end of record of its own.
   if (recordEnd != null && String(recordEnd).trim()) form.append("record_end", String(recordEnd).trim());

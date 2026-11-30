@@ -290,7 +290,8 @@ def _stale_results(doc: RecurrentModelDoc) -> bool:
         return True
     if results.get("ci_level") != recurrent_fit.CI_LEVEL:
         return True
-    return results.get("family") == "renewal" and "ci_method" not in (results.get("restoration") or {})
+    return (results.get("family") == "renewal" and (results.get("model") or {}).get("id") != "renewal"
+            and "ci_method" not in (results.get("restoration") or {}))
 
 
 def current_results(db, doc: RecurrentModelDoc) -> RecurrentModelDoc:

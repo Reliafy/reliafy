@@ -46,7 +46,7 @@ const FAMILIES = [
 const FAMILY_DESC = {
   nhpp: "Each repair puts the system back as it was just before the failure (as bad as old): the trend is in the failure rate over time.",
   regression: "The failure rate differs between systems by their covariates (site, duty, operating condition).",
-  renewal: "Each repair restores part of the system's age (between as good as new and as bad as old): how much is estimated.",
+  renewal: "Each repair restores some or all of the system's age: the renewal model takes every repair as good as new; the others estimate how much it restores.",
 };
 const MEMORY = [
   { value: "1", label: "The last repair" },
@@ -87,6 +87,7 @@ export default function RecurrentNewPage() {
   const [detail, setDetail] = useState(null); // the dataset (getDataset)
   const [model, setModel] = useState("crow_amsaa");
   const [baselines, setBaselines] = useState([]);
+  const [renewalDists, setRenewalDists] = useState([]);
   const [options, setOptions] = useState({});
   // Observation gaps: window columns (ws, we) or windows typed in (#65).
   const [gaps, setGaps] = useState({ ws: "", we: "" });
@@ -114,6 +115,7 @@ export default function RecurrentNewPage() {
     getRecurrentOptions().then((o) => {
       setModelOpts(o.models || []);
       setBaselines(o.baselines || []);
+      setRenewalDists(o.renewal_dists || []);
     }).catch(() => {});
     listDatasets().then((d) => setDatasets(d.datasets || [])).catch(() => setDatasets([]));
   }, []);
@@ -563,6 +565,14 @@ export default function RecurrentNewPage() {
                 {MODEL_DESC[model] || modelEntry.desc}
                 {MODEL_DESC[model] && <RefLink entryId={model} label="What is this growth model?" />}
               </p>
+            )}
+            {model === "renewal" && renewalDists.length > 0 && (
+              <div className="dist-field" style={{ width: 320, maxWidth: "100%" }}>
+                <span className="dist-label">Time between failures</span>
+                <Select value={options.dist || "weibull"} ariaLabel="Distribution of the time between failures"
+                        onChange={(v) => setOptions((o) => ({ ...o, dist: v }))}
+                        options={renewalDists.map((d) => ({ value: d.id, label: d.name }))} />
+              </div>
             )}
             {(model === "ara" || model === "ari") && (
               <p className="muted-line m-0">

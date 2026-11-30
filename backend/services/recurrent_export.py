@@ -118,7 +118,7 @@ def _common_head(doc, what: str, notes: list[str], imports: list[str]) -> list[s
         "import numpy as np",
         "import pandas as pd",
         "import surpyval",
-        f"from surpyval.recurrent import {', '.join(sorted(set(imports)))}",
+        *([f"from surpyval.recurrent import {', '.join(sorted(set(imports)))}"] if imports else []),
         "",
         *px.PRINT_HELPERS,
         "",
@@ -584,6 +584,54 @@ if est is not None:
         print_interval("Share restored by each repair", est, *(ci or (None, None)))'''.splitlines()
 
 
+# ---- Renewal (as good as new) -----------------------------------------------------------
+
+_DIST_CLASS = {"weibull": "Weibull", "lognormal": "LogNormal", "gamma": "Gamma", "exponential": "Exponential"}
+
+
+def _plain_renewal_script(doc, df: pd.DataFrame) -> str:
+    spec = doc.spec or {}
+    mapping = spec.get("mapping") or {}
+    opts = extra.clean_options("renewal", spec.get("options"))
+    gaps, c, _ = extra.renewal_gaps(rec.build_inputs(df, mapping))
+    cls = _DIST_CLASS[opts["dist"]]
+    notes = [
+        f"Model: {extra.model_name('renewal', opts)}: every repair leaves the system as good as new, so each "
+        "time between failures comes from one distribution.",
+        "Each row is one time between failures: from new to a system's first failure, from each failure to "
+        "the next, and from its last failure to the end of its record (censored = 1, still running).",
+    ]
+    lines = _common_head(doc, "a repairable-system model (renewal, as good as new)", notes, [])
+    lines += [f"{cls} = surpyval.{cls}", "",
+              "# The times between failures, after the app's preparation.",
+              *px.csv_block("GAPS", pd.DataFrame({"gap": gaps, "censored": c.astype(int)})), "",
+              'gaps = pd.read_csv(io.StringIO(GAPS))',
+              "",
+              "# Fit the distribution by maximum likelihood: the renewal process's likelihood.",
+              "with warnings.catch_warnings(), np.errstate(all='ignore'):",
+              "    warnings.simplefilter('ignore')",
+              f"    model = {cls}.fit(gaps['gap'].to_numpy(dtype=float), gaps['censored'].to_numpy(dtype=int), "
+              "unit=MODEL_UNIT)",
+              *_PLAIN_RENEWAL_REPORT]
+    return px.assemble(lines)
+
+
+_PLAIN_RENEWAL_REPORT = '''
+for name, value in zip(model.parameter_names, np.asarray(model.params, dtype=float)):
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore")
+        lo, hi = (float(v) for v in np.ravel(model.param_cb(name, alpha_ci=1 - LEVEL)))
+    print_interval(f"Parameter {name}", float(value), lo, hi)
+
+# The mean time between failures: in a renewal process failures come on
+# average once per mean gap in the long run. Its 90% one-sided lower bound.
+with warnings.catch_warnings(), np.errstate(all="ignore"):
+    warnings.simplefilter("ignore")
+    lower = float(np.ravel(model.mean_cb(alpha_ci=1 - LEVEL, bound="lower"))[0])
+print_bound("Mean time between failures", float(model.mean()), lower, unit=UNIT)
+print_value("AIC", float(model.aic()))'''.splitlines()
+
+
 # ---- Built from parameters (no data) ---------------------------------------------------
 
 
@@ -639,6 +687,8 @@ def export_python(db, model, owners=None) -> tuple[str, str]:
         return name, _nhpp_script(model, df)
     if model_id == "pi_nhpp":
         return name, _regression_script(model, df)
+    if model_id == "renewal":
+        return name, _plain_renewal_script(model, df)
     if model_id in _RENEWAL_CALL:
         return name, _renewal_script(model, df)
     raise FitError(f"Download as Python doesn't cover “{model_id}” models yet.")
