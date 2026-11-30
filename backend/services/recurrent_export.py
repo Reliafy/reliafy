@@ -178,7 +178,7 @@ def _nhpp_script(doc, df: pd.DataFrame) -> str:
         lines += _DUANE_TWIN
     else:
         lines += ["bounds_model = model"]
-    lines += ["", f"MODEL_ID = {model_id!r}", *_NHPP_REPORT]
+    lines += ["", f"MODEL_ID = {model_id!r}", f"FITTER = {cls}", *_NHPP_REPORT]
     return px.assemble(lines)
 
 
@@ -323,7 +323,50 @@ for test_id, label in (("laplace", "Laplace"), ("mil_hdbk_189c", "MIL-HDBK-189C"
             tt = model.trend_test(test_id)
     except Exception:
         continue
-    print_value(f"{label} trend test p-value", float(tt.p_value))'''.splitlines()
+    print_value(f"{label} trend test p-value", float(tt.p_value))
+
+# A system's next failure (the Calculator's "Next failure" card, minimal
+# repair): at AGE, the chance of a failure in the next AHEAD is
+# 1 - exp(-(L(AGE + AHEAD) - L(AGE))), L the cumulative failures. Its 90%
+# one-sided upper bound, and the median time's 90% one-sided lower bound,
+# come from 2,000 draws of the fitted parameters (normal on the log scale
+# for a positive one, from the fit's covariance, seed 0), as the app's do.
+# Change AGE and AHEAD to the system's age now and the stretch you ask about.
+AGE = float(END)
+AHEAD = float(END) / 10
+
+
+def next_failure(m, age, ahead):
+    lam_a = float(np.ravel(m.cif(np.array([age])))[0])
+    mu = float(np.ravel(m.cif(np.array([age + ahead])))[0]) - lam_a
+    median = float(np.ravel(m.inv_cif(np.array([lam_a + np.log(2.0)])))[0]) - age
+    return -np.expm1(-mu), median
+
+
+chance, median = next_failure(model, AGE, AHEAD)
+chance_up = median_low = None
+try:
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore")
+        cov = np.asarray(bounds_model.covariance(), dtype=float)
+        p = np.asarray(bounds_model.params, dtype=float)
+        logs = np.zeros(p.size, dtype=bool) if MODEL_ID == "cox_lewis" else p > 0
+        J = np.where(logs, 1.0 / np.where(logs, p, 1.0), 1.0)
+        cov_t = cov * np.outer(J, J)
+        centre = np.where(logs, np.log(np.where(logs, p, 1.0)), p)
+        draws = np.random.default_rng(0).multivariate_normal(centre, (cov_t + cov_t.T) / 2.0, size=2000,
+                                                              check_valid="raise", method="eigh")
+        draws = np.where(logs, np.exp(draws), draws)
+        fitter = CrowAMSAA if bounds_model is not model else FITTER  # Duane's twin on SurPyval 0.26
+        pairs = np.array([next_failure(fitter.from_params(list(row)), AGE, AHEAD) for row in draws])
+    ok_c, ok_m = pairs[np.isfinite(pairs[:, 0]), 0], pairs[np.isfinite(pairs[:, 1]), 1]
+    chance_up = float(np.quantile(ok_c, 0.90)) if ok_c.size else None
+    median_low = max(0.0, float(np.quantile(ok_m, 0.10))) if ok_m.size else None
+except Exception:
+    pass
+print_value("Next failure: system age", AGE, UNIT)
+print_bound(f"Chance of a failure in the next {AHEAD:g}", chance, chance_up, side="upper")
+print_bound("Median time to the next failure", median, median_low, unit=UNIT)'''.splitlines()
 
 
 # ---- Proportional intensity (covariates) --------------------------------------------

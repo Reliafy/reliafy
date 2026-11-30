@@ -1616,6 +1616,17 @@ export function recurrentFromNow(id, horizon, serviceLevel = null) {
   });
 }
 
+// A system's next failure at its age (the analyse next_failure tool's
+// numbers): the chance of a failure within ``within`` with its 90% one-sided
+// upper bound, and the time to it. Read-only.
+export function recurrentNextFailure(id, { age, within = null, quantiles = null } = {}) {
+  return request(`/api/recurrent/models/${id}/next-failure`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ age, within, quantiles }),
+  });
+}
+
 // Optimal overhaul interval (minimal repair between overhauls) — read-only.
 // Overhaul every X, replace after N overhauls (Strategy › Overhaul and replace): `recurrent_model_id`
 // (a saved repairable model) or `form` + `params`, the costs, overhaul_restores (%), optional

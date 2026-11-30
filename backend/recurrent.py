@@ -1387,7 +1387,10 @@ def next_failure(model, age, within=None, quantiles=None) -> dict:
     if _is_renewal(model):
         from backend import recurrent_models as extra
 
-        return extra.renewal_next_failure(model, age, within=within, quantiles=quantiles)
+        out = extra.renewal_next_failure(model, age, within=within, quantiles=quantiles)
+        out["bounds_note"] = ("No bounds for an imperfect-repair model's next failure yet: the figures are the "
+                              "fit's best estimate.")
+        return out
     age = float(age)
     if not np.isfinite(age) or age < 0:
         raise FitError("The age must be zero or a positive time.")
@@ -1416,6 +1419,7 @@ def next_failure(model, age, within=None, quantiles=None) -> dict:
             qs.append({"q": q, "time_ahead": float(t), "age_at": float(t + age)})
         with ignore_warnings():
             mean, _ = quad(lambda t: np.exp(-ahead(t)), 0.0, np.inf, limit=200)
+    bounds_note = _next_failure_bounds(model, age, rows, qs)
     return _json_safe({
         "age": age,
         "rocof": rocof,
@@ -1423,9 +1427,62 @@ def next_failure(model, age, within=None, quantiles=None) -> dict:
         "mean_time_to_next_failure": float(mean),
         "quantiles": qs,
         "within": rows,
+        "level": NEXT_FAILURE_LEVEL,
+        "bounds_note": bounds_note,
         "assumption": ("Minimal repair: each failure is repaired to the state just before it, so the system's "
                        "failures follow the model's Poisson process from its current age."),
     })
+
+
+#: The level of the next-failure bounds: one-sided, on the safe side (an
+#: upper bound on the chance of a failure, a lower bound on the time to it),
+#: as backend.levels has it for a probability of failure and a life.
+NEXT_FAILURE_LEVEL = 0.90
+
+
+def _next_failure_bounds(model, age: float, rows: list, qs: list) -> str:
+    """Add the fit's uncertainty to a minimal-repair next failure, in place:
+    each ``within`` row's 90% one-sided upper bound on the chance of a
+    failure (``prob_failure_upper``) and each quantile's 90% one-sided lower
+    bound on the time to it (``time_ahead_lower``). From the same parameter
+    draws the Calculator's window range uses (normal on the log scale for a
+    positive parameter, from the fit's covariance; a fixed seed, so a repeat
+    reads the same): the chance and the time are worked out under each draw
+    and the bound is their 90th or 10th percentile. Returns the note the
+    result states; a model with no covariance (built from parameters) gets
+    no bounds and says why."""
+    from backend import recurrent_forecast as rf
+
+    src = rf._same_curve(model)
+    model_id = rf.nhpp_id(src)
+    P = rf.param_draws(src) if model_id else None
+    if P is None:
+        return "No bounds: this model has no fit uncertainty (it was built from parameters)."
+    fitter = MODELS[model_id]["fitter"]
+    hi_q, lo_q = NEXT_FAILURE_LEVEL, 1.0 - NEXT_FAILURE_LEVEL
+    probs = np.full((P.shape[0], len(rows)), np.nan)
+    times = np.full((P.shape[0], len(qs)), np.nan)
+    ahead = np.array([r["time_ahead"] for r in rows], dtype=float)
+    targets = np.array([-np.log1p(-q["q"]) for q in qs], dtype=float)
+    with ignore_warnings(), np.errstate(all="ignore"):
+        for d, row in enumerate(P):
+            m = fitter.from_params(list(row))
+            lam_a = _cif_at(m, age)
+            if ahead.size:
+                lam = np.asarray(m.cif(age + ahead), dtype=float).ravel()
+                probs[d] = -np.expm1(-(lam - lam_a))
+            if targets.size:
+                times[d] = np.asarray(m.inv_cif(lam_a + targets), dtype=float).ravel() - age
+    for k, r in enumerate(rows):
+        v = probs[:, k]
+        v = v[np.isfinite(v)]
+        r["prob_failure_upper"] = float(np.quantile(v, hi_q)) if v.size else None
+    for k, q in enumerate(qs):
+        v = times[:, k]
+        v = v[np.isfinite(v)]
+        q["time_ahead_lower"] = max(0.0, float(np.quantile(v, lo_q))) if v.size else None
+    return ("90% one-sided bounds on the safe side (an upper bound on the chance of a failure, a lower bound on the "
+            f"time to it), from {P.shape[0]:,} draws of the fitted parameters.")
 
 
 # ---------------------------------------------------------------------------

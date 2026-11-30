@@ -6,7 +6,8 @@ import { fitLine, pointMarker, referenceShape } from "../plotTheme.js";
 import Select from "./Select.jsx";
 import { formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
-import { calculateRecurrent, recurrentFromNow } from "../api.js";
+import { calculateRecurrent, recurrentFromNow, recurrentNextFailure } from "../api.js";
+import { nextFailureLines } from "../recurrentNextFailure.js";
 import { rateWords } from "../recurrentResults.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { SERVICE_LEVELS } from "../sparesPlan.js";
@@ -264,6 +265,11 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
               )}
             </div>
           </div>
+          {modelId && !regression && (
+            <NextFailure modelId={modelId} unit={unit} start={renewal ? null : r.end_of_observation}
+                         ageLabel={!renewal ? "A system's age now" : r.model?.id === "renewal"
+                           ? "Time since its last repair" : "Age since new, with no failure yet"} />
+          )}
           {modelId && fitted_ && !regression && <FromNow modelId={modelId} unit={unit} renewal={renewal} />}
         </div>
       </div>
@@ -285,6 +291,75 @@ function calcNote({ r, modelId, server, serverError, active, renewal, regression
   }
   if (!text || (active !== "N" && renewal && !server?.rate_reason)) return null;
   return <p className="rs-note calc-bounds-note">{text}</p>;
+}
+
+// "Will it get through the next stretch?": one system at its age now, the
+// chance of a failure within a time ahead (with its 90% one-sided upper
+// bound) and the time to its next failure: the analyse next_failure tool's
+// numbers, from the server.
+function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) {
+  const [age, setAge] = useState(() => (Number(start) > 0 ? String(Number(Number(start).toPrecision(6))) : ""));
+  const [ahead, setAhead] = useState("");
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const ut = unit ? unitInText(unit) : "";
+  const ok = age !== "" && Number(age) >= 0 && Number(ahead) > 0;
+  const run = async () => {
+    if (!ok) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      setRes(await recurrentNextFailure(modelId, { age: Number(age), within: [Number(ahead)] }));
+    } catch (e) {
+      setErr(e?.message || String(e));
+      setRes(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const onKey = (e) => { if (e.key === "Enter") run(); };
+  const lines = nextFailureLines(res, ut);
+  return (
+    <div className="calc-rail-card calc-eval-card">
+      <div className="gofh">Next failure</div>
+      <div className="calc-eval-body">
+        <label className="calc-t">
+          <span>{ageLabel}{ut ? ` (${ut})` : ""}</span>
+          <input type="number" inputMode="decimal" min={0} step="any" placeholder="e.g. 8000" value={age}
+                 onChange={(e) => setAge(e.target.value)} onKeyDown={onKey} />
+        </label>
+        <label className="calc-t">
+          <span>The next{ut ? ` (${ut})` : ""}</span>
+          <span className="row gap-2 m-0">
+            <input type="number" inputMode="decimal" min={0} step="any" placeholder="e.g. 1000" value={ahead}
+                   onChange={(e) => setAhead(e.target.value)} onKeyDown={onKey} />
+            <button type="button" className="btn" onClick={run} disabled={busy || !ok}>
+              {busy ? "Working…" : "Work out"}
+            </button>
+          </span>
+        </label>
+        {err && <p className="hint">{err}</p>}
+        {res && (
+          <>
+            <dl className="rec-window" aria-live="polite">
+              {lines.map((l) => (
+                <div key={l.label} title={l.title}>
+                  <dt>{l.label}</dt>
+                  <dd>{l.value}{l.bound && <span className="gof-sub" style={{ display: "block" }}>{l.bound}</span>}</dd>
+                </div>
+              ))}
+            </dl>
+            {res.bounds_note && <p className="rs-note">{res.bounds_note}</p>}
+            <p className="rs-note">{res.assumption}</p>
+          </>
+        )}
+        {!res && !err && (
+          <p className="rs-note">The chance one system fails in the next stretch from its age now, and when its next failure is likely.</p>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // "How many failures next year?": the fleet's failures over the next stretch

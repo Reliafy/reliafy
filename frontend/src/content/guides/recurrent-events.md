@@ -218,6 +218,13 @@ hours. For a fleet of individual items with known ages and a life model, with a
 lead time, use the spares card in a
 [fleet forecast](/guides/forecast-fleet-failures-and-spares) instead.
 
+**Next failure**, on a saved model, takes one system's age now and a stretch
+ahead: the chance it fails in that stretch, the chance of none, the failures
+to expect, and the median time to its next failure. On a fitted minimal-repair
+model each comes with its 90% one-sided bound on the safe side: at most this
+chance of a failure, at least this long to the next one. The figures are the
+same as the `analyse next_failure` tool's, and Download as Python prints them.
+
 ## Plan ahead
 
 **Plan ahead** holds the decisions, each where it applies:
