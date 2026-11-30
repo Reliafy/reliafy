@@ -403,7 +403,8 @@ def _km_estimate(kwargs: dict) -> Optional[dict]:
     hard = "xl" in kwargs or "tl" in kwargs or "tr" in kwargs or bool(np.any((c == -1) | (c == 2)))
     try:
         with ignore_warnings():
-            est = (Turnbull if hard else KaplanMeier).fit(**kwargs)
+            # Turnbull's NPMLE (the product-limit over its sets), not SurPyval's default Fleming-Harrington.
+            est = Turnbull.fit(**kwargs, turnbull_estimator="Kaplan-Meier") if hard else KaplanMeier.fit(**kwargs)
         xs = np.asarray(est.x, dtype=float)
         R = np.asarray(est.R, dtype=float)
         keep = np.isfinite(xs) & np.isfinite(R)

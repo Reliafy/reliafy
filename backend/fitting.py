@@ -135,8 +135,13 @@ NONPARAMETRIC = {
     "kaplan_meier": {"name": "Kaplan-Meier", "est": KaplanMeier},
     "nelson_aalen": {"name": "Nelson-Aalen", "est": NelsonAalen},
     "fleming_harrington": {"name": "Fleming-Harrington", "est": FlemingHarrington},
-    "turnbull": {"name": "Turnbull", "est": Turnbull},
+    # The Turnbull NPMLE: SurPyval's default turnbull_estimator is Fleming-Harrington (R = exp(-H) over
+    # Turnbull's risk sets), close to but not the self-consistent estimate an analyst expects by that name.
+    # The product-limit over the same sets is the NPMLE itself (0.900, not 0.9012, on 9 of 10 surviving).
+    "turnbull": {"name": "Turnbull", "est": Turnbull, "fit_kwargs": {"turnbull_estimator": "Kaplan-Meier"}},
 }
+#: The Turnbull estimate the app shows: the NPMLE (see NONPARAMETRIC).
+TURNBULL_NPMLE = {"turnbull_estimator": "Kaplan-Meier"}
 
 # Regression models (require covariates). Each is fit with ``fitter.fit_from_df``
 # using covariate columns or a formula. ``effect`` is what exp(coefficient)
@@ -3598,7 +3603,7 @@ def _fit_nonparametric(distribution: str, df: pd.DataFrame, mapping: dict, *, un
     if refused:
         raise FitError(refused)
     try:
-        model = note_fit(est.fit(**kwargs, unit=surpyval_unit(unit)))
+        model = note_fit(est.fit(**kwargs, **entry.get("fit_kwargs", {}), unit=surpyval_unit(unit)))
         xs = np.asarray(model.x, dtype=float)
         R = np.asarray(model.R, dtype=float)
         try:

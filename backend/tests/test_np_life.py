@@ -41,7 +41,7 @@ def _fit(dist_id, t, c):
 def test_fit_carries_b_lives_and_the_restricted_mean(dist_id, est):
     t, c = _data()
     life = _fit(dist_id, t, c)["life"]
-    model = est.fit(t, c)
+    model = est.fit(t, c, **fitting.NONPARAMETRIC[dist_id].get("fit_kwargs", {}))
     assert [b["value"] for b in life["b_lives"]] == pytest.approx(np.asarray(model.qf(PROBS)).tolist())
     # The one-sided 90% bound is the lower end of the two-sided 80% interval.
     two = np.asarray(model.quantile_cb(PROBS, alpha_ci=0.2)).reshape(-1, 2)
