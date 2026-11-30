@@ -242,7 +242,7 @@ function DistributionDiagnostics({ result, name, compare, onPick, modelId }) {
       side={
         <>
           <WarningCard result={result} />
-          <CompareCheck result={result} compare={compare} onPick={onPick} cacheKey={modelId}
+          <CompareCheck result={result} compare={compare} onPick={onPick} cacheKey={modelId} showReasons
                         question={result.distribution_id === "mixture" ? "Is a mixture worth it?" : undefined} />
           <FitStatsCard gof={result.gof} n={result.n} note={result.gof_note} />
         </>

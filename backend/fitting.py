@@ -199,8 +199,46 @@ FLEXIBLE = more_models.FLEXIBLE
 
 def best_candidates() -> dict:
     """The plain distributions Best fit (and a mixture) can use: every one
-    but the bounded ones, whose finite support can't fit most life data."""
+    but the bounded ones, whose finite support can't fit most life data.
+    Best fit adds those back when the data allow (:func:`bounded_candidates`)."""
     return {k: v for k, v in DISTRIBUTIONS.items() if not v.get("bounded")}
+
+
+def bounded_candidates(kwargs: dict, options: Optional[dict] = None) -> tuple[dict, list]:
+    """The bounded distributions Best fit can also rank on these data, and the ones left out with why:
+    ``({id: entry}, [{"id", "name", "reason"}])``.
+
+    - Beta (0 to 1) competes when every time (and every censoring or inspection time) lies in [0, 1]:
+      shares, fractions, proportions.
+    - Beta (four-parameter) and Uniform never compete, and say why: their ends are fitted to the data's
+      own extremes, a likelihood that isn't regular, so their AIC is overstated. Ranked, the Uniform won
+      9 of 20 samples of 30 Weibull lives (shape 2) it doesn't describe. Each can still be fitted on
+      purpose.
+    Beta (0 to 1) takes no offset, cure fraction or zero-inflation, so with any of those it sits out."""
+    bounded = {k: v for k, v in DISTRIBUTIONS.items() if v.get("bounded")}
+    options = options or {}
+    keep, left = {}, []
+    adjusted = [label for key, label in (("offset", "an offset"), ("lfp", "a limited failure population"),
+                                         ("zi", "zero-inflation")) if options.get(key)]
+    values = [np.asarray(kwargs[k], dtype=float).ravel() for k in ("x", "xl", "xr") if kwargs.get(k) is not None]
+    allv = np.concatenate(values) if values else np.array([])
+    allv = allv[np.isfinite(allv)]
+    for k, entry in bounded.items():
+        if k != "beta":
+            reason = ("its ends are fitted to the data's extremes, which overstates its AIC, so it isn't ranked "
+                      "(fit it on purpose to see it)")
+        elif adjusted:
+            reason = f"it can't take {' or '.join(adjusted)}"
+        elif not (allv.size and allv.min() >= 0 and allv.max() <= 1):
+            reason = (f"the data run outside 0 to 1 (from {allv.min():,.4g} to {allv.max():,.4g})" if allv.size
+                      else "no data")
+        else:
+            reason = None
+        if reason:
+            left.append({"id": k, "name": entry["name"], "reason": reason})
+        else:
+            keep[k] = entry
+    return keep, left
 
 
 # What a coefficient's ratio means per regression effect (None = no natural
@@ -2936,7 +2974,10 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
     ranking = []
     failed = []
     support_msg = None  # rows every candidate refused (SurPyval 0.23)
-    for dist_id, entry in best_candidates().items():
+    # The bounded distributions compete too when the data sit inside what they can describe (#926).
+    extra, left_out = bounded_candidates(base_kwargs, options)
+    candidates = {**best_candidates(), **extra}
+    for dist_id, entry in candidates.items():
         kwargs = dict(base_kwargs)
         for key in ("zi", "lfp"):
             if options.get(key):
@@ -3042,11 +3083,14 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
     if with_mixtures:
         result["selection"].update({"include_mixtures": True, "mixture_criterion": MIXTURE_CRITERION,
                                     "decision": decision, "summary": decision["summary"]})
+    if left_out:
+        # Not fitted, by rule (their support or ends can't describe these data): said, not hidden.
+        result["selection"]["left_out"] = left_out
     if failed:
         result["selection"]["failed"] = failed
         result["warnings"] = [
             *(result.get("warnings") or []),
-            f"Only {len(ranking)} of the {len(best_candidates()) + len(bases)} candidates could be fitted "
+            f"Only {len(ranking)} of the {len(candidates) + len(bases)} candidates could be fitted "
             f"(failed: {', '.join(f['name'] for f in failed)}), so the choice is among those only.",
         ]
     return result

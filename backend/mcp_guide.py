@@ -24,7 +24,8 @@ and fix it with change dataset_update. get kind dataset returns it.
 reading; time_column / censor_column override it). Keep it: \
 change model_fit (same arguments plus name; inline data is saved as a dataset too). Fitted elsewhere (e.g. locally \
 with SurPyval, the way when fitting isn't on the plan): change model_save with the distribution and params.
-- distribution: weibull by default; 'best' fits every plain distribution and keeps the lowest AIC \
+- distribution: weibull by default; 'best' fits every plain distribution (Beta 0-1 too on data in [0, 1]; \
+selection.left_out says what sat out and why) and keeps the lowest AIC \
 (criterion: aic_c, bic or neg_ll to rank by another score; selection gives each candidate's parameters, score \
 and delta to the best, under 2 is a tie, what it skipped and why, and guidance in words: relay it; \
 include_mixtures lets two-mode mixtures compete, decided by BIC); discrete, bounded, spline, regression (with \

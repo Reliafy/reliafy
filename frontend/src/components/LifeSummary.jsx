@@ -245,6 +245,11 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
           Couldn't fit: {selection.failed.map((f) => (f.reason ? `${f.name} (${f.reason})` : f.name)).join("; ")}.
         </p>
       )}
+      {selection.left_out?.length > 0 && (
+        <p className="muted-line">
+          Not ranked: {selection.left_out.map((f) => `${f.name} (${f.reason})`).join("; ")}.
+        </p>
+      )}
     </div>
   );
 }
