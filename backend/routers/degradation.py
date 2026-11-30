@@ -45,7 +45,8 @@ def _model_summary(doc, ctx: AccessCtx, n_items: int = 0) -> dict:
         "id": doc.id,
         "name": doc.name,
         "kind": "degradation",
-        "path_model": (results.get("path_model") or {}).get("name"),
+        "path_model": (results.get("path_model") or {}).get("name") or results.get("process_name"),
+        **({"process": results["process"]} if results.get("process") else {}),
         "threshold": results.get("threshold"),
         "n_units": results.get("n_units"),
         "unit": results.get("unit", ""),
@@ -93,6 +94,11 @@ def degradation_options(ctx: AccessCtx = Depends(get_access)) -> dict:
             # A bounded distribution (Beta, Uniform) can't fit crossing times.
             {"id": k, "name": v["name"]} for k, v in DISTRIBUTIONS.items() if not v.get("bounded")
         ],
+        # Wear processes: one pair of parameters for the whole population (path gamma_process / wiener_process).
+        "processes": [
+            {"id": "gamma_process", "name": "Gamma process (wear only grows)"},
+            {"id": "wiener_process", "name": "Wiener process (wear can dip)"},
+        ],
         "population_methods": [
             {"id": "moments", "name": "Moments (Lu–Meeker)"},
             {"id": "reml", "name": "REML (linear paths, more robust)"},
@@ -129,8 +135,9 @@ def _readings_frame(session, ctx: AccessCtx, dataset_id, contents):
     return datasets_service.preview_frame(session, ctx.write_owner, None, contents)
 
 
-def _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit) -> dict:
-    return {
+def _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit,
+                    y0=None) -> dict:
+    spec = {
         "mapping": {"i": i, "x": x, "y": y},
         "threshold": threshold,
         "path": path or "best",
@@ -139,6 +146,19 @@ def _spec_from_form(i, x, y, threshold, path, distribution, population_method, u
         "unit": canonical_unit(unit),
         "measurement_unit": (measurement_unit or "").strip(),
     }
+    if degradation_fit.is_process(spec):
+        # A wear process: a new part's wear (every item starts there at time 0), when known.
+        if y0 not in (None, ""):
+            try:
+                spec["y0"] = float(y0)
+            except ValueError:
+                raise FitError("A new part's wear must be a number.") from None
+        spec.pop("distribution_id")
+        spec.pop("population_method")
+    elif y0 not in (None, ""):
+        raise FitError("A new part's wear (y0) applies to a wear process only (path gamma_process or "
+                       "wiener_process).")
+    return spec
 
 
 @router.post("/degradation/fit")
@@ -154,19 +174,23 @@ def fit_preview(
     population_method: str = Form(default="moments"),
     unit: str | None = Form(default=None),
     measurement_unit: str | None = Form(default=None),
+    y0: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Fit a degradation model for preview. Nothing is stored: an uploaded
-    CSV is parsed in memory (``dataset_id`` is null) and stored on save."""
+    CSV is parsed in memory (``dataset_id`` is null) and stored on save.
+    ``path`` gamma_process / wiener_process fits a wear process (``y0``: a
+    new part's wear, optional)."""
     try:
         contents = read_upload(file) if (file is not None and not dataset_id) else None
         df, preview_dataset_id = _readings_frame(session, ctx, dataset_id, contents)
-        spec = _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit)
+        spec = _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit,
+                               y0)
         payload, _ = degradation_fit.fit(
             df, spec["mapping"], spec["threshold"], spec["path"],
-            spec["distribution_id"], spec["population_method"],
-            spec["unit"], spec["measurement_unit"],
+            spec.get("distribution_id", "weibull"), spec.get("population_method", "moments"),
+            spec["unit"], spec["measurement_unit"], y0=spec.get("y0"),
         )
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -192,6 +216,7 @@ def save_model(
     population_method: str = Form(default="moments"),
     unit: str | None = Form(default=None),
     measurement_unit: str | None = Form(default=None),
+    y0: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -204,7 +229,8 @@ def save_model(
         return JSONResponse(status_code=status, content=payload)
     try:
         dataset = _resolve_dataset(session, ctx, dataset_id, file)
-        spec = _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit)
+        spec = _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit,
+                               y0)
         doc = degradation_service.save_model(session, name, dataset, spec, ctx.write_owner)
         access_service.stamp_editor(session, "degradation_models", doc.id, ctx)
     except FitError as exc:

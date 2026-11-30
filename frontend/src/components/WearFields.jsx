@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
-import { wearEcho, wearModel } from "../wear.js";
+import Select from "./Select.jsx";
+import { getDegradationModel, listDegradationModels } from "../api.js";
+import { linkedWearId, wearEcho, wearFromSaved, wearModel } from "../wear.js";
 
 // A wear-process block's model in the block dialog: wear that builds up in random steps until it
 // reaches a limit (a liner worn to 12 mm). Gamma: the wear only grows (shape per unit of time, rate
 // per unit of wear); Wiener: it can dip (drift and spread). Its measured wear today goes in the
 // Calculator's As of now. Emits the block model (wear.js) or null while it's incomplete.
+// "From a saved model" fills it from a wear process fitted on the Degradation page and links the
+// block to it (the diagram then follows the model when it is refitted); typing a value unlinks it.
 export default function WearFields({ value, onChange, unit = "" }) {
   const init = value?.kind === "wear" ? value : null;
   const [process, setProcess] = useState(init?.process || "gamma");
@@ -16,11 +20,43 @@ export default function WearFields({ value, onChange, unit = "" }) {
   const [threshold, setThreshold] = useState(init?.threshold != null ? String(init.threshold) : "");
   const [y0, setY0] = useState(init?.y0 ? String(init.y0) : "");
   const [levelUnit, setLevelUnit] = useState(init?.level_unit || "");
-  const timeUnit = init?.unit || unit;
+  const [timeUnit, setTimeUnit] = useState(init?.unit || unit);
+  const [linked, setLinked] = useState(() => (linkedWearId(init) ? { id: linkedWearId(init), name: init.name } : null));
+  const [saved, setSaved] = useState([]); // the saved wear-process models the viewer can pick
+  const [pickError, setPickError] = useState(null);
+  useEffect(() => {
+    let live = true;
+    listDegradationModels()
+      .then((d) => live && setSaved((d.models || d || []).filter((m) => m.process)))
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const emit = (next) => {
+    setLinked(null); // a typed value: the block's own numbers from now on
     const m = wearModel({ process, a, b, threshold, y0, unit: timeUnit, levelUnit, ...next });
     onChange(m && !m.error ? m : null);
+  };
+  const pickSaved = async (id) => {
+    setPickError(null);
+    if (!id) return;
+    try {
+      const doc = await getDegradationModel(id);
+      const m = wearFromSaved(id, doc.name, doc.results);
+      if (!m) { setPickError("That model isn't a wear process."); return; }
+      const gamma = m.process === "gamma";
+      setProcess(m.process);
+      setA(String(gamma ? m.alpha : m.mu));
+      setB(String(gamma ? m.beta : m.sigma));
+      setThreshold(String(m.threshold));
+      setY0(m.y0 ? String(m.y0) : "");
+      setLevelUnit(m.level_unit || "");
+      setTimeUnit(m.unit || timeUnit);
+      setLinked({ id, name: doc.name });
+      onChange(m);
+    } catch (err) {
+      setPickError(err.message);
+    }
   };
   const model = wearModel({ process, a, b, threshold, y0, unit: timeUnit, levelUnit });
   const per = String(timeUnit || "unit of time").toLowerCase().replace(/s$/, "");
@@ -28,6 +64,16 @@ export default function WearFields({ value, onChange, unit = "" }) {
   const gamma = process === "gamma";
   return (
     <div className="picker">
+      {saved.length > 0 && (
+        <Field label="From a saved model" optional
+               help="A gamma or Wiener wear process fitted on the Degradation page. The block follows it if it is refitted.">
+          <Select value={linked?.id || ""} onChange={pickSaved} placeholder="Type the numbers below, or pick one"
+                  options={[{ value: "", label: "None: type the numbers below" },
+                            ...saved.map((m) => ({ value: m.id, label: m.name, hint: m.path_model || undefined }))]} />
+        </Field>
+      )}
+      {linked && <p className="muted-line">Linked to “{linked.name}”: its numbers fill the fields below. Change one to use your own instead.</p>}
+      {pickError && <p className="rbd-dlg-echo is-error" role="alert">{pickError}</p>}
       <Field label="How it wears" as="fieldset">
         <ChoiceChips label="How it wears" value={process}
                      onChange={(v) => { const p = v || "gamma"; setProcess(p); emit({ process: p }); }}

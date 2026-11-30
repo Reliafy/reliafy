@@ -82,6 +82,38 @@ of pads reach the limit), with **≥ 3,670 at 90%** beside it: we're 90% sure at
 least 90% of pads last 3,670 hours. That one-sided lower bound is the design
 life to plan with; the shaded band on the reliability curve is two-sided 90%.
 
+## Wear in random steps: a gamma or Wiener process
+
+Some wear isn't a smooth path per item but builds up in random steps: a brake
+pad loses a little on each landing, more on some than others. For that, choose
+a process as the **path**:
+
+- **Gamma process (wear only grows)**: every step is wear added, never taken
+  away. Its two numbers are the shape per unit of time (α) and the rate per unit
+  of wear (β); the mean wear rate is α ÷ β.
+- **Wiener process (wear can dip)**: a steady drift (μ) with random ups and
+  downs (σ), for a reading that can go back a little (a noisy gauge, a crack
+  that closes when unloaded).
+
+A process doesn't fit a path to each item. The whole population shares the two
+numbers, read off the steps between each item's readings, and an item fails the
+first time its wear reaches the threshold. Give **New part** (its reading when
+new) if you know it: every item then starts there at time 0, so the step to its
+first reading counts too. Left blank, it's estimated from the readings. A
+reading that falls to its limit (a pad's thickness) is fitted as wear lost.
+
+The model's page shows **Wear** (the readings, the mean wear line and the
+limit, beside the two numbers with their 90% two-sided ranges), **Time to
+limit** (the reliability curve with its 90% two-sided band, and B50, B10 and B1
+with 90% one-sided lower bounds) and **Data**. Eight brake pads read every 500
+landings, new at 0 mm with a 6 mm limit, give a gamma process wearing about
+0.00084 mm a landing: 10% of pads reach 6 mm by about 6,650 landings.
+
+A saved process plugs straight into a block diagram: a **Wear** block's **From a
+saved model** takes it (see [build an RBD](/guides/build-an-rbd)), and the
+diagram follows it when you refit it. Tracked items need a path model, so
+**Track items** isn't offered for a process.
+
 ## Reading the model's page
 
 The page has five tabs:

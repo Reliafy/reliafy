@@ -43,9 +43,108 @@ def readings(db, doc) -> pd.DataFrame:
     return pd.DataFrame({"item": i, "time": x, "reading": y})
 
 
+def process_script(name: str, spec: dict, frame: pd.DataFrame) -> str:
+    """The standalone script for a wear-process model (backend/wear_process.py): the same
+    readings (with each item's start at (0, y0) when y0 is given, sign-flipped for a falling
+    signal), the same ``GammaProcess`` / ``WienerProcess`` fit, then the page's numbers."""
+    from backend import wear_process
+
+    process = degradation_fit.PROCESS_PATHS[spec.get("path")]
+    cls = "GammaProcess" if process == "gamma" else "WienerProcess"
+    threshold = float(spec.get("threshold"))
+    y0 = spec.get("y0")
+    unit = unit_in_text(spec.get("unit") or "") or ""
+    m_unit = (spec.get("measurement_unit") or "").strip()
+    shown_unit = unit or "the model's time unit"
+    sign = wear_process.direction(frame["time"].to_numpy(float), frame["reading"].to_numpy(float),
+                                  frame["item"].to_numpy(), threshold)
+    head = px.header(
+        name or "Wear process model",
+        f"a {wear_process.PROCESS_NAMES[process].split(' (')[0].lower()} wear model (wear that builds up in "
+        "random steps until it reaches a limit).",
+        unit=shown_unit,
+        notes=[
+            "The whole population shares two parameters, read off the steps between each item's readings. "
+            "An item's life is the time its wear first reaches the limit from where it starts.",
+            "Parameter intervals are 90% two-sided; the B-lives' bounds are 90% one-sided lower bounds "
+            "(where the 90% upper bound on the chance of having reached the limit crosses the share).",
+        ],
+    )
+    body = [
+        "import io",
+        "",
+        "import numpy as np",
+        "import pandas as pd",
+        f"from surpyval.degradation import {cls}",
+        "",
+        *px.PRINT_HELPERS,
+        "",
+        "",
+        *px.comment("The readings the model was fitted to: one row per reading, with the item it belongs "
+                    f"to, the time it was taken (in {shown_unit}) and the value read"
+                    + (f" (in {m_unit})." if m_unit else ".")),
+        *px.csv_block("READINGS", frame),
+        "",
+        'data = pd.read_csv(io.StringIO(READINGS), dtype={"item": str})',
+        "x = data['time'].to_numpy(dtype=float)",
+        "y = data['reading'].to_numpy(dtype=float)",
+        "i = data['item'].to_numpy()",
+        f"THRESHOLD = {px.num(threshold)}  # the reading at which an item has failed" + (f", in {m_unit}" if m_unit else ""),
+        f"Y0 = {px.num(float(y0)) if y0 is not None else None}  # a new part's reading (None: estimated)",
+        f"SIGN = {sign}  # -1: the reading falls to the limit, so it is fitted as wear lost",
+    ]
+    if y0 is not None:
+        body += [
+            "# Every item starts new at Y0 at time 0: that first step counts too (unless it was read at 0).",
+            "starts = [u for u in np.unique(i) if not np.any((i == u) & (x <= 0))]",
+            "x = np.concatenate([x, np.zeros(len(starts))])",
+            "y = np.concatenate([y, np.full(len(starts), Y0)])",
+            "i = np.concatenate([i, np.array(starts, dtype=i.dtype)])",
+        ]
+    body += [
+        "",
+        f"model = {cls}.fit(x, SIGN * y, i, threshold=SIGN * THRESHOLD,",
+        "                  y0=None if Y0 is None else SIGN * Y0)",
+        f"UNIT = {unit!r}",
+        "for name in model.parameter_names:",
+        '    low, high = np.ravel(model.param_cb(name, alpha_ci=0.10, bound="two-sided"))',
+        "    print_interval(name, getattr(model, name), low, high)",
+        ("rate = model.alpha / model.beta  # mean wear per unit of time" if process == "gamma"
+         else "rate = model.mu  # mean wear per unit of time"),
+        'print_value("Mean wear rate", rate)',
+        'print_value("Mean life", model.mean(), UNIT)',
+        "",
+        "# B-lives: when 50%, 10% and 1% have reached the limit, with the 90% one-sided lower bound:",
+        "# where the 90% upper bound on F (the chance of having reached it) first crosses that share.",
+        "hi = float(np.ravel(model.qf(np.array([0.995])))[0])",
+        "fine = np.linspace(0.0, hi, 2000)",
+        'f_up = np.ravel(model.cb(fine, on="ff", alpha_ci=0.10, bound="upper"))',
+        "f_pt = np.ravel(model.ff(fine))",
+        "# Where F is below 1e-9 the band is rounding noise: take the curve itself there.",
+        "f_up = np.fmax.accumulate(np.where(np.isfinite(f_up) & (f_pt >= 1e-9), f_up, np.nan_to_num(f_pt)))",
+        "",
+        "",
+        "def crossing(target):",
+        "    for k in range(1, len(fine)):",
+        "        a, b = f_up[k - 1], f_up[k]",
+        "        if a < target <= b:",
+        "            return fine[k - 1] + (target - a) / (b - a) * (fine[k] - fine[k - 1])",
+        "    return None",
+        "",
+        "",
+        "b50, b10, b1 = np.ravel(model.qf(np.array([0.5, 0.1, 0.01])))",
+        'print_value("B50", b50, UNIT)',
+        'print_bound("B10", b10, crossing(0.1), "lower", UNIT)',
+        'print_bound("B1", b1, crossing(0.01), "lower", UNIT)',
+    ]
+    return px.assemble(head, body)
+
+
 def python_script(name: str, spec: dict, frame: pd.DataFrame) -> str:
     """The standalone script for a degradation model fitted with ``spec`` to ``frame``."""
     spec = spec or {}
+    if degradation_fit.is_process(spec):
+        return process_script(name, spec, frame)
     dist = _dist_name(spec.get("distribution_id", "weibull"))
     path = spec.get("path", "best") or "best"
     population = spec.get("population_method", "moments") or "moments"

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  processBLife, processLabel,
   bLives, bandLevel, bandWords, degradationAnswer, degradationTabs, hasResiduals, itemsWords, lowerBoundWords, meanAnswer,
   lifeBoundLevel, oneSidedLevel,
   pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesVerdict, scatterCheck, timeAtReliability,
@@ -155,4 +156,19 @@ test("life bounds come off the 90% one-sided curve where the curves carry it", (
   assert.ok(t.lower >= plain.lower); // a one-sided 90% bound sits inside the two-sided band's lower end
   assert.equal(t.bandLower, plain.lower);
   assert.match(degradationAnswer({ life_model: { curves: withLife } }).join(" "), /at 90%/);
+});
+
+
+test("processAnswer: a wear process to its limit, B10 with its 90% one-sided lower bound, the mean", () => {
+  const r = {
+    model_type: "process", process: "gamma", threshold: 6, measurement_unit: "mm", unit: "landings",
+    life: { mean: 7181.6, b_lives: [{ p: 0.5, value: 7177 }, { p: 0.1, value: 6647.4, lower: 6395.7, level: 0.9 }] },
+  };
+  const parts = degradationAnswer(r, { saved: "saved just now" });
+  assert.equal(parts[0].startsWith("Gamma wear to "), true);
+  assert.match(parts[1], /^B10 6,650 landings \(≥\u00a06,400 at 90%\)$/);
+  assert.match(parts[2], /^mean 7,180 landings$/);
+  assert.equal(parts[3], "saved just now");
+  assert.equal(processLabel({ process: "wiener" }), "Wiener wear");
+  assert.equal(processBLife(r, 0.5).value, 7177);
 });

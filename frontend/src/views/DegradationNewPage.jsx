@@ -56,6 +56,8 @@ export default function DegradationNewPage() {
   const [measEditing, setMeasEditing] = useState(false);
   const [options, setOptions] = useState({ paths: [], distributions: [], population_methods: [] });
   const [path, setPath] = useState("best");
+  // A wear process (gamma or Wiener): a new part's reading, where every item starts at time 0.
+  const [y0, setY0] = useState("");
   const [distribution, setDistribution] = useState("weibull");
   const [populationMethod, setPopulationMethod] = useState("moments");
   const [datasets, setDatasets] = useState(null); // null while the list loads
@@ -89,9 +91,12 @@ export default function DegradationNewPage() {
              whole: table.whole };
   }, [detail]);
   const measFacts = useMemo(() => (hasPart && csv ? columnFacts(csv) : {}), [hasPart, csv]);
-  const pathName = (options.paths || []).find((p) => p.id === path)?.name;
+  const processes = options.processes || [];
+  const isProcess = processes.some((p) => p.id === path);
+  const pathName = [...(options.paths || []), ...processes].find((p) => p.id === path)?.name;
   const name = nameTyped ?? `${baseName(sourceName) || "Degradation"} — ${
-    path !== "best" && pathName ? `${pathName.toLowerCase()} degradation` : "degradation"}`;
+    isProcess ? pathName.split(" (")[0].replace("process", "wear").toLowerCase()
+      : path !== "best" && pathName ? `${pathName.toLowerCase()} degradation` : "degradation"}`;
 
   // What stops the Data step, beside its selector (at least 2 items, each read twice).
   const dataIssues = derived?.missing ? [] : csv ? degradationIssues(csv, mapping) : [];
@@ -150,8 +155,7 @@ export default function DegradationNewPage() {
         mapping,
         threshold: Number(threshold),
         path,
-        distribution,
-        populationMethod,
+        ...(isProcess ? { y0: y0.trim() } : { distribution, populationMethod }),
         unit: unit.trim(),
         measurementUnit: measurementUnit.trim(),
       });
@@ -344,11 +348,34 @@ export default function DegradationNewPage() {
                 <span className="xcn-key"><code>Path</code><span className="xcn-words">the shape a reading follows on each item</span></span>
                 <div className="xcn-fields">
                   <Select value={path} onChange={setPath} ariaLabel="Degradation path" className="xcn-pick"
-                          options={(options.paths || []).map((o) => ({ value: o.id, label: o.name }))} />
+                          options={[...(options.paths || []), ...processes].map((o) => ({ value: o.id, label: o.name }))} />
                 </div>
+                {isProcess && (
+                  <div className="xcn-below">
+                    <p className="xcn-note-line">
+                      A wear process doesn’t fit a path per item: the whole population shares two numbers, read off
+                      the steps between each item’s readings, and an item fails the first time its wear reaches the
+                      threshold. Its saved model plugs straight into an RBD wear block.
+                    </p>
+                  </div>
+                )}
               </div>
+              {isProcess && (
+                <div className="xcn-row">
+                  <span className="xcn-key"><code>New part</code><span className="xcn-words">its reading when new (optional)</span></span>
+                  <div className="xcn-fields">
+                    <input className="units-input deg-threshold" type="number" step="any" value={y0}
+                           aria-label="A new part's reading" placeholder="e.g. 0"
+                           onChange={(e) => setY0(e.target.value)} />
+                    <span className="xcn-words">
+                      {measurementUnit ? `(in ${measurementUnit})` : "(in m's unit)"}: every item then starts there at
+                      time 0, so that first step counts too. Blank: estimated from the readings.
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
-            <details className="deg-advanced mt-3">
+            {!isProcess && <details className="deg-advanced mt-3">
               <summary>Advanced (the defaults are fine)</summary>
               <div className="row gap-3">
                 {select("Life distribution", distribution, setDistribution, options.distributions)}
@@ -358,7 +385,7 @@ export default function DegradationNewPage() {
                 <li><b>Life distribution</b>: the shape of the spread in when items reach the threshold.</li>
                 <li><b>Population method</b>: how the items' paths are pooled into one model for the whole population.</li>
               </ul>
-            </details>
+            </details>}
           </>
         )}
 

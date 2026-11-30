@@ -16,6 +16,7 @@ import {
   PATH_FORMULAS, POPULATION_METHODS, bLives, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
   reliabilityAt, resolveDegradationTab, routesVerdict, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
+import WearProcessView from "./WearProcessView.jsx";
 import "./DegradationResultView.css";
 
 // A fitted degradation model in the model frame's five tabs:
@@ -620,8 +621,17 @@ function useBand(results, modelId) {
   return { curves, level, set, busy, error, can: !!modelId };
 }
 
-export default function DegradationResultView({ results, modelId = null, name = null, datasetId = null,
-                                                tab: wanted = undefined, onTab = null }) {
+// A wear process (gamma or Wiener) has no per-item paths: its own view.
+export default function DegradationResultView(props) {
+  if (props.results?.model_type === "process") {
+    return <WearProcessView results={props.results} name={props.name} datasetId={props.datasetId}
+                            tab={props.tab} onTab={props.onTab} />;
+  }
+  return <PathModelView {...props} />;
+}
+
+function PathModelView({ results, modelId = null, name = null, datasetId = null,
+                         tab: wanted = undefined, onTab = null }) {
   const r = results || {};
   const tabs = degradationTabs(r, { modelId });
   const [own, setOwn] = useState(() => resolveDegradationTab(tabs, wanted));

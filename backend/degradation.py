@@ -30,7 +30,16 @@ from backend.errors import client_message
 
 # Path-model registry for the API/UI (display names from surpyval instances).
 PATH_MODELS = {name: {"id": name, "name": pm.name} for name, pm in _SURPYVAL_PATHS.items()}
-PATH_CHOICES = ["best", *PATH_MODELS.keys()]
+# Wear processes (backend/wear_process.py): the whole population shares two
+# parameters read off the increments, instead of a path per item.
+PROCESS_PATHS = {"gamma_process": "gamma", "wiener_process": "wiener"}
+PATH_CHOICES = ["best", *PATH_MODELS.keys(), *PROCESS_PATHS]
+
+
+def is_process(spec_or_results: dict) -> bool:
+    """Whether a spec (``path``) or results (``model_type``) is a wear process."""
+    d = spec_or_results or {}
+    return d.get("model_type") == "process" or d.get("path") in PROCESS_PATHS
 
 POPULATION_METHODS = ["moments", "reml"]
 
@@ -111,14 +120,25 @@ def fit(
     population_method: str = "moments",
     unit: str = "",
     measurement_unit: str = "",
+    y0=None,
 ) -> tuple[dict, str]:
     """Fit a degradation model and build the JSON-safe results payload.
 
     Returns ``(payload, cache_id)`` where ``cache_id`` addresses the live model
     in the in-memory store (for tracked-item predictions).
+
+    ``path`` "gamma_process" or "wiener_process" fits a wear process instead
+    (:mod:`backend.wear_process`; ``y0`` a new part's wear, where every item
+    starts at time 0); the distribution and population method don't apply.
     """
     if path not in PATH_CHOICES:
         raise FitError(f"Unknown path model '{path}'. Choose one of: {', '.join(PATH_CHOICES)}.")
+    if path in PROCESS_PATHS:
+        from backend import wear_process
+
+        payload, model = wear_process.fit(df, mapping, threshold, PROCESS_PATHS[path], y0=y0, unit=unit,
+                                          measurement_unit=measurement_unit)
+        return payload, store_live(model)
     if distribution_id not in DISTRIBUTIONS:
         raise FitError(f"Unknown life distribution '{distribution_id}'.")
     if population_method not in POPULATION_METHODS:
@@ -187,6 +207,8 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
     ``life_lower``, the reliability's one-sided 90% lower bound (``life_level``),
     whatever ``alpha_ci``: the B-lives' and the design life's lower bounds are
     read off it, by the rule for life bounds (90% one-sided, backend.levels)."""
+    if not hasattr(model, "life_model"):
+        return None  # a wear process: its curve is in its results (wear_process.life_numbers)
     try:
         life = model.life_model
         t_hi = float(life.qf(0.99))

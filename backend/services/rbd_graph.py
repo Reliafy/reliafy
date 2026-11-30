@@ -532,14 +532,23 @@ def _model(model, where: str, resolve_saved_model) -> dict:
     from backend.services import rbd_wear
 
     if rbd_wear.is_wear(model):
-        # A wear process to a limit (gamma or Wiener), typed: its settings as given, checked.
+        # A wear process to a limit (gamma or Wiener), typed or linked to a saved wear-process model
+        # (the Degradation page's), whose current fit every read and analysis puts in
+        # (rbd_live_models): its settings as given, checked.
+        link = rbd_wear.linked_id(model)
+        if link and not any(model.get(k) not in (None, "") for k in ("alpha", "beta", "mu", "sigma")):
+            # Linked by id alone (an agent's saved_model_id): the model's fit fills it on refresh.
+            return {"kind": "wear", "source": "saved", "modelId": link,
+                    **{k: str(model[k])[:40] for k in ("name",) if model.get(k)}}
         try:
             s = rbd_wear.spec(model, where)
         except rbd_wear.WearError as exc:
             raise GraphError(str(exc)) from None
         names = ("alpha", "beta") if s["process"] == "gamma" else ("mu", "sigma")
-        out = {"kind": "wear", "source": "params", "process": s["process"], names[0]: s["a"], names[1]: s["b"],
-               "threshold": s["threshold"]}
+        out = {"kind": "wear", "source": "saved" if link else "params", "process": s["process"],
+               names[0]: s["a"], names[1]: s["b"], "threshold": s["threshold"]}
+        if link:
+            out["modelId"] = link
         if s["y0"]:
             out["y0"] = s["y0"]
         for key in ("unit", "level_unit", "name"):
