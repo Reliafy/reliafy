@@ -10,6 +10,8 @@ import { calculateRecurrent, recurrentFromNow } from "../api.js";
 import { rateWords } from "../recurrentResults.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { SERVICE_LEVELS } from "../sparesPlan.js";
+import { csvFileName } from "../csv.js";
+import { calcCurveCsvRows } from "../recurrentCsv.js";
 import { constantRateText, countRange, levelOptions, meanRange, runoutText } from "../recurrentStock.js";
 
 // Recurrent-event calculator: read off the repairable-system functions at a
@@ -221,7 +223,8 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
             </div>
           )}
           {calcNote({ r, modelId, server, serverError, active, renewal, regression, fitted: fitted_ })}
-          <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — ${yTitle}`} />
+          <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — ${yTitle}`}
+                csv={{ rows: () => calcCurveCsvRows({ x: gx, y: gy, fn: active, unit }), filename: csvFileName(name || "Repairable model", yTitle) }} />
         </div>
 
         <div className="calc-side-rail">

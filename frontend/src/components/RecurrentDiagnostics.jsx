@@ -12,6 +12,8 @@ import { DATA_INK, dataPoints, fitLine, legendBg } from "../plotTheme.js";
 import { formatNumber } from "../format.js";
 import { cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, systemsCheck, trendCheck } from "../recurrentResults.js";
 import { xTitle } from "./RecurrentCharts.jsx";
+import { csvFileName } from "../csv.js";
+import { duaneCsvRows } from "../recurrentCsv.js";
 
 const SMALL = { margin: { t: 6, r: 10, b: 40, l: 54 } };
 const pText = (p) => (p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 })}`);
@@ -55,6 +57,7 @@ function GrowthCheck({ r, name }) {
     <CheckCard chart question="Is reliability growing?" term="Duane plot" verdict={c?.words || null}>
       {d.observed.x.length > 1 ? (
         <Plot fill data={traces} download={`${name} — Duane plot`}
+              csv={{ rows: () => duaneCsvRows(r), filename: csvFileName(name, "Duane plot") }}
               layout={{ ...SMALL, legend: LEGEND, showlegend: true,
                         xaxis: { type: "log", dtick: "D2", title: { text: `${xTitle(r.unit)}, log scale` } },
                         yaxis: { type: "log", dtick: "D2", title: { text: `Cumulative MTBF${unit}` } } }} />
