@@ -581,16 +581,6 @@ def _param_names(model_id: str, n: int) -> list:
     return names if len(names) == n else [f"p{k}" for k in range(n)]
 
 
-def failure_count(inputs: dict) -> int:
-    """The failures in the data: the rows that are failures (``c = 0``), each
-    counting its ``n``. An end-of-record row (``c = 1``) says where a system's
-    record ends; it isn't a failure, so it isn't counted."""
-    x = np.asarray(inputs["x"])
-    c = np.asarray(inputs.get("c", np.zeros(x.size, dtype=int)), dtype=int)
-    n = np.asarray(inputs.get("n", np.ones(x.size, dtype=int)), dtype=int)
-    return int(n[c == 0].sum())
-
-
 def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_test: bool = True) -> dict:
     x, i = inputs["x"], inputs["i"]
     n_systems = int(len(set(i.tolist())))
@@ -682,6 +672,16 @@ def end_of_observation(inputs: dict) -> float:
     for spans in (inputs.get("windows") or {}).values():  # a gapped fit (#65)
         t = max([t, *(float(b) for _, b in spans)])
     return t
+
+
+def failure_count(inputs: dict) -> int:
+    """The failures in the data: the rows that are failures (``c = 0``), each
+    counting its ``n``. An end-of-record row (``c = 1``) says where a system's
+    record ends; it isn't a failure, so it isn't counted."""
+    x = np.asarray(inputs["x"])
+    c = np.asarray(inputs.get("c", np.zeros(x.size, dtype=int)), dtype=int)
+    n = np.asarray(inputs.get("n", np.ones(x.size, dtype=int)), dtype=int)
+    return int(n[c == 0].sum())
 
 
 def _first(values) -> float | None:
