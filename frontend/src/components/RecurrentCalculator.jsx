@@ -262,7 +262,11 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
               )}
             </div>
           </div>
-          {modelId && !regression && <NextFailure modelId={modelId} unit={unit} start={r.end_of_observation} />}
+          {modelId && !regression && (
+            <NextFailure modelId={modelId} unit={unit} start={renewal ? null : r.end_of_observation}
+                         ageLabel={!renewal ? "A system's age now" : r.model?.id === "renewal"
+                           ? "Time since its last repair" : "Age since new, with no failure yet"} />
+          )}
           {modelId && fitted_ && !regression && <FromNow modelId={modelId} unit={unit} renewal={renewal} />}
         </div>
       </div>
@@ -290,7 +294,7 @@ function calcNote({ r, modelId, server, serverError, active, renewal, regression
 // chance of a failure within a time ahead (with its 90% one-sided upper
 // bound) and the time to its next failure: the analyse next_failure tool's
 // numbers, from the server.
-function NextFailure({ modelId, unit, start }) {
+function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) {
   const [age, setAge] = useState(() => (Number(start) > 0 ? String(Number(Number(start).toPrecision(6))) : ""));
   const [ahead, setAhead] = useState("");
   const [res, setRes] = useState(null);
@@ -318,7 +322,7 @@ function NextFailure({ modelId, unit, start }) {
       <div className="gofh">Next failure</div>
       <div className="calc-eval-body">
         <label className="calc-t">
-          <span>A system's age now{ut ? ` (${ut})` : ""}</span>
+          <span>{ageLabel}{ut ? ` (${ut})` : ""}</span>
           <input type="number" inputMode="decimal" min={0} step="any" placeholder="e.g. 8000" value={age}
                  onChange={(e) => setAge(e.target.value)} onKeyDown={onKey} />
         </label>
