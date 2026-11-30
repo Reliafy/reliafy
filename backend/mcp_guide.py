@@ -229,6 +229,10 @@ its age, a failed block stays failed, and the notes say "As of now". A mission o
 with no covariates (one block) is a length from a starting age saved on it (new, an age, or "now": the fitted \
 item's age): analyse rbd_mission gives R(age + length) / R(age) with start and lower_bound (90% one-sided, \
 for a fitted model).
+- Phases in a measure besides time: a phase's usage {unit: amount} ({Landings: 50}, duration 0 for a phase \
+of landings only). In a mission that counts a unit, each block whose model is in it wears only by the counted \
+amounts (its usage_rate is set aside; no rate needed), every other block by the phases' durations; current_state \
+ages for such blocks are in their own unit (landings). Exact (RePyability's PhasedMission, one unit a phase).
 - One-shot block (works or fails each time it is called on: an igniter, a squib, a relay; non-repairable \
 diagrams only): model = {kind: per_demand, reliability: 0.9995 (chance it works per demand), demands: N (over \
 the mission, default 1) or demand_rate + demand_rate_unit (40 per Days)}, or {saved_model_id: <per-demand fit>} \

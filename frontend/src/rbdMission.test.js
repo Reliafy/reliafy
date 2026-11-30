@@ -149,3 +149,19 @@ test("a phase counts a one-shot block's demands; other blocks and bad counts are
   assert.deepEqual(cleanPhases([{ name: "A", duration: 0, demands: { ign: "1.5" } }], nodes).errors,
     ["“A”: a one-shot block's demands must be a whole number of 0 or more."]);
 });
+
+test("phases count the measures the blocks are in besides time", async () => {
+  const { cleanPhases, usageUnits, usageText } = await import("./rbdMission.js");
+  const nodes = [
+    { id: "L1", type: "component", data: { label: "Leg", model: { distribution_id: "weibull", unit: "Landings" } } },
+    { id: "p", type: "component", data: { label: "Pump", model: { distribution_id: "weibull", unit: "Hours" } } },
+    { id: "s", type: "component", data: { label: "Starter", model: { distribution_id: "weibull", unit: "Starts" } } },
+  ];
+  assert.deepEqual(usageUnits(nodes), ["Landings", "Starts"]);
+  const { phases, errors } = cleanPhases([{ name: "Landings", duration: 0, usage: { Landings: "50", Starts: "" } }], nodes);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(phases[0].usage, { Landings: 50 });
+  assert.equal(usageText({ Landings: 50, Starts: 2 }), "50 landings · 2 starts");
+  assert.deepEqual(cleanPhases([{ name: "A", duration: 0, usage: { Landings: "-1" } }], nodes).errors,
+    ["“A”: its landings must be a number of 0 or more."]);
+});

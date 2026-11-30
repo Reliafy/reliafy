@@ -1391,8 +1391,32 @@ def _with_unconverted(out: dict, graph: dict, resolve_subsystem=None) -> dict:
     if not blocks:
         return out
     errors = [e for e in out.get("errors") or [] if "Nothing is worked out until" not in e]
+    counted = _mission_counted_units(graph)
+    if counted and all(normalize_unit(b["from"]) in counted for b in blocks):
+        # The diagram's missions count these measures by phase (landings): the missions are worked
+        # out on them; only the Calculator's answers over time need a usage rate.
+        names = ", ".join(f"“{b['label']}”" for b in blocks)
+        blocks = [{**b, "from": b["from"].lower()} for b in blocks]
+        note = (f"{names}: the phased missions count {blocks[0]['from']} by phase, so they are worked out; the "
+                f"Calculator's answers over time need a usage rate ({blocks[0]['from']} per "
+                f"{singular_unit(blocks[0]['to']) or blocks[0]['to']}).")
+        return {**out, "errors": errors, "warnings": [*(out.get("warnings") or []), note],
+                "needs_rate": blocks, "mission_counts": sorted(counted)}
     return {**out, "valid": False, "can_calculate": False, "errors": [*errors, unconverted_message(blocks)],
             "needs_rate": blocks}
+
+
+def _mission_counted_units(graph: dict) -> set:
+    """The measures besides time (landings, starts) that the diagram's own phases or any of its
+    missions count."""
+    from backend.services import rbd_mission_clock
+
+    out: set = set()
+    for phases in [graph.get("phases")] + [(m or {}).get("phases") for m in graph.get("missions") or []
+                                           if isinstance(m, dict)]:
+        if isinstance(phases, list):
+            out |= set(rbd_mission_clock.counted_units([p for p in phases if isinstance(p, dict)]))
+    return out
 
 
 def _with_needed_models(out: dict, graph: dict) -> dict:
@@ -1754,13 +1778,15 @@ def unconverted_blocks(graph: dict, labels: Optional[dict] = None, prefix: str =
     """The blocks whose model counts in a unit of another kind from the diagram's and has no usage
     rate (:func:`_needs_rate`): ``[{id, label, from, to}]``, in the diagram's order."""
     diagram = (graph or {}).get("unit")
+    # A mission whose phases count this measure (landings) runs such a block on it: no rate needed.
+    counted = set((graph or {}).get("_mission_counts") or [])
     out = []
     for node in (graph or {}).get("nodes") or []:
         if not isinstance(node, dict):
             continue
         data = node.get("data") or {}
         model = data.get("model")
-        if not _needs_rate(model, diagram):
+        if not _needs_rate(model, diagram) or normalize_unit(model.get("unit")) in counted:
             continue
         label = prefix + str((labels or {}).get(node.get("id")) or data.get("label") or node.get("id"))
         out.append({"id": node.get("id"), "label": label, "from": unit_in_text(model.get("unit")),

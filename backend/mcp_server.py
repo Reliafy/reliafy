@@ -4274,6 +4274,9 @@ class MissionPhase(BaseModel):
         "block's model; it runs on it through the phase, its age carried in and out."))
     votes: Optional[dict[str, int]] = Field(None, description=(
         "knode id -> working inputs it needs in this phase (instead of its n), e.g. both engines at take-off."))
+    usage: Optional[dict[str, float]] = Field(None, description=(
+        "unit -> amount this phase uses besides its time, e.g. {'Landings': 50} (duration may be 0): blocks "
+        "whose model is in that unit wear by it here, other blocks by the duration."))
     demands: Optional[dict[str, int]] = Field(None, description=(
         "one-shot block id -> how many times it is called on in this phase (instead of its own count)."))
     values: Optional[dict[str, Union[float, str, dict[str, Any]]]] = Field(None, description=(
