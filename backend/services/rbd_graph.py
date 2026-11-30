@@ -477,6 +477,11 @@ def _saved_model(model_id: str, where: str, resolve_saved_model, joint_unit=None
             # How to say its clocks ("landings per hour"): a model saved before the unit existed reads starts.
             "clocks": two_clocks_words(r),
         }
+    if saved.kind == "per_demand":
+        # A per-demand (one-shot) fit: its chance per demand, with the bound from its test counts.
+        from backend.services import rbd_one_shot
+
+        return rbd_one_shot.from_saved(saved)
     if saved.kind not in ("distribution", "regression"):
         raise GraphError(
             f"{where}: model “{saved.name}” is a {saved.kind} model — RBD blocks need a "
@@ -515,6 +520,15 @@ def _model(model, where: str, resolve_saved_model) -> dict:
             if model.get(key):
                 out[key] = model[key]
         return out
+    from backend.services import rbd_one_shot
+
+    if rbd_one_shot.is_one_shot(model) and not (model.get("saved_model_id") or model.get("modelId")
+                                                 or model.get("model_id")):
+        # A chance per demand (a one-shot block), typed or from a library record.
+        try:
+            return rbd_one_shot.normalise(model, where)
+        except rbd_one_shot.OneShotError as exc:
+            raise GraphError(str(exc)) from None
     if model.get("repairable_form") and not model.get("form"):  # the MCP spelling
         model = {**model, "kind": "repairable", "form": model["repairable_form"],
                  **({"options": model["repairable_options"]} if model.get("repairable_options") else {})}
@@ -523,6 +537,12 @@ def _model(model, where: str, resolve_saved_model) -> dict:
     saved_id = model.get("saved_model_id") or model.get("modelId") or model.get("model_id")
     if saved_id:
         out = _saved_model(str(saved_id), where, resolve_saved_model, model.get("joint_unit"))
+        if out.get("kind") == rbd_one_shot.KIND:  # a saved per-demand fit: its demands are the block's
+            try:
+                return rbd_one_shot.normalise({**out, **{k: model[k] for k in (
+                    "demands", "demand_rate", "demand_rate_unit") if model.get(k) not in (None, "")}}, where)
+            except rbd_one_shot.OneShotError as exc:
+                raise GraphError(str(exc)) from None
         if out.get("kind") == "joint":
             if model.get("distribution_id") or model.get("params"):
                 raise GraphError(f"{where}: a condition-based block takes saved_model_id and joint_unit only.")
@@ -860,6 +880,11 @@ def _compact_model(m: dict) -> dict:
             cm["repairable_options"] = m["options"]
         if m.get("source") == "saved" and m.get("modelId"):
             cm["repairable_model_id"] = m["modelId"]
+    if m.get("kind") == "per_demand":  # a one-shot block: its chance per demand and its demands
+        cm = {k: m[k] for k in ("kind", "reliability", "demands", "demand_rate", "demand_rate_unit", "bound")
+              if m.get(k) is not None}
+        if m.get("modelId"):
+            cm["saved_model_id"] = m["modelId"]
     if m.get("placeholder"):
         cm["placeholder"] = True
     if m.get("usage_rate") and m.get("kind") in (None, "", "distribution", "regression"):

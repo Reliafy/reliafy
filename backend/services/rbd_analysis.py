@@ -22,6 +22,7 @@ identical units is ``1 - (1 - R)^n``); cold standby uses RePyability's
 
 from __future__ import annotations
 
+import contextvars
 import re
 import time
 import warnings
@@ -34,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
-from backend.services import model_units, rbd_repeats, rbd_unavailability
+from backend.services import model_units, rbd_one_shot, rbd_repeats, rbd_unavailability
 from backend.services.method_labels import generic_engine_fields, hide_engine_names, route_reason
 from backend.units import normalize_unit, singular_unit, unit_in_text
 from repyability.rbd.helper_classes import PerfectReliability
@@ -52,6 +53,27 @@ from backend.warn_capture import collect_warnings, ignore_warnings
 _GRID_POINTS = 200
 # Monte-Carlo samples used for the (simulation-based) MTTF.
 _MTTF_SAMPLES = 5000
+
+
+#: The time unit of the diagram being built (``_build_rbd``): a one-shot block demanded at a rate
+#: per day reads it on the diagram's clock.
+_DIAGRAM_UNIT: contextvars.ContextVar = contextvars.ContextVar("rbd_diagram_unit", default=None)
+
+
+class in_unit:
+    """``with in_unit(graph.get("unit")):`` blocks built inside read that diagram's time unit (a
+    one-shot block demanded per day, on a diagram in hours)."""
+
+    def __init__(self, unit):
+        self.unit = unit
+
+    def __enter__(self):
+        self.token = _DIAGRAM_UNIT.set(self.unit)
+        return self
+
+    def __exit__(self, *exc):
+        _DIAGRAM_UNIT.reset(self.token)
+        return False
 
 
 class AnalysisError(ValueError):
@@ -537,6 +559,13 @@ def _build_distribution(
         raise AnalysisError(f"{where} has no non-repairable model — set one to analyse.")
     # A node can reference a saved proportional-hazards / regression model,
     # whose reliability depends on covariate values supplied at calc time.
+    if rbd_one_shot.is_one_shot(model):
+        # A chance per demand (a one-shot block): a fixed probability over its demands, or an
+        # exponential in time when it is demanded at a rate.
+        try:
+            return rbd_one_shot.build(model, where, _DIAGRAM_UNIT.get())
+        except rbd_one_shot.OneShotError as exc:
+            raise AnalysisError(str(exc)) from None
     if model.get("kind") == "regression":
         # A model in another unit of the same kind is read on the diagram's clock (model_units).
         return model_units.wrap(_ph_reliability(model, where, resolve_model, cov_values), model)
@@ -982,6 +1011,68 @@ def require_blocks(graph: dict, error: Optional[type] = None) -> None:
         raise (error or AnalysisError)(message)
 
 
+ONE_SHOT_MTTF_NOTE = ("No mean life: the system's one-shot blocks fail only when called on, so a system that gets "
+                      "through its demands can work for ever, and its mean life has no finite value.")
+
+
+def _never_fails_in_time(rbd, graph: dict, working: set, broken: set) -> bool:
+    """Whether the system keeps a chance of working at any age: its one-shot blocks with a count
+    (failing only when called on) at their chance, every other block failed."""
+    shots = {b["id"]: b["model"] for b in rbd_one_shot.blocks(graph)}
+    counted = {nid for nid, m in shots.items() if m.get("demand_rate") in (None, "")}
+    if not counted:
+        return False
+    probs = {}
+    for n in rbd.nodes:
+        if n in working:
+            probs[n] = np.array([1.0])
+        elif n in broken:
+            probs[n] = np.array([0.0])
+        elif n in counted:
+            try:
+                r = rbd_one_shot.reliability(shots[n]) ** (rbd_one_shot.demand_count(shots[n]) or 0.0)
+            except rbd_one_shot.OneShotError:
+                r = 0.0
+            probs[n] = np.array([r])
+        else:
+            model = rbd.reliabilities.get(n) if hasattr(rbd, "reliabilities") else None
+            probs[n] = np.array([1.0 if model is PerfectReliability else 0.0])
+    try:
+        return float(np.atleast_1d(rbd.system_probability(probs))[0]) > 0.0
+    except Exception:  # noqa: BLE001 - can't tell: the mean is kept as RePyability gives it
+        return False
+
+
+def _one_shot_bound(graph, resolve_subsystem, resolve_model, covariates, grid, s: float, state, at) -> Optional[dict]:
+    """The system's 90% one-sided lower bound from its fitted one-shot blocks (a per-demand fit's
+    own bound, from its test counts; every other block at its point values), over the same grid and
+    at the asked times; None without such a block. The reliability is monotone in each block's, so
+    the bound carries straight through."""
+    got = rbd_one_shot.bounded_graph(graph)
+    if got is None:
+        return None
+    low_graph, names, level = got
+    try:
+        rbd, labels, _types, _rel, working, broken, _ = _build_rbd(low_graph, resolve_subsystem, None, resolve_model,
+                                                                  covariates)
+        overrides = {"working_nodes": working, "broken_nodes": broken}
+        system = rbd
+        if state:
+            broken = broken | {nid for nid, v in state.items() if v.get("failed")}
+            ages = {nid: v["age"] for nid, v in state.items() if "age" in v}
+            system = _GivenState(rbd, ages, working, broken, labels)
+            overrides = {}
+        sf = _conditional_sf(system, np.asarray(grid, dtype=float), s, **overrides)
+        out = {"level": level, "sided": "lower", "sf_lower": _clean(sf), "blocks": names,
+               "note": rbd_one_shot.bound_note(graph)}
+        if at is not None:
+            out["at"] = {"t": at["t"], "sf_lower": _clean(_conditional_sf(system, np.asarray(at["t"], dtype=float), s,
+                                                                         **overrides))}
+        return out
+    except Exception:  # noqa: BLE001 - the bound is extra: the answer stands without it
+        return None
+
+
 def _build_rbd(
     graph: dict,
     resolve_subsystem: Optional[Callable[[str], dict]] = None,
@@ -999,6 +1090,14 @@ def _build_rbd(
     ``capacity`` (``{node id: capacity}``, see :mod:`.rbd_capacity`) is
     passed on for the production analysis (#122).
     """
+    token = _DIAGRAM_UNIT.set(graph.get("unit"))
+    try:
+        return _build_rbd_in_unit(graph, resolve_subsystem, visited, resolve_model, covariates, capacity)
+    finally:
+        _DIAGRAM_UNIT.reset(token)
+
+
+def _build_rbd_in_unit(graph, resolve_subsystem, visited, resolve_model, covariates, capacity):
     visited = visited or set()
     # Blocks fitted in another unit of the same kind, converted to the diagram's (and a
     # sub-system's blocks to this diagram's, the clock they're evaluated on).
@@ -1313,6 +1412,14 @@ def _with_needed_models(out: dict, graph: dict) -> dict:
 
 
 def _validate_graph(
+    graph: dict,
+    resolve_subsystem: Optional[Callable[[str], dict]] = None,
+) -> dict:
+    with in_unit((graph or {}).get("unit")):
+        return _validate_graph_in_unit(graph, resolve_subsystem)
+
+
+def _validate_graph_in_unit(
     graph: dict,
     resolve_subsystem: Optional[Callable[[str], dict]] = None,
 ) -> dict:
@@ -1857,7 +1964,29 @@ def series_redundancy_runs(graph: dict, labels: Optional[dict] = None) -> list:
 def design_warnings(graph: dict, labels: Optional[dict] = None) -> list:
     """Non-blocking modelling warnings that need no analysis: every warning
     here also appears in :func:`validate_graph`'s list."""
-    return unit_warnings(graph, labels) + series_redundancy_warnings(graph, labels)
+    return unit_warnings(graph, labels) + series_redundancy_warnings(graph, labels) + switch_warnings(graph)
+
+
+def switch_warnings(graph: dict) -> list:
+    """A one-shot block wired straight into or out of a standby group: charged on every mission even
+    when no changeover happens. If it only acts at a changeover (a switch), its chance belongs in the
+    group's chance a spare starts."""
+    nodes = {n.get("id"): n for n in graph.get("nodes") or []}
+    shots = {b["id"]: b for b in rbd_one_shot.blocks(graph)}
+    out = []
+    for e in graph.get("edges") or []:
+        a, b = e.get("source"), e.get("target")
+        pair = (a, b) if a in shots else (b, a) if b in shots else None
+        if pair is None or (nodes.get(pair[1]) or {}).get("type") != "standby":
+            continue
+        shot = shots[pair[0]]
+        group = (nodes[pair[1]].get("data") or {}).get("label") or pair[1]
+        text = (f"{shot['label']} is a one-shot block in series with the standby group {group}: it is charged on "
+                f"every mission, even when no changeover happens. If it only acts at a changeover (a switch), "
+                f"multiply its chance into the group's Chance a spare starts instead and remove the block.")
+        if text not in out:
+            out.append(text)
+    return out
 
 
 def _ccf_symmetry_warnings(graph: dict, labels: dict) -> list:
@@ -2616,7 +2745,8 @@ def analyze(
             current_state, target_reliability, evaluate_at)
     with collect_warnings(UserWarning, message=_CCF_WARNING.pattern) as caught:
         # Every time, not once per place: each analysis builds its own RBD.
-        result, labels, notes = _analyze(*args)
+        with in_unit(graph.get("unit")):
+            result, labels, notes = _analyze(*args)
     # Standby blocks simulated (where the caller allows it, rbd_standby.simulation).
     simulated = rbd_standby.simulated_summary(rbd_standby.simulated_now())
     if simulated:
@@ -2809,6 +2939,11 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     mrl = _mean_residual_life(rbd, state, *pins, mttf) if state else None
     if mrl is not None:
         mttf = mrl["value"]
+    if mttf is not None and _never_fails_in_time(rbd, graph, working_nodes, broken_nodes):
+        # One-shot blocks that only fail when called on: a system that survives its demands then
+        # never fails, so its mean life has no finite value (none is shown, rather than a wrong one).
+        mttf = None
+        notes.append(ONE_SHOT_MTTF_NOTE)
 
     # System B-lives: time by which x% of systems have failed (R = 1 − x/100),
     # solved exactly as the design life is (not read off the grid), so B10
@@ -2906,6 +3041,9 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         "ccf": ccf,
         "repyability_version": _repyability_version(),
     }
+    low = _one_shot_bound(graph, resolve_subsystem, resolve_model, covariates, grid, s, state, at)
+    if low:
+        result["one_shot_bound"] = low
     if state:
         # As of now (#173): the state used, and the system reliability now
         # (0 when the failed blocks cut every path).
@@ -3069,6 +3207,7 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
     from backend.services import rbd_maintenance, rbd_policies
 
     current_state = state  # the blocks' states now (the loop below reads each block's pin as ``state``)
+    rbd_one_shot.refuse_in_repairable(graph)  # a chance per demand has no place in an availability diagram
     graph, _ = model_units.convert_graph(graph)  # blocks fitted in another unit of the same kind
     refuse_unconverted(graph)  # a model in cycles, landings or starts with no usage rate: no number
     if isinstance(graph.get("network"), dict):  # #160: a network is never an availability diagram

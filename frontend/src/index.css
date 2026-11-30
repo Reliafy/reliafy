@@ -8773,6 +8773,10 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .alt-bounds-pick { display: flex; flex-direction: column; gap: var(--space-1-5); align-items: flex-start; }
 .alt-bounds-k { font-size: var(--fs-13); color: var(--text); }
 .alt-bounds-pick .seg { flex-wrap: wrap; max-width: 100%; }
+/* A block model's sources (up to five, with One-shot): on a narrow dialog the segments wrap onto a
+   second row rather than breaking a word. */
+.seg.picker-seg { flex-wrap: wrap; }
+.seg.picker-seg > .seg-btn { overflow-wrap: normal; }
 .alt-method-hint { font-size: var(--fs-12); }
 .alt-ci-table td:nth-child(2), .alt-ci-table th:nth-child(2) { text-align: right; }
 /* Inspection-data toggle on the new-model Data step (#237) */

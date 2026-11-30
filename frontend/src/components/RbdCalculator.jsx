@@ -140,6 +140,9 @@ function AnswerAtTime({ result, t, now, survived }) {
   const band = result.band;
   const lo = hasBand(band) ? interp(result.time, band.sf_lower, Number(t)) : null;
   const hi = hasBand(band) ? interp(result.time, band.sf_upper, Number(t)) : null;
+  // A per-demand fit's one-sided bound carried through (rbd_one_shot): its own line.
+  const shot = result.one_shot_bound;
+  const shotLow = shot?.sf_lower ? interp(result.time, shot.sf_lower, Number(t)) : null;
   return (
     <div className="rbd-answer" role="status">
       <span className="rbd-answer-name">Reliability over {a.over}</span>
@@ -157,6 +160,12 @@ function AnswerAtTime({ result, t, now, survived }) {
             {formatProbability(1 - hi)} to {formatProbability(1 - lo)}.</span>
         )}
       </span>
+      {shotLow != null && (
+        <span className="rbd-answer-words" title={shot.note}>
+          At least <b>{formatReliability(shotLow)}</b> ({Math.round((shot.level || 0.9) * 100)}% one-sided lower bound,
+          from the tests behind {shot.blocks.join(", ")}; the other blocks at their point values).
+        </span>
+      )}
     </div>
   );
 }

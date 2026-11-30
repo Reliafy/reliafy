@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Modal from "./Modal.jsx";
 import { getPhaseCovariates } from "../api.js";
-import { cleanPhases, phaseBlocks, voteNodes } from "../rbdMission.js";
+import { cleanPhases, oneShotBlocks, phaseBlocks, voteNodes } from "../rbdMission.js";
 import { BLOCK_STATES, STATE_SHORT, blockState, covValueText, isSchedule, withBlockState } from "../explorerMissions.js";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./RbdMission.css";
@@ -21,7 +21,7 @@ import { Select } from "./ui/Controls.jsx";
 //   onSubmit(phases | null), onClose
 
 let rowKey = 0;
-const newRow = (i) => ({ key: ++rowKey, name: `Phase ${i + 1}`, duration: "", not_needed: [], standby: [], guaranteed: [], dormancy: {}, votes: {}, values: {} });
+const newRow = (i) => ({ key: ++rowKey, name: `Phase ${i + 1}`, duration: "", not_needed: [], standby: [], guaranteed: [], dormancy: {}, votes: {}, values: {}, demands: {} });
 const fromStored = (p) => ({
   key: ++rowKey,
   name: p.name || "",
@@ -36,6 +36,7 @@ const fromStored = (p) => ({
   dormancy: { ...(p.dormancy || {}) },
   start_probability: { ...(p.start_probability || {}) },
   models: p.models || null,
+  demands: { ...(p.demands || {}) },
 });
 
 export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions = [], onClose, onSubmit }) {
@@ -44,6 +45,9 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
   const blocks = useMemo(() => phaseBlocks(nodes), [nodes]);
   const votes = useMemo(() => voteNodes(nodes, edges), [nodes, edges]);
   const labelOf = useMemo(() => new Map(blocks.map((b) => [b.id, b.label])), [blocks]);
+  // One-shot blocks: how many times each is called on in a phase (blank: its own count, in the
+  // first phase that needs it).
+  const shots = useMemo(() => blocks.filter((b) => oneShotBlocks(nodes).has(b.id)), [blocks, nodes]);
   const { phases, errors } = cleanPhases(rows, nodes);
   const u = unit ? ` (${unit})` : "";
   // The covariates a phase can set: worked out from the diagram's life models by the server (one
@@ -107,6 +111,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
           const held = [...standing, ...sure];
           const named = (ids) => (ids.length === 1 ? labelOf.get(ids[0]) : `${ids.length} blocks`);
           const changed = votes.filter((v) => String(row.votes[v.id] ?? "").trim() !== "");
+          const counted = shots.filter((b) => String(row.demands?.[b.id] ?? "").trim() !== "");
           const setCount = covs.filter((c) => String(row.values?.[c.name] ?? "").trim() !== "").length;
           const summary = [
             skipped.length
@@ -115,6 +120,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
             ...(standing.length ? [`${named(standing)} on standby`] : []),
             ...(sure.length ? [`${named(sure)} guaranteed working`] : []),
             ...changed.map((v) => `${v.label}: ${row.votes[v.id]} of ${v.inputs}`),
+            ...counted.map((b) => `${b.label} called on ${row.demands[b.id]}×`),
             ...(covs.length ? [`${setCount} of ${covs.length} covariate${covs.length === 1 ? "" : "s"} set`] : []),
           ].join(" · ");
           return (
@@ -140,7 +146,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                           disabled={rows.length === 1} aria-label={`Remove phase ${i + 1}`} title="Remove">×</button>
                 </div>
               </div>
-              {(blocks.length > 0 || votes.length > 0 || covs.length > 0) && (
+              {(blocks.length > 0 || votes.length > 0 || covs.length > 0 || shots.length > 0) && (
                 <details className="rbd-phase-needs">
                   <summary>{summary}</summary>
                   {blocks.length > 0 && (
@@ -189,6 +195,22 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                           );
                         })}
                       </div>
+                    </div>
+                  )}
+                  {shots.length > 0 && (
+                    <div className="rbd-phase-blocks">
+                      <span className="rbd-phase-k">One-shot blocks: times called on in this phase</span>
+                      <div className="rbd-phase-states">
+                        {shots.map((b) => (
+                          <label key={b.id} className="rbd-phase-state">
+                            <span title={b.label}>{b.label}</span>
+                            <input type="number" inputMode="numeric" min="0" step="1" value={row.demands?.[b.id] ?? ""}
+                                   placeholder="its own" aria-label={`${b.label}: times called on in ${row.name || `phase ${i + 1}`}`}
+                                   onChange={(e) => update(row.key, { demands: { ...(row.demands || {}), [b.id]: e.target.value } })} />
+                          </label>
+                        ))}
+                      </div>
+                      <small className="muted">Blank in every phase: called on its own number of times in the first phase that needs it.</small>
                     </div>
                   )}
                   {votes.map((v) => (

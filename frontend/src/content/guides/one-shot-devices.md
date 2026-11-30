@@ -80,6 +80,16 @@ conservative: the true coverage is at least the confidence you asked for.
 Pooling assumes every batch shares one failure probability. If the batches
 come from genuinely different designs or duties, model them separately.
 
+## Use it in a system
+
+In a block diagram, choose **One-shot** for a block's model and pick this model
+under **Chance from** (see
+[build an RBD](/guides/build-an-rbd)). The
+block uses the point chance, and the Calculator adds the system's 90% one-sided
+lower bound with the block at its bound from your test counts. Two squibs fitted
+from 400 firings with 2 failures, either one enough, with half an hour of
+electronics (mean life 2,000 hours): 99.9725%, at least 99.957%.
+
 ## Where to go next
 
 - A protective device that fails *while idle* and is only found at a proof

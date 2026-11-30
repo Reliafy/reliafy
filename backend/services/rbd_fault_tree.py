@@ -49,7 +49,7 @@ from typing import Any, Callable, Optional
 import numpy as np
 
 from backend.services import rbd_analysis as ra
-from backend.services import repy_compat
+from backend.services import rbd_one_shot, repy_compat
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
 from repyability import FaultTree
@@ -207,6 +207,13 @@ def _develop(
             info[e]["pinned"] = "working" if e in working else "failed"
         else:
             events[e] = reliabilities[e]
+        spec = (next((n for n in graph.get("nodes") or [] if n.get("id") == e), {}).get("data") or {}).get("model")
+        if node_types.get(e) == "component" and rbd_one_shot.is_one_shot(spec) \
+                and e not in working and e not in broken:
+            # A one-shot block: a fixed probability over its demands (or a rate when demanded through time).
+            info[e]["one_shot"] = rbd_one_shot.words(spec, graph.get("unit"))
+            if spec.get("demand_rate") in (None, ""):
+                info[e]["fixed_probability"] = True
 
     # Sub-systems: develop each into its own gates, under a gate that keeps
     # the block's name (so parent gates still point at it). One in a
@@ -695,6 +702,8 @@ def _payload(
             "pinned": info.get("pinned"),
             "beta": info.get("beta"),
             "basis": info.get("basis"),
+            **({"one_shot": info["one_shot"], "fixed_probability": bool(info.get("fixed_probability"))}
+               if info.get("one_shot") else {}),
             "probability": ra._f(q[e]),
             "repeated": uses.get(e, 0) > 1,
             "importance": importance[e],

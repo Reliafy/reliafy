@@ -84,7 +84,7 @@ import numpy as np
 
 from backend import levels
 from backend.errors import client_message
-from backend.services import rbd_repeats
+from backend.services import rbd_mission_clock, rbd_repeats
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
 
@@ -131,6 +131,9 @@ MISSION_PRO_MESSAGE = ("This mission has blocks on standby whose lives don't hav
                        "RePyability.")
 
 
+ONE_SHOT_NOTE = ("One-shot blocks are called on in the first phase that needs them, each its number of times (its "
+                 "chance per demand to the power of its demands). To call one on in other phases, count its demands "
+                 "by phase.")
 WARM_NOTE = ("Warm standby: a block given a dormancy ages and can fail while idle at that fraction of the clock "
              "(0 cold, 1 as if running).")
 GUARANTEED_NOTE = ("Guaranteed working: the block runs and ages in that phase but can't fail in it (its wear is "
@@ -222,6 +225,28 @@ def _start_probability(value, where: str, standby: list[str]) -> dict[str, float
 
 
 #: The most blocks a phase may give a life model of their own.
+def _demands(value, where: str) -> dict[str, int]:
+    """A phase's ``demands``: ``{block id: how many times its one-shot block is called on in the
+    phase}`` (whole numbers, 0 or more)."""
+    from backend.services.rbd_one_shot import MAX_DEMANDS
+
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise PhaseError(f"{where}: demands must be an object of block id → how many times it is called on.")
+    out = {}
+    for nid, n in value.items():
+        try:
+            f = float(n)
+        except (TypeError, ValueError):
+            f = float("nan")
+        if isinstance(n, bool) or not math.isfinite(f) or f < 0 or f != int(f) or f > MAX_DEMANDS:
+            raise PhaseError(f"{where}: a one-shot block's demands in a phase must be a whole number from 0 to "
+                             f"{MAX_DEMANDS:,} (got {n!r} for {nid}).")
+        out[str(nid)] = int(f)
+    return out
+
+
 MAX_PHASE_MODELS = 50
 
 
@@ -378,6 +403,9 @@ def parse_phases(raw) -> list[dict]:
         votes = _votes(phase.get("votes"), where)
         if votes:
             clean["votes"] = votes
+        demands = _demands(phase.get("demands"), where)
+        if demands:
+            clean["demands"] = demands
         values = _values(phase.get("values"), where)
         if values:
             clean["values"] = values
@@ -658,6 +686,9 @@ def build_mission(
     for nid in perfect:
         if nid in base:
             base[nid] = PerfectReliability
+    on_clock = rbd_mission_clock.wanted(phases)
+    if on_clock:
+        base = _on_mission_clock(base, phases, by_id, labels, node_types)
     try:
         diagram = NonRepairableRBD(edges, base, k=k, on_infeasible_rbd="raise", **io)
     except ValueError as exc:
@@ -689,7 +720,8 @@ def build_mission(
             spec = models.get(nid)
             if spec is None or base.get(nid) is PerfectUnreliability or node_types.get(nid) != "component":
                 return None
-            return _phase_model(spec, labels.get(nid, nid), name, resolve_model, ages.get(nid))
+            got = _phase_model(spec, labels.get(nid, nid), name, resolve_model, ages.get(nid))
+            return rbd_mission_clock.OnMissionClock(got, rbd_mission_clock.time_exposure(phases)) if on_clock else got
 
         for nid in phase.get("not_needed", []):
             original = repeats.get(nid, nid)
@@ -710,13 +742,54 @@ def build_mission(
                 got = model_of(nid)
                 if got is not None:
                     blocks[nid] = BlockSetting(model=got)
-        settings.append(MissionPhase(name, phase["duration"], blocks=blocks, k=votes))
+        settings.append(MissionPhase(name, 1.0 if on_clock else phase["duration"], blocks=blocks, k=votes))
     try:
         with ignore_warnings():
             mission = PhasedMission.from_diagram(diagram, settings)
     except (ValueError, TypeError) as exc:
         raise AnalysisError(f"The mission can't be built: {ra._repyability_message(exc)}") from None
+    # On the mission's own clock (one unit a phase): the answers are put back on the time clock.
+    mission.reliafy_clock = phases if on_clock else None
     return mission, phases, labels, notes
+
+
+def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict, node_types: dict) -> dict:
+    """Every block's life on the mission's clock (:mod:`.rbd_mission_clock`): a one-shot block's
+    on its demands by phase, the others' on each phase's duration. Raises :class:`AnalysisError`
+    for a demand set on a block that isn't a one-shot, or blocks on standby."""
+    from repyability.rbd.helper_classes import PerfectReliability, PerfectUnreliability
+
+    from backend.services import rbd_one_shot
+
+    refused = rbd_mission_clock.refuse_standby(phases, labels)
+    if refused:
+        raise AnalysisError(refused)
+    for phase in phases:
+        for nid in phase.get("demands") or {}:
+            model = ((by_id.get(nid) or {}).get("data") or {}).get("model")
+            if nid not in by_id:
+                raise AnalysisError(f"Phase “{phase['name']}”: demands are set for a block that isn't in the "
+                                    f"diagram ({nid}).")
+            if not rbd_one_shot.is_one_shot(model) or node_types.get(nid) != "component" \
+                    or model.get("demand_rate") not in (None, ""):
+                raise AnalysisError(f"Phase “{phase['name']}”: demands are counted for one-shot blocks only "
+                                    f"(a chance per demand, called on a number of times); "
+                                    f"“{labels.get(nid, nid)}” isn't one.")
+    hours = rbd_mission_clock.time_exposure(phases)
+    out = {}
+    for nid, model in base.items():
+        if isinstance(model, str) or model is PerfectReliability or model is PerfectUnreliability:
+            out[nid] = model
+            continue
+        spec = ((by_id.get(nid) or {}).get("data") or {}).get("model")
+        if node_types.get(nid) == "component" and rbd_one_shot.is_one_shot(spec) \
+                and spec.get("demand_rate") in (None, ""):
+            life = rbd_one_shot.per_demand_life(spec, labels.get(nid, nid))
+            out[nid] = rbd_mission_clock.OnMissionClock(
+                life, rbd_mission_clock.one_shot_exposure(nid, spec, phases))
+        else:
+            out[nid] = rbd_mission_clock.OnMissionClock(model, hours)
+    return out
 
 
 def _plain_unit(graph: dict) -> str:
@@ -794,7 +867,8 @@ def analyze_phases(
     curve = None
     drivers = None
     route = _route(mission)
-    grid = _grid(phases)
+    on_clock = getattr(mission, "reliafy_clock", None) is not None
+    grid = rbd_mission_clock.grid(phases) if on_clock else _grid(phases)
     if route == "simulated":
         if not rbd_standby.simulation_allowed():
             raise rbd_standby.SimulationNeedsPro(MISSION_PRO_MESSAGE)
@@ -838,16 +912,19 @@ def analyze_phases(
                     "n_samples": int(ci.n_samples)}
         method = "simulated"
 
+    if on_clock and curve is not None:  # back on the diagram's time clock
+        curve["t"] = [float(v) for v in rbd_mission_clock.to_time(curve["t"], phases)]
     rows = []
     start = 0.0
     reached = 1.0  # the chance the mission reaches the phase's start
     for phase, engine_phase in zip(phases, mission.phases):
+        end = start + float(phase["duration"]) if on_clock else float(engine_phase.end)
         fail = float(max(failing.get(phase["name"], 0.0), 0.0))
         row = {
             "name": phase["name"],
             "duration": phase["duration"],
             "start": start,
-            "end": float(engine_phase.end),
+            "end": end,
             "failure_probability": fail,
             # The share of the mission's failures that happen in this phase.
             "share": fail / unreliability if unreliability > 0 else 0.0,
@@ -872,15 +949,18 @@ def analyze_phases(
         if votes:
             row["votes"] = votes
         rows.append(row)
+        dem = [{"label": labels.get(n, n), "n": v} for n, v in (phase.get("demands") or {}).items() if n in labels]
+        if dem:
+            row["demands"] = dem
         reached = row["reliability_at_end"]
-        start = float(engine_phase.end)
+        start = end
     riskiest = max(rows, key=lambda r: r["failure_probability"]) if unreliability > 0 else None
     out = {
         "unit": _plain_unit(graph),
         "method": method,
         "reliability": reliability,
         "unreliability": unreliability,
-        "duration": float(mission.duration),
+        "duration": float(sum(float(p["duration"]) for p in phases)) if on_clock else float(mission.duration),
         "phases": rows,
         "riskiest": ({"name": riskiest["name"], "failure_probability": riskiest["failure_probability"],
                       "share": riskiest["share"]} if riskiest else None),
@@ -903,6 +983,12 @@ def analyze_phases(
         out["notes"].append(GUARANTEED_NOTE)
     if has_models(phases):
         out["notes"].append(MODEL_NOTE)
+    from backend.services import rbd_one_shot
+
+    if on_clock:
+        out["notes"].append(rbd_mission_clock.NOTE)
+    elif rbd_one_shot.blocks(graph):
+        out["notes"].append(ONE_SHOT_NOTE)
     if interval is not None:
         out["interval"] = interval
         out["bound_note"] = SIM_RANGE_NOTE.format(n=interval["n_samples"], level=levels.pct(interval.get("confidence") or SIM_CONFIDENCE))

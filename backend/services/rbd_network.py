@@ -216,7 +216,8 @@ def build_network(
         if state == "failed":
             models[nid] = PerfectUnreliability
             continue
-        model, _ = ra._node_reliability(node, resolve_subsystem, set(), resolve_model, covariates)
+        with ra.in_unit(graph.get("unit")):
+            model, _ = ra._node_reliability(node, resolve_subsystem, set(), resolve_model, covariates)
         models[nid] = model
     for key in ("source", "target"):
         nid = spec[key]

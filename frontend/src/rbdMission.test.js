@@ -133,3 +133,19 @@ test("cleanPhases keeps a standby block's start chance and a phase's own models"
   assert.deepEqual(phases[0].start_probability, { c2: 0.9 });
   assert.deepEqual(Object.keys(phases[0].models), ["c1"]);
 });
+
+test("a phase counts a one-shot block's demands; other blocks and bad counts are left out or refused", async () => {
+  const { cleanPhases } = await import("./rbdMission.js");
+  const nodes = [
+    { id: "ign", type: "component", data: { label: "Igniter", model: { kind: "per_demand", reliability: 0.999 } } },
+    { id: "relay", type: "component", data: { label: "Relay", model: { kind: "per_demand", reliability: 0.9995, demand_rate: 40 } } },
+    { id: "eng", type: "component", data: { label: "Engine", model: { distribution_id: "exponential" } } },
+  ];
+  const { phases, errors } = cleanPhases([{ name: "Launch", duration: 0, demands: { ign: "1", relay: "3", eng: "2" } },
+                                          { name: "Flight", duration: 1, demands: { ign: "" } }], nodes);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(phases[0].demands, { ign: 1 });
+  assert.equal(phases[1].demands, undefined);
+  assert.deepEqual(cleanPhases([{ name: "A", duration: 0, demands: { ign: "1.5" } }], nodes).errors,
+    ["“A”: a one-shot block's demands must be a whole number of 0 or more."]);
+});

@@ -44,6 +44,14 @@ summary line to say what it needs:
   under each phase.
 - **Working inputs needed** for each voting node: how many of its inputs
   must work in this phase. Leave it blank to use the node's own setting.
+- **One-shot blocks: times called on in this phase** (for blocks with a chance
+  per demand, see [build an RBD](/guides/build-an-rbd)):
+  how many times each is called on in the phase. A phase of no duration, a
+  launch or a recovery, is where a one-shot usually belongs. Left blank in every
+  phase, a one-shot is called on its own number of times in the first phase that
+  needs it. Counted by phase, a demand can only fail in its own phase, so a part
+  called on late in the mission is not lost early: a generator's starter at the
+  start and again after refuelling is two demands in two phases.
 
 ![The phase editor: the cruise doesn't need the landing gear, and needs one hydraulic pump of two](/guides/img/phases-01-editor.png)
 
