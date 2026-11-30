@@ -1,5 +1,6 @@
 // The quick forecast tool as a sentence (Decisions › Forecasts; forecast plan step 1, Nov 2026).
-// "[1] unit, running [12 h a week], over the next [12 months]", then two optional clauses, at least
+// "[1] unit, running [12 h a week], over the next [12 months]" (or 60 days, 500 operating hours, 300
+// landings: windowOf), then two optional clauses, at least
 // one filled in: work on a schedule (a certain count, no model) and a part that fails (the saved-fleet
 // engine). Each view asks only its own extra: "each time" and "if it fails" are hours on the Hours
 // view, a cost on the Costs view and spares on the Spares view; a value typed in one view is kept in
@@ -29,6 +30,15 @@ export const HORIZON_OPTIONS = [
   { value: "12", label: "12 months" }, { value: "24", label: "2 years" },
   { value: "36", label: "3 years" }, { value: "60", label: "5 years" },
 ];
+// The window ("Next 60 days", "Next 300 landings"): on the calendar, in operating hours (through the running
+// hours) or in the part's own unit (through the use a unit adds a day). The server puts a window in use on
+// the calendar at its rate and says so; with no rate it refuses, never assumes.
+export const CALENDAR_WINDOW = ["days", "weeks", "months", "years"];
+export const HOURS_WINDOW = "operating hours";
+export function windowUnits(partUnit = "") {
+  const own = partUnit && !isHours(partUnit) && !isCalendar(partUnit) ? [String(partUnit).trim()] : [];
+  return [...CALENDAR_WINDOW, HOURS_WINDOW, ...own];
+}
 
 export const BLANK_WORK = { name: "", every: "", unit: "hours", effect: "none", onReplace: "restart", hoursEach: "", costEach: "", sparesEach: "", spareName: "",
   impactK: "", grace: "", whatif: "", whatifEvery: "" };
@@ -38,7 +48,7 @@ export const ON_REPLACE = [
   { value: "keep", label: "Keep its schedule (block replacement)" },
 ];
 export const BLANK = {
-  units: "1", runPer: "all", runHours: "", horizon: "12",
+  units: "1", runPer: "all", runHours: "", horizon: "12", horizonUnit: "months",
   work: null, part: false, ages: "", partUnit: "hours", hoursIfFails: "", costIfFails: "", spareCost: "", usePerDay: "", spares: {},
 };
 // The units a typed life (and its age) can be in; hours by default. A saved model brings its own.
@@ -74,6 +84,11 @@ export function problems(f, model, unit) {
       add("whatifEvery", "Enter the interval to stretch it to.");
     }
   }
+  const hu = f.horizonUnit || "months";
+  if (!(num(f.horizon) > 0)) add("horizon", "Enter how long the window is: so many days, weeks, months or more.");
+  else if (!windowUnits(f.part ? unit : "").includes(hu)) {
+    add("horizon", "Give the window in days, weeks, months, years or operating hours, or the part's own unit.");
+  }
   if (f.part) {
     if (!model) add("life", "Pick a saved model, or type the distribution's parameters.");
     else if (!unit) add("unit", "Pick the unit of its age and its life.");
@@ -92,9 +107,17 @@ export function missing(f, model, unit) {
 }
 
 // The request (POST /api/fleet/quick-forecast). `start` (an ISO date): today where the user is.
+// The window as the server takes it: months for the four month presets, else {value, unit}.
+export function windowOf(f) {
+  const hu = f.horizonUnit || "months";
+  const v = num(f.horizon);
+  if (hu === "months" && HORIZON_OPTIONS.some((o) => Number(o.value) === v)) return { months: v };
+  return { window: { value: v, unit: hu === HOURS_WINDOW ? "hours" : hu } };
+}
+
 export function requestOf(f, model, unit, start = null) {
   const body = {
-    units: Number(f.units), months: Number(f.horizon),
+    units: Number(f.units), ...windowOf(f),
     running: f.runPer === "all" ? { all_the_time: true } : { hours: num(f.runHours), per: f.runPer },
   };
   if (start) body.start = start;
@@ -146,10 +169,20 @@ export const horizonWords = (months) => {
   const m = Number(months);
   return m % 12 === 0 && m > 12 ? `the next ${m / 12} years` : `the next ${m} months`;
 };
+// A result's window in words: as given ("the next 300 landings (60 days)"), else its months.
+export const windowWords = (out) => out?.window?.text || horizonWords(out?.months);
+// The window as typed, before a result: "the next 60 days".
+export function formWindowWords(f) {
+  const hu = f.horizonUnit || "months";
+  if (hu === "months") return horizonWords(f.horizon);
+  const v = Number(String(f.horizon).replace(/,/g, ""));
+  const one = v === 1 && hu.endsWith("s") ? hu.slice(0, -1) : hu;
+  return `the next ${Number.isFinite(v) ? v.toLocaleString("en-GB") : f.horizon} ${one}`;
+}
 
 // The answer first, for a view: {lead, detail [{label, value}] (the tiles), known, leavesOut[]}. `money(v)` formats a cost.
 export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
-  const when = horizonWords(out.months);
+  const when = windowWords(out);
   const fail = out.lines.find((l) => l.owner_kind === "failure");
   const work = out.lines.find((l) => l.owner_kind === "task");
   const key = viewKey(view);

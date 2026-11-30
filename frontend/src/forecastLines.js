@@ -97,7 +97,7 @@ const horizon = (months) => (Number(months) > 12 && Number(months) % 12 === 0 ? 
 export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
   const tot = out.lines?.totals || {};
-  const when = horizon(out.of?.months || 12);
+  const when = out.of?.window?.text || horizon(out.of?.months || 12);
   if (view === "spares") {
     const sp = tot.spares || {};
     const likes = sp.like_items;

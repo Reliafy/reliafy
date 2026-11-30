@@ -2466,9 +2466,10 @@ export function quickForecast(body) {
 }
 // The forecast by owner for an Explorer node (Open in › in the quick forecast tool): `kind`
 // position (and everything below it), task or package; `root` the asset opened; months 12–60.
-export function getForecastLines({ kind, id, root = null, months = 12, whatif = null }) {
+export function getForecastLines({ kind, id, root = null, months = 12, window = null, windowUnit = null, whatif = null }) {
   const base = { position: "positions", task: "tasks", package: "packages" }[kind];
-  const q = new URLSearchParams({ months: String(months) });
+  // The window: 12, 24, 36 or 60 months, or so many days, weeks, months or (operating) hours.
+  const q = new URLSearchParams(window != null ? { window: String(window), window_unit: windowUnit || "days" } : { months: String(months) });
   if (root) q.set("root", root);
   // A what-if on supporting tasks: {task_id: {drop: true} | {interval: N}} (nothing is written).
   if (whatif && Object.keys(whatif).length) q.set("whatif", JSON.stringify(whatif));

@@ -266,7 +266,8 @@ def test_a_package_and_a_bad_horizon(setting):
     pkg = m.create_package("Deck service", position_id=deck, every=50, unit="hours", tasks=[grease])["id"]
     out = fl.node_forecast(m, fetch, "package", pkg, deck, 12)
     assert [x["owner"] for x in out["lines"]["lines"] if x["kind"] == "planned"] == ["Grease deck spindles"]
-    assert out["of"] == {"kind": "package", "id": pkg, "name": "Deck service", "months": 12}
+    assert out["of"] == {"kind": "package", "id": pkg, "name": "Deck service", "months": 12, "window": None,
+                         "period": "month", "end": "2027-11-23"}
     with pytest.raises(Exception, match="12, 24, 36 or 60"):
         fl.node_forecast(m, fetch, "position", deck, deck, 7)
 
@@ -283,10 +284,62 @@ def test_the_route_and_the_mcp_twin(api):  # noqa: F811
     assert t.status_code == 200 and t.json()["of"]["kind"] == "task"
     assert api.get(f"{M}/things/{pump['id']}/forecast-lines").status_code == 404
     assert api.get(f"{M}/positions/{pump['id']}/forecast-lines?months=7").status_code >= 400
+    # A window of 60 days, or operating hours (refused here: no duty or hours readings).
+    w = api.get(f"{M}/positions/{pump['id']}/forecast-lines?window=60&window_unit=days")
+    assert w.status_code == 200 and w.json()["of"]["window"]["days"] == 60
+    assert api.get(f"{M}/positions/{pump['id']}/forecast-lines?window=500&window_unit=hours").status_code >= 400
     # The MCP twin (maintenance get.forecast with months): the same lines.
     from backend.maintenance import mcp_tools
 
-    assert "months" in mcp_tools.GET_KINDS["forecast"][1].split()
+    assert {"months", "window"} <= set(mcp_tools.GET_KINDS["forecast"][1].split())
+
+
+def _truck(m, db):
+    """The haul truck of 3.2: 20 h a day, its engine 9,000 h old (Weibull 14,000 h, 2.2)."""
+    _life(db, "engine", "Engine life", 14000, 2.2)
+    truck = m.create_position("Haul truck 7")["id"]
+    m.fit(truck, new_item={"name": "Engine SN 1"}, on="2025-06-01")
+    m.set_operating_plan(truck, {"background": {"kind": "rate", "amount": 20, "per": "day"}}, from_="2025-06-01")
+    meter = m.add_point(truck, "Hour meter", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2025-06-01")
+    m.record_reading(meter, 9000, on=TODAY)
+    worn = m.add_failure_mode(truck, "Engine worn out")["id"]
+    pm.link_saved(m, db, [ORG], set(), truck, "model", "engine", [worn])
+    return truck
+
+
+def test_a_window_in_operating_hours_goes_on_dates_by_the_duty(setting):
+    """500 operating hours at the truck's 20 h a day is 25 days: the window ends on 18 Dec 2026, said, and
+    the engine's failures are its chance of failing in the next 500 h from 9,000 h,
+    1 - R(9,500) / R(9,000) = 0.0569 (a second failure inside 500 h is negligible)."""
+    import math
+
+    m, db, fetch = setting
+    truck = _truck(m, db)
+    out = fl.node_forecast(m, fetch, "position", truck, truck, window={"value": 500, "unit": "hours"})
+    w = out["of"]["window"]
+    assert w["unit"] == "operating hours" and w["days"] == 25 and out["end"] == "2026-12-18"
+    assert w["conversion"] == ("Haul truck 7 runs 500 operating hours by 18 Dec 2026, 25 days. Hours from the operating "
+                               "plan (About 20 hours a day), anchored on the reading of 9,000 h on 24 Nov 2026.")
+    assert w["text"] == "the next 500 operating hours (25 days)"
+    assert out["of"]["months"] is None and out["of"]["period"] == "week"
+    once = 1 - math.exp(-((9500 / 14000) ** 2.2 - (9000 / 14000) ** 2.2))
+    assert _by(out, "corrective", "Engine worn out")["times"]["expected"] == pytest.approx(once, rel=0.01)
+    # A window in days needs no rate.
+    days = fl.node_forecast(m, fetch, "position", truck, truck, window={"value": 60, "unit": "days"})
+    assert days["end"] == "2027-01-22" and days["of"]["window"]["conversion"] is None
+
+
+def test_a_window_in_hours_with_no_duty_or_readings_is_refused(setting):
+    m, _db, fetch = setting
+    pump = m.create_position("Fire pump")["id"]
+    m.create_task(pump, "Test the fire pump", 1, "months")
+    with pytest.raises(Exception, match="no duty and no hours readings.*It isn't assumed"):
+        fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 500, "unit": "hours"})
+    with pytest.raises(Exception, match="days, weeks, months or operating hours"):
+        fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 5, "unit": "landings"})
+    with pytest.raises(Exception, match="whole number of months"):
+        fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 1.5, "unit": "months"})
 
 
 from backend.tests.test_maintenance_rcm_api import api  # noqa: E402,F401,F811

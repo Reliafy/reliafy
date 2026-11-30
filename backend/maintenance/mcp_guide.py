@@ -232,7 +232,9 @@ expected failures with range, found_share when a check finds some), corrective (
 (found at an inspection) under it; each with number (certain | worked out | simulated) and gaps (what it leaves \
 out). lines.totals: hours, cost (by_kind planned / follow_on / corrective, 90% two-sided range; known false with \
 leaves_out when a figure is missing), spares. lines.not_counted: every gap with its fix and link. id a task or a \
-work package, or months (12, 24, 36, 60: whole months from today), forecasts that node as Open in › does."""),
+work package, or months (12, 24, 36, 60: whole months from today), forecasts that node as Open in › does; window \
+{value, unit: days|weeks|months|hours} in place of months (hours go on dates by the position's duty or hours rate, \
+said in of.window.conversion; refused with neither, never assumed)."""),
     "plan": ("RCM or tasks directly; tasks on a position, an item or a location; work packages.", """\
 Planning the maintenance.
 - RCM, step by step, on the position itself (the asset tree is its spine: position > function > performance \
