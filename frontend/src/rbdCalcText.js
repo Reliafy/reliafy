@@ -112,3 +112,83 @@ export function importanceHeading(importance, unit) {
   }
   return { at, why: "type an Evaluate at t to rank at another time" };
 }
+
+// The confidence band's default: on where every block with a life model uses a saved one
+// (a fit, a Bayesian update or a library rate: something with an uncertainty to carry through),
+// and the diagram is small enough to work it out in a second or two; otherwise off, and the
+// result says why there are no bounds. Blocks that never fail, junctions, Input and Output don't
+// count; nor does a sub-system (its own blocks decide). ``{ on, reason }``: reason is "hand"
+// (every model was entered by hand), "mixed" (some were), "big" (too many blocks for the default), "none" (no
+// block has a model yet) or null.
+export const BAND_AUTO_MAX_BLOCKS = 20;
+const MODEL_TYPES = new Set(["component", "series", "parallel", "standby", "loadshare"]);
+export function bandDefault(nodes) {
+  const blocks = (nodes || []).filter((n) => MODEL_TYPES.has(n?.type) && !n.data?.repeat_of && n.data?.state !== "working");
+  if (!blocks.length || !blocks.some((n) => n.data?.model)) return { on: false, reason: "none" };
+  const saved = blocks.filter((n) => n.data?.model?.source === "saved").length;
+  if (!saved) return { on: false, reason: "hand" };
+  if (saved < blocks.length) return { on: false, reason: "mixed" };
+  if (blocks.length > BAND_AUTO_MAX_BLOCKS) return { on: false, reason: "big" };
+  return { on: true, reason: null };
+}
+
+// The one statement every non-repairable result carries about its bounds (the app's rule:
+// lives get a one-sided lower bound, everything else a two-sided interval, both at 90% unless
+// another level is picked). ``band`` is the result's band (null when none was worked out);
+// ``asked`` whether the band was on; ``reason`` bandDefault's reason when it was off.
+export function boundsStatement({ band, asked, reason = null }) {
+  const pct = (lv) => `${Math.round(Number(lv) * 100)}%`;
+  if (band && (band.uncertain || []).length > 0) {
+    const lv = pct(band.level ?? 0.9);
+    return {
+      bounds: true,
+      text: `Bounds: lives (MTTF, B-lives, design life) get a ${lv} one-sided lower bound; reliability a ${lv} two-sided interval.`,
+    };
+  }
+  if (asked && band) {
+    return { bounds: false, text: "No bounds: every block's model was entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for the blocks to get them." };
+  }
+  if (asked) {
+    return { bounds: false, text: "No bounds: the confidence band isn't worked out for this diagram (see the notes)." };
+  }
+  if (reason === "shared") {
+    return { bounds: false, text: "No bounds: this result was worked out without the confidence band, so it shows point values only." };
+  }
+  if (reason === "hand") {
+    return { bounds: false, text: "No bounds: the blocks' models were entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for a 90% one-sided lower bound on lives and a 90% two-sided interval on reliability." };
+  }
+  const why = reason === "mixed" ? "some blocks' models were entered by hand, so the band is off"
+    : reason === "big" ? `the band is off by default on a diagram this size (over ${BAND_AUTO_MAX_BLOCKS} blocks), as it takes a while`
+    : "the confidence band is off";
+  return {
+    bounds: false,
+    text: `No bounds: ${why}. Turn on Confidence band for a 90% one-sided lower bound on lives and a 90% two-sided interval on reliability.`,
+  };
+}
+
+// The Calculator's "Blocks" card: how many blocks the result covers, and how many units
+// they stand for when that differs (a Parallel ×4 block is one block of 4 units; a standby group
+// is its duty unit and its spares; load-sharing its units). A sub-system's units are its own
+// diagram's, so they're left out of the units and said so. ``resultNodes`` are the result's
+// blocks ({id, type}), ``graphNodes`` the diagram's (for each block's n). ``{ blocks, text }``,
+// text "" when every block is one unit.
+export function blockCounts(resultNodes, graphNodes) {
+  const byId = new Map((graphNodes || []).map((n) => [n.id, n]));
+  let units = 0;
+  let subs = 0;
+  let more = false;
+  for (const r of resultNodes || []) {
+    const data = byId.get(r.id)?.data || {};
+    const type = r.type || byId.get(r.id)?.type;
+    let u = 1;
+    if (type === "subsystem") { subs += 1; continue; }
+    if (type === "series" || type === "parallel") u = Math.max(1, Math.floor(Number(data.n ?? 2)) || 1);
+    else if (type === "standby") u = 1 + Math.max(0, Math.floor(Number(data.spares ?? 1)) || 0);
+    else if (type === "loadshare") u = Math.max(1, Math.floor(Number(data.units ?? 2)) || 1);
+    if (u > 1) more = true;
+    units += u;
+  }
+  const blocks = (resultNodes || []).length;
+  if (!more) return { blocks, text: "" };
+  return { blocks, text: `${units.toLocaleString("en-US")} units${subs ? `, plus ${subs} sub-system${subs === 1 ? "" : "s"}` : ""}` };
+}

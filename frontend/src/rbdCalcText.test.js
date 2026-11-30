@@ -72,3 +72,50 @@ test("the importance table is out of date when Evaluate at t says another time",
   assert.equal(importanceOutOfDate(6000, null), false);
   assert.equal(importanceOutOfDate(6000, ""), false);
 });
+
+test("the band is on by default only where every block has a saved model and the diagram is small", async () => {
+  const { bandDefault, BAND_AUTO_MAX_BLOCKS } = await import("./rbdCalcText.js");
+  const saved = { source: "saved", modelId: "m" };
+  const hand = { source: "params" };
+  const c = (id, model, extra = {}) => ({ id, type: "component", data: { model, ...extra } });
+  const io = [{ id: "input", type: "input", data: {} }, { id: "k", type: "knode", data: { n: 1 } }];
+  assert.deepEqual(bandDefault([...io, c("a", saved), { id: "p", type: "parallel", data: { model: saved, n: 3 } }]), { on: true, reason: null });
+  assert.deepEqual(bandDefault([...io, c("a", saved), c("b", hand)]), { on: false, reason: "mixed" });
+  assert.deepEqual(bandDefault([...io, c("b", hand)]), { on: false, reason: "hand" });
+  // A block that never fails, or a repeat of another, doesn't count.
+  assert.deepEqual(bandDefault([c("a", saved), c("b", hand, { state: "working" }), c("r", null, { repeat_of: "a" })]), { on: true, reason: null });
+  assert.deepEqual(bandDefault(io), { on: false, reason: "none" });
+  const many = Array.from({ length: BAND_AUTO_MAX_BLOCKS + 1 }, (_, i) => c(`b${i}`, saved));
+  assert.deepEqual(bandDefault(many), { on: false, reason: "big" });
+});
+
+test("every result states its bounds, or why it has none", async () => {
+  const { boundsStatement } = await import("./rbdCalcText.js");
+  const on = boundsStatement({ band: { level: 0.9, uncertain: [{ id: "a" }] }, asked: true });
+  assert.equal(on.bounds, true);
+  assert.match(on.text, /90% one-sided lower bound/);
+  assert.match(on.text, /90% two-sided interval/);
+  assert.match(boundsStatement({ band: { level: 0.9, uncertain: [] }, asked: true }).text, /^No bounds: every block's model was entered by hand/);
+  assert.match(boundsStatement({ band: null, asked: false, reason: "mixed" }).text, /^No bounds: some blocks' models were entered by hand, so the band is off\. Turn on/);
+  assert.match(boundsStatement({ band: null, asked: false, reason: "hand" }).text, /^No bounds: the blocks' models were entered by hand, so there is no fit uncertainty/);
+  assert.match(boundsStatement({ band: null, asked: false }).text, /^No bounds: the confidence band is off\. Turn on Confidence band/);
+  assert.match(boundsStatement({ band: null, asked: false, reason: "big" }).text, /diagram this size/);
+});
+
+test("the Blocks card counts blocks, and the units they stand for when that differs", async () => {
+  const { blockCounts } = await import("./rbdCalcText.js");
+  const graph = [
+    { id: "p", type: "parallel", data: { n: 4 } },
+    { id: "c", type: "component", data: {} },
+    { id: "s", type: "standby", data: { spares: 2 } },
+    { id: "x", type: "subsystem", data: {} },
+  ];
+  assert.deepEqual(blockCounts([{ id: "p", type: "parallel" }], graph), { blocks: 1, text: "4 units" });
+  assert.deepEqual(blockCounts([{ id: "c", type: "component" }], graph), { blocks: 1, text: "" });
+  assert.deepEqual(blockCounts(graph.map(({ id, type }) => ({ id, type })), graph), { blocks: 4, text: "8 units, plus 1 sub-system" });
+});
+
+test("a shared result without a band says so, with nothing to turn on", async () => {
+  const { boundsStatement } = await import("./rbdCalcText.js");
+  assert.match(boundsStatement({ band: null, asked: false, reason: "shared" }).text, /^No bounds: this result was worked out without/);
+});

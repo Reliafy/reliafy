@@ -27,3 +27,17 @@ test("a parent not in the list, or a loop, leaves the rows at the top: none is l
   const all = (r) => [r.id, ...r.children.flatMap(all)];
   assert.deepEqual(out.flatMap(all).sort(), ["a", "b", "c"]);
 });
+
+test("the sub-system picker filters by every word typed and sorts by name or last change", async () => {
+  const { subsystemRows } = await import("./rbdList.js");
+  const rows = [
+    { id: "a", name: "Feed pumps", updated_at: "2026-11-01T00:00:00" },
+    { id: "b", name: "air compressor", updated_at: "2026-11-20T00:00:00" },
+    { id: "c", name: "Pump skid B", created_at: "2026-11-10T00:00:00" },
+  ];
+  assert.deepEqual(subsystemRows(rows).map((r) => r.id), ["b", "c", "a"]);
+  assert.deepEqual(subsystemRows(rows, { sort: "name" }).map((r) => r.id), ["b", "a", "c"]);
+  assert.deepEqual(subsystemRows(rows, { query: "pump" }).map((r) => r.id), ["c", "a"]);
+  assert.deepEqual(subsystemRows(rows, { query: "skid pump" }).map((r) => r.id), ["c"]);
+  assert.deepEqual(subsystemRows(rows, { exclude: "b" }).map((r) => r.id), ["c", "a"]);
+});

@@ -98,7 +98,9 @@ the keys. They step through every edit you've made since you opened the diagram
 (they don't go back past that, and a reload starts afresh). An undo is saved too.
 **⋯ → Save as new…** keeps a copy under another name.
 
-Prefer to save by hand? Turn off **⋯ → Autosave** (or **Settings → Editing**;
+Autosave starts once a diagram has been saved and named: until then the menu
+reads **Autosave ✓ (starts after the first save)**, and **Save…** is the way to
+keep it. Prefer to save by hand? Turn off **⋯ → Autosave** (or **Settings → Editing**;
 it's one setting for all your diagrams). The toolbar then shows **Save** and
 **Unsaved changes**, and Reliafy asks before you leave with changes not saved. A
 sample or shared diagram never saves itself: **Save a copy…** makes it yours.
@@ -138,7 +140,8 @@ has block types for the common cases:
   feeding the gate. Three sensors where any two must agree is a 2-of-3. You set only *k*
   (it starts at 1); *n* is the branches you wire into it. A node that needs more than are wired in
   can't be calculated, and one that needs all of them (2 of 2) adds no redundancy, so it says so
-  and offers **Make it 1 of 2**.
+  and offers **Make it 1 of 2**: on the node, in its dialog, and beside the warning on the
+  Calculator.
 - **Standby group** — spares that sit dormant (cold, the default) or lightly
   loaded (warm), or run all the time (hot), until switched in. The risk here is the *switching*: the
   **Chance a spare starts** is 1 (every spare starts) until you set it, and 0.95–0.99 is
@@ -161,9 +164,15 @@ has block types for the common cases:
   block's reliability from 200,000 simulated lifetimes. The result says which
   blocks were simulated and how close the estimate is.
 - **Series (n identical)** and **Parallel (n identical)** — a shorthand for *n* identical units, so you
-  don't draw twenty identical blocks by hand.
+  don't draw twenty identical blocks by hand. Adding one asks how many units (*n*, 2 to start
+  with); change it later under **Identical units (n)** in the block's dialog (double-click it), or
+  right-click › **Set count (n)…**. The block shows ×*n*. To give one unit its own model, or to put
+  the units in a common-cause group, right-click › **Split into n blocks**: the units become blocks
+  of their own, wired the same way, so the answer doesn't change.
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
-  a diagram of pumping stations where each station is its own diagram.
+  a diagram of pumping stations where each station is its own diagram. **Select a saved RBD**
+  lists your diagrams newest first (or by name); type to filter, then pick with the mouse, or
+  with ↑ ↓ and Enter.
 - **Load-sharing** — units that split a common load, where survivors get
   stressed as others fail. Covered in its own [guide](/guides/load-sharing).
 
@@ -244,7 +253,17 @@ the box holds the automatic time), a note above the table says so, with a
 
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound ("≥ 1,240 at 90%": at least that long, 90% sure), as on a
-model's page. A block on a Bayesian update follows its model page's curve and
+model's page, and the reliability a two-sided 90% interval. The band starts on
+when every block uses a saved model (a fit, a Bayesian update or a library
+record) and the diagram has 20 blocks or fewer; otherwise it starts off. Either
+way, every result says in one line under the answer which bounds it has, or why
+it has none (the band is off, or the blocks' models were entered by hand, so
+there is no fit uncertainty to carry through).
+
+A failure rate typed into the λ box that looks like an MTBF (4,000 per hour,
+a mean life of 0.00025 hours) is pointed out as you type, and **Save block**
+asks once before keeping it. It isn't refused: a rate above 1 is right in
+days or years. A block on a Bayesian update follows its model page's curve and
 adds its own range of plausible parameters, so the band is then a *credible*
 band (or "confidence and credible" when the diagram has both kinds of block),
 and the note under the chart says so.
@@ -283,7 +302,8 @@ achieved availability, with repairs alone (the inherent figure) beside it.
 **Over** sets the period (a mission's length, or a year, by default).
 
 The other tabs ask other questions of the same diagram: **Fault tree** draws it
-as a fault tree, **Design** works out how many copies of each block give the most
+as a fault tree (a Series or Parallel (n identical) block is drawn as its *n*
+units under an OR or AND gate), **Design** works out how many copies of each block give the most
 reliability within a budget (the total cost of the whole design; it shows what
 the diagram as drawn costs and how much more the budget allows) or reach a
 target at the least cost, **Targets** sets a reliability target for the

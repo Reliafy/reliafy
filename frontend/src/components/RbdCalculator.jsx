@@ -39,7 +39,8 @@ import { AT_TIME_NOTE, atTimeLead } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
-import { answerAtTime, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundText, timeInWords } from "../rbdCalcText.js";
+import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundText, timeInWords } from "../rbdCalcText.js";
+import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { importanceRows } from "../rbdImportance.js";
 import ProTag from "./ProTag.jsx";
@@ -246,7 +247,12 @@ function JointAgesNote({ result }) {
 // Reliability results (non-repairable RBD): headline MTTF / B-lives, the
 // system + per-node R(t)/F(t) curves, importance measures, and the structural
 // path/cut sets. Also used by the public read-only view.
-export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false }) {
+// ``bandAsked`` / ``bandReason``: whether the confidence band was on for this run, and why not
+// (bandDefault), for the one statement on bounds every result carries. ``graphNodes``:
+// the diagram's blocks, for the Blocks card's units. ``voteNodes`` / ``onFixVote``: the check's
+// vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning.
+export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false,
+                          bandAsked = null, bandReason = null, graphNodes = null, voteNodes = null, onFixVote = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
   const unit = result.unit;
@@ -326,6 +332,9 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // typed since, or the automatic half-window): say so, with the rerun.
   const impOff = importanceOutOfDate(importance.time, t);
   const tWords = impOff ? timeInWords(Number(Number(t).toPrecision(4)), unit) : null;
+  // One statement on bounds, on every result: what they are, or why there are none.
+  const bounds = bandAsked == null ? null : boundsStatement({ band, asked: bandAsked, reason: bandReason });
+  const counts = blockCounts(result.nodes, graphNodes);
 
   return (
     <div className="calc">
@@ -341,7 +350,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         </div>
       )}
       {(result.warnings || []).map((w) => (
-        <p className="muted-line" key={w}>⚠ {w}</p>
+        <p className="muted-line" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>
       ))}
       {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}
       {(result.unit_conversions || []).map((c) => (
@@ -350,6 +359,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       {(now || result.as_of_all_new) && <AsOfNote result={result} idToLabel={idToLabel} />}
       <JointAgesNote result={result} />
       <AnswerAtTime result={result} t={t} now={now} survived={cond ? conditionalAge : 0} />
+      {bounds && <p className={"rbd-bounds-note" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
       <DesignLife result={result} />
       <div className="params">
         <div className="stat">
@@ -387,9 +397,10 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           </div>
           <BandInterval band={band} interval={bandAtT} />
         </div>
-        <div className="stat">
-          <div className="value">{(result.nodes || []).length}</div>
-          <div className="name">components</div>
+        <div className="stat" title="The blocks in the diagram (Input, Output and junctions aside); a Series or Parallel (n identical) block counts once, with its units below">
+          <div className="value">{counts.blocks}</div>
+          <div className="name">{counts.blocks === 1 ? "block" : "blocks"}</div>
+          {counts.text && <div className="rbd-band-iv">{counts.text}</div>}
         </div>
       </div>
 
@@ -995,7 +1006,7 @@ function AtTimeAnswer({ at, unit, fromNow }) {
 export function AvailabilityView({ result, unit, graph = null, onSimulate = null, onCompute = null, busy = null,
                                   onQuick = null, capMessage = null, job = null, windowLabel = null, top = null,
                                   improve = null, more = null, production = null, tMax = null, currentState = null,
-                                  rbdId = null, onCancel = null }) {
+                                  rbdId = null, onCancel = null, voteNodes = null, onFixVote = null }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const hpu = hoursPerUnit(unit);
   // A result saved before #154 is a simulation result (no has_simulation flag).
@@ -1233,7 +1244,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         {!needsSim && <p className="rbd-details-p">{methodLine(result, exactOk, hasSim)}</p>}
         {((result.warnings || []).length > 0 || (result.unit_conversions || []).length > 0) && (
           <ul className="rbd-details-notes">
-            {(result.warnings || []).map((w) => <li key={w}>{w}</li>)}
+            {(result.warnings || []).map((w) => <li key={w}>{w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></li>)}
             {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}
             {(result.unit_conversions || []).map((c) => <li key={`${c.id}-${c.repair}`}>{c.note}</li>)}
           </ul>
@@ -1540,6 +1551,7 @@ const WINDOW_PRESETS = [
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, onOpenBlock = null,
+  onFixVote = null,
 }) {
   const [result, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
@@ -1578,7 +1590,13 @@ export default function RbdCalculator({
   const [calcSig, setCalcSig] = useState(null); // inputs used for the last calc
   const [showCov, setShowCov] = useState(false);
   // Confidence band (#103), with intervals at several B-lives and times (#325).
-  const [band, setBand] = useState({ on: false, level: 0.9, b_lives: [1, 10, 50], times: [] });
+  // ``on: null`` follows the default (bandDefault): on where every block has a saved, fitted
+  // model and the diagram is small enough to work it out quickly; a tick or untick then holds.
+  const [band, setBand] = useState({ on: null, level: 0.9, b_lives: [1, 10, 50], times: [] });
+  const bandAuto = useMemo(() => bandDefault(graph.nodes), [graph.nodes]);
+  const bandOn = band.on ?? bandAuto.on;
+  // Whether the band was asked for on the run shown, and why not: the result's statement on bounds.
+  const [runBand, setRunBand] = useState(null);
   const [bandRerun, setBandRerun] = useState(0);
   // "As of now" — the blocks' current states: repairable (#155) and
   // non-repairable (#173, where a failed block stays failed).
@@ -1738,7 +1756,7 @@ export default function RbdCalculator({
 
   // Signature of the calculation inputs, so we can tell when the shown result
   // is out of date with the current "To" / covariate / conditional selections.
-  const bandSig = band.on ? JSON.stringify([band.level, band.b_lives, band.times]) : null;
+  const bandSig = bandOn ? JSON.stringify([band.level, band.b_lives, band.times]) : null;
   const tSent = tMax === "" || tMaxAuto ? null : Number(tMax); // null: the backend sizes the axis
   // The importance measures are ranked at the time the user typed in
   // "Evaluate at t" (non-repairable); none typed, the backend's default (the
@@ -1819,7 +1837,7 @@ export default function RbdCalculator({
         {
           rbdId: graph.repairable ? rbdId : null,
           force,
-          band: band.on && !graph.repairable
+          band: bandOn && !graph.repairable
             ? { level: band.level, b_lives: band.b_lives, times: band.times?.length ? band.times : null }
             : null,
           ...(graph.repairable
@@ -1840,6 +1858,7 @@ export default function RbdCalculator({
       // "As of now" asked with every block left New: the figures are the new-equipment ones, and the
       // result says so rather than reading as an answer from today's ages.
       setResult(asOf && !graph.repairable && !res?.current_state ? { ...res, as_of_all_new: true } : res);
+      setRunBand({ asked: bandOn && !graph.repairable, reason: bandOn ? null : band.on === false ? "off" : bandAuto.reason });
       setResultSig(sentSig);
       // The blocks' states the figures are from, for the phased mission beside them.
       if (onCurrentState && !graph.repairable) onCurrentState(res.current_state || null);
@@ -2158,7 +2177,7 @@ export default function RbdCalculator({
           )}
           <PercentField label="Design life at R" title="The design life: how long system reliability stays at or above this"
             value={targetPct} onChange={setTargetPct} check={targetCheck} placeholder="90" />
-          <BandControls value={band} onChange={setBand} />
+          <BandControls value={{ ...band, on: bandOn }} onChange={setBand} />
           <AsOfToggle checked={asOf} onChange={setAsOf} />
           {!asOf && action}
         </div>
@@ -2261,7 +2280,7 @@ export default function RbdCalculator({
       {/* The check shows here only when it has something to say (#313):
           problems, or warnings. */}
       {validation && !checkStale && (!validation.can_calculate || validation.warnings?.length > 0) && (
-        <ValidationPanel validation={validation} stale={false} onOpenBlock={onOpenBlock} />
+        <ValidationPanel validation={validation} stale={false} onOpenBlock={onOpenBlock} onFixVote={onFixVote} />
       )}
 
       {result && stale && phase !== "calculating" && !checking && (
@@ -2330,6 +2349,8 @@ export default function RbdCalculator({
           capMessage={capMessage}
           job={job}
           onCancel={cancelSimulation}
+          voteNodes={validation?.vote_nodes}
+          onFixVote={onFixVote}
           windowLabel={sentWindowLabel}
           top={top}
           improve={<WhatToImprove graph={graph} rbdId={rbdId} result={result} onTop={setTop} />}
@@ -2359,7 +2380,12 @@ export default function RbdCalculator({
           tMax={tSent}
           conditionalAge={result.conditional_age || 0}
           name={name}
-          onBandTargets={band.on ? (targets) => { setBand((b) => ({ ...b, ...targets })); setBandRerun((n) => n + 1); } : null}
+          bandAsked={result.band ? true : runBand ? runBand.asked : false}
+          bandReason={runBand?.reason ?? null}
+          graphNodes={graph.nodes}
+          voteNodes={validation?.vote_nodes}
+          onFixVote={onFixVote}
+          onBandTargets={bandOn ? (targets) => { setBand((b) => ({ ...b, ...targets })); setBandRerun((n) => n + 1); } : null}
           // Rank at the time in the box: it becomes a typed time, then the run uses it.
           onRankAt={(at) => { setEvalTAuto(false); calculate(false, { evaluateAt: at }); }}
           ranking={phase === "calculating"}

@@ -1815,6 +1815,20 @@ h6 {
   background: var(--accent-wash);
 }
 
+/* The sub-system picker (Select a saved RBD): search and sort above rows that scroll in the dialog;
+   the row the arrow keys are on is tinted as a hovered one is. */
+.lib-row.is-highlighted td { background: var(--accent-wash); }
+.lib-row:focus-visible { outline-offset: -2px; }
+.rbd-sub-picker { display: flex; flex-direction: column; gap: var(--space-3); }
+.rbd-sub-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rbd-sub-picker-bar.tablebar { margin: 0; }
+.rbd-sub-picker-bar .search { flex: 1 1 200px; width: auto; min-width: 0; }
+/* In a dialog the box shows the focus, not the bare input inside it (the dialog styles its inputs). */
+.rbd-sub-picker-bar .search.live input,
+.rbd-sub-picker-bar .search.live input:focus,
+.rbd-sub-picker-bar .search.live input:focus-visible { flex: 1; width: auto; min-width: 0; height: auto; border: none; box-shadow: none; outline: none; background: none; }
+.rbd-sub-picker-rows { max-height: 50vh; overflow: auto; }
+
 /* A row listed under another (Systems › RBDs: a part's diagram under the one it was built for),
    indented a step per level, marked ↳. */
 .lib-row-under td:first-child { padding-left: calc(14px + var(--under, 1) * var(--space-6)); }
@@ -9414,6 +9428,9 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-dlg-echo { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .rbd-dlg-echo.is-error { color: var(--danger-text); }
 .rbd-dlg-echo.is-warn { color: var(--warning-text); }
+.modal .hint.is-warn { color: var(--warning-text); }
+.rbd-bounds-note { margin: var(--space-1) 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.rbd-vote-fix { margin-left: var(--space-2); }
 .rbd-maint-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .rbd-maint-head .seg { flex-wrap: wrap; }
 .rbd-maint-head button.link { font-size: var(--fs-13); }

@@ -70,7 +70,7 @@ import { createAutosaver, leaveLosesChanges, unloadAction, savePending } from ".
 import { canRedo, canUndo, emptyHistory, historyKey, recordHistory, redoHistory, resetHistory, undoHistory } from "../rbdHistory.js";
 import { formatPercent } from "../format.js";
 import {
-  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets,
+  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets, splitIdentical,
 } from "../rbdBuilderOps.js";
 // Phased missions and undirected networks (#160).
 import RbdPhasesModal from "./RbdPhasesModal.jsx";
@@ -1202,9 +1202,19 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     [knodeCtx, setNodes, addKNode, makeKNode]
   );
 
-  // Set the count n on a series/parallel block.
+  // Set the count n on a series/parallel block; or, for a new one, add it with that n:
+  // where the right-click was, or wired in place as + Add block places any block.
   const submitCount = useCallback(
     ({ n }) => {
+      if (countCtx?.mode === "add") {
+        const block = makeBlock(countCtx.kind);
+        block.data.n = n;
+        if (countCtx.flow) dropBlock(block, countCtx.flow);
+        else placeNewRef.current?.(block, `a ${countCtx.kind} block of ${n}`);
+        setModal(null);
+        setCountCtx(null);
+        return;
+      }
       setNodes((nds) =>
         nds.map((node) =>
           node.id === countCtx?.nodeId
@@ -1215,8 +1225,13 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       setModal(null);
       setCountCtx(null);
     },
-    [countCtx, setNodes]
+    [countCtx, setNodes, makeBlock, dropBlock]
   );
+  // Ask for n before a Series / Parallel (n identical) block goes in: 2 to start with.
+  const askCount = useCallback((kind, flow = null) => {
+    setCountCtx({ mode: "add", kind, flow, n: 2, label: BLOCK_TYPES[kind]?.label });
+    setModal("count");
+  }, []);
 
   // Apply the standby configuration to the targeted standby node.
   const submitStandby = useCallback(
@@ -1591,12 +1606,13 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 
   // Assign a non-repairable model (saved or from parameters) to the node the modal targets.
   const setNodeModel = useCallback(
-    ({ model, repair, extras, label }) => {
+    ({ model, repair, extras, label, n }) => {
       setNodes((nds) =>
         nds.map((node) =>
           node.id === modalNodeId
             ? { ...node, data: applyBlockExtras({
                 ...node.data, model, ...(repair !== undefined ? { repair } : {}), ...(label ? { label } : {}),
+                ...(n != null ? { n } : {}),
               }, extras) }
             : node
         )
@@ -1627,6 +1643,29 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // The canvas's menus, to the standard (menuStandard.js), drawn by the shared RowMenu: a block's
   // Open in the tree and Rename… on top, its edits in the middle, Delete… last after a line; the
   // canvas's adds; a link's Delete….
+  // "Split into n blocks" on a Series / Parallel (n identical) block: its units as blocks
+  // of their own, left selected, so a common-cause group (or a different model for one) can start
+  // from them. The number doesn't change.
+  const splitNode = (id) => {
+    const node = nodes.find((x) => x.id === id);
+    const count = Math.floor(Number(node?.data?.n ?? 2));
+    const ids = [...Array.from({ length: count }, () => newId("component")), newId("knode")];
+    const out = splitIdentical({ nodes, edges }, id, ids, EDGE_OPTIONS);
+    if (!out) return;
+    setNodes(out.nodes);
+    setEdges(out.edges);
+    fitWhenMeasured(out.nodes.filter((x) => out.units.includes(x.id)));
+    setConnectHint(`Split ${blockName(node)} into ${count} blocks, selected: use Common-cause group to couple them.`);
+  };
+  const splitItem = (id, node) => {
+    const count = Math.floor(Number(node?.data?.n ?? 2));
+    const repeated = nodes.some((x) => x.data?.repeat_of === id);
+    const reason = !(count >= 2) ? "It has one unit: nothing to split."
+      : repeated ? "It's drawn again elsewhere (a repeated block): remove the repeat first." : null;
+    return { id: "node-split", label: `Split into ${count >= 2 ? count : "n"} blocks`, onSelect: () => splitNode(id),
+             ...(reason ? { disabled: true, reason } : {}) };
+  };
+
   const canvasMenuFor = () => {
     if (!menu) return [];
     if (menu.kind === "pane") {
@@ -1642,8 +1681,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           { id: "add-standby", label: "Add standby node", onSelect: () => addBlock("standby", flow) },
           ...(repairable ? [] : [
             { id: "add-loadshare", label: "Add load-sharing node", onSelect: () => addBlock("loadshare", flow) },
-            { id: "add-series", label: "Add series node", onSelect: () => addBlock("series", flow) },
-            { id: "add-parallel", label: "Add parallel node", onSelect: () => addBlock("parallel", flow) },
+            { id: "add-series", label: "Add series node…", onSelect: () => askCount("series", flow) },
+            { id: "add-parallel", label: "Add parallel node…", onSelect: () => askCount("parallel", flow) },
             { id: "add-subsystem", label: "Add sub-system", onSelect: () => addBlock("subsystem", flow) },
           ]),
         ],
@@ -1689,8 +1728,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         connectItem(id),
         ...(t === "component" || t === "series" || t === "parallel" ? [{ id: "node-model", label: menu.repeat ? "Edit non-repairable model (original)" : "Edit non-repairable model",
           onSelect: () => { setModalNodeId(originalId(nodes, id)); setModal("lifemodel"); } }] : []),
-        ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)",
-          onSelect: () => { setCountCtx({ nodeId: id, kind: node?.type, label: node?.data.label, n: node?.data.n ?? 2 }); setModal("count"); } }] : []),
+        ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)…",
+          onSelect: () => { setCountCtx({ nodeId: id, kind: node?.type, label: node?.data.label, n: node?.data.n ?? 2 }); setModal("count"); } },
+          splitItem(id, node)] : []),
         ...(t === "knode" ? [{ id: "node-vote", label: "Edit vote (MooN)",
           onSelect: () => { setKnodeCtx({ mode: "edit", nodeId: id, n: node?.data.n ?? 1, inputs: inputCounts(getEdges())[id] || 0, label: node?.data.label || "" }); setModal("knode"); } }] : []),
         ...(t === "standby" ? [{ id: "node-standby", label: "Edit standby", onSelect: () => { setStandbyCtx({ nodeId: id, ...node?.data }); setModal("standby"); } }] : []),
@@ -2144,8 +2184,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           ["subsystem", "Sub-system"]].filter(([kind]) => !(repairable && kind === "parallel")).map(([kind, text]) => (
           <button key={kind} className="ovm-item" disabled={repairable}
                   title={repairable ? REPAIRABLE_GREYED : undefined}
-                  onClick={() => placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`)}>
-            {text}
+                  onClick={() => (BLOCK_TYPES[kind]?.count ? askCount(kind)
+                    : placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`))}>
+            {BLOCK_TYPES[kind]?.count ? `${text}…` : text}
           </button>
         ))}
         {repairable && (
@@ -2247,9 +2288,13 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           {savedRbdId && (
             <button className="ovm-item" onClick={() => setModal("saveasnew")}>Save as new…</button>
           )}
+          {/* Autosave starts once the diagram has been saved and named: before that the item says so,
+              rather than a tick beside "Not saved yet". */}
           <button className="ovm-item" role="menuitemcheckbox" aria-checked={!!autosavePref} onClick={toggleAutosave}
                   title="Save each change a moment after you make it. For all your diagrams; also in Settings.">
-            Autosave{autosavePref ? " ✓" : ""}
+            {autosavePref && !autosave
+              ? "Autosave ✓ (starts after the first save)"
+              : `Autosave${autosavePref ? " ✓" : ""}`}
           </button>
           <div className="rbd-menu-sep" role="separator" />
           <button className="ovm-item" onClick={autoLayout}>Auto-arrange</button>
@@ -2439,6 +2484,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           groups={groupNames}
           safety={repairable && !!policies.safety_function}
           capacity={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
+          countKind={BLOCK_TYPES[nodes.find((n) => n.id === modalNodeId)?.type]?.count ? nodes.find((n) => n.id === modalNodeId)?.type : null}
           jointBlock={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
           canNeverFail={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
           conditions={conditions}
@@ -2514,6 +2560,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 
       {modal === "subsystem" && (
         <SubsystemModal
+          exclude={savedRbdId}
           onClose={() => {
             setModal(null);
             setSubsystemNodeId(null);
@@ -2617,6 +2664,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         name={savedRbdName}
         onBuild={toBuilder}
         onOpenBlock={openBlockModel}
+        onFixVote={savedRbdReadOnly ? null : fixVote}
         onProduction={setProduction}
         onCurrentState={setAsOfState}
         onNodeData={(updates) =>

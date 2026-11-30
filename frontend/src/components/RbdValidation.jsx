@@ -1,6 +1,8 @@
 // Shared RBD validation feedback, used on both the Builder and Calculator tabs.
 import { NO_BLOCKS } from "../rbdReadiness.js";
 import { foldWarnings } from "../rbdWarnings.js";
+import { voteFixFor } from "../rbdVotes.js";
+import Button from "./ui/Button.jsx";
 
 // A structural signature of the diagram (ignoring node positions): rbdSignature.js.
 export { graphSignature } from "../rbdSignature.js";
@@ -14,16 +16,29 @@ export function emptyStatus(validation) {
     : { icon: "!", text: "Not connected yet" };
 }
 
+// "Make it 1 of 2" beside a warning that a voting node needs all of its inputs: the same
+// fix the node and its dialog offer, wherever the warning shows (the Calculator too). ``onFix(id,
+// n)`` is the builder's; without it, or for any other warning, nothing.
+export function VoteFix({ message, voteNodes, onFix }) {
+  const fix = onFix ? voteFixFor(message, voteNodes) : null;
+  if (!fix) return null;
+  return (
+    <Button variant="secondary" size="sm" className="rbd-vote-fix" onClick={() => onFix(fix.id, 1)}>
+      Make it 1 of {fix.inputs}
+    </Button>
+  );
+}
+
 // A result's warnings: each on its own line, the "like blocks in series" hints
 // folded into one line that opens to the list when there are several
 // (rbdWarnings.js), so they never bury the answer.
-function Warnings({ validation }) {
+function Warnings({ validation, onFixVote = null }) {
   const { plain, hints, summary } = foldWarnings(validation);
   if (!plain.length && !hints.length) return null;
   const list = (items) => (
     <ul className="rbd-check-list rbd-check-warn">
       {items.map((w, i) => (
-        <li key={i}>⚠ {w}</li>
+        <li key={i}>⚠ {w} <VoteFix message={w} voteNodes={validation.vote_nodes} onFix={onFixVote} /></li>
       ))}
     </ul>
   );
@@ -72,7 +87,7 @@ export function NeedsModels({ blocks, onOpenBlock = null }) {
 // carries warnings (never green, #305), or a red panel that explains what
 // makes the RBD invalid, and notes which nodes are simulated.
 // ``stale`` means the diagram has changed since this result was produced.
-export default function ValidationPanel({ validation, stale, onOpenBlock = null }) {
+export default function ValidationPanel({ validation, stale, onOpenBlock = null, onFixVote = null }) {
   if (!validation) return null;
 
   if (stale) {
@@ -146,7 +161,7 @@ function routesSentence(routes) {
               ? "The simulation adds the spread of outcomes (distributions, criticality)."
               : routes.over_time?.reason || ""}
           </p>
-          <Warnings validation={validation} />
+          <Warnings validation={validation} onFixVote={onFixVote} />
         </div>
       </div>
     );
@@ -170,7 +185,7 @@ function routesSentence(routes) {
               {nonAnalyticList.map(([label, type]) => `${label} (${type})`).join(", ")}.
             </p>
           )}
-          <Warnings validation={validation} />
+          <Warnings validation={validation} onFixVote={onFixVote} />
         </div>
       </div>
     );
@@ -200,7 +215,7 @@ function routesSentence(routes) {
             )}
           </>
         )}
-        <Warnings validation={validation} />
+        <Warnings validation={validation} onFixVote={onFixVote} />
       </div>
     </div>
   );

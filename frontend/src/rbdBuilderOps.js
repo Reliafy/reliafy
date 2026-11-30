@@ -495,3 +495,71 @@ export function addParallelPair({ nodes, edges }, a, b, { junctionId, look = {},
   const outEdges = [...edges, link(look, a.id, junctionId, taken), link(look, b.id, junctionId, taken)];
   return { nodes: selectOnly(outNodes, a.id), edges: unselectEdges(outEdges), wired: false };
 }
+
+// "Split into n blocks" on a Series or Parallel (n identical) block: its n units as n
+// component blocks of their own, each with the block's model, so they can be told apart (a
+// common-cause group, a different model for one). Parallel: side by side, fed by what fed the
+// block and joined at a junction that feeds what it fed; series: in a row. The number is the
+// same: n identical units in parallel are n blocks in parallel. ``ids`` gives the new ids
+// (n components, then the junction). Null when the block isn't a count block, has a copy
+// elsewhere in the diagram (a repeated block), or n is under 2.
+export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
+  const block = nodes.find((n) => n.id === id);
+  if (!block || (block.type !== "series" && block.type !== "parallel")) return null;
+  if (nodes.some((n) => n.data?.repeat_of === id)) return null;
+  const count = Math.floor(Number(block.data?.n ?? 2));
+  if (!(count >= 2) || ids.length < count + 1) return null;
+  const { kind: _k, n: _n, label, ...rest } = block.data || {};
+  const base = String(label || (block.type === "series" ? "Series" : "Parallel")).trim();
+  const taken = new Set(nodes.filter((n) => n.id !== id).map((n) => n.data?.label));
+  const name = (i) => {
+    let s = `${base} ${i}`;
+    for (let j = 2; taken.has(s); j += 1) s = `${base} ${i} (${j})`;
+    taken.add(s);
+    return s;
+  };
+  const parallel = block.type === "parallel";
+  const at = block.position || { x: 0, y: 0 };
+  const units = Array.from({ length: count }, (_, i) => ({
+    id: ids[i],
+    type: "component",
+    data: { ...JSON.parse(JSON.stringify(rest)), label: name(i + 1) },
+    position: parallel ? { x: at.x, y: at.y + i * STEP_Y } : { x: at.x + i * STEP_X, y: at.y },
+    sourcePosition: "right",
+    targetPosition: "left",
+    selected: true,
+  }));
+  const ins = edges.filter((e) => e.target === id);
+  const outs = edges.filter((e) => e.source === id);
+  const kept = edges.filter((e) => e.source !== id && e.target !== id);
+  const taken2 = new Set(kept.map((e) => e.id));
+  const added = [];
+  // What comes after the block moves right to make room: a step for the junction, or for the row.
+  const after = downstreamOf(edges, [id]);
+  const dx = parallel ? (outs.length ? STEP_X : 0) : (count - 1) * STEP_X;
+  let others = nodes.filter((n) => n.id !== id).map((n) => ({ ...n, selected: false }));
+  if (dx) others = others.map((n) => (after.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y } } : n));
+  // Rows below the block move down to make room for the stacked units.
+  if (parallel) {
+    const dy = (count - 1) * STEP_Y;
+    others = others.map((n) => (!after.has(n.id) && n.position.y > at.y && Math.abs(n.position.x - at.x) < STEP_X
+      ? { ...n, position: { x: n.position.x, y: n.position.y + dy } } : n));
+  }
+  let extra = [];
+  if (parallel) {
+    for (const u of units) for (const e of ins) added.push(link(e, e.source, u.id, taken2));
+    if (outs.length) {
+      const jid = ids[count];
+      const junction = { id: jid, type: "knode", data: { n: 1, k: count },
+        position: { x: at.x + STEP_X, y: at.y + ((count - 1) * STEP_Y) / 2 } };
+      extra = [junction];
+      for (const u of units) added.push(link(outs[0], u.id, jid, taken2));
+      for (const e of outs) added.push(link(e, jid, e.target, taken2));
+    }
+  } else {
+    for (const e of ins) added.push(link(e, e.source, units[0].id, taken2));
+    for (let i = 1; i < count; i += 1) added.push(link(outs[0] || ins[0] || look, units[i - 1].id, units[i].id, taken2));
+    for (const e of outs) added.push(link(e, units[count - 1].id, e.target, taken2));
+  }
+  return { nodes: [...others, ...units, ...extra], edges: unselectEdges([...kept, ...added]), units: units.map((u) => u.id) };
+}
