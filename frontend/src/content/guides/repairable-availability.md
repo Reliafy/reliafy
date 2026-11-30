@@ -144,6 +144,28 @@ Times are in the diagram's unit (hours, unless you set another). Press
 models with no simulation, so they carry no sampling range; **What to improve**
 shows how the fitted models' own uncertainty widens them (90% two-sided).
 
+### The chance of no stoppage
+
+With **Out to** set, the answer also gives the **chance of no stoppage**: how likely
+the system is to run through the whole window without failing once. It's free and
+needs no simulation wherever it can be worked out exactly:
+
+- **Blocks in series** (every block alone stops the system), with any life models.
+  No repair can come before the first stoppage, so it's the chance each block
+  survives the window from its age, multiplied together. Repair times don't matter.
+- **Exponential lives and repairs**, in any arrangement. Repairs count: one pump
+  can fail and be repaired while its partner keeps the system up.
+
+It works from new, or from **As of now** (the blocks' ages and any block in repair).
+A worn conveyor shows why the ages matter: a gearbox at 15,000 h (Weibull, scale
+20,000 h, shape 2.5) in series with a belt at 6,500 h (Weibull, scale 8,000 h, shape
+1.8) has a **54.55%** chance of no stoppage over the next 2,000 h. From new it would
+be 91.79%. A block that's down now in a series diagram makes it 0.
+
+Wear-out lives or other repair-time models in a redundant arrangement, standby
+groups, planned work and common-cause groups have no exact answer. The answer then
+says why, and the simulation (Pro) estimates it.
+
 ## Reading the results
 
 ![Availability results: 99.384% in the long run, the weakest link and the best improvement](/guides/img/availability-07-results.png)
@@ -171,7 +193,7 @@ elsewhere, however satisfying they feel.
 The figures behind the headline (mean up and down time, failure frequency,
 expected failures and downtime over the window, and each block's importance) are
 under **Details**. There, **Run simulation** (Pro) adds the spread of outcomes:
-the chance of no outage, percentiles and a confidence band. On the Free plan,
+percentiles, a confidence band, and the chance of no outage where it isn't exact. On the Free plan,
 **Run quick simulation** gives a shorter, time-capped estimate a few times a
 day. Each run on a saved diagram is kept under **Run history** (7 days on Free,
 90 on Pro), where you can compare two runs side by side.

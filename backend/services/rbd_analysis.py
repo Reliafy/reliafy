@@ -4710,7 +4710,7 @@ EXACT_WINDOW_MEAN_MAX_BLOCKS = 60
 # The routes shown with the figures, in this order.
 _EXACT_ROUTE_KEYS = (
     "mean_availability", "point_availability", "mission_availability",
-    "expected_failures", "expected_events", "expected_cost", "availability",
+    "expected_failures", "expected_events", "expected_cost", "first_failure_sf", "availability",
 )
 _OVER_TIME_OK = ("exact", "numerical")
 
@@ -4914,6 +4914,64 @@ def common_cause_left_out(groups: int, reason: Optional[str], safety: bool = Fal
                               "chain covers them." if safety else "."))
 
 
+#: Why a diagram with pinned blocks has no exact chance of no stoppage.
+NO_STOPPAGE_PINNED = ("Blocks pinned working or failed aren't covered by the exact chance of no stoppage; "
+                      "the simulation gives it.")
+
+
+#: RePyability's pointer to its own simulate option, which the app's simulation stands for.
+_SIMULATE_TAIL = re.compile(r"\s*Estimate it with method='simulate'.*$", re.S)
+
+
+def _stoppage_reason(text: Optional[str], labels: dict) -> Optional[str]:
+    """RePyability's reason for the chance of no stoppage, in the app's words, ending in a full stop."""
+    if not text:
+        return text
+    text = _with_labels(_SIMULATE_TAIL.sub("", text), labels).strip()
+    return text if text.endswith(".") else text + "."
+
+
+def no_stoppage(rbd, window: float, labels: dict, node_states: Optional[dict] = None,
+                working_nodes=None, broken_nodes=None, times=None) -> dict:
+    """The chance the system runs through the window with no system failure (no stoppage), with
+    no simulation, from RePyability's ``first_failure_sf``, from new or from the blocks' states now.
+
+    Repairs count: in a redundant structure a block can fail and be repaired while its partner keeps
+    the system up. RePyability works it out where the model allows: a series structure (every block
+    alone stops the system, so no repair comes before the first stoppage: the product of each block's
+    survival from its age, any life distributions), or exponential lives and repairs (the blocks'
+    Markov chain, the states the system is down in made absorbing). A block already down in a series
+    makes it 0. Everything else (wear-out lives in a redundant structure, standby groups, planned
+    work, common-cause groups) is refused with RePyability's reason, and only the simulation gives it.
+
+    ``times`` (optional): also the chance at each of those times (``at``)."""
+    base: dict[str, Any] = {"window": float(window), "from": "now" if node_states else "new"}
+    if working_nodes or broken_nodes:
+        return {**base, "status": "simulation_only", "value": None, "method": None, "reason": NO_STOPPAGE_PINNED}
+    route = rbd.analysis_routes().get("first_failure_sf")
+    reason = _stoppage_reason(route_reason(route), labels) if route is not None else None
+    if route is None or route.route not in _OVER_TIME_OK:
+        return {**base, "status": "simulation_only", "value": None, "method": None,
+                "reason": reason or "RePyability has no exact route for it."}
+    state_kw = {"state": node_states} if node_states else {}
+    try:
+        with ignore_warnings(RuntimeWarning), np.errstate(all="ignore"):
+            value = float(np.asarray(rbd.first_failure_sf(float(window), **state_kw), dtype=float).reshape(-1)[0])
+            at = None
+            if times is not None and len(times):
+                ts = np.asarray([max(0.0, float(t)) for t in times], dtype=float)
+                at = [_f(min(1.0, max(0.0, v)))
+                      for v in np.asarray(rbd.first_failure_sf(ts, **state_kw), dtype=float).reshape(-1)]
+    except NotImplementedError as exc:
+        return {**base, "status": "simulation_only", "value": None, "method": None,
+                "reason": _stoppage_reason(client_message(exc), labels)}
+    out = {**base, "status": "ok", "value": _f(min(1.0, max(0.0, value))), "method": route.route,
+           "reason": reason}
+    if at is not None:
+        out["at"] = at
+    return out
+
+
 def _exact_grid(horizon: float) -> np.ndarray:
     """The A(t) curve's times: evenly spaced over the window, plus log-spaced
     points near the start, where the curve moves fastest (a block down now
@@ -4947,10 +5005,16 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
                                 f"simulation gives it. {route.get('reason') or ''}").strip()}
     rows = []
     try:
+        stoppage = no_stoppage(rbd, max(ts) if ts else 0.0, labels, node_states, working_nodes, broken_nodes,
+                               times=ts)
+    except (ValueError, TypeError):
+        stoppage = None
+    try:
         with ignore_warnings(RuntimeWarning), np.errstate(all="ignore"):
             for t in ts:
                 if t <= 0:
                     rows.append({"t": t, "availability": 1.0 if not node_states else None,
+                                 "no_stoppage": (stoppage or {}).get("at", [None] * len(ts))[len(rows)],
                                  "mission_availability": None, "expected_failures": 0.0, "downtime": 0.0})
                     continue
                 point = float(np.asarray(rbd.point_availability(np.array([t]), **overrides, **state_kw),
@@ -4958,6 +5022,7 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
                 events = rbd.expected_events(t, **overrides, **state_kw)
                 rows.append({
                     "t": t,
+                    "no_stoppage": (stoppage or {}).get("at", [None] * len(ts))[len(rows)],
                     "availability": _f(point),
                     "mission_availability": _f(rbd.mission_availability(t, **overrides, **state_kw)),
                     "expected_failures": _f(events.system_failures),
@@ -4966,8 +5031,11 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
     except NotImplementedError as exc:
         return {**base, "status": "simulation_only", "rows": [], "message": _with_labels(client_message(exc), labels)}
     return {**base, "status": "ok", "rows": rows, "method": "exact",
-            "methods": {k: (summary.get(k) or {}).get("route")
-                        for k in ("point_availability", "mission_availability", "expected_events")}}
+            "methods": {**{k: (summary.get(k) or {}).get("route")
+                           for k in ("point_availability", "mission_availability", "expected_events")},
+                        "no_stoppage": (stoppage or {}).get("method")},
+            **({"no_stoppage_reason": stoppage.get("reason")}
+               if stoppage and stoppage.get("status") != "ok" else {})}
 
 
 def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float] = None,
@@ -5008,8 +5076,14 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
         base["common_cause_included"] = ccf_status["included"]
 
     def simulation_only(reason: str) -> dict:
+        # The chance of no stoppage can be exact where the availability over time isn't.
+        try:
+            stoppage = no_stoppage(rbd, window, labels, node_states, working_nodes, broken_nodes)
+        except (ValueError, TypeError):
+            stoppage = None
         return {
             **base, "status": "simulation_only",
+            **({"no_stoppage": stoppage} if stoppage else {}),
             "message": ("The exact availability over time isn't available for this diagram, so only the "
                         f"simulation gives it. {reason}"),
             "compute_seconds": time.perf_counter() - started,
@@ -5031,6 +5105,7 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
             pfd = (rbd_unavailability.over_time(rbd, grid, window, overrides, state_kw)
                    if graph.get("safety_function") else None)
             events = rbd.expected_events(window, **overrides, **state_kw)
+            stoppage = no_stoppage(rbd, window, labels, node_states, working_nodes, broken_nodes)
             if rbd.has_costs:
                 if (summary.get("expected_cost") or {}).get("route") in _OVER_TIME_OK:
                     cost = rbd.expected_cost(window, **overrides, **state_kw)
@@ -5094,6 +5169,8 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
         "planned_outages": planned,
         "expected_outages": None if failures is None else failures + (planned or 0.0),
         "downtime": downtime,
+        # The chance of no system failure over the window (#936): exact or numerical, or why not.
+        "no_stoppage": stoppage,
         "cost": cost_out,
         "cost_note": cost_note,
         "per_node": per_node,
@@ -5104,6 +5181,7 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
             "expected_failures": method("expected_failures"),
             "expected_outages": method("expected_events"),
             "downtime": method("expected_events"),
+            "no_stoppage": stoppage.get("method"),
             "cost": method("expected_cost") if cost_out is not None else None,
         },
         "compute_seconds": time.perf_counter() - started,

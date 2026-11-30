@@ -5076,7 +5076,7 @@ def _as_of_now_summary(result: dict, labels: dict) -> dict:
 _EXACT_KEYS = ("status", "message", "at_times", "from", "current_state", "window", "unit", "availability_start",
                "availability_end", "availability_min", "availability_min_at", "mission_availability",
                "expected_failures", "planned_outages", "expected_outages", "downtime", "cost", "cost_note",
-               "method", "n_blocks", "cached", "mission_unavailability")
+               "method", "n_blocks", "cached", "mission_unavailability", "no_stoppage")
 
 
 def _exact_summary(exact: dict | None) -> dict | None:
@@ -5247,7 +5247,7 @@ _SUMMARY_KEYS = (
     "proof_test_note", "importance_note", "warnings",
 )
 _SUMMARY_EXACT = ("status", "from", "window", "unit", "mission_availability", "availability_min",
-                  "expected_failures", "expected_outages", "downtime", "cost")
+                  "expected_failures", "expected_outages", "downtime", "cost", "no_stoppage")
 _SUMMARY_SAFETY = ("common_cause_included", "pfd_avg", "sil", "target_sil", "meets_target", "basis", "proof_tests",
                    "proof_tested_blocks", "sil_optimistic", "warning")
 _SUMMARY_COSTS = ("cost_rate", "total_cost", "horizon", "present_value")
