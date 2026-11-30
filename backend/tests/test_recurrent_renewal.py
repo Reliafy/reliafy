@@ -135,3 +135,13 @@ def test_the_mcp_tool_fits_the_same_renewal(env):  # noqa: F811
                                              "observed_to": df.observed_to_h.tolist(), "unit": "hours"}))
     ref, _ = rec.fit(df, MAPPING, "renewal", "hours", options={"dist": "lognormal"})
     assert [p["value"] for p in out["params"]] == pytest.approx([p["value"] for p in ref["params"]], rel=1e-9)
+
+
+def test_a_saved_renewal_result_is_current_and_not_refitted_on_read():
+    from backend.schema import RecurrentModelDoc
+    from backend.services import recurrent as recurrent_service
+
+    payload, _ = rec.fit(pd.read_csv(CSV), MAPPING, "renewal", "hours", gof_test=False)
+    doc = RecurrentModelDoc(id="m", name="R", owner_id=A, dataset_id="d", spec={"model_id": "renewal"},
+                            results=payload)
+    assert not recurrent_service._stale_results(doc)
