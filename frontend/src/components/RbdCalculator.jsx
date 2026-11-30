@@ -1000,6 +1000,10 @@ function AtTimeAnswer({ at, unit, fromNow }) {
           className="rbd-at-time"
           lead={<>{atTimeLead(r, unit ? unitInText(unit) : "", fromNow, pctOf)}</>}
           rows={[
+            r.no_stoppage != null && {
+              label: `No stoppage by ${formatNumber(r.t, { sig: 4 })}${u}`,
+              value: <><b>{pctOf(r.no_stoppage)}</b> chance the system doesn&rsquo;t fail at all</>,
+            },
             r.mission_availability != null && {
               label: `Average over 0 to ${formatNumber(r.t, { sig: 4 })}${u}`,
               value: <b>{pctOf(r.mission_availability)}</b>,
@@ -1092,6 +1096,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const downYear = a != null && hpu ? hoursText((1 - a) * 8760) : null;
   // A horizon was asked for and its figures are exact: failures, downtime and uptime go in the answer.
   const horizonOn = !simulatedOnly && !!windowLabel && exactOk && exact.mission_availability != null;
+  const noStop = exact?.no_stoppage || null;
   // A simulated headline carries its range (the simulation's own interval), beside it, not only in Details.
   const prec = simulatedOnly && hasSim ? result.precision : null;
   const simRange = prec && prec.lower != null && prec.upper != null
@@ -1157,6 +1162,20 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           label: `Failures ${over}`,
           value: <><b>{formatNumber(exact.expected_failures, { sig: 3 })}</b> expected</>,
         },
+        // The chance of no stoppage at all (#936): exact where the structure allows, else why only the simulation gives it.
+        horizonOn && noStop?.status === "ok" && {
+          label: `No stoppage ${over}`,
+          value: (
+            <>
+              <b>{pctOf(noStop.value)}</b>
+              <span className="rbd-answer-sub"> chance the system doesn&rsquo;t fail at all{noStop.from === "now" ? ", from the blocks\u2019 states now" : ""}</span>
+            </>
+          ),
+        },
+        horizonOn && noStop && noStop.status !== "ok" && {
+          label: `No stoppage ${over}`,
+          value: <span className="muted">Only the simulation gives it here. {noStop.reason}</span>,
+        },
         horizonOn && exact.downtime != null && {
           label: `Downtime ${over}`,
           value: (
@@ -1216,6 +1235,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       label: `Mean PFD (${fromNow ? "next" : "first"} ${span})`, value: formatNumber(exact.mission_unavailability),
     },
     fromNow && { label: "Lowest A(t)", value: pctOf(exact.availability_min) },
+    noStop?.status === "ok" && { label: `Chance of no stoppage (${fromNow ? "next" : "first"} ${span})`, value: pctOf(noStop.value) },
     { label: "Expected failures", value: formatNumber(exact.expected_failures) },
     { label: "Expected outages", value: formatNumber(exact.expected_outages) },
     { label: "Expected downtime", value: `${formatNumber(exact.downtime)}${u}` },
@@ -1396,7 +1416,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           <div className="rbd-sim">
             <div className="ds-section-h">Simulation</div>
             <p className="rbd-details-p">
-              A Monte-Carlo simulation adds the spread of outcomes: the chance of no outage, percentiles,
+              A Monte-Carlo simulation adds the spread of outcomes: {noStop?.status === "ok" ? "" : "the chance of no outage, "}percentiles,
               criticality indices (which block trips the system, which restores it) and a confidence band.
               {fromNow && " From now, it also gives the time to the next system failure, its mean residual life and its likely cause."}
             </p>

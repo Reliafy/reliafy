@@ -363,10 +363,12 @@ A mission is exact and free unless blocks on standby lack a constant failure rat
 (Pro; phased_mission says code pro_required without it).
 - rbd, repairable, on every plan: exact (or numerical, never simulated) long-run availability, mean up / \
 down time, failure frequency, and in `exact` A(t), the mission availability and the window's expected \
-failures, outages, downtime and cost — from new, or from now with current_state ({node: {down: true, since} | \
-{age}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
+failures, outages, downtime and cost, plus no_stoppage: the chance of no system failure over the window \
+(exact for a series of any lives, or exponential lives and repairs; otherwise status simulation_only with the \
+reason) — from new, or from now with current_state ({node: {down: true, since} | {age}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
 discount_rate); capacities the production availability. The Monte-Carlo simulation adds only the spread \
-(percentiles, P(no outage), criticality; from current_state the time to the next failure) and is Pro; it runs \
+(percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
+failure) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
 locally. summary_only gives the headline figures.

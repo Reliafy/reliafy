@@ -2293,6 +2293,32 @@ def exact_over_window(overrides):
     }
 
 
+def no_stoppage_over_window(overrides):
+    """The chance of no system failure (no stoppage) over WINDOW, from new or
+    from STATE, with no simulation, as Reliafy's free figure: RePyability's
+    first_failure_sf, exact for a series structure (any lives) or for
+    exponential lives and repairs. None, with the reason, where only the
+    simulation gives it."""
+    unit = f" {UNIT_TEXT}" if UNIT_TEXT else ""
+    start = "now" if node_states() else "new"
+    if overrides["working_nodes"] or overrides["broken_nodes"]:
+        print("No exact chance of no stoppage: blocks are pinned working or failed.")
+        return None
+    route = rbd.analysis_routes()["first_failure_sf"]
+    if route.route not in ("exact", "numerical"):
+        print(f"No exact chance of no stoppage ({route.route}): {route.reason}")
+        return None
+    try:
+        with np.errstate(all="ignore"):
+            value = float(np.asarray(rbd.first_failure_sf(WINDOW, state=node_states())).reshape(-1)[0])
+    except NotImplementedError as exc:
+        print(f"No exact chance of no stoppage: {exc}")
+        return None
+    value = min(1.0, max(0.0, value))
+    print(f"Chance of no stoppage over {WINDOW:,.6g}{unit} from {start} ({route.route}): {value:.6f}")
+    return {"from": start, "window": WINDOW, "value": value, "method": route.route}
+
+
 def main():
     # Voting gates (the ids in K) are junctions: perfect, and never pinned.
     overrides = {"working_nodes": WORKING_NODES, "broken_nodes": BROKEN_NODES}
@@ -2386,6 +2412,8 @@ def main():
     # What to improve (#225): each lever moved a step the way that raises the
     # long-run availability, ranked as Reliafy's panel ranks it.
     results["what_to_improve"] = what_to_improve(rbd, overrides, LABELS, K, WHAT_TO_IMPROVE_STEP)
+    # The chance of no stoppage over the window, exact where it can be (as in Reliafy).
+    results["no_stoppage"] = no_stoppage_over_window(overrides)
     # As of now (STATE): the time to the next system failure from the blocks'
     # states, its mean (the mean residual life) and the blocks that cause it.
     if node_states():

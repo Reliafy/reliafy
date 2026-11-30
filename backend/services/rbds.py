@@ -748,7 +748,8 @@ def availability_state_key(graph: dict, t_simulation: float | None, state: dict 
 # in that scope) for unsaved graphs, viewers and samples. They never touch
 # ``availability_cache``, the saved simulation.
 
-EXACT_CACHE_VERSION = 1
+# 2: the figures carry the chance of no stoppage over the window (``no_stoppage``).
+EXACT_CACHE_VERSION = 2
 EXACT_DOC_ENTRIES = 6
 _EXACT_LRU_SIZE = 64
 _exact_lru: "OrderedDict[tuple, dict]" = OrderedDict()
