@@ -417,12 +417,6 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     return payload, store_live(para)
 
 
-def _add_data_notes(payload: dict, df: pd.DataFrame, mapping: dict) -> None:
-    notes = data_notes(df, mapping)
-    if notes:
-        payload.setdefault("warnings", []).extend(notes)
-
-
 def _per_system(payload: dict, df: pd.DataFrame, mapping: dict, windows, chosen: dict | None) -> None:
     """System by system: which systems the fit covers (``subset``, when only
     some), where each system's record ends (``termination.ends``, on a
@@ -478,6 +472,12 @@ def _record_end_note(payload: dict, df: pd.DataFrame, mapping: dict, windows=Non
         if (flags == 1).any():
             return
     payload.setdefault("warnings", []).append({"id": "no_record_end", "text": RECORD_END_NOTE})
+
+
+def _add_data_notes(payload: dict, df: pd.DataFrame, mapping: dict) -> None:
+    notes = data_notes(df, mapping)
+    if notes:
+        payload.setdefault("warnings", []).extend(notes)
 
 
 def _fit_nhpp(model_id: str, inputs: dict, unit: str | None = None):
