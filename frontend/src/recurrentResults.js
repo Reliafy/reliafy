@@ -432,6 +432,8 @@ export function recurrentAnswer(r, { saved = null } = {}) {
     add(fam === "regression" ? strongestCoefficient(r) : shapeWords(r));
     add(mtbfWords(r));
   }
+  const ranked = r?.selection?.candidates?.length;
+  if (ranked) add(`chosen by Fit best: lowest ${r.selection.criterion_label || "AIC"} of ${ranked} models`);
   add(r?.from_params ? "made from parameters" : dataText(r));
   if (!r?.from_params) add(terminationText(r));
   add(saved);

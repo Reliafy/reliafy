@@ -42,10 +42,12 @@ const FAMILIES = [
   { value: "nhpp", label: "Minimal repair" },
   { value: "regression", label: "Covariates" },
   { value: "renewal", label: "Imperfect repair" },
+  { value: "best", label: "Fit best" },
 ];
 const FAMILY_DESC = {
   nhpp: "Each repair puts the system back as it was just before the failure (as bad as old): the trend is in the failure rate over time.",
   regression: "The failure rate differs between systems by their covariates (site, duty, operating condition).",
+  best: "Fits every repairable model to the data (minimal repair, imperfect repair and renewal) and keeps the one with the lowest AIC. Diagnostics shows the ranking, each model's number of parameters, and any that couldn't be fitted, with why.",
   renewal: "Each repair restores some or all of the system's age: the renewal model takes every repair as good as new; the others estimate how much it restores.",
 };
 const MEMORY = [
@@ -139,9 +141,10 @@ export default function RecurrentNewPage() {
   const unit = derived?.unit || "";
 
   const modelEntry = modelOpts.find((m) => m.id === model);
-  const modelName = modelEntry?.name || "model";
-  const family = modelEntry?.family || "nhpp";
+  const modelName = model === "best" ? "best model" : modelEntry?.name || "model";
+  const family = model === "best" ? "best" : modelEntry?.family || "nhpp";
   const pickFamily = (fam) => {
+    if (fam === "best") { setModel("best"); setOptions({}); return; }
     const first = modelOpts.find((m) => (m.family || "nhpp") === fam);
     if (first) setModel(first.id);
     setOptions({});
@@ -161,7 +164,7 @@ export default function RecurrentNewPage() {
   const hasWindows = !!(map.ws && map.we) || !!windows.trim();
   const modelBlock = family === "regression" && !(map.z || []).length
     ? "This dataset's reading has no covariates (Z) for the failure rate to depend on: Change the reading to add them."
-    : family !== "nhpp" && hasWindows
+    : family !== "nhpp" && family !== "best" && hasWindows
     ? "Observation windows work with the minimal-repair models only: clear them under Gaps in the records, or pick one of those."
     : null;
 
@@ -554,12 +557,14 @@ export default function RecurrentNewPage() {
             <SegmentedControl options={FAMILIES} value={family} onChange={pickFamily} label="Kind of model"
                               style={{ alignSelf: "flex-start", maxWidth: "100%" }} />
             <p className="muted-line m-0">{FAMILY_DESC[family]}</p>
+            {family !== "best" && (
             <div className="dist-field" style={{ width: 320, maxWidth: "100%" }}>
               <span className="dist-label">Model</span>
               <Select value={model} onChange={(v) => { setModel(v); setOptions({}); }}
                       options={modelOpts.filter((m) => (m.family || "nhpp") === family)
                         .map((m) => ({ value: m.id, label: m.name }))} />
             </div>
+            )}
             {(MODEL_DESC[model] || modelEntry?.desc) && (
               <p className="muted-line m-0">
                 {MODEL_DESC[model] || modelEntry.desc}

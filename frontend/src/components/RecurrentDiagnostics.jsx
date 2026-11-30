@@ -7,7 +7,7 @@
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { CheckCard, ChecksGrid } from "./model/ModelLayouts.jsx";
-import { FitStatsCard } from "./model/Diagnostics.jsx";
+import { CompareCheck, FitStatsCard } from "./model/Diagnostics.jsx";
 import { DATA_INK, dataPoints, fitLine, legendBg } from "../plotTheme.js";
 import { formatNumber } from "../format.js";
 import { cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, systemsCheck, trendCheck } from "../recurrentResults.js";
@@ -131,6 +131,10 @@ export default function RecurrentDiagnostics({ r, name, modelId = null }) {
           {cvm && (
             <CheckCard question="Do the failure times follow the model?" term="Cramér-von Mises" tone={cvm.tone || undefined}
                        verdict={cvm.words} />
+          )}
+          {r.selection?.candidates?.length > 0 && (
+            <CompareCheck result={r} question="Which repairable model fits best?" showParams showReasons
+                          currentId={r.selection.winner?.id ?? r.selection.candidates[0].id} />
           )}
           <RepairCheck rt={r.repair_test} />
           <SystemsCheck r={r} modelId={modelId} />

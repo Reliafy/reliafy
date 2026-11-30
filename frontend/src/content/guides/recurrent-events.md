@@ -112,6 +112,20 @@ Two more kinds sit beside **Minimal repair**:
   expected failures in a window with their range, and each system's next
   failure under **Plan ahead** starts from the time since its last repair.
 
+Not sure which? Pick **Fit best**. It fits every repairable model to the same
+data and keeps the one with the lowest **AIC**: the minimal-repair models,
+the imperfect-repair ones, and the renewal model with Weibull, lognormal and
+gamma gaps. AIC is 2k − 2 × the log-likelihood, where k is the number of
+parameters, so a model pays for each parameter it adds. Lower is better;
+models under 2 apart fit about equally well, and the data can't choose
+between them. The saved model is the winner. **Diagnostics › Which repairable
+model fits best?** shows the ranking with each model's k and its distance from
+the best. It lists any model that couldn't be fitted, with why (imperfect
+repair and renewal need each system watched without a break, for example).
+It also lists the models it leaves out: Duane, which is Crow-AMSAA written
+another way, and the renewal with exponential gaps, which is the constant
+rate (HPP).
+
 You can also build one **from parameters** if you already know α and β and just
 want the calculator — handy for growth planning before you have data.
 

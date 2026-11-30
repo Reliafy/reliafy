@@ -297,6 +297,9 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     from backend import recurrent_models as extra
     from backend import recurrent_systems as per
 
+    if model_id == BEST:
+        return fit_best(df, mapping, unit, gof_test=gof_test, windows=windows, record_end=record_end,
+                        systems=systems)
     df, mapping = one_stream(df, mapping)
     given = mapping
     df, chosen = per.only_systems(df, mapping, systems)
@@ -343,6 +346,98 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     _termination(payload, given, record_end)
     _per_system(payload, df, mapping, windows, chosen)
     return payload, store_live(para)
+
+
+# ---------------------------------------------------------------------------
+# Fit best: every repairable model fitted to the same data, ranked by AIC
+# ---------------------------------------------------------------------------
+
+BEST = "best"
+#: The candidates, in the order the table lists a tie: (model id, options).
+BEST_CANDIDATES = (
+    ("crow_amsaa", {}), ("hpp", {}), ("cox_lewis", {}),
+    ("grp_i", {}), ("grp_ii", {}), ("ara", {"m": 2}), ("ari", {"m": 1}), ("g1", {}),
+    ("renewal", {"dist": "weibull"}), ("renewal", {"dist": "lognormal"}), ("renewal", {"dist": "gamma"}),
+)
+#: Models left out of the ranking, and why: each would only repeat another
+#: candidate's likelihood, or needs inputs a plain event history doesn't have.
+BEST_LEFT_OUT = (
+    {"id": "duane", "name": "Duane",
+     "reason": "the same power-law process and likelihood as Crow-AMSAA, written another way, so the same AIC"},
+    {"id": "renewal:exponential", "name": "Renewal, exponential gaps",
+     "reason": "the same process and likelihood as the constant rate (HPP)"},
+    {"id": "pi_nhpp", "name": "Proportional intensity (covariates)",
+     "reason": "needs covariates: fit it by itself under Covariates"},
+)
+BEST_CRITERION = "aic"
+
+
+def _candidate_id(model_id: str, opts: dict) -> str:
+    return f"renewal:{opts['dist']}" if model_id == "renewal" else model_id
+
+
+def _candidate_name(model_id: str, opts: dict) -> str:
+    from backend import recurrent_models as extra
+
+    if model_id in MODELS:
+        return MODELS[model_id]["name"]
+    return extra.model_name(model_id, extra.clean_options(model_id, opts))
+
+
+def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = True, windows=None,
+             record_end=None, systems=None) -> tuple[dict, str]:
+    """Fit every repairable model to the same data and keep the one with the
+    lowest AIC (``2k - 2 log L``, k the number of parameters): the minimal-
+    repair Poisson processes, the imperfect-repair models and the renewal
+    process with three distributions. Every likelihood is of the same event
+    times, so their AICs compare (a renewal with exponential gaps and the
+    HPP give the same one, as they should). Returns the winner's full result
+    with ``selection``: each candidate's parameter count, AIC, BIC and log-
+    likelihood and its distance from the best; the ones that couldn't be
+    fitted, each with why; and the ones left out, each with why."""
+    ranking, failed = [], []
+    for model_id, opts in BEST_CANDIDATES:
+        cid, name = _candidate_id(model_id, opts), _candidate_name(model_id, opts)
+        try:
+            with ignore_warnings(), np.errstate(all="ignore"):
+                payload, _ = fit(df, mapping, model_id, unit, gof_test=False, options=opts or None,
+                                 windows=windows, record_end=record_end, systems=systems)
+        except FitError as exc:
+            failed.append({"id": cid, "name": name, "reason": client_message(exc)})
+            continue
+        except Exception as exc:  # noqa: BLE001 - one model failing never stops the rest
+            failed.append({"id": cid, "name": name, "reason": client_message(exc) or type(exc).__name__})
+            continue
+        gof = {g["id"]: g["value"] for g in payload.get("gof") or []}
+        if payload.get("fit_warning"):
+            failed.append({"id": cid, "name": name, "reason": "its fit didn't reach a verified best fit"})
+            continue
+        if not np.isfinite(gof.get(BEST_CRITERION, np.nan)):
+            failed.append({"id": cid, "name": name, "reason": "no finite AIC (no likelihood to rank it by)"})
+            continue
+        ranking.append({"id": cid, "name": name, "model_id": model_id, "options": opts,
+                        "k": len(payload.get("params") or []), "aic": gof["aic"], "bic": gof.get("bic"),
+                        "neg_ll": gof.get("neg_ll")})
+    if not ranking:
+        reasons = "; ".join(f"{f['name']}: {f['reason']}" for f in failed[:3])
+        raise FitError(f"None of the repairable models could be fitted to this data ({reasons}).")
+    order = {_candidate_id(m, o): j for j, (m, o) in enumerate(BEST_CANDIDATES)}
+    ranking.sort(key=lambda r: (r[BEST_CRITERION], order[r["id"]]))
+    top = ranking[0][BEST_CRITERION]
+    for row in ranking:
+        row["delta"] = row[BEST_CRITERION] - top
+    win = ranking[0]
+    payload, cache_id = fit(df, mapping, win["model_id"], unit, gof_test=gof_test, options=win["options"] or None,
+                            windows=windows, record_end=record_end, systems=systems)
+    payload["selection"] = _json_safe({
+        "criterion": BEST_CRITERION, "criterion_label": "AIC",
+        "candidates": ranking, "failed": failed, "left_out": list(BEST_LEFT_OUT),
+        "winner": {"id": win["id"], "model_id": win["model_id"], "options": win["options"]},
+        "note": ("Every repairable model fitted to the same data and ranked by AIC (2k − 2 × log-likelihood, k "
+                 "the number of parameters): lower is better, and under 2 apart the data can't tell two models "
+                 "apart. BIC counts n as the number of failures."),
+    })
+    return payload, cache_id
 
 
 def _per_system(payload: dict, df: pd.DataFrame, mapping: dict, windows, chosen: dict | None) -> None:

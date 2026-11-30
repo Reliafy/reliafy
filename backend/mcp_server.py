@@ -1300,6 +1300,19 @@ def _recurrent_extras(r: dict) -> dict:
             for u in nf["units"][:_UNITS_LISTED]]
     if r.get("windows"):
         out["observation_gaps"] = r["windows"]
+    ren = r.get("renewal")
+    if ren:
+        out["renewal"] = {"distribution": ren.get("dist"), "mean_time_between_failures": _sig(ren.get("mean_gap")),
+                          "mean_time_between_failures_lower_90_one_sided": _sig(ren.get("mean_gap_lower")),
+                          "reading": ren.get("sentence")}
+    sel = r.get("selection")
+    if sel:
+        out["fit_best"] = {
+            "criterion": sel.get("criterion"), "note": sel.get("note"),
+            "ranking": [{"model": c["name"], "k": c["k"], "aic": _sig(c["aic"]), "bic": _sig(c.get("bic")),
+                         "delta_aic": _sig(c["delta"])} for c in sel.get("candidates") or []],
+            "failed": [{"model": f["name"], "reason": f["reason"]} for f in sel.get("failed") or []],
+            "left_out": [{"model": f["name"], "reason": f["reason"]} for f in sel.get("left_out") or []]}
     bc = r.get("by_cause")
     if bc:
         if bc.get("causes"):
@@ -7888,7 +7901,8 @@ def growth_projection(
     return _projection_out(payload)
 
 
-_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1", "renewal")
+_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1", "renewal",
+                                                     "best")
 
 
 def fit_recurrent_model(
@@ -7898,8 +7912,9 @@ def fit_recurrent_model(
         "reliability-growth model), duane, hpp (constant rate), cox_lewis (log-linear). Covariates on the repair "
         "rate: pi_nhpp (proportional intensity; needs covariates). Imperfect repair (each repair restores part "
         "of the age; Weibull time to failure): grp_i / grp_ii (generalized renewal, Kijima I / II), ara, ari, "
-        "g1. renewal: every repair as good as new, the times between failures from one distribution (dist)."
-        ))] = "crow_amsaa",
+        "g1. renewal: every repair as good as new, the times between failures from one distribution (dist). "
+        "best: fit every model, rank by AIC (selection: each one's parameter count k, AIC, BIC; failed with why) "
+        "and keep the lowest."))] = "crow_amsaa",
     name: Annotated[Optional[str], Field(description="Name for the saved model (required unless save=false).")] = None,
     save: Annotated[bool, Field(description="Save the model (default). false: fit and report only, nothing "
                                             "stored.")] = True,

@@ -286,3 +286,10 @@ test("a renewal model's answer gives its mean time between failures with the one
   assert.equal(paramLabel(r, "beta"), "Rate β (per hour)");
   assert.equal(paramLabel({ ...r, renewal: { dist: "lognormal" } }, "sigma"), "Log-spread σ");
 });
+
+test("a Fit best result says it was chosen, and by what", async () => {
+  const { recurrentAnswer } = await import("./recurrentResults.js");
+  const r = { family: "nhpp", model: { id: "crow_amsaa", name: "Crow-AMSAA (NHPP)" }, n_systems: 1, n_events: 40,
+    selection: { criterion: "aic", criterion_label: "AIC", candidates: [{ id: "crow_amsaa" }, { id: "hpp" }, { id: "cox_lewis" }] } };
+  assert.ok(recurrentAnswer(r).includes("chosen by Fit best: lowest AIC of 3 models"));
+});

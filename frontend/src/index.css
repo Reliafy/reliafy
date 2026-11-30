@@ -3204,6 +3204,9 @@ h1 .chip,
 .compare-table { margin-top: var(--space-2); }
 .compare-table th:not(:first-child), .compare-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .compare-table tr.current td { background: var(--accent-subtle); }
+/* A Fit best's notes under the table: each candidate that failed or was left out, with why. */
+.compare-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
+.compare-notes li + li { margin-top: var(--space-1); }
 .compare-table button.link { font-size: inherit; text-align: left; }
 .compare-worse { color: var(--text-secondary); }
 @media (max-width: 760px) {
