@@ -148,8 +148,8 @@ The **Calculator** tab answers for the covariate values you type in the row
 above its chart: reliability at a time, or a time at a reliability, each with
 its bound. It starts with each number at its data mean and each text covariate
 at its base level, the one the Effects tab compares against, and says so under
-the row. With **Given survived to** set, the answer has no bound yet: clear it
-for the value from new with its bound. **+ Compare another** draws another set of values on the same chart,
+the row. With **Given survived to** set, the answer is the model's value with no bound,
+and the Calculator says why: clear it for the value from new with its bound. **+ Compare another** draws another set of values on the same chart,
 such as the same seal at 60 °C and at 100 °C. With a text covariate, the new set
 starts at the next value not yet shown (design B beside design A), so comparing
 groups takes one click. The **Model characteristics** tab

@@ -24,6 +24,7 @@ import { unitInText } from "./unitText.js";
 import { applyAnswer, autoRangeEnd, curveIsCurrent, markPending, nextCombinationValues, requestKey, startNote, startValues } from "../calcSeries.js";
 import { answerFor, exactBound, exactKey, exactTimes, exactValues } from "../calcExact.js";
 import { SPREAD_LABEL, spreadCurves, spreadRangeText, spreadTime, spreadWords } from "../rateSpread.js";
+import { CONDITIONAL_BOUNDED, conditionalOn, reliabilityBoundFor } from "../calcConditional.js";
 
 // The calculator's inputs (covariate combinations, active function, evaluation
 // time, conditional age) live in the parent (ResultView) so they survive tab
@@ -53,7 +54,8 @@ export function initCalcState(functions, times = null, bases = {}) {
     // covariate combination (#54). 90% one-sided on the safe side by default:
     // lower on reliability and lives, upper on a chance of failing (#288).
     ci: { level: 90, bound: AUTO_BOUND, bands: {} },
-    // "value": a function at a time; "time": the time at a reliability (#288).
+    // "value": a function at a time; "time": the time at a reliability (#288);
+    // "remaining": the mean remaining life of a unit that has survived to an age.
     mode: "value",
     rTarget: 90, // %, for the time at a reliability
     tar: { key: null, data: null, error: null }, // last-fetched time at reliability
@@ -260,9 +262,11 @@ export default function Calculator({ functions, unit, params, state, setState, n
   const { series, t, condAge: condInput, ci, xMin, xMax } = state;
   const mode = state.mode || "value";
   const timeMode = mode === "time";
+  // The mean remaining life at an age: the age is the survived-to box, and the chart the reliability from there.
+  const remainMode = mode === "remaining";
   const rTarget = state.rTarget ?? 90;
   // The time at a reliability reads the reliability curve, unconditioned.
-  const active = timeMode ? "sf" : state.active;
+  const active = timeMode || remainMode ? "sf" : state.active;
   const condAge = timeMode ? "" : condInput;
   const setSeries = (updater) =>
     setState((st) => ({
@@ -290,7 +294,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
   const example = x.length ? Number(x[Math.floor(x.length / 2)].toPrecision(2)) : null;
   const tCheck = checkTime(t, { example, unit });
   const condCheck = checkTime(condInput, { optional: true, unit });
-  const tNum = tCheck.ok ? tCheck.value : null;
+  const tNum = tCheck.ok && !remainMode ? tCheck.value : null;
 
   const xLoNum = xMin !== "" && !Number.isNaN(Number(xMin)) ? Number(xMin) : null;
   const xHiNum = xMax !== "" && !Number.isNaN(Number(xMax)) ? Number(xMax) : null;
@@ -404,7 +408,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
   // function's value per series, and the bound on the active one. The grid only
   // draws: read off it, a steep early curve's value and bound came out wrong.
   const canAsk = !!evaluatePath;
-  const askTimes = !timeMode && Number.isFinite(cond) && cond >= 0 ? exactTimes(tNum, cond) : null;
+  const askTimes = !timeMode && !remainMode && Number.isFinite(cond) && cond >= 0 ? exactTimes(tNum, cond) : null;
   const exact = state.exact || {};
   const exactKeyOf = (s) => exactKey(s?.values, tNum, cond);
   const exactWanted = JSON.stringify(series.map((s) => [s.id, exactKeyOf(s)]));
@@ -429,10 +433,13 @@ export default function Calculator({ functions, unit, params, state, setState, n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canAsk, evaluatePath, exactWanted, timeMode]);
 
-  // The bound at exactly that time (the first series; unconditioned only, as the band).
-  const ptBandKey = `${active}|${ciAlpha}|${bound}|${tNum}|${hasCov ? JSON.stringify(series[0]?.values) : ""}`;
-  const wantPtBand = ciValid && bound !== "none" && ci.bound !== "none" && tNum != null && cond === 0
-    && !timeMode && !!series[0];
+  // The bound at exactly that time (the first series). Given a survived age s, the hazard over a
+  // further t is the hazard at s + t, so its bound is the one there; the other functions given an
+  // age are bounded below (condBand).
+  const ptAt = tNum != null ? tNum + (cond > 0 ? cond : 0) : null;
+  const ptBandKey = `${active}|${ciAlpha}|${bound}|${ptAt}|${hasCov ? JSON.stringify(series[0]?.values) : ""}`;
+  const wantPtBand = ciValid && bound !== "none" && ci.bound !== "none" && tNum != null
+    && (cond === 0 || active === "hf") && !timeMode && !remainMode && !!series[0];
   const ptBand = state.ptBand || {};
   const ptWant = useRef(null);
   useEffect(() => {
@@ -443,13 +450,66 @@ export default function Calculator({ functions, unit, params, state, setState, n
       const put = (v) => ptWant.current === ptBandKey && setState((st) => ({ ...st, ptBand: v }));
       confidenceAt(confidencePath, {
         on: active, alpha_ci: ciAlpha, bound, ...(hasCov ? { values: series[0].values } : {}),
-      }, { at: [tNum] })
+      }, { at: [ptAt] })
         .then((res) => put({ key: ptBandKey, data: exactBound(res), error: null }))
         .catch((err) => put({ key: ptBandKey, data: null, error: err.message }));
     }, 300);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantPtBand, ptBandKey, confidencePath]);
+
+  // Given a survived age: the bound on the reliability over the further time, R(t | s), worked out
+  // by the server (life path, "conditional"), and read as F or H the other way round (calcConditional.js).
+  const condCov = hasCov ? series[0]?.values : null;
+  const condBound = reliabilityBoundFor(active, bound);
+  const condKey = `${active}|${ciLevel}|${condBound}|${tNum}|${cond}|${condCov ? JSON.stringify(condCov) : ""}`;
+  const wantCond = !!lifePath && ciOk && ci.bound !== "none" && bound !== "none" && tNum != null && cond > 0
+    && !timeMode && !remainMode && CONDITIONAL_BOUNDED.includes(active) && !!series[0];
+  const condBand = state.condBand || {};
+  const condWant = useRef(null);
+  useEffect(() => {
+    if (!wantCond) return undefined;
+    condWant.current = condKey;
+    if (condBand.key === condKey && (condBand.data || condBand.error)) return undefined;
+    const id = setTimeout(() => {
+      const put = (v) => condWant.current === condKey && setState((st) => ({ ...st, condBand: v }));
+      lifeAt(lifePath, {
+        conditional: { further: [tNum], given: cond, bound: condBound }, confidence: ciLevel / 100,
+        ...(condCov ? { covariates: condCov } : {}),
+      })
+        .then((res) => put({ key: condKey, data: res, error: null }))
+        .catch((err) => put({ key: condKey, data: null, error: err.message }));
+    }, 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantCond, condKey, lifePath]);
+  const condData = wantCond && condBand.key === condKey ? condBand.data : null;
+  const condPoint = condData ? conditionalOn(active, condData.points?.[0]) : null;
+
+  // The mean remaining life of a unit that has survived to the age typed, with its bound (a life:
+  // one-sided lower by the rule), from the server (life path, "remaining").
+  const remBound = ci.bound === "none" ? "lower" : effectiveBound(ci.bound, "time");
+  const remKey = `${cond}|${ciLevel}|${remBound}|${condCov ? JSON.stringify(condCov) : ""}`;
+  const wantRem = remainMode && !!lifePath && ciOk && condCheck.ok && !!series[0];
+  const rem = state.rem || {};
+  const remWant = useRef(null);
+  useEffect(() => {
+    if (!wantRem) return undefined;
+    remWant.current = remKey;
+    if (rem.key === remKey && (rem.data || rem.error)) return undefined;
+    const id = setTimeout(() => {
+      const put = (v) => remWant.current === remKey && setState((st) => ({ ...st, rem: v }));
+      lifeAt(lifePath, {
+        remaining: { age: cond, bound: remBound }, confidence: ciLevel / 100,
+        ...(condCov ? { covariates: condCov } : {}),
+      })
+        .then((res) => put({ key: remKey, data: res, error: null }))
+        .catch((err) => put({ key: remKey, data: null, error: err.message }));
+    }, 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantRem, remKey, lifePath]);
+  const remNow = wantRem && rem.key === remKey ? rem : null;
 
   const baseLabel = FUNCTIONS[active]?.axis || fnLabel(active, meta);
   const activeLabel = cond > 0 ? `${baseLabel} | survived to ${sLabel}` : baseLabel;
@@ -664,6 +724,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           ...(rValid ? [referenceShape({ y: rNum / 100, line: { dash: "dot" } })] : []),
           ...(tarTimes[0] != null ? [referenceShape({ x: tarTimes[0], line: { dash: "dot" } })] : []),
         ]
+      : remainMode ? (remNow?.data?.value != null ? [referenceShape({ x: remNow.data.value, line: { dash: "dot" } })] : [])
       : tNum != null ? [referenceShape({ x: tNum, line: { dash: "dot" } })] : [],
   };
   // "CSV" beside the chart's PNG and SVG: the curve drawn, every function at
@@ -710,6 +771,19 @@ export default function Calculator({ functions, unit, params, state, setState, n
             </span>
           )}
         </div>
+      ) : remainMode ? (
+        <div className="calc-answer">
+          <span>Mean remaining life of a unit that has survived <b>{timeInWords(cond, unit)}</b>:</span>
+          <span className="calc-answer-value">
+            <b aria-live="polite">{!lifePath ? "—" : remNow?.data ? fmtTime(remNow.data.value)
+              : remNow?.error ? "—" : WORKING}</b>
+            {ci.bound !== "none" && remNow?.data && (() => {
+              const d = remNow.data;
+              const words = boundWords(ciLevel, d.bound, d.lower, d.upper, fmtTime);
+              return words ? <span className="calc-answer-ci"> — {words}</span> : null;
+            })()}
+          </span>
+        </div>
       ) : (
       <div className="calc-answer">
         <span>
@@ -729,6 +803,10 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 const hi = sp?.upper?.[0];
                 return lo != null && hi != null
                   ? <span className="calc-answer-ci"> — {spreadRangeText(lo, hi, (v) => fmtFn(active, v, unit))}</span> : null;
+              }
+              if (cond > 0 && condPoint) {
+                const words = boundWords(ciLevel, bound, condPoint.lower, condPoint.upper, (v) => fmtFn(active, v, unit));
+                return words ? <span className="calc-answer-ci"> — {words}</span> : null;
               }
               const pb = wantPtBand && ptBand.key === ptBandKey ? ptBand.data : null;
               if (!pb) return null;
@@ -757,12 +835,22 @@ export default function Calculator({ functions, unit, params, state, setState, n
           Couldn't compute {credible ? "credible intervals" : "confidence bounds"}: {bandError}
         </p>
       )}
-      {confidencePath && cond > 0 && (
+      {remainMode && (
         <p className="muted-line" style={{ margin: "0 0 0.4rem" }}>
-          No bound on this answer: given a survived age, the value is a point estimate only. Clear
-          “Given survived to” for the value from new, with its bound.
+          {!lifePath ? "This model can't give a mean remaining life."
+            : remNow?.error ? remNow.error
+            : "The average further time a unit that age lasts, from the fitted model. The chart shows its reliability from that age on."}
+          {ci.bound !== "none" && remNow?.data?.bounds_note ? ` ${remNow.data.bounds_note}` : ""}
         </p>
       )}
+      {!timeMode && !remainMode && cond > 0 && ci.bound !== "none" && (() => {
+        // Given a survived age: say why there's no bound, where there's none.
+        const why = active === "df"
+          ? "No bound on the density given a survived age: choose reliability, chance of failing, hazard or cumulative hazard for one."
+          : wantCond && condBand.key === condKey && condBand.error ? `No bound: ${condBand.error}`
+          : condData?.bounds_note || null;
+        return why ? <p className="muted-line" style={{ margin: "0 0 0.4rem" }}>{why}</p> : null;
+      })()}
 
       {multi && timeMode ? (
         <table className="calc-table">
@@ -867,6 +955,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                   options={[
                     { value: "value", label: "At a time" },
                     { value: "time", label: "Time at reliability", title: "The time by which reliability falls to a level: R = 90% is the B10 life" },
+                    { value: "remaining", label: "Remaining life", title: "The mean remaining life of a unit that has survived to an age" },
                   ]}
                 />
                 {timeMode ? (
@@ -882,6 +971,20 @@ export default function Calculator({ functions, unit, params, state, setState, n
                     ))}
                   </div>
                   </>
+                ) : remainMode ? (
+                <label className="calc-t">
+                  <span>Age now{unit ? ` (${unitInText(unit)})` : ""}</span>
+                  <input
+                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
+                    aria-label={`Age now${unit ? ` (${unitInText(unit)})` : ""}`}
+                    value={condInput}
+                    placeholder="0"
+                    aria-invalid={!condCheck.ok || undefined}
+                    onChange={(e) => setCondAge(e.target.value)}
+                  />
+                  {!condCheck.ok ? <span className="combo-err" role="alert">{condCheck.message}</span>
+                    : <span className="calc-t-note">{condCheck.note || "How long the unit has run without failing."}</span>}
+                </label>
                 ) : (
                 <>
                 <label className="calc-t">
@@ -930,15 +1033,15 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 </label>
                 </>
                 )}
-                {/* Given a survived age there is no bound yet, so its controls step aside. */}
-                {confidencePath && cond === 0 && (
+                {/* Given a survived age the density has no bound, so its controls step aside. */}
+                {confidencePath && !(cond > 0 && active === "df" && !remainMode) && (
                   <>
                     <label className="calc-t">
                       <span>Confidence bound</span>
                       <Select
                         value={ci.bound}
                         onChange={(v) => setCi({ bound: v })}
-                        options={boundOptions(timeMode ? "time" : active)}
+                        options={boundOptions(timeMode || remainMode ? "time" : active)}
                       />
                     </label>
                     {ci.bound !== "none" && (

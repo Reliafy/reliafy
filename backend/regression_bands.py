@@ -199,6 +199,10 @@ class AtCovariates:
     def qf(self, p):
         return self._model.qf(np.atleast_1d(np.asarray(p, dtype=float)), self._Z)
 
+    def sf(self, x):
+        """Reliability at this row (the conditional reliability given a survived age reads it)."""
+        return self._model.sf(np.atleast_1d(np.asarray(x, dtype=float)), self._Z)
+
     def quantile_cb(self, p, alpha_ci=0.05, bound="two-sided"):
         return self._model.quantile_cb(np.atleast_1d(np.asarray(p, dtype=float)), self._Z,
                                        alpha_ci=alpha_ci, bound=bound)

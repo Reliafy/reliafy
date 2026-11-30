@@ -348,11 +348,24 @@ def answer(model, body: Optional[dict], no_finite_maximum: bool = False) -> dict
     :func:`life_summary`; with ``"reliability": [R, ...]`` (and ``"bound"``,
     lower by default) the :func:`time_at_reliability` instead; with
     ``"requirement": {"b", "life"}`` (and an optional ``"unit"`` for the
-    sentence) the check of :mod:`backend.life_requirement`. ``"tau"`` sets a
+    sentence) the check of :mod:`backend.life_requirement`; with
+    ``"conditional": {"further", "given"}`` or ``"remaining": {"age"}`` the
+    answers of :mod:`backend.conditional_life`. ``"tau"`` sets a
     non-parametric estimate's mean-life horizon (#85). Raises
     ValueError on a bad request."""
     body = body or {}
     confidence = body.get("confidence", DEFAULT_CONFIDENCE)
+    if body.get("conditional") is not None or body.get("remaining") is not None:
+        # Given a survived age: the reliability over a further time, or the mean remaining life,
+        # each with its bound (backend.conditional_life).
+        from backend import conditional_life
+
+        out = conditional_life.answer(model, body)
+        if no_finite_maximum and out is not None:
+            for pt in out.get("points") or [out]:
+                pt["lower"] = pt["upper"] = None
+            out["bounds_note"] = NO_MAXIMUM_NOTE
+        return out
     if model is None or not hasattr(model, "qf"):
         raise ValueError("This model has no quantile function, so no B-lives.")
     if body.get("requirement") is not None:

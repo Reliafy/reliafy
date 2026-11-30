@@ -56,7 +56,8 @@ failing one-sided upper, everything else (parameters, ratios, bands, forecast ra
 with each bound; a result's ci_level or confidence field gives it (95% on some fits saved before Nov 2026).
 - Read saved models: list kind models, get kind model (parameters with 90% CIs, goodness of fit, B-lives with \
 one-sided 90% lower bounds; regression models: validation and the proportional-hazards checks).
-- Evaluate: analyse reliability_at (R(t), F(t), hazard; conditional_age for a unit still working; \
+- Evaluate: analyse reliability_at (R(t), F(t), hazard; conditional_age for a unit still working, \
+which adds the conditional reliability's 90% one-sided lower bound and mean_residual_life with its lower bound; \
 confidence for bounds, quoted with the point values; covariates or a covariate_schedule for regression \
 models). Bounds are null, with bounds_note saying why, where a model has none: never invent them.
 - Requirements: analyse check_life_requirement ("B10 >= 50,000 at 90% confidence": meets only on \

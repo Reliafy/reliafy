@@ -399,6 +399,18 @@ time in the data. A time can carry its unit: *1 year* on a model in hours is
 8,766 hours (a year is 365.25 days, running all the time). Every answer comes
 with a confidence bound, stated in words.
 
+For a unit that is still running, type its age in **Given survived to**: the
+answer becomes the chance it survives a *further* time, with its bound. On the
+bearings, a bearing that has run 1,000 hours and the chance it lasts another
+500 reads like *we're 90% sure it's at least …*: a 90% one-sided lower bound,
+as every reliability gets. The chance of failing, the hazard and the cumulative
+hazard get their bounds the same way. **Remaining life** answers the other
+question about that unit: how much longer, on average, it will last (its mean
+remaining life), with the time we can be 90% sure it is at least. Where the
+answer is infinite (a fit with a limited failure population, where some units
+never fail) or unknown (a non-parametric estimate stops at the last
+observation), the Calculator says so rather than show a number.
+
 An answer outside the data carries a note. Ask about a time before the first
 failure in the data, or past the oldest age seen, and the Calculator says so,
 for example *30,000 hours is past the oldest age in the data (12,400 hours)*.
