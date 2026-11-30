@@ -15,6 +15,13 @@ export function unitAbbr(unit) {
   return ABBR[key] || key;
 }
 
+// The unit a block's life line is written in: the model's own whenever it has
+// one (its parameters are in it), else the diagram's.
+export function blockUnit(model, rbdUnit) {
+  const own = String(model?.unit ?? "").trim();
+  return own && !["-", "unit", "units", "unspecified", "none", "n/a"].includes(own.toLowerCase()) ? own : rbdUnit;
+}
+
 // Hours in one of the diagram's time units (null for cycles or a custom unit).
 const HOURS = {
   s: 1 / 3600, min: 1 / 60, h: 1, d: 24, wk: 168, mo: 730, y: 8760,

@@ -25,6 +25,7 @@ import CountModal from "./CountModal.jsx";
 import StandbyModal from "./StandbyModal.jsx";
 import LoadShareModal from "./LoadShareModal.jsx";
 import Select from "./Select.jsx";
+import Modal from "./Modal.jsx";
 import SubsystemModal from "./SubsystemModal.jsx";
 import RbdSaveModal from "./RbdSaveModal.jsx";
 import RbdCalculator from "./RbdCalculator.jsx";
@@ -69,7 +70,7 @@ import { createAutosaver, leaveLosesChanges, unloadAction, savePending } from ".
 import { canRedo, canUndo, emptyHistory, historyKey, recordHistory, redoHistory, resetHistory, undoHistory } from "../rbdHistory.js";
 import { formatPercent } from "../format.js";
 import {
-  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, inPlaceItems, insertAfter, insertAlongside, insertFirst, insertOnEdge, setInstantRepair, trackSelection,
+  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets,
 } from "../rbdBuilderOps.js";
 // Phased missions and undirected networks (#160).
 import RbdPhasesModal from "./RbdPhasesModal.jsx";
@@ -447,7 +448,7 @@ function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety
         <span className="rbd-tb-caret"><Caret /></span>
       </button>
       <div className="ovm-menu rbd-settings-pop" hidden={!open} ref={popRef} role="dialog" aria-label="Diagram settings">
-        <Field label="Time unit" help="The unit every block's times are in.">
+        <Field label="Time unit" help="The unit every block's times are in: pick one from the list (Hours, Days, Years, Cycles…) or type your own.">
           <TextInput className="rbd-unit-input" list="rbd-time-units" placeholder="e.g. Hours" value={unit}
                      onChange={(e) => onUnit(e.target.value)} />
         </Field>
@@ -496,6 +497,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const [ccfListOpen, setCcfListOpen] = useState(false);
   const [modal, setModal] = useState(null); // 'lifemodel'|'knode'|'count'|...|null
   const [modalNodeId, setModalNodeId] = useState(null);
+  const [connectFrom, setConnectFrom] = useState(null); // Connect to › Another block…: the block the line starts at
   const [knodeCtx, setKnodeCtx] = useState(null); // { mode, flowPos?, nodeId?, n, k }
   const [countCtx, setCountCtx] = useState(null); // { nodeId, kind, label, n }
   const [standbyCtx, setStandbyCtx] = useState(null); // node data for the modal
@@ -509,7 +511,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   useEffect(() => {
     onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly });
   }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly]);
-  const [rbdUnit, setRbdUnit] = useState("");
+  // A new diagram's times are in hours unless the user says otherwise; it asks
+  // once, above the canvas (askUnit), and Diagram settings changes it any time.
+  const startsNew = !rbdId && !imported?.graph && !addModel;
+  const [rbdUnit, setRbdUnit] = useState(startsNew ? "Hours" : "");
+  const [askUnit, setAskUnit] = useState(startsNew);
   // Repairable RBD: a distinct modelling choice — components carry a repair-time
   // distribution and the system is analysed for availability, not reliability.
   const [repairable, setRepairable] = useState(false);
@@ -850,6 +856,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     (params) => setEdges((eds) => addEdge({ ...params, ...EDGE_OPTIONS }, eds)),
     [setEdges]
   );
+  // Connect to › on a block's menu: one line from it to the block picked.
+  const connectTo = useCallback((source, target) => {
+    onConnect({ source, target, sourceHandle: null, targetHandle: null });
+    const name = (nid) => blockName(nodes.find((n) => n.id === nid) || { id: nid });
+    setConnectHint(`Connected ${name(source)} to ${name(target)}.`);
+  }, [onConnect, nodes]);
 
   // Wire up the selected blocks without dragging between handles (press C).
   //
@@ -1061,24 +1073,20 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     [setNodes, repairable]
   );
 
-  const addKNode = useCallback(
-    (flowPos, n, k, label = null) => {
-      const i = idRef.current++;
-      setNodes((nds) =>
-        nds.concat({
-          id: `k${i}`,
-          type: "knode",
-          data: { n, ...(k != null ? { k } : {}), ...(label ? { label } : {}) },
-          position: clearSpot(nds, flowPos || { x: 240, y: 40 + ((i * 70) % 200) }),
-        })
-      );
-    },
-    [setNodes]
+  // A new voting node or junction (n = 1), not yet placed.
+  const makeKNode = useCallback(
+    (n, k, label = null) => ({
+      id: `k${idRef.current++}`,
+      type: "knode",
+      data: { n, ...(k != null ? { k } : {}), ...(label ? { label } : {}) },
+      position: { x: 0, y: 0 },
+    }),
+    []
   );
 
-  // Add a structural block (standby / series / parallel / sub-system).
-  const addBlock = useCallback(
-    (kind, flowPos) => {
+  // A new structural block (standby / load-sharing / series / parallel / sub-system), not yet placed.
+  const makeBlock = useCallback(
+    (kind) => {
       const id = newId(kind);
       const data = { kind, label: BLOCK_TYPES[kind].label };
       if (BLOCK_TYPES[kind].count) {
@@ -1101,19 +1109,27 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       } else if (kind === "subsystem") {
         data.rbd = null;
       }
+      return { id, type: kind, data, position: { x: 0, y: 0 }, ...HORIZONTAL };
+    },
+    [newId]
+  );
+
+  // A block dropped where asked (the canvas's right-click menu: at the
+  // pointer), unwired, clear of the blocks already there (a vote or a standby
+  // group dropped on a neighbour hid it).
+  const dropBlock = useCallback(
+    (block, flowPos) => {
       setNodes((nds) =>
-        nds.concat({
-          id,
-          type: kind,
-          data,
-          // Clear of the blocks already there: a vote or a standby group dropped on a neighbour hid it.
-          position: clearSpot(nds, flowPos || { x: 240, y: 40 + ((idRef.current * 70) % 200) }),
-          ...HORIZONTAL,
-        })
+        nds.concat({ ...block, position: clearSpot(nds, flowPos || { x: 240, y: 40 + ((idRef.current * 70) % 200) }) })
       );
     },
-    [setNodes, newId]
+    [setNodes]
   );
+  const addKNode = useCallback(
+    (flowPos, n, k, label = null) => dropBlock(makeKNode(n, k, label), flowPos),
+    [dropBlock, makeKNode]
+  );
+  const addBlock = useCallback((kind, flowPos) => dropBlock(makeBlock(kind), flowPos), [dropBlock, makeBlock]);
 
   // Duplicate a node (offset, deselected, deep-copied data).
   const cloneNode = useCallback(
@@ -1164,6 +1180,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   );
 
   // Apply the n/k from the modal: add a new node or update the edited one.
+  const placeNewRef = useRef(null);
   const submitKnode = useCallback(
     ({ n, k, label }) => {
       if (knodeCtx?.mode === "edit") {
@@ -1174,13 +1191,15 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
             return { ...node, data: { ...rest, n, ...(k != null ? { k } : {}), ...(label ? { label } : {}) } };
           })
         );
+      } else if (knodeCtx?.wire) {
+        placeNewRef.current?.(makeKNode(n, k, label), label || "a voting node");
       } else {
         addKNode(knodeCtx?.flowPos, n, k, label);
       }
       setModal(null);
       setKnodeCtx(null);
     },
-    [knodeCtx, setNodes, addKNode]
+    [knodeCtx, setNodes, addKNode, makeKNode]
   );
 
   // Set the count n on a series/parallel block.
@@ -1417,6 +1436,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       setNodes(loadedNodes);
       setEdges(graph?.edges || []);
       setRbdUnit(graph?.unit || "");
+      setAskUnit(false);
       setRepairable(!!graph?.repairable);
       setCcfGroups(graph?.ccf_groups || []);
       setDiagramCosts(graph?.costs || null);
@@ -1452,7 +1472,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     idRef.current = 1;
     setNodes(INITIAL_NODES);
     setEdges([]);
-    setRbdUnit("");
+    setRbdUnit("Hours");
+    setAskUnit(true);
     setRepairable(false);
     setCcfGroups([]);
     setDiagramCosts(null);
@@ -1480,6 +1501,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setNodes(norm.nodes);
     setEdges(norm.edges);
     if (graph.unit != null) setRbdUnit(graph.unit);
+    setAskUnit(false);
     if (graph.repairable != null) setRepairable(!!graph.repairable);
     if (graph.ccf_groups != null) setCcfGroups(graph.ccf_groups);
     if (graph.costs !== undefined) setDiagramCosts(graph.costs || null);
@@ -1631,8 +1653,22 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     if (menu.kind === "edge") {
       return buildMenu({ destroy: { id: "edge-delete", kind: "delete", onSelect: () => deleteEdge(menu.id) } });
     }
+    // Connect to ›: a line from this block to the one picked (the way to wire
+    // without dragging between dots, and on a phone).
+    const connectItem = (from) => {
+      const targets = connectTargets(nodes, edges, from);
+      if (menu.nodeType === "output") return null;
+      return targets.length
+        ? { id: "node-connect", label: "Connect to", items: connectMenuItems(targets).map((tg) => (tg.more
+          ? { id: "connect-more", label: tg.label, onSelect: () => setConnectFrom(from) }
+          : { id: `connect-${tg.id}`, label: tg.label, onSelect: () => connectTo(from, tg.id) })) }
+        : { id: "node-connect", label: "Connect to", disabled: true, reason: "It already feeds every block." };
+    };
     if (menu.protectedNode) {
-      return buildMenu({ destroy: { id: "node-delete", kind: "delete", disabled: true, reason: "Input and output can't be removed." } });
+      return buildMenu({
+        actions: [connectItem(menu.id)],
+        destroy: { id: "node-delete", kind: "delete", disabled: true, reason: "Input and output can't be removed." },
+      });
     }
     const id = menu.id;
     const node = nodes.find((nd) => nd.id === id);
@@ -1650,6 +1686,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         rename: { id: "node-rename", onSelect: () => rename.start(id) },
       },
       actions: [
+        connectItem(id),
         ...(t === "component" || t === "series" || t === "parallel" ? [{ id: "node-model", label: menu.repeat ? "Edit non-repairable model (original)" : "Edit non-repairable model",
           onSelect: () => { setModalNodeId(originalId(nodes, id)); setModal("lifemodel"); } }] : []),
         ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)",
@@ -1864,6 +1901,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // parallel, merged through a junction; a network shares the connections).
   // It becomes the selection.
   const inPlace = useMemo(() => inPlaceItems(nodes, edges), [nodes, edges]);
+  const unwired = useMemo(() => unwiredBlocks(nodes, edges), [nodes, edges]);
   const addInPlace = useCallback((key) => {
     const choice = inPlaceItems(nodes, edges);
     const item = choice?.items.find((i) => i.key === key);
@@ -1916,30 +1954,44 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       : `Added ${a.data.label} and ${b.data.label} side by side, joined at a junction (1 of 2 needed). Connect what feeds them and what the junction feeds.`);
   }, [nodes, edges, repairable, newId, centrePos, setNodes, setEdges, fitWhenMeasured]);
 
-  // "+ Add block > Component": on a new diagram (only Input and Output) the
-  // first block is wired Input → block → Output and selected, so "add after"
-  // and "add alongside" build on a connected diagram; otherwise it lands in
-  // the middle of the canvas, unwired, as before.
+  // "+ Add block" (any kind: a component, a junction, a voting node, a
+  // standby group, load-sharing, series or parallel of n, a sub-system) is
+  // wired in the same way (wireNewBlock): after the one selected block or on
+  // the one selected connection, between Input and Output on a new diagram,
+  // or last in series before Output. Only when none of those applies does it
+  // land unwired in the middle of the canvas, with how to connect it.
+  const placeNew = useCallback((block, name) => {
+    const label = name || block.data?.label || "the block";
+    const out = wireNewBlock({ nodes, edges }, block, EDGE_OPTIONS);
+    if (!out) {
+      dropBlock(block, centrePos());
+      setConnectHint(`Added ${label}, not connected yet. ${WIRING_HINT}`);
+      return;
+    }
+    setNodes(out.nodes);
+    setEdges(out.edges);
+    fitWhenMeasured([block]);
+    const name2 = (id) => blockName(nodes.find((x) => x.id === id) || { id });
+    setConnectHint(
+      out.how === "after" ? `Added ${label} after ${name2(out.target)}, in series.`
+        : out.how === "split" ? `Added ${label} on the line, in series.`
+        : out.how === "first" ? `Added ${label} between Input and Output, in series.`
+        : `Added ${label} last in series, before Output. Select a block or a line first to put it elsewhere.`
+    );
+  }, [nodes, edges, dropBlock, centrePos, setNodes, setEdges, fitWhenMeasured]);
+
+  placeNewRef.current = placeNew;
+
   const addComponentFromMenu = useCallback(() => {
-    const n = idRef.current;
-    const block = {
+    const n = idRef.current++;
+    placeNew({
       id: `c${n}`,
       type: "component",
       data: { label: `Component ${n}`, model: null, ...(repairable && allInstant(nodes) ? { instant_repair: true } : {}) },
       position: { x: 0, y: 0 },
       ...HORIZONTAL,
-    };
-    const out = insertFirst({ nodes, edges }, block, EDGE_OPTIONS);
-    if (!out) {
-      addComponent(centrePos());
-      return;
-    }
-    idRef.current += 1;
-    setNodes(out.nodes);
-    setEdges(out.edges);
-    fitWhenMeasured([block]);
-    setConnectHint(`Added ${block.data.label} between Input and Output, in series.`);
-  }, [nodes, edges, repairable, addComponent, centrePos, setNodes, setEdges, fitWhenMeasured]);
+    });
+  }, [nodes, repairable, placeNew]);
 
   // The toolbar's Safety function switch (#298): on, the diagram is a
   // repairable safety function (its results lead with PFDavg and the SIL);
@@ -2070,17 +2122,17 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           </>
         )}
         <button className="ovm-item" onClick={addComponentFromMenu}>Component</button>
-        <button className="ovm-item" onClick={() => addKNode(centrePos(), 1, 2)}
+        <button className="ovm-item" onClick={() => placeNew(makeKNode(1, 2), "a junction")}
                 title="Merge parallel branches back into one — any branch is enough">
           Junction
         </button>
         <button className="ovm-item" onClick={() => {
-          setKnodeCtx({ mode: "add", flowPos: centrePos(), n: 1 });
+          setKnodeCtx({ mode: "add", wire: true, n: 1 });
           setModal("knode");
         }}>
           Voting node (MooN)…
         </button>
-        <button className="ovm-item" onClick={() => addBlock("standby", centrePos())}>Standby group</button>
+        <button className="ovm-item" onClick={() => placeNew(makeBlock("standby"), "a standby group")}>Standby group</button>
         {repairable && (
           <button className="ovm-item" onClick={addPairFromMenu}
                   title="Two components side by side through a junction: either one keeps the system up. Each is repaired on its own">
@@ -2092,7 +2144,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           ["subsystem", "Sub-system"]].filter(([kind]) => !(repairable && kind === "parallel")).map(([kind, text]) => (
           <button key={kind} className="ovm-item" disabled={repairable}
                   title={repairable ? REPAIRABLE_GREYED : undefined}
-                  onClick={() => addBlock(kind, centrePos())}>
+                  onClick={() => placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`)}>
             {text}
           </button>
         ))}
@@ -2285,6 +2337,17 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       {/* In full screen, Exit is the toolbar's last button, always on show.
           (The way in is on the canvas's corner: the toolbar is full.) */}
     </div>
+    {askUnit && !savedRbdId && (
+      <div className="rbd-unit-ask" role="group" aria-label="Time unit for this diagram">
+        <span>Times in this diagram are in</span>
+        <Select className="rbd-unit-ask-select" ariaLabel="Time unit" value={TIME_UNITS.includes(rbdUnit) ? rbdUnit : ""}
+                placeholder={rbdUnit || "Choose a unit"}
+                options={TIME_UNITS} searchable={false}
+                onChange={(v) => { setRbdUnit(v); setAskUnit(false); setConnectHint(`Times are in ${v.toLowerCase()}. Change it any time in Diagram settings.`); }} />
+        <span className="muted">Every block's times use it; change it any time in Diagram settings.</span>
+        <button type="button" className="ghost sm" onClick={() => setAskUnit(false)}>Keep {unitInText(rbdUnit) || "it"}</button>
+      </div>
+    )}
     <div
       className={"rbd-canvas" + (canvasH && !full && !(planOpen && repairable) ? " is-sized" : "")}
       data-wt="rbd-canvas"
@@ -2350,12 +2413,21 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
                  }} />
       )}
 
-      {/* One short line until the first connection (#314). What an action
-          did flashes in the toolbar, off the canvas, so it never covers the
-          blocks it talks about. */}
-      {edges.length === 0 && (
-        <div className="rbd-hint">
-          Add blocks with + Add block or a right-click · select a block or a line first to wire it in · drag to connect · double-click to edit
+      {/* How to connect, while anything isn't (#314): until the first line, and
+          for as long as a block is left unwired. It names both ways with a mouse
+          (drag from a dot; select two and press C) and the way on a touch screen
+          (tap a dot, then another). What an action did flashes in the toolbar,
+          off the canvas, so it never covers the blocks it talks about. */}
+      {(edges.length === 0 || unwired.length > 0) && (
+        <div className="rbd-hint" role="note">
+          <span className="rbd-hint-mouse">
+            {edges.length === 0 ? "Add blocks with + Add block · " : `${unwiredText(unwired.length)} · `}
+            To connect: drag from a block's dot to another's, or select two blocks and press C · or right-click › Connect to
+          </span>
+          <span className="rbd-hint-touch">
+            {edges.length === 0 ? "" : `${unwiredText(unwired.length)} · `}
+            To connect: tap a block's dot, then another block's dot
+          </span>
         </div>
       )}
 
@@ -2431,6 +2503,15 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           onSubmit={submitStandby}
         />
       )}
+      {connectFrom && (
+        <ConnectToModal
+          from={blockName(nodes.find((n) => n.id === connectFrom) || { id: connectFrom })}
+          targets={connectTargets(nodes, edges, connectFrom)}
+          onClose={() => setConnectFrom(null)}
+          onConnect={(target) => { connectTo(connectFrom, target); setConnectFrom(null); }}
+        />
+      )}
+
       {modal === "subsystem" && (
         <SubsystemModal
           onClose={() => {
@@ -2652,6 +2733,30 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 // Why a block is greyed on a repairable diagram, and what to use instead.
 const REPAIRABLE_GREYED = "Not on repairable diagrams yet: each unit is repaired on its own, so draw each as a component "
   + "(Parallel, or select a block and Add alongside), use a voting node for k of n, or a standby group for a spare";
+
+// Connect to › Another block… (more blocks than fit in the menu): the block
+// to draw a line to, picked from a searchable list.
+function ConnectToModal({ from, targets, onClose, onConnect }) {
+  const [target, setTarget] = useState("");
+  const footer = (
+    <div className="row m-0">
+      <button type="button" className="secondary" onClick={onClose}>Cancel</button>
+      <button type="button" disabled={!target} onClick={() => onConnect(target)}>Connect</button>
+    </div>
+  );
+  return (
+    <Modal title={`Connect ${from} to`} onClose={onClose} footer={footer}>
+      <Field label="Block">
+        <Select options={targets.map((t) => ({ value: t.id, label: t.label }))} value={target} onChange={setTarget}
+                placeholder="Choose a block" searchable autoFocus />
+      </Field>
+    </Modal>
+  );
+}
+
+// How to connect blocks, in words (the hint under the canvas names the same ways).
+const WIRING_HINT = "To connect it, drag from its dot to another block's dot, select two blocks and press C, or right-click it › Connect to.";
+const unwiredText = (n) => `${n} block${n === 1 ? " isn't" : "s aren't"} connected`;
 
 export default function RbdEditor({ embedded = false, ...props }) {
   return (

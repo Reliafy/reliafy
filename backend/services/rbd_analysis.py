@@ -2582,7 +2582,17 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         # Auto axis: size it to the system, not the longest-lived block —
         # as of now, to its remaining life (searched up to the blocks'
         # remaining-life bounds), not the from-new range.
-        grid = np.linspace(0.0, _system_horizon(system, float(grid[-1]), s, **overrides), _GRID_POINTS)
+        hi = _system_horizon(system, float(grid[-1]), s, **overrides)
+        if asked_at is not None and asked_at > hi:
+            # The time asked about is past the automatic axis: stretch the
+            # axis to show it, with a little room after it.
+            hi = asked_at * 1.1
+        grid = np.linspace(0.0, hi, _GRID_POINTS)
+    if asked_at is not None:
+        # The time asked about is always a point on the grid, so the answer at
+        # it is the exact value, not read between two points (or missing when
+        # it lies past a typed axis end).
+        grid = np.union1d(grid, [asked_at])
     system_sf = _conditional_sf(system, grid, s, **overrides)
 
     # Per-node reliability over the same grid (skip pure voting gates, which
@@ -2703,10 +2713,11 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         mttf = mrl["value"]
 
     # System B-lives: time by which x% of systems have failed (R = 1 − x/100),
-    # read off the (conditional) system reliability curve. None if beyond the
-    # computed horizon.
-    def _blife(frac: float):
-        target = 1.0 - frac
+    # solved exactly as the design life is (not read off the grid), so B10
+    # and "Design life R ≥ 90%" are the same number. 0 when the (conditional)
+    # system reliability starts at or below the target; None when it never
+    # falls to it.
+    def _grid_blife(target: float):
         sf = np.asarray(system_sf, dtype=float)
         if not sf.size or sf[0] <= target:
             return float(grid[0]) if sf.size else None
@@ -2718,6 +2729,21 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
                 f = (s0 - target) / (s0 - s1)
                 return float(grid[i - 1] + f * (grid[i] - grid[i - 1]))
         return None
+
+    def _blife(frac: float):
+        target = 1.0 - frac
+        sf = np.asarray(system_sf, dtype=float)
+        if sf.size and sf[0] <= target:
+            return float(grid[0])
+        try:
+            found = _design_life(rbd, system, target, s, overrides, now=bool(state))
+        except Exception:  # noqa: BLE001 - fall back to the curve
+            return _grid_blife(target)
+        if found.get("time") is not None:
+            return found["time"]
+        if "never falls" in (found.get("message") or ""):
+            return None
+        return _grid_blife(target)
 
     blife = {"b10": _blife(0.10), "b50": _blife(0.50)}
 

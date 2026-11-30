@@ -26,12 +26,18 @@ By the builder's own width (`rbdEditorLayout.js`), in this order; nothing wraps:
 
 The diagram's properties, not actions, in one popover (`role="dialog"`) off a secondary trigger that reads what they are now ("Hours · Repairable · Safety function"; the icon alone on a narrow builder):
 
-- **Time unit**: a `Field` with a `TextInput` (suggestions from a datalist).
+- **Time unit**: a `Field` with a `TextInput` (suggestions from a datalist), whose help says to pick from the list or type your own. A new diagram starts in **Hours** and asks once, in a line between the toolbar and the canvas (`.rbd-unit-ask`, never over the blocks): "Times in this diagram are in [Hours ▾]", a `Select` of the list, and a ghost **Keep hours**. Choosing or keeping closes it; an opened, imported or saved diagram never shows it.
 - **Kind**: `ChoiceChips` (Non-repairable, Repairable, Network), as it's a saved value, with one line of help saying what the chosen kind analyses.
 - **Safety function**: a `Switch` (applies at once), with the target SIL `Chip` beside it when on.
 - **Show the maintenance plan**: a `Switch`, on a repairable diagram.
 
 Only a click outside or Escape closes it, so the mouse drifting away while typing doesn't. It stays inside the window at 400 px.
+
+## Under the canvas: how to connect
+
+While the diagram has no lines, or any block isn't connected, one quiet line at the canvas's foot (`.rbd-hint`) says so and names the ways to connect: with a mouse, "drag from a block's dot to another's, or select two blocks and press C · or right-click › Connect to"; on a touch screen (`pointer: coarse`), "tap a block's dot, then another block's dot". It wraps on a phone rather than run off. The dots keep their small look but take a `control-sm` (28px) target round them with a mouse and `control-lg` (40px) on touch, reaching out of the block more than into it.
+
+**+ Add block** wires in every block type the same way (`wireNewBlock` in `rbdBuilderOps.js`): after the selected block, on the selected line, between Input and Output on a new diagram, else last in series before Output; only when none applies does it land unconnected, and the toolbar's message says how to connect it.
 
 ## Saving
 

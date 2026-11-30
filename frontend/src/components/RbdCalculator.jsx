@@ -87,11 +87,20 @@ const fmtLife = (v) =>
     : v.toExponential(2);
 const fmtPctLevel = (v) => `${Number((v * 100).toPrecision(4))}%`;
 
+// The design life at R = 90% and the B10 life are the same number.
+export function designLifeIsB10(result) {
+  const dl = result?.design_life;
+  return !!dl && dl.time != null && result.blife?.b10 != null && Math.abs(dl.target - 0.9) < 1e-9;
+}
+
 // The design life (#173): "R ≥ 90% until 4,200 h (≥ 3,800 at 90%)" —
 // from new, for a further time past a survived age, or from now.
 export function DesignLife({ result }) {
   const dl = result.design_life;
   if (!dl) return null;
+  // At 90% the design life is the B10 life (both solved exactly): the B10
+  // card says it, so it isn't shown twice.
+  if (designLifeIsB10(result)) return null;
   const unit = result.unit ? ` ${unitInText(result.unit)}` : "";
   const iv = result.band?.design_life;
   const level = result.band?.level;
@@ -356,7 +365,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           <>
             <div className="stat">
               <div className="value">{fmt(result.blife.b10)}</div>
-              <div className="name" title={`Time${now ? " from now" : ""} by which 10% of systems have failed`}>
+              <div className="name" title={`Time${now ? " from now" : ""} by which 10% of systems have failed: the design life at R = 90%`}>
                 B10 life{now ? " from now" : ""}{unit ? ` (${unit})` : ""}
               </div>
               <BandInterval band={band} interval={band?.blife?.b10} life />

@@ -51,3 +51,15 @@ export function blockConversion(model, diagramUnit) {
   const to = PLURAL[normalizeUnit(diagramUnit)];
   return { from, to, factor, text: `Fitted in ${from}, shown in ${to}` };
 }
+
+// The units a block's figures are written in (the block dialog's "Mean life"
+// echo): ``own``, the model's unit (or the diagram's when the model has none),
+// and, when the model's differs and the analysis converts it, the diagram's
+// (``other``) with the factor from one to the other: "133 d (3,201 h)".
+export function echoUnits(model, unit) {
+  const mine = String(model?.unit ?? "").trim();
+  if (!mine || !normalizeUnit(mine)) return { own: unit, other: null, factor: null };
+  const conv = blockConversion(model, unit);
+  if (!conv) return { own: mine, other: null, factor: null };
+  return { own: mine, other: unit, factor: conv.factor };
+}

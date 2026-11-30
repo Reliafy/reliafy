@@ -4,7 +4,7 @@ import { maintenanceChips } from "./RbdBlockCosts.jsx";
 import { unitInText } from "./unitText.js";
 import { blockConversion, normalizeUnit } from "../unitConvert.js";
 import { formatPercent } from "../format.js";
-import { lifeLine, repairLine } from "./rbdModelText.js";
+import { blockUnit, lifeLine, repairLine } from "./rbdModelText.js";
 import { jointBlockLine } from "../joint.js";
 import { describeStandby, hasOwnUnits } from "../standbyWords.js";
 import { voteNeed, voteNote, voteState } from "../rbdVotes.js";
@@ -100,10 +100,19 @@ export function unitWarning(model, rbdUnit) {
   return `Unit mismatch — model is ${unitInText(u)}, RBD is ${unitInText(rbdUnit)}`;
 }
 
-// The unit a block's life line is written in: the model's own when the analysis
-// converts it (its parameters are still in days), else the diagram's.
-function lineUnit(model, rbdUnit) {
-  return blockConversion(model, rbdUnit) ? model.unit : rbdUnit;
+// The unit a block's life line is written in: the model's own whenever it has
+// one (its parameters are in it: a days model reads in days, a cycles model in
+// cycles, never "η 200,000 h"), else the diagram's.
+export function lineUnit(model, rbdUnit) {
+  return blockUnit(model, rbdUnit);
+}
+
+// The visible tag on a block whose model's unit can't be converted to the
+// diagram's ("! cycles, not hours"): the full warning is its title.
+export function mismatchChip(model, rbdUnit) {
+  const warn = unitWarning(model, rbdUnit);
+  if (!warn) return null;
+  return { key: "unit-mismatch", text: `! ${unitInText(model.unit)}, not ${unitInText(rbdUnit)}`, title: warn, warn: true };
 }
 
 function UnitWarn({ title }) {
@@ -242,6 +251,8 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
 function BlockChips({ data, unit, beta, maintenance, converted = null }) {
   const chips = maintenance ? maintenanceChips(data, unit) : [];
   if (converted) chips.unshift(conversionChip(converted));
+  const mismatch = mismatchChip(data.model, unit);
+  if (mismatch) chips.unshift(mismatch);
   if (beta != null) {
     chips.push({ key: "ccf", text: `⚭ β ${formatPercent(beta)}`, title: `Common-cause group — β = ${formatPercent(beta)}` });
   }
@@ -249,7 +260,7 @@ function BlockChips({ data, unit, beta, maintenance, converted = null }) {
   return (
     <div className="rbd-chips">
       {chips.map((c) => (
-        <span className="rbd-chip" key={c.key} title={c.title}>{c.text}</span>
+        <span className={"rbd-chip" + (c.warn ? " is-warn" : "")} key={c.key} title={c.title}>{c.text}</span>
       ))}
     </div>
   );
@@ -334,6 +345,7 @@ export function StructureNode({ id, data: nodeData, type }) {
   // Series/parallel/standby carry a non-repairable model whose unit can be checked.
   const warn = unitWarning(data.model, rbdUnit);
   const converted = BLOCK_HAS_MODEL(data.kind) || data.kind === "standby" ? blockConversion(data.model, rbdUnit) : null;
+  const mismatch = mismatchChip(data.model, rbdUnit);
 
   let body;
   if (BLOCK_HAS_MODEL(data.kind)) {
@@ -416,9 +428,10 @@ export function StructureNode({ id, data: nodeData, type }) {
         {count ? <span className="rbd-block-count">×{count}</span> : null}
       </NodeTitle>
       {body}
-      {converted && (
+      {(converted || mismatch) && (
         <div className="rbd-chips">
-          <span className="rbd-chip" title={conversionChip(converted).title}>{converted.text}</span>
+          {mismatch && <span className="rbd-chip is-warn" title={mismatch.title}>{mismatch.text}</span>}
+          {converted && <span className="rbd-chip" title={conversionChip(converted).title}>{converted.text}</span>}
         </div>
       )}
       <Handle type="source" position={Position.Right} />

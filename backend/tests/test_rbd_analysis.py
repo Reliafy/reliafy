@@ -987,10 +987,14 @@ def test_evaluate_at_sets_the_importance_time():
     birnbaum = rbd.birnbaum_importance(t)
     for node, value in imp["birnbaum"].items():
         assert value == pytest.approx(float(np.atleast_1d(birnbaum[node])[0]), abs=1e-12)
-    # A different time gives different measures; nothing else moves.
+    # A different time gives different measures; nothing else moves (the
+    # curve only gains the asked time as one more point).
     default = ra.analyze(graph)
     assert default["importance"]["birnbaum"] != imp["birnbaum"]
-    assert default["mttf"] == res["mttf"] and default["system"]["sf"] == res["system"]["sf"]
+    assert default["mttf"] == res["mttf"]
+    assert t in res["time"] and t not in default["time"]
+    i = res["time"].index(t)
+    assert res["system"]["sf"][:i] + res["system"]["sf"][i + 1:] == default["system"]["sf"]
 
 
 @pytest.mark.parametrize("bad", [0, -5, float("nan"), float("inf"), "soon", True])
