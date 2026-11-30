@@ -62,6 +62,10 @@ if "count" in events.columns:
     data["n"] = events["count"].to_numpy(dtype=int)  # failures on that row
 if "entry" in events.columns:
     data["tl"] = events["entry"].to_numpy(dtype=float)  # when the system came under observation
+# The failures: rows with censored = 0 (each counting its count); an end-of-
+# observation row isn't a failure.
+counts = data.get("n", np.ones(len(data["x"]), dtype=int))
+print_value("Failures", int(np.sum(counts[data["c"] == 0])))
 '''.strip("\n").splitlines()
 
 

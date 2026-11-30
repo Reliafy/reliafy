@@ -584,7 +584,7 @@ def _param_names(model_id: str, n: int) -> list:
 def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_test: bool = True) -> dict:
     x, i = inputs["x"], inputs["i"]
     n_systems = int(len(set(i.tolist())))
-    n_events = int(len(x))
+    n_events = failure_count(inputs)
 
     # Nonparametric MCF step (observed) with a 90% confidence band.
     from backend.recurrent_models import _observed
@@ -618,6 +618,7 @@ def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_t
         "unit": canonical_unit(unit),
         "n_systems": n_systems,
         "n_events": n_events,
+        "n_events_basis": "failures",  # end-of-record rows not counted (results saved before counted them)
         "model": {"id": model_id, "name": MODELS[model_id]["name"]},
         "params": [{"name": n, "value": float(v), **({"ci": cis[n]} if n in cis else {})}
                    for n, v in zip(param_names, params_arr)],
@@ -671,6 +672,16 @@ def end_of_observation(inputs: dict) -> float:
     for spans in (inputs.get("windows") or {}).values():  # a gapped fit (#65)
         t = max([t, *(float(b) for _, b in spans)])
     return t
+
+
+def failure_count(inputs: dict) -> int:
+    """The failures in the data: the rows that are failures (``c = 0``), each
+    counting its ``n``. An end-of-record row (``c = 1``) says where a system's
+    record ends; it isn't a failure, so it isn't counted."""
+    x = np.asarray(inputs["x"])
+    c = np.asarray(inputs.get("c", np.zeros(x.size, dtype=int)), dtype=int)
+    n = np.asarray(inputs.get("n", np.ones(x.size, dtype=int)), dtype=int)
+    return int(n[c == 0].sum())
 
 
 def _first(values) -> float | None:
