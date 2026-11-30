@@ -540,7 +540,11 @@ def _renewal_script(doc, df: pd.DataFrame) -> str:
     lines = _common_head(doc, "a repairable-system model (imperfect repair)", notes, imports)
     lines += ["# The events, after the app's preparation.", *px.csv_block("EVENTS", _frame(data)), ""]
     lines += _READ
-    lines += [*head, f"MODEL_ID = {model_id!r}", f"REPAIR_PARAMETER = {rest_name!r}", "",
+    age = float(np.max(np.asarray(data["x"], dtype=float))) / 10
+    lines += [*head, f"MODEL_ID = {model_id!r}", f"REPAIR_PARAMETER = {rest_name!r}",
+              "# The Next failure card's system: its age (time since new with no failure since) and the stretch",
+              "# ahead. Change them to the system's age now and the stretch you ask about.",
+              f"AGE = {px.num(age)}", f"AHEAD = {px.num(age)}", "",
               "# Fit by maximum likelihood.",
               "with warnings.catch_warnings(), np.errstate(all='ignore'):",
               "    warnings.simplefilter('ignore')",
@@ -581,7 +585,70 @@ if est is not None:
     elif MODEL_ID in ("grp_i", "grp_ii"):
         print_interval("Share restored by each repair", 1.0 - est, *((1.0 - ci[1], 1.0 - ci[0]) if ci else (None, None)))
     else:
-        print_interval("Share restored by each repair", est, *(ci or (None, None)))'''.splitlines()
+        print_interval("Share restored by each repair", est, *(ci or (None, None)))
+
+# The model's own next-failure survival, and the same model with other life parameters.
+LIFE = np.s_[1:]  # the repair parameter leads
+SPEC = model.to_dict()
+
+
+def SF_AHEAD(m):
+    return lambda x: m.next_failure_sf(x, age=[AGE])
+
+
+def WITH_LIFE(row):
+    return type(model).from_dict({**SPEC, "params": [float(v) for v in row]})
+
+# A system's next failure (the Calculator's "Next failure" card): a system
+# that has run AGE with no failure since has had no repair yet, so the repair
+# parameter doesn't change it; the chance of a failure in the next AHEAD and
+# the median time to it come from the life parameters. Their 90% one-sided
+# bounds (an upper bound on the chance, a lower bound on the time) come from
+# 2,000 draws of the life parameters from their block of the fit's
+# covariance (normal on the log scale for a positive one, seed 0), as the
+# app's do.
+def next_failure(sf_ahead):
+    h = max(AGE, 1.0)
+    for _ in range(40):
+        grid = np.linspace(0.0, h, 2000)
+        sf = np.ravel(np.asarray(sf_ahead(grid), dtype=float))
+        if sf[-1] < 1e-4:
+            break
+        h *= 2.0
+    chance = 1.0 - float(np.ravel(np.asarray(sf_ahead(np.array([AHEAD])), dtype=float))[0])
+    return chance, float(np.interp(0.5, sf[::-1], grid[::-1]))
+
+
+chance, median = next_failure(SF_AHEAD(model))
+chance_up = median_low = None
+try:
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore")
+        cov = np.asarray(model.covariance(), dtype=float)
+        life = np.asarray(model.params, dtype=float)[LIFE]
+        sub = cov[LIFE, LIFE]
+        logs = life > 0
+        J = np.where(logs, 1.0 / np.where(logs, life, 1.0), 1.0)
+        sub = sub * np.outer(J, J)
+        centre = np.where(logs, np.log(np.where(logs, life, 1.0)), life)
+        draws = np.random.default_rng(0).multivariate_normal(centre, (sub + sub.T) / 2.0, size=2000,
+                                                              check_valid="raise", method="eigh")
+        draws = np.where(logs, np.exp(draws), draws)
+        pairs = []
+        for row in draws:
+            try:
+                pairs.append(next_failure(SF_AHEAD(WITH_LIFE(row))))
+            except Exception:
+                continue
+        pairs = np.array(pairs, dtype=float)
+    ok_c, ok_m = pairs[np.isfinite(pairs[:, 0]), 0], pairs[np.isfinite(pairs[:, 1]), 1]
+    chance_up = float(np.quantile(ok_c, 0.90)) if ok_c.size else None
+    median_low = max(0.0, float(np.quantile(ok_m, 0.10))) if ok_m.size else None
+except Exception:
+    pass
+print_value("Next failure: system age", AGE, UNIT)
+print_bound(f"Chance of a failure in the next {AHEAD:g}", chance, chance_up, side="upper")
+print_bound("Median time to the next failure", median, median_low, unit=UNIT)'''.splitlines()
 
 
 # ---- Renewal (as good as new) -----------------------------------------------------------
@@ -593,8 +660,10 @@ def _plain_renewal_script(doc, df: pd.DataFrame) -> str:
     spec = doc.spec or {}
     mapping = spec.get("mapping") or {}
     opts = extra.clean_options("renewal", spec.get("options"))
-    gaps, c, _ = extra.renewal_gaps(rec.build_inputs(df, mapping))
+    inputs = rec.build_inputs(df, mapping)
+    gaps, c, _ = extra.renewal_gaps(inputs)
     cls = _DIST_CLASS[opts["dist"]]
+    age = float(np.max(np.asarray(extra.with_end_rows(inputs)["x"], dtype=float))) / 10
     notes = [
         f"Model: {extra.model_name('renewal', opts)}: every repair leaves the system as good as new, so each "
         "time between failures comes from one distribution.",
@@ -612,6 +681,10 @@ def _plain_renewal_script(doc, df: pd.DataFrame) -> str:
               "    warnings.simplefilter('ignore')",
               f"    model = {cls}.fit(gaps['gap'].to_numpy(dtype=float), gaps['censored'].to_numpy(dtype=int), "
               "unit=MODEL_UNIT)",
+              "",
+              "# The Next failure card's system: its time since its last repair (as good as new) and the stretch",
+              "# ahead. Change them to the system's age now and the stretch you ask about.",
+              f"AGE = {px.num(age)}", f"AHEAD = {px.num(age)}", f"LIFE_FITTER = {cls}",
               *_PLAIN_RENEWAL_REPORT]
     return px.assemble(lines)
 
@@ -629,7 +702,70 @@ with warnings.catch_warnings(), np.errstate(all="ignore"):
     warnings.simplefilter("ignore")
     lower = float(np.ravel(model.mean_cb(alpha_ci=1 - LEVEL, bound="lower"))[0])
 print_bound("Mean time between failures", float(model.mean()), lower, unit=UNIT)
-print_value("AIC", float(model.aic()))'''.splitlines()
+print_value("AIC", float(model.aic()))
+
+# The next failure from the system's time since its last repair: the gap's
+# survival from AGE on, sf(AGE + x) / sf(AGE).
+LIFE = np.s_[:]
+
+
+def SF_AHEAD(m):
+    return lambda x: np.asarray(m.sf(AGE + np.asarray(x, dtype=float)), dtype=float) / float(np.ravel(m.sf(AGE))[0])
+
+
+def WITH_LIFE(row):
+    return LIFE_FITTER.from_params([float(v) for v in row])
+
+# A system's next failure (the Calculator's "Next failure" card): a system
+# that has run AGE with no failure since has had no repair yet, so the repair
+# parameter doesn't change it; the chance of a failure in the next AHEAD and
+# the median time to it come from the life parameters. Their 90% one-sided
+# bounds (an upper bound on the chance, a lower bound on the time) come from
+# 2,000 draws of the life parameters from their block of the fit's
+# covariance (normal on the log scale for a positive one, seed 0), as the
+# app's do.
+def next_failure(sf_ahead):
+    h = max(AGE, 1.0)
+    for _ in range(40):
+        grid = np.linspace(0.0, h, 2000)
+        sf = np.ravel(np.asarray(sf_ahead(grid), dtype=float))
+        if sf[-1] < 1e-4:
+            break
+        h *= 2.0
+    chance = 1.0 - float(np.ravel(np.asarray(sf_ahead(np.array([AHEAD])), dtype=float))[0])
+    return chance, float(np.interp(0.5, sf[::-1], grid[::-1]))
+
+
+chance, median = next_failure(SF_AHEAD(model))
+chance_up = median_low = None
+try:
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore")
+        cov = np.asarray(model.covariance(), dtype=float)
+        life = np.asarray(model.params, dtype=float)[LIFE]
+        sub = cov[LIFE, LIFE]
+        logs = life > 0
+        J = np.where(logs, 1.0 / np.where(logs, life, 1.0), 1.0)
+        sub = sub * np.outer(J, J)
+        centre = np.where(logs, np.log(np.where(logs, life, 1.0)), life)
+        draws = np.random.default_rng(0).multivariate_normal(centre, (sub + sub.T) / 2.0, size=2000,
+                                                              check_valid="raise", method="eigh")
+        draws = np.where(logs, np.exp(draws), draws)
+        pairs = []
+        for row in draws:
+            try:
+                pairs.append(next_failure(SF_AHEAD(WITH_LIFE(row))))
+            except Exception:
+                continue
+        pairs = np.array(pairs, dtype=float)
+    ok_c, ok_m = pairs[np.isfinite(pairs[:, 0]), 0], pairs[np.isfinite(pairs[:, 1]), 1]
+    chance_up = float(np.quantile(ok_c, 0.90)) if ok_c.size else None
+    median_low = max(0.0, float(np.quantile(ok_m, 0.10))) if ok_m.size else None
+except Exception:
+    pass
+print_value("Next failure: system age", AGE, UNIT)
+print_bound(f"Chance of a failure in the next {AHEAD:g}", chance, chance_up, side="upper")
+print_bound("Median time to the next failure", median, median_low, unit=UNIT)'''.splitlines()
 
 
 # ---- Built from parameters (no data) ---------------------------------------------------

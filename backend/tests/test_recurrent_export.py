@@ -233,3 +233,24 @@ def test_the_script_prints_the_next_failure_the_calculator_gives(api, tmp_path, 
     med = out["Median time to the next failure"]
     python_scripts.close(med["value"], nf["quantiles"][0]["time_ahead"])
     python_scripts.close(med["bound"], nf["quantiles"][0]["time_ahead_lower"])
+
+
+@pytest.mark.parametrize("model", ["grp_i", "grp_ii", "ara", "ari", "g1", "renewal"])
+def test_the_script_prints_an_imperfect_repair_next_failure_with_its_bounds(api, tmp_path, model):
+    import re
+
+    form = {**FLEET_FORM, "model": model, **({"dist": "weibull"} if model == "renewal" else {})}
+    detail = _save(api, form, _events_csv())
+    source = _script(api, detail["id"])
+    age = float(re.search(r"^AGE = (.+)$", source, re.M).group(1))
+    ahead = float(re.search(r"^AHEAD = (.+)$", source, re.M).group(1))
+    nf = api.post(f"/api/recurrent/models/{detail['id']}/next-failure",
+                  json={"age": age, "within": [ahead], "quantiles": [0.5]}).json()
+    assert nf["within"][0]["prob_failure_upper"] is not None
+    out = python_scripts.run(source, tmp_path)
+    row = out[f"Chance of a failure in the next {ahead:g}"]
+    python_scripts.close(row["value"], nf["within"][0]["prob_failure"])
+    python_scripts.close(row["bound"], nf["within"][0]["prob_failure_upper"])
+    med = out["Median time to the next failure"]
+    python_scripts.close(med["value"], nf["quantiles"][0]["time_ahead"])
+    python_scripts.close(med["bound"], nf["quantiles"][0]["time_ahead_lower"])
