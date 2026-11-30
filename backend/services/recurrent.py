@@ -48,6 +48,15 @@ def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> RecurrentMo
     spec = dataset_reading.with_reading(spec, dataset)
     df = datasets_service.load_dataframe(dataset)
     payload, cache_id = recurrent_fit.fit_spec(df, spec)
+    if spec.get("model_id") == recurrent_fit.BEST:
+        # Saved as the model Fit best chose, so a refit is that one fit; the
+        # ranking stays with the results.
+        win = (payload.get("selection") or {}).get("winner") or {}
+        spec = {k: v for k, v in spec.items() if k != "options"}
+        spec.update(model_id=win.get("model_id", payload["model"]["id"]),
+                    fit_best={"criterion": recurrent_fit.BEST_CRITERION})
+        if win.get("options"):
+            spec["options"] = dict(win["options"])
     doc = RecurrentModelDoc(
         id=uuid.uuid4().hex,
         name=name,

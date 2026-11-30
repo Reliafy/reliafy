@@ -85,14 +85,20 @@ function useComparison(result, compare, key) {
   return { selection: own || state?.data || null, busy: !!state?.busy, error: state?.error || null };
 }
 
-export function CompareCheck({ result, compare, onPick, cacheKey, question = "Would another distribution fit better?" }) {
+// Optional, for other model families (a repairable Fit best): ``currentId``
+// names this model's row among the candidates (no "this model" row is
+// added); ``showParams`` adds each candidate's parameter count k;
+// ``showReasons`` gives why each failed candidate couldn't be fitted, and
+// lists ``selection.left_out`` with why each was left out.
+export function CompareCheck({ result, compare, onPick, cacheKey, question = "Would another distribution fit better?",
+  currentId = null, showParams = false, showReasons = false }) {
   const aic = (result.gof || []).find((g) => g.id === "aic")?.value;
   // Kept per model and fit: an edited fit compares again.
   const { selection, busy, error } = useComparison(result, compare, cacheKey ? `${cacheKey}:${result.n}:${aic}` : null);
   const key = selection?.criterion || "aic";
   const label = criterionLabel(key);
-  const plain = result.kind === "distribution" && result.distribution_id !== "mixture";
-  const current = plain ? result.distribution_id : "self";
+  const plain = currentId != null || (result.kind === "distribution" && result.distribution_id !== "mixture");
+  const current = currentId ?? (plain ? result.distribution_id : "self");
   let candidates = selection?.candidates || [];
   const ownValue = (result.gof || []).find((g) => g.id === key)?.value;
   if (!plain && selection && Number.isFinite(Number(ownValue))) {
@@ -127,7 +133,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                )}>
       {rows.length > 0 && (
         <table className="mini-table compare-table">
-          <thead><tr><th>Model</th><th>Δ{label}</th><th>Verdict</th></tr></thead>
+          <thead><tr><th>Model</th>{showParams && <th title="Number of parameters">k</th>}<th>Δ{label}</th><th>Verdict</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const pick = onPick && !r.current && r.id !== "self" && !String(r.id).includes(":");
@@ -140,6 +146,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                     ) : r.name}
                     {r.current && r.id !== "self" && <span className="gof-sub"> · this model</span>}
                   </td>
+                  {showParams && <td>{r.k ?? "—"}</td>}
                   <td>{r.delta === 0 ? "—" : `+${r.delta.toFixed(1)}`}</td>
                   <td>
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
@@ -151,8 +158,17 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
           </tbody>
         </table>
       )}
-      {selection?.failed?.length > 0 && (
+      {selection?.failed?.length > 0 && (showReasons ? (
+        <ul className="muted-line compare-notes">
+          {selection.failed.map((f) => <li key={f.id || f.name}>Couldn&rsquo;t fit {f.name}: {f.reason}.</li>)}
+        </ul>
+      ) : (
         <p className="muted-line">Couldn't fit: {selection.failed.map((f) => f.name).join(", ")}.</p>
+      ))}
+      {showReasons && selection?.left_out?.length > 0 && (
+        <ul className="muted-line compare-notes">
+          {selection.left_out.map((f) => <li key={f.id || f.name}>Not ranked, {f.name}: {f.reason}.</li>)}
+        </ul>
       )}
     </CheckCard>
   );

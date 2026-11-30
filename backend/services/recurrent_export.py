@@ -683,12 +683,84 @@ def export_python(db, model, owners=None) -> tuple[str, str]:
         df, mapping = rec.with_record_end(df, spec.get("mapping") or {}, spec["record_end"])
         model = model.model_copy(update={"spec": {**spec, "mapping": mapping}})
     model_id = spec.get("model_id", "crow_amsaa")
+    if spec.get("fit_best"):
+        return name, _with_ranking(_script_for(model, df, model_id), model, df)
+    return name, _script_for(model, df, model_id)
+
+
+def _script_for(model, df: pd.DataFrame, model_id: str) -> str:
     if model_id in rec.MODELS:
-        return name, _nhpp_script(model, df)
+        return _nhpp_script(model, df)
     if model_id == "pi_nhpp":
-        return name, _regression_script(model, df)
+        return _regression_script(model, df)
     if model_id == "renewal":
-        return name, _plain_renewal_script(model, df)
+        return _plain_renewal_script(model, df)
     if model_id in _RENEWAL_CALL:
-        return name, _renewal_script(model, df)
+        return _renewal_script(model, df)
     raise FitError(f"Download as Python doesn't cover “{model_id}” models yet.")
+
+
+def _with_ranking(source: str, doc, df: pd.DataFrame) -> str:
+    """A Fit best model's script, then the ranking it was chosen from: every
+    candidate fitted to the same events and its AIC printed."""
+    mapping = (doc.spec or {}).get("mapping") or {}
+    data = extra.with_end_rows(rec.build_inputs(df, mapping))
+    if "c" not in data:
+        data["c"] = np.zeros(np.size(data["x"]), dtype=int)
+    lines = ["", "", "# ---- Fit best: every candidate fitted to the same events, ranked by AIC ----",
+             "# AIC = 2k - 2 log-likelihood (k parameters); lower is better. The app's ranking.",
+             "from surpyval.recurrent import ARA, ARI, CoxLewis, CrowAMSAA, GeneralizedOneRenewal, "
+             "GeneralizedRenewal, HPP",
+             *px.csv_block("BEST_EVENTS", _frame(data)), *_BEST_REPORT]
+    return source.rstrip("\n") + "\n" + px.assemble(lines)
+
+
+_BEST_REPORT = '''
+best_events = pd.read_csv(io.StringIO(BEST_EVENTS), dtype={"system": str}, keep_default_na=False)
+bx = best_events["time"].to_numpy(dtype=float)
+bi = best_events["system"].to_numpy()
+bc = best_events["censored"].to_numpy(dtype=int)
+kw = {"i": bi, "c": bc}
+
+
+def gaps_of(x, i, c):
+    """Each system's times between failures, its last one to the end of its record censored."""
+    order = np.lexsort((c, x, i))
+    x, i, c = x[order], i[order], c[order]
+    g, gc = [], []
+    for sys_id in dict.fromkeys(i.tolist()):
+        prev = 0.0
+        for t, cc in zip(x[i == sys_id], c[i == sys_id]):
+            if t - prev > 0 or cc == 0:
+                g.append(t - prev)
+                gc.append(cc)
+            prev = t
+    return np.array(g), np.array(gc)
+
+
+gx, gc = gaps_of(bx, bi, bc)
+CANDIDATES = {
+    "Crow-AMSAA (NHPP)": lambda: CrowAMSAA.fit(bx, **kw),
+    "Homogeneous Poisson (HPP)": lambda: HPP.fit(bx, **kw),
+    "Cox-Lewis (log-linear NHPP)": lambda: CoxLewis.fit(bx, **kw),
+    "Generalised renewal (Kijima I)": lambda: GeneralizedRenewal.fit(bx, kijima="i", **kw),
+    "Generalised renewal (Kijima II)": lambda: GeneralizedRenewal.fit(bx, kijima="ii", **kw),
+    "Arithmetic reduction of age (ARA, last 2 repairs)": lambda: ARA.fit(bx, m=2, **kw),
+    "Arithmetic reduction of intensity (ARI, last repair)": lambda: ARI.fit(bx, m=1, baseline=CrowAMSAA, **kw),
+    "G1 renewal (geometric gaps)": lambda: GeneralizedOneRenewal.fit(bx, **kw),
+    "Renewal (as good as new), Weibull gaps": lambda: surpyval.Weibull.fit(gx, gc),
+    "Renewal (as good as new), lognormal gaps": lambda: surpyval.LogNormal.fit(gx, gc),
+    "Renewal (as good as new), gamma gaps": lambda: surpyval.Gamma.fit(gx, gc),
+}
+for label, make in CANDIDATES.items():
+    try:
+        with warnings.catch_warnings(), np.errstate(all="ignore"):
+            warnings.simplefilter("ignore")
+            m = make()
+            aic = float(m.aic())
+    except Exception as exc:
+        print(f"AIC {label}: could not be fitted ({exc})")
+        continue
+    print_value(f"AIC {label}", aic)'''.splitlines()
+
+
