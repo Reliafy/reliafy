@@ -133,6 +133,13 @@ export function DesignLife({ result }) {
 // The answer at the time the user asked about (Evaluate at t), first: the
 // system's reliability over that time and its failure probability in words,
 // read off the same curve as the R(t) figure below.
+// A schedule's "held at the edge of the model's data" warning, already said beside the answer
+// (covariate_schedules): not repeated above it (it stays in Details).
+function heldBesideAnswer(w, result) {
+  return (result.covariate_schedules || []).some((c) => c.held?.length > 0 && w.startsWith(`${c.label}: `)
+    && w.includes("the model's data"));
+}
+
 function AnswerAtTime({ result, t, now, survived }) {
   if (t == null || t === "") return null;
   const r = interp(result.time, result.system.sf, Number(t));
@@ -161,6 +168,13 @@ function AnswerAtTime({ result, t, now, survived }) {
             {formatProbability(1 - hi)} to {formatProbability(1 - lo)}.</span>
         )}
       </span>
+      {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
+          cumulative wear give different answers) and what is held at the fitted range, by the number. */}
+      {(result.covariate_schedules || []).map((c) => (
+        <span className="rbd-answer-words" key={c.label}>
+          <b>{c.label}:</b> {c.method}{c.held?.length > 0 && <> {c.held.join("; ")}.</>}
+        </span>
+      ))}
       {shotLow != null && (
         <span className="rbd-answer-words" title={shot.note}>
           At least <b>{formatReliability(shotLow)}</b> ({Math.round((shot.level || 0.9) * 100)}% one-sided lower bound,
@@ -361,7 +375,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           </span>
         </div>
       )}
-      {(result.warnings || []).map((w) => (
+      {(result.warnings || []).filter((w) => t == null || t === "" || !heldBesideAnswer(w, result)).map((w) => (
         <p className="muted-line" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>
       ))}
       {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}

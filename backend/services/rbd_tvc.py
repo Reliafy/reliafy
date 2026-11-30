@@ -423,6 +423,7 @@ class Plan:
         self.period = periods.pop() if varying and len(periods) == 1 and None not in periods else None
         self.varies = bool(varying)
         self.notes: list = []
+        self.clamps: list = []
 
     # -- rows -------------------------------------------------------------
     def _rows(self, horizon: float) -> tuple[list, list]:
@@ -441,8 +442,9 @@ class Plan:
 
     def _clip(self, times: list, rows: list) -> tuple[list, list]:
         """Numeric values held inside the fitted range, noting where they
-        leave it."""
+        leave it (``notes``, and ``clamps`` in short words for beside the answer)."""
         self.notes = []
+        self.clamps = []
         out = [list(r) for r in rows]
         for j, tr in enumerate(self.tracks):
             if not tr.numeric:
@@ -468,11 +470,29 @@ class Plan:
                     f"{tr.name} goes below {_with_unit(lo, unit)}, the lowest in the model's data, from t = "
                     f"{_fmt(below[0])}: it's held at {_with_unit(lo, unit)} there, as the model says nothing "
                     "beyond its data.")
+            for side, limit, word in (("above", hi, "highest"), ("below", lo, "lowest")):
+                self.clamps.extend(self._clamp_words(tr, times, col, side, limit, word, unit))
             for r in out:
                 r[j] = min(max(r[j], lo), hi)
         # Rows equal after clipping are one step.
         keep = [0] + [i for i in range(1, len(out)) if out[i] != out[i - 1]]
         return [times[i] for i in keep], [out[i] for i in keep]
+
+    def _clamp_words(self, tr, times: list, col: list, side: str, limit: float, word: str, unit) -> list:
+        """One short line per value held at the edge of the fitted range: "load_pct 50% is held at 60%,
+        the lowest in the model's data, for 8 of every 24 h" (how long, when the path repeats)."""
+        out = []
+        outside = sorted({v for v in col if (v > limit if side == "above" else v < limit)})
+        for v in outside:
+            share = ""
+            if self.period:
+                ends = list(times[1:]) + [float(self.period)]
+                spent = sum(e - t for t, e, x in zip(times, ends, col) if x == v and t < self.period)
+                if spent > 0:
+                    share = f", for {_fmt(spent)} of every {_fmt(float(self.period))}"
+            out.append(f"{tr.name} {_with_unit(v, unit)} is held at {_with_unit(limit, unit)}, the {word} in the "
+                       f"model's data{share}")
+        return out
 
     def path(self, horizon: float) -> tuple[list, list, list]:
         """``(times, clipped rows, raw rows)`` over ``[0, horizon]`` (one
@@ -708,7 +728,58 @@ def build_node(entry: dict, schedules: dict, constants: Optional[dict], label: s
     except ValueError as exc:  # RePyability's probe of the model along the path
         raise ScheduleError(str(exc)) from None
     node.schedule_notes = [f"{label}: {n}" for n in plan.notes]
+    node.schedule_info = {
+        "label": label,
+        "method": method_words(model, [tr.name for tr in plan.tracks if tr.varies]),
+        "held": list(dict.fromkeys(plan.clamps)),
+    }
     return node
+
+
+def method_words(model, names: list) -> Optional[str]:
+    """How a changing covariate acts on this model, in plain words: the current value only
+    (proportional hazards, odds, additive hazards) or wear carried from one level to the next
+    (accelerated failure time and accelerated life: Nelson's cumulative exposure). The two give
+    different answers on the same schedule, so the result says which it is. None for a model
+    whose family isn't known here."""
+    try:
+        from surpyval.univariate.regression._tvc_evaluation import (
+            ACCELERATED_FAILURE_TIME, ACCELERATED_LIFE, ADDITIVE_HAZARD, PROPORTIONAL_HAZARD, PROPORTIONAL_ODDS)
+    except ImportError:  # pragma: no cover - SurPyval without TVC evaluation
+        return None
+    what = " and ".join(names) if names else "covariate"
+    kind = getattr(model, "kind", None)
+    if kind == PROPORTIONAL_HAZARD:
+        return (f"The changing {what} is applied as proportional hazards: at each moment the failure rate is the "
+                f"one for the {what} then, and wear done at one level isn't carried into the next. For wear that "
+                "builds up with use (cumulative exposure), fit an accelerated failure time model such as "
+                "Weibull AFT.")
+    if kind in (ACCELERATED_FAILURE_TIME, ACCELERATED_LIFE):
+        return (f"The changing {what} is applied as cumulative wear (accelerated failure time): each hour ages the "
+                f"unit at the rate for the {what} then, and that wear carries into the next level.")
+    if kind == PROPORTIONAL_ODDS:
+        return (f"The changing {what} is applied as proportional odds: at each moment the failure rate follows the "
+                f"{what} then; wear isn't carried from one level to the next.")
+    if kind == ADDITIVE_HAZARD:
+        return (f"The changing {what} is applied as additive hazards: at each moment its part of the failure rate is "
+                "added to the base rate; wear isn't carried from one level to the next.")
+    return None
+
+
+def info_of(reliabilities: dict, unit: Optional[str] = None) -> list:
+    """Each scheduled block's ``schedule_info`` (how the changing covariate is applied and what is
+    held at the fitted range), once per block, for beside the answer; ``unit``, the diagram's time
+    unit, ends a held line that says for how long ("for 8 of every 24 hours")."""
+    out: list = []
+    seen: set = set()
+    for model in reliabilities.values():
+        for part in [model, *(getattr(model, "models", None) or [])]:
+            info = getattr(part, "schedule_info", None)
+            if info and info["label"] not in seen and (info.get("method") or info.get("held")):
+                seen.add(info["label"])
+                held = [f"{h} {unit.lower()}" if unit and "of every" in h else h for h in info.get("held") or []]
+                out.append({**info, "held": held})
+    return out
 
 
 def refuse(data: dict, ntype: str, label: str, repairable: bool) -> None:

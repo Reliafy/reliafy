@@ -472,3 +472,42 @@ def test_mcp_create_analyze_and_edit_schedules(env, ref):  # noqa: F811 - env is
         "name": "Bad", "unit": "Hours", "edges": edges, "nodes": [
             nodes[0], {**nodes[1], "model": {"distribution_id": "weibull", "params": [
                 {"name": "alpha", "value": 9}, {"name": "beta", "value": 1}]}}, nodes[2]]}))
+
+
+def test_the_result_says_how_a_changing_load_is_applied_and_what_is_held(entry):
+    # 16 h at 95 % and 8 h at 50 % each day: the 50 % is below the data (60 %), so it's held at 60 %.
+    graph = _graph({"load_pct": {"expression": "95 if t % 24 < 16 else 50"}}, entry["fields"])
+    out = analyze(graph, t_max=2000, resolve_model=lambda _: entry, at_times=[720])
+    [info] = out["covariate_schedules"]
+    assert info["label"] == "Pump"
+    assert info["method"].startswith("The changing load_pct is applied as proportional hazards")
+    assert "isn't carried into the next" in info["method"] and "Weibull AFT" in info["method"]
+    # The pump sample's loads run 60-90 %, so both levels are held at its edges, each for its share of the day.
+    assert info["held"] == ["load_pct 95% is held at 90%, the highest in the model's data, for 16 of every 24 hours",
+                            "load_pct 50% is held at 60%, the lowest in the model's data, for 8 of every 24 hours"]
+    # A fixed covariate block carries none.
+    assert "covariate_schedules" not in analyze(_graph(None, entry["fields"]), t_max=2000,
+                                                resolve_model=lambda _: entry, covariates={"c1": {"load_pct": 75}})
+
+
+def test_an_aft_block_says_wear_carries_over_and_follows_cumulative_exposure():
+    r = fitting.fit("weibull_aft", _pumps(), INTERVALS, ["load_pct"], unit="hours", covariate_units={"load_pct": "%"})
+    aft = fitting._MODEL_STORE[r["functions"]["model_id"]]
+    graph = _graph({"load_pct": {"expression": "90 if t % 24 < 16 else 60"}}, aft["fields"])
+    out = analyze(graph, t_max=2000, resolve_model=lambda _: aft, at_times=[720])
+    [info] = out["covariate_schedules"]
+    assert info["method"].startswith("The changing load_pct is applied as cumulative wear (accelerated failure time)")
+    assert info["held"] == []
+    # Cumulative exposure: the age at 720 h is 30 days of 16 h at 90 % and 8 h at 60 %, each at its own rate.
+    # Worked by hand: an hour at 90 % ages the pump as much as t60/t90 hours at 60 % (the ratio of
+    # their medians), so 720 h is 30 x (16 x that + 8) hours at 60 %.
+    from scipy.optimize import brentq
+
+    model = aft["model"]
+
+    def median(z):
+        return brentq(lambda t: float(np.ravel(model.sf(np.array([t]), np.array([[z]])))[0]) - 0.5, 1e-6, 1e9)
+
+    age = 30 * (16 * median(60.0) / median(90.0) + 8)
+    want = float(np.ravel(model.sf(np.array([age]), np.array([[60.0]])))[0])
+    assert out["at"]["sf"][0] == pytest.approx(want, rel=1e-6)
