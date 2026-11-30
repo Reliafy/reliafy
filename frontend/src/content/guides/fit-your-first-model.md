@@ -278,7 +278,11 @@ always leans to the most flexible. The ranking shows each candidate's number of
 parameters and how far it is behind the best; **within 2, the data can't tell
 them apart**, so prefer the one with fewer parameters. Distributions that can't
 be fitted to your data (a negative time, say) are skipped, and the ranking says
-which and why. Reliafy also warns when a three-parameter winner rests on very
+which and why. When every value lies between 0 and 1 (shares, fractions), the
+Beta (0 to 1) competes too. The four-parameter Beta and the Uniform are never
+ranked: their ends are fitted to your data's extremes, which makes their AIC
+look better than it is. The ranking lists them under **Not ranked**, with the
+reason; you can still fit either one on purpose. Reliafy also warns when a three-parameter winner rests on very
 few failures.
 
 If you do want to choose: **Weibull** is the workhorse and handles wear-out,

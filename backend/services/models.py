@@ -759,7 +759,7 @@ def compare(db, model: Model) -> dict:
     result = fitting.fit(fitting.BEST_ID, datasets_service.load_dataframe(dataset),
                          spec.get("mapping", {}), unit=spec.get("unit"), options=options)
     selection = result.get("selection") or {}
-    return {k: selection[k] for k in ("criterion", "candidates", "failed") if k in selection}
+    return {k: selection[k] for k in ("criterion", "candidates", "failed", "left_out") if k in selection}
 
 
 def get_live_model(db, model_id: str, owner_id: str | list[str]) -> dict | None:
