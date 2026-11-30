@@ -1447,6 +1447,10 @@ def validate_graph(
         votes = vote_node_notes(graph.get("nodes") or [], edges)
         if votes:
             out["vote_nodes"] = votes
+        # One part drawn twice on parallel paths, for the builder to offer "Make it a repeat".
+        copies = parallel_copies(graph)
+        if copies:
+            out["parallel_copies"] = copies
     if simulated and not graph.get("repairable"):
         labels = list(dict.fromkeys(b.label for b in simulated))
         out["simulated_blocks"] = labels
@@ -2065,10 +2069,95 @@ def series_redundancy_runs(graph: dict, labels: Optional[dict] = None) -> list:
     return out
 
 
+def parallel_copies(graph: dict, labels: Optional[dict] = None) -> list[dict]:
+    """Components that look like one part drawn twice on parallel paths, counted as two::
+
+        [{"ids": [original id, copy id], "labels": [..], "message": str}]
+
+    A pair is two ordinary (not repeated) components with the same name stem ("Power supply",
+    "Power supply 2") and the same life model, where neither feeds the other (so they're on
+    parallel paths) but they aren't a plain side-by-side pair either: a pair fed by the same blocks
+    and feeding the same blocks is ordinary redundancy (two of these pumps), which "Copy of it beside
+    it" makes. One supply feeding two trains, drawn once in each train, is the case caught: as
+    drawn it is two independent supplies, and the system looks more reliable than it is. A warning
+    only, asking whether they're the same part: two identical trains each with their own supply
+    are drawn the same way. Repeat block fixes it (non-repairable diagrams; a repairable diagram
+    can't take repeats, so it isn't asked there)."""
+    if graph.get("repairable") or isinstance(graph.get("network"), dict):
+        return []
+    import json
+
+    nodes = {n.get("id"): n for n in graph.get("nodes") or [] if n.get("id") is not None}
+    succ: dict = {}
+    pred: dict = {}
+    for e in graph.get("edges") or []:
+        s, t = e.get("source"), e.get("target")
+        if s in nodes and t in nodes:
+            succ.setdefault(s, set()).add(t)
+            pred.setdefault(t, set()).add(s)
+
+    def label(nid):
+        return (labels or {}).get(nid) or (nodes[nid].get("data") or {}).get("label") or str(nid)
+
+    groups: dict = {}
+    for nid, node in nodes.items():
+        data = node.get("data") or {}
+        if node.get("type") != "component" or rbd_repeats.repeat_of(node) is not None:
+            continue
+        if data.get("state") in ("working", "failed") or not data.get("model"):
+            continue
+        if nid not in succ or nid not in pred:
+            continue  # not wired in: the "not connected" check says so
+        lab = label(nid)
+        if _AUTO_LABEL.match(lab):
+            continue
+        stem = _label_stem(lab)[0]
+        if not stem:
+            continue
+        key = (stem, json.dumps(data.get("model"), sort_keys=True, default=str))
+        groups.setdefault(key, []).append(nid)
+
+    def reach(start):
+        seen, todo = set(), [start]
+        while todo:
+            for nxt in succ.get(todo.pop(), ()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    todo.append(nxt)
+        return seen
+
+    out = []
+    for ids in groups.values():
+        if len(ids) < 2:
+            continue
+        downstream = {nid: reach(nid) for nid in ids}
+        for a, b in combinations(ids, 2):
+            if b in downstream[a] or a in downstream[b]:
+                continue  # in series: the series check's business
+            if pred.get(a) == pred.get(b) and succ.get(a) == succ.get(b):
+                continue  # a plain side-by-side pair: ordinary redundancy
+            # The original is the one named without a number ("Power supply" before "Power supply 2").
+            first, second = sorted((a, b), key=lambda nid: (_label_stem(label(nid))[1] is not None, label(nid)))
+            la, lb = label(first), label(second)
+            out.append({"ids": [first, second], "labels": [la, lb], "message": (
+                f"“{la}” and “{lb}” have the same model and sit on parallel paths, so they're counted as two "
+                f"separate units that fail on their own. Are they the same part drawn twice (one supply "
+                f"feeding two trains)? If so, make “{lb}” a Repeat block of “{la}”, or the system looks "
+                "more reliable than it is.")})
+            break  # one question per like group is enough
+    return out
+
+
+def parallel_copy_warnings(graph: dict, labels: Optional[dict] = None) -> list:
+    """The messages of :func:`parallel_copies`."""
+    return [x["message"] for x in parallel_copies(graph, labels)]
+
+
 def design_warnings(graph: dict, labels: Optional[dict] = None) -> list:
     """Non-blocking modelling warnings that need no analysis: every warning
     here also appears in :func:`validate_graph`'s list."""
-    return unit_warnings(graph, labels) + series_redundancy_warnings(graph, labels) + switch_warnings(graph)
+    return (unit_warnings(graph, labels) + series_redundancy_warnings(graph, labels)
+            + parallel_copy_warnings(graph, labels) + switch_warnings(graph))
 
 
 def switch_warnings(graph: dict) -> list:

@@ -48,7 +48,7 @@ parallel is two blocks that both branch from the same predecessor and both
 feed the same successor.
 
 **+ Add block** can do more of the wiring for you. Select a block first and its
-menu starts with three choices, next to that block:
+menu starts with four choices, next to that block:
 
 - **New block after it (in series)** puts a new block between that block and
   whatever it fed.
@@ -56,9 +56,16 @@ menu starts with three choices, next to that block:
   by what feeds it and merged with it through a junction, so either one is
   enough. Give it its own model. This is how you build two different trains
   side by side.
-- **Copy of it beside it (in parallel)** does the same with a copy of the
-  selected block (its model and settings, named "Pump 2"), for another of the
-  same.
+- **Copy of it beside it (a separate unit, in parallel)** does the same with a
+  copy of the selected block (its model and settings, named "Pump 2"), for
+  another of the same. The copy is a separate unit that fails on its own.
+- **Repeat it elsewhere (the same unit)** draws the same unit again, marked ↺,
+  for you to wire in where it appears again: one power supply feeding two
+  pump trains is drawn once in each train. It works or fails in every place at
+  once, so the supply is counted once. A copy there would count two supplies
+  and make the system look more reliable than it is; the check asks when two
+  blocks with the same name and model sit on parallel paths, with a **Make it a
+  Repeat block** button.
 
 Select a line of blocks joined one after another and **New block beside them**
 bypasses the whole line. Select a connection and **Insert on this line** splits

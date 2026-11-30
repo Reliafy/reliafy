@@ -187,7 +187,8 @@ export function chainOf(nodes, edges, ids) {
 // as the item's title), and the blocks or connection they act on. Null when
 // nothing is selected. A network has no junctions, so its parallel adds
 // share the block's connections instead (see insertAlongside).
-export function inPlaceItems(nodes, edges) {
+// ``repeats``: whether the diagram takes repeated blocks (a non-repairable one, not a network).
+export function inPlaceItems(nodes, edges, { repeats = true } = {}) {
   const picked = nodes.filter((n) => n.selected);
   if (!picked.length) {
     const lines = edges.filter((e) => e.selected);
@@ -208,11 +209,19 @@ export function inPlaceItems(nodes, edges) {
       ids: [n.id],
       name: blockName(n),
       // Series and parallel side by side, worded alike (#898): a different block beside it is as
-      // easy to find as one after it; a copy (another of the same) is the third choice.
+      // easy to find as one after it; a copy (another of the same) is the third choice. The copy is
+      // a separate unit that fails on its own, and says so; the same unit drawn again elsewhere
+      // (one supply feeding two trains) is a repeat, offered right after it so the two are never
+      // confused (a shared part copied is counted twice and the system looks too reliable).
       items: [
         { key: "after", label: "New block after it (in series)", reason: end },
         { key: "beside", label: "New block beside it (in parallel)", reason: beside },
-        { key: "alongside", label: "Copy of it beside it (in parallel)", reason: beside },
+        { key: "alongside", label: "Copy of it beside it (a separate unit, in parallel)", reason: beside,
+          title: "Another unit like it, with its own failures: two pumps where either is enough" },
+        { key: "repeat", label: "Repeat it elsewhere (the same unit)",
+          reason: end || (n.type !== "component" ? "Only a component can be repeated."
+            : !repeats ? "A repairable or network diagram can't draw one unit twice: each block is its own unit." : null),
+          title: "The same unit drawn again, e.g. one power supply feeding two trains: it works or fails in every place at once" },
       ],
     };
   }

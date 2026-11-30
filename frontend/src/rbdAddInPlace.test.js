@@ -196,10 +196,14 @@ test("the menu's in-place items for each selection", () => {
   assert.equal(inPlaceItems(g.nodes, g.edges), null);
   const one = inPlaceItems(sel(["a"]), g.edges);
   assert.deepEqual(one.ids, ["a"]);
-  assert.deepEqual(one.items.map((i) => [i.key, i.reason]), [["after", null], ["beside", null], ["alongside", null]]);
-  // Series and parallel worded alike, so beside is as easy to find as after (#898).
+  assert.deepEqual(one.items.map((i) => [i.key, i.reason]), [["after", null], ["beside", null], ["alongside", null], ["repeat", null]]);
+  // Series and parallel worded alike, so beside is as easy to find as after (#898); the copy says
+  // it's a separate unit, and the same unit drawn again (Repeat) is offered right beside it.
   assert.deepEqual(one.items.map((i) => i.label), ["New block after it (in series)", "New block beside it (in parallel)",
-    "Copy of it beside it (in parallel)"]);
+    "Copy of it beside it (a separate unit, in parallel)", "Repeat it elsewhere (the same unit)"]);
+  assert.match(one.items[3].title, /power supply feeding two trains/);
+  // A repairable diagram or a network can't take repeats: shown greyed, with why.
+  assert.match(inPlaceItems(sel(["a"]), g.edges, { repeats: false }).items[3].reason, /can't draw one unit twice/);
   assert.equal(one.name, "a");
   const ends = inPlaceItems(sel(["input"]), g.edges);
   assert.ok(ends.items.every((i) => /Input and Output/.test(i.reason)));
@@ -210,6 +214,7 @@ test("the menu's in-place items for each selection", () => {
   assert.equal(vote.items[0].reason, null);
   assert.match(vote.items[1].reason, /never fail/);
   assert.match(vote.items[2].reason, /never fail/);
+  assert.match(vote.items[3].reason, /Only a component/);
   const edge = inPlaceItems(g.nodes, g.edges.map((x) => ({ ...x, selected: x.id === "a-b" })));
   assert.deepEqual([edge.edge, edge.items.map((i) => i.key)], ["a-b", ["split"]]);
   const two = inPlaceItems(g.nodes, g.edges.map((x) => ({ ...x, selected: true })));

@@ -42,7 +42,7 @@ import {
 } from "../api.js";
 import { registerRbdCanvas } from "../rbdBridge.js";
 import { normalizeRbdGraph } from "../rbdGraph.js";
-import { isRepeat, makeRepeat, originalId, promoteRepeats } from "../rbdRepeats.js";
+import { isRepeat, makeRepeat, originalId, promoteRepeats, turnIntoRepeat } from "../rbdRepeats.js";
 // The node components (and the contexts they read) live in RbdNodes.jsx so
 // the public read-only view renders the very same blocks.
 import {
@@ -333,7 +333,7 @@ function useKeepOnScreen(open, popRef) {
 // a chip, "✓ Valid", "! 1 warning" or "✕ 2 problems", toned by the worst item, that opens the
 // full check. It never stops a save: a half-built diagram saves as it is and the chip says
 // what's left to do.
-function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlock = null }) {
+function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlock = null, onMakeRepeat = null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -383,7 +383,7 @@ function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlo
         <span className="rbd-tb-caret"><Caret /></span>
       </button>
       <div className="ovm-menu rbd-valid-pop" hidden={!open} ref={popRef}>
-        <ValidationPanel validation={validation} stale={false}
+        <ValidationPanel validation={validation} stale={false} onMakeRepeat={onMakeRepeat}
           onOpenBlock={onOpenBlock ? (id) => { setOpen(false); onOpenBlock(id); } : null} />
         <button type="button" className="secondary sm" onClick={() => onValidate()}>
           Check again
@@ -979,6 +979,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     }
     onEdgesChange(changes);
   }, [getEdges, getNodes, setNodes, onEdgesChange]);
+  // "Make it a Repeat block": a like block on a parallel path becomes the same unit as the first.
+  const makeRepeatOf = useCallback((origId, copyId) => {
+    setNodes((nds) => turnIntoRepeat(nds, origId, copyId));
+    const name = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
+    setConnectHint(`${name(copyId)} is now ↺ ${name(origId)}: one unit, drawn in both places.`);
+  }, [setNodes, nodes]);
   // "Make it 1 of 2" on a vote node that needs all of its inputs.
   const fixVote = useCallback((id, n) => {
     setNodes((nds) => nds.map((nd) => (nd.id === id ? { ...nd, data: { ...nd.data, n } } : nd)));
@@ -1940,13 +1946,26 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // on the connection (in series), or alongside the block or line (in
   // parallel, merged through a junction; a network shares the connections).
   // It becomes the selection.
-  const inPlace = useMemo(() => inPlaceItems(nodes, edges), [nodes, edges]);
+  const inPlace = useMemo(() => inPlaceItems(nodes, edges, { repeats: !repairable && !network }), [nodes, edges, repairable, network]);
   const gathering = useMemo(() => (network ? null : gatherable(nodes)), [nodes, network]);
   const unwired = useMemo(() => unwiredBlocks(nodes, edges), [nodes, edges]);
   const addInPlace = useCallback((key) => {
-    const choice = inPlaceItems(nodes, edges);
+    const choice = inPlaceItems(nodes, edges, { repeats: !repairable && !network });
     const item = choice?.items.find((i) => i.key === key);
     if (!item || item.reason) return;
+    if (key === "repeat") {
+      // The same unit drawn again (a linked copy), left unwired below it: it goes where the unit
+      // appears again (the second train), never beside itself, so there's nothing to guess.
+      const copy = makeRepeat(nodes, choice.ids[0], newId("component"));
+      if (!copy) return;
+      const spot = clearSpot(nodes, copy.position);
+      const placed = { ...copy, position: spot, ...HORIZONTAL };
+      setNodes([...nodes.map((x) => (x.selected ? { ...x, selected: false } : x)), { ...placed, selected: true }]);
+      fitWhenMeasured([placed]);
+      setConnectHint(`Added ↺ ${copy.data.label}, the same unit drawn again: it works or fails everywhere it's drawn. `
+        + "Connect it where the unit appears again (for example, into the second train).");
+      return;
+    }
     const n = idRef.current++;
     // Alongside one block: a copy of it (model and all), the usual "another
     // of these" redundancy; anything else starts as an empty component.
@@ -1972,7 +1991,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       key === "after" ? `Added ${block.data.label} after ${name(choice.ids[0])}, in series. ${BESIDE_HINT}`
         : key === "split" ? `Added ${block.data.label} on the line, in series. ${BESIDE_HINT}`
         : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough. Give it its model.`
-        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, beside it in parallel. Change its model if it differs.`
+        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, beside it in parallel: a separate unit with its own failures. If it's the same unit drawn twice (one supply feeding two trains), use Repeat it elsewhere instead.`
         : `Added ${block.data.label} beside the ${choice.ids.length} selected blocks, in parallel.`
     );
   }, [nodes, edges, repairable, network, newId, setNodes, setEdges, fitWhenMeasured]);
@@ -2158,7 +2177,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           <>
             {inPlace.name && <p className="rbd-menu-note">Next to {inPlace.name}:</p>}
             {inPlace.items.map((i) => (
-              <button key={i.key} className="ovm-item" disabled={!!i.reason} title={i.reason || undefined}
+              <button key={i.key} className="ovm-item" disabled={!!i.reason} title={i.reason || i.title || undefined}
                       onClick={() => addInPlace(i.key)}>
                 {i.label}
               </button>
@@ -2276,6 +2295,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           validating={validating}
           onValidate={runValidate}
           onOpenBlock={openBlockModel}
+          onMakeRepeat={savedRbdReadOnly || repairable || network ? null : makeRepeatOf}
         />
         {/* The explicit Save: a diagram not saved yet, a sample (a copy), or autosave turned off. */}
         {!autosave && (
