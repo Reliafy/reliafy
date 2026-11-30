@@ -25,7 +25,8 @@ const pct = reliabilityPercent;
 // ``currentState``: the calculator's As of now (the blocks' ages), so the mission flies from them.
 export default function RbdPhasesResult({ graph, active, name, onEdit, currentState = null }) {
   const phases = graph?.phases;
-  const eligible = !!phases?.length && !graph.repairable && !isNetwork(graph) && !diagramGap(graph);
+  // A repairable diagram's phases are its next mission, with no repairs during it (the result says so).
+  const eligible = !!phases?.length && !isNetwork(graph) && !diagramGap(graph);
   const now = currentState && Object.keys(currentState).length ? currentState : null;
   const sig = useMemo(
     () => JSON.stringify({ g: graphSignature(graph), p: phases || null, c: graph?.ccf_groups || null, s: now }),
@@ -49,15 +50,6 @@ export default function RbdPhasesResult({ graph, active, name, onEdit, currentSt
   }, [active, eligible, sig]);
 
   if (!phases?.length) return null;
-  if (graph.repairable) {
-    return (
-      <section className="rbd-mission" aria-label="Phased mission">
-        <MissionHead onEdit={onEdit} />
-        <p className="muted-line">This diagram's phases apply when it's non-repairable: in a repairable diagram
-          failed blocks are repaired, which a phased mission doesn't model.</p>
-      </section>
-    );
-  }
   if (!eligible) return null;
   const { result, error, loading } = state;
   const stale = state.sig !== sig;
@@ -208,6 +200,26 @@ function MissionAnswer({ result, unit, name, dim }) {
           {why}
         </p>
       </ResultDetails>
+      {(result.renewals || []).length > 0 && (
+        <div className="rbd-mission-renewals">
+          <h4>If renewed before the mission</h4>
+          <p className="muted-line">{result.renewals_note}</p>
+          <ScrollCue>
+            <table className="calc-table">
+              <thead><tr><th>Part renewed</th><th>Mission completes</th><th>Change</th></tr></thead>
+              <tbody>
+                {result.renewals.map((x) => (
+                  <tr key={x.id}>
+                    <td className="calc-row-label">{x.label}{x.was === "failed" ? " (failed now)" : ""}</td>
+                    <td>{pct(x.reliability)}</td>
+                    <td>{x.reliability - result.reliability >= 0 ? "+" : "−"}{(Math.abs(x.reliability - result.reliability) * 100).toFixed(2)} points</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollCue>
+        </div>
+      )}
     </div>
   );
 }

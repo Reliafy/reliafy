@@ -499,9 +499,6 @@ def save(graph: dict, mission_id: Optional[str] = None, name: Optional[str] = No
             graph[START_KEY] = clean_start
         else:
             graph.pop(START_KEY, None)
-    if graph.get("repairable"):
-        raise MissionError("Missions are flown on a non-repairable diagram: in a repairable one failed blocks "
-                           "are repaired, which a mission doesn't model. Make the diagram non-repairable first.")
     if graph.get("network"):
         raise MissionError("A network has no missions: missions are flown on a block diagram.")
     named = parse_missions(graph.get("missions"))
@@ -1048,9 +1045,7 @@ def bind(db, owner_id, graph: dict, phases, covariates: Optional[dict] = None,
         raise AnalysisError(f"The mission's phases can't be read: {exc}") from None
     if not clean:
         raise AnalysisError("The mission has no phases yet. Add its phases, each with a name and a duration.")
-    if graph.get("repairable"):
-        raise AnalysisError("A phased mission is analysed on a non-repairable diagram: in a repairable one failed "
-                            "blocks are repaired, which a phased mission doesn't model.")
+    graph = rbd_phases.mission_graph(graph)  # a repairable diagram's next mission: no repairs during it
     inputs_for = _inputs_cache(inputs_for or (lambda b: cb.inputs_of(b, db, owner_id)))
     rows = gather(graph, inputs_for)["rows"]
     starts, t = [], 0.0

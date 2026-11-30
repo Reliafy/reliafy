@@ -2,7 +2,7 @@
 title: "Model a mission in phases"
 task: "My system needs different equipment at different stages of a mission: how likely is the whole mission to succeed?"
 category: "Reliability block diagrams"
-prerequisites: "A non-repairable diagram with non-repairable models on its blocks, and the mission's stages with their durations."
+prerequisites: "A block diagram (non-repairable, or repairable for its next mission) with life models on its blocks, and the mission's stages with their durations."
 related_href: "/systems/rbds"
 related_label: "Open your RBDs"
 order: 35
@@ -24,7 +24,11 @@ landing gear.
 
 ## Set up the phases
 
-Phases belong to a non-repairable diagram. Open it from **Modelling → System models → RBDs**, open the
+Phases belong to a non-repairable diagram, or to a repairable one as its
+**next mission**: nothing is repaired during it, so each block runs on its life
+to its next failure and one that fails stays failed to the mission's end. A
+block whose model is a repairable process (Crow-AMSAA and the like) has no
+single life to its next failure and is refused until it has a life model. Open it from **Modelling → System models → RBDs**, open the
 **⋯** menu at the right of the toolbar and choose **Phased mission…**.
 
 For each phase, give a **Name** and a **Duration** in the diagram's unit.
@@ -37,6 +41,24 @@ phases' durations. A phase of landings alone can last no time: a spray drone's
 day is *Spraying* for 10 hours, then *Landings* for 0 hours with 50 landings.
 Each part's age from **As of now** is in its own measure too (a leg's
 landings since it was fitted).
+
+A block on a life on two clocks (hours and starts, say) takes its rate in each
+phase under **Two-clock blocks: their rate in this phase**: six starts a day in
+a peak fortnight is 0.25 starts an hour, two a day after it 0.083. Its wear is
+followed on its combined clock (hours plus what each start is worth), so the
+starts of the busy phase are still in its age when the quiet one begins. One
+average rate for the whole mission gives a different, wrong answer. A phase
+that counts the starts themselves uses that count instead.
+
+## Fly it from today, and what one renewal would do
+
+With **As of now** ticked on the Calculator, the mission flies from each part's
+age (in its own measure) and a part marked failed or down stays failed. The
+result then adds **If renewed before the mission**: the mission's chance with
+each aged or failed part renewed on its own and the rest as they are, best
+first. It answers "which one replacement gets us back above the target?": on a
+survey aircraft at 61.4%, a new brake lining brings it to 80.4%, a new engine
+to only 63.8%.
 **Add phase** adds the next one, and the arrows reorder them. Open a phase's
 summary line to say what it needs:
 
@@ -111,11 +133,14 @@ answer says so and gives a 90% interval. **Edit phases** reopens the editor.
 
 ## Limits
 
-- Phases apply to non-repairable diagrams only. In a repairable diagram
-  failed blocks are repaired, which a phased mission doesn't model, and the
-  menu item isn't offered.
-- Each block keeps one non-repairable model for the whole mission. A higher stress in
-  one phase (a harder take-off, say) isn't modelled.
+- On a repairable diagram the mission is its next one: nothing is repaired
+  during it.
+- A block keeps its model through the mission unless a phase changes it: its
+  covariate values in the phase (a hotter or harder phase, from **Covariate
+  values in this phase**), its rate in the phase (a two-clock block), or a life
+  model of the phase's own (set on the Explorer's **Missions** tab). A higher
+  stress in one phase is modelled that way, and its wear stays with the block
+  for the rest of the mission.
 - A network diagram ignores its phases.
 
 ## How it works

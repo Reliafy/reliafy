@@ -281,6 +281,26 @@ def _usage(value, where: str) -> dict[str, float]:
     return out
 
 
+def _usage_rates(value, where: str) -> dict[str, float]:
+    """A phase's ``usage_rates``: ``{block id: its second clock per hour in the phase}`` for blocks on a
+    life on two clocks (starts per hour: 6 a day is 0.25), in place of the block's own rate."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise PhaseError(f"{where}: usage_rates must be an object of block id → its rate in the phase.")
+    out = {}
+    for nid, rate in value.items():
+        try:
+            f = float(rate)
+        except (TypeError, ValueError):
+            f = float("nan")
+        if isinstance(rate, bool) or not math.isfinite(f) or f < 0:
+            raise PhaseError(f"{where}: a block's usage rate in a phase must be a number of at least 0 "
+                             f"(got {rate!r} for {nid}).")
+        out[str(nid)] = f
+    return out
+
+
 MAX_PHASE_MODELS = 50
 
 
@@ -443,6 +463,9 @@ def parse_phases(raw) -> list[dict]:
         usage = _usage(phase.get("usage"), where)
         if usage:
             clean["usage"] = usage
+        rates = _usage_rates(phase.get("usage_rates"), where)
+        if rates:
+            clean["usage_rates"] = rates
         values = _values(phase.get("values"), where)
         if values:
             clean["values"] = values
@@ -488,8 +511,6 @@ def apply_set(graph: dict, op: dict) -> list[str]:
     if not phases:
         graph.pop("phases", None)
         return ["phased mission cleared"]
-    if graph.get("repairable"):
-        raise GraphError("phases apply to a non-repairable diagram — set repairable false too.")
     if graph.get("network"):
         raise GraphError("a network has no phases — set network false too.")
     graph["phases"] = phases
@@ -639,11 +660,35 @@ def has_models(phases) -> bool:
     return any(p.get("models") for p in phases or [])
 
 
+REPAIRABLE_NOTE = ("A repairable diagram's mission is its next one, with no repairs during it: each block runs on "
+                   "its life to its next failure, and one that fails stays failed to the mission's end.")
+
+
+def mission_graph(graph: dict) -> dict:
+    """The diagram a mission is flown on. A repairable (availability) diagram's mission is its next
+    one, with nothing repaired during it: the same blocks on their lives, the repairs set aside
+    (``_from_repairable`` marks it). A block whose model is a repairable process (Crow-AMSAA and the
+    like) has no single life to its next failure here and is refused in plain words."""
+    if not isinstance(graph, dict) or not graph.get("repairable"):
+        return graph
+    nodes = []
+    for n in graph.get("nodes") or []:
+        data = n.get("data") or {}
+        model = data.get("model")
+        if isinstance(model, dict) and model.get("kind") == "repairable":
+            raise AnalysisError(f"{data.get('label') or n.get('id')} has a repairable model (how it fails between "
+                                "repairs), which has no single life to its next failure for a mission yet. Give it a "
+                                "non-repairable life model to fly the mission.")
+        keep = {k: v for k, v in data.items() if k not in ("repair", "instant_repair", "repair_quality",
+                                                             "replacement")}
+        nodes.append({**n, "data": keep})
+    out = {k: v for k, v in graph.items() if k not in ("repairable", "repair_crews", "maintenance_groups",
+                                                        "safety_function")}
+    return {**out, "nodes": nodes, "_from_repairable": True}
+
+
 def _refuse(graph: dict) -> None:
     """What a phased mission can't be worked out on, in plain words (AnalysisError)."""
-    if graph.get("repairable"):
-        raise AnalysisError("A phased mission is analysed on a non-repairable diagram: in a repairable one "
-                            "failed blocks are repaired, which a phased mission doesn't model.")
     if graph.get("network"):
         raise AnalysisError("A phased mission is analysed on a block diagram, not a network.")
     ccf = [g for g in graph.get("ccf_groups") or [] if isinstance(g, dict) and len(g.get("members") or []) >= 2]
@@ -693,6 +738,7 @@ def build_mission(
         raise AnalysisError(f"The mission's phases can't be read: {exc}") from None
     if not phases:
         raise AnalysisError("The mission has no phases yet. Add its phases, each with a name and a duration.")
+    graph = mission_graph(graph)
     _refuse(graph)
 
     if built is None:
@@ -725,7 +771,7 @@ def build_mission(
             base[nid] = PerfectReliability
     on_clock = rbd_mission_clock.wanted(phases)
     if on_clock:
-        base = _on_mission_clock(base, phases, by_id, labels, node_types)
+        base = _on_mission_clock(base, phases, by_id, labels, node_types, resolve_model, state)
     try:
         diagram = NonRepairableRBD(edges, base, k=k, on_infeasible_rbd="raise", **io)
     except ValueError as exc:
@@ -791,7 +837,8 @@ def build_mission(
     return mission, phases, labels, notes
 
 
-def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict, node_types: dict) -> dict:
+def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict, node_types: dict,
+                      resolve_model=None, state: Optional[dict] = None) -> dict:
     """Every block's life on the mission's clock (:mod:`.rbd_mission_clock`): a one-shot block's
     on its demands by phase, the others' on each phase's duration. Raises :class:`AnalysisError`
     for a demand set on a block that isn't a one-shot, or blocks on standby."""
@@ -813,6 +860,11 @@ def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict,
                 raise AnalysisError(f"Phase “{phase['name']}”: demands are counted for one-shot blocks only "
                                     f"(a chance per demand, called on a number of times); "
                                     f"“{labels.get(nid, nid)}” isn't one.")
+        for nid in phase.get("usage_rates") or {}:
+            model = ((by_id.get(nid) or {}).get("data") or {}).get("model")
+            if not (isinstance(model, dict) and model.get("kind") == "two_clock"):
+                raise AnalysisError(f"Phase “{phase['name']}”: a usage rate by phase is for blocks on a life on two "
+                                    f"clocks (hours and starts); “{labels.get(nid, nid)}” isn't one.")
     out = {}
     for nid, model in base.items():
         if isinstance(model, str) or model is PerfectReliability or model is PerfectUnreliability:
@@ -824,9 +876,46 @@ def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict,
             life = rbd_one_shot.per_demand_life(spec, labels.get(nid, nid))
             out[nid] = rbd_mission_clock.OnMissionClock(
                 life, rbd_mission_clock.one_shot_exposure(nid, spec, phases))
+        elif node_types.get(nid) == "component" and isinstance(spec, dict) and spec.get("kind") == "two_clock":
+            out[nid] = _two_clock_on_clock(nid, spec, phases, labels.get(nid, nid), resolve_model,
+                                           (state or {}).get(nid) or {})
         else:
             out[nid] = rbd_mission_clock.OnMissionClock(model, rbd_mission_clock.exposure(spec, phases))
     return out
+
+
+def _two_clock_on_clock(nid: str, spec: dict, phases: list[dict], label: str, resolve_model, now: dict):
+    """A block on a life on two clocks, on the mission's clock: its life on the combined clock (hours
+    plus k times its second clock, SurPyval's ``at_usage(0)``), using in each phase the phase's hours
+    plus k times its starts there (the phase's count of them, else its hours times the phase's rate for
+    the block, else the block's own rate). So the wear of each phase's starts is carried exactly into
+    the next, whatever the rate does. Its age now, in hours at its own rate, is put on the same clock."""
+    from backend import two_clocks
+    from backend.services import rbd_two_clocks
+    from backend.units import normalize_unit
+
+    model_id = spec.get("modelId") or spec.get("model_id")
+    live = ((resolve_model(model_id) if resolve_model and model_id else None) or {}).get("model")
+    if not two_clocks.is_model(live):
+        raise AnalysisError(f"{label}: its model on two clocks wasn't found (deleted?).")
+    words = two_clocks.words_of(live)
+    try:
+        own = rbd_two_clocks.rate_of(spec, label, words)
+    except rbd_two_clocks.BlockError as exc:
+        raise AnalysisError(str(exc)) from None
+    k = float(live.k)
+    second = normalize_unit(words.get("second_word"))
+    exposure = []
+    for p in phases:
+        hours = float(p["duration"])
+        counted = next((v for u, v in (p.get("usage") or {}).items() if normalize_unit(u) == second), None)
+        starts = float(counted) if counted is not None else hours * float((p.get("usage_rates") or {}).get(nid, own))
+        exposure.append(hours + k * starts)
+    life = live.at_usage(0.0)
+    age = float(now.get("age") or 0.0)
+    if age > 0:
+        life = _Aged(life, age * (1.0 + k * own))
+    return rbd_mission_clock.OnMissionClock(life, exposure)
 
 
 def _plain_unit(graph: dict) -> str:
@@ -893,12 +982,20 @@ def analyze_phases(
     from backend.services import rbd_analysis as ra
     from backend.services import rbd_standby
 
+    graph = mission_graph(graph)
+    from_repairable = bool(graph.get("_from_repairable"))
+    if from_repairable and isinstance(current_state, dict):
+        # The availability diagram's state (a block down since some time): down is failed for the mission.
+        current_state = {nid: ({"failed": True} if isinstance(v, dict) and v.get("down")
+                               else {k: x for k, x in v.items() if k != "since"} if isinstance(v, dict) else v)
+                         for nid, v in current_state.items()}
     _refuse(graph)
     # Blocks whose life is counted in a unit the phases count (landings): on their own measure.
     graph = rbd_mission_clock.counted_graph(graph, phases if phases is not None else graph.get("phases"))
     graph, held = _needs_models(graph, phases)
     state = ra.parse_nonrepairable_state(graph, current_state)
-    built = with_state(ra._build_rbd(graph, resolve_subsystem, None, resolve_model, covariates), state)
+    raw_built = ra._build_rbd(graph, resolve_subsystem, None, resolve_model, covariates)
+    built = with_state(raw_built, state)
     mission, phases, labels, schedule_notes = build_mission(graph, resolve_subsystem, resolve_model, covariates,
                                                             phases=phases, built=built, state=state)
     interval = None
@@ -1026,6 +1123,8 @@ def analyze_phases(
         out["notes"].append(MODEL_NOTE)
     from backend.services import rbd_one_shot
 
+    if from_repairable:
+        out["notes"].insert(0, REPAIRABLE_NOTE)
     if on_clock and any(p.get("demands") for p in phases):
         out["notes"].append(rbd_mission_clock.NOTE)
     counted = rbd_mission_clock.counted_units(phases)
@@ -1046,7 +1145,36 @@ def analyze_phases(
         out["placeholders_left_out"] = [*(out.get("placeholders_left_out") or []), *held]
     if weakest:
         _add_weakest(out, mission, graph, built, labels, drivers, skip=frozenset(guessed))
+    if state and method == "exact":
+        renewals = _renewals(graph, resolve_subsystem, resolve_model, covariates, phases, raw_built, state, labels)
+        if renewals:
+            out["renewals"] = renewals
+            out["renewals_note"] = RENEWALS_NOTE
     return out
+
+
+#: The most parts tried one at a time as renewed before the mission.
+MAX_RENEWALS = 40
+RENEWALS_NOTE = ("The mission's chance with that one part new (or repaired as good "
+                 "as new) and every other part as it is now, best first.")
+
+
+def _renewals(graph, resolve_subsystem, resolve_model, covariates, phases, raw_built, state, labels) -> list:
+    """For each part with an age or failed now, the mission's chance with that one part renewed (new),
+    every other part as it is: which single replacement helps most. Exact missions only."""
+    out = []
+    for nid in list(state)[:MAX_RENEWALS]:
+        rest = {k: v for k, v in state.items() if k != nid}
+        try:
+            mission, *_ = build_mission(graph, resolve_subsystem, resolve_model, covariates, phases=phases,
+                                        built=with_state(raw_built, rest or None), state=rest or None)
+            with ignore_warnings():
+                r = float(mission.reliability())
+        except Exception:  # noqa: BLE001 - a what-if that can't be worked out is left out
+            continue
+        out.append({"id": nid, "label": labels.get(nid, nid), "reliability": r,
+                    "was": "failed" if state[nid].get("failed") else "aged"})
+    return sorted(out, key=lambda x: -x["reliability"])
 
 
 def _candidates(graph: dict, built: tuple) -> list[str]:

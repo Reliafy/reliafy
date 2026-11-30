@@ -165,3 +165,15 @@ test("phases count the measures the blocks are in besides time", async () => {
   assert.deepEqual(cleanPhases([{ name: "A", duration: 0, usage: { Landings: "-1" } }], nodes).errors,
     ["“A”: its landings must be a number of 0 or more."]);
 });
+
+test("a phase sets a two-clock block's rate; other blocks are left out", async () => {
+  const { cleanPhases, twoClockBlocks } = await import("./rbdMission.js");
+  const nodes = [
+    { id: "A", type: "component", data: { label: "Pump A", model: { kind: "two_clock", usage_rate: 0.1 } } },
+    { id: "C", type: "component", data: { label: "Controller", model: { distribution_id: "exponential" } } },
+  ];
+  assert.deepEqual(twoClockBlocks(nodes).map((b) => b.id), ["A"]);
+  const { phases, errors } = cleanPhases([{ name: "Peak", duration: 336, usage_rates: { A: "0.25", C: "1" } }], nodes);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(phases[0].usage_rates, { A: 0.25 });
+});

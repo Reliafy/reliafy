@@ -136,7 +136,6 @@ def test_too_large_missions_are_simulated_and_say_so(monkeypatch):
 
 @pytest.mark.parametrize("change, words", [
     ({"phases": [{"name": "A", "duration": 1, "votes": {"k1": 3}}]}, "needs 3 working inputs"),
-    ({"repairable": True}, "non-repairable"),
     ({"ccf_groups": [{"id": "g", "members": ["e1", "e2"], "beta": 0.1}]}, "common-cause"),
     ({"network": {"source": "input", "target": "output"}}, "not a network"),
     ({"phases": []}, "no phases"),
