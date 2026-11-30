@@ -1118,7 +1118,7 @@ const MCP_TOOLS = [
   { name: "change", desc: "Every write to your workspace (Claude asks before running it): models, datasets, diagrams, files in, share links, fleet alerts.", actions: [
     ["model_fit", "The same fit as analyse fit, saved as a model; with demand_batches, a per-demand model. Pro."],
     ["model_save", "Save a model from a distribution and parameters your agent fitted itself — e.g. locally with SurPyval."],
-    ["model_fit_alt", "Fit and save an accelerated life test model — failure times at several stress levels and a life-stress relationship, inspection data and delayed entry included. Pro."],
+    ["model_fit_alt", "Fit and save an accelerated life test model — failure times at several stress levels and a life-stress relationship (or \"best\" to rank them all), inspection data and delayed entry included. Pro."],
     ["model_fit_degradation", "Fit and save a degradation model: readings that drift to a failure threshold (wear, crack length), each unit’s crossing time and the life they imply, with B-lives and their 90% one-sided lower bounds; dry_run reports without saving. Pro."],
     ["model_fit_recurrent", "Fit and save a repairable model (recurrent events): Crow-AMSAA and the other minimal-repair models, proportional intensity, or imperfect repair (Kijima I/II, ARA, ARI, G1). Pro."],
     ["model_update / model_delete", "Rename or annotate your own models, or delete one (never shared samples; not one a fleet forecast runs on)."],

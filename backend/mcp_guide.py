@@ -135,6 +135,10 @@ Accelerated life tests (ALT).
 (life_model: arrhenius, eyring, inverse_power, dual models…) and a distribution: inline data + stresses (one \
 row per unit) or a dataset (time_column + stress_columns). Same censoring flags as life data, inspection data \
 (flag 2 with data_right) and delayed entry (trunc_left) included. Thermal models need kelvin. Fitting is Pro.
+- Best fit: life_model and/or distribution 'best' fits every candidate (relationships taking as many stresses \
+as given), ranks them by AIC (criterion: aic_c, bic, neg_ll) and saves the winner; best_fit lists the ranking \
+with ΔAIC (under 2 apart, the data can't separate them). use_stress adds each candidate's B10 there. \
+A temperature in °C or °F is fitted in kelvin for every candidate.
 - analyse alt_use_level extrapolates it to the use stress: characteristic and mean life, B-lives, \
 mission reliability, the acceleration factor against a test stress, with bounds: wald (default), lr, or \
 bootstrap (Pro, runs as a job: get kind job until done; not for interval or left-censored data). Quote the \

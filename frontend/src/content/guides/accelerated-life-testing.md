@@ -85,6 +85,31 @@ to start with. Then fit.
 
 ![Choosing a life distribution and a life-stress relationship](/guides/img/alt-01-new.png)
 
+### Not sure which? Let Best fit choose
+
+Pick **The best fit of these** as the distribution, the relationship
+(**· 1 stress** or **· 2 stresses**), or both. Reliafy then fits every
+candidate to the same data, ranks them by AIC and keeps the lowest, exactly as
+Best fit does for non-repairable data. The result says **Chosen by Best fit**,
+and its **Diagnostics** tab opens with the ranking: each candidate's number of
+parameters, AIC, its difference from the best (ΔAIC) and what that difference
+means. Under 2 apart, the data can't tell two models apart; above 10, the
+worse one has essentially no support.
+
+- **Give the temperature's unit** (°C, K or °F). The thermal relationships
+  (Arrhenius, Eyring and the dual models' temperature) need it; a temperature
+  in °C or °F is then fitted in kelvin for every candidate, so they all see
+  the same stresses. A stress that isn't a temperature leaves the thermal
+  relationships out, and the ranking lists them with the reason.
+- **Type a use stress before fitting** to add a **B10 at use** column: the
+  time by which 10% have failed at that stress for each candidate. Models
+  the data can't separate often disagree a lot once extrapolated, and the
+  result says by how much. When they do, choose on what you know about the
+  failure mechanism, not on the score.
+- Before saving, pick any row's name to fit that one instead. A saved model
+  keeps the winner and its ranking, and **Download as Python** reproduces the
+  ranking too.
+
 ## Reading the fit
 
 A saved model opens on five tabs: **Life-stress**, **Probability plot**,

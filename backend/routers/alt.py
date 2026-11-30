@@ -50,6 +50,13 @@ def _spec_from_form(x, s1, s2, distribution, life_model, unit, *, c=None, n=None
     }
 
 
+def _criterion(value):
+    """Best fit's ranking score from a form field (AIC when blank)."""
+    from backend.fitting import clean_criterion
+
+    return clean_criterion("best", value)
+
+
 def _json_list(text):
     """A form field holding a JSON list, or None (absent, blank or not a list)."""
     import json
@@ -111,6 +118,8 @@ def alt_options(ctx: AccessCtx = Depends(get_access)) -> dict:
             {"id": k, "name": alt_fit.DISTRIBUTIONS[k]["name"]}
             for k in alt_fit.ALT_DISTRIBUTIONS
         ],
+        # Either choice may be this: fit every candidate and keep the best.
+        "best_id": alt_fit.BEST_ID,
     }
 
 
@@ -134,11 +143,18 @@ def fit_preview(
     unit: str | None = Form(default=None),
     s1_unit: str | None = Form(default=None),
     s2_unit: str | None = Form(default=None),
+    criterion: str | None = Form(default=None),
+    use_stress: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Fit an ALT model for preview. Nothing is stored: an uploaded CSV is
-    parsed in memory (``dataset_id`` is null) and stored on save."""
+    parsed in memory (``dataset_id`` is null) and stored on save.
+
+    ``distribution`` and/or ``life_model`` "best" runs Best fit: every
+    candidate ranked by ``criterion`` (AIC unless given), the winner's
+    results with the ranking as ``selection``. ``use_stress`` (a JSON list,
+    the stresses' units as typed) adds each candidate's B10 life there."""
     try:
         contents = read_upload(file) if (file is not None and not dataset_id) else None
         df, preview_dataset_id = datasets_service.preview_frame(session, ctx.write_owner, dataset_id, contents)
@@ -146,13 +162,19 @@ def fit_preview(
                                c=c, n=n, xl=xl, xr=xr, tl=tl, tr=tr,
                                s1_label=s1_label, s2_label=s2_label,
                                s1_unit=s1_unit, s2_unit=s2_unit)
-        spec = alt_fit.with_kelvin(spec, df)
-        payload, _ = alt_fit.fit(
-            df, spec["mapping"], spec["stress_cols"],
-            distribution_id=spec["distribution_id"], life_model_id=spec["life_model_id"],
-            unit=spec["unit"], stress_labels=spec["stress_labels"],
-            stress_units=spec.get("stress_units"), kelvin_from=spec.get("kelvin_from"),
-        )
+        if alt_fit.is_best(spec):
+            use = alt_service.clean_use_stress(_json_list(use_stress), len(spec["stress_cols"]))
+            payload, _, spec = alt_fit.fit_best(df, spec, criterion=_criterion(criterion), use_stress=use)
+        else:
+            if criterion:
+                raise FitError("criterion chooses how Best fit ranks the candidates: choose Best fit, or drop it.")
+            spec = alt_fit.with_kelvin(spec, df)
+            payload, _ = alt_fit.fit(
+                df, spec["mapping"], spec["stress_cols"],
+                distribution_id=spec["distribution_id"], life_model_id=spec["life_model_id"],
+                unit=spec["unit"], stress_labels=spec["stress_labels"],
+                stress_units=spec.get("stress_units"), kelvin_from=spec.get("kelvin_from"),
+            )
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except HTTPException:
@@ -185,6 +207,7 @@ def save_model(
     s1_unit: str | None = Form(default=None),
     s2_unit: str | None = Form(default=None),
     use_stress: str | None = Form(default=None),
+    criterion: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -210,7 +233,10 @@ def save_model(
         use = alt_service.clean_use_stress(_json_list(use_stress), len(spec["stress_cols"]))
         if use is not None:
             spec["use_stress"] = use
-        doc = alt_service.save_model(session, name, dataset, spec, ctx.write_owner)
+        if criterion and not alt_fit.is_best(spec):
+            raise FitError("criterion chooses how Best fit ranks the candidates: choose Best fit, or drop it.")
+        doc = alt_service.save_model(session, name, dataset, spec, ctx.write_owner,
+                                     criterion=_criterion(criterion))
         access_service.stamp_editor(session, "alt_models", doc.id, ctx)
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})

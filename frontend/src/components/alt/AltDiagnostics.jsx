@@ -18,6 +18,7 @@ import {
 import { altPlanLink, altPrefill } from "../../testPlanning.js";
 import { unitInText } from "../unitText.js";
 import { ciPct } from "../../levels.js";
+import { CompareDistributions } from "../LifeSummary.jsx";
 
 const SMALL = { margin: { t: 6, r: 10, b: 44, l: 54 } };
 // A tested level as a category on a small chart's axis: one stress a line.
@@ -197,7 +198,49 @@ function DistanceTable({ diag }) {
   );
 }
 
-export default function AltDiagnostics({ results, modelId, name, use }) {
+// Best fit's ranking (the fit chose the distribution and/or the life-stress
+// relationship): the non-repairable Best fit table, with each candidate's B10
+// at the use stress when one was typed before fitting. ``onPick(distribution,
+// lifeModel)`` (a fit not saved yet) refits with the chosen pair.
+function BestFitCard({ results, onPick }) {
+  const sel = results.selection;
+  const n = sel.candidates.length;
+  const what = (sel.over || []).join(" and ") || "candidates";
+  const u = unitInText(results.unit);
+  const columns = sel.use_stress ? [{
+    key: "b10",
+    label: `B10 at use${u ? ` (${u})` : ""}`,
+    title: "The time by which 10% have failed at the use stress typed before fitting (point estimate)",
+    render: (c) => (c?.b10_use != null ? formatNumber(c.b10_use, { sig: 4 }) : "—"),
+  }] : [];
+  const stressUnit = (j) => results.stresses?.[j]?.entered_unit || results.stresses?.[j]?.unit || "";
+  const useWords = (sel.use_stress || [])
+    .map((v, j) => `${formatNumber(v)}${stressUnit(j) ? ` ${stressUnit(j)}` : ""}`).join(", ");
+  const pick = onPick ? (id) => {
+    const row = sel.candidates.find((c) => c.id === id);
+    if (row) onPick(row.distribution_id, row.life_model_id);
+  } : null;
+  const current = sel.candidates.find((c) => c.distribution_id === results.distribution_id
+    && c.life_model_id === results.life_model_id)?.id ?? null;
+  return (
+    <CheckCard className="alt-best-fit" question="Which model fits these data best?" term="Best fit"
+               verdict={`Best fit compared ${n} ${n === 1 ? "candidate" : "candidates"} across the ${what}, `
+                 + "each fitted to the same data, and this model scored lowest."}
+               footer={(sel.use_stress || sel.summary) && (
+                 <>
+                   {sel.use_stress && <p className="muted-line">Use stress for the B10 column: {useWords}.</p>}
+                   {sel.summary && <p className="muted-line">{sel.summary}</p>}
+                 </>
+               )}>
+      {/* The summary goes in the footer, so the table gets the card's height. */}
+      <CompareDistributions result={{ ...results, selection: { ...sel, summary: null } }} onPick={pick} title={null}
+                            nameHeading="Life-stress · distribution"
+                            currentId={current} columns={columns} />
+    </CheckCard>
+  );
+}
+
+export default function AltDiagnostics({ results, modelId, name, use, onPick = null }) {
   const r = results || {};
   const { data: diag, busy, error } = useDiagnostics(modelId, use);
   const pending = !modelId ? SAVE_FIRST : busy ? "Running the checks…" : error ? `Couldn't run the checks: ${error}` : null;
@@ -216,6 +259,7 @@ export default function AltDiagnostics({ results, modelId, name, use }) {
   // question and verdict then takes a line or two, and the charts the rest.
   return (
     <ChecksGrid className="alt-checks">
+      {(r.selection?.candidates?.length || 0) > 1 && <BestFitCard results={r} onPick={onPick} />}
       <CheckCard chart question="Is the failure mechanism the same at every stress?" term="common-shape test"
                  tone={shape?.tone} verdict={shape?.words || pending}
                  footer={r.distribution_id !== "exponential" && (

@@ -2796,6 +2796,24 @@ def _alt_brief(results: dict) -> dict:
     return out
 
 
+def _alt_selection_brief(results: dict) -> dict:
+    """An ALT Best fit's ranking for an MCP caller (nothing for a chosen fit)."""
+    sel = results.get("selection") or {}
+    if not sel.get("candidates"):
+        return {}
+    key = sel.get("criterion") or "aic"
+    rows = [{"distribution": r.get("distribution_id"), "life_model": r.get("life_model_id"), "name": r.get("name"),
+             "k": r.get("k"), key: _finite(r.get(key)), "delta": _finite(r.get("delta")),
+             **({"b10_at_use": _finite(r.get("b10_use"))} if "b10_use" in r else {})}
+            for r in sel["candidates"]]
+    out = {"best_fit": {"criterion": key, "ranking": rows, "guidance": sel.get("guidance") or []}}
+    if sel.get("failed"):
+        out["best_fit"]["failed"] = sel["failed"]
+    if sel.get("summary"):
+        out["best_fit"]["note"] = sel["summary"]
+    return out
+
+
 def _alt_stress_units(results: dict) -> dict:
     """#265: the stresses' units (one per stress, in order; "" for none) and
     any warning about them, when the model has units at all."""
@@ -2817,13 +2835,19 @@ def _alt_stress_units(results: dict) -> dict:
 def fit_alt_model(
     ctx: Context,
     name: Annotated[str, Field(min_length=1, description="Name for the saved ALT model.")],
-    life_model: Annotated[Literal[tuple(alt_fit.LIFE_MODEL_CHOICES)], Field(
+    life_model: Annotated[Literal[(*alt_fit.LIFE_MODEL_CHOICES, alt_fit.BEST_ID)], Field(
         description="The life-stress relationship: " + "; ".join(
             f"{k} ({v['n_stress']} stress{'es' if v['n_stress'] > 1 else ''}) — {v['desc']}"
-            for k, v in alt_fit.LIFE_MODELS.items()))] = "arrhenius",
-    distribution: Annotated[Literal[alt_fit.ALT_DISTRIBUTIONS], Field(
+            for k, v in alt_fit.LIFE_MODELS.items())
+        + "; best — fit every relationship taking the stresses given and keep the best (Best fit).")] = "arrhenius",
+    distribution: Annotated[Literal[(*alt_fit.ALT_DISTRIBUTIONS, alt_fit.BEST_ID)], Field(
         description="The life distribution at each stress (its scale follows the life-stress "
-                    "relationship).")] = "weibull",
+                    "relationship); best — fit each and keep the best.")] = "weibull",
+    criterion: Annotated[Optional[Literal["aic", "aic_c", "bic", "neg_ll"]], Field(
+        description="Best fit only: the score that ranks the candidates (default aic).")] = None,
+    use_stress: Annotated[Optional[list[float]], Field(
+        max_length=2, description="Best fit only: a use stress (the stresses' units) to give each candidate's "
+                                  "B10 life at.")] = None,
     data: _FitData = None,
     data_right: _FitDataRight = None,
     stresses: _AltStresses = None,
@@ -2858,7 +2882,20 @@ def fit_alt_model(
     analyse alt_use_level offers for it."""
     user, db = _caller(ctx), _db()
     uid = user["uid"]
-    entry = alt_fit.LIFE_MODELS[life_model]
+    best = alt_fit.BEST_ID in (life_model, distribution)
+    if (criterion or use_stress is not None) and not best:
+        raise ToolError("criterion and use_stress apply to Best fit only: set distribution and/or life_model "
+                        "to 'best', or drop them.")
+    if life_model == alt_fit.BEST_ID:
+        # Best fit over the relationships taking as many stresses as given.
+        given = (len(stresses[0]) if stresses and isinstance(stresses[0], (list, tuple)) else None) \
+            if data is not None else (len(stress_columns) if stress_columns else None)
+        if given not in (1, 2):
+            raise ToolError("life_model 'best' needs the stresses: one or two per row (stresses), or one or two "
+                            "stress_columns.")
+        entry = {"name": "Best fit", "n_stress": given}
+    else:
+        entry = alt_fit.LIFE_MODELS[life_model]
     if (data is None) == (dataset_id is None):
         raise ToolError("Give either inline `data` (with `stresses`) or a `dataset_id` — exactly one.")
     stray = ([k for k, v in (("time_column", time_column), ("time_right_column", time_right_column),
@@ -2930,6 +2967,10 @@ def fit_alt_model(
             spec["stress_units"] = alt_fit.clean_stress_units(stress_units, entry["n_stress"])
         except FitError as exc:
             raise ToolError(str(exc)) from None
+    if use_stress is not None:
+        if len(use_stress) != entry["n_stress"]:
+            raise ToolError(f"use_stress needs {entry['n_stress']} value(s), one per stress.")
+        spec["use_stress"] = [float(v) for v in use_stress]
     _cap(db, user, "models", "models")
     try:
         # Checked before anything is stored, with the same message the save gives.
@@ -2943,7 +2984,7 @@ def fit_alt_model(
                 _cap(db, user, "datasets", "datasets")
             dataset = datasets_service.create_dataset(db, f"{name.strip()} (data)", csv_bytes, uid)
             created = None if reused is not None else dataset
-        doc = alt_service.save_model(db, name.strip(), dataset, spec, uid)
+        doc = alt_service.save_model(db, name.strip(), dataset, spec, uid, criterion=criterion)
     except FitError as exc:
         if created is not None:
             datasets_service.delete_dataset(db, created.id, uid)
@@ -2951,6 +2992,7 @@ def fit_alt_model(
     return {
         "saved": True,
         "model_id": doc.id,
+        **_alt_selection_brief(doc.results or {}),
         "name": doc.name,
         "dataset_id": dataset.id,
         "url": _url(f"/models/alt/{doc.id}"),

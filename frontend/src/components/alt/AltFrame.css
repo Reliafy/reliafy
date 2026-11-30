@@ -61,6 +61,8 @@
 .alt-checks .mf-check-foot .muted-line + .muted-line { margin-top: var(--space-0-5); }
 .alt-checks .mf-check .mini-table td, .alt-checks .mf-check .mini-table th { padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .alt-checks .mf-check tr.current td { background: var(--accent-subtle); }
+/* Best fit's ranking: the whole width and two rows' height, so its table has room. */
+.alt-checks .mf-checks > .alt-best-fit { grid-column: 1 / -1; grid-row: span 2; }
 
 @media (max-width: 720px) {
   .mf-body .alt-calc.mf-alt-calc { display: flex; flex-direction: column; }
