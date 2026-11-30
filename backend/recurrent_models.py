@@ -1325,6 +1325,9 @@ def renewal_next_failure(model, age, within=None, quantiles=None) -> dict:
         "quantiles": [{"q": q, "time_ahead": float(np.interp(1 - q, rev_s, rev_x)),
                        "age_at": float(np.interp(1 - q, rev_s, rev_x)) + age} for q in quantiles],
         "within": [{"time_ahead": w, "prob_failure": float(1.0 - s)} for w, s in zip(within, at)],
-        "assumption": ("Imperfect repair: the system has run this long since new without a failure; its next "
+        "assumption": ("As good as new: every repair renews the system, so its next failure depends only on the "
+                       "time since its last repair (the age given here)."
+                       if float(getattr(model, "restoration", 1.0)) == 0.0 and getattr(model, "kijima_type", None)
+                       else "Imperfect repair: the system has run this long since new without a failure; its next "
                        "failure follows the fitted model from that state."),
     })
