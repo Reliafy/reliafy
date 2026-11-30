@@ -103,6 +103,7 @@ from backend import competing_risks
 from backend import degradation as degradation_fit
 from backend import config
 from backend import fitting
+from backend import levels
 from backend import life_bounds
 from backend import mcp_guide
 from backend import regression_bands
@@ -117,7 +118,7 @@ from backend.library import entries as lib_entries
 from backend.library import user as user_library
 from backend.mcp_actions import Table, check, choice
 from backend.mcp_actions import describe as describe_actions
-from backend.errors import client_message
+from backend.errors import client_message, client_reason
 from backend.services import access as access_service
 from backend.services import dataset_reading
 from backend.services import alt as alt_service
@@ -2569,7 +2570,9 @@ def reliability_at(
                                         description="Times to evaluate at, in the model's unit.")],
     conditional_age: Annotated[Optional[float], Field(
         description="Optional current age of a unit that is still working. Adds conditional_reliability = "
-                    "R(age + t) / R(age): the chance it survives a FURTHER t.")] = None,
+                    "R(age + t) / R(age): the chance it survives a FURTHER t, with its one-sided lower "
+                    "bound (conditional_reliability_lower), and mean_residual_life at that age with its "
+                    "lower bound, both at `confidence` (default 0.9).")] = None,
     covariates: Annotated[Optional[dict[str, Any]], Field(
         description="Proportional-hazards models only: covariate values by name (see get kind model). Any not "
                     "given use the fit's default (the training-data mean); the response says which.")] = None,
@@ -2695,11 +2698,41 @@ def reliability_at(
             p["failure_bounds"] = f_bounds[i] if f_bounds else None
         out["confidence"] = float(confidence)
         out["bounds_note"] = bounds_note
+    if conditional_age is not None:
+        _conditional_extras(db, m, owners, out, ts, float(conditional_age), confidence, covariates)
     if m.kind == "regression" and not (m.results or {}).get("no_finite_maximum"):
         life = _regression_life(db, m, owners, out.get("covariates_used"), confidence)
         if life is not None:
             out["life"] = life
     return out
+
+
+def _conditional_extras(db, m, owners, out: dict, ts: list, age: float, confidence: Optional[float],
+                        covariates: Optional[dict]) -> None:
+    """reliability_at given a survived age: each point's conditional reliability lower bound and the
+    mean residual life at that age with its lower bound (backend.conditional_life, as the
+    Calculator's), at ``confidence`` (90% when not given). One-sided lower, as every reliability and
+    life is; a bound the model can't give is null with the reason."""
+    level = confidence if confidence is not None else life_bounds.DEFAULT_CONFIDENCE
+    base = {"confidence": level, **({"covariates": covariates} if m.kind == "regression" else {})}
+    try:
+        cond = models_service.life(db, m.id, {**base, "conditional": {"further": ts, "given": age}}, owners)
+    except (ValueError, TypeError, models_service.ModelNotFound) as exc:
+        out["conditional_bounds_note"] = client_reason(exc) + "."
+    else:
+        for p, q in zip(out["points"], cond.get("points") or []):
+            p["conditional_reliability_lower"] = q.get("lower")
+        out["conditional_bound"] = f"{levels.pct(level)} one-sided lower"
+        if cond.get("bounds_note"):
+            out["conditional_bounds_note"] = cond["bounds_note"]
+    try:
+        rem = models_service.life(db, m.id, {**base, "remaining": {"age": age}}, owners)
+    except (ValueError, TypeError, models_service.ModelNotFound) as exc:
+        out["mean_residual_life"] = {"value": None, "note": client_reason(exc) + "."}
+    else:
+        out["mean_residual_life"] = {"value": rem["value"], "lower": rem["lower"],
+                                     "bound": f"{levels.pct(level)} one-sided lower",
+                                     **({"note": rem["bounds_note"]} if rem.get("bounds_note") else {})}
 
 
 def _regression_life(db, m, owners, covariates: Optional[dict], confidence: Optional[float]) -> Optional[dict]:

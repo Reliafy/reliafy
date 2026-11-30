@@ -309,7 +309,67 @@ def _life_lines(unit: str, *, bounds: bool, how: str = "parametric") -> list[str
     else:
         lines.append("mean_lower = None")
     lines.append(f"print_bound(\"Mean life\", mean, mean_lower, unit={u})")
+    if bounds:
+        lines += _GIVEN_AGE_LINES(u)
     return lines
+
+
+def _GIVEN_AGE_LINES(u: str) -> list[str]:  # noqa: N802 - a block of script text
+    """The Calculator given a survived age (backend/conditional_life.py): the conditional reliability
+    with its 90% one-sided lower bound, and the mean remaining life with its 90% lower bound."""
+    return [
+        "",
+        "# Given a survived age (the Calculator's \"Given survived to\" and \"Remaining life\"): the chance a",
+        "# unit that has lasted AGE survives a FURTHER time, with its 90% one-sided lower bound, and its",
+        "# mean remaining life with its 90% lower bound. The bound is on the log of the cumulative hazard",
+        "# still to come through, by the delta method (as SurPyval bounds R(t) from new). Put your own",
+        "# AGE and FURTHER here.",
+        "from scipy.stats import norm",
+        "",
+        "AGE = float(model.qf(0.5))",
+        "FURTHER = float(model.qf(0.1))",
+        "",
+        "",
+        "def conditional_reliability(model, further, given, confidence=0.90):",
+        "    names = list(model.covariance_names)",
+        "    cov = np.asarray(model.covariance(), dtype=float)",
+        "    core_names = list(model.dist.parameter_names)",
+        "    theta = np.array([model.params[core_names.index(n)] if n in core_names else getattr(model, n)",
+        "                      for n in names], dtype=float)",
+        "",
+        "    def hazard_to_come(th):",
+        "        core, extra = np.asarray(model.params, dtype=float).copy(), {}",
+        "        for n, v in zip(names, th):",
+        "            if n in core_names:",
+        "                core[core_names.index(n)] = v",
+        "            else:",
+        "                extra[n] = float(v)",
+        "        m = model.with_params(core, **extra)",
+        "        return float(m.Hf(given + further) - m.Hf(given))",
+        "",
+        "    dh = hazard_to_come(theta)",
+        "    grad = np.zeros(len(names))",
+        "    for j in range(len(names)):",
+        "        h = 1e-6 * max(abs(theta[j]), 1e-3)",
+        "        up, down = theta.copy(), theta.copy()",
+        "        up[j] += h",
+        "        down[j] -= h",
+        "        grad[j] = (hazard_to_come(up) - hazard_to_come(down)) / (2 * h)",
+        "    se_log = float(np.sqrt(grad @ cov @ grad)) / dh",
+        "    return float(np.exp(-dh)), float(np.exp(-dh * np.exp(norm.ppf(confidence) * se_log)))",
+        "",
+        "",
+        "try:",
+        "    r_given, r_given_lower = conditional_reliability(model, FURTHER, AGE)",
+        "except Exception:",
+        "    r_given, r_given_lower = float(model.cs(FURTHER, AGE)), None",
+        "print_bound(\"Conditional reliability\", r_given, r_given_lower)",
+        "try:",
+        "    mrl_lower = float(np.ravel(model.mrl_cb(AGE, alpha_ci=0.10, bound=\"lower\"))[0])",
+        "except Exception:",
+        "    mrl_lower = None",
+        f"print_bound(\"Mean remaining life\", float(np.ravel(model.mrl(AGE))[0]), mrl_lower, unit={u})",
+    ]
 
 
 def _imports(*names: str) -> list[str]:
