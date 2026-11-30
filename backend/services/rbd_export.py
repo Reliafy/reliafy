@@ -1569,12 +1569,23 @@ def system_horizon(model, ceiling, **overrides):
     return float(min(ceiling, probe[below[0]] * 1.15))
 
 
-def b_life(times, sf, fraction):
-    """Time by which ``fraction`` of systems have failed, read off the
-    reliability curve (None if that is beyond the time axis)."""
+def b_life(model, times, sf, fraction, **sf_kwargs):
+    """Time by which ``fraction`` of systems have failed: when the system
+    reliability falls to 1 - fraction, solved exactly (as Reliafy does, so
+    B10 matches its "Design life R >= 90%"). 0 when the reliability starts
+    at or below it; None when it never falls to it. If the solve fails, it is
+    read off the reliability curve (None if beyond the time axis)."""
     target = 1.0 - fraction
     if sf[0] <= target:
         return float(times[0])
+    try:
+        with np.errstate(all="ignore"):
+            t = float(model.time_to_reliability(target, **sf_kwargs))
+        return t if np.isfinite(t) else None
+    except ValueError:
+        return None  # the reliability never falls to the target
+    except Exception:  # noqa: BLE001 - fall back to the curve below
+        pass
     below = np.nonzero(sf <= target)[0]
     if not below.size:
         return None
@@ -1638,8 +1649,8 @@ def main():
     system_sf = np.asarray(rbd.sf(times, **overrides), dtype=float)
 
     mttf = mean_time_to_failure(rbd, t_max, **overrides)
-    b10 = b_life(times, system_sf, 0.10)
-    b50 = b_life(times, system_sf, 0.50)
+    b10 = b_life(rbd, times, system_sf, 0.10, **overrides)
+    b50 = b_life(rbd, times, system_sf, 0.50, **overrides)
 
     # The time the importance measures are read at: the Calculator's
     # "Evaluate at t" when one was typed (EVALUATE_AT), else Reliafy's
@@ -1665,7 +1676,7 @@ def main():
     else:
         print(f"MTTF: {mttf:,.6g}{unit}")
     for name, value in (("B10", b10), ("B50", b50)):
-        shown = f"{value:,.6g}{unit}" if value is not None else "beyond t_max"
+        shown = f"{value:,.6g}{unit}" if value is not None else "not reached"
         print(f"{name} life: {shown}")
 
     # Importance measures at the same default time.
