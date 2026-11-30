@@ -63,6 +63,8 @@ LEGACY: dict = {
 # them that are heavy (a compute slot) or whose results carry people's text (the
 # data notice). A PR that adds core actions adds them here, under its own comment.
 NEW_ACTIONS = {
+    # n units ran their times with no failure: the zero-failure lower bound (Dec 2026).
+    ("analyse", "zero_failure"),
     # One search for everything the user can open, by name (Nov 2026).
     ("list", "search"),
     # The quick forecast as a sentence: work on a schedule and a part that fails (Nov 2026).
@@ -263,7 +265,7 @@ def test_the_listed_tools_are_small(env):
     list search, after shortening the get and list intros; 7,988 with change model_fit_degradation, import_rcm
     and optimal_replacement_save, after shortening the get, list, change and report_problem intros and three
     required lines; 7,987 with change model_adjust; 7,987 with analyse forecast, after shortening four one-of
-    lines to "model_id|params") and
+    lines to "model_id|params"); 7,996 with analyse zero_failure, after shortening three one-of lines) and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 

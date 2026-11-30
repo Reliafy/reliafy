@@ -24,6 +24,7 @@ export const PERCENT_FORMS = {
   rbdDesignLife: { reliability: opt(P) },
   calculator: { reliability: P, level: P },
   perDemand: { confidence: P },
+  zeroFailure: { level: P },
   degradation: { confidence: P, reliability: P },
   tvc: { reliability: P, level: P },
   ccf: { beta: SMALL_OK },

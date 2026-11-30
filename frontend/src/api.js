@@ -278,6 +278,20 @@ function appendCovariateUnits(form, covariates, units) {
   if (Object.keys(picked).length) form.append("covariate_units", JSON.stringify(picked));
 }
 
+// The zero-failure bound (no unit has failed): lower bounds on life for an assumed Weibull shape.
+export function zeroFailureBound(file, mapping, { datasetId, shape = 1, confidence = 0.9, mission = null, unit } = {}) {
+  const form = new FormData();
+  if (datasetId) form.append("dataset_id", datasetId);
+  else if (file) form.append("file", file);
+  const { x, c, n, c_invert, c_map } = mapping || {};
+  appendMapping(form, { x, c, n, c_invert, c_map });
+  form.append("shape", String(shape));
+  form.append("confidence", String(confidence));
+  if (mission != null) form.append("mission", String(mission));
+  if (unit) form.append("unit", unit);
+  return request("/api/zero-failure", { method: "POST", body: form });
+}
+
 export function fitModel(distribution, file, mapping, { covariates, covariateUnits, formula, unit, datasetId, fitOptions, itemLives } = {}) {
   const form = new FormData();
   if (datasetId) form.append("dataset_id", datasetId);

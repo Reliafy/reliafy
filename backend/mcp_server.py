@@ -877,10 +877,10 @@ ACTION_SCHEMAS: dict[tuple[str, str], dict] = {}
 #: Actions whose arguments are "one of these" rather than required, said in the tool's line.
 ONE_OF = {
     ("analyse", "fit"): "data or dataset_id", ("analyse", "fit_per_demand"): "batches or dataset_id",
-    ("analyse", "compare_groups"): "data + group or dataset_id", ("analyse", "fit_joint"): "dataset_id ...",
+    ("analyse", "compare_groups"): "data+group or dataset_id", ("analyse", "fit_joint"): "dataset_id ...",
     ("analyse", "growth_projection"): "model_id or x", ("change", "model_fit_recurrent"): "times or dataset_id",
     ("change", "import_rbd"): "upload_id or content", ("change", "model_fit"): "name, data or dataset_id",
-    ("change", "model_fit_alt"): "name, data + stresses or dataset_id",
+    ("change", "model_fit_alt"): "name, data+stresses or dataset_id",
     ("analyse", "optimal_replacement"): "model_id|params, planned_cost, unplanned_cost",
     ("analyse", "failure_finding_interval"): "model_id|params, target_availability",
     ("analyse", "calendar_replacement"): "model_id|params, shuts, failure_cost",
@@ -889,7 +889,7 @@ ONE_OF = {
     ("change", "prediction_save"): "name, lines or product_id",
     ("change", "library_add"): "library_id, dataset_id or model_id",
     ("change", "model_fit_degradation"): "name, dataset_id ...", ("change", "import_rcm"): "position_id, upload_id or csv",
-    ("change", "optimal_replacement_save"): "name, model_id or params ...",
+    ("change", "optimal_replacement_save"): "name, model_id|params ...",
     ("change", "upload_send_part"): "upload_id ...", ("analyse", "plan_accelerated_test"): "life_params ...",
 }
 #: Kept short: tools/list is capped at 8,000 characters (test_mcp_tools.py); it appears on every tool.
@@ -2319,6 +2319,37 @@ def fit_per_demand(
     rows = _demand_rows(batches, dataset_id, demands_column, failures_column, batch_column, uid)
     result = fitting.result_per_demand(confidence=confidence, batches=rows)
     return {"saved": False, **_per_demand_summary(result)}
+
+
+def zero_failure(
+    ctx: Context,
+    times: Annotated[Optional[list[float]], Field(max_length=_INLINE_MAX_ROWS, description=(
+        "Required: each unit's time on test, all still working (no failures), in one unit; or one time "
+        "with counts."))] = None,
+    counts: Annotated[Optional[list[int]], Field(description="How many units ran each time (default 1 each).")] = None,
+    shape: Annotated[float, Field(gt=0, le=20, description=(
+        "The assumed Weibull shape β (1 = exponential, a constant failure rate, the default). Not estimated: "
+        "no failures can't give one. Quote it with the answer."))] = 1.0,
+    confidence: Annotated[float, Field(gt=0, lt=1, description="Confidence of the one-sided lower bounds "
+                                                                "(default 0.9).")] = 0.90,
+    mission_time: Annotated[Optional[float], Field(gt=0, description=(
+        "The time to give the reliability lower bound at (default the longest time on test)."))] = None,
+    unit: Annotated[Optional[str], Field(description="The times' unit, for the answer's words.")] = None,
+) -> dict[str, Any]:
+    """Zero-failure bound: n units ran their times with no failure; lower bounds on the mean life (exponential),
+    the reliability at mission_time and the B10 life at confidence, for an assumed Weibull shape (stated in the
+    answer). Only for data with no failures; fit data that has them. Saves nothing."""
+    from backend import zero_failure as zero_failure_bound
+
+    _caller(ctx)
+    if not times:
+        raise ToolError("zero_failure needs times: each unit's time on test." + _pointer("analyse", "zero_failure"))
+    try:
+        out = zero_failure_bound.bound(times, counts, shape, confidence, mission_time, unit or "")
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    out.pop("python", None)
+    return out
 
 
 def _save_per_demand(ctx: Context, name: str, batches: list, confidence: float) -> dict[str, Any]:
@@ -10808,6 +10839,7 @@ _A = {  # new tool -> {action: the function it runs}
     "analyse": {
         "fit": _act(fit_distribution),
         "fit_per_demand": _act(fit_per_demand),
+        "zero_failure": _act(zero_failure),
         "reliability_at": _act(reliability_at),
         "bayes_update": _act(bayes_update),
         "check_life_requirement": _act(check_life_requirement),

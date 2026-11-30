@@ -63,6 +63,8 @@ models). Bounds are null, with bounds_note saying why, where a model has none: n
 - Requirements: analyse check_life_requirement ("B10 >= 50,000 at 90% confidence": meets only on \
 the B-life's lower bound) and analyse plan_demonstration_test (units, test time and failures \
 allowed; b_life, shape_model_id, producer_risk). Relay plan warnings. Other test plans: guide topic test_planning.
+- No failures at all (every unit still running): analyse zero_failure (times, counts?, shape = an ASSUMED Weibull \
+shape, 1 = exponential, quote it with the answer; lower bounds on the mean life, the reliability at mission_time and B10).
 - One-shot items (a valve that must open): analyse fit_per_demand (batches of demands and \
 failures; exact bounds); change model_fit with demand_batches saves one.
 - "Is A better than B?": analyse compare_groups (split by a column or give a group per time; \
