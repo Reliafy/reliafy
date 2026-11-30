@@ -286,13 +286,26 @@ export function gatherInto({ nodes, edges }, ids, gate) {
   const g = { ...gate, data: { ...gate.data, k: order.length } };
   const spot = place(laid, g, { x: right + (STEP_X - BLOCK.w) / 2, y: mid - sizeOf(g).h / 2 },
     new Set([...onward.map((e) => e.target), ...downstreamOf(edges, onward.map((e) => e.target))].filter((id) => !sel.has(id))));
-  const outNodes = [...spot.nodes, { ...g, position: spot.position }];
-  const outEdges = [
+  let outNodes = [...spot.nodes, { ...g, position: spot.position }];
+  let outEdges = [
     ...kept,
     ...fed,
     ...order.map((id) => link(like, id, g.id, taken)),
     ...onward.map((e) => link(e, g.id, e.target, taken)),
   ];
+  // A junction the branches fed (the one "Copy of it beside it" adds after a pair) is left with the
+  // gate as its only input: a 1 of 1 that does nothing. The gate takes its place and its lines on.
+  for (const e of onward) {
+    const j = byId.get(e.target);
+    if (!j || j.type !== "knode" || Number(j.data?.n ?? 1) > 1) continue;
+    const into = outEdges.filter((x) => x.target === j.id);
+    if (into.length !== 1 || into[0].source !== g.id) continue;
+    const on = outEdges.filter((x) => x.source === j.id);
+    outEdges = [...outEdges.filter((x) => x.source !== j.id && x.target !== j.id),
+      ...on.filter((x) => !outEdges.some((y) => y.source === g.id && y.target === x.target))
+        .map((x) => link(x, g.id, x.target, taken))];
+    outNodes = outNodes.filter((n) => n.id !== j.id);
+  }
   return { nodes: selectOnly(outNodes, g.id), edges: unselectEdges(outEdges), how: "branches", count: order.length };
 }
 

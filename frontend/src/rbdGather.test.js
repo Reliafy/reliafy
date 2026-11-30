@@ -72,3 +72,19 @@ test("New block beside it is a different, empty block in parallel", () => {
   const out = insertAlongside(g, items.ids, block("n", 0), { junctionId: "j" });
   assert.deepEqual(pairs(out.edges), ["a>j", "input>a", "input>n", "j>output", "n>j"]);
 });
+
+test("a vote over a block and its copy takes the copy's junction's place, leaving no 1 of 1 behind", () => {
+  // Component, then Copy of it beside it: a and a2 merged at junction k4. Then a vote over both.
+  const g = { nodes: select([...io(), block("a", STEP_X)], ["a"]), edges: [e("input", "a"), e("a", "output")] };
+  const pair = insertAlongside(g, ["a"], block("a2", 0), { junctionId: "k4" });
+  assert.deepEqual(pairs(pair.edges), ["a2>k4", "a>k4", "input>a", "input>a2", "k4>output"]);
+  const out = wireNewBlock({ ...pair, nodes: select(pair.nodes, ["a", "a2"]) }, vote(1));
+  assert.deepEqual(pairs(out.edges), ["a2>k9", "a>k9", "input>a", "input>a2", "k9>output"]);
+  assert.ok(!out.nodes.some((n) => n.id === "k4"));
+  // A junction other branches still feed stays.
+  const nodes = [...io(), block("a", STEP_X), block("b", STEP_X, 150), block("c", STEP_X, 300)];
+  const edges = [e("input", "a"), e("input", "b"), e("input", "c"), e("a", "j"), e("b", "j"), e("c", "j"), e("j", "output")];
+  const kept = gatherInto({ nodes: [...nodes, { id: "j", type: "knode", data: { n: 1 }, position: { x: 2 * STEP_X, y: 150 } }], edges },
+    ["a", "b"], vote(2));
+  assert.deepEqual(pairs(kept.edges), ["a>k9", "b>k9", "c>j", "input>a", "input>b", "input>c", "j>output", "k9>j"]);
+});
