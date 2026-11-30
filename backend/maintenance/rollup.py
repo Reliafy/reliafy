@@ -29,9 +29,9 @@ def rollup(m, node_id: str, within: str | None = None) -> dict:
     on its Summary); ``here.items`` is 1 when an item is fitted to the node itself."""
     from backend.maintenance import service as sv
 
-    ids = m.subtree_ids(node_id, within)
+    # One read of the tree's shape (what's where and fitted), never what's on each position.
+    ids, read = m._subtree(node_id, within)
     node = m.s.node(m.org, node_id)
-    read = m._tree_read()
     rows = read["positions"]
     positions = {pid for pid in ids if pid in rows}
     # What's fitted to each position in the branch: an item's tasks count where it's fitted.
