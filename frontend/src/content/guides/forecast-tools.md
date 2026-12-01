@@ -95,6 +95,9 @@ $124,000 expected* for one part with less than one failure expected. Then:
   inside it. A count of failures has whole-number ends, so "0.0465 (0 to 0)"
   means even one failure has under a 5% chance, and "0 to 1" that one is
   possible. **Failures expected** counts the ones a check doesn't catch first.
+  With no duty and no hours counter, a life in hours is taken to run 24 h a
+  day (since it was fitted and through the forecast), and the figure says so:
+  set a duty in Operations, or record an hours reading, for a truer number.
   When the labour hours or costs aren't recorded, the failures lead the answer
   and the line under it says what isn't counted. A certain line has none; in a total it's added to both ends of the
   range. "90% chance of no failure before month 2" is **90% one-sided**, the

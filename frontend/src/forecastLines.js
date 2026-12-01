@@ -114,6 +114,9 @@ export function cells(line, given = (v) => `$${sig(v, 4)}`) {
 const horizon = (months) => (Number(months) > 12 && Number(months) % 12 === 0 ? `the next ${Number(months) / 12} years` : `the next ${months} months`);
 
 // The answer first, for a view: {lead, tiles [{label, value}], known, leavesOut}.
+// Said on a failures figure that rests on running all the time (the server's own words, #1010).
+export const ASSUMES_24H = "assuming it runs 24 h a day: no duty or hours counter set";
+
 export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
   const tot = out.lines?.totals || {};
@@ -140,13 +143,15 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   // With its 90% two-sided range (the bounds rule), as the table shows it.
   const fr = failures != null ? failuresRange(out) : null;
   const frText = fr ? ` (${countText(fr[0])} to ${countText(fr[1])})` : "";
+  // No duty and no hours counter: the failures rest on running 24 h a day, said on the figure (#1010).
+  const assumes24h = failures != null && !!out.totals?.assumes_24h;
   // Nothing known at all is never "0 h known hours", nor the headline (#993): the answer that is known
   // leads (the failures), and that the hours or costs aren't recorded is said under it (`gap`).
   const none = !known && !(Number(t.expected) > 0);
   const what = key === "hours" ? "labour hours" : "costs";
   const lead = !none
     ? `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`
-    : failures != null ? `${countText(failures)} ${Math.abs(failures - 1) < 1e-9 ? "failure" : "failures"} expected ${when}${fr ? ` (90% two-sided: ${countText(fr[0])} to ${countText(fr[1])})` : ""}.`
+    : failures != null ? `${countText(failures)} ${Math.abs(failures - 1) < 1e-9 ? "failure" : "failures"} expected ${when}${fr ? ` (90% two-sided: ${countText(fr[0])} to ${countText(fr[1])})` : ""}${assumes24h ? `, ${ASSUMES_24H}` : ""}.`
       : `No ${what} recorded for this work ${when}.`;
   const gap = none ? `The ${what} aren't recorded for this work (the tasks' and the repairs'), so none are counted: see Not counted for what to add.` : null;
   const tiles = [];
@@ -158,7 +163,8 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   if (failures != null) {
     // "missed by the checks" said plainly (#993), and only where there are checks to miss them.
     const checks = (out.lines?.lines || []).some((l) => l.kind === "follow_on");
-    const hint = [checks ? "the ones a check doesn't catch first" : null, fr ? "range 90% two-sided" : null].filter(Boolean).join("; ");
+    const hint = [checks ? "the ones a check doesn't catch first" : null, fr ? "range 90% two-sided" : null,
+      assumes24h ? ASSUMES_24H : null].filter(Boolean).join("; ");
     tiles.push({ label: "Failures expected", value: `${countText(failures)}${frText}`, ...(hint ? { hint } : {}) });
   }
   return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [], gap });

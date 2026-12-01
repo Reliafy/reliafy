@@ -1,0 +1,4 @@
+/* ExponentialLifeField: "Give it as" over the figure, the other figure under it, a warning last. */
+.exp-life { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.exp-life-modes { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.exp-life-modes > .check { min-height: var(--control-md); align-items: center; }

@@ -3,6 +3,7 @@
 // with a Weibull; the dataset page's "Show as text" gives the same text back.
 // With SMOKE_SHOTS_DIR set, it also saves screenshots there (desktop and 400 px, for the pull request).
 import { test, expect, open, expectHealthy } from "./health.js";
+import { choose } from "./select.js";
 
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
 const shots = async (page, name) => {
@@ -60,4 +61,43 @@ test("type five lives in, create the dataset and fit a Weibull", async ({ page, 
   await page.getByRole("button", { name: "Fit Weibull" }).click();
   await expect(page.getByText("Shape β").first()).toBeVisible({ timeout: 30_000 });
   await expectHealthy(page, problems, { label: "fit of typed lives", chart: true });
+});
+
+// An exponential life typed in (#1010, MNE-BLD-01): MTBF first everywhere, with the failure rate it
+// means shown under it. A 2,500 typed as a failure rate (an MTBF of 0.0004 h) is warned about, with
+// one click to take it as the MTBF; the model saves with a mean life of 2,500, never 0.0004.
+const sidewaysPx = (page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+test("New model › Enter parameters: an exponential takes its MTBF first and warns a rate that can't be meant", async ({ page, problems }) => {
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, "/models/new");
+    await page.getByRole("button", { name: /Enter parameters/ }).click();
+    await page.getByLabel("Model name").fill(`Avionics MTBF ${width} ${Date.now()}`);
+    await choose(page.getByRole("combobox", { name: "Distribution" }), "exponential");
+    await page.getByRole("combobox", { name: "Unit of the times" }).fill("flight hours");
+    // MTBF is chosen first; the rate it means shows under it.
+    await expect(page.getByRole("radio", { name: /^MTBF/ })).toBeChecked();
+    const mtbf = page.getByRole("textbox", { name: /^MTBF \(mean flight hours between failures\)/ });
+    await mtbf.fill("2500");
+    await expect(page.getByText("Failure rate 0.0004 per flight hour")).toBeVisible();
+    await expect(page.getByTestId("exp-life-odd")).toHaveCount(0);
+    // The persona's slip: 2,500 given as a failure rate. Warned, and one click puts it right.
+    await page.getByRole("radio", { name: /^Failure rate/ }).check();
+    await page.getByRole("textbox", { name: /^Failure rate \(failures per flight hour\)/ }).fill("2500");
+    const odd = page.getByTestId("exp-life-odd");
+    await expect(odd).toContainText("2,500 failures every flight hour is an MTBF of 0.0004 flight hours");
+    expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
+    await odd.getByRole("button", { name: "Use 2500 as the MTBF" }).click();
+    await expect(page.getByRole("radio", { name: /^MTBF/ })).toBeChecked();
+    await expect(mtbf).toHaveValue("2500");
+    await expect(odd).toHaveCount(0);
+    if (width > 720) {
+      await page.getByRole("button", { name: "Create model" }).click();
+      await expect(page).toHaveURL(/\/models\/m\//, { timeout: 30_000 });
+      await expect(page.locator("body")).toContainText(/2,500 flight hours/);
+      await expect(page.locator("body")).not.toContainText("0.0004 flight hours");
+      await expectHealthy(page, problems, { label: "Exponential from its MTBF" });
+    }
+  }
 });

@@ -275,7 +275,10 @@ test("an exponential is entered as an MTBF or a rate; an MTBF typed as a rate is
   assert.match(implausibleExponential("rate", "90000", "hours"), /90,000 failures every hour is an MTBF of 0\.0000111 hours/);
   assert.equal(implausibleExponential("rate", "0.0000111", "hours"), null);
   assert.equal(implausibleExponential("mtbf", "90000", "hours"), null);
-  assert.match(implausibleExponential("mtbf", "0.5", "days"), /under one day/);
+  // Under about an hour, in the unit's own hours (#1010): half a day is 12 h, fine; 0.02 days is not.
+  assert.equal(implausibleExponential("mtbf", "0.5", "days"), null);
+  assert.match(implausibleExponential("mtbf", "0.02", "days"), /An MTBF of 0\.02 days \(about 0\.48 hours\) means it fails more than once an hour/);
+  assert.equal(implausibleExponential("rate", "2", "days"), null);
   assert.equal(exponentialLabel("rate", "hours"), "Failure rate (failures per hour)");
   assert.equal(exponentialLabel("mtbf", "hours"), "MTBF (mean hours between failures)");
   // Edit parameters…: an exponential starts as its MTBF.
@@ -356,4 +359,25 @@ test("an exponential shows the other figure under the one typed (#1005)", async 
   assert.equal(exponentialOther("rate", "0.0005", "flight hours"), "MTBF 2,000 flight hours");
   assert.equal(exponentialOther("mtbf", "", "hours"), "");
   assert.equal(exponentialOther("mtbf", "0", "hours"), "");
+});
+
+test("an MTBF typed as a rate is warned, in hours where the unit is time (#1010)", async () => {
+  const { implausibleExponential, exponentialRate, hoursIn, exponentialOther } = await import("./explorerModels.js");
+  // MNE-BLD-01: 2,500 (the MTBF) typed as a failure rate: a mean life of 0.0004 h.
+  assert.match(implausibleExponential("rate", "2500", "flight hours"),
+    /2,500 failures every flight hour is an MTBF of 0\.0004 flight hours: it fails more than once an hour/);
+  assert.equal(implausibleExponential("mtbf", "2500", "flight hours"), null);
+  assert.equal(implausibleExponential("rate", "0.0004", "flight hours"), null);
+  // A unit of use: under one of it.
+  assert.match(implausibleExponential("rate", "3", "landings"), /more than once every landing/);
+  assert.equal(implausibleExponential("rate", "0.5", "landings"), null);
+  // Minutes: 30 minutes is half an hour.
+  assert.match(implausibleExponential("mtbf", "30", "minutes"), /about 0\.5 hours/);
+  assert.equal(hoursIn("Hours"), 1);
+  assert.equal(hoursIn("cycles"), null);
+  assert.equal(exponentialRate("mtbf", "2500"), 0.0004);
+  assert.equal(exponentialRate("rate", "0.0004"), 0.0004);
+  assert.ok(Number.isNaN(exponentialRate("mtbf", "")));
+  assert.ok(Number.isNaN(exponentialRate("mtbf", "0")));
+  assert.equal(exponentialOther("rate", "0.0005", ""), "MTBF 2,000");
 });

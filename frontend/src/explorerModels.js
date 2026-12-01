@@ -475,7 +475,7 @@ export const MODEL_POSITION_ITEMS = ["tree-rename"];
 // failure rate, in the model's unit. A handbook MTBF typed where a rate was asked for (90,000 as
 // 90,000 failures an hour) made a part that fails every 0.04 s.
 const ONE = { hours: "hour", days: "day", weeks: "week", months: "month", years: "year", cycles: "cycle" };
-export const unitOne = (unit) => ONE[unit] || String(unit || "unit").replace(/s$/, "");
+export const unitOne = (unit) => ONE[String(unit || "").trim().toLowerCase()] || String(unit || "unit").trim().replace(/s$/, "");
 
 export function exponentialLabel(expAs, unit) {
   return expAs === "rate" ? `Failure rate (failures per ${unitOne(unit)})` : `MTBF (mean ${unit || "time"} between failures)`;
@@ -496,23 +496,43 @@ export function exponentialOther(expAs, value, unit) {
   const v = Number(value);
   if (!(v > 0) || !Number.isFinite(v)) return "";
   const sig = (x) => Number(x.toPrecision(4)).toLocaleString("en-AU", { maximumSignificantDigits: 4 });
-  return expAs === "rate" ? `MTBF ${sig(1 / v)} ${unit}` : `Failure rate ${sig(1 / v)} per ${unitOne(unit)}`;
+  return expAs === "rate" ? `MTBF ${sig(1 / v)}${unit ? ` ${unit}` : ""}` : `Failure rate ${sig(1 / v)} per ${unitOne(unit)}`;
 }
 
-// A typed-in exponential that can't be what was meant: a rate of one or more failures per unit of
-// time (an MTBF typed as a rate, most likely), or an MTBF under one unit. Words, or null.
+// Hours in one of a unit of time ("days" 24), or null for a unit of use (cycles, km, landings).
+const HOURS_IN = {
+  second: 1 / 3600, seconds: 1 / 3600, minute: 1 / 60, minutes: 1 / 60, h: 1, hr: 1, hrs: 1, hour: 1, hours: 1,
+  "flight hours": 1, "operating hours": 1, "running hours": 1, day: 24, days: 24, week: 168, weeks: 168,
+  month: 730.5, months: 730.5, year: 8766, years: 8766,
+};
+export function hoursIn(unit) {
+  return HOURS_IN[String(unit || "").trim().toLowerCase()] ?? null;
+}
+
+// The failure rate an exponential's typed figure means: 1 ÷ an MTBF, or the rate as typed; NaN until
+// a number above 0 is typed.
+export function exponentialRate(expAs, value) {
+  const v = Number(value);
+  if (String(value ?? "").trim() === "" || !(v > 0) || !Number.isFinite(v)) return NaN;
+  return expAs === "rate" ? v : 1 / v;
+}
+
+// A typed-in exponential that can't be what was meant (#1010): an MTBF under about an hour (a 2,500
+// typed as a rate is a failure every 1.4 s), or under one unit for a unit of use. Words, or null.
 export function implausibleExponential(expAs, value, unit) {
   const v = Number(value);
   if (!(v > 0) || !Number.isFinite(v)) return null;
+  const mtbf = expAs === "rate" ? 1 / v : v;
+  const h = hoursIn(unit);
+  if (h != null ? mtbf * h >= 1 : mtbf >= 1) return null;
   const one = unitOne(unit);
   const fmtN = (x) => Number(x.toPrecision(3)).toLocaleString("en-AU", { maximumSignificantDigits: 3 });
-  if (expAs === "rate" && v >= 1) {
-    return `${fmtN(v)} failures every ${one} is an MTBF of ${fmtN(1 / v)} ${unit}. If ${fmtN(v)} is the MTBF, choose MTBF above.`;
+  const inHours = h != null && h !== 1 ? ` (about ${fmtN(mtbf * h)} hours)` : "";
+  const often = h != null ? "more than once an hour" : `more than once every ${one}`;
+  if (expAs === "rate") {
+    return `${fmtN(v)} failures every ${one} is an MTBF of ${fmtN(mtbf)} ${unit || "units"}${inHours}: it fails ${often}. If ${fmtN(v)} is the MTBF, give it as the MTBF.`;
   }
-  if (expAs !== "rate" && v < 1) {
-    return `An MTBF under one ${one} means it fails more than once every ${one}. If ${fmtN(v)} is a failure rate, choose Failure rate above.`;
-  }
-  return null;
+  return `An MTBF of ${fmtN(v)} ${unit || "units"}${inHours} means it fails ${often}. If ${fmtN(v)} is a failure rate, give it as a failure rate.`;
 }
 
 // Edit parameters…: the form's starting values from a row's entered model (an exponential shown as

@@ -91,6 +91,13 @@ test("the headline: known costs with the 90% two-sided range, and the split by k
   assert.equal(metaLine(OUT), "3 lives (each 900 h) · Hours from the operating plan (About 12 hours a week)");
 });
 
+test("the failures figure says when it assumes running 24 h a day (#1010)", () => {
+  const out = { ...OUT, totals: { ...(OUT.totals || {}), assumes_24h: true } };
+  const tile = headline(out, "costs", money).tiles.find((t) => t.label === "Failures expected");
+  assert.match(tile.hint, /assuming it runs 24 h a day: no duty or hours counter set$/);
+  assert.doesNotMatch(headline(OUT, "costs", money).tiles.at(-1).hint, /24 h/);
+});
+
 test("counts: three figures, a very small count reads \"≈ 0.002\", never a long float", () => {
   assert.equal(countText(0.00213456789012), "≈ 0.002");
   assert.equal(countText(0.0004), "≈ 0");

@@ -223,9 +223,10 @@ the hours map it went by. hours_basis says where the position's hours come from:
 inherited, anchored on the hours counter's latest reading) or the counter's recent rate.
 - models: the life model in use on each position with an item fitted (non-repairable, in operating hours or \
 calendar time), its age, cost per failure (the position class's failure cost, else replacement cost) and \
-rests_on; placeholder true when its parameters were typed in, not fitted from data. not_forecast and \
+rests_on; placeholder true when its parameters were typed in, not fitted from data; assumes_24h true (and on \
+totals) when no duty and no hours counter, so it runs 24 h a day: say so with the number. not_forecast and \
 not_on_dates say what was left out and why; states say what to do (no plan and no readings; an ended plan; a \
-life in a unit no counter here measures; a placeholder). Report those to the user; never fill a gap in.
+life in a unit no counter here measures; a placeholder; assumes_24h). Report those to the user; never fill a gap in.
 - Systems (a position whose model in use is an RBD) aren't forecast as a whole yet: their blocks' positions are.
 - lines (by owner, each counted once): lines.lines: kind planned (a task: certain count, hours, cost, spares; does: \
 supports for a supporting task, or the effect counted), failures (a failure mode, on one or several positions: \
