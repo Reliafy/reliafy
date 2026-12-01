@@ -2587,6 +2587,8 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
     graph = {**graph, "mission_of": owner, "mission_name": name}
     if clean_setup:
         graph[rbd_missions.SETUP_KEY] = clean_setup
+    if clean_setup and clean_setup.get("length") and counts:
+        graph = _counted_on_hours(graph, counts)
     if clean_setup and clean_setup.get("length"):
         # One phase covering its whole length, in the RBD's running time (through its calendar).
         from backend.services import mission_answers
@@ -2627,6 +2629,28 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
             "mission": rbd_missions.summary(rbd.graph or graph, mission), "position_id": position_id,
             "notes": notes[:20], "placeholders": placeholders, "built_from": source,
             "series_warning": rbd_missions.series_warning(rbd.graph or graph)}
+
+
+def _counted_on_hours(graph: dict, counts: dict) -> dict:
+    """A diagram whose unit is a count the mission's phases carry (every life in cycles or landings,
+    and the New mission form's Cycles box filled): on hours, so its length is given in hours and each
+    block in that count wears by what the phases count (usage counts are phase behaviour, Derryn
+    1 Dec 2026). Each block keeps its own unit."""
+    from backend.services import running_clock
+    from backend.units import normalize_unit
+
+    unit = graph.get("unit") or ""
+    counted = {normalize_unit(k) for k, v in (counts or {}).items() if v not in (None, "")}
+    if not unit or normalize_unit(unit) not in counted or running_clock.is_running_hours(unit):
+        return graph
+    nodes = []
+    for n in graph.get("nodes") or []:
+        model = (n.get("data") or {}).get("model")
+        if isinstance(model, dict) and not model.get("unit") and n.get("type") in ("component", "series", "parallel") \
+                and model.get("kind") not in ("per_demand", "two_clock", "subsystem"):
+            n = {**n, "data": {**n["data"], "model": {**model, "unit": unit}}}
+        nodes.append(n)
+    return {**graph, "unit": "Hours", "nodes": nodes}
 
 
 def _block_model(node: dict):
@@ -2847,6 +2871,11 @@ def _mission_changes(m, db, owners, hidden, position_id, owner_id, rbd, created,
     after = {**stored, **(setup or {}), **({"length": length} if length else {})} if (setup or length) else None
     eff = rbd_missions.parse_setup(after) if after else (stored or None)
     clock = mission_answers.clock_for(m, position_id, eff)
+    if phases is not None and isinstance(phases, list):
+        # Phases that count the diagram's own count (cycles): the diagram goes on hours, as a new one does.
+        counts = {k: v for p in phases if isinstance(p, dict) for k, v in (p.get("usage") or {}).items()}
+        graph = _counted_on_hours(graph, counts)
+        unit = graph.get("unit") or ""
     if phases is not None:
         # Durations in the length's unit (given, else stored, else the RBD's), turned into the RBD's.
         unit_of = (length or {}).get("unit") or (stored.get("length") or {}).get("unit") or unit or "hours"
@@ -2930,7 +2959,11 @@ def save_position_mission(m, db, owners, hidden, position_id: str, owner_id: str
     if created:
         if cap_check is not None:
             cap_check()
-        made = build_mission_rbd(m, db, owners, hidden, position_id, owner_id, name, link_id, tree, setup, length, ref)
+        # What the phases count (cycles), so a diagram in that count is made on hours for its length.
+        counted = {k: v for p in (phases if isinstance(phases, list) else []) if isinstance(p, dict)
+                   for k, v in (p.get("usage") if isinstance(p.get("usage"), dict) else {}).items()} or None
+        made = build_mission_rbd(m, db, owners, hidden, position_id, owner_id, name, link_id, tree, setup, length, ref,
+                                 counted)
         rbd = rbds_service.get_rbd(db, made["rbd"]["id"], owners)
         extra = {k: made[k] for k in ("notes", "placeholders", "built_from", "series_warning")}
     else:

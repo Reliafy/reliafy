@@ -92,6 +92,7 @@ def running_length(length: dict, unit: str, clock, first: Optional[date] = None)
     those days (RePyability; a campaign counts as it runs), not the year's average. Raises
     AnalysisError where they don't meet (a diagram in cycles)."""
     from backend.services import running_clock
+    from backend.units import canonical_unit, unit_in_text
 
     v, u = float(length["value"]), length["unit"]
     if running_clock._key(u) == running_clock._key(unit or "hours") or (
@@ -107,9 +108,14 @@ def running_length(length: dict, unit: str, clock, first: Optional[date] = None)
     conv = running_clock.conversion(src, unit or "hours", clock if (calendar or u != "hours") else None)
     if conv is None:
         why = running_clock.refusal(src, unit or "hours", clock, "RBD") if calendar else None
+        counted = bool(unit) and not running_clock.is_running_hours(unit) and not running_clock.is_calendar(unit)
         raise AnalysisError(why or (f"A length in {u} doesn't convert to this RBD's unit ({unit or 'none'}): its models "
-                                    f"count in {unit or 'no unit'}. Give the length in {unit or 'its unit'}, or give "
-                                    "the models a rate per operating hour."))
+                                    f"count in {unit or 'no unit'}. " + (
+                                        f"Count the {unit_in_text(unit)} in the mission (the {canonical_unit(unit)} box "
+                                        f"beside its length, or each phase's), or give the length in "
+                                        f"{unit_in_text(unit)}." if counted else
+                                        f"Give the length in {unit or 'its unit'}, or give the models a rate per "
+                                        "operating hour.")))
     return v * float(conv["factor"])
 
 
