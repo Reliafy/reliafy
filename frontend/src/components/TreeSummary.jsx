@@ -692,6 +692,7 @@ export default function TreeSummary({
       )}
       {bulkKind === "fit" && (
         <FitEveryEmpty key={`${row.key}:fit`} root={{ id: row.key, name: row.ref.name || "this asset" }} today={today}
+                       since={row.type === "pos" ? position.data?.fitted : null}
                        onChanged={bulkChanged} onClose={bulkClose} />
       )}
       {row.type === "pos" && !design && <Measurements data={position.data} fullPage={fullPage} />}

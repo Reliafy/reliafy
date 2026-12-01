@@ -16,7 +16,8 @@ import {
 // then run, then offers Undo while nothing has changed.
 //
 //   AddSeveral    parent {id, name}
-//   FitEveryEmpty root {id, name}, today
+//   FitEveryEmpty root {id, name}, today, since (what's fitted at the root: {from, from_precision};
+//                 its exact day is the date to start with, so a built item's parts go in on its build day)
 //   onChanged()   after a run or an undo (the page reads the tree again)
 //   onClose()
 
@@ -134,8 +135,8 @@ export function AddSeveral({ parent, onChanged, onClose }) {
   );
 }
 
-export function FitEveryEmpty({ root, today = "", onChanged, onClose }) {
-  const [on, setOn] = useState("");
+export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClose }) {
+  const [on, setOn] = useState(since?.from && (!since.from_precision || since.from_precision === "exact") ? since.from : "");
   const [leaves, setLeaves] = useState(false);
   const [preview, setPreview] = useState(null);
   const [done, setDone] = useState(null);

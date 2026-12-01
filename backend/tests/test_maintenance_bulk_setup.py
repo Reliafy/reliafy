@@ -132,7 +132,7 @@ def test_the_routes(api):  # noqa: F811
     real = api.post(f"{M}/setup/add-several", json={"parent_id": product, "pattern": "Motor {n}", "count": 8,
                                                      "dry_run": False}).json()
     assert len(real["position_ids"]) == 8
-    built = api.post(f"{M}/products/{product}/build", json={"serial": "0007", "dry_run": False}).json()
+    built = api.post(f"{M}/products/{product}/build", json={"serial": "0007", "dry_run": False, "on": "2025-06-02"}).json()
     no_date = api.post(f"{M}/setup/fit-every-empty", json={"root_id": built["top_position_id"]})
     assert no_date.status_code == 422 and "Say when" in no_date.json()["detail"]
     fitted = api.post(f"{M}/setup/fit-every-empty", json={"root_id": built["top_position_id"], "on": "2025-06-02",
@@ -152,7 +152,7 @@ def test_over_mcp(env):  # noqa: F811
         real = _ok(await _do(client, "maintenance", "positions.add_several", parent_id=made["id"],
                              pattern="Leg {n}", count=4, start="1", dry_run=False))
         built = _ok(await _do(client, "maintenance", "products.build", product_id=made["id"], serial="1",
-                              dry_run=False))
+                              dry_run=False, on="2025-06-02"))
         fit = _ok(await _do(client, "maintenance", "fitments.fit_every_empty", root_id=built["top_position_id"],
                             on="2025-06-02", dry_run=False))
         undo = _ok(await client.call_tool("maintenance", {"action": "apply", "dry_run": False,
