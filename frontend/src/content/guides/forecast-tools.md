@@ -158,6 +158,12 @@ found**, on the Maintenance tab). The same
 - **The total** is the sum of the lines, each counted once, with its 90%
   two-sided range; on **Costs** it splits into planned, follow-on and
   corrective.
+- **No failure at all** is the chance that nothing here fails in the window:
+  each life's chance of none, multiplied. With several positions that assumes
+  they fail independently, and the answer says so. A flood pump set booked for
+  ten nights, its engine 2.9% likely to fail and its pump end 6.9%, gets
+  through with no failure 90.5% of the time. With a check counted, it's the
+  chance every failure there would have been is found in time.
 
 **Not counted** lists every gap with a link to where it's fixed: a failure mode
 with no cost of a failure (its failures are still counted, their cost isn't), a

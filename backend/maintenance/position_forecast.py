@@ -903,6 +903,51 @@ class _NoCost:
         self.total = {k: v for k, v in fc.total.items() if k not in ("expected_cost", "cost_low", "cost_high")}
 
 
+def _none_of(fc) -> float | None:
+    """One life's chance of no failure over the horizon: RePyability's chance of none (1 − the
+    chance of one or more); with checks counted (``_Credited``), the chance that every failure
+    there would have been is found in time, Σ P(k failures) × miss^k, from the count's
+    distribution. None when neither is known."""
+    if isinstance(fc, _Credited):
+        probs = fc.base.total.get("failure_probabilities")
+        if not probs:
+            return None
+        return float(sum(float(p) * fc.miss ** k for k, p in enumerate(probs)))
+    p = fc.total.get("probability")
+    return None if p is None else 1.0 - float(p)
+
+
+def _no_failure(model_rows: list[dict], start: date, end: date) -> dict | None:
+    """The chance of no failure at all across every life forecast here over the horizon: the
+    product of each life's chance of none, assuming the lives fail independently (said). None
+    with no lives; {probability: None, text} when one life's chance isn't known."""
+    if not model_rows:
+        return None
+    n = len(model_rows)
+    span = f"from {_short(start)} to {_short(end)}"
+    chances = [_none_of(r["fc"]) for r in model_rows]
+    if any(c is None for c in chances):
+        return {"probability": None, "lives": n, "independent": n > 1,
+                "text": "The chance of no failure at all isn't given: a life here has no chance of none worked out "
+                        "(a check with no distribution of its finds)."}
+    p = float(np.prod(chances))
+    names = sorted({r["row"]["position"]["name"] for r in model_rows})
+    where = names[0] if len(names) == 1 else f"{len(names)} positions"
+    words = (f"{_pct(p)} chance of no failure at all {span}" + (f" across the {n} lives here ({where})" if n > 1 else "")
+             + (", assuming they fail independently (each life's chance of none, multiplied)" if n > 1 else ""))
+    return {"probability": _num(p, 4), "lives": n, "positions": len(names), "independent": n > 1,
+            "text": words[0].upper() + words[1:] + "."}
+
+
+def _pct(p: float) -> str:
+    """A chance as a percentage to 3 figures ("90.5%", "3.23%"); a very small one "under 0.1%"."""
+    if p < 0.001:
+        return "under 0.1%"
+    if p > 0.999 and p < 1.0:
+        return "over 99.9%"
+    return f"{float(f'{p * 100:.3g}'):g}%"
+
+
 def _sum_range(rows: list[dict]) -> tuple[float, float, float, float]:
     """P5 and P95 of the total failures and their cost over positions, assuming the
     positions fail independently: each position's count of failures drawn from its own
@@ -1253,6 +1298,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
         for r in model_rows:
             none *= 1.0 - float(r["fc"].total["probability"])
         prob_any = 1.0 - none
+    no_failure = _no_failure(model_rows, start, end)
     hours = _period_hours(own_map, period, n)
     visit_cost, visit_count = _visits(m, tasks_out, starts, n)
     planned = planned + visit_cost
@@ -1296,7 +1342,8 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
               # Every failure forecast has a cost: the total is planned plus unplanned in full.
               "total_complete": not unpriced,
               "hours": _num(sum(hours)) if hours is not None else None,
-              "probability": _num(prob_any, 3)}
+              "probability": _num(prob_any, 3),
+              "no_failure": no_failure}
     cost_basis = _cost_basis_words(totals, unpriced)
 
     # States (plan 4.3): what's missing, said plainly with what to do.

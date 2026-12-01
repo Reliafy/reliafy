@@ -106,8 +106,8 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
     const parts = [];
     if (likes) parts.push(`${countText(likes.expected)} like items to replace failures (${countText(likes.interval[0])} to ${countText(likes.interval[1])}, 90% two-sided)`);
     for (const c of certain) parts.push(`${countText(c.expected)} × ${c.name}`);
-    return { lead: parts.length ? `${parts.join("; ")} ${when}.` : `No spares recorded for this work ${when}.`,
-      tiles: [], known: sp.known !== false, leavesOut: sp.leaves_out || [] };
+    return withNoFailure(out, { lead: parts.length ? `${parts.join("; ")} ${when}.` : `No spares recorded for this work ${when}.`,
+      tiles: [], known: sp.known !== false, leavesOut: sp.leaves_out || [] });
   }
   const key = view === "hours" ? "hours" : "cost";
   const t = tot[key] || {};
@@ -125,7 +125,27 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   // The one failures figure (the run-sheet's "≈ 0.002 per plan"): the corrective lines added up.
   const failures = failuresExpected(out.lines);
   if (failures != null) tiles.push({ label: "Failures expected", value: countText(failures), hint: "missed by the checks" });
-  return { lead, tiles, known, leavesOut: t.leaves_out || [] };
+  return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [] });
+}
+
+// A chance as people read it: "90.5%", "3.23%"; "under 0.1%" and "over 99.9%" at the ends.
+export function percentText(p) {
+  const n = Number(p);
+  if (!Number.isFinite(n)) return "—";
+  if (n < 0.001) return "under 0.1%";
+  if (n > 0.999 && n < 1) return "over 99.9%";
+  return `${Number((n * 100).toPrecision(3))}%`;
+}
+
+// The chance of no failure at all across every life here (the server's sentence, which says when the
+// lives are taken to fail independently), as `chance`, and as a tile while there's room (four at most).
+function withNoFailure(out, h) {
+  const nf = out.totals?.no_failure;
+  if (!nf) return h;
+  const tiles = nf.probability != null && h.tiles.length < 4
+    ? [...h.tiles, { label: "No failure at all", value: percentText(nf.probability), hint: nf.independent ? `${nf.lives} lives, independent` : null }]
+    : h.tiles;
+  return { ...h, tiles, chance: nf.text };
 }
 
 // The line under the header: "3 lives (each 900 h) · Hours from the operating plan (…) · 12 months".

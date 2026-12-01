@@ -303,7 +303,7 @@ function FromRecords({ view, from, root }) {
                         </div>
                       )} />
           <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>
-            Ranges are 90% two-sided. Each task is counted from its schedule (certain); failures are worked out
+            {h.chance ? `${h.chance} ` : ""}Ranges are 90% two-sided. Each task is counted from its schedule (certain); failures are worked out
             from each life model, as the plan leaves them. Nothing here is written back.
             {out.of?.window?.conversion ? ` The window: ${out.of.window.conversion}` : ""}
             {out.of?.starts_later ? ` From ${out.of.span_text}: each item is aged to the window's start by the hours its position runs (its plan) and taken to be working then, so a chance of no failure is the chance of getting through the window given it starts working.` : ""}
