@@ -282,7 +282,12 @@ class AssetSearchOps:
     def product_items_list(self) -> dict:
         """Every item (not retired) of a product: built from one (at the top of a tree
         built from it) or of a product's part (a spare, or one whose tree was deleted),
-        by product then serial, each as a search result."""
+        by product then serial, each as a search result. Read in bulk (_read_in_bulk)."""
+        with self._read_in_bulk(("Position", "Item", "Fitment", "Placement", "Location", "Part"),
+                                ("PART_OF", "LOCATED_AT", "AT", "IN", "OF_PART", "DESIGN_OF")):
+            return self._product_items_list()
+
+    def _product_items_list(self) -> dict:
         out = []
         for it in self.s.nodes(self.org, "Item"):
             if it.get("retired"):

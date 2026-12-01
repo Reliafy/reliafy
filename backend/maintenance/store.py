@@ -697,6 +697,12 @@ class GraphStore:
         rows = self._all("SELECT src, dst FROM edges WHERE org = ? AND type = ?", (org, type))
         return [(r["src"], r["dst"]) for r in rows]
 
+    def edges_written(self, org: str, type: str) -> list[tuple[str, str]]:
+        """(src, dst) for every ``type`` edge in the organisation, in the order they were
+        written: the order ``out`` and ``inn`` give one node's ends in (bulk_view.py)."""
+        rows = self._all("SELECT src, dst FROM edges WHERE org = ? AND type = ? ORDER BY rowid", (org, type))
+        return [(r["src"], r["dst"]) for r in rows]
+
     def edge(self, org: str, type: str, src: str, dst: str) -> dict | None:
         """The properties of the ``type`` edge from ``src`` to ``dst`` (None: there's none)."""
         if not isinstance(src, str) or not isinstance(dst, str):
