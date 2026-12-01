@@ -59,6 +59,84 @@ _MTTF_SAMPLES = 5000
 #: per day reads it on the diagram's clock.
 _DIAGRAM_UNIT: contextvars.ContextVar = contextvars.ContextVar("rbd_diagram_unit", default=None)
 
+#: The whole system's survived-to age (the Calculator's "Age now", ``conditional_age``) of the
+#: analysis being built, or 0. A block already known as of now (a condition-based unit judged on its
+#: readings, a wear block from its measured wear) is then built to start at that age (:class:`AsOfNow`).
+_SURVIVED_TO: contextvars.ContextVar = contextvars.ContextVar("rbd_survived_to", default=0.0)
+
+AS_OF_NOW_NOTE = ("{label} is already as of now ({why}), so the system's age of {age:g} isn't applied to it "
+                  "again: it is taken as working now and runs on from its own state.")
+
+
+class AsOfNow:
+    """A block already known as of now, in a diagram asked about at a survived-to age ``s``.
+
+    "Age now" conditions the whole system on having survived to ``s`` (``R(s + t) / R(s)``). A
+    condition-based block's life is already from now (its readings say how its unit stands), and a
+    wear block given a measured level is already from that level, so ageing them by ``s`` as well
+    would condition them twice. Here such a block is working at ``s`` and its own life starts there:
+    ``sf(x) = 1`` up to ``s`` and ``model.sf(x - s)`` after, so the system's ``R(s + t) / R(s)`` is
+    exactly the chance the system survives ``t`` more given it works now, with this block's future
+    from its own state. The block's own curve over ``t`` is then its life from now, unchanged.
+    """
+
+    def __init__(self, model, s: float, note: str):
+        self.model = model
+        self.s = float(s)
+        self.now_note = note
+        self.reading_note = getattr(model, "reading_note", None)
+
+    def _shift(self, x):
+        x = np.asarray(x, dtype=float)
+        return x, np.maximum(x - self.s, 0.0)
+
+    def sf(self, x):
+        x, u = self._shift(x)
+        return np.where(x <= self.s, 1.0, np.asarray(self.model.sf(u), dtype=float))
+
+    def ff(self, x):
+        return 1.0 - self.sf(x)
+
+    def df(self, x):
+        x, u = self._shift(x)
+        return np.where(x <= self.s, 0.0, np.asarray(self.model.df(u), dtype=float))
+
+    def hf(self, x):
+        x, u = self._shift(x)
+        return np.where(x <= self.s, 0.0, np.asarray(self.model.hf(u), dtype=float))
+
+    def Hf(self, x):
+        return -np.log(np.clip(self.sf(x), 1e-300, 1.0))
+
+    def cs(self, x, X):
+        return conditional_survival(self, x, X)
+
+    def qf(self, p):
+        return self.s + np.asarray(self.model.qf(p), dtype=float)
+
+    def random(self, size):
+        return self.s + np.asarray(self.model.random(size), dtype=float)
+
+    def mean(self):
+        return self.s + float(self.model.mean())
+
+    @property
+    def age(self):
+        return getattr(self.model, "age", None)
+
+
+def unwrap_now(model):
+    """The block's own model under an :class:`AsOfNow` (the model itself otherwise)."""
+    return model.model if isinstance(model, AsOfNow) else model
+
+
+def _as_of_now(node, where: str, why: str):
+    """``node`` started at the system's survived-to age when one is being asked about (else as it is)."""
+    s = _SURVIVED_TO.get() or 0.0
+    if s <= 0 or node is PerfectReliability:
+        return node
+    return AsOfNow(node, s, AS_OF_NOW_NOTE.format(label=where, why=why, age=s))
+
 
 class in_unit:
     """``with in_unit(graph.get("unit")):`` blocks built inside read that diagram's time unit (a
@@ -517,7 +595,7 @@ def _joint_reliability(model: dict, where: str, resolve_model):
         pred = joint_fit.predict(entry["model"], inp.get("covariates"), inp.get("markers"), inp.get("age"))
         node = JointNode(pred)
         node.reading_note = joint_reading_note(where, inp, model.get("unit") or entry.get("unit"))
-        return node
+        return _as_of_now(node, where, "judged on its unit's readings")
     except (FitError, TypeError, ValueError) as exc:
         raise AnalysisError(f"{where}: {exc}") from None
 
@@ -699,9 +777,13 @@ def _wear_reliability(model: dict, where: str):
                                 f"count {unit_in_text(model.get('unit'))}.")
         scale = c
     try:
-        return rbd_wear.build(model, where, model.get("_level"), scale)
+        built = rbd_wear.build(model, where, model.get("_level"), scale)
     except rbd_wear.WearError as exc:
         raise AnalysisError(str(exc)) from None
+    if model.get("_level") is not None:
+        # Its measured wear says how it stands now; a wear block with no level is aged like any other.
+        return _as_of_now(built, where, "from its measured wear")
+    return built
 
 
 def apply_levels(graph: dict, state: Optional[dict]) -> tuple[dict, Optional[dict], list]:
@@ -2292,6 +2374,9 @@ def _joint_hi(node) -> Optional[float]:
 
 def _model_hi(model) -> Optional[float]:
     """A sensible upper time bound for a single node's reliability."""
+    if isinstance(model, AsOfNow):
+        hi = _model_hi(model.model)
+        return model.s + hi if hi else None
     if _is_joint_node(model):
         return _joint_hi(model)
     hi = getattr(model, "_hi", None)
@@ -2443,17 +2528,23 @@ def _conditional_sf(model, times, s: float = 0.0, **sf_kwargs) -> np.ndarray:
     """Survival of a model over ``times``, conditioned on having survived to
     ``s`` when ``s > 0``.
 
-    Both the RBD (``rbd.cs``) and every node reliability — SurPyval
+    The RBD (``rbd.cs``) and most node reliabilities — SurPyval
     distributions, the redundancy/PH adapters, standby nodes and nested RBDs —
     expose ``cs(x, X)``, so the conditional survival ``R(t | s)`` is delegated
-    to that method across the board. With ``s == 0`` this is just ``R(t)``.
-    ``sf_kwargs`` (e.g. ``working_nodes``/``broken_nodes``) are forwarded to the
-    RBD's ``sf``/``cs`` — pass none for a plain node model.
+    to that method. A model without one (a wear process, SurPyval's
+    ``GammaProcessModel``/``WienerProcessModel``, whose life is the first
+    passage to its limit) gets ``R(s + t) / R(s)`` from its ``sf``: the chance
+    it lasts ``t`` more given it lasted to ``s``. With ``s == 0`` this is just
+    ``R(t)``. ``sf_kwargs`` (e.g. ``working_nodes``/``broken_nodes``) are
+    forwarded to the RBD's ``sf``/``cs`` — pass none for a plain node model.
     """
     times = np.atleast_1d(np.asarray(times, dtype=float))
     if not s or s <= 0:
         return np.asarray(model.sf(times, **sf_kwargs), dtype=float)
-    out = np.asarray(model.cs(times, float(s), **sf_kwargs), dtype=float)
+    if callable(getattr(model, "cs", None)):
+        out = np.asarray(model.cs(times, float(s), **sf_kwargs), dtype=float)
+    else:
+        out = np.asarray(conditional_survival(model, times, float(s)), dtype=float)
     out = np.where(np.isfinite(out), out, 0.0)
     return np.clip(out, 0.0, 1.0)
 
@@ -2686,7 +2777,7 @@ def _system_mttf(rbd, system, base_hi: float, s: float, overrides: dict) -> tupl
 def _is_joint_node(model) -> bool:
     from repyability import JointNode
 
-    return isinstance(model, JointNode)
+    return isinstance(unwrap_now(model), JointNode)
 
 
 JOINT_MEAN_NOTE = (
@@ -2980,10 +3071,15 @@ def analyze(
     resolve_subsystem = model_units.subsystem_resolver(resolve_subsystem, graph.get("unit"))
     args = (graph, resolve_subsystem, t_max, covariates, resolve_model, conditional_age, at_times, band,
             current_state, target_reliability, evaluate_at)
-    with collect_warnings(UserWarning, message=_CCF_WARNING.pattern) as caught:
-        # Every time, not once per place: each analysis builds its own RBD.
-        with in_unit(graph.get("unit")):
-            result, labels, notes = _analyze(*args)
+    survived = float(conditional_age) if conditional_age and conditional_age > 0 else 0.0
+    age_token = _SURVIVED_TO.set(survived)
+    try:
+        with collect_warnings(UserWarning, message=_CCF_WARNING.pattern) as caught:
+            # Every time, not once per place: each analysis builds its own RBD.
+            with in_unit(graph.get("unit")):
+                result, labels, notes = _analyze(*args)
+    finally:
+        _SURVIVED_TO.reset(age_token)
     # Standby blocks simulated (where the caller allows it, rbd_standby.simulation).
     simulated = rbd_standby.simulated_summary(rbd_standby.simulated_now())
     if simulated:
@@ -3025,6 +3121,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     notes.extend(rbd_tvc.notes_of(reliabilities))
     scheduled = rbd_tvc.info_of(reliabilities, (graph.get("unit") or "").strip())  # how each changing covariate is applied, beside the answer
     notes.extend(reading_notes(reliabilities))
+    notes.extend(m.now_note for m in reliabilities.values() if isinstance(m, AsOfNow))
     # RePyability's native what-if override for the system-level calls.
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
     sets = _structure_sets(rbd)
