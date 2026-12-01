@@ -229,6 +229,14 @@ def test_the_chance_of_no_failure_across_a_fleet_on_four_plans(setting):
     assert out["totals"]["no_failure"]["probability"] == pytest.approx(0.03225, abs=5e-4)
     assert out["totals"]["no_failure"]["text"].startswith("3.23% chance of no failure at all")
     assert out["totals"]["no_failure"]["percent"] == "3.23%"  # the one rounding, for the sentence and the tile
+    # How many pumps to hold for the year at 95%: 5 (97.9% chance of enough; 4 gives 91.7%), from the
+    # four rigs' counts convolved (planning values: simulation P(<=5) 0.9786).
+    sp = out["lines"]["totals"]["spares"]
+    hold = sp["like_items"]["hold"]
+    assert hold["level"] == 0.95 and hold["hold"] == 5
+    assert hold["enough"] == pytest.approx(0.979, abs=0.003) and hold["one_less"] == pytest.approx(0.917, abs=0.003)
+    assert len(sp["parts"]) == 1 and sp["parts"][0]["positions"] == 4 and sp["parts"][0]["hold"]["hold"] == 5
+    assert fl.hold_at(sp["parts"][0]["cdf"], 0.9)["hold"] == 4
 
 
 def test_one_life_has_no_independence_to_assume(setting):

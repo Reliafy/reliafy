@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, hourColumns, metaLine, percentText, planCompareRows, tableRows } from "./forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, tableRows } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -195,4 +195,17 @@ test("the headline's failures carry their 90% two-sided range; one rounding for 
   const hrs = headline(out, "hours");
   assert.match(hrs.lead, /^Hours not known in the next 12 months/);
   assert.doesNotMatch(hrs.lead, /0 h/);
+});
+
+test("how many to hold: per part at a service level, read off its count distribution", () => {
+  // The drill fleet's pumps (SUP-OPS-01): P(<=4) 0.917, P(<=5) 0.979, so hold 5 at 95% and 4 at 90%.
+  const cdf = [0.0323, 0.17, 0.42, 0.68, 0.917, 0.979, 0.996, 0.99999];
+  const sp = { parts: [{ name: "Hydraulic pump fails", positions: 4, expected: 2.65, cdf }], like_items: { expected: 2.65, cdf } };
+  const [row] = holdRows(sp, 0.95);
+  assert.deepEqual([row.name, row.where, row.hold, row.enough, row.oneLess], ["Hydraulic pump fails", "4 positions", 5, 0.979, 0.917]);
+  assert.equal(holdRows(sp, 0.9)[0].hold, 4);
+  assert.equal(holdRows(sp, 0.95).length, 1); // one part: no "all like items" row
+  const two = { ...sp, parts: [...sp.parts, { name: "Seal leaks", positions: 1, expected: 0.2, cdf: [0.82, 0.98, 0.99999] }] };
+  assert.deepEqual(holdRows(two, 0.95).map((r) => [r.name, r.hold]), [["Hydraulic pump fails", 5], ["Seal leaks", 1], ["All like items", 5]]);
+  assert.equal(holdAt([], 0.95), null);
 });

@@ -29,7 +29,8 @@ import {
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
-import { byPeriodCsv, cells, countText, headline, hourColumns, hoursText, metaLine, planCompareRows, tableRows, tidyMoney } from "../forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, tableRows, tidyMoney } from "../forecastLines.js";
+import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
@@ -354,11 +355,56 @@ function FromRecords({ view, from, root }) {
               <p className="rs-note">A total with a gap is the known total: it leaves these out rather than guess them.</p>
             </section>
           )}
+          {view.value === "spares" && <RecordsHold out={out} />}
           <PlanWhatIf out={out} root={root} money={money} asked={planAsk} onAsk={setPlanAsk} busy={busy} error={got.error} />
           <ByPeriodRecords out={out} money={money} />
         </Card>
       )}
     </div>
+  );
+}
+
+// Spares: how many to hold, on a forecast opened from the Explorer: a service level (the chance of not
+// running out over the window, the window being the lead time: the year's spares bought now) and, per part,
+// the stock that reaches it, read off each part's count distribution through each position's own plan.
+// The same service levels as the quick tool's spares card (sparesPlan.js). Changing the level needs no
+// new forecast: the distribution is already here.
+function RecordsHold({ out }) {
+  const [level, setLevel] = useState(0.95);
+  const sp = out.lines?.totals?.spares;
+  const rows = holdRows(sp, level);
+  const span = out.of?.starts_later ? `from ${out.of.span_text}` : `in ${out.of?.window?.text || `the next ${out.of?.months || 12} months`}`;
+  return (
+    <Section title="Spares: how many to hold" className="ft-hold">
+      <div className="ft-hold-level">
+        <Field label="Service level" help={`The chance of not running out ${span}, the window as the lead time.`}>
+          <Select value={String(level)} ariaLabel="Service level" onChange={(v) => setLevel(Number(v))}
+                  options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
+        </Field>
+      </div>
+      {!rows.length ? <p className="rs-note">No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</p> : (
+        <>
+          <p className="ft-lead-line">{rows.filter((r) => !r.total).map((r) => (
+            <span key={r.key}>Hold <b>{r.hold}</b> for {r.name} ({percentText(r.enough)} chance of enough{r.hold > 0 ? `; ${r.hold - 1} gives ${percentText(r.oneLess)}` : ""}). </span>
+          ))}</p>
+          <div className="maint-scroll">
+            <table className="lib-table ft-table">
+              <caption className="sr-only">How many to hold at {levelText(level)}</caption>
+              <thead><tr><th scope="col">Part</th><th scope="col" className="num">Failures expected</th><th scope="col" className="num">Hold</th>
+                <th scope="col" className="num">Chance of enough</th><th scope="col" className="num">With one fewer</th></tr></thead>
+              <tbody>{rows.map((r) => (
+                <tr key={r.key} className={r.total ? "ft-group" : undefined}>
+                  <th scope="row"><span className="ft-owner">{r.name}</span>{r.where && <span className="ft-owner-meta">{r.where}</span>}</th>
+                  <td className="num">{countText(r.expected)}</td><td className="num"><b>{r.hold}</b></td>
+                  <td className="num">{percentText(r.enough)}</td><td className="num">{r.hold > 0 ? percentText(r.oneLess) : "\u2014"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="rs-note">{sp.hold_note}</p>
+        </>
+      )}
+    </Section>
   );
 }
 

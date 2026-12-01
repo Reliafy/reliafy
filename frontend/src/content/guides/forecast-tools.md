@@ -169,6 +169,13 @@ found**, on the Maintenance tab). The same
   through with no failure 90.5% of the time. With a check counted, it's the
   chance every failure there would have been is found in time.
 
+On **Spares**, **Spares: how many to hold** takes a **Service level** (the
+chance of not running out over the window, the window being the lead time)
+and gives, for each part, the stock that reaches it, through each position's
+own plan. For example, four drill rigs' hydraulic pumps, each rig on its own
+plan, 2.65 failures expected in the year: hold 5 for 95% (97.9% chance of
+enough; 4 gives 91.7%).
+
 **Not counted** lists every gap with a link to where it's fixed: a failure mode
 with no cost of a failure (its failures are still counted, their cost isn't), a
 check with no P-F interval (its finds aren't counted, so every failure goes to

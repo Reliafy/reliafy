@@ -149,6 +149,45 @@ def _chance_sum(parts) -> dict | None:
     return {"expected": mean, "interval": [lo, hi], "method": "sampled"}
 
 
+HOLD_LEVEL = 0.95  # the service level a part's "how many to hold" is given at; the page can change it
+
+
+def _count_cdf(pmfs: list[list[float]]) -> list[float] | None:
+    """The chance of that many or fewer, for 0, 1, 2… of a count summed over independent lives (each
+    one's pmf): worked out exactly, else sampled (seeded). Cut once it reaches 0.99999, so any service
+    level up to 99.9% can be read off it. None with nothing to go on."""
+    if not pmfs:
+        return None
+    dist: dict | None = {0.0: 1.0}
+    for p in pmfs:
+        dist = _convolve(dist, {float(n): float(q) for n, q in enumerate(p) if q > 0}) if dist is not None else None
+    if dist is not None:
+        top = int(round(max(dist)))
+        mass = np.zeros(top + 1)
+        for x, px in dist.items():
+            mass[int(round(x))] += px
+    else:
+        rng = np.random.default_rng(20261201)
+        total = np.zeros(SAMPLES, dtype=int)
+        for p in pmfs:
+            q = np.clip(np.asarray(p, dtype=float), 0, None)
+            total += rng.choice(q.size, size=SAMPLES, p=q / q.sum())
+        mass = np.bincount(total).astype(float)
+    cdf = np.minimum(np.cumsum(mass) / mass.sum(), 1.0)
+    cut = int(np.searchsorted(cdf, 0.99999 - 1e-12))
+    return [round(float(c), 6) for c in cdf[: min(cut + 1, len(cdf))]]
+
+
+def hold_at(cdf: list[float] | None, level: float = HOLD_LEVEL) -> dict | None:
+    """How many to hold for a service level (the chance of not running out over the window): the
+    smallest stock whose chance of that many failures or fewer reaches it. {level, hold, enough (its
+    chance), one_less (the chance with one fewer)}."""
+    if not cdf:
+        return None
+    at = min(int(np.searchsorted(np.asarray(cdf), level - 1e-9)), len(cdf) - 1)
+    return {"level": level, "hold": at, "enough": cdf[at], "one_less": cdf[at - 1] if at > 0 else 0.0}
+
+
 def _count_range(pmf: list[float] | None, share: float) -> list | None:
     """The 90% range of the count of failures × a share kept (found, or missed)."""
     if pmf is None:
@@ -467,6 +506,16 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
                 cur["owners"].append(x["owner"])
     # The like items failures use: one range over every life (independent).
     likes = _chance_sum(spare_parts) if spare_parts else None
+    # How many to hold, per part (each failure mode's like items, over every position it's on) and for
+    # them all: the count's chance of that many or fewer (cdf) and the stock at the default service level.
+    hold_parts = []
+    for g in groups.values():
+        cdf = _count_cdf(g["pmfs"]) if g["ranged"] else None
+        if cdf:
+            hold_parts.append({"name": g["owner"], "positions": len(g["positions"]),
+                               "expected": _r(sum(sum(n * q for n, q in enumerate(p)) for p in g["pmfs"])),
+                               "cdf": cdf, "hold": hold_at(cdf)})
+    likes_cdf = _count_cdf([x[0] for x in spare_parts]) if likes else None
 
     # Not counted: every gap, with where to fix it.
     prompts = fc.get("prompts") or {}
@@ -518,8 +567,13 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
         "totals": {"hours": hours_total, "cost": cost_total,
                    "spares": {"items": list(spares.values()),
                               "like_items": ({"expected": _r(likes["expected"]),
-                                              "interval": [_r(likes["interval"][0]), _r(likes["interval"][1])]}
+                                              "interval": [_r(likes["interval"][0]), _r(likes["interval"][1])],
+                                              "cdf": likes_cdf, "hold": hold_at(likes_cdf)}
                                              if likes else None),
+                              "parts": hold_parts,
+                              "hold_note": ("How many to hold: the smallest stock with at least the service level's "
+                                            "chance of not running out over the window (the lead time), failures "
+                                            "replaced with like items, the lives failing independently."),
                               "known": not gaps["spares"], "leaves_out": gaps["spares"]}},
         "not_counted": not_counted,
         "range": "90% two-sided: the 5th to the 95th percentile",
