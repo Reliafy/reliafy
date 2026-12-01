@@ -85,7 +85,7 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
   };
 
   return (
-    <Section title={`${TITLES[kind]}${old && kind !== "fit" ? ` ${old.name}` : ""}`}>
+    <Section title={`${TITLES[kind]}${old && kind !== "fit" ? ` ${old.name}` : ""} ${kind === "remove" ? "from" : kind === "fit" ? "in" : "at"} ${position?.name || "this position"}`}>
       <form className="td-fit-form" onSubmit={submit} aria-label={`${TITLES[kind]} at ${position?.name || "this position"}`}>
         <p className="td-quiet">
           {kind === "replace" ? "A renewal: the old item comes out with how it ended and the new one goes in the same day, so this position's tasks and its life data start again from then."

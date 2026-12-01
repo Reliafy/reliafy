@@ -1892,7 +1892,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     else if (id === "model-use") {
       linkPositionModel(position.id, { use_link_id: link.id }).then(() => {
         say(`${link.model?.name || link.name} is now ${position.name}'s model in use.`);
-        pmodels.load();
+        pmodels.load(position.id);
       }, (e) => say(e.message, "error"));
     }
     else if (id === "model-bayes") {
@@ -1902,7 +1902,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     }
     else if (id === "model-params-edit") setModelModal({ kind: "params", position, link });
     else if (id === "model-replace") setModelModal({ kind: "assign", position, link });
-    else if (id === "model-unlink") unlinkModel(confirm, link, (text) => { say(text); setPanel(false); setRcmFocus(null); pmodels.load(); });
+    else if (id === "model-unlink") unlinkModel(confirm, link, (text) => { say(text); setPanel(false); setRcmFocus(null); pmodels.load(link.position_id || position.id); });
   };
   // The Missions tab: a mission opens in the table area (?mission=<RBD id>:<mission id>&on=<position>).
   // `phase`: the phase to open it on (its index: a phase row's), its name field focused.
@@ -3293,7 +3293,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                 meta={pmodels.links ? (
                   <span className="tt-rollup mt-rollup">
                     {modelRollup(posRow, false) || classModelHint(display.rows.get(posRow.key) || posRow, pmodels.classModels)
-                      || (posRow.ref.never_fails ? NEVER_FAILS : "No models here yet")}
+                      || (posRow.ref.never_fails ? NEVER_FAILS : pmodels.pending.has(posRow.key) ? "Updating…" : "No models here yet")}
                     {/* The missions here and below, and how many are worked out (none: nothing said). */}
                     {pmissions.links && (display.rows.get(posRow.key)?.mall?.missions || 0) > 0 && (
                       <>{" · "}<MissionRollup text={missionHeadRollup(display.rows.get(posRow.key))}
@@ -3499,7 +3499,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // table keeps its width. Not on a phone, where the tree is the screen (the ⋯ menu and the Summary have it).
   const posSums = posRow?.type === "pos" ? display.rows.get(posRow.key) : null;
   const modelsLanding = modelsOn && !phone && !panePosition && !!pmodels.links && !!posSums
-    && (posSums.lsum?.n || 0) === 0 && ((posSums.lall?.n || 0) === 0 || (posRow.depth || 0) > 0);
+    && !pmodels.pending.has(posRow.key) && (posSums.lsum?.n || 0) === 0 && ((posSums.lall?.n || 0) === 0 || (posRow.depth || 0) > 0);
   const lifeAddRow = modelsOn && !panePosition && lifeAdd && posRow?.type === "pos" && posRow.key === lifeAdd ? posRow : null;
   // Marked as never failing (a frame: it always works), or marked back, from the landing.
   const markNeverFails = (key, on) => setNeverFails(key, on).then(() => {
@@ -3514,7 +3514,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       <ParamsPanel key={lifeAddRow.key} position={{ id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position" }}
                    onCancel={() => setLifeAdd(null)}
                    onFit={() => { setLifeAdd(null); attachAt(lifeAddRow.key, "model-attach-fit-life"); }}
-                   onDone={(made, text) => { setLifeAdd(null); say(text); pmodels.load(); }} />
+                   onDone={(made, text) => { setLifeAdd(null); say(text); pmodels.load(lifeAddRow.key); }} />
     </div>
   ) : modelsLanding ? (
     <div className="rw tt-side">
@@ -3614,7 +3614,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       say(text);
       // The new row picked and brought into view once the models are read again.
       if (made?.id) pending.current = modelKey(made.id);
-      pmodels.load();
+      pmodels.load(made?.position_id || null);
     },
   } : null;
   const predictLink = seed ? seed.link : panePosition ? predictionOf(panePosition.id) : null;
@@ -3963,7 +3963,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       )}
       {modelModal?.kind === "library" && (
         <LibraryAttachModal position={modelModal.position} onClose={() => setModelModal(null)}
-                            onDone={(made, text) => { setModelModal(null); say(text); pmodels.load(); }}
+                            onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); pmodels.load(at); }}
                             onBind={(rec) => {
                               // A record with covariates (NSWC-11's conditions, a pipe's length, the clock,
                               // the demands a year, a handbook part's environment...): which are fixed
@@ -3979,7 +3979,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       )}
       {modelModal?.kind === "params" && (
         <ParamsModal position={modelModal.position} link={modelModal.link || null} onClose={() => setModelModal(null)}
-                     onDone={(made, text) => { setModelModal(null); say(text); pmodels.load(); }} />
+                     onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); pmodels.load(at); }} />
       )}
       {modelModal?.kind === "rbd-link" && (
         <RbdLinkModal position={modelModal.position} onClose={() => setModelModal(null)}
@@ -4004,7 +4004,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                      }} />
       )}
       <ModelDialogs modal={["rbd-link", "rbd-new", "params", "library", "to-library"].includes(modelModal?.kind) ? null : modelModal} onClose={() => setModelModal(null)}
-                    onDone={(made, text) => { setModelModal(null); say(text); pmodels.load(); }} />
+                    onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); pmodels.load(at); }} />
       <MeasDialogs modal={measModal} onClose={() => setMeasModal(null)} onSaid={(text) => say(text)}
                    onDone={() => { setMeasModal(null); meas.load(); }} />
       {moving && (moving.src || moving.taskFrom) && (
