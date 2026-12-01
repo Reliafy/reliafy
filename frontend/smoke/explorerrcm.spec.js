@@ -46,7 +46,7 @@ async function plant(request, tag) {
     data: { consequence: "operational", decision: { outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: "sample-model-bearings-weibull" } } },
   });
   expect(res.ok()).toBeTruthy();
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Rcm unit ${tag}`, serial: `RU-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Rcm unit ${tag}`, serial: `RU-${tag}` }, on: "2025-06-02" });
   return { top, pump, motor, fns, mode };
 }
 

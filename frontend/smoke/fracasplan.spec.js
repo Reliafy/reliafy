@@ -18,7 +18,7 @@ test("FRACAS: report, analyse, change the plan, verify and close", async ({ page
   const off = (await (await request.get("/api/config")).json()).work_management === false;
   const tag = `f${Date.now()}`;
   const pump = await postOk(request, `${M}/positions`, { name: `FRACAS pump ${tag}` });
-  await postOk(request, `${M}/positions/${pump.id}/fit`, { new_item: { name: `FRACAS unit ${tag}`, serial: `FU-${tag}` } });
+  await postOk(request, `${M}/positions/${pump.id}/fit`, { new_item: { name: `FRACAS unit ${tag}`, serial: `FU-${tag}` }, on: "2025-06-02" });
   const mode = await postOk(request, `${M}/positions/${pump.id}/failure-modes`, { text: "Bearing seized" });
   const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, {
     name: "Grease bearings", interval: 6, unit: "months", failure_mode_id: mode.id });

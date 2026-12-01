@@ -336,7 +336,7 @@ def test_read_only_token_reads_but_cant_write(env):
                 await client.call_tool("maintenance", {"action": "guide", "topic": "data"}),
                 await _get(client, "position", "nope"),
                 await _do(client, "maintenance", "positions.create", name="Pump"),
-                await _do(client, "maintenance", "workspace.set_time_zone", time_zone="Australia/Brisbane"))
+                await _do(client, "maintenance", "workspace.time_zone", time_zone="Australia/Brisbane"))
 
     overview, locations, guide, missing, create, tz = _session(read, flow)
     assert not overview.is_error and not locations.is_error and not guide.is_error
@@ -430,7 +430,7 @@ def test_fitting_a_class_model_is_pro_only_but_the_tools_other_actions_are_not(f
         names = {t.name for t in (await client.list_tools()).tools}
         assert "maintenance" in names
         _ok(await _do(client, "maintenance", "positions.create", name="Pump", position_class="Pool pump"))
-        costs = await _do(client, "maintenance", "reliability.set_class_costs", position_class="Pool pump",
+        costs = await _do(client, "maintenance", "reliability.class_costs", position_class="Pool pump",
                           planned_cost=100, failure_cost=1000)
         fit = await _do(client, "maintenance", "reliability.fit_class_model", position_class="Pool pump")
         return costs, fit
@@ -692,7 +692,7 @@ def test_structured_fields_through_mcp(env):
         assert bad.is_error and "http" in bad.content[0].text
         _ok(await _do(client, "maintenance", "attachments.add_document", url="https://example.com/ds",
                       position_class="Pool pump", kind="datasheet"))
-        cls = _ok(await _do(client, "maintenance", "reliability.set_class_costs", position_class="Pool pump",
+        cls = _ok(await _do(client, "maintenance", "reliability.class_costs", position_class="Pool pump",
                             replacement_cost={"amount": 800}))
         assert cls["replacement_cost"]["amount"] == 800 and cls["documents"][0]["kind"] == "datasheet"
         assert cls["costs"]["planned_cost"] is None
@@ -733,7 +733,7 @@ def test_a_parts_list_through_mcp(env):
         detail = _ok(await _get(client, "work_order", wo["id"]))
         closed = _ok(await _do(client, "maintenance", "work_orders.close", work_order_id=wo["id"],
                                actions=[{"kind": "replace", "part_id": part, "from_location_id": store}]))
-        removed = _ok(await _do(client, "maintenance", "parts.remove_from_position", listing_id=lid))
+        removed = _ok(await _do(client, "maintenance", "parts.remove_listing", listing_id=lid))
         return overview, cover, changed, got, position, detail, closed, removed
 
     overview, cover, changed, got, position, detail, closed, removed = _session(env["token"], flow)
@@ -848,9 +848,9 @@ def test_the_workspaces_time_zone_over_mcp(env):
     async def flow(client):
         before = _ok(await client.call_tool("maintenance", {"action": "overview"}))
         assert before["time_zone"] is None and before["today"]
-        bad = await _do(client, "maintenance", "workspace.set_time_zone", time_zone="Mars/Olympus_Mons")
+        bad = await _do(client, "maintenance", "workspace.time_zone", time_zone="Mars/Olympus_Mons")
         assert bad.is_error and "isn't a time zone" in bad.content[0].text
-        assert _ok(await _do(client, "maintenance", "workspace.set_time_zone", time_zone="Australia/Brisbane")) == {
+        assert _ok(await _do(client, "maintenance", "workspace.time_zone", time_zone="Australia/Brisbane")) == {
             "time_zone": "Australia/Brisbane"}
         after = _ok(await client.call_tool("maintenance", {"action": "overview"}))
         assert after["time_zone"] == "Australia/Brisbane"
@@ -926,7 +926,7 @@ def test_item_classes_and_the_nameplate_flow_over_mcp(env):
                                       "restore_condition", "apply_condition", "exclude_condition",
                                       "remove_condition", "import_conditions"]
         assert [a.split(".", 1)[1] for a in enum if a.startswith("manufacturers.")] == [
-            "create", "update", "merge", "retire", "restore", "link", "link_by_name"]
+            "create", "update", "merge", "retire", "restore", "link", "link_names"]
         assert _ok(await _list(client, "item_classes"))["tree"] == []
         dry = _ok(await _do(client, "maintenance", "item_classes.load_starter"))
         assert dry["dry_run"] and dry["source"] == "Reliafy starter taxonomy"
@@ -960,7 +960,7 @@ def test_item_classes_and_the_nameplate_flow_over_mcp(env):
         assert wrong.is_error and "m3/h" in wrong.content[0].text
         listed = _ok(await _list(client, "items", item_class_id=pump["id"]))
         by_maker = _ok(await _list(client, "parts", manufacturer_id=ksb["id"]))
-        linked = _ok(await _do(client, "maintenance", "manufacturers.link_by_name", dry_run=False))
+        linked = _ok(await _do(client, "maintenance", "manufacturers.link_names", dry_run=False))
         exported = _ok(await _list(client, "item_classes", format="csv"))
         imported = _ok(await _do(client, "maintenance", "item_classes.import", csv="path,code\nSkids > Pump skid,SK\n"))
         both = await _do(client, "maintenance", "item_classes.import")

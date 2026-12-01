@@ -26,7 +26,7 @@ async function plant(request, tag) {
   const pool = await post(`${M}/positions`, { name: `Report pool ${tag}`, location_id: site.id });
   const circ = await post(`${M}/positions`, { name: `Report circulation ${tag}`, parent_id: pool.id });
   const pump = await post(`${M}/positions`, { name: `Report pump ${tag}`, parent_id: circ.id });
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Report unit ${tag}`, serial: `RU-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Report unit ${tag}`, serial: `RU-${tag}` }, on: "2025-06-02" });
   return { site, pool, circ, pump };
 }
 

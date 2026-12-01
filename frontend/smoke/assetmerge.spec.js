@@ -21,7 +21,7 @@ async function twoAssets(request, tag) {
   await post("/positions", { name: `Main pump ${tag}`, location_id: hall.id });
   const station = await post("/locations", { name: `Pump station 2 ${tag}` });
   const booster = await post("/positions", { name: `Booster ${tag}`, location_id: station.id });
-  await post(`/positions/${booster.id}/fit`, { new_item: { name: `Booster unit ${tag}`, serial: `BU-${tag}` } });
+  await post(`/positions/${booster.id}/fit`, { new_item: { name: `Booster unit ${tag}`, serial: `BU-${tag}` }, on: "2025-06-02" });
   await post(`/positions/${booster.id}/failure-modes`, { text: `Seal leaks ${tag}`, function: `Boost ${tag}`, failure: `No boost ${tag}` });
   return { site, hall, station, booster };
 }

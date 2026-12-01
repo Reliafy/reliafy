@@ -198,7 +198,7 @@ def test_costs_through_the_rest_routes(api, monkeypatch):  # noqa: F811
 
 
 def test_costs_over_mcp(env):  # noqa: F811
-    """failure_modes.update and reliability.set_class_costs take the figures; the forecast tool reads them."""
+    """failure_modes.update and reliability.class_costs take the figures; the forecast tool reads them."""
     from backend.tests.test_maintenance_mcp import _do, _get, _ok, _session
 
     async def flow(client):
@@ -206,7 +206,7 @@ def test_costs_over_mcp(env):  # noqa: F811
         mode = _ok(await _do(client, "maintenance", "failure_modes.add", position_id=pos, text="Seal leaks"))["id"]
         set_ = _ok(await _do(client, "maintenance", "failure_modes.update", failure_mode_id=mode, failure_cost=1500,
                              downtime_hours=3))
-        cls = _ok(await _do(client, "maintenance", "reliability.set_class_costs", position_class="Pumps",
+        cls = _ok(await _do(client, "maintenance", "reliability.class_costs", position_class="Pumps",
                             downtime_rate=40))
         cleared = _ok(await _do(client, "maintenance", "failure_modes.update", failure_mode_id=mode,
                                 clear=["downtime_hours"]))

@@ -4,6 +4,7 @@ replacement's answer never replaces the check's P-F working, the new task never 
 working as its own, and the forecast counts both tasks: the check's detection and the
 replacement's renewal."""
 
+from backend.maintenance.service import _server_today as _today
 from backend.tests.test_maintenance_rcm_api import api  # noqa: F401 - fixture
 from backend.tests.test_rcm_intervals import _decision_in, _mode
 
@@ -27,7 +28,7 @@ def _belt(api):
     r = api.post(f"{M}/positions/{position_id}/models", json={"model_id": model["id"], "failure_mode_ids": [mode_id]})
     assert r.status_code == 200, r.text
     # A belt fitted new today, flying 20 hours a week (about 1,040 a year).
-    r = api.post(f"{M}/positions/{position_id}/fit", json={"new_item": {"name": "Belt SN1"}})
+    r = api.post(f"{M}/positions/{position_id}/fit", json={"new_item": {"name": "Belt SN1"}, "on": _today()})
     assert r.status_code == 200, r.text
     r = api.put(f"{M}/positions/{position_id}/operating-plan",
                 json={"plan": {"background": {"kind": "rate", "amount": 20, "per": "week"}}})

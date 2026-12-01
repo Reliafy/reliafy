@@ -27,7 +27,7 @@ async function plant(request, tag) {
   const prop = await post(`${M}/positions`, { name: `Zdel propulsion ${tag}`, parent_id: top.id });
   const motor = await post(`${M}/positions`, { name: `Zdel motor ${tag}`, parent_id: prop.id });
   const esc = await post(`${M}/positions`, { name: `Zdel esc ${tag}`, parent_id: prop.id });
-  await post(`${M}/positions/${motor.id}/fit`, { new_item: { name: `Zdel unit ${tag}` } });
+  await post(`${M}/positions/${motor.id}/fit`, { new_item: { name: `Zdel unit ${tag}` }, on: "2025-06-02" });
   await post(`${M}/positions/${motor.id}/tasks`, { name: `Zdel grease ${tag}`, interval: 3, unit: "months" });
   await post(`${M}/work-orders`, { position_id: esc.id, title: `Zdel check ${tag}` });
   return { top, prop, motor, esc };

@@ -235,7 +235,7 @@ GET_KINDS: Table = {
         connections), and whether redundancy covers it."""),
     "photo_link": ("id", "", """id = a link_id from maintenance attachments.photo_link. The photos added
         through it so far, and any location a photo carried with the user's answer (saved / declined / null =
-        not answered). Unanswered: ask the user before set_coordinates; never save it unasked."""),
+        not answered). Unanswered: ask the user before set_coords; never save it unasked."""),
     "function": ("id", "", "A function in full: its notes (with the working behind its standard) and documents."),
     "document": ("id", "", """A document on an item, position, function or class. A stored PDF has open_url and
         download_url: no sign-in, for 15 minutes; read it again for new ones."""),
@@ -332,7 +332,7 @@ POSITIONS: Table = {
         (location_id: positions inside without their own follow) or clear_location true to inherit its parent's
         again. never_fails true: it always works (a frame), so it wants no life model; false undoes it. operating_plan: how it runs (guide topic operating_plan); end_operating_plan true stops its own
         plan from until (default today)."""),
-    "add_several": ("parent_id pattern count", "start position_class tag_pattern dry_run", """Several like
+    "add_many": ("parent_id pattern count", "start position_class tag_pattern dry_run", """Several like
         positions at once inside a position, an item or a product's design: pattern 'Motor {n}' x count 8 makes
         Motor 1 to Motor 8 (start: the first number). A name already there is skipped. dry_run (default true)
         lists the names; undo in the answer takes them back."""),
@@ -347,7 +347,7 @@ POSITIONS: Table = {
     "restore": ("position_id", "cascade", """Bring a retired position back (its parent must be in use); cascade
         true undoes its latest delete with everything that took."""),
     "out_of_service": ("position_id reason", "until start", "Out of service (being rebuilt, drained) from start (today) until a date, or open-ended: its tasks aren't due or late meanwhile."),
-    "back_in_service": ("position_id", "", "Back in service now."),
+    "in_service": ("position_id", "", "Back in service now."),
     "log_event": ("position_id event_type", "note on", """Log something that happened there (a storm, a
         lightning strike, an overflow; on: the day, default today): each task on it or inside it whose trigger
         names that event raises its work order, unless one is open. Returns work_orders_raised."""),
@@ -364,7 +364,7 @@ FITMENTS: Table = {
         date it went in, rough if need be ('2022', or a day with from_precision 'estimated'); required, or
         date_unknown true when nobody knows (never left to default to today). A new item renews
         the position's tasks. To replace an item, close a work order with a replace action instead."""),
-    "fit_every_empty": ("root_id on", "from_precision leaves_only name_from dry_run", """A new item fitted
+    "fit_empty": ("root_id on", "from_precision leaves_only name_from dry_run", """A new item fitted
         on one date to every empty position inside root_id (a built item's top position, a position or a
         place): fit, once per position. Items are named after the position (name_from class: its class).
         leaves_only true leaves positions with positions inside them empty. dry_run (default true) lists
@@ -397,7 +397,7 @@ ITEMS: Table = {
         had. Not while fitted or with open work orders; its own tasks are retired with it."""),
     "restore": ("item_id", "", "Bring a retired item back (with the tasks retired with it)."),
     "out_of_service": ("item_id reason", "until start", "Out of service (being rebuilt, drained) from start (today) until a date, or open-ended: its tasks aren't due or late meanwhile."),
-    "back_in_service": ("item_id", "", "Back in service now."),
+    "in_service": ("item_id", "", "Back in service now."),
     "update": ("item_id", "name serial part_number manufacturer model notes append_note nameplate purchase_date "
                "in_service_date manufacture_date replacement_cost warranty clear", """Change an item's details.
         After reading a nameplate: make in manufacturer, the model, the serial, everything else on the plate in
@@ -693,7 +693,7 @@ SIGNALS: Table = {
     "update_band": ("point_id", "name low high axis unit alarm_above alarm_below warn_above warn_below clear_limits",
                     """Change a band: name and limits in place; a new range starts a new version from now (the old
         values stay as measured, the trend shows the change). clear_limits: list of limit names to remove."""),
-    "set_storage_cap": ("", "cap_mb", "Warn on channel pages above cap_mb of snapshots (none clears; deletes nothing)."),
+    "storage_cap": ("", "cap_mb", "Warn on channel pages above cap_mb of snapshots (none clears; deletes nothing)."),
     "add_level": ("channel_id name stat", "axis alarm_above alarm_below warn_above warn_below", """An overall level of each snapshot as a
         measurement point: stat rms, peak, crest, kurtosis, mean or value (a scalar channel, e.g. pressure)."""),
     "remove_band": ("point_id", "reason", """Stop a band or level adding values (its recorded values stay)."""),
@@ -754,7 +754,7 @@ PARTS: Table = {
     "update_on_position": ("listing_id", "role quantity critical min_on_hand notes", """Change a parts-list entry
         (ids in the position's parts_list); critical false drops the minimum. For a different part, remove it and
         add the other."""),
-    "remove_from_position": ("listing_id", "",
+    "remove_listing": ("listing_id", "",
                              "Take an entry off a position's parts list (the part stays in the catalogue)."),
     # Product structure (#435): how-to in the guide's structure topic.
     "add_component": ("part_id component_id", "quantity ref",
@@ -772,7 +772,7 @@ STRUCTURE_ACTIONS = ("add_component", "update_component", "remove_component", "s
                      "import_bom", "build_positions")
 
 RELIABILITY: Table = {
-    "set_class_costs": ("position_class", "planned_cost failure_cost availability_target replacement_cost "
+    "class_costs": ("position_class", "planned_cost failure_cost availability_target replacement_cost "
                         "clear_replacement_cost downtime_hours downtime_rate", """What a planned replacement and a
         failure cost for a position class (same currency), and the availability a hidden function must reach
         (e.g. 0.99): proposed intervals are optimised against them. replacement_cost: the default for items with
@@ -880,7 +880,7 @@ MANUFACTURERS: Table = {
     "restore": ("manufacturer_id", "", "Bring a retired entry back."),
     "link": ("target_id manufacturer_id", "", """Link an item or (preferably) a part to its maker; manufacturer_id
         'none' unlinks. Its typed manufacturer text stays (or takes the register's name if it had none)."""),
-    "link_by_name": ("", "dry_run", """Link every item and part whose typed manufacturer matches an entry and has
+    "link_names": ("", "dry_run", """Link every item and part whose typed manufacturer matches an entry and has
         no link yet; unmatched lists the texts that matched nothing, most used first. dry_run default true."""),
 }
 
@@ -888,7 +888,7 @@ ATTACHMENTS: Table = {
     "photo_link": ("target_id", "caption", """A link for the user to add up to 20 photos of a position, location,
         item or work order from a phone in the next 30 minutes, with no sign-in. Give them the url (you can't
         send a photo file yourself). Then maintenance get.photo_link, and maintenance view_photo."""),
-    "set_coordinates": ("target_id lat lon", "source", """Save a position's, item's or location's latitude and
+    "set_coords": ("target_id lat lon", "source", """Save a position's, item's or location's latitude and
         longitude (a work order's go on its position). source manual (default) or photo: use a photo's location
         only when the user has said to."""),
     "remove_photo": ("photo_id", "", "Remove a photo (the history keeps that it was there; the image is deleted)."),
@@ -904,10 +904,10 @@ ATTACHMENTS: Table = {
     "remove_document": ("document_id", "",
                         "Remove a document (ids in the documents on the item, position or class); a kept PDF is "
                         "deleted."),
-    "update_document": ("document_id", "title kind", "Change a document's title or kind."),
-    "restore_document": ("document_id", "", "Put a removed link back (a deleted PDF can't come back: add it again)."),
+    "update_doc": ("document_id", "title kind", "Change a document's title or kind."),
+    "restore_doc": ("document_id", "", "Put a removed link back (a deleted PDF can't come back: add it again)."),
     "update_photo": ("photo_id", "caption", "Change a photo's caption ('' clears it)."),
-    "clear_coordinates": ("target_id", "", "Take a position's, item's or location's coordinates off."),
+    "clear_coords": ("target_id", "", "Take a position's, item's or location's coordinates off."),
 }
 
 # How often to do an RCM task: exact calculators, free on every plan. The fixed-interval
@@ -954,7 +954,7 @@ RCM: Table = {
 
 
 WORKSPACE: Table = {
-    "set_time_zone": ("time_zone", "", """Where the workspace is, so today, due dates and overdue follow its
+    "time_zone": ("time_zone", "", """Where the workspace is, so today, due dates and overdue follow its
         local calendar: an IANA name ('Australia/Brisbane', 'Europe/London'); '' clears it (UTC). Ask the user
         rather than guessing."""),
     "import_history": ("rows", "dry_run sheet", """Bring an existing history in: positions (made from their paths),
@@ -1703,11 +1703,11 @@ def register() -> None:
                               tag: str | None = None, position_class: str | None = None,
                               description: str | None = None, operating_context: str | None = None,
                               pattern: Annotated[str | None, Field(description=(
-                                  "add_several: the names, {n} the number ('Motor {n}')."))] = None,
+                                  "add_many: the names, {n} the number ('Motor {n}')."))] = None,
                               count: Annotated[int | None, Field(ge=1, le=100, description=(
-                                  "add_several: how many."))] = None,
+                                  "add_many: how many."))] = None,
                               tag_pattern: Annotated[str | None, Field(description=(
-                                  "add_several: their tags, {n} the number ('M{n}')."))] = None,
+                                  "add_many: their tags, {n} the number ('M{n}')."))] = None,
                               location_id: str | None = None, move_to_top_level: bool | None = None,
                               clear_location: bool | None = None,
                               reason: str | None = None, cascade: bool | None = None,
@@ -1716,7 +1716,7 @@ def register() -> None:
                                   "out_of_service: the return date (none: open-ended). update with "
                                   "end_operating_plan: the day it stops."))] = None,
                               start: Annotated[str | None, Field(description=(
-                                  "out_of_service: the first day out (default today). add_several: the first "
+                                  "out_of_service: the first day out (default today). add_many: the first "
                                   "number (default 1)."))] = None,
                               event_type: str | None = None, note: str | None = None,
                               on: Annotated[str | None, Field(description=(
@@ -1763,7 +1763,7 @@ def register() -> None:
             return run(update)
         if action == "copy":
             return run(m.copy_position, position_id, name, parent_id, None, bool(move_to_top_level))
-        if action == "add_several":
+        if action == "add_many":
             return run(m.add_several_positions, parent_id, pattern, count, start or 1, position_class or "",
                        tag_pattern or "", _d(dry_run, True))
         if action == "retire":
@@ -1772,7 +1772,7 @@ def register() -> None:
             return run(m.restore_position, position_id, bool(cascade))
         if action == "out_of_service":
             return run(m.take_out_of_service, position_id, reason, until, start)
-        if action == "back_in_service":
+        if action == "in_service":
             return run(m.return_to_service, position_id)
         if action == "log_event":
             return run(m.log_position_event, position_id, event_type, note or "", on)
@@ -1794,7 +1794,7 @@ def register() -> None:
                                  "ad-hoc one."))] = None,
                              fitment_id: str | None = None, note: str | None = None,
                              root_id: Annotated[str | None, Field(description=(
-                                 "fit_every_empty: the built item's top position, a position or a place."))] = None,
+                                 "fit_empty: the built item's top position, a position or a place."))] = None,
                              leaves_only: bool | None = None,
                              name_from: Literal["position", "class"] | None = None,
                              dry_run: bool | None = None,
@@ -1814,7 +1814,7 @@ def register() -> None:
                         "manufacturer": manufacturer or "", "model": model or "",
                         "part_id": part_id} if item_name or part_id else None
             return run(m.fit, position_id, item_id, new_item, on, from_precision, bool(date_unknown), True)
-        if action == "fit_every_empty":
+        if action == "fit_empty":
             return run(m.fit_every_empty, root_id, on, from_precision, bool(leaves_only), name_from or "position",
                        _d(dry_run, True))
         if action == "remove":
@@ -1882,7 +1882,7 @@ def register() -> None:
             return run(m.restore_item, item_id)
         if action == "out_of_service":
             return run(m.take_out_of_service, item_id, reason, until, start)
-        if action == "back_in_service":
+        if action == "in_service":
             return run(m.return_to_service, item_id)
         if action == "update":
             details = {k: v for k, v in (("purchase_date", purchase_date), ("in_service_date", in_service_date),
@@ -2606,7 +2606,7 @@ def register() -> None:
                      "warn_below": warn_below}
             limits = {k: None if k in cleared else v for k, v in given.items() if k in cleared or v is not None}
             return run(m.update_signal_band, point_id, name, low, high, axis, unit, **limits)
-        if action == "set_storage_cap":
+        if action == "storage_cap":
             return run(m.set_signal_storage_cap, cap_mb)
         return run(m.remove_signal_band, point_id, reason or "")
 
@@ -2760,9 +2760,9 @@ def register() -> None:
                                 availability_target: float | None = None, replacement_cost: ReplacementCost = None,
                                 clear_replacement_cost: bool | None = None,
                                 downtime_hours: Annotated[float | None, Field(ge=0, description=(
-                                    "set_class_costs: hours out of use per failure."))] = None,
+                                    "class_costs: hours out of use per failure."))] = None,
                                 downtime_rate: Annotated[float | None, Field(ge=0, description=(
-                                    "set_class_costs: what an hour out of use costs."))] = None,
+                                    "class_costs: what an hour out of use costs."))] = None,
                                 distribution: Literal["weibull", "best", "lognormal", "exponential", "gamma"] | None
                                 = None,
                                 unit: Annotated[str | None, Field(description=(
@@ -2772,7 +2772,7 @@ def register() -> None:
         intervals (maintenance guide topic learn). Read the pooled data first with maintenance get.class_life_data
         ; plan_economics there costs the plan."""
         m = m_for(ctx)
-        if action == "set_class_costs":
+        if action == "class_costs":
             def go():
                 if (planned_cost, failure_cost, availability_target) != (None, None, None):
                     m.set_class_costs(position_class, planned_cost, failure_cost, availability_target)
@@ -3144,7 +3144,7 @@ def register() -> None:
     def maintenance_attachments(action: _choice(ATTACHMENTS), ctx: Context,
                                 target_id: Annotated[str | None, Field(description=(
                                     "photo_link, link_photo, unlink_photo, move_photo: a position, location, "
-                                    "item or work order. set_coordinates: a "
+                                    "item or work order. set_coords: a "
                                     "position, item, location or work order. add_document: an item, "
                                     "position or function."))] = None,
                                 upload_id: Annotated[str | None, Field(max_length=64, description=(
@@ -3162,17 +3162,17 @@ def register() -> None:
         m = m_for(ctx)
         if action == "photo_link":
             return run(lambda: link_payload(base_url(ctx), m, m.photo_target(target_id), (caption or "")[:200]))
-        if action == "set_coordinates":
+        if action == "set_coords":
             return run(m.set_coordinates, target_id, lat, lon, _d(source, "manual"))
-        if action == "clear_coordinates":
+        if action == "clear_coords":
             return run(m.clear_coordinates, target_id)
         if action == "remove_photo":
             return run(remove_photo_bytes, m, photo_id)
         if action == "update_photo":
             return run(m.update_photo, photo_id, caption)
-        if action == "update_document":
+        if action == "update_doc":
             return run(m.update_document, document_id, title, kind)
-        if action == "restore_document":
+        if action == "restore_doc":
             return run(m.restore_document, document_id)
         if action == "link_photo":
             return run(m.link_photo, photo_id, target_id)
@@ -3335,7 +3335,7 @@ def register() -> None:
                                   "import_history: history (default) or tree (the asset tree)."))] = None,
                               ) -> dict[str, Any]:
         """The maintenance workspace as a whole: its time zone, and bringing an existing history or tree in."""
-        if action == "set_time_zone":
+        if action == "time_zone":
             user = _caller(ctx)
             m_for(ctx)  # Maintenance is on for this account
             try:

@@ -26,7 +26,7 @@ async function asset(request, name, tag, cls, n) {
   const pumps = [];
   for (let i = 1; i <= n; i += 1) {
     const pos = await postOk(request, `${M}/positions`, { name: `${name} pump ${i} ${tag}`, parent_id: top.id });
-    await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} pump unit ${i} ${tag}`, serial: `${name}-${i}-${tag}` } });
+    await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} pump unit ${i} ${tag}`, serial: `${name}-${i}-${tag}` }, on: "2025-06-02" });
     const item = (await (await request.get(`${M}/positions/${pos.id}`)).json()).fitted.item;
     await postOk(request, `${M}/item-classes/assign`, { target_id: item.id, item_class_id: cls.id });
     pumps.push(pos);
@@ -156,7 +156,7 @@ test("an asset opened from Assets, then Classes: only that asset's classes, coun
     const top = await postOk(request, `${M}/positions`, { name: `${name} plant ${tag}`, location_id: loc.id });
     for (const [i, cls] of classes.entries()) {
       const pos = await postOk(request, `${M}/positions`, { name: `${name} pump ${i + 1} ${tag}`, parent_id: top.id });
-      const fit = await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} unit ${i + 1} ${tag}`, serial: `${name}-${i}-${tag}` } });
+      const fit = await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} unit ${i + 1} ${tag}`, serial: `${name}-${i}-${tag}` }, on: "2025-06-02" });
       await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
     }
     return { loc, top };
