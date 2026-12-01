@@ -358,3 +358,27 @@ test("Open in › on a position, a task and a package opens the left-menu tools 
   assert.equal(openInSource(pos, { design: true }), null);
   assert.deepEqual(openInItem(out.rows.get(p.kids[0])), []);
 });
+
+import { forecastLinks } from "./explorerTasks.js";
+
+test("a position's visible Forecast › links: Cost, Spares, Hours, at the Open in addresses", () => {
+  const pos = { type: "pos", key: "p201", ref: { name: "P-201" } };
+  const links = forecastLinks(pos, "site");
+  assert.deepEqual(links.map((l) => l.label), ["Cost", "Spares", "Hours"]);
+  assert.deepEqual(links.map((l) => l.to), [
+    "/forecasts/costs?from=position%3Ap201&root=site",
+    "/forecasts/spares?from=position%3Ap201&root=site",
+    "/forecasts/hours?from=position%3Ap201&root=site",
+  ]);
+  // The same address the row menu's Open in › goes to.
+  assert.equal(links[0].to, openInLink(pos, "open-in-costs", "site"));
+  assert.equal(forecastLinks(pos)[1].to, "/forecasts/spares?from=position%3Ap201");
+});
+
+test("no Forecast › links on a design's rows or anything but a position", () => {
+  const pos = { type: "pos", key: "p201", ref: {} };
+  assert.deepEqual(forecastLinks(pos, null, { design: true }), []);
+  assert.deepEqual(forecastLinks({ type: "loc", key: "l1", ref: {} }), []);
+  assert.deepEqual(forecastLinks({ type: "item", key: "i1", ref: {} }), []);
+  assert.deepEqual(forecastLinks(null), []);
+});

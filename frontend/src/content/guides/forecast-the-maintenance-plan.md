@@ -12,9 +12,10 @@ hidden: true
 The Explorer doesn't forecast any more (23 Nov 2026): a quick forecast is a tool
 in the left menu, and a deliberate, saved one is a mission on the Models tab.
 
-On the Explorer's **Maintenance** tab, choose **Open in ›** in a position's, a
-task's or a work package's menu, then **Spares forecast**, **Hours forecast** or
-**Cost forecast**. The tool in **Decisions › Forecasts** opens filled in from
+Pick a position in the Explorer and use **Forecast ›** on its **Summary** tab
+(or in the heading of its **Operations** tab): **Cost**, **Spares** or
+**Hours**. On the **Maintenance** tab, a position's, a task's or a work
+package's menu has the same under **Open in ›**. The tool in **Decisions › Forecasts** opens filled in from
 that row and everything below it: the life model in use, the units and their
 ages, the hours a day from the duty, and a task's interval, hours and cost. It
 shows the spares, the labour hours (planned plus corrective) and the costs

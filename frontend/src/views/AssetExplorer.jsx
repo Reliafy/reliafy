@@ -46,6 +46,7 @@ import { SAVED_EVENT } from "../components/SaveAnalysisButton.jsx";
 import { isStrategyRow, strategiesByLink } from "../positionStrategy.js";
 import OperatingPlanPane from "../components/OperatingPlanPane.jsx";
 import { OperationsShutdowns, OpsCell, opsHeadline, opsPhoneRow, useTreeOperations } from "../components/OperationsTable.jsx";
+import ForecastLinks from "../components/ForecastLinks.jsx";
 import { OPS_COLUMNS, OPS_TREE_HEAD, clearLabel } from "../explorerOperations.js";
 import TreeSheetPane from "../components/TreeSheetPane.jsx";
 import { bindingForRecord, bindingFromParam, bindingParam } from "../covariate.js";
@@ -3209,6 +3210,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
                 meta={pops.data ? <span className="tt-rollup mt-rollup">{posRow.type === "item" ? "Runs as the position it's fitted to" : opsHeadline(pops.byId.get(posRow.key))}</span> : null}
+                actions={posRow.type === "pos" && !designScope ? <ForecastLinks row={posRow} root={root || null} /> : null}
                 menu={headMenu(posRow, posRow.type === "pos" && !viewOnly ? [{ id: "ops-plan", label: "Operating plan…", onSelect: () => leavePane().then((ok) => ok && openPane("plan", { id: posRow.key, name: posRow.ref.name || "(no name)" })) }] : [])} />
   ) : tasksOn ? taskHolder && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
@@ -3607,6 +3609,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                          onClose={() => leavePane().then((ok) => ok && closePane())}
                          onDirty={(d) => { paneDirty.current = d; }}
                          onChanged={(text) => { say(text); setVersion((v) => v + 1); pops.load(); }}>
+        {/* On a phone the heading (and its Forecast ›) isn't drawn: the pane carries it. */}
+        {opsOn && phone && !designScope && (
+          <ForecastLinks row={{ type: "pos", key: panePosition.id, ref: { name: panePosition.name } }} root={root || null} className="fc-links-pane" />
+        )}
         {opsOn && pops.byId.get(panePosition.id) && (
           <OperationsShutdowns op={pops.byId.get(panePosition.id)} position={panePosition} readOnly={viewOnly || null} today={pops.data?.today}
                                onChanged={(text) => { say(text); setVersion((v) => v + 1); pops.load(); }} />

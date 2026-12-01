@@ -6,6 +6,7 @@ import ClampLines from "./ui/ClampLines.jsx";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RowIcon } from "./TreePane.jsx";
 import OperatingContextCard from "./OperatingContextCard.jsx";
+import ForecastLinks from "./ForecastLinks.jsx";
 import { byName, insideWords, summaryStatus } from "../assetTree.js";
 import { safeHref } from "../maintenanceFields.js";
 import { taskDueText } from "../taskTrigger.js";
@@ -470,6 +471,19 @@ function Inside({ r, display, onSelect, add, here = null, design = false }) {
   );
 }
 
+// Forecast ›: the left menu's forecast tool filled in from this position and everything below it.
+// Visible here (the persona runs, Dec 2026: the row menu's Open in › on the Maintenance tab went
+// unfound), the tool itself stays in the left menu.
+function Forecast({ r }) {
+  const { search } = useLocation();
+  const root = new URLSearchParams(search).get("root");
+  return (
+    <Section title="Forecast" tip="Failures, spares, labour hours and costs to expect, from the models, ages, operating plan and costs recorded here and below. Opens the forecast tool filled in; nothing here changes.">
+      <ForecastLinks row={r} root={root} />
+    </Section>
+  );
+}
+
 // One line: how it runs (its duty, or the one above it it runs to), linking to the Operations tab,
 // where the duty, its shutdowns and its time zone are kept (Derryn, 23 Nov 2026: the duty moved out
 // of Summary). An item runs as the position it's fitted to: said, and linked to that tab too.
@@ -603,6 +617,7 @@ export default function TreeSummary({
       {row.type === "loc" && <LocationClass r={row} design={design} />}
       {row.type === "pos" && !design && <Work r={row} state={position} today={today} fullPage={fullPage} logEvent={logEvent} />}
       {(row.type === "pos" || row.type === "item") && !design && <OperatingPlanLine r={row} />}
+      {row.type === "pos" && !design && <Forecast r={row} />}
       {row.type === "pos" && (
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
       )}
