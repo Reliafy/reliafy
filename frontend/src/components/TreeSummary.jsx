@@ -21,6 +21,8 @@ import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
 import Loading from "./ui/Loading.jsx";
 import { formatNumber } from "../format.js";
 import { Select } from "./ui/Controls.jsx";
+import FittedChange, { fittedActions } from "./FittedChange.jsx";
+import { onFitting, takeFitting } from "../fittingRequest.js";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
 // column, a readable width at most. Status chips and the description first,
@@ -129,7 +131,7 @@ function Rollup({ r, design }) {
   );
 }
 
-function Facts({ r, display, fittedFrom, design = false }) {
+function Facts({ r, display, fittedFrom, design = false, onFitting: openFitting = null, fitting = null }) {
   const p = r.ref;
   const rows = [];
   if (r.type === "pos" && design) {
@@ -159,6 +161,16 @@ function Facts({ r, display, fittedFrom, design = false }) {
         )}
       </>
     ) : quiet(p.position_class ? "Nothing fitted (an empty slot)" : "Nothing fitted")]);
+    // Replace… and Remove… (or Fit an item…), each opening its form under Facts (#989).
+    if (openFitting && fitting?.length) {
+      rows.push(["", (
+        <span className="td-fit-acts">
+          {fitting.map((a) => (
+            <button key={a.kind} type="button" className="secondary sm" onClick={() => openFitting(a.kind)}>{a.label}</button>
+          ))}
+        </span>
+      )]);
+    }
     if (p.carried_by) {
       rows.push(["Carried by", <><Link to={`/asset-register/items/${p.carried_by.id}`}>{p.carried_by.name}</Link><span className="td-quiet td-sub">It moves with the item</span></>]);
     }
@@ -619,14 +631,37 @@ export default function TreeSummary({
   const logEvent = actions.find((a) => a.id === "event-log") || null;
   // A place: New position here, an add row of its own above New location inside.
   const here = actions.find((a) => a.id === "pos-here") || null;
-  const rest = actions.filter((a) => a.id !== "tree-new" && a.id !== "event-log" && a.id !== "pos-here");
+  // What's fitted, changed here (#989): "fit-change" is the row menu's Replace… / Fit an item… (its
+  // form opens below), "fit-done" what the page does after a change (reads the tree again).
+  const canFit = actions.find((a) => a.id === "fit-change") || null;
+  const fitDone = actions.find((a) => a.id === "fit-done") || null;
+  const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done"].includes(a.id));
+  const [fitting, setFitting] = useState(null); // {key, kind}
+  useEffect(() => {
+    const ask = takeFitting(row.key);
+    setFitting(ask ? { key: row.key, kind: ask } : null);
+    return onFitting((id) => {
+      if (id !== row.key) return;
+      const kind = takeFitting(id);
+      if (kind) setFitting({ key: id, kind });
+    });
+  }, [row.key]);
+  const fitData = row.type === "pos" && !design ? position?.data : null;
+  const fitKinds = fitData && canFit && !canFit.disabled ? fittedActions(fitData) : [];
+  const fitKind = fitting?.key === row.key && fitKinds.some((a) => a.kind === fitting.kind) ? fitting.kind : null;
   return (
     <div className="td-sum">
       {!design && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}
       {row.type === "pos" && position.data?.description && (
         <ClampLines className="td-desc" text={position.data.description} what="the description" />
       )}
-      {facts || <Facts r={row} display={display} design={design} fittedFrom={row.type === "pos" ? position.data?.fitted : null} />}
+      {facts || <Facts r={row} display={display} design={design} fittedFrom={row.type === "pos" ? position.data?.fitted : null}
+                       fitting={fitKind ? [] : fitKinds} onFitting={(kind) => setFitting({ key: row.key, kind })} />}
+      {fitKind && (
+        <FittedChange key={`${row.key}:${fitKind}`} kind={fitKind} position={fitData} today={today}
+                      onCancel={() => setFitting(null)}
+                      onDone={(text) => { setFitting(null); fitDone?.onSelect?.(text); }} />
+      )}
       <Rollup r={row} design={design} />
       {children}
       {row.type === "pos" && design && <BuiltAs state={position} />}

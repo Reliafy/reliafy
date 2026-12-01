@@ -4099,6 +4099,45 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                    | ({"from_precision": precision} if precision != "exact" else {}))
         return self.position(position_id)
 
+    def replace(self, position_id: str, on=None, reason=None, failure_mode_id=None, failure_mode_text=None,
+                item_id=None, new_item=None, notes="") -> dict:
+        """Replace the fitted item: a renewal (the Explorer's Replace…). The old item comes out on
+        ``on`` with how it ended (reason failure, naming its mode by id or in words, planned or
+        other: a mode with no reason is a failure) and the new one (item_id, or new_item; with
+        neither, a new item named after what it replaces) goes in the same day, renewing the
+        position's tasks. With work management on it's recorded as work orders record it: a work
+        order on the position, closed at once with a replace action (so the history says what was
+        done, as every work-order action does); off, as a removal and a fit."""
+        self._get(position_id, "Position")
+        self._not_a_design(position_id)
+        current = self.current_fitment(position_id)
+        if current is None:
+            raise Invalid("Nothing is fitted here to replace: fit an item instead.")
+        day, _ = dated(on, None, "replacement date", today=self.today())
+        _check_order(current["from"], current.get("from_precision"), day, "exact")
+        ref = self._mode_ref(position_id, failure_mode_id, failure_mode_text)
+        reason = _end_reason(reason, ref)
+        new_item = {k: v for k, v in (new_item or {}).items() if v not in (None, "")} or None
+        if not item_id and not (new_item or {}).get("name"):
+            new_item = {**(new_item or {}), "name": self._replacement_name(position_id)}
+        if item_id:
+            self._get(item_id, "Item")
+        if work_management_on():
+            old = self.s.inn(self.org, current["id"], "IN")
+            title = f"Replace {old[0]['name'] if old else 'the item'}"[:200]
+            wo = self.open_work_order(position_id, title, type="corrective" if reason == "failure" else "preventive",
+                                      notes=notes, opened=day)
+            action = {"kind": "replace", "reason": reason, "failure_mode_id": failure_mode_id or None,
+                      "failure_mode_text": failure_mode_text or None, "item_id": item_id or None, "new_item": new_item}
+            try:
+                self.close_work_order(wo["id"], actions=[action], on=day, notes=notes)
+            except Invalid:
+                self.cancel_work_order(wo["id"], "Replacement not recorded")
+                raise
+            return self.position(position_id)
+        self.remove(position_id, day, reason, failure_mode_id, failure_mode_text)
+        return self.fit(position_id, item_id, None if item_id else new_item, day)
+
     def remove(self, position_id: str, on=None, reason=None, failure_mode_id=None, failure_mode_text=None,
                to_precision=None) -> dict:
         """Take the fitted item out, with no work order (a correction, or an item
