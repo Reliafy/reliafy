@@ -1,7 +1,11 @@
 /* The one search for everything (GlobalSearch.jsx; docs/design-system/components/GlobalSearch.md). */
 
-/* The top bar's box: reads as a search field, opens the dialog. */
+/* The top bar's box: reads as a search field, opens the dialog. The whole box is the
+   hit area: its icon, text and key hint never take a click of their own, and the
+   hint can't spill past the box's edge (border-box, the hint doesn't shrink). */
 .gsearch-trigger {
+  box-sizing: border-box;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -21,8 +25,9 @@
   transition: border-color 150ms;
 }
 .gsearch-trigger:hover:not(:disabled) { background: var(--bg-surface); border-color: var(--border-control-hover); color: var(--text-secondary); }
+.gsearch-trigger > * { pointer-events: none; }
 .gsearch-trigger svg { width: var(--icon-md); height: var(--icon-md); flex: none; }
-.gsearch-trigger-text { flex: 1; text-align: left; }
+.gsearch-trigger-text { flex: 1; min-width: 0; text-align: left; }
 .gsearch-kbd {
   font-family: var(--font-sans);
   font-size: var(--fs-12);
@@ -33,6 +38,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 0 var(--space-1);
+  flex: none;
 }
 
 /* The dialog: a tall list under one box, near the top of the page. */

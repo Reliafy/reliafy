@@ -51,6 +51,16 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(box).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+    // The whole box is the hit area: its key hint and its right edge open it too (desktop; a phone shows the icon).
+    if (w > 720) {
+      const hint = trigger.locator(".gsearch-kbd");
+      const hb = await hint.boundingBox();
+      for (const x of [hb.x + hb.width / 2, hb.x + hb.width + 3]) {
+        await page.mouse.click(x, hb.y + hb.height / 2);
+        await expect(box).toBeFocused();
+        await page.keyboard.press("Escape");
+      }
+    }
 
     // A part by its number: in the Parts group, opening its page.
     await search(`gs-${run}`);
