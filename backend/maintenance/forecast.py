@@ -188,11 +188,15 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
     # Read some days ago: what it has added since, through its operating plan where it has one (from the
     # reading's moment to the start of today, the hours the plan runs in between), else at its rate.
     ahead = _since_reading(m, position_id, counter, readings)
+    by = "plan"
     if ahead is None:
         ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
+        by = "plan" if basis == "plan" else "rate"
+    # Said beside the age: what was added since the reading, and how (its operating plan, or its rate).
+    projected = {"added": ahead, "by": by} if ahead > 0 else None
     return {"age": max(0.0, float(last["value"]) - float(start) + ahead), "per_day": per_day, "basis": basis,
             "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]},
-            **({"zero": zero} if zero else {})}
+            **({"zero": zero} if zero else {}), **({"projected": projected} if projected else {})}
 
 
 def _since_reading(m: Maintenance, position_id: str, counter: dict, readings: list[dict]) -> float | None:

@@ -21,3 +21,10 @@ test("the Summary's chips count everything below at every depth, the row's own r
   assert.ok(!rollupChips(data, { design: true }).some((c) => c.id === "items"));
   assert.deepEqual(rollupChips(null), []);
 });
+
+test("measurement points here and below get a chip that opens Measurements", () => {
+  const data = { here: { ...blank, points: 0 }, inside: { ...blank, positions: 1, points: 1 } };
+  const chip = rollupChips(data).find((c) => c.id === "points");
+  assert.equal(chip.text, "1 measurement point");
+  assert.equal(chip.tab, "measurements");
+});

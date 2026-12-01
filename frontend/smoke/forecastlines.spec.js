@@ -76,7 +76,7 @@ for (const width of [1440, 400]) {
     if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
     if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
     // The same lines on the Hours view.
-    await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Labour hours" }).click();
+    await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Hours" }).click();
     await expect(page.locator(".ft-result .rs-sentence")).toContainText("known hours");
     await shot(page, `forecast-lines-hours-${width}`);
     await expectHealthy(page, problems, { label: `forecast lines ${width}` });

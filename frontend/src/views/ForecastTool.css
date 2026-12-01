@@ -14,6 +14,13 @@
   font-variant-numeric: tabular-nums;
 }
 .ft-table td, .ft-table th { white-space: nowrap; }
+/* Dense table cells at the design system's `small` (13/20), under `caption` headers: the page doesn't
+   load LibraryPages.css, so without this the cells took the page's larger body size. */
+.ft-table { font-size: var(--fs-13); line-height: var(--lh-13); }
+/* Numbers right-aligned under right-aligned headers; a row's name (Part, a period) left under its header. */
+.ft-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ft-table tbody th[scope="row"], .ft-table tfoot th[scope="row"] { text-align: left; }
+.ft-table tbody th[scope="row"] { font-weight: 400; }
 /* Wide tables scroll inside the card (as .maint-scroll in Maintenance.css, which this page doesn't load). */
 .ft-result .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 .ft-result, .ft-result .rs-details, .ft-result .rs-details-body { min-width: 0; max-width: 100%; }

@@ -18,7 +18,7 @@ order: 23
 It's a scratch pad: nothing is saved. Fill in the inputs and press
 **Calculate** (bottom right of the inputs, or Enter in any field). The three
 views share the same inputs and the same answer, so you can switch between
-**Spares**, **Labour hours** and **Costs** at the top without typing anything
+**Spares**, **Hours** and **Costs** at the top without typing anything
 twice or calculating again. Change an input after an answer and it says
 **Inputs changed: Calculate again**; the answer stays until you do.
 
@@ -61,7 +61,7 @@ says what's missing rather than guess one. A window of up to 92 days is shown
 by day, whole weeks by week, whole months by month; any other length is split
 into equal periods of about a week, and the answer says how long each is.
 
-Each view asks only its own extra: on **Labour hours**, the hours each time and
+Each view asks only its own extra: on **Hours**, the hours each time and
 the hours if it fails; on **Costs**, the cost each time and the cost if it
 fails; on **Spares**, how many of which spare each time (a failure uses a like
 part). A value typed in one view is kept in the others.
