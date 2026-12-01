@@ -64,7 +64,7 @@ COLLECTIONS = {
     "alt_models": ("Accelerated test model", "/models/alt/"),
     "degradation_models": ("Degradation model", "/models/degradation/"),
     "datasets": ("Dataset", "/data/"),
-    "rbds": ("Block diagram", "/systems/b/"),
+    "rbds": ("RBD", "/systems/b/"),  # as the menu names them ("RBDs")
     "fleets": ("Failure forecast", "/forecasts/"),
     "tracked_fleets": ("Tracked fleet", "/risk/"),
     "strategy_analyses": ("Strategy analysis", "/strategy/analyses/"),
@@ -228,7 +228,8 @@ def note_visit(db, uid: str, now=None) -> None:
 # ---- The period ----------------------------------------------------------------------
 
 def _plural(n: int, one: str, many: str | None = None) -> str:
-    return f"{n} {one if n == 1 else (many or one + 's')}"
+    # "1,310 items": counts are written in full, with the thousands separator.
+    return f"{n:,} {one if n == 1 else (many or one + 's')}"
 
 
 def _day_text(dt: datetime) -> str:

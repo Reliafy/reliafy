@@ -297,9 +297,11 @@ const Caret = () => (
 
 // The save status's icon: a tick (saved), a spinner (saving), a warning (couldn't save) or a dot.
 function SaveIcon({ kind }) {
-  if (kind === "tick") {
+  // Saved is a cloud with a tick, not a bare tick: beside the check's ✓ (Valid) on a phone, where
+  // both show their icon alone, two ticks side by side read as one thing said twice.
+  if (kind === "saved") {
     return (
-      <svg className="rbd-save-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 4.8" /></svg>
+      <svg className="rbd-save-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.6 12.5h7a2.9 2.9 0 0 0 .4-5.8A4 4 0 0 0 4.3 6 3.3 3.3 0 0 0 4.6 12.5Z" /><path d="m6.2 9.2 1.4 1.4 2.6-2.7" /></svg>
     );
   }
   if (kind === "warn") {

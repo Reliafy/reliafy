@@ -64,8 +64,8 @@ export default function RbdRepairAvailability({ graph, rbdId = null, active, onN
         <label className="rbd-repair-period">
           <span>Over</span>
           <input type="number" min="0" step="any" inputMode="decimal" value={period}
-                 placeholder={result?.period?.length ? formatNumber(result.period.length, { sig: 4 }) : "a year"}
-                 aria-label={`Period${unit ? ` (${unit})` : ""}`} onChange={(e) => setPeriod(e.target.value)} />
+                 placeholder={result?.period?.length ? formatNumber(result.period.length, { sig: 4 }) : "auto"}
+                 aria-label={`Period${unit ? ` (${unitInText(unit)})` : ""}`} onChange={(e) => setPeriod(e.target.value)} />
           <span>{unit ? unitInText(unit) : ""}</span>
         </label>
       </div>

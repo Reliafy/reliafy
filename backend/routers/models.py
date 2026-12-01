@@ -217,9 +217,13 @@ def list_datasets(session=Depends(get_session), ctx: AccessCtx = Depends(get_acc
     shared_by = shares_service.shared_by_map(session, ctx.uid, "datasets") if ctx.is_personal else {}
     # Models of every kind fitted to each dataset ("Used by N models").
     counts = datasets_service.dependent_counts(session, ctx.read_owners, ctx.hidden)
-    datasets = datasets_service.list_datasets(session, ctx.list_owners, ctx.hidden, shared=set(shared_by))
+    # Without the tables' bytes: the tags are cached by content, and only the
+    # datasets not seen yet have theirs read (fill_uncached_data).
+    datasets = datasets_service.list_datasets(session, ctx.list_owners, ctx.hidden, shared=set(shared_by),
+                                              with_data=False)
     # Each dataset's count read as its page reads it (the newest model's mapping when it keeps no reading).
     lasts = datasets_service.last_mappings(session, ctx.read_owners, datasets, ctx.hidden)
+    datasets_service.fill_uncached_data(session, datasets, lasts)
     return {
         "datasets": [
             {**_dataset_summary(d, ctx, n_models=counts.get(d.id, 0), last_mapping=lasts.get(d.id)),
@@ -227,6 +231,22 @@ def list_datasets(session=Depends(get_session), ctx: AccessCtx = Depends(get_acc
             for d in datasets
         ]
     }
+
+
+def list_datasets_brief(session, ctx: AccessCtx) -> dict:
+    """The datasets as Home lists them: name, rows and when, newest first. The
+    Data list's tags and "used by" counts are left out, and so are the tables:
+    working out the tags reads every table the server hasn't seen yet, which
+    on a fresh server made Home wait seconds for figures it doesn't show."""
+    shared_by = shares_service.shared_by_map(session, ctx.uid, "datasets") if ctx.is_personal else {}
+    return {"datasets": [
+        {"id": d.id, "name": d.name, "n_rows": d.n_rows, "n_columns": len(d.columns or []),
+         "created_at": d.created_at.isoformat(), "is_sample": samples_service.is_sample(d.owner_id),
+         "read_only": not access_service.can_write(ctx, d.owner_id),
+         **({"shared_by": shared_by[d.id]} if d.id in shared_by else {})}
+        for d in datasets_service.list_datasets(session, ctx.list_owners, ctx.hidden, shared=set(shared_by),
+                                                with_data=False)
+    ]}
 
 
 def _table_from_upload(ctx: AccessCtx, file: UploadFile, no_header: bool | None, sheet: str | None,
@@ -976,7 +996,8 @@ def list_models(session=Depends(get_session), ctx: AccessCtx = Depends(get_acces
         "models": [
             {**_model_summary(m, ctx),
              **({"shared_by": shared_by[m.id]} if m.id in shared_by else {})}
-            for m in models_service.list_models(session, ctx.list_owners, ctx.hidden, shared=set(shared_by))
+            for m in models_service.list_models(session, ctx.list_owners, ctx.hidden, shared=set(shared_by),
+                                                brief=True)
         ]
     }
 

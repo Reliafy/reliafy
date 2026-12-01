@@ -5,7 +5,10 @@ diagrams, forecasts, strategy analyses, tracked fleets, what changed, and
 Maintenance's access, overview and RCM rollup). On a slow server they queued
 behind each other. This answers them all at once, each part exactly what its
 own endpoint answers (the same handler or payload function, so the numbers
-can't drift), read side by side in a few threads.
+can't drift), read side by side in a few threads. The one exception is the
+datasets: Home shows their names, rows and dates, so it reads those
+(``list_datasets_brief``) and not the Data list's tags, which read every table
+a fresh server hasn't seen.
 
 ``sections`` holds each part that was read; ``errors`` names each part that
 failed, with a sentence, so Home shows that card's error (with Try again) and
@@ -57,7 +60,8 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None) -> dict:
         "recurrent_models": lambda: recurrent.list_models(session=session, ctx=ctx),
         "degradation_models": lambda: degradation.list_models(session=session, ctx=ctx),
         "joint_models": lambda: joint.list_models(session=session, ctx=ctx),
-        "datasets": lambda: models.list_datasets(session=session, ctx=ctx),
+        # Home shows a dataset's name, rows and date: not the Data list's tags.
+        "datasets": lambda: models.list_datasets_brief(session, ctx),
         "rbds": lambda: rbds.list_rbds(session=session, ctx=ctx),
         "fleets": lambda: fleet.list_fleets(session=session, ctx=ctx),
         "strategy_analyses": lambda: strategy.list_analyses(session=session, ctx=ctx),

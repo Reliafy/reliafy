@@ -109,6 +109,8 @@ test("recent: own items only, newest save first, each linked to its page", () =>
   assert.deepEqual(rows.map((r) => r.url), ["/systems/b/r1", "/data/d1", "/models/m/m1", "/strategy/analyses/a1"]);
   assert.equal(rows[1].detail, "1 row");
   assert.equal(rows[2].kind, "Non-repairable model");
+  // A diagram is named as the menu names them (RBDs), not "Block diagram".
+  assert.equal(rows[0].kind, "RBD");
 });
 
 test("a workspace date reads as that calendar day", () => {

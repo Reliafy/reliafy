@@ -86,7 +86,15 @@ def test_each_part_is_what_its_own_endpoint_answers(client):
     for name, res in singles.items():
         assert res.status_code == 200, (name, res.text)
     for name in ENDPOINTS:
+        if name == "datasets":
+            continue  # Home's brief rows (below)
         assert _same_clock(out["sections"][name]) == _same_clock(singles[name].json()), name
+    # The datasets: the Data list's rows, each cut to what Home shows.
+    full = singles["datasets"].json()["datasets"]
+    brief = out["sections"]["datasets"]["datasets"]
+    assert [d["id"] for d in brief] == [d["id"] for d in full]
+    for b, f in zip(brief, full):
+        assert b == {k: f[k] for k in b}
     assert out["sections"]["rcm_rollup"] == singles["rcm_rollup"].json()["rollup"]
     # Real data, not empty lists compared with empty lists.
     assert any(d["name"] == "Pumps" for d in out["sections"]["datasets"]["datasets"])
@@ -163,3 +171,37 @@ def test_what_changed_reads_the_rcm_once_and_says_the_same(client, monkeypatch):
     assert [r["mode"] for r in out["sections"]["changes"]["rcm_evidence"]] == ["Seal leak"]
     assert _same_clock(out["sections"]["changes"]) == _same_clock(alone)
     assert out["sections"]["rcm_rollup"] == client.get("/api/maintenance/rcm?rollup_only=true").json()["rollup"]
+
+
+def test_home_reads_no_dataset_tables(client, monkeypatch):
+    """Home lists datasets by name, rows and date: it never reads a table to work out the
+    Data list's tags (on a fresh server that read every table, and Home took seconds)."""
+    from backend.services import datasets as ds
+
+    _some_work(client)
+    ds._TAG_CACHE.clear()
+    read = []
+    real = ds.load_dataframe
+    monkeypatch.setattr(ds, "load_dataframe", lambda d: read.append(d.id) or real(d))
+    out = client.get("/api/home/summary").json()
+    assert out["errors"] == {}
+    assert any(d["name"] == "Pumps" and d["n_rows"] == 5 for d in out["sections"]["datasets"]["datasets"])
+    assert read == []
+
+
+def test_the_data_list_reads_only_the_tables_it_has_no_tags_for(client, monkeypatch):
+    """The Data list leaves the tables in the database and reads, in one query, only those
+    whose tags aren't cached; the tags are the same either way."""
+    from backend.services import datasets as ds
+
+    _some_work(client)
+    ds._TAG_CACHE.clear()
+    cold = client.get("/api/datasets").json()["datasets"]
+    read = []
+    real = ds.load_dataframe
+    monkeypatch.setattr(ds, "load_dataframe", lambda d: read.append(d.id) or real(d))
+    warm = client.get("/api/datasets").json()["datasets"]
+    assert read == []
+    assert warm == cold
+    pumps = next(d for d in warm if d["name"] == "Pumps")
+    assert pumps["tags"], pumps

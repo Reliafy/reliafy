@@ -18,6 +18,12 @@ export function periodQuery(value) {
 // The sentence with its counts marked for bold: [{ text, bold }]. The period
 // before the colon ("In the last 30 days", "Since your last visit (3 Oct
 // 2026)") stays plain.
+// A kind mid-sentence: "New dataset", but an initialism keeps its capitals ("New RBD").
+function kindInText(type) {
+  const t = String(type || "");
+  return /^[A-Z]{2,}\b/.test(t) ? t : t.toLowerCase();
+}
+
 export function sentenceParts(sentence) {
   const text = String(sentence || "");
   const cut = text.indexOf(": ");
@@ -115,7 +121,7 @@ export function changeRows(data) {
       detail: simulationDetail(s), at: s.at });
   }
   for (const n of data.new || []) {
-    rows.push({ key: `new-${n.collection}-${n.id}`, kind: `New ${n.type.toLowerCase()}`, tone: null,
+    rows.push({ key: `new-${n.collection}-${n.id}`, kind: `New ${kindInText(n.type)}`, tone: null,
       name: n.name, url: n.url, detail: null, at: n.at });
   }
   for (const c of data.changed || []) {

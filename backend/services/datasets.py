@@ -461,19 +461,46 @@ def get_dataset(db, dataset_id: str, owner_id: str | list[str] | None = None) ->
     return from_doc(Dataset, db.datasets.find_one(query))
 
 
-def list_datasets(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset()) -> list[Dataset]:
+# The tables' bytes, left out of a list read: a list shows names and counts, and the
+# tags come from the cache by checksum (fill_uncached_data reads the few it lacks).
+WITHOUT_DATA = {"data": 0, "measurements.data": 0}
+
+
+def list_datasets(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset(),
+                  with_data: bool = True) -> list[Dataset]:
     """The owner's datasets plus the shared samples, newest first.
 
     ``hidden`` is the set of sample ids this user has dismissed; they're left
-    out so a "deleted" sample stays gone for them.
+    out so a "deleted" sample stays gone for them. ``with_data=False`` leaves
+    the tables' bytes in the database (``data`` reads as empty): for a list,
+    which reads hundreds of datasets and shows none of their rows.
     """
+    projection = None if with_data else WITHOUT_DATA
     return [
         from_doc(Dataset, d)
         for d in db.datasets.find(
-            _list_query(owner_id, shared)
+            _list_query(owner_id, shared), projection
         ).sort("created_at", -1)
         if d["_id"] not in hidden
     ]
+
+
+def fill_uncached_data(db, datasets: list, last_mappings: dict | None = None) -> None:
+    """Read the tables of the ``datasets`` (listed without data) whose tags
+    aren't cached yet, in one query, so :func:`dataset_tags` can work them out.
+    The others keep empty bytes: their tags come from the cache."""
+    lasts = last_mappings or {}
+    wanted = {d.id: d for d in datasets if _tag_key(d, lasts.get(d.id)) not in _TAG_CACHE}
+    if not wanted:
+        return
+    for doc in db.datasets.find({"_id": {"$in": list(wanted)}}, {"data": 1, "measurements.data": 1}):
+        d = wanted.get(doc["_id"])
+        if d is None:
+            continue
+        d.data = doc.get("data") or b""
+        part = doc.get("measurements") or {}
+        if d.measurements is not None:
+            d.measurements.data = part.get("data") or b""
 
 
 def load_dataframe(dataset: Dataset) -> pd.DataFrame:
@@ -1722,6 +1749,23 @@ def with_reading_covariates(detected: dict, z: list[str]) -> dict:
     return {**detected, "tags": [t for t in TAGS if t in tags], "use_for": use_for}
 
 
+def _tag_key(dataset: Dataset, last_mapping: dict | None = None) -> str:
+    """The tag cache's key for a dataset: its tables' checksums (datasets are
+    content-addressed) and how its rows are read."""
+    part = dataset.measurements
+    reading = dataset.reading if isinstance(dataset.reading, dict) else None
+    count_reading = None if reading else count_reading_of(last_mapping)
+    z = None if reading is None else sorted(str(c) for c in reading.get("z") or [])
+    # The reading decides how the rows are counted (which column says failed,
+    # and which way round), so a changed reading is a new entry.
+    read_key = "" if reading is None else json.dumps(
+        {k: reading.get(k) for k in (*_READING_KEYS, "z")}, sort_keys=True, default=str)
+    if count_reading is not None:
+        read_key = "count:" + json.dumps(count_reading, sort_keys=True, default=str)
+    return ((dataset.checksum or dataset.id) + (f"|{part.checksum}" if part is not None else "")
+            + ("" if z is None else "|z:" + "\x1f".join(z)) + ("" if not read_key else "|r:" + read_key))
+
+
 def dataset_tags(dataset: Dataset, last_mapping: dict | None = None) -> dict:
     """``detect_tags`` for a saved dataset (with its measurements part folded
     in), cached by its content (datasets are content-addressed, so the
@@ -1733,14 +1777,7 @@ def dataset_tags(dataset: Dataset, last_mapping: dict | None = None) -> dict:
     reading = dataset.reading if isinstance(dataset.reading, dict) else None
     count_reading = None if reading else count_reading_of(last_mapping)
     z = None if reading is None else sorted(str(c) for c in reading.get("z") or [])
-    # The reading decides how the rows are counted (which column says failed,
-    # and which way round), so a changed reading is a new entry.
-    read_key = "" if reading is None else json.dumps(
-        {k: reading.get(k) for k in (*_READING_KEYS, "z")}, sort_keys=True, default=str)
-    if count_reading is not None:
-        read_key = "count:" + json.dumps(count_reading, sort_keys=True, default=str)
-    key = ((dataset.checksum or dataset.id) + (f"|{part.checksum}" if part is not None else "")
-           + ("" if z is None else "|z:" + "\x1f".join(z)) + ("" if not read_key else "|r:" + read_key))
+    key = _tag_key(dataset, last_mapping)
     if key not in _TAG_CACHE:
         try:
             out = detect_tags(load_dataframe(dataset), reading, count_reading)

@@ -1,7 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { ACCENT, MUTED, bandPair, referenceShape } from "../plotTheme.js";
-import { missionCurve, otherDrivers } from "../rbdMission.js";
+import { missionCurve, otherDrivers, placePhaseLabels } from "../rbdMission.js";
 
 // The whole mission as one curve (A18): the chance the mission is still going at each point of its
 // clock, through every phase, the phase boundaries dashed and named. A simulated mission (blocks on
@@ -11,10 +12,28 @@ import { missionCurve, otherDrivers } from "../rbdMission.js";
 //
 //   result   a mission result ({curve: {t, reliability, lower?, upper?}, phases: [{name, end}], interval?})
 //   unit     the diagram's time unit, for the axis      name   the chart's download name
+// The plot area is the figure less the y-axis ticks and title and the margins (about 72 px).
+const AXIS_PX = 72;
+
 export default function MissionCurve({ result, unit = "", name = "Mission" }) {
+  const figRef = useRef(null);
+  const [width, setWidth] = useState(600);
   const shape = missionCurve(result);
+  const drawn = !!shape;
+  useEffect(() => {
+    const el = figRef.current;
+    if (!el) return undefined;
+    const read = () => { if (el.clientWidth) setWidth(el.clientWidth); };
+    read();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [drawn]);
   if (!shape) return null;
   const { t, r, lower, upper, boundaries } = shape;
+  // Phase names staggered over up to three lines; one with no room is left off (its line stays).
+  const labels = placePhaseLabels(boundaries, t[t.length - 1], Math.max(120, width - AXIS_PX));
   const level = result?.interval?.confidence ? `${Math.round(result.interval.confidence * 100)}% range` : "range";
   const traces = [
     ...(lower ? bandPair(t, lower, upper, { name: `Simulation's ${level}` }) : []),
@@ -29,7 +48,7 @@ export default function MissionCurve({ result, unit = "", name = "Mission" }) {
     },
   ];
   return (
-    <figure className="mission-curve" aria-label="Reliability through the mission">
+    <figure ref={figRef} className="mission-curve" aria-label="Reliability through the mission">
       <Plot
         data={traces}
         layout={{
@@ -39,8 +58,9 @@ export default function MissionCurve({ result, unit = "", name = "Mission" }) {
           xaxis: { title: { text: unit ? `Mission time (${unit})` : "Mission time" }, rangemode: "tozero" },
           yaxis: { title: { text: "Still going" }, tickformat: ".1~%", range: [Math.max(0, Math.min(...r, ...(lower || [])) - 0.02), 1.005] },
           shapes: boundaries.map((b) => referenceShape({ x: b.t })),
-          annotations: boundaries.map((b) => ({
-            x: b.t, y: 0.02, xref: "x", yref: "paper", yanchor: "bottom", xanchor: "left", xshift: 3, showarrow: false,
+          annotations: labels.map((b) => ({
+            x: b.t, y: 0.02 + 0.09 * b.row, xref: "x", yref: "paper", yanchor: "bottom",
+            xanchor: b.side === "left" ? "right" : "left", xshift: b.side === "left" ? -3 : 3, showarrow: false,
             text: b.next, font: { size: 11, color: MUTED },
           })),
         }}
