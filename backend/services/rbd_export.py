@@ -48,7 +48,8 @@ from typing import Any, Callable, Optional
 import numpy as np
 
 from backend.fitting import DISTRIBUTIONS
-from backend.services import rbd_analysis, rbd_ccf, rbd_next_failure, rbd_repeats, rbd_sensitivity
+from backend.services import (rbd_analysis, rbd_ccf, rbd_next_failure, rbd_repeats, rbd_sensitivity,
+                              rbd_start_chance)
 from backend import units
 from backend.units import unit_in_text
 
@@ -2051,6 +2052,15 @@ def _repairable_body(script: _Script, graph) -> str:
     out.append("# (As of now, Reliafy sizes its default window to the blocks' remaining")
     out.append("# life; set WINDOW to the window the app shows to match it exactly.)")
     out.append("STATE = {}")
+    starts = _start_chances(graph)
+    if starts:
+        out.append("# Each block's chance of starting when the window starts with a demand, as")
+        out.append("# Reliafy counts it: once, at the start of the window. A block that fails to")
+        out.append("# start goes straight into repair; after any repair it is taken to start. A")
+        out.append("# block down in STATE is in repair, so its chance doesn't apply. The window")
+        out.append("# figures and the simulation are mixed over the start states (start_outcomes,")
+        out.append("# StartChanceMix); the long-run figures don't depend on the start.")
+        out.append("START_CHANCE = {" + ", ".join(f"{_lit(n)}: {p!r}" for n, p in starts.items()) + "}")
     if rbd_export_costs.uses_extras(graph):
         out += rbd_export_costs.pilot_constant() + rbd_export_costs.constants(graph)
     out.append("")
@@ -2065,6 +2075,13 @@ def _repairable_body(script: _Script, graph) -> str:
     if ccf:
         # Common cause in every figure or none, as the app decides (#226).
         helpers += "\n" + rbd_ccf.export_source() + "\n\n"
+    if starts:
+        # A block's start chance, mixed over the start states as the app does.
+        helpers += "\n" + rbd_start_chance.export_source() + "\n\n" + _START_HELPER.strip("\n") + "\n\n\n"
+        assert main.count(_MAIN_OVERRIDES) == 1
+        main = main.replace(_MAIN_OVERRIDES, _MAIN_START_CHANCE + _MAIN_OVERRIDES, 1)
+        if not ccf:
+            main = main.replace("\ndef main():\n", "\ndef main():\n    global rbd\n", 1)
     out.append(main.replace("\ndef main():", "\n" + helpers + "\ndef main():", 1))
     return "\n".join(out)
 
@@ -2114,6 +2131,37 @@ def _beta_factor(beta, basis: str) -> str:
     if basis == "probability":
         return f"BetaFactor({_num(beta)})"
     return f"BetaFactor({_num(beta)}, basis={basis!r})"
+
+
+def _start_chances(graph: dict) -> dict:
+    """``{block id: chance it starts}`` for the blocks whose start chance counts (not pinned)."""
+    try:
+        return {b["id"]: b["chance"] for b in rbd_start_chance.blocks(graph) if not b["pinned"]}
+    except rbd_start_chance.StartChanceError:
+        return {}
+
+
+_MAIN_OVERRIDES = '''    overrides = {"working_nodes": WORKING_NODES, "broken_nodes": BROKEN_NODES}
+'''
+_MAIN_START_CHANCE = '''    # Blocks that may not start at the window's start (START_CHANCE), as in Reliafy.
+    rbd = with_start_chances(rbd)
+'''
+_START_HELPER = '''
+def with_start_chances(plain):
+    """The diagram with START_CHANCE: its window figures and simulation mixed
+    over the start states (the blocks down in STATE are in repair, so theirs
+    don't apply). The diagram itself when no chance counts."""
+    chances = {node: p for node, p in START_CHANCE.items() if not STATE.get(node, {}).get("down")}
+    outcomes = start_outcomes(chances)
+    if len(outcomes) == 1 and not outcomes[0][1]:
+        return plain
+    print("Start chances, counted once at the start of the window: "
+          + ", ".join(f"{LABELS.get(node, node)} {p:.4%}" for node, p in chances.items()))
+    return StartChanceMix(plain, [
+        (weight, {node: NodeState(alive=False, down_for=0.0) for node in failed})
+        for weight, failed in outcomes
+    ])
+'''
 
 
 # main() with common-cause groups (#226): in every figure, or in none.

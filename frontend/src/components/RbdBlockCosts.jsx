@@ -362,6 +362,14 @@ export function maintenanceChips(raw, unit) {
       title: `Duty: runs ${pct}% of the time. Its life is in running time, stretched onto the calendar.`,
     });
   }
+  if (data.start_chance != null && Number(data.start_chance) >= 0 && Number(data.start_chance) < 1) {
+    const pct = Number((Number(data.start_chance) * 100).toPrecision(4));
+    out.push({
+      key: "start",
+      text: `⏻ ${pct}%`,
+      title: `Starts on demand ${pct}% of the time: counted once, at the start of the window. After a repair it's taken to start.`,
+    });
+  }
   if (data.maintenance_group) {
     out.push({
       key: "group",

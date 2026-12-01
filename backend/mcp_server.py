@@ -4415,6 +4415,8 @@ class RbdNode(BaseModel):
         "(otherwise each failed unit is a job for the diagram's repair crews). No costs on such a group."))
     duty: Optional[float] = Field(None, gt=0, le=1, description=(
         "Repairable component: the share of the time it runs; its model is then a life in operating time."))
+    start_chance: Optional[float] = Field(None, ge=0, le=1, description=(
+        "Repairable component: chance it starts when the window starts (e.g. 0.98); counted once, at t=0."))
     repair_quality: Optional[RepairQuality] = Field(None, description=(
         "Repairable component: how good each repair is — imperfect repair (Kijima I/II with q) and replacement "
         "at the N-th failure. Such a block has no exact long-run figures: analyse rbd simulates them (and "
@@ -4777,6 +4779,7 @@ class UpdateNodeOp(_Op):
     crew_priority: Optional[float] = None
     repair_one_at_a_time: Optional[bool] = None
     duty: Optional[float] = Field(None, gt=0, le=1)
+    start_chance: Optional[float] = Field(None, ge=0, le=1)
     repair_quality: Optional[RepairQuality] = Field(None, description="Replaces the block's repair quality.")
     replacement: Optional[Replacement] = Field(None, description="Replaces the block's replacement rule.")
     capacity: Optional[Union[float, list[CapacityLevel]]] = Field(None, description="Replaces the capacity.")
@@ -4784,7 +4787,7 @@ class UpdateNodeOp(_Op):
         "Replaces the block's covariate schedules (#52; see change rbd_create's node)."))
     clear: Optional[list[Literal["costs", "preventive", "inspection", "maintenance_group", "crew_priority",
                                  "instant_repair", "repair_one_at_a_time", "repair_quality", "capacity",
-                                 "covariate_schedules", "duty", "replacement"]]] = Field(
+                                 "covariate_schedules", "duty", "replacement", "start_chance"]]] = Field(
         None, description="Remove these block settings.")
 
 
@@ -5076,7 +5079,7 @@ def _as_of_now_summary(result: dict, labels: dict) -> dict:
 _EXACT_KEYS = ("status", "message", "at_times", "from", "current_state", "window", "unit", "availability_start",
                "availability_end", "availability_min", "availability_min_at", "mission_availability",
                "expected_failures", "planned_outages", "expected_outages", "downtime", "cost", "cost_note",
-               "method", "n_blocks", "cached", "mission_unavailability", "no_stoppage")
+               "method", "n_blocks", "cached", "mission_unavailability", "no_stoppage", "start_chance")
 
 
 def _exact_summary(exact: dict | None) -> dict | None:
@@ -5244,10 +5247,10 @@ _SUMMARY_KEYS = (
     # Repairable.
     "availability", "steady_state_availability", "unavailability", "mean_up_time", "mean_down_time",
     "failure_frequency", "has_simulation", "cached", "needs_simulation", "code", "reason",
-    "proof_test_note", "importance_note", "warnings",
+    "proof_test_note", "importance_note", "warnings", "start_chance",
 )
 _SUMMARY_EXACT = ("status", "from", "window", "unit", "mission_availability", "availability_min",
-                  "expected_failures", "expected_outages", "downtime", "cost", "no_stoppage")
+                  "expected_failures", "expected_outages", "downtime", "cost", "no_stoppage", "start_chance")
 _SUMMARY_SAFETY = ("common_cause_included", "pfd_avg", "sil", "target_sil", "meets_target", "basis", "proof_tests",
                    "proof_tested_blocks", "sil_optimistic", "warning")
 _SUMMARY_COSTS = ("cost_rate", "total_cost", "horizon", "present_value")

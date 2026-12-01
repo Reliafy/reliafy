@@ -1030,6 +1030,16 @@ function AtTimeAnswer({ at, unit, fromNow }) {
 // works, null for none);
 // ``improve`` and ``more`` are rendered after the chart and inside Details.
 // Also used by the public read-only view.
+// The blocks' start chances in words (rbd_start_chance on the server): "A 98%" and when they count.
+export function startChanceText(sc) {
+  const rows = (sc?.blocks || []).filter((b) => b.applies);
+  if (!rows.length) return null;
+  return {
+    blocks: rows.map((b) => `${b.label} ${formatNumber(b.chance * 100, { sig: 4 })}%`).join(", "),
+    rule: "counted once, at the start of the window: a block that fails to start goes straight into repair, and after a repair it\u2019s taken to start. The long-run figure doesn\u2019t change.",
+  };
+}
+
 export function AvailabilityView({ result, unit, graph = null, onSimulate = null, onCompute = null, busy = null,
                                   onQuick = null, capMessage = null, job = null, windowLabel = null, top = null,
                                   improve = null, more = null, production = null, tMax = null, currentState = null,
@@ -1094,6 +1104,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   // A horizon was asked for and its figures are exact: failures, downtime and uptime go in the answer.
   const horizonOn = !simulatedOnly && !!windowLabel && exactOk && exact.mission_availability != null;
   const noStop = exact?.no_stoppage || null;
+  // Blocks that may not start when the window starts (a generator 98% to start): counted once, at its start.
+  const starts = startChanceText(exact?.start_chance || result.start_chance);
   // A simulated headline carries its range (the simulation's own interval), beside it, not only in Details.
   const prec = simulatedOnly && hasSim ? result.precision : null;
   const simRange = prec && prec.lower != null && prec.upper != null
@@ -1172,6 +1184,10 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         horizonOn && noStop && noStop.status !== "ok" && {
           label: `No stoppage ${over}`,
           value: <span className="muted">Only the simulation gives it here. {noStop.reason}</span>,
+        },
+        starts && {
+          label: "Starts on demand",
+          value: <>{starts.blocks}<span className="rbd-answer-sub"> · {starts.rule}</span></>,
         },
         horizonOn && exact.downtime != null && {
           label: `Downtime ${over}`,

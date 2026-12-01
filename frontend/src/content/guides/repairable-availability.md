@@ -166,6 +166,34 @@ Wear-out lives or other repair-time models in a redundant arrangement, standby
 groups, planned work and common-cause groups have no exact answer. The answer then
 says why, and the simulation (Pro) estimates it.
 
+### A block that may not start
+
+Some blocks have to start when the window begins: a standby generator when the
+mains fail, a fire pump when the alarm sounds. Open the block and give its
+**Chance it starts** under **Start on demand** (98 for 98%). Leave it blank if it
+always starts, or if it's already running.
+
+The chance counts **once, at the start of the window**. If the block fails to
+start, it goes straight into repair; once repaired it's taken to start, because
+getting it running again is part of the repair. A block that's already down under
+**As of now** is in repair, so its chance doesn't apply. The long-run availability
+doesn't change: in the long run the start is forgotten.
+
+Every figure over the window takes it in: the availability over time, the share of
+the window with the system up, the expected failures and downtime, the chance of no
+stoppage, and the simulation. Each is worked out for every way the blocks can start
+or not, then weighted by how likely that is, so a figure that was exact stays exact.
+The answer lists the blocks under **Starts on demand**.
+
+For example, two generator sets, either one enough, each with an MTBF of 1,000 h
+and a mean repair of 12 h. The mains fail now, set B is 6 h into a repair and set A
+must start, with a 98% chance. Over the next 72 h the chance of power throughout is
+**96.73%**: the 98.71% it would be if A always started, times A's 98%. Power is on
+for **99.73%** of the 72 h, on average.
+
+Spares that may not start when a running unit fails are a standby group's
+**Chance a spare starts** instead: that one counts at every switch-over.
+
 ## Reading the results
 
 ![Availability results: 99.384% in the long run, the weakest link and the best improvement](/guides/img/availability-07-results.png)

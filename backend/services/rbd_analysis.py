@@ -3454,6 +3454,11 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
 
     current_state = state  # the blocks' states now (the loop below reads each block's pin as ``state``)
     rbd_one_shot.refuse_in_repairable(graph)  # a chance per demand has no place in an availability diagram
+    from backend.services import rbd_start_chance
+
+    start_issues = rbd_start_chance.problems(graph)  # a block's chance of starting at the window's start
+    if start_issues:
+        raise AnalysisError(start_issues[0])
     graph, _ = model_units.convert_graph(graph)  # blocks fitted in another unit of the same kind
     refuse_unconverted(graph)  # a model in cycles, landings or starts with no usage rate: no number
     if isinstance(graph.get("network"), dict):  # #160: a network is never an availability diagram
@@ -4312,6 +4317,9 @@ def analyze_availability(
     node_states = _node_states(state, labels)
     sim_overrides = {**overrides, "state": node_states} if node_states else overrides
     sets = _structure_sets(rbd)
+    # Blocks that may not start at the window's start: the simulation and the window's figures are
+    # mixed over the start states (the long-run figures don't depend on the start).
+    mixed = _start_mixed(rbd, graph, state, labels)
 
     try:
         steady = float(rbd.mean_availability(**overrides))
@@ -4333,7 +4341,7 @@ def analyze_availability(
     batch = max_n = n_sims
     if simulate and not fixed_n:
         batch, max_n, t_simulation, shortened = _size_simulation(
-            rbd, float(t_simulation), n_sims, sim_overrides, user_horizon)
+            mixed, float(t_simulation), n_sims, sim_overrides, user_horizon)
         horizon_shortened = horizon_shortened or shortened
     if not simulate:
         tolerance = None
@@ -4356,13 +4364,13 @@ def analyze_availability(
             n_sims = 0
         elif quick:
             res, antithetic, batches = _quick_simulation(
-                rbd, float(t_simulation), sim_overrides, float(time_budget_s),
+                mixed, float(t_simulation), sim_overrides, float(time_budget_s),
                 max_replications, seed)
         elif fixed_n:
-            res, antithetic = _simulate(rbd, float(t_simulation), sim_overrides, n_sims, seed=seed)
+            res, antithetic = _simulate(mixed, float(t_simulation), sim_overrides, n_sims, seed=seed)
         else:
             res, antithetic = _run_to_precision(
-                rbd, float(t_simulation), sim_overrides, batch, max_n, tolerance, expect_downtime,
+                mixed, float(t_simulation), sim_overrides, batch, max_n, tolerance, expect_downtime,
                 seed=seed)
         if res is None:
             raise _NoSimulation
@@ -4374,7 +4382,7 @@ def analyze_availability(
         if precision is not None:
             # The window's mean: exact where RePyability works it out, the
             # simulated interval kept beside it as the run's precision.
-            exact_window, window_basis = _window_exact(rbd, graph, float(t_simulation), overrides,
+            exact_window, window_basis = _window_exact(mixed, graph, float(t_simulation), overrides,
                                                        node_states)
             precision["simulated_window_availability"] = precision["window_availability"]
             if exact_window is not None:
@@ -4435,7 +4443,7 @@ def analyze_availability(
     # (#100) — only for diagrams that price or maintain something.
     extras: dict[str, Any] = {}
     try:
-        costs = rbd_costs.cost_summary(rbd, graph, labels, gate_ids, overrides, res,
+        costs = rbd_costs.cost_summary(mixed, graph, labels, gate_ids, overrides, res,
                                        float(t_simulation), per_node, importance,
                                        state=node_states)
         if costs is not None:
@@ -4479,7 +4487,7 @@ def analyze_availability(
             if quick:
                 nf_options["budget"] = min(float(time_budget_s), rbd_next_failure.NEXT_FAILURE_TIME_BUDGET)
             extras["next_failure"] = rbd_next_failure.next_failure(
-                rbd, labels, overrides, node_states, float(t_simulation), **nf_options)
+                mixed, labels, overrides, node_states, float(t_simulation), **nf_options)
         except Exception:  # noqa: BLE001 - never lose the availability result
             import logging
 
@@ -4519,6 +4527,7 @@ def analyze_availability(
         # the exact long-run figures only), and the state it started from.
         "has_simulation": res is not None,
         "current_state": state or None,
+        **_start_summary(graph, state),
         "repyability_version": _repyability_version(),
         **({"unit_conversions": conversions} if conversions else {}),
         # A vote node that needs all of its inputs adds no redundancy.
@@ -4978,6 +4987,30 @@ def no_stoppage(rbd, window: float, labels: dict, node_states: Optional[dict] = 
     return out
 
 
+def _start_mixed(rbd, graph: dict, state: Optional[dict], labels: dict):
+    """``rbd`` with its blocks' start chances (a block's chance of starting on demand,
+    :mod:`.rbd_start_chance`): its window figures and simulation mixed over the start states, or
+    ``rbd`` itself when no block has a start chance that counts."""
+    from backend.services import rbd_start_chance
+
+    try:
+        mix = rbd_start_chance.mixture(graph, state, lambda s: _node_states(s, labels))
+    except rbd_start_chance.StartChanceError as exc:
+        raise AnalysisError(str(exc)) from exc
+    return rbd if mix is None else rbd_start_chance.StartChanceMix(rbd, mix)
+
+
+def _start_summary(graph: dict, state: Optional[dict]) -> dict:
+    """``{"start_chance": ...}`` for a result whose diagram has blocks with a start chance, else {}."""
+    from backend.services import rbd_start_chance
+
+    try:
+        found = rbd_start_chance.summary(graph, state)
+    except rbd_start_chance.StartChanceError:
+        return {}
+    return {"start_chance": found} if found else {}
+
+
 def _exact_grid(horizon: float) -> np.ndarray:
     """The A(t) curve's times: evenly spaced over the window, plus log-spaced
     points near the start, where the curve moves fastest (a block down now
@@ -5000,9 +5033,10 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
     node_states = _node_states(state, labels)
     state_kw = {"state": node_states} if node_states else {}
     summary = _routes_summary(rbd.analysis_routes(), labels, _priced(rbd))
+    rbd = _start_mixed(rbd, graph, state, labels)  # blocks that may not start at the window's start
     ts = [float(t) for t in times]
     base: dict[str, Any] = {"from": "now" if node_states else "new", "unit": (graph.get("unit") or "").strip(),
-                            "times": ts}
+                            "times": ts, **_start_summary(graph, state)}
     for key in ("point_availability", "mission_availability", "expected_events"):
         route = summary.get(key) or {}
         if route.get("route") not in _OVER_TIME_OK:
@@ -5010,6 +5044,7 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
                     "message": ("The exact availability at a time isn't available for this diagram, so only the "
                                 f"simulation gives it. {route.get('reason') or ''}").strip()}
     rows = []
+    plain = getattr(rbd, "rbd", rbd)
     try:
         stoppage = no_stoppage(rbd, max(ts) if ts else 0.0, labels, node_states, working_nodes, broken_nodes,
                                times=ts)
@@ -5019,7 +5054,7 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
         with ignore_warnings(RuntimeWarning), np.errstate(all="ignore"):
             for t in ts:
                 if t <= 0:
-                    rows.append({"t": t, "availability": 1.0 if not node_states else None,
+                    rows.append({"t": t, "availability": 1.0 if not node_states and rbd is plain else None,
                                  "no_stoppage": (stoppage or {}).get("at", [None] * len(ts))[len(rows)],
                                  "mission_availability": None, "expected_failures": 0.0, "downtime": 0.0})
                     continue
@@ -5065,6 +5100,7 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
     node_states = _node_states(state, labels)
     ccf_status = common_cause_status(rbd)
+    rbd = _start_mixed(rbd, graph, state, labels)  # blocks that may not start at the window's start
     chosen, _ = chosen_horizon(horizon, graph)
     window = chosen if chosen is not None else float(_availability_horizon(graph, state))
     routes = rbd.analysis_routes()
@@ -5076,6 +5112,7 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
         "unit": (graph.get("unit") or "").strip(),
         "n_blocks": count_blocks(graph),
         "routes": summary,
+        **_start_summary(graph, state),
     }
     if ccf_status is not None:
         # Whether these figures take the diagram's common-cause groups (#226).

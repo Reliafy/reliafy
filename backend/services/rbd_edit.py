@@ -66,6 +66,8 @@ _FIELD_TYPES = {
     "repair_quality": ("component",),
     # When a block on a fitted repairable model is replaced with a new one (#367).
     "replacement": ("component",),
+    # Its chance of starting when the window starts with a demand (rbd_start_chance).
+    "start_chance": ("component",),
     # Throughput while it works (#122).
     "capacity": ("component", "standby"),
     # A regression block's covariates over time (#52).
@@ -74,7 +76,8 @@ _FIELD_TYPES = {
 UPDATE_FIELDS = ("label", *_FIELD_TYPES)
 #: Block settings ``update_node``'s ``clear`` can remove.
 CLEARABLE = ("costs", "preventive", "inspection", "maintenance_group", "crew_priority", "instant_repair",
-             "repair_one_at_a_time", "repair_quality", "capacity", "covariate_schedules", "duty", "replacement")
+             "repair_one_at_a_time", "repair_quality", "capacity", "covariate_schedules", "duty", "replacement",
+             "start_chance")
 
 
 class EditError(ValueError):
