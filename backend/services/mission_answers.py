@@ -199,10 +199,27 @@ def calendar_span(total: float, unit: str, clock, start: str, today: str) -> dic
     return out
 
 
-def today_state(m, position_id: str, graph: dict) -> tuple[Optional[dict], list[str]]:
+def _age_measure(model, unit: str, counted: dict) -> tuple[str, Optional[float]]:
+    """The measure a block's age is read in, and what to divide it by: a block whose life is in a
+    count (landings, cycles) has its age read on that count's counter. Run on the phases' counts it
+    keeps it as it is; put on the diagram's clock by its usage rate (that count per diagram unit), the
+    age is divided by the rate. Every other block: the diagram's unit."""
+    from backend.services import model_units, rbd_mission_clock
+
+    if not isinstance(model, dict) or not model.get("unit") or not model_units.other_kind(model.get("unit"), unit):
+        return unit, None
+    if rbd_mission_clock.is_counted(model, counted):
+        return model["unit"], None
+    rate = model_units.usage_rate(model)
+    return (model["unit"], rate) if rate else (unit, None)
+
+
+def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None) -> tuple[Optional[dict], list[str]]:
     """Each block's item at its age now ({block id: {"age": t}}), for a mission started "as today",
-    and the notes: the blocks with no age to read start new, and say so."""
+    and the notes: the blocks with no age to read start new, and say so. A block whose life is in
+    landings or cycles has its age read on that counter (:func:`_age_measure`)."""
     from backend.maintenance import rbd_tree_plan
+    from backend.services import rbd_mission_clock
 
     unit = graph.get("unit") or ""
     blocks = [n for n in graph.get("nodes") or [] if isinstance(n, dict) and n.get("type") == "component"
@@ -210,13 +227,20 @@ def today_state(m, position_id: str, graph: dict) -> tuple[Optional[dict], list[
     if m is None:
         return None, ["Today's ages can't be read here, so every block starts new."]
     mapped = rbd_tree_plan.block_positions(m, position_id, blocks)
+    try:
+        from backend.services.rbd_phases import parse_phases
+
+        counted = rbd_mission_clock.counted_units(parse_phases(phases or []))
+    except Exception:  # noqa: BLE001 - phases that can't be read are refused where they're worked out
+        counted = {}
     state, new = {}, []
     for b in blocks:
         label = (b.get("data") or {}).get("label") or b.get("id")
         pos = mapped.get(b["id"])
-        got = rbd_tree_plan.block_age(m, pos, unit) if pos else {"reason": "it stands for no position"}
+        measure, rate = _age_measure((b.get("data") or {}).get("model"), unit, counted)
+        got = rbd_tree_plan.block_age(m, pos, measure) if pos else {"reason": "it stands for no position"}
         if got.get("age") is not None and float(got["age"]) > 0:
-            state[b["id"]] = {"age": float(got["age"])}
+            state[b["id"]] = {"age": float(got["age"]) / rate if rate else float(got["age"])}
         else:
             new.append(label)
     notes = []
@@ -382,7 +406,7 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
     state = None
     simple = rbd_missions.is_simple(graph, mission)
     if setup["from"] == "today" and not simple and position_id:
-        state, more = today_state(m, position_id, graph)
+        state, more = today_state(m, position_id, graph, phases)
         notes += more
     chance = rbd_missions.analyze(db, owner_id, graph, phases, current_state=state, age_now=age_now, weakest=False)
     total = float(chance.get("duration") or rbd_missions.duration(phases))

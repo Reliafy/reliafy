@@ -490,7 +490,7 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
             counter = {"id": own["id"], "name": own["name"], "reading": last["value"], "read_on": last["on"]}
             return {**base, "age": max(0.0, float(last["value"])), "basis": "counter", "counter": counter,
                     "note": f"its own {own['name']}, read {last['on']}"}
-    use = class_fc._use_age(m, position["id"], fitment, u)
+    use = class_fc._use_age(m, position["id"], fitment, u, age_only=True)
     if "reason" in use:
         return {**base, "reason": use["reason"]}
     counter = use.get("counter")

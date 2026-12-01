@@ -142,11 +142,13 @@ def _clock_age(m: Maintenance, position_id: str, fitment: dict, unit: str = "hou
             "note": f"No {word} counter: age {running_clock.note(conv, age)} since it was fitted."}
 
 
-def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon_days: float = 0.0) -> dict:
+def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon_days: float = 0.0,
+             age_only: bool = False) -> dict:
     """Age and rate in a unit of use, from the position's counter in that unit: {age,
     per_day, counter, basis} or {reason} when they can't be had. The rate is the operating
     plan's average over the horizon where the position has a plan (or inherits one), else
-    the counter's recent rate."""
+    the counter's recent rate. ``age_only``: only the age is wanted (an "as today" start), so a
+    counter read today needs no rate (``per_day`` then None): nothing has to be carried forward."""
     # Its own counter, else the one above it (a propeller's flight hours are its air vehicle's).
     counter = m._use_counter(position_id, unit)
     if counter is None:
@@ -159,7 +161,8 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
     basis = "counter"
     if planned is not None:
         per_day, basis = planned[0], "plan"
-    if per_day is None:
+    read_today = bool(readings) and readings[-1]["on"] >= m.today()
+    if per_day is None and not (age_only and read_today):
         return {"reason": f"its {unit} counter needs two readings at least a day apart in the last year "
                           "for a usage rate"}
     start = svc._reading_at(readings, fitment["from"])
@@ -170,7 +173,7 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
         start = since[0]["value"]
     last = readings[-1]
     # Read some days ago: what it has added since, at its rate.
-    ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * per_day
+    ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
     return {"age": max(0.0, float(last["value"]) - float(start) + ahead), "per_day": per_day, "basis": basis,
             "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]}}
 
