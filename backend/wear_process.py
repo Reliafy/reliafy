@@ -276,3 +276,70 @@ def fit(df, mapping: dict, threshold, process: str, y0=None, unit: str = "", mea
                                  (measurement_unit or "").strip(), sign),
     }
     return _json_safe(payload), model
+
+
+def from_params(process: str, params: dict, threshold, y0=None, unit: str = "", measurement_unit: str = ""):
+    """A wear process typed in from its two parameters (gamma: alpha, the shape per unit of time,
+    and beta, the rate per unit of wear; Wiener: mu and sigma), a failure limit and a new part's
+    wear (0 when blank). A limit below the new part's wear is a falling signal (a thickness worn
+    down), counted as wear lost, as a fit does. Same payload as :func:`fit` without the data's parts
+    (no bounds: no covariance). Returns ``(payload, model)``. Raises FitError."""
+    from surpyval.degradation import GammaProcessModel, WienerProcessModel
+
+    if process not in PROCESSES:
+        raise FitError(f"Unknown wear process '{process}'. Choose gamma (wear only grows) or wiener (it can dip).")
+    names = ("alpha", "beta") if process == "gamma" else ("mu", "sigma")
+    given = {str(k).strip(): v for k, v in (params or {}).items()}
+    unknown, missing = sorted(set(given) - set(names)), [n for n in names if n not in given]
+    if unknown or missing:
+        raise FitError(f"A {process} process takes {', '.join(names)}"
+                       + (f"; missing {', '.join(missing)}" if missing else "")
+                       + (f"; unknown {', '.join(unknown)}" if unknown else "") + ".")
+    a, b = (_num(given[n]) for n in names)
+    if a is None or b is None or b <= 0 or (process == "gamma" and a <= 0):
+        raise FitError(f"{names[0]} and {names[1]} must be numbers above 0"
+                       + (" (mu may be any number)." if process == "wiener" else "."))
+    limit, start = _num(threshold), _num(0.0 if y0 in (None, "") else y0)
+    if limit is None or start is None:
+        raise FitError("The wear limit and a new part's wear must be numbers.")
+    if limit == start:
+        raise FitError("The wear limit must differ from a new part's wear.")
+    sign = 1 if limit > start else -1
+    cls = GammaProcessModel if process == "gamma" else WienerProcessModel
+    model = cls(a, b, sign * limit, y0=sign * start)
+    try:
+        model.unit = canonical_unit(unit) or None
+    except Exception:  # noqa: BLE001 - the unit is a label
+        pass
+    pv = {names[0]: a, names[1]: b}
+    params_out = [{"name": n, "words": _PARAM_WORDS.get(n, n), "value": pv[n], "ci": None,
+                   "level": 1.0 - rule.ALPHA, "side": "two-sided"} for n in names]
+    life = life_numbers(model)
+    rate = mean_rate(process, pv)
+    horizon = (life["curves"]["x"] or [0.0])[-1]
+    payload = {
+        "kind": "degradation",
+        "model_type": "process",
+        "process": process,
+        "process_name": PROCESS_NAMES[process],
+        "threshold": limit,
+        "y0": start,
+        "y0_given": True,
+        "falling": sign < 0,
+        "unit": canonical_unit(unit),
+        "measurement_unit": (measurement_unit or "").strip(),
+        "n_units": 0,
+        "n_measurements": 0,
+        "n_increments": 0,
+        "n_start_readings": 0,
+        "params": params_out,
+        "mean_rate": rate,
+        "units": [],
+        "mean_path": {"x": [0.0, horizon], "y": [start, start + sign * rate * horizon]},
+        "gof": [],
+        "life": life,
+        "wear_block": wear_block(process, pv, limit, start, canonical_unit(unit),
+                                 (measurement_unit or "").strip(), sign),
+        "params_only": True,
+    }
+    return _json_safe(payload), model

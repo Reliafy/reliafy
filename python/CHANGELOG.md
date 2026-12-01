@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.9 (unreleased)
+
+Needs a server on the same release.
+
+- **More kinds from parameters**: `reliafy change model_save` (`POST /api/v1/change/model_save`) also saves a life
+  on two clocks (`weibull_two_clock` and the others, params plus `k`; `second_clock_unit`, `usage_rate`), a wear
+  process (`gamma_process` or `wiener_process` with `threshold`, `y0`, `measurement_unit`) and a Crow-AMSAA or
+  Duane model (`crow_amsaa`, `duane` with `horizon`), each working wherever its fitted twin does.
+- **Wear blocks over the API**: an RBD block takes a saved wear process as `model: {wear_model_id}`, and
+  `analyse rbd` / `analyse rbd_mission` take a block's measured wear as `current_state: {id: {level}}`.
+
 ## 0.12.8 (unreleased)
 
 Needs a server on the same release.

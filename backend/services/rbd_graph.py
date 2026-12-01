@@ -508,6 +508,10 @@ def _saved_model(model_id: str, where: str, resolve_saved_model, joint_unit=None
 def _model(model, where: str, resolve_saved_model) -> dict:
     if not isinstance(model, dict):
         raise GraphError(f"{where}: model must be an object.")
+    if model.get("wear_model_id"):
+        # The MCP spelling of a block linked to a saved wear-process model (gamma or Wiener).
+        model = {**{k: v for k, v in model.items() if k != "wear_model_id"}, "kind": "wear",
+                 "saved_model_id": str(model["wear_model_id"])}
     if model.get("kind") == "bound":
         # A covariate model with some covariates left open at its position (covariate_binding.py):
         # the binding as given; the block's and the diagram's values fill the rest at calculation.
@@ -910,6 +914,8 @@ def _compact_model(m: dict) -> dict:
     if m.get("kind") == "wear":  # a wear process to a limit
         cm = {k: m[k] for k in ("kind", "process", "alpha", "beta", "mu", "sigma", "threshold", "y0", "unit",
                                 "level_unit") if m.get(k) is not None}
+        if str(m.get("modelId") or "").startswith("degradation:"):
+            cm["wear_model_id"] = m["modelId"].split(":", 1)[1]
     if m.get("kind") == "per_demand":  # a one-shot block: its chance per demand and its demands
         cm = {k: m[k] for k in ("kind", "reliability", "demands", "demand_rate", "demand_rate_unit", "bound")
               if m.get(k) is not None}

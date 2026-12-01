@@ -518,6 +518,67 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, unit: str = "",
     return model, result(model, data, distribution, unit)
 
 
+def from_params(distribution: str, params: dict, unit: str = "", second_unit: str = ""):
+    """A model on two clocks typed in from its parameters (the distribution's, then ``k``, what one
+    unit of the second clock is worth in the first): SurPyval's ``from_params``. It predicts like a
+    fitted one but has no bounds (no data, so no covariance). Raises :class:`TwoClockError`."""
+    if distribution not in MODELS:
+        raise TwoClockError(f"A model on two clocks is one of {', '.join(MODELS)}.")
+    fitter = MODELS[distribution]["fitter"]
+    names = list(fitter.parameter_names)
+    given = {str(k).strip(): v for k, v in (params or {}).items()}
+    unknown, missing = sorted(set(given) - set(names)), [n for n in names if n not in given]
+    if unknown or missing:
+        raise TwoClockError(f"{MODELS[distribution]['name']} takes {', '.join(names)}"
+                            + (f"; missing {', '.join(missing)}" if missing else "")
+                            + (f"; unknown {', '.join(unknown)}" if unknown else "") + ".")
+    values = []
+    for n in names:
+        v = _f(given[n])
+        if v is None or (n == "k" and v < 0) or (n not in ("k", "mu") and v <= 0):
+            raise TwoClockError(f"{n} must be a number" + (" of 0 or more." if n == "k" else
+                                                          "." if n == "mu" else " above 0."))
+        values.append(v)
+    try:
+        model = fitter.from_params(values, unit=unit or None)
+    except Exception as exc:  # noqa: BLE001 - SurPyval's reason, in words
+        raise TwoClockError(str(exc).strip() or type(exc).__name__) from None
+    model.second_unit = clean_unit(second_unit) or LEGACY_UNIT
+    return model
+
+
+def params_result(model, distribution: str, unit: str = "", rate=None) -> dict:
+    """The payload of a model typed in from parameters, shaped like :func:`result` (no data: no
+    intervals, likelihood or fleet rates; ``rate``, when given, is its typical usage rate)."""
+    entry = MODELS[distribution]
+    words = words_of(model, unit)
+    typical = None if rate in (None, "") else check_rate(rate, words)
+    rates = {"typical": typical} if typical is not None else {}
+    out = {
+        "kind": KIND,
+        "distribution": entry["name"],
+        "distribution_id": distribution,
+        "base_distribution": entry["base"],
+        "clocks": words,
+        "second_unit": words["second_word"],
+        "params": _param_rows(model, words),
+        "k": float(model.k),
+        "k_test": None,
+        "rates": rates,
+        "default_rate": typical,
+        "rate_table": rate_table(model, rates, unit),
+        "headline": headline(model, typical, unit, None),
+        "n": 0,
+        "log_likelihood": None,
+        "ci_level": levels.LEVEL,
+        "warnings": ["Typed in from parameters: no data, so no confidence bounds."],
+        "params_only": True,
+    }
+    if typical is not None:
+        out["at_rate"] = at_rate(model, typical, unit)
+    return out
+
+
 def to_dict(model) -> dict:
     """A live two-clock model as SurPyval's ``to_dict``, plus the second
     clock's unit (``second_unit``), which SurPyval doesn't keep."""

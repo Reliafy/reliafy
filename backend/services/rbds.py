@@ -387,7 +387,10 @@ def validate_graph(db, graph: dict, owner_id: str) -> dict:
         return sub.graph if sub is not None else None
 
     # #160: a network has its own check; a phased mission's problems are warnings.
-    from backend.services import rbd_network, rbd_phases
+    from backend.services import rbd_live_models, rbd_network, rbd_phases
+
+    # A block linked by id alone (an agent's wear_model_id) is checked on its model's current fit.
+    graph = rbd_live_models.refresh(db, graph, owner_id)
 
     if rbd_network.is_network(graph):
         return _with_placeholders(rbd_network.validate(graph, resolve_subsystem=resolve_subsystem), graph,
