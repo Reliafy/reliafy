@@ -19,3 +19,10 @@ export function listedUnit(unit, list = LIFE_UNITS) {
   const u = String(unit || "").trim().toLowerCase().replace(/\s+/g, " ");
   return list.includes(u) ? u : "";
 }
+
+// A unit list as a picker shows it: "hours" reads "running hours" (hours the part runs, not the
+// clock), so it isn't taken for calendar time; the value saved stays "hours". `[{value, label}]`.
+export const UNIT_LABELS = { hours: "running hours" };
+export function unitChoices(list) {
+  return list.map((u) => ({ value: u, label: UNIT_LABELS[u] || u }));
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agedBy, agesLine, counterName, unitKey } from "./addCounter.js";
+import { agedBy, agesLine, counterName, notAged, notAgedLine, unitKey } from "./addCounter.js";
 
 const rows = new Map([
   ["set", { type: "pos", kids: ["eng", "st", "pump"], ref: { name: "Gen set" } }],
@@ -46,4 +46,24 @@ test("a counter on an asset that's a location ages the positions there", () => {
   assert.deepEqual(agedBy({ rootKey: "g3", unit: "hours", rows: set, models }).ages.map((x) => x.name), ["Engine", "Injector"]);
   const own = agedBy({ rootKey: "g3", unit: "starts", rows: set, models, counters: [{ position_id: "st", unit: "starts" }] });
   assert.deepEqual(own.own.map((x) => x.name), ["Starter motor"]);
+});
+
+test("flight and running hours are hours; a counter says which lives it doesn't age", () => {
+  const rows = new Map([
+    ["ac", { type: "loc", kids: ["e1", "g1", "g2"] }],
+    ["e1", { type: "pos", kids: [], ref: { name: "Engine 1" } }],
+    ["g1", { type: "pos", kids: [], ref: { name: "Gear leg 1" } }],
+    ["g2", { type: "pos", kids: [], ref: { name: "Gear leg 2" } }],
+  ]);
+  const models = [{ position_id: "e1", unit: "flight hours" }, { position_id: "g1", unit: "landings" }, { position_id: "g2", unit: "Landings" }];
+  assert.deepEqual(agedBy({ rootKey: "ac", unit: "hours", rows, models }).ages.map((x) => x.key), ["e1"]);
+  const left = notAged({ rootKey: "ac", unit: "hours", rows, models });
+  assert.equal(notAgedLine(left), "Gear leg 1 and Gear leg 2 have lives in landings: this counter doesn't age them; add a landings counter too.");
+  // A landings counter on the asset already: nothing left to say.
+  assert.deepEqual(notAged({ rootKey: "ac", unit: "hours", rows, models, counters: [{ position_id: "ac", unit: "landings" }] }), []);
+});
+
+test("pickers read hours as running hours, saving hours", async () => {
+  const { unitChoices } = await import("./lifeUnits.js");
+  assert.deepEqual(unitChoices(["hours", "landings"]), [{ value: "hours", label: "running hours" }, { value: "landings", label: "landings" }]);
 });

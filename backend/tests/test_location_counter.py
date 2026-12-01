@@ -61,3 +61,10 @@ def test_a_location_takes_a_counter_only(m):
         m.add_point(None, "Vibration", kind="condition", unit="mm/s", location_id=g3)
     with pytest.raises(Invalid, match="exactly one"):
         m.add_point("x", "Both", kind="counter", unit="hours", location_id=g3)
+
+
+def test_running_hours_are_hours(m):
+    _, g3, engine, _, _ = _set(m)
+    point = m.add_point(None, "", kind="counter", unit="running hours", location_id=g3)
+    assert point["unit"] == "hours"
+    assert m._use_counter(engine, "flight hours")["id"] == point["id"]

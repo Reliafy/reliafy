@@ -115,11 +115,15 @@ age from a counter. One counter on the whole asset (a generator set's run
 hours, an aircraft's flight hours) ages every part on it, so you don't need one
 per part: on the asset's **Summary**, under **Counters**, press **Add a
 counter…**. A position's **Summary** has the same under **Measurements**, for a
-counter of its own. It asks what it counts (hours, flight hours, landings,
-starts, cycles, km and so on) and its first reading: the value on a day, 0 on
+counter of its own (a position's own page has **Add a counter** under
+**Measurements** too). It asks what it counts (running hours, flight hours,
+landings, starts, cycles, km and so on; running hours and flight hours are the
+same clock) and its first reading: the value on a day, 0 on
 the day a new unit went in. Type numbers as 2,900 or 2900. It says which parts
 it ages: every part here and below with a life model in that unit, unless one
-has a nearer counter in the same unit.
+has a nearer counter in the same unit, and names any part whose life is in
+another unit that no counter ages yet ("Gear leg 1 has a life in landings: add
+a landings counter too").
 
 Each part's **Summary** then shows its age under **Life model**, in its life's
 unit and read on the counter that counts it ("Age now: 400 flight hours, from

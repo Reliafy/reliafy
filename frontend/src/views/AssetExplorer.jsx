@@ -568,7 +568,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Leaving the Explorer (the menu, a link to another page, closing the tab) with the pane's changes
   // unsaved asks first, as picking another row does (persona runs, Dec 2026: a phase of 50 landings
   // was lost on the way to another page, with no warning).
-  useLeaveGuard(() => paneDirty.current && !!TABLE_PANES[paneKindRef.current]?.discard, async () => {
+  // Missions only: the other panes keep their place in the address and come back on a reload.
+  useLeaveGuard(() => paneDirty.current && paneKindRef.current === "mission", async () => {
     const ok = await confirm(TABLE_PANES[paneKindRef.current].discard);
     if (ok) paneDirty.current = false;
     return ok;
@@ -1076,7 +1077,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Another tab closes the pane open beside the table (a mission with a phase being added): it asks
   // first when something in the pane isn't saved.
   const setTab = async (t, opts = {}) => {
-    if (t !== tab && paneDirty.current && TABLE_PANES[paneKind]?.discard) {
+    if (t !== tab && paneDirty.current && paneKind === "mission") {
       if (!(await confirm(TABLE_PANES[paneKind].discard))) return;
       paneDirty.current = false;
     }

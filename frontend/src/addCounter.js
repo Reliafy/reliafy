@@ -4,8 +4,12 @@
 // every part below it with a life in its unit, except a part with a counter of its own (or one on a
 // position between) in that unit, which keeps reading that.
 
+// Hours of running are one clock however they're named (the server's rule too: a flight hours
+// counter ages a life in hours, and the other way round).
 const ALIASES = { hour: "hours", h: "hours", hr: "hours", hrs: "hours", cycle: "cycles", start: "starts",
-  landing: "landings", kilometre: "km", kilometres: "km", kilometer: "km", kilometers: "km" };
+  landing: "landings", kilometre: "km", kilometres: "km", kilometer: "km", kilometers: "km",
+  "flight hours": "hours", "flight hour": "hours", "running hours": "hours", "running hour": "hours",
+  "run hours": "hours", "operating hours": "hours", "engine hours": "hours", fh: "hours" };
 
 // One spelling of a unit to compare: "Hours" → "hours", "Start" → "starts".
 export function unitKey(unit) {
@@ -15,7 +19,9 @@ export function unitKey(unit) {
 
 // The counter's name when none is typed: "Hour meter" for hours, else "Landings counter".
 export function counterName(unit) {
-  const u = unitKey(unit);
+  // Named as chosen: "Flight hours counter", though it counts the same clock as hours.
+  const raw = String(unit || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const u = raw.includes(" ") ? raw : unitKey(unit);
   if (!u) return "";
   return u === "hours" ? "Hour meter" : `${u[0].toUpperCase()}${u.slice(1)} counter`;
 }
@@ -54,6 +60,37 @@ const listNames = (xs, max = 6) => {
   if (more > 0) names.push(`${more.toLocaleString("en-AU")} more`);
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] || "";
 };
+
+// The lives at or below with no counter in their unit and that this one won't age (gear legs in
+// landings under an hours counter): [{unit, names}], so the form can say what else is needed.
+export function notAged({ rootKey, unit, rows, models = [], counters = [] }) {
+  const want = unitKey(unit);
+  const counted = new Set(counters.map((c) => unitKey(c.unit)));
+  const byUnit = new Map();
+  const keys = new Set();
+  const walk = (key) => {
+    const r = rows?.get(key);
+    if (!r || (r.type !== "pos" && r.type !== "loc")) return;
+    if (r.type === "pos") keys.add(key);
+    for (const k of r.kids || []) walk(k);
+  };
+  walk(rootKey);
+  for (const m of models) {
+    const u = unitKey(m.unit);
+    if (!u || u === want || counted.has(u) || CALENDAR.has(u) || !keys.has(m.position_id)) continue;
+    const names = byUnit.get(u) || [];
+    names.push({ name: rows.get(m.position_id)?.ref?.name || "(no name)" });
+    byUnit.set(u, names);
+  }
+  return [...byUnit.entries()].map(([u, names]) => ({ unit: u, names }));
+}
+const CALENDAR = new Set(["days", "day", "weeks", "week", "months", "month", "years", "year"]);
+
+// "Engine 1 and Engine 2 (landings) need a landings counter: this one doesn't age them."
+export function notAgedLine(left) {
+  return left.map(({ unit, names }) => `${listNames(names)} ${names.length === 1 ? "has a life" : "have lives"} in ${unit}: `
+    + `this counter doesn't age ${names.length === 1 ? "it" : "them"}; add a ${unit} counter too.`).join(" ");
+}
 
 // The line under the unit: what the counter will age, in words.
 export function agesLine({ ages, own }, unit, where) {

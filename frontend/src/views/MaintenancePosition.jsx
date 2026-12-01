@@ -65,7 +65,7 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput, TimeInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
-import { COUNTER_UNITS } from "../lifeUnits.js";
+import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
@@ -787,13 +787,19 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
     <section className="card">
       <div className="maint-head">
         <h2>Measurements</h2>
-        <button className="secondary" onClick={() => setModal("add")}>Add a measurement</button>
+        {/* An hour meter or landings counter is its own button (persona runs, Dec 2026: "Add a counter"
+            was only words in the empty state, and the measuring-point form opened on condition). */}
+        <div className="maint-row mt-0">
+          <button onClick={() => setModal("counter")}>Add a counter</button>
+          <button className="secondary" onClick={() => setModal("add")}>Add a measurement</button>
+        </div>
       </div>
       {measurements.length === 0 ? (
         <p className="lib-date">
-          Nothing measured. Add a counter (run hours, cycles) for tasks that go by use, or a condition
-          measurement (vibration, temperature) with alarm limits. Either can be read by hand or fed
-          automatically (Home Assistant, a PLC) through the ingest API.
+          Nothing measured. Add a counter (running hours, landings, cycles): it gives the parts here and
+          below their ages, and times tasks that go by use. Or add a measurement (vibration, temperature)
+          with alarm limits. Either can be read by hand or fed automatically (Home Assistant, a PLC)
+          through the ingest API.
         </p>
       ) : (
         <div className="maint-scroll">
@@ -830,6 +836,7 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
         </div>
       )}
       {modal === "add" && <PointModal target={target} onClose={() => setModal(null)} onDone={() => { setModal(null); onChanged(); }} />}
+      {modal === "counter" && <PointModal target={target} kind="counter" onClose={() => setModal(null)} onDone={() => { setModal(null); onChanged(); }} />}
       {modal?.read && <PointReadingModal point={modal.read} onClose={() => setModal(null)} onDone={() => { setModal(null); onChanged(); }} />}
       {modal?.list && <ReadingsModal point={modal.list} onClose={() => { setModal(null); onChanged(); }} />}
     </section>
@@ -846,7 +853,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   const setting = f.kind === "setting";
   const blank = (v) => (v === "" ? null : v);
   return (
-    <FormModal title={kind === "setting" ? "Add a setting" : "Add a measuring point"} submitLabel="Add" canSubmit={(counter ? !!f.unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim())}
+    <FormModal title={kind === "setting" ? "Add a setting" : kind === "counter" ? "Add a counter" : "Add a measuring point"} submitLabel="Add" canSubmit={(counter ? !!f.unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim())}
                onClose={onClose} onSubmit={async () => onDone(await (target.kind === "item" ? addItemMeasurementPoint : addMeasurementPoint)(target.id, {
                  ...f, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
                  alarm_below: f.kind === "condition" ? blank(f.alarm_below) : null,
@@ -864,7 +871,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
         <>
           <Field label="Counts"><Select value={f.unit} onChange={set("unit")}>
             <option value="">Choose…</option>
-            {COUNTER_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+            {COUNTER_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABELS[u] || u}</option>)}
           </Select></Field>
           <p className="lib-date">A life model reads the counter in its own unit: a model in landings reads a landings counter, never a cycles one. Record its reading when the item is fitted (0 if it went in new).</p>
         </>

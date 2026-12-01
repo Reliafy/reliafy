@@ -8,8 +8,8 @@ import Section from "./ui/Section.jsx";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { saveErrorText } from "../confirm.js";
 import { useBringIntoView } from "../useBringIntoView.js";
-import { COUNTER_UNITS } from "../lifeUnits.js";
-import { agedBy, agesLine, counterName } from "../addCounter.js";
+import { COUNTER_UNITS, unitChoices } from "../lifeUnits.js";
+import { agedBy, agesLine, counterName, notAged, notAgedLine } from "../addCounter.js";
 
 // Add a counter… on an asset's (a location's) or a position's Summary, in the panel under its
 // Measurements, never a dialog: the unit it counts, its first reading (a value on a day: 0 on the day
@@ -47,17 +47,20 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
   useEffect(() => {
     let alive = true;
     const ids = below(rows, position.id);
-    Promise.all([listPositionModels(null, { within: position.id }), listMeasurementPoints({ positionIds: ids })])
+    Promise.all([listPositionModels(null, { within: position.id }),
+      listMeasurementPoints({ positionIds: ids, ...(position.kind === "loc" ? { locationIds: [position.id] } : {}) })])
       .then(([m, p]) => alive && setKnown({
         models: (m.links || []).filter((l) => l.model && l.model_type !== "rbd" && l.role !== "prediction")
           .map((l) => ({ position_id: l.position_id, unit: l.model.unit })),
-        counters: (p.points || []).filter((x) => x.kind === "counter" && x.position)
-          .map((x) => ({ position_id: x.position.id, unit: x.unit })),
+        counters: (p.points || []).filter((x) => x.kind === "counter" && (x.position || x.location))
+          .map((x) => ({ position_id: (x.position || x.location).id, unit: x.unit })),
       }))
       .catch(() => alive && setKnown({ models: [], counters: [] }));
     return () => { alive = false; };
   }, [position.id, rows]);
   const aged = useMemo(() => (known ? agedBy({ rootKey: position.id, unit, rows, ...known }) : null), [known, unit, rows, position.id]);
+  // Lives here in another unit that no counter ages yet: said, so a unit picked wrong shows at once.
+  const left = useMemo(() => (known ? notAged({ rootKey: position.id, unit, rows, ...known }) : []), [known, unit, rows, position.id]);
   const number = typedNumber(value);
   const bad = number !== null && !(Number.isFinite(number) && number >= 0);
   const ready = !!unit && !!on && number !== null && !bad;
@@ -95,7 +98,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
         <Field label="First reading" help="Its value on that day: 0 on the day a new unit went in. 2,900 and 2900 both work."
                error={bad ? "Type a number, 0 or more: 2,900 or 2900 (a decimal takes a point)." : null}>
           <QuantityInput ref={numberBox} type="text" label="First reading" value={value} onChange={setValue} chars={8} placeholder="0"
-                         units={COUNTER_UNITS} unit={unit} onUnitChange={pickUnit} unitLabel="Counts" disabled={busy} invalid={bad} />
+                         units={unitChoices(COUNTER_UNITS)} unit={unit} onUnitChange={pickUnit} unitLabel="Counts" disabled={busy} invalid={bad} />
         </Field>
         <Field label="Read on">
           <TextInput type="date" value={on} max={today || undefined} onChange={(e) => setOn(e.target.value)} disabled={busy} />
@@ -104,6 +107,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
           <TextInput value={name} maxLength={120} placeholder={counterName(unit)} onChange={(e) => setName(e.target.value)} disabled={busy} />
         </Field>
         <p className="td-quiet" aria-live="polite">{aged ? agesLine(aged, unit, position.name) : "Checking what it ages…"}</p>
+        {left.length > 0 && <p className="td-quiet">{notAgedLine(left)}</p>}
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="td-fit-btns">
           <button type="submit" className="sm" disabled={!ready || busy}>{busy ? "Saving…" : "Add counter"}</button>
