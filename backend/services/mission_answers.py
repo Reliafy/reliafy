@@ -15,8 +15,10 @@ covariates, constant or following a schedule). Over the whole phased mission thi
   down, worked out exactly by RePyability (``RepairableRBD.expected_events``) where it can be, with a 90% two-sided range of outcomes
   (the 5th to 95th percentile of simulated missions, RePyability's ``simulate_timelines``: a
   simulation, so Pro). Covariates that change over the mission (by phase, or on a schedule) take
-  the simulation for the figure too. Phases that switch blocks on or off, stand them by or change
-  a vote have no figure yet (said).
+  the simulation for the figure too. Phases that switch blocks off, stand them by, guarantee
+  them or change a vote count each block over the share of the mission it spends its life in (its
+  duty to RePyability); a phase's own life model, or a guaranteed block whose rate changes with
+  age, has no figure yet (said).
 
 Blocks with no model (or a placeholder for one) stop both answers, and are named: nothing is
 worked out on a guess. Planned maintenance isn't counted yet; the answers say so.
@@ -389,6 +391,75 @@ def _counted_twin(g: dict, phases: list, total: float) -> tuple[dict, list[str],
     return g, notes, rates
 
 
+PHASE_MODELS_REFUSAL = ("Not worked out yet for a mission whose phases give a block a life model of the phase's "
+                        "own: only the chance of completing it is.")
+GUARANTEED_REFUSAL = ("Not worked out yet: {names} {verb} guaranteed working in some phases with a life whose "
+                      "failure rate changes with age, which ages without failing there; only the chance of "
+                      "completing it is.")
+PHASE_SHARE_NOTE = ("Failures to expect count each block over the share of the mission it runs: {parts}. A block "
+                    "not needed in a phase still runs; one on standby runs only at its dormancy while idle (a "
+                    "failed block is replaced at once, so a spare isn't called on).")
+PHASE_SYSTEM_NOTE = ("How many of the part failures take the system down isn't worked out when phases change which "
+                     "blocks are needed or a vote.")
+
+
+def _phase_shares(g: dict, phases: list, total: float) -> tuple[Optional[str], dict, list[str]]:
+    """How much of the mission each block spends its life in, for failures to expect when phases switch
+    blocks off, stand them by, guarantee them or change a vote: (refusal | None, {block id: share in
+    [0, 1)}, notes). Working and not-needed blocks run (spend their life); a guaranteed one spends none;
+    one on standby spends its dormancy (0 when cold): with each failed block replaced at once no spare is
+    called on. Each block's part failures depend only on how much life it spends, so its share goes to
+    RePyability as the block's duty (exact); phase behaviour sets it, the block's own duty is replaced."""
+    if any(p.get("models") for p in phases):
+        return PHASE_MODELS_REFUSAL, {}, []
+    nodes = {n.get("id"): n for n in g.get("nodes") or [] if n.get("type") == "component"}
+    spent: dict = {nid: 0.0 for nid in nodes}
+    for p in phases:
+        d = float(p.get("duration") or 0.0)
+        guaranteed = set(p.get("guaranteed") or [])
+        standby = set(p.get("standby") or [])
+        dormancy = p.get("dormancy") or {}
+        for nid in spent:
+            if nid in guaranteed:
+                continue
+            spent[nid] += d * (float(dormancy.get(nid) or 0.0) if nid in standby else 1.0)
+    held = {b for p in phases for b in p.get("guaranteed") or []}
+    aged = [(nodes[b].get("data") or {}).get("label") or b for b in sorted(held)
+            if b in nodes and not _constant_rate((nodes[b].get("data") or {}).get("model"))]
+    if aged:
+        return GUARANTEED_REFUSAL.format(names=", ".join(aged[:6]), verb="is" if len(aged) == 1 else "are"), {}, []
+    shares = {nid: min(1.0, s / total) for nid, s in spent.items() if total > 0 and s < total - 1e-12}
+    notes = []
+    if shares:
+        def pct(x: float) -> str:
+            return f"{_fmt(100.0 * x)}%"
+
+        parts = ", ".join(f"{(nodes[nid].get('data') or {}).get('label') or nid} {pct(x)}"
+                          for nid, x in list(shares.items())[:6])
+        notes.append(PHASE_SHARE_NOTE.format(parts=parts))
+    if any(p.get("not_needed") or p.get("votes") for p in phases):
+        notes.append(PHASE_SYSTEM_NOTE)
+    return None, shares, notes
+
+
+def _on_shares(g: dict, shares: dict) -> tuple[dict, list[str]]:
+    """``g`` with each block run at its share of the mission (its duty); a block that never runs is
+    pinned working (it can't fail). (graph, labels of the blocks that never run)."""
+    idle = []
+    for n in g.get("nodes") or []:
+        nid = n.get("id")
+        if nid not in shares:
+            continue
+        data = n.setdefault("data", {})
+        if shares[nid] <= 0:
+            data.pop("model", None)
+            data["state"] = "working"
+            idle.append(data.get("label") or nid)
+        else:
+            data["duty"] = float(f"{shares[nid]:.12g}")
+    return g, idle
+
+
 def _twin(merged: dict, covs: dict) -> dict:
     """The mission's diagram as a repairable one whose failed blocks are replaced at once, like new:
     each block's covariates (constant ones too) on the mission's clock."""
@@ -557,28 +628,36 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
     if chance.get("reliability") is None:
         fails = {"expected": None, "method": None, "range": None,
                  "note": "Waiting for the values the phases need (above)."}
-    elif _structural(got["phases"]):
-        fails = {"expected": None, "method": None, "range": None,
-                 "note": ("Not worked out yet for a mission whose phases switch blocks off, stand them by or change "
-                          "a vote: only the chance of completing it is.")}
     else:
-        merged, merged_covs, _ = rbd_missions.combine(got["bound"], got["covs"], got["step_starts"])
-        _, resolve_model = rbds_service.resolvers(db, owner_id)
-        start_state = state
-        if simple and chance.get("start", {}).get("age"):
-            node = rbd_missions.simple_block(graph)
-            start_state = {node["id"]: {"age": float(chance["start"]["age"])}}
-        twin, counted_notes, rates = _counted_twin(_twin(merged, merged_covs), got["phases"], total) \
-            if rbd_mission_clock.wanted(got["phases"]) else (_twin(merged, merged_covs), [], {})
-        if start_state and rates:
-            # A counted block's age now is in its own measure (900 starts): on the twin's clock at its rate. A
-            # two-clock block's age is its hours already, with its count beside it.
-            start_state = {nid: ({**st, "age": float(st["age"]) / rates[nid]}
-                                 if nid in rates and st.get("count") is None and st.get("age") is not None else st)
-                           for nid, st in start_state.items()}
-        fails = expected_failures(twin, resolve_model, total, start_state, simulate)
-        if counted_notes and fails.get("expected") is not None:
-            notes += counted_notes
+        refusal, shares, share_notes = _phase_shares(
+            graph, got["phases"], total) if _structural(got["phases"]) else (None, {}, [])
+        if refusal:
+            fails = {"expected": None, "method": None, "range": None, "note": refusal}
+        else:
+            merged, merged_covs, _ = rbd_missions.combine(got["bound"], got["covs"], got["step_starts"])
+            _, resolve_model = rbds_service.resolvers(db, owner_id)
+            start_state = state
+            if simple and chance.get("start", {}).get("age"):
+                node = rbd_missions.simple_block(graph)
+                start_state = {node["id"]: {"age": float(chance["start"]["age"])}}
+            twin, counted_notes, rates = _counted_twin(_twin(merged, merged_covs), got["phases"], total) \
+                if rbd_mission_clock.wanted(got["phases"]) else (_twin(merged, merged_covs), [], {})
+            # Phase behaviour sets a block's share; a counted block keeps the rate its phases' counts give.
+            twin, _idle = _on_shares(twin, {k: v for k, v in shares.items() if k not in rates})
+            duties = {k: v for k, v in shares.items() if k not in rates and v > 0}
+            if start_state and (rates or duties):
+                # A counted block's age now is in its own measure (900 starts): on the twin's clock at its rate.
+                # A two-clock block's age is its hours already, with its count beside it. A block run part of
+                # the mission has its age in running time: on the mission's clock over its share.
+                by = {**{k: v for k, v in duties.items()}, **rates}
+                start_state = {nid: ({**st, "age": float(st["age"]) / by[nid]}
+                                     if nid in by and st.get("count") is None and st.get("age") is not None else st)
+                               for nid, st in start_state.items()}
+            fails = expected_failures(twin, resolve_model, total, start_state, simulate)
+            if fails.get("expected") is not None:
+                notes += counted_notes + share_notes
+                if share_notes and PHASE_SYSTEM_NOTE in share_notes:
+                    fails["system"] = None  # the twin's structure isn't each phase's
     clock = clock_for(m, position_id, setup)
     kind = rbd_missions.clock_of(setup)
     # Operating time needs no calendar: its dates are given only where it has a start date.
