@@ -511,12 +511,14 @@ export function adjustModel(id, { hazardRatio = null, lifeScale = null, name = n
 // Create a model from parameters alone (no data): functions & life metrics,
 // no probability plot. ``params`` is [{name, value}]; ``extras`` may hold
 // gamma/p/f0 for offset/LFP/zero-inflated models.
-export function createModelFromParams(name, distribution, params, { unit, extras } = {}) {
+// notes: where the numbers come from ("Supplier's figure: data sheet DS-200"), kept with the model.
+export function createModelFromParams(name, distribution, params, { unit, extras, notes } = {}) {
   return withEvent(
     request("/api/models/from-params", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, distribution, params, unit: unit || null, extras: extras || null }),
+      body: JSON.stringify({ name, distribution, params, unit: unit || null, extras: extras || null,
+                             ...(notes ? { notes } : {}) }),
     }),
     "model_save"
   );

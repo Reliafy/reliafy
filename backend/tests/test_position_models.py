@@ -247,6 +247,23 @@ def test_link_read_and_unlink_over_rest(client):
     assert client.get("/api/maintenance/position-models").json()["links"] == []
 
 
+def test_a_typed_in_model_says_where_its_numbers_come_from(client):
+    """#1013: Add a life model's "Where the numbers come from" is kept with the model (its notes) and is
+    the Source the Models tab shows; one saved without says Assigned as before."""
+    pump = client.post("/api/maintenance/positions", json={"name": "Pump"}).json()["id"]
+    said = client.post("/api/models/from-params", json={
+        "name": "Pump", "distribution": "exponential", "params": [{"name": "failure_rate", "value": 1 / 5000}],
+        "unit": "hours", "notes": "Supplier's figure: data sheet DS-200"}).json()
+    plain = client.post("/api/models/from-params", json={
+        "name": "Pump plain", "distribution": "exponential", "params": [{"name": "failure_rate", "value": 1 / 5000}],
+        "unit": "hours"}).json()
+    for mid in (said["id"], plain["id"]):
+        assert client.post(f"/api/maintenance/positions/{pump}/models", json={"model_id": mid}).status_code == 200
+    rows = {x["model_id"]: x for x in client.get("/api/maintenance/position-models", params={"position_ids": pump}).json()["links"]}
+    assert rows[said["id"]]["source_text"] == "Supplier's figure: data sheet DS-200"
+    assert rows[plain["id"]]["source_text"] == "Assigned: Pump plain"
+
+
 CAP = "mil-hdbk-217f-n2:10-1-cp-25"
 OPTO = "mil-hdbk-217f-n2:6-11-opto-isolator-light-sensitive-resistor-single-device"
 

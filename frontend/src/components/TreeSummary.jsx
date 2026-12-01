@@ -61,8 +61,15 @@ function useRiskNow(positionId, version) {
   useEffect(() => {
     if (!positionId) return undefined;
     let live = true;
-    getPositionCondition(positionId, { curves: false })
-      .then((d) => live && setState({ key: positionId, read: d }), () => live && setState({ key: positionId, read: null }));
+    // A read that fails is tried once more (one right after a fit can), then, before saying it
+    // couldn't be read, whether there's any model to read a risk from (#1013): a position with none
+    // says to add one rather than sounding broken.
+    const read = () => getPositionCondition(positionId, { curves: false });
+    read()
+      .catch(() => new Promise((ok) => setTimeout(ok, 1500)).then(read))
+      .then((d) => live && setState({ key: positionId, read: d }), () => listPositionModels([positionId])
+        .then((d) => ((d.links || []).some((l) => l.position_id === positionId) ? null : { no_model: true }), () => null)
+        .then((x) => live && setState({ key: positionId, read: x })));
     return () => { live = false; };
   }, [positionId, version]);
   return state.key === positionId ? state.read : undefined;
@@ -100,6 +107,7 @@ function StatusChips({ r, position, version }) {
       {words.map(chip)}
       {clear && <Chip tone="success">{workManagement ? "✓ Nothing overdue, no open work and no alarms" : "✓ No alarms"}{r.kids.length ? ", here or inside" : ""}</Chip>}
       {!words.length && failed && <Chip>Its risk now couldn't be read: open {tabPlace("condition")} to try again</Chip>}
+      {risk?.no_model && <Chip>Add a life model to see its risk</Chip>}
     </div>
   );
 }

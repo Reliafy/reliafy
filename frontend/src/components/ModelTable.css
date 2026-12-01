@@ -29,3 +29,6 @@
 
 /* Add a life model… beside the Models tab's table (#1005): the parameters form in the empty state's card. */
 .ml-add-life-form { align-self: stretch; display: flex; flex-direction: column; gap: var(--space-3); }
+/* Why Save is off (#1013): one quiet line by the buttons. */
+.ml-why { color: var(--text-secondary); font-size: var(--fs-13); margin: 0; }
+.modal-foot .ml-why { margin-right: auto; }

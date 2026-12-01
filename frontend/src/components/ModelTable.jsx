@@ -11,6 +11,7 @@ import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Modal from "./Modal.jsx";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import Plot from "./Plot.jsx";
@@ -33,6 +34,7 @@ import ClassCosts from "./ClassCosts.jsx";
 import { adjustRequest } from "../modelAdjust.js";
 import { LIFE_UNITS, listedUnit } from "../lifeUnits.js";
 import { paramLabel } from "../paramLabels.js";
+import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.js";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
@@ -537,8 +539,13 @@ function useParamsForm(position, link, onDone) {
   const [name, setName] = useState(link ? (link.model?.name || link.name || "") : defaultModelName(position));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
+  // Where the numbers come from (#1013): kept with the model, shown as its Source.
+  const [source, setSource] = useState("");
+  const [sourceRef, setSourceRef] = useState("");
   const names = PARAMS[distribution];
-  const ok = (link || name.trim()) && names.every(([k]) => Number(values[k]) > 0 || (k === "mu" && Number.isFinite(Number(values[k])) && values[k] !== ""));
+  // Why Save is off, said under it (#1013): the figures missing, then the name.
+  const missing = paramsMissing(distribution, names, values, expAs, unit) || (!link && !name.trim() ? "Give the model a name." : "");
+  const ok = !missing;
   const save = async () => {
     setBusy(true);
     setFailed(null);
@@ -549,7 +556,7 @@ function useParamsForm(position, link, onDone) {
         onDone(null, `Changed ${model.name}'s parameters: everything using it now takes them.`);
         return;
       }
-      const model = await createModelFromParams(name.trim(), distribution, params, { unit });
+      const model = await createModelFromParams(name.trim(), distribution, params, { unit, notes: enteredNotes(source, sourceRef) });
       const made = await linkPositionModel(position.id, { model_id: model.id, model_type: "model" });
       onDone(made, `Saved ${model.name} and attached it to ${position.name}.`);
     } catch (e) {
@@ -558,7 +565,7 @@ function useParamsForm(position, link, onDone) {
     }
   };
   return { position, link, distribution, setDistribution, values, setValues, unit, setUnit, units, expAs, setExpAs,
-    name, setName, busy, failed, names, ok, save };
+    name, setName, busy, failed, names, ok, missing, save, source, setSource, sourceRef, setSourceRef };
 }
 
 function ParamsFields({ f }) {
@@ -592,6 +599,17 @@ function ParamsFields({ f }) {
         </div>
       )}
       {!link && <Field label="Name"><TextInput value={f.name} onChange={(e) => f.setName(e.target.value)} /></Field>}
+      {!link && (
+        <Field label="Where the numbers come from" as="fieldset" optional>
+          <ChoiceChips label="Where the numbers come from" options={ENTERED_SOURCES} value={f.source} clearable
+                       onChange={(v) => f.setSource(v || "")} />
+        </Field>
+      )}
+      {!link && f.source && (
+        <Field label="Reference" optional help="The data sheet, handbook table or note it's from, e.g. Data sheet DS-200 rev C">
+          <TextInput value={f.sourceRef} maxLength={200} onChange={(e) => f.setSourceRef(e.target.value)} />
+        </Field>
+      )}
       {f.failed && <p className="field-error" role="alert">{f.failed}</p>}
     </>
   );
@@ -601,10 +619,11 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
   const f = useParamsForm(position, link, onDone);
   const { busy, ok, save, name } = f;
   return (
-    <Modal title={link ? "Edit parameters" : "Enter parameters"} onClose={onClose} locked={busy} className="ml-dialog"
+    <Modal title={link ? `Edit ${name || "the model"}'s parameters` : `Enter parameters for ${position.name}`} onClose={onClose} locked={busy} className="ml-dialog"
            footer={(
              <>
                <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
+               {f.missing && !busy && <span className="ml-why">{f.missing}</span>}
                <button type="button" onClick={save} disabled={busy || !ok} aria-busy={busy || undefined}>
                  {busy ? "Saving…" : link ? "Save" : "Save and attach"}
                </button>
@@ -643,6 +662,7 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>
+      {f.missing && !busy && <p className="ml-why">{f.missing}</p>}
     </section>
   );
 }
