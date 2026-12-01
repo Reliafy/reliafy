@@ -14,7 +14,7 @@ The one search for everything: a box in the top bar, and **⌘K** (**Ctrl K**) f
 
 ## Look
 
-The top bar's trigger reads as a search field: `control-md` tall, `border-control`, `radius-md`, placeholder text in `text-tertiary` and the shortcut in a `caption`-sized key. On a phone it's a 40px icon button. The active result has an `accent-wash` ground and a 2px `accent` bar on its left edge.
+The top bar's trigger reads as a search field: `control-md` tall, `border-control`, `radius-md`, placeholder text in `text-tertiary` and the shortcut in a `caption`-sized key. The whole box is one hit area, key hint and right edge included: its icon, text and key never take a click of their own. On a phone it's a 40px icon button. The active result has an `accent-wash` ground and a 2px `accent` bar on its left edge.
 
 ## Props
 
