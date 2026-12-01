@@ -228,7 +228,10 @@ older than the unit (samples stopped at 20 months on a gearbox now 28 months
 old), how old that reading is. Its condition since then is projected from the
 readings' trend by the model, not measured, so take a new reading to judge it
 on today's condition. Two worn pumps in
-parallel are a weaker pair than two new ones, and the diagram now shows it. See
+parallel are a weaker pair than two new ones, and the diagram now shows it. The
+Calculator's **Age now** (the whole system's age) doesn't age this block again:
+it is already as of now, so it is taken as working now and runs on from its
+readings, while the other blocks are aged, and the result says so. See
 [build an RBD](/guides/build-an-rbd) for the rest of the diagram.
 
 ## Limits
