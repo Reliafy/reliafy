@@ -27,6 +27,7 @@ import { onFitting, takeFitting } from "../fittingRequest.js";
 import ClassCosts from "./ClassCosts.jsx";
 import { pastFitments } from "../fittedHistory.js";
 import { AddSeveral, FitEveryEmpty } from "./BulkSetup.jsx";
+import AddCounter from "./AddCounter.jsx";
 import { offersFitAll } from "../bulkSetup.js";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
@@ -607,13 +608,16 @@ function OperatingPlanLine({ r }) {
 const SHOWN_POINTS = 6;
 const ALARM = { low: "Below its alarm limit", high: "Above its alarm limit" };
 
-function Measurements({ data, fullPage }) {
+// `onAddCounter`: Add a counter… (#1006), shown even with nothing measured yet.
+function Measurements({ data, fullPage, onAddCounter = null }) {
   const points = (data?.measurements || []).filter((m) => !m.retired);
-  if (!points.length) return null;
+  if (!points.length && !onAddCounter) return null;
   const sorted = [...points].sort((a, b) => ((b.status !== "ok") - (a.status !== "ok")));
   const alarms = points.filter((m) => m.status && m.status !== "ok").length;
   return (
-    <Section title="Measurements" count={points.length}>
+    <Section title="Measurements" count={points.length || null}
+             action={onAddCounter ? { label: "Add a counter…", onClick: onAddCounter } : null}>
+      {!points.length && <p className="td-quiet">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>}
       <ul className="td-rows">
         {sorted.slice(0, SHOWN_POINTS).map((m) => (
           <Row key={m.id} title={m.name}
@@ -695,7 +699,10 @@ export default function TreeSummary({
   // Add a life model… and Open in Models (#1005): the page's, for the Life model section.
   const lifeAdd = actions.find((a) => a.id === "life-add") || null;
   const lifeOpen = actions.find((a) => a.id === "life-open") || null;
-  const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done", "life-add", "life-open"].includes(a.id));
+  // Add a counter… (#1006): the page's, offered on an asset's or a position's Summary.
+  const canCount = actions.find((a) => a.id === "counter-add") || null;
+  const [counting, setCounting] = useState(null); // the row key whose Add a counter form is open
+  const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done", "counter-add", "life-add", "life-open"].includes(a.id));
   const [fitting, setFitting] = useState(null); // {key, kind}
   useEffect(() => {
     const ask = takeFitting(row.key);
@@ -758,7 +765,15 @@ export default function TreeSummary({
                        since={row.type === "pos" ? position.data?.fitted : null}
                        onChanged={bulkChanged} onClose={bulkClose} />
       )}
-      {row.type === "pos" && !design && <Measurements data={position.data} fullPage={fullPage} />}
+      {row.type === "pos" && !design && (
+        <Measurements data={position.data} fullPage={fullPage}
+                      onAddCounter={canCount && counting !== row.key ? () => setCounting(row.key) : null} />
+      )}
+      {row.type === "pos" && !design && canCount && counting === row.key && (
+        <AddCounter key={`${row.key}:counter`} position={{ id: row.key, name: row.ref.name || "this position" }}
+                    rows={display?.rows} today={today} onCancel={() => setCounting(null)}
+                    onDone={(text) => { setCounting(null); fitDone?.onSelect?.(text); }} />
+      )}
       {row.type === "pos" && <Documents data={position.data} fullPage={fullPage} />}
       <Footer actions={rest} />
     </div>

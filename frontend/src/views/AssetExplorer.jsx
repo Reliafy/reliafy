@@ -3411,6 +3411,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     .map((a) => ({ ...a, onSelect: () => rowMenu.onAction(r, a.id) })),
     // After Replace, Remove or Fit in the Summary panel: the tree read again, and said.
     { id: "fit-done", onSelect: (text) => { load(); if (text) say(text, "ok", { fade: true }); } },
+    // The Summary's Add a counter… (#1006): an asset's or a position's, its form in the panel.
+    ...(r.type === "pos" && !viewOnly ? [{ id: "counter-add" }] : []),
     // The Summary's Life model section (#1005): Add a life model… opens the parameters form beside the
     // Models tab's table on this position; Open in Models shows the tab.
     ...(r.type === "pos" ? [

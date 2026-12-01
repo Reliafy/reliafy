@@ -317,7 +317,7 @@ async function ctxPlant(request, tag) {
     return res.json();
   };
   const pump = await post(`${M}/positions`, { name: `Ctx pump ${tag}`, description: "Centrifugal pump, 50 L/s" });
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Ctx unit ${tag}`, serial: `CU-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Ctx unit ${tag}`, serial: `CU-${tag}` }, on: "2025-06-02" });
   const fitted = (await (await request.get(`${M}/positions/${pump.id}`)).json()).fitted.item;
   return { pump, fitted };
 }
@@ -432,4 +432,44 @@ test("on a phone: the card fits and edits in place", async ({ page, request, pro
   await page.goBack();
   await expect(page.getByRole("tree", { name: "Positions" })).toBeVisible();
   await expectHealthy(page, problems, { label: "the operating context card on a phone" });
+});
+
+// Add a counter… (#1006): on an asset's Summary, under Measurements, never a dialog: what it counts,
+// its first reading and a line saying which parts it ages (the starter's life is in starts).
+test("Add a counter… on an asset's Summary says which parts it ages and saves its first reading", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const post = async (path, data) => {
+    const res = await request.post(path, { data });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return res.json();
+  };
+  const set = await post(`${M}/positions`, { name: `Gen set ${tag}` });
+  const starter = await post(`${M}/positions`, { name: `Starter ${tag}`, parent_id: set.id });
+  const model = await post("/api/models/from-params", { name: `Starter life ${tag}`, distribution: "weibull", unit: "starts",
+    params: [{ name: "alpha", value: 1500 }, { name: "beta", value: 1.5 }] });
+  await post(`${M}/positions/${starter.id}/models`, { model_id: model.id, model_type: "model" });
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${set.id}`);
+    if (width <= 720) await page.locator(`.tp-row[data-key="${set.id}"] .tp-nm`).click();
+    const meas = page.getByRole("region", { name: "Measurements", exact: true });
+    await meas.getByRole("button", { name: "Add a counter…" }).click();
+    const form = page.getByRole("form", { name: `Add a counter at Gen set ${tag}` });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await form.getByRole("button", { name: "Counts" }).or(form.getByLabel("Counts")).first().click();
+    await page.getByRole("option", { name: "starts", exact: true }).click();
+    await expect(form).toContainText(`It ages Starter ${tag}: its life is in starts.`);
+    if (process.env.SMOKE_SHOTS_DIR) await form.screenshot({ path: `${process.env.SMOKE_SHOTS_DIR}/add-counter-${width}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width > 720) {
+      await form.getByLabel("Read on").fill("02/06/2025");
+      await form.getByLabel("Read on").press("Tab");
+      await form.getByRole("button", { name: "Add counter" }).click();
+      await expect(form).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Measurements", exact: true })).toContainText("Starts counter");
+      await expectHealthy(page, problems, { label: "Add a counter" });
+    } else {
+      await form.getByRole("button", { name: "Cancel" }).click();
+    }
+  }
 });
