@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, tableRows } from "./forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, spanToDay, tableRows, windowLastDay } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -208,4 +208,16 @@ test("how many to hold: per part at a service level, read off its count distribu
   const two = { ...sp, parts: [...sp.parts, { name: "Seal leaks", positions: 1, expected: 0.2, cdf: [0.82, 0.98, 0.99999] }] };
   assert.deepEqual(holdRows(two, 0.95).map((r) => [r.name, r.hold]), [["Hydraulic pump fails", 5], ["Seal leaks", 1], ["All like items", 5]]);
   assert.equal(holdAt([], 0.95), null);
+});
+
+test("the window's last day, and a window to a last day (a campaign of 14 to 24 Dec)", () => {
+  assert.equal(windowLastDay("2026-12-14", { value: "11", unit: "days" }), "2026-12-24");
+  assert.equal(windowLastDay("2026-12-01", { value: "2", unit: "weeks" }), "2026-12-14");
+  assert.equal(windowLastDay("2026-12-01", { value: "12", unit: "months" }), "2027-11-30");
+  assert.equal(windowLastDay("2027-01-31", { value: "1", unit: "months" }), "2027-02-27");
+  assert.equal(windowLastDay("2026-12-01", { value: "2000", unit: "operating hours" }), null);
+  assert.equal(windowLastDay("2026-12-01", { value: "", unit: "days" }), null);
+  assert.deepEqual(spanToDay("2026-12-14", "2026-12-24"), { value: "11", unit: "days" });
+  assert.deepEqual(spanToDay("2026-12-14", "2026-12-14"), { value: "1", unit: "days" });
+  assert.equal(spanToDay("2026-12-14", "2026-12-01"), null);
 });

@@ -279,3 +279,37 @@ export function holdRows(spares, level = 0.95) {
   }
   return rows;
 }
+
+// The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the
+// server counts it (forecast_lines.window_end): 11 days from 14 Dec ends 24 Dec; a month from 1 Dec ends
+// 31 Dec. Null for operating hours (only the server can put those on dates) or a value that isn't a number.
+const isoDay = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+export function windowLastDay(first, span) {
+  const v = Number(String(span?.value ?? "").replace(/,/g, ""));
+  if (!first || !(v > 0)) return null;
+  const d = new Date(`${first}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  if (span.unit === "days" || span.unit === "weeks") {
+    const days = Math.max(1, Math.ceil(v * (span.unit === "weeks" ? 7 : 1) - 1e-9));
+    d.setUTCDate(d.getUTCDate() + days - 1);
+    return isoDay(d);
+  }
+  if (span.unit === "months" && Number.isInteger(v)) {
+    const day = d.getUTCDate();
+    const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + v, 1));
+    const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+    end.setUTCDate(Math.min(day, last));
+    end.setUTCDate(end.getUTCDate() - 1);
+    return isoDay(end);
+  }
+  return null;
+}
+
+// A window to a last day: {value: the days from the first day to it, both counted, unit: "days"}; null
+// for a last day before the first.
+export function spanToDay(first, last) {
+  const a = new Date(`${first}T00:00:00Z`).getTime();
+  const b = new Date(`${last}T00:00:00Z`).getTime();
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return null;
+  return { value: String(Math.round((b - a) / 86400000) + 1), unit: "days" };
+}
