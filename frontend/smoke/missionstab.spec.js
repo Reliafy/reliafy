@@ -213,3 +213,22 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "sortie-operating-phone");
 });
+
+// A mission covers the position it's added on and what's inside it: the New mission form says so
+// before it's made ("For"), and picking the asset's top there opens the form on the whole asset.
+test("new mission: its scope is said and can be widened to the whole asset", async ({ page, request, problems }) => {
+  const tag = `sc${Date.now()}`;
+  const top = await postOk(request, `${M}/positions`, { name: `Skid ${tag}` });
+  const part = await postOk(request, `${M}/positions`, { name: `Controller ${tag}`, parent_id: top.id });
+  await postOk(request, `${M}/positions/${part.id}/models`, { model_id: SAMPLE });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${top.id}&sel=${part.id}&tab=missions`);
+  await page.getByRole("button", { name: /^New mission on .+…$/ }).first().click();
+  const form = page.getByRole("region", { name: "New mission" });
+  await expect(form).toContainText(`Only Controller ${tag} and what's inside it. Pick Skid ${tag} to cover all of it.`);
+  await shot(page, "missions-new-scope-desktop");
+  await choose(form.getByRole("combobox", { name: "For" }).or(form.getByLabel("For")).first(), top.id);
+  await expect(page.getByRole("region", { name: "New mission" })).toContainText(`Skid ${tag} and everything inside it.`);
+  await expect(page).toHaveURL(new RegExp(`[?&]sel=${top.id}`));
+  await expectHealthy(page, problems, { root: ".tx" });
+});

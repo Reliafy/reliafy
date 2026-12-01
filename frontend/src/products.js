@@ -212,7 +212,7 @@ export function hoursText(hours) {
 export const revText = (rev) => (rev ? `Rev ${rev}` : "");
 
 // The RBDs of a product: those named after it (one made from its structure is
-// "<product> (from Maintenance)"; the sample's is "<product>: …").
+// "<product> (from its structure)"; the sample's is "<product>: …").
 export function productRbds(product, rbds = []) {
   if (!product?.name) return [];
   const name = product.name.toLowerCase();

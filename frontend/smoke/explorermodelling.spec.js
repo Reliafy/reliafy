@@ -611,6 +611,26 @@ test("Add a life model… on a phone: on the picked position's row in the Models
   await expectHealthy(page, problems, { label: "Add a life model on a phone" });
 });
 
+// A new life on a position takes its unit from the counter that ages it (landings), never a silent
+// hours; with counters in two units it asks which.
+test("Add a life model…: the unit comes from the counters that age the position", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const plane = await postOk(request, `${M}/positions`, { name: `Plane ${tag}` });
+  const brake = await postOk(request, `${M}/positions`, { name: `Brake ${tag}`, parent_id: plane.id });
+  await postOk(request, `${M}/positions/${plane.id}/points`, { name: "Landings", kind: "counter", unit: "landings" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${plane.id}&sel=${brake.id}&tab=models`);
+  await page.getByRole("button", { name: "Add a life model…" }).first().click();
+  const form = page.locator(".ml-add-life");
+  await expect(form).toContainText("From its landings counter.");
+  await postOk(request, `${M}/positions/${plane.id}/points`, { name: "Hours", kind: "counter", unit: "hours" });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${plane.id}&sel=${brake.id}&tab=models`);
+  await page.getByRole("button", { name: "Add a life model…" }).first().click();
+  await expect(form).toContainText("pick the one its life is in");
+  await expect(form.getByRole("button", { name: "Save and attach" })).toBeDisabled();
+  await expectHealthy(page, problems, { label: "the unit from the counters" });
+});
+
 test("the Modelling row menu at 400 px: groups open in place", async ({ page, request }) => {
   const tag = `n${Date.now()}`;
   const pump = await postOk(request, `${M}/positions`, { name: `Phone pump ${tag}` });

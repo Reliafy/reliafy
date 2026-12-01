@@ -225,6 +225,8 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   const title = [data.label, repeat ? repeatTitle : null, detail].filter(Boolean).join("\n");
   let body;
   if (missing) body = <div className="rbd-comp-empty warn">The block it repeats was removed</div>;
+  // Marked as never failing (Status › Working): it needs no model, so nothing is missing.
+  else if (!data.model && data.state === "working") body = <div className="rbd-comp-model one-line">Never fails</div>;
   else if (!data.model) body = <div className="rbd-comp-empty">No failure data — double-click</div>;
   else if (repairable && !data.repair && !data.instant_repair) {
     body = (
@@ -368,6 +370,8 @@ export function StructureNode({ id, data: nodeData, type }) {
   if (BLOCK_HAS_MODEL(data.kind)) {
     body = data.model ? (
       <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}</div>
+    ) : data.state === "working" ? (
+      <div className="rbd-block-sub">Never fails</div>
     ) : (
       <div className="rbd-block-sub">No failure data — double-click</div>
     );

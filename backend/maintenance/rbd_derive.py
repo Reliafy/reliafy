@@ -422,7 +422,7 @@ def save(m: Maintenance, db, scope_id: str, owners=None, hidden=frozenset(), arr
         graph = normalize_graph(built["graph"], resolve_saved_model=lambda mid: fetch("model", mid))
         graph["nodes"] = wrap_layout(graph["nodes"])
         copy = bool(found) and existing == "copy"
-        name = f"{scope['name']} (from Maintenance)" + (" (copy)" if copy else "")
+        name = f"{scope['name']} (from its structure)" + (" (copy)" if copy else "")
         rbd = rbds_service.save_rbd(db, name, graph, m.org,
                                     rbd_id=found["rbd_id"] if found and existing == "rebuild" else None)
     except GraphError as err:

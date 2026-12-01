@@ -36,7 +36,9 @@ Missions also still show under the model each runs on, on the **Models** tab.
 On a position, choose **New mission on …** (in the heading, or the row's menu). The
 button names the position the mission is made on ("New mission on Pump A…"), so
 with several in the tree you can see which one you are choosing.
-The form asks for its name, then, under **Clock and length** and **What it runs on**:
+A mission covers that position and what's inside it, nothing above it. **For**
+says so, and lists each position above: pick the top to cover the whole asset
+or product. The form asks for its name, then, under **Clock and length** and **What it runs on**:
 
 - **Clock:** **Operating time** or **Calendar time**.
   - **Operating time** is for a mission measured in use: a 10-flight-hour
