@@ -22,6 +22,9 @@ tree with each position's operations beside it, one row a position:
 
 - **Duty**: how it runs, in words (*Monday to Friday, 06:00 to 22:00 · about
   80 hours a week*), or *All the time (no duty set)*.
+- **Booked runs**: set times booked on top of the duty, such as a campaign or a
+  night's pumping (*14 runs, 4 Jan 2027 to 17 Jan 2027 · 224 h*). On those days
+  only these times run; the duty applies again after them.
 - **From**: *Own* when the duty is set on the position, or *From Site A* when it
   runs to the duty of a position above it.
 - **Other use**: distance or counts a day (*400 km a day*), if any.

@@ -506,7 +506,7 @@ function OperatingPlanLine({ r }) {
   q.set("arrange", "positions");
   q.set("sel", r.key);
   if (kind === "position") q.set("plan", r.key);
-  const words = plan ? `${planWords(plan.plan)}${plan.hours_per_week != null ? ` · ${hoursWords(plan.hours_per_week)}` : ""}` : null;
+  const words = plan ? `${planWords(plan.plan, { runs: false })}${plan.hours_per_week != null ? ` · ${hoursWords(plan.hours_per_week)}` : ""}` : null;
   const meter = data.meter;
   // No duty, but readings with a rate: dates by use come from that rate, so say it (a duty-less
   // position isn't treated as running all day when its readings say otherwise).

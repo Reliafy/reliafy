@@ -64,8 +64,8 @@ test("a position rolls up its own models open, and everything inside it closed",
 });
 
 test("the cells: headline with bounds, mean, B10, counts, used by", () => {
-  assert.equal(headline(WEIBULL), "Life 1,435 hours (1,234–1,669) · shape 2.5 (1.88–3.32)");
-  assert.equal(meanText(WEIBULL), "1,273 hours (≥ 1,150)");
+  assert.equal(headline(WEIBULL), "Life 1,440 hours (1,230–1,670) · shape 2.5 (1.88–3.32)");
+  assert.equal(meanText(WEIBULL), "1,270 hours (≥ 1,150)");
   assert.equal(b10Text(WEIBULL), "582 hours (≥ 467)");
   assert.equal(countsText(WEIBULL), "30 failures, 0 suspensions");
   const exp = { numbers: [{ id: "mtbf", value: 2000, lower: 1500, upper: 2800, unit: "Hours" }] };
@@ -80,7 +80,7 @@ test("the cells: headline with bounds, mean, B10, counts, used by", () => {
   assert.equal(usedText({ used_by: { decisions: [], rbds: [] } }), "");
   assert.equal(usedText({ used_by: { decisions: [{}], rbds: [], tasks: [{}] } }), "1 decision · 1 task interval");
   assert.equal(fmt(null), "—");
-  assert.equal(fmt(1234567), "1,235,000");
+  assert.equal(fmt(1234567), "1,230,000");
   assert.equal(withBounds({ value: 5, unit: "" }), "5");
 });
 
@@ -159,7 +159,7 @@ test("a prediction's part types as the server takes them, and its numbers in wor
     "G-1": { record_id: null }, p9: { record_id: "rec-x" },
     "BAT-1": { rate_per_million_hours: 12.5 }, "AF-1": { excluded: true },
   });
-  assert.equal(predictionWords({ rate_per_million_hours: 12.34, mtbf_hours: 81037 }), "12.3 failures per million hours · MTBF 81,040 hours");
+  assert.equal(predictionWords({ rate_per_million_hours: 12.34, mtbf_hours: 81037 }), "12.3 failures per million hours · MTBF 81,000 hours");
   assert.equal(predictionWords({}), "No part types chosen yet");
 });
 
@@ -168,7 +168,7 @@ test("a covariate model's headline names the level it's read at", () => {
     { id: "char_life", value: 2121.8, lower: 1788.5, upper: 2478, unit: "Hours" },
     { id: "reference", label: "at", text: "its lowest tested stress (Temperature (°C) 60, Load 0.5)" },
   ] };
-  assert.equal(headline(alt), "Life 2,122 hours (1,789–2,478) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
+  assert.equal(headline(alt), "Life 2,120 hours (1,790–2,480) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
 });
 
 test("one model in use per position: its chip, its actions, the roll-up and the evidence order", () => {
@@ -260,9 +260,9 @@ test("a non-repairable RBD's headline is its mean life, never an MTBF; B10 says 
 // 12 Nov review: a fit with a prior gave the B10 as "3,506–6,994" (90% two-sided)
 // while the saved page said "≥ 3,810 at 90% credible". B-lives are one-sided now.
 test("a fitted B-life with a prior reads as a one-sided credible bound", () => {
-  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,814 at 90% credible");
+  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 at 90% credible");
   assert.equal(rangeBound({ point: 582.37, lower: 467.25, upper: null, bound: "lower" }), "≥ 467");
-  assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,239–24,970");
+  assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,240–25,000");
   assert.equal(rangeBound({ median: 1 }), null);
 });
 
@@ -341,4 +341,11 @@ test("enteredOfModel: only a model saved from parameters can have them edited on
   assert.equal(enteredOfModel({ ...typed, read_only: true }), null);
   assert.equal(enteredOfModel({ ...typed, spec: { ...typed.spec, per_demand: true } }), null);
   assert.equal(enteredOfModel({ ...typed, distribution_id: "loglogistic" }), null);
+});
+
+test("the Explorer's figures use the shared number format, as the model's own page does", async () => {
+  const { formatNumber } = await import("./format.js");
+  // The impeller's mean life: 5,320 h on its page and here, never 5,324 beside it.
+  for (const v of [5323.7, 2439.4, 0.58371, 81037, 12]) assert.equal(fmt(v), formatNumber(v));
+  assert.equal(fmt(5323.7), "5,320");
 });

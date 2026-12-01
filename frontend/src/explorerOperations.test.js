@@ -49,3 +49,14 @@ test("a date by hours with no duty links to where the duty is set", async () => 
   assert.equal(noDutyBasis({ kind: "rate" }), true);
   assert.equal(noDutyBasis({ kind: "plan" }), false);
 });
+
+test("booked runs have their own column, so the duty never carries them", () => {
+  const campaign = { ...plan, plan: { ...plan.plan, specific: [{ kind: "runs", covers: ["2027-01-04T00:00", "2027-01-05T22:00"],
+    runs: [["2027-01-04T06:00", "2027-01-04T22:00"], ["2027-01-05T06:00", "2027-01-05T22:00"]] }] } };
+  const rig = { ...own, duty: { ...own.duty, plan: campaign } };
+  assert.equal(dutyText(rig), "Monday to Friday, 06:00 to 22:00 · about 80 hours a week");
+  assert.equal(opsCellText(rig, "booked"), "2 runs, 4 Jan 2027 to 5 Jan 2027 · 32 h");
+  assert.equal(opsCellText(own, "booked"), "");
+  assert.equal(opsCellText(none, "booked"), "");
+  assert.match(opsPhoneLine(rig), /booked 2 runs, 4 Jan 2027 to 5 Jan 2027 · 32 h$/);
+});
