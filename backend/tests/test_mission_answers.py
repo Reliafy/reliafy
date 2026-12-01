@@ -303,3 +303,28 @@ def test_the_cards_say_how_a_changing_load_is_applied(m, sdb):
     # No phase-to-phase change: nothing to say.
     one, plain = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Hot", "duration": 700, "values": z1}])
     assert ma.answers(sdb, owners, one, plain, m=m, position_id=seal, today=m.today())["covariate_schedules"] == []
+
+
+def _weib(a, b, unit="hours"):
+    return {"distribution_id": "weibull", "params": [{"name": "alpha", "value": a}, {"name": "beta", "value": b}],
+            "unit": unit}
+
+
+def test_failures_to_expect_count_a_block_in_starts_from_the_phases_starts(db):
+    """Planning #1001 (SYS-MIS-12): the generator set's run (24 h, one start) with the starter on starts.
+    Failures to expect were "Not worked out: the starter has a model in starts" while the phase counted
+    its start. Now each counted block wears by the phase's starts spread over its hours, and a one-shot
+    start's misses are left to the chance of completing, said in words. From new over so short a run the
+    part failures are close to the sum of the cumulative hazards."""
+    models = {"start": {"kind": "per_demand", "reliability": 0.98, "demands_per": "Starts"},
+              "starter": _weib(1500, 2.5, "Starts"), "engine": _weib(6000, 1.6), "alt": _weib(20000, 1.2),
+              "pump": _exp(1 / 8000)}
+    chain = ["input", "start", "starter", "engine", "alt", "pump", "output"]
+    g = _diagram(list(zip(chain, chain[1:])), models)  # as saved from a position: each model keeps its unit
+    g, mission = _mission(g, [{"name": "Run", "duration": 24, "usage": {"Starts": 1}}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-12-01")
+    hazards = (1 / 1500) ** 2.5 + (24 / 6000) ** 1.6 + (24 / 20000) ** 1.2 + 24 / 8000
+    assert got["failures"]["expected"] == pytest.approx(hazards, rel=1e-3)
+    assert got["chance"]["value"] == pytest.approx(0.98 * math.exp(-hazards), rel=1e-9)
+    assert any("spread the starts" in n for n in got["assumed"])
+    assert any("one-shot" in n and "START" in n for n in got["assumed"])

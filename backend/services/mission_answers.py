@@ -338,6 +338,57 @@ def _structural(phases: list) -> bool:
     return any(p.get(k) for p in phases for k in _STRUCTURAL)
 
 
+COUNTED_NOTE = ("Failures to expect spread the {words} the phases count evenly over the mission's {length} "
+                "(the chance of completing takes them phase by phase).")
+ONE_SHOT_LEFT_OUT = ("Failures to expect leave out one-shot blocks' misses ({names}): the chance of completing "
+                     "counts them.")
+
+
+def _counted_twin(g: dict, phases: list, total: float) -> tuple[dict, list[str], dict]:
+    """``g`` (the mission's diagram, its phases dropped) for failures to expect when its phases count a
+    measure besides time (starts, landings): each block whose life is in that measure, or on two
+    clocks, at the phases' total count over the mission's total time as its usage rate; one-shot
+    blocks held working (their misses are in the chance of completing). Usage counts are phase
+    behaviour (Derryn, 1 Dec 2026), so a block's own rate is replaced here. (graph, notes, {block id:
+    rate}) — an age now in the block's own measure is divided by its rate to go on the twin's clock."""
+    from backend.services import rbd_mission_clock, rbd_one_shot
+    from backend.units import normalize_unit
+
+    counted = rbd_mission_clock.counted_units(phases)
+    totals = {k: sum(float(v) for p in phases for u, v in (p.get("usage") or {}).items() if normalize_unit(u) == k)
+              for k in counted}
+    notes, shots, used, rates = [], [], set(), {}
+    for n in g.get("nodes") or []:
+        data = n.get("data") or {}
+        model = data.get("model")
+        if n.get("type") != "component" and n.get("type") not in ("series", "parallel"):
+            continue
+        if rbd_one_shot.is_one_shot(model):
+            data.pop("model", None)  # pinned working: a pinned block needs no life
+            data["state"] = "working"
+            shots.append(data.get("label") or n.get("id"))
+            continue
+        if not isinstance(model, dict) or total <= 0:
+            continue
+        if model.get("kind") == "two_clock":
+            key = normalize_unit(str((model.get("clocks") or {}).get("second_word") or "starts"))
+        elif rbd_mission_clock.is_counted(model, counted):
+            key = normalize_unit(model.get("unit"))
+        else:
+            continue
+        if key in totals and totals[key] > 0:
+            model["usage_rate"] = rates[n.get("id")] = totals[key] / total
+            used.add(counted[key])
+    if used:
+        from backend.units import unit_in_text
+
+        words = " and ".join(sorted(unit_in_text(u).lower() for u in used))
+        notes.append(COUNTED_NOTE.format(words=words, length=unit_in_text(g.get("unit") or "time").lower()))
+    if shots:
+        notes.append(ONE_SHOT_LEFT_OUT.format(names=", ".join(shots[:6])))
+    return g, notes, rates
+
+
 def _twin(merged: dict, covs: dict) -> dict:
     """The mission's diagram as a repairable one whose failed blocks are replaced at once, like new:
     each block's covariates (constant ones too) on the mission's clock."""
@@ -456,7 +507,7 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
     """The mission's two answers, what it assumed, its calendar and its plan. Raises AnalysisError
     (``blocks`` set for blocks with no model). ``from_state`` ("new" | "today"): the starting state
     to work it out from in place of the saved one (the Missions tab's unsaved choice; nothing saved)."""
-    from backend.services import rbd_phases
+    from backend.services import rbd_mission_clock, rbd_phases
     from backend.services import rbds as rbds_service
 
     setup = rbd_missions.setup_of(graph) or {"start": "now", "calendar": {"linked": True}, "from": "new"}
@@ -517,7 +568,17 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         if simple and chance.get("start", {}).get("age"):
             node = rbd_missions.simple_block(graph)
             start_state = {node["id"]: {"age": float(chance["start"]["age"])}}
-        fails = expected_failures(_twin(merged, merged_covs), resolve_model, total, start_state, simulate)
+        twin, counted_notes, rates = _counted_twin(_twin(merged, merged_covs), got["phases"], total) \
+            if rbd_mission_clock.wanted(got["phases"]) else (_twin(merged, merged_covs), [], {})
+        if start_state and rates:
+            # A counted block's age now is in its own measure (900 starts): on the twin's clock at its rate. A
+            # two-clock block's age is its hours already, with its count beside it.
+            start_state = {nid: ({**st, "age": float(st["age"]) / rates[nid]}
+                                 if nid in rates and st.get("count") is None and st.get("age") is not None else st)
+                           for nid, st in start_state.items()}
+        fails = expected_failures(twin, resolve_model, total, start_state, simulate)
+        if counted_notes and fails.get("expected") is not None:
+            notes += counted_notes
     clock = clock_for(m, position_id, setup)
     kind = rbd_missions.clock_of(setup)
     # Operating time needs no calendar: its dates are given only where it has a start date.
