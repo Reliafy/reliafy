@@ -86,6 +86,30 @@ export function parseRuns(text) {
 }
 export const runsText = (runs = []) => runs.map(([a, b]) => `${a.replace("T", " ")}, ${b.replace("T", " ")}`).join("\n");
 
+// A campaign of the same run every day (every day from 7 to 20 Dec, 06:00 to 02:00): its runs as lines
+// for the runs box, one a day, a stop before the start ending the next morning. {lines, n} or
+// {problem} in words. At most a year of days.
+export function dailyRuns({ from, to, start, stop } = {}) {
+  const day = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(String(t || "")) ? Date.parse(`${t}T00:00:00Z`) : NaN);
+  const time = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || ""));
+  const a = day(from);
+  const b = day(to);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return { problem: "Give the first and last days." };
+  if (b < a) return { problem: "The last day is before the first." };
+  if (!time(start) || !time(stop)) return { problem: "Give the start and stop times, like 06:00 and 02:00." };
+  if (start === stop) return { problem: "The stop time is the start time: give it a length." };
+  const n = Math.round((b - a) / 86400000) + 1;
+  if (n > 366) return { problem: "At most a year of days at once." };
+  const overnight = stop < start;
+  const lines = [];
+  for (let k = 0; k < n; k += 1) {
+    const on = isoDay(a + k * 86400000);
+    const off = isoDay(a + (k + (overnight ? 1 : 0)) * 86400000);
+    lines.push(`${on} ${start}, ${off} ${stop}`);
+  }
+  return { lines, n };
+}
+
 // ---- the form ------------------------------------------------------------------------------
 
 // With no plan (brief null) the form opens empty: no kind picked, so nothing reads as a plan until

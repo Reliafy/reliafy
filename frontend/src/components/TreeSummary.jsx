@@ -542,7 +542,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
 }
 
 // Life model (#1005): what this position's life is modelled as, with Add a life model… when it has
-// none, so the way to add one is visible where a first-timer looks (it opens the parameters form
+// none (Add another… beside the one it has: a second failure mode), so the way to add one is visible where a first-timer looks (it opens the parameters form
 // beside the Models tab's table). `add` is the page's {onSelect, disabled, reason}; `open` shows the
 // Models tab. A position with several shows the one in use.
 //   `onChanged(text)`: after Unlink… (#1013: a model attached to the wrong position comes off from
@@ -574,6 +574,7 @@ function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
           <strong>{name}</strong>{" · "}{inUseWords(link)}{numbers ? ` · ${numbers}` : ""}
           {links.length > 1 ? ` (${links.length.toLocaleString("en-AU")} attached, this one in use)` : ""}
           {open && <> · <button type="button" className="link" onClick={open}>Open in Models</button></>}
+          {add && !add.disabled && <> · <button type="button" className="link" onClick={add.onSelect}>Add another…</button></>}
           {add && !add.disabled && <> · <button type="button" className="link" onClick={unlink}>Unlink…</button></>}
         </p>
       ) : null}

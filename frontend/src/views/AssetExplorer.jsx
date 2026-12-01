@@ -3038,6 +3038,12 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // covariates and node status rules are rows under the model each is flown on, in the same
   // columns (MissionModelCell).
   const modellingRollup = (r, isOpen) => [modelRollup(r, isOpen), missionCountText(r, isOpen)].filter(Boolean).join(" · ");
+  // Add a life model… (or another, once it has one) on the picked position's own row.
+  const addLifeButton = (r, label) => (
+    <button type="button" className="link mt-add-life" onClick={(e) => { e.stopPropagation(); setLifeAdd(r.key); }}>{label}</button>
+  );
+  const addAnotherLife = (r) => r.type === "pos" && r.key === focus && !viewOnly && !r.ref?.never_fails
+    && ((display.rows.get(r.key) || r).lsum?.n || 0) > 0;
   const lcols = wideDetails ? [] : MODEL_COLUMNS.filter((c) => modelCols.includes(c.id));
   const lwidths = Object.fromEntries(lcols.map((c) => [c.id, c.width]));
   const modelTable = {
@@ -3049,20 +3055,27 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       const r = display.rows.get(key);
       return isModelRow(r) ? openModel(key) : isMissionRow(r) ? openMissionRow(r) : undefined;
     },
-    rollupOf: (r, isOpen) => (r.type === "pos" ? modellingRollup(r, isOpen) || (r.lall?.n ? "" : classModelHint(r, pmodels.classModels, { short: true })) : null),
+    rollupOf: (r, isOpen) => {
+      if (r.type !== "pos") return null;
+      const text = modellingRollup(r, isOpen) || (r.lall?.n ? "" : classModelHint(r, pmodels.classModels, { short: true }));
+      // The picked position with a life model of its own: a second one (another failure mode) is one
+      // click away on its row, as the first was on the empty state beside the table.
+      if (!addAnotherLife(r)) return text;
+      return <span>{text}{text ? " · " : null}{addLifeButton(r, "Add another life model…")}</span>;
+    },
     phoneRow: (r, isOpen) => {
       if (isMissionRow(r)) return missionPhoneRow(r, "", unsavedMission);
       const got = modelPhoneRow(r, r.type === "pos" ? modellingRollup(r, isOpen) : "");
-      // On a phone the tree is the screen, with no empty state beside it: the picked position with no
-      // model of its own has Add a life model… on its second line (the wide
-      // screen has its button).
-      if (r.type !== "pos" || r.key !== focus || viewOnly || r.ref?.never_fails || ((display.rows.get(r.key) || r).lsum?.n || 0) > 0) return got;
+      // On a phone the tree is the screen, with no empty state beside it: the picked position has Add a
+      // life model… on its second line (the wide screen has its button), or Add another… once it has one.
+      if (r.type !== "pos" || r.key !== focus || viewOnly || r.ref?.never_fails) return got;
+      const has = ((display.rows.get(r.key) || r).lsum?.n || 0) > 0;
       return {
         ...got,
         line: (
           <span>
             {got.line}{got.line ? " · " : null}
-            <button type="button" className="link mt-add-life" onClick={(e) => { e.stopPropagation(); setLifeAdd(r.key); }}>Add a life model…</button>
+            {addLifeButton(r, has ? "Add another life model…" : "Add a life model…")}
           </span>
         ),
       };
@@ -3553,7 +3566,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     <div className="rw tt-side">
       {phone && <div className="rw-scrim" onClick={() => setPanel(false)} aria-hidden="true" />}
       <ModelSide r={modelRow} phone={phone} expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
-                 onClose={closeDetails} headingRef={detailsHeading} onMenu={setTabMenu} onAction={modelAction} />
+                 onClose={closeDetails} headingRef={detailsHeading} onMenu={setTabMenu} onAction={modelAction} canEdit={!viewOnly} />
     </div>
   ) : null;
   // The Models tab with a mission, phase, covariate or rule row picked: its details beside the
