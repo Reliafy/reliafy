@@ -65,6 +65,7 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput, TimeInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
+import { COUNTER_UNITS } from "../lifeUnits.js";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -856,7 +857,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
         <>
           <Field label="Counts"><Select value={f.unit} onChange={set("unit")}>
             <option value="">Choose…</option>
-            {["hours", "cycles", "landings", "km", "starts", "tonnes", "litres"].map((u) => <option key={u} value={u}>{u}</option>)}
+            {COUNTER_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
           </Select></Field>
           <p className="lib-date">A life model reads the counter in its own unit: a model in landings reads a landings counter, never a cycles one. Record its reading when the item is fitted (0 if it went in new).</p>
         </>

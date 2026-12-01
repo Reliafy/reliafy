@@ -143,3 +143,24 @@ def test_990_an_unsaved_starting_state_and_as_today_with_no_ages(m, db):
     got = ma.answers(db, OWNERS, g, mission, m=m, position_id=bare, today=m.today())
     assert got["setup"]["no_ages"] is True
     assert got["chance"]["value"] == pytest.approx(_r(100, 3000, 2) ** 2, rel=1e-6)
+
+
+def test_1004_lives_in_flight_hours_and_starts_read_their_own_counters(m, db):
+    """#1004: the life units the app offers (flight hours, starts) match the counter units it offers,
+    so a life in flight hours is aged on a flight-hours counter and one in starts on a starts counter."""
+    top = m.create_position("Generator set")["id"]
+    eng = m.create_position("Engine", parent_id=top)["id"]
+    starter = m.create_position("Starter", parent_id=top)["id"]
+    pm.link_saved(m, db, OWNERS, set(), eng, "model", _weibull(db, "Engine", 3000, 2, "flight hours"))
+    pm.link_saved(m, db, OWNERS, set(), starter, "model", _weibull(db, "Starter", 1500, 1.5, "starts"))
+    hrs = m.add_point(top, "Hour meter", kind="counter", unit="flight hours")["id"]
+    sts = m.add_point(top, "Starts", kind="counter", unit="starts")["id"]
+    m.fit(eng, new_item={"name": "E-1"}, on="2024-03-01")
+    m.fit(starter, new_item={"name": "S-1"}, on="2024-03-01")
+    for point, value in ((hrs, 1850), (sts, 900)):
+        m.record_reading(point, 0, at="2024-03-01T00:00")
+        m.record_reading(point, value, at=f"{m.today()}T00:00")
+    got = _answer(m, db, top, [{"name": "Run", "duration": 100, "usage": {"starts": 10}}])
+    assert not any("Starts new" in a or "no counter" in a for a in got["assumed"])
+    want = _aged(1850, 100, 3000, 2) * _aged(900, 10, 1500, 1.5)
+    assert got["chance"]["value"] == pytest.approx(want, rel=1e-6)

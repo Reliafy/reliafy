@@ -29,6 +29,7 @@ import "./MeasurementTable.css";
 import "./ModelTable.css";
 import LibraryRecordPicker, { PickedRecord } from "./LibraryRecordPicker.jsx";
 import { adjustRequest } from "../modelAdjust.js";
+import { LIFE_UNITS, listedUnit } from "../lifeUnits.js";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
@@ -495,15 +496,14 @@ const PARAMS = {
   normal: [["mu", "Mean (mu)"], ["sigma", "Standard deviation (sigma)"]],
   gamma: [["alpha", "alpha (shape)"], ["beta", "beta (rate)"]],
 };
-const PARAM_UNITS = ["hours", "days", "weeks", "months", "years", "cycles"];
 export function ParamsModal({ position, link = null, onClose, onDone }) {
   const entered = link?.model?.entered || null;
   const [distribution, setDistribution] = useState(entered?.distribution && PARAMS[entered.distribution] ? entered.distribution : "weibull");
   const [values, setValues] = useState(() => (entered ? enteredStart(entered) : {}));
-  const [unit, setUnit] = useState(() => {
-    const u = String(entered?.unit || "hours").toLowerCase();
-    return PARAM_UNITS.includes(u) ? u : "hours";
-  });
+  // A saved unit the list doesn't have (typed over the API) stays offered, never silently hours.
+  const saved = String(entered?.unit || "").trim();
+  const [unit, setUnit] = useState(() => listedUnit(saved) || saved || "hours");
+  const units = LIFE_UNITS.includes(unit) || !saved || listedUnit(saved) ? LIFE_UNITS : [...LIFE_UNITS, saved];
   // An exponential's figure: an MTBF (what handbooks give) or a failure rate.
   const [expAs, setExpAs] = useState("mtbf");
   const [name, setName] = useState(link ? (link.model?.name || link.name || "") : `${position.name} (entered)`);
@@ -554,7 +554,7 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
         </Field>
         <Field label="Unit">
           <Select value={unit} onChange={(e) => setUnit(e.target.value)}>
-            {PARAM_UNITS.map((x) => <option key={x} value={x}>{x}</option>)}
+            {units.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
         </Field>
       </div>
