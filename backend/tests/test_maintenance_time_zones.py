@@ -225,3 +225,20 @@ def test_the_daily_run_works_out_each_workspaces_dates_in_its_zone(monkeypatch, 
     assert opened == {"user-bne": ["2026-10-16"], "user-la": ["2026-10-15"]}
     assert "Overdue: 1 task" in sent["bne@example.org"]
     assert "Overdue" not in sent["la@example.org"]
+
+
+def test_unset_is_utc_whatever_the_machines_zone(monkeypatch):
+    """A server east of UTC (a laptop in Brisbane, a self-hosted box) with no workspace zone: today is
+    UTC's day, as a reading's time is, so a reading dated today isn't refused as in the future."""
+    monkeypatch.setenv("TZ", "Australia/Brisbane")
+    time.tzset()
+    try:
+        _at(monkeypatch, "2026-12-01T16:03:00")  # 02:03 on the 2nd in Brisbane
+        m = Maintenance(GraphStore(":memory:", PROJECTORS), UID)
+        assert m.today() == "2026-12-01"
+        pid = m.create_position("Pump")["id"]
+        point = m.add_point(pid, "Run hours", kind="counter", unit="hours")["id"]
+        m.record_reading(point, 310, at=f"{m.today()}T00:00")
+    finally:
+        monkeypatch.undo()
+        time.tzset()

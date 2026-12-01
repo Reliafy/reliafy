@@ -5,8 +5,11 @@ in Brisbane. A workspace can say where it is, as an IANA name such as
 ``"Australia/Brisbane"``: the personal workspace on the user's profile
 (``users.time_zone``), a team's on the team (``teams.time_zone``, set by its
 owner). Calendar days people see (a work order's date, "today" for a reading,
-due and overdue) follow it. Unset is the server's own zone, exactly as before:
-UTC in production. Timestamps (``created_at`` and the like) stay UTC.
+due and overdue) follow it. Unset is UTC, as in production, whatever the machine's
+own zone: the readings' times and the app's pages count an unset workspace in UTC
+too, so a self-hosted server or a laptop east of UTC no longer dates "today" a day
+ahead of them (a reading made today was refused as in the future). Timestamps
+(``created_at`` and the like) stay UTC.
 
 :class:`~backend.services.access.AccessCtx` carries the active workspace's
 zone; :func:`of_owner` finds it from an ``owner_id`` where there's no request
@@ -64,21 +67,21 @@ def _now() -> datetime:
 
 
 def now(name: str | None = None) -> datetime:
-    """The time now, in the zone (the server's when unset)."""
-    return _now().astimezone(zone(name))
+    """The time now, in the zone (UTC when unset)."""
+    return _now().astimezone(zone(name) or timezone.utc)
 
 
 def today(name: str | None = None) -> date:
-    """Today's date in the zone (the server's when unset)."""
+    """Today's date in the zone (UTC when unset)."""
     return now(name).date()
 
 
 def day_of(t: datetime, tz: tzinfo | None = None) -> str:
-    """The ISO day a moment falls on in ``tz`` (the server's when None). A naive
+    """The ISO day a moment falls on in ``tz`` (UTC when None). A naive
     moment is UTC."""
     if t.tzinfo is None:
         t = t.replace(tzinfo=timezone.utc)
-    return t.astimezone(tz).date().isoformat()
+    return t.astimezone(tz or timezone.utc).date().isoformat()
 
 
 def of_owner(db, owner: str | None) -> str | None:
