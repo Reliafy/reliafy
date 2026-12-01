@@ -13,6 +13,7 @@ export const COMMON_UNITS = [
   "Operating hours",
   "Cycles",
   "Starts",
+  "Landings",
   "Kilometres",
   "Miles",
   "Operations",
