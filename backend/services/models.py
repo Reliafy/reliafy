@@ -258,10 +258,17 @@ def save_two_clock_from_params(db, uid: str, name: str, distribution: str, param
     return model
 
 
+#: Earlier versions kept on a model edited from parameters (spec.versions).
+MAX_VERSIONS = 50
+
+
 def update_params(db, model_id: str, owner_id: str, distribution: str, params: list, unit: str | None = None) -> Model:
-    """Change a parameters-only model's numbers in place (same id: everything using it sees them):
-    a figure typed in wrong (an MTBF typed as a rate) is put right without unlinking and entering it
-    again. Only for a distribution saved from parameters alone; its notes and references stay.
+    """Change a parameters-only model's numbers or unit as a new version (same id: everything using
+    it takes them): a figure typed in wrong (an MTBF typed as a rate, a life saved in running hours
+    that's in flight hours) is put right without unlinking and entering it again. The version it
+    replaces is kept in ``spec.versions`` ({version, distribution_id, unit, params, from, to}) and
+    ``spec.version`` counts up, so its rows, missions and forecasts say it was edited. Only for a
+    distribution saved from parameters alone; its notes and references stay.
     Raises ModelNotFound, or FitError for one fitted to data or bad parameters."""
     model = get_model(db, model_id, owner_id)
     if model is None or model.owner_id != owner_id:
@@ -274,8 +281,18 @@ def update_params(db, model_id: str, owner_id: str, distribution: str, params: l
     extras = {k: v for k, v in ((model.results or {}).get("extras") or {}).items() if k in ("gamma", "p", "f0", "hr")}
     result = fitting.result_from_params(distribution_id, params, extras or None, unit)
     before = model.results
-    spec.update(distribution_id=distribution_id, unit=canonical_unit(unit), options=result.get("options") or None)
     now = datetime.now(timezone.utc)
+    # Each edit is a new version: the one it replaces is kept (its distribution, unit and numbers, and
+    # when it was made), so its history stays and what uses it can say it changed (never silently).
+    kept = [v for v in spec.get("versions") or [] if isinstance(v, dict)]
+    was = int(spec.get("version") or 1)
+    kept.append({"version": was, "distribution_id": model.distribution_id or spec.get("distribution_id"),
+                 "unit": (before or {}).get("unit") or spec.get("unit") or "",
+                 "params": [{"name": q.get("name"), "value": q.get("value")}
+                            for q in (before or {}).get("params") or [] if isinstance(q, dict)],
+                 "from": _version(model.updated_at), "to": now.isoformat()})
+    spec.update(distribution_id=distribution_id, unit=canonical_unit(unit), options=result.get("options") or None,
+                version=was + 1, versions=kept[-MAX_VERSIONS:], edited_at=now.isoformat())
     db.models.update_one({"_id": model_id, "owner_id": owner_id}, {"$set": {
         "results": result, "distribution_id": distribution_id, "spec": spec, "updated_at": now,
         "surpyval_version": getattr(surpyval, "__version__", None)}})

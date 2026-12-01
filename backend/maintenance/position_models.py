@@ -56,6 +56,7 @@ handle and owners.
 from __future__ import annotations
 
 import io
+import logging
 import re
 
 from backend.errors import client_message
@@ -543,6 +544,9 @@ def summary(model_type: str, doc) -> dict:
             # Typed in: its numbers, so the row can offer Edit parameters… (no unlink and enter again).
             out["entered"] = {"distribution": dist, "unit": spec.get("unit") or unit,
                               "params": {k: _num(v.get("value")) for k, v in params.items()}}
+        if spec.get("version") and int(spec["version"]) > 1:
+            # Edited since it was saved (Edit parameters…): which version this is, when, and what it was.
+            out["edited"] = edited_words(spec)
         if kind == "regression":
             # A covariate (e.g. proportional-hazards) model as fitted: its covariates, and the figures at the
             # training data's averages; the stress at a position is set where it's used (an RBD block, a calculation).
@@ -740,10 +744,40 @@ def rbds_using(db, owners, hidden=frozenset()) -> dict:
     return out
 
 
+def _date_words(iso) -> str:
+    try:
+        from datetime import datetime as _dt
+
+        d = _dt.fromisoformat(str(iso).replace("Z", "+00:00"))
+        return f"{d.day} {d.strftime('%b %Y')}"
+    except (TypeError, ValueError):
+        return ""
+
+
+_PARAM_WORDS = {"alpha": "α", "beta": "β", "failure_rate": "failure rate", "mu": "μ", "sigma": "σ"}
+
+
+def edited_words(spec: dict) -> dict | None:
+    """A model edited from parameters: {version, at, was, text} ("Version 2, edited 2 Dec 2026; was
+    Weibull, alpha 3,000, beta 1.4, in hours"), or None for one never edited."""
+    version = int((spec or {}).get("version") or 1)
+    if version <= 1:
+        return None
+    prev = ((spec or {}).get("versions") or [{}])[-1] or {}
+    nums = ", ".join(f"{_PARAM_WORDS.get(p.get('name'), p.get('name'))} {_num(p.get('value')):,g}" for p in prev.get("params") or []
+                     if isinstance(p, dict) and isinstance(p.get("value"), (int, float)))
+    dist = DIST_LABELS.get(prev.get("distribution_id")) or prev.get("distribution_id") or ""
+    was = ", ".join(x for x in (dist, nums) if x) + (f", in {str(prev.get('unit')).lower()}" if prev.get("unit") else "")
+    at = _date_words(spec.get("edited_at") or prev.get("to"))
+    text = f"Version {version}, edited{' ' + at if at else ''}" + (f"; version {version - 1} was {was}" if was else "")
+    return {"version": version, "at": spec.get("edited_at") or prev.get("to"), "was": was, "text": text}
+
+
 def describe(m, db, owners, hidden, links: list[dict], age: float | None = None) -> list[dict]:
     """Each link with its model's summary (``model`` null when the reader can't open it
     any more: deleted, or not theirs) and what uses the model: the RCM decisions that
-    link it as evidence and the RBDs with a block on it."""
+    link it as evidence and the RBDs with a block on it; ``unit_check``: a life in a unit no counter
+    ageing its position counts (:func:`unit_check`), else None."""
     fetch = fetcher(db, owners, hidden)
     decisions = m.decisions_using() if links else {}
     rbds = rbds_using(db, owners, hidden) if links else {}
@@ -752,6 +786,7 @@ def describe(m, db, owners, hidden, links: list[dict], age: float | None = None)
 
     sets = tasks_set_by(m, db, owners, hidden, [x["model_id"] for x in links if x["model_type"] in ("model", "degradation_model")])
     out = []
+    checked: dict = {}  # (position, unit): its unit check, worked out once
     for link in links:
         doc = fetch(link["model_type"], link["model_id"])
         etype = EVIDENCE_TYPE.get(link["model_type"])
@@ -794,8 +829,14 @@ def describe(m, db, owners, hidden, links: list[dict], age: float | None = None)
             covers = prediction_covers((pred.results or {}) if pred is not None else {})
             if covers:
                 model["covers"] = covers
+        check = None
+        if model and model.get("family") == "life" and link["model_type"] == "model":
+            key = (link.get("position_id"), model.get("unit"))
+            if key not in checked:
+                checked[key] = unit_check(m, *key)
+            check = checked[key]
         out.append({**link, "model": model,
-                    "source_text": text, "stale": stale(m, link),
+                    "source_text": text, "stale": stale(m, link), "unit_check": check,
                     "used_by": {"decisions": used, "rbds": rbds.get(link["model_id"], []),
                                 "tasks": sets.get(link["model_id"], [])}})
     return out
@@ -864,7 +905,8 @@ def ages_now(m, fetch, position_id: str) -> list[dict]:
     item's own, the position's, one on a position above it, or one on the asset it's at (a set, an
     aircraft), so a counter on the asset ages every part in it. Each row: {link_id, model, unit, age,
     basis, note, fitted_on, counter {id, name, on {id, name, kind}}} or {link_id, model, unit, age None,
-    reason}. ``life_data`` stays the calendar (days in service, for fitting)."""
+    reason}; with ``unit_check`` where no counter ageing it counts its life's unit (:func:`unit_check`).
+    ``life_data`` stays the calendar (days in service, for fitting)."""
     from backend.maintenance import rbd_tree_plan
 
     position = m.s.node(m.org, position_id)
@@ -877,6 +919,9 @@ def ages_now(m, fetch, position_id: str) -> list[dict]:
         doc = fetch(link["model_type"], link["model_id"])
         unit = str(((getattr(doc, "results", None) or {}).get("unit") or "") if doc is not None else "").strip()
         row = {"link_id": link["id"], "model": link.get("name") or "", "unit": unit}
+        check = unit_check(m, position_id, unit) if link.get("model_type") == "model" else None
+        if check:
+            row["unit_check"] = check
         if not unit:
             out.append(row | {"age": None, "reason": "its life has no unit" if doc is not None
                               else "its model can't be opened"})
@@ -1052,6 +1097,71 @@ def rbd_source(link: dict, model: dict | None) -> str:
     if src.get("new"):
         return f"New RBD{' (one block for the position itself)' if src['new'] == 'self' else ''}{tail}"
     return f"Linked: {(model or {}).get('name') or link.get('name') or 'an RBD'}{tail}"
+
+
+_FLIGHT_HOURS = frozenset({"flight hour", "flight hours", "fh", "flight hrs", "flight hr"})
+_USE_ALIASES = {"landing": "landings", "start": "starts", "cycle": "cycles", "kilometre": "km", "kilometres": "km",
+                "kilometer": "km", "kilometers": "km"}
+
+
+def _unit_key(unit) -> str:
+    """A life's or counter's unit, as the two are compared for the unit check: flight hours apart from
+    other running hours (an engine runs on the ground too), else one spelling per measure."""
+    from backend.services import running_clock
+
+    text = " ".join(str(unit or "").lower().split()).rstrip(".")
+    if text in _FLIGHT_HOURS:
+        return "flight hours"
+    if running_clock.is_running_hours(text):
+        return "hours"
+    return _USE_ALIASES.get(text, text)
+
+
+def _counter_key(counter: dict) -> str:
+    """A counter's measure for the unit check. Counters keep running hours as "hours" however they
+    were named (a flight hours counter ages a life in hours), so one named for flight hours
+    ("Airframe flight hours") is read as flight hours."""
+    key = _unit_key(counter.get("unit"))
+    if key == "hours" and "flight" in str(counter.get("name") or "").lower():
+        return "flight hours"
+    return key
+
+
+def _unit_words(unit) -> str:
+    key = _unit_key(unit)
+    return "running hours" if key == "hours" else str(unit or "").strip().lower()
+
+
+def unit_check(m, position_id: str | None, unit) -> str | None:
+    """A life whose unit no counter that ages its position counts (its own, or one above it, as ages
+    read them): an engine's life in running hours on an aircraft whose counters count flight hours
+    and landings. Worked out when read, so a counter added after the life is checked too. The
+    words to show, or None: a calendar life, no counters at all (it runs at its duty), or a counter
+    in its unit."""
+    from backend.maintenance.service import _is_calendar, _use_chain
+
+    if not position_id or not str(unit or "").strip() or _is_calendar(str(unit)):
+        return None
+    position = m.s.node(m.org, position_id)
+    if not position:
+        return None
+    counters = []
+    for nid in _use_chain(m.s, m.org, position_id):
+        for mp in m.s.inn(m.org, nid, "ON"):
+            if mp.get("label") == "MeasurementPoint" and mp.get("kind") == "counter" and not mp.get("retired") \
+                    and not _is_calendar(mp.get("unit") or ""):
+                counters.append(mp)
+    if not counters or any(_counter_key(c) == _unit_key(unit) for c in counters):
+        return None
+    units = list(dict.fromkeys(_unit_words(_counter_key(c)) for c in counters))
+    life = _unit_words(unit)
+    said = f"Its life is in {life}, but the counters that age {position['name']} count {' and '.join(units)}"
+    reader = m._use_counter(position_id, unit)
+    if reader is not None:
+        clock = _unit_words(_counter_key(reader))
+        return (f"{said}: its age is read from {reader['name']} ({clock}). "
+                f"Check the life's unit: {life} and {clock} aren't the same clock.")
+    return f"{said}: none counts {life}, so its age can't be read from them. Check the life's unit, or add a {life} counter."
 
 
 def stale(m, link: dict) -> str | None:
@@ -2901,6 +3011,77 @@ def follow_tree_redundancy(m, db, owners, hidden, graph: dict) -> tuple[dict, li
     except GraphError:
         return None
     return out, sets
+
+
+NEVER_FAILS_SOURCE = "Doesn't fail (always works): marked on its position, so it needs no life model."
+
+
+def follow_never_fails(m, graph: dict, root_id: str | None = None) -> tuple[dict, list[str]] | None:
+    """A diagram built from a position's tree (a mission's own, or Make an RBD from this structure)
+    once a position in it is marked as never failing after it was built: that position's block, while
+    it still has no model, is Working (what the mark says, and what a diagram built now would draw);
+    marked back as one that can fail, a block made Working this way needs a model again. Blocks
+    with a model or a status set by hand are never touched. ``root_id``: the position it was built
+    from (a mission's own by default). (graph, the labels changed) or None: nothing to change."""
+    from backend.maintenance import rbd_derive
+    from backend.services import rbd_missions
+    from backend.services.rbd_analysis import blocks_needing_models
+
+    root_id = root_id or (rbd_missions.mission_of(graph or {}) or {}).get("position_id")
+    if not root_id or not isinstance(graph, dict):
+        return None
+    nodes = [n for n in graph.get("nodes") or [] if isinstance(n, dict)]
+    by_bid = {}
+    for pid in m._below_ids(root_id):
+        by_bid.setdefault(rbd_derive._bid(pid), pid)
+    if not any(n.get("id") in by_bid for n in nodes):
+        return None
+    missing = {b["id"] for b in blocks_needing_models(graph)}
+    changed, out = [], []
+    for n in graph.get("nodes") or []:
+        if not isinstance(n, dict) or n.get("type") != "component" or n.get("id") not in by_bid:
+            out.append(n)
+            continue
+        data = n.get("data") or {}
+        never = bool((m.s.node(m.org, by_bid[n["id"]]) or {}).get("never_fails"))
+        label = data.get("label") or n.get("label") or n["id"]
+        if never and n["id"] in missing:
+            data = {**data, "state": "working", "model_source": NEVER_FAILS_SOURCE, "never_fails": True}
+            changed.append(label)
+        elif not never and data.get("never_fails") and data.get("state") == "working":
+            data = {k: v for k, v in data.items() if k not in ("state", "never_fails")}
+            data["model_source"] = rbd_derive.NO_MODEL_SOURCE
+            changed.append(label)
+        else:
+            out.append(n)
+            continue
+        out.append({**n, "data": data})
+    if not changed:
+        return None
+    return {**graph, "nodes": out}, changed
+
+
+def set_never_fails(m, db, position_id: str, never_fails=True) -> dict:
+    """Mark a position as never failing (or back), and the RBD made from its parent's structure
+    follows (its block Working, or needing a model again) where that block has no model of its
+    own. Missions follow when next opened (routers.rbd_missions.follow_tree). The position."""
+    from backend.services import rbds as rbds_service
+
+    out = m.set_never_fails(position_id, never_fails)
+    parent = next((p for p in m.s.out(m.org, position_id, "PART_OF") if p.get("label") == "Position"), None)
+    rid = (parent or {}).get("rbd_id")
+    if db is None or not rid:
+        return out
+    try:
+        rbd = rbds_service.get_rbd(db, rid, m.org)
+        if rbd is None or rbd.owner_id != m.org:
+            return out
+        got = follow_never_fails(m, rbd.graph or {}, parent["id"])
+        if got:
+            rbds_service.save_rbd(db, rbd.name, got[0], rbd.owner_id, rbd_id=rbd.id)
+    except Exception:  # noqa: BLE001 - the mark stands; the diagram says what it needs
+        logging.getLogger(__name__).exception("Couldn't update a structure RBD for a never-fails mark")
+    return out
 
 
 def refresh_mission_rbd(m, db, owners, hidden, position_id: str, rbd_id: str, owner_id: str) -> dict:

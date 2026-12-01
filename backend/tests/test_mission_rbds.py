@@ -920,3 +920,51 @@ def test_a_mission_on_a_life_in_cycles_takes_its_length_in_hours_when_it_counts_
     assert graph["unit"] == "Hours" and graph["phases"][0]["duration"] == 300
     out = rbd_phases.analyze_phases(graph, resolve_model=resolve_model)
     assert out["reliability"] == pytest.approx(math.exp(-((400 / 800) ** 2)), rel=1e-9)
+
+
+def test_a_position_marked_never_failing_after_the_rbd_and_mission_were_made_is_working_in_both(m, db):
+    """Doesn't fail (always works) set on a frame after Make an RBD from this structure and a mission
+    copied from it: the structure RBD's frame block turns Working, and so does the mission's when it
+    is next opened, so the mission no longer says the frame needs a life model. Marked back as one
+    that can fail, both need a model for it again; a block given a model by hand is never touched."""
+    from backend.maintenance import rbd_derive
+
+    plant = _station(m, db)
+    frame = m.create_position("Base frame", parent_id=plant)["id"]
+    made = rbd_derive.save(m, db, plant, owners=OWNERS)
+    assert "Base frame" in made["placeholders"]
+    mission = pm.build_mission_rbd(m, db, OWNERS, set(), plant, ORG, "Summer")
+    assert mission["built_from"] == "copy"
+    mgraph = db.rbds.find_one({"_id": mission["rbd"]["id"]})["graph"]
+    g, _ = rm.save(mgraph, rm.LEGACY_ID, phases=[{"name": "Run", "duration": 100}])
+    with pytest.raises(AnalysisError, match="needs a life model.*Base frame"):
+        rm.analyze(db, OWNERS, g, g["phases"])
+
+    pm.set_never_fails(m, db, frame, True)
+    struct = db.rbds.find_one({"_id": made["rbd_id"]})["graph"]
+    fb = next(n for n in struct["nodes"] if (n.get("data") or {}).get("label") == "Base frame")
+    assert fb["data"]["state"] == "working" and fb["data"]["never_fails"] is True
+    wired, labels = pm.follow_never_fails(m, g)
+    assert labels == ["Base frame"]
+    got = rm.analyze(db, OWNERS, wired, wired["phases"])
+    # Only the two pumps in series can fail: the frame adds nothing.
+    other = pm.build_mission_rbd(m, db, OWNERS, set(), _station(m, db), ORG, "X")
+    og, _ = rm.save(db.rbds.find_one({"_id": other["rbd"]["id"]})["graph"], rm.LEGACY_ID,
+                    phases=[{"name": "Run", "duration": 100}])
+    alone = rm.analyze(db, OWNERS, og, og["phases"])
+    assert got["reliability"] == pytest.approx(alone["reliability"], rel=1e-9)
+    assert pm.follow_never_fails(m, wired) is None  # nothing more to change
+
+    # Marked back: the frame needs a model again, in the structure RBD and the mission.
+    pm.set_never_fails(m, db, frame, False)
+    struct = db.rbds.find_one({"_id": made["rbd_id"]})["graph"]
+    fb = next(n for n in struct["nodes"] if (n.get("data") or {}).get("label") == "Base frame")
+    assert "state" not in fb["data"]
+    back, _ = pm.follow_never_fails(m, wired)
+    with pytest.raises(AnalysisError, match="Base frame"):
+        rm.analyze(db, OWNERS, back, back["phases"])
+
+    # A block set Working by hand (no never-fails mark) is left alone.
+    hand = {**back, "nodes": [{**n, "data": {**(n.get("data") or {}), "state": "working"}}
+                              if (n.get("data") or {}).get("label") == "Base frame" else n for n in back["nodes"]]}
+    assert pm.follow_never_fails(m, hand) is None

@@ -34,7 +34,7 @@ import "./ModelTable.css";
 import LibraryRecordPicker, { PickedRecord } from "./LibraryRecordPicker.jsx";
 import ClassCosts from "./ClassCosts.jsx";
 import { adjustRequest } from "../modelAdjust.js";
-import { LIFE_UNITS, listedUnit, unitChoices } from "../lifeUnits.js";
+import { CALENDAR_LIFE_UNITS, LIFE_UNITS, counterClock, listedUnit, unitChoices, unitWordsOf } from "../lifeUnits.js";
 import { paramLabel } from "../paramLabels.js";
 import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.js";
 
@@ -122,6 +122,7 @@ export function ModelCell({ r, col }) {
       return (
         <span className="ml-q">
           {link.stale ? <Chip tone="warning" title={link.stale}>Stale</Chip>
+            : link.unit_check ? <Chip tone="warning" title={link.unit_check}>Check unit</Chip>
             : model.quality?.word ? <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip> : null}
           <span className="rw-sum">{countsText(model)}</span>
         </span>
@@ -144,6 +145,7 @@ export function modelPhoneRow(r, rollup) {
   return {
     line: [model.kind, headline(model) || meanText(model)].filter((x) => x && x !== "—").join(" · "),
     status: link.stale ? <Chip tone="warning" title={link.stale}>Stale</Chip>
+      : link.unit_check ? <Chip tone="warning" title={link.unit_check}>Check unit</Chip>
       : model.quality?.word ? <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip> : null,
   };
 }
@@ -250,6 +252,8 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               {model.quality?.word && <> · <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip></>}
             </p>
             {link.stale && <p className="ml-stale" role="note">{link.stale}.</p>}
+            {link.unit_check && <p className="ml-stale" role="note">{link.unit_check}</p>}
+            {model.edited && <p className="rim-tquiet">{model.edited.text}.</p>}
             <p className="rim-tquiet">{link.source_text}. For: {forText(link)}.{" "}
               {link.model_type === "rbd" ? (
                 // The diagram in the RBD builder: in the table area, or on its own page.
@@ -547,7 +551,7 @@ function useParamsForm(position, link, onDone) {
     const ids = (t) => position.above.filter((x) => x.type === t).map((x) => x.id);
     listMeasurementPoints({ positionIds: ids("pos"), locationIds: ids("loc") }).then((p) => {
       if (!live) return;
-      const found = [...new Set((p.points || []).filter((x) => x.kind === "counter").map((x) => listedUnit(x.unit)).filter(Boolean))];
+      const found = [...new Set((p.points || []).filter((x) => x.kind === "counter").map(counterClock).filter(Boolean))];
       setCounterUnits(found);
       if (!picked.current && found.length) setUnitRaw(found.length === 1 ? found[0] : "");
     }, () => {});
@@ -610,7 +614,8 @@ function useParamsForm(position, link, onDone) {
       const params = enteredParams(distribution, names, values, expAs);
       if (link) {
         const model = await updateModelParams(link.model_id, { distribution, params, unit });
-        onDone(null, `Changed ${model.name}'s parameters: everything using it now takes them.`);
+        const v = model?.spec?.version;
+        onDone(null, `Saved ${v ? `version ${v} of ` : ""}${model.name}: everything using it takes the new numbers, and the earlier version is kept.`);
         return;
       }
       const model = await createModelFromParams(name.trim(), distribution, params, { unit, notes: enteredNotes(source, sourceRef) });
@@ -626,6 +631,21 @@ function useParamsForm(position, link, onDone) {
     isWear, wear, setWear, existing, useExisting };
 }
 
+// The Unit field's help: where its unit came from, or (a unit no counter ageing it counts: an engine's
+// life in running hours on an aircraft whose counters count flight hours) a check, said before saving.
+function unitHelp(f, link, unit) {
+  const units = f.counterUnits;
+  if (!units.length) return null;
+  const words = units.map(unitWordsOf).join(" and ");
+  if (!unit) return !link && units.length > 1 ? `Its counters count ${words}: pick the one its life is in.` : null;
+  if (!units.includes(unit) && !CALENDAR_LIFE_UNITS.includes(unit)) {
+    return `Check the unit: the counters that age it count ${words}, not ${unitWordsOf(unit)}.`;
+  }
+  if (link) return null;
+  if (units.length === 1) return `From its ${unitWordsOf(unit)} counter.`;
+  return `Its counters count ${words}: pick the one its life is in.`;
+}
+
 function ParamsFields({ f }) {
   const { link, distribution, values, unit, expAs, names } = f;
   return (
@@ -638,8 +658,7 @@ function ParamsFields({ f }) {
             {!link && <option value="wear">Wear process (wears to a limit)</option>}
           </Select>
         </Field>
-        <Field label="Unit" help={!link && f.counterUnits.length === 1 && unit === f.counterUnits[0] ? `From its ${unit} counter.`
-          : !link && f.counterUnits.length > 1 ? `Its counters count ${f.counterUnits.join(" and ")}: pick the one its life is in.` : null}>
+        <Field label="Unit" help={unitHelp(f, link, unit)}>
           <Select value={unit} onChange={(e) => f.setUnit(e.target.value)}>
             {!unit && <option value="">Pick its unit…</option>}
             {unitChoices(f.units).map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
@@ -693,7 +712,7 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
   const f = useParamsForm(position, link, onDone);
   const { busy, ok, save, name } = f;
   return (
-    <Modal title={link ? `Edit ${name || "the model"}'s parameters` : `Enter parameters for ${position.name}`} onClose={onClose} locked={busy} className="ml-dialog"
+    <Modal title={link ? `Edit ${name || "the model"}'s unit and parameters` : `Enter parameters for ${position.name}`} onClose={onClose} locked={busy} className="ml-dialog"
            footer={(
              <>
                <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
@@ -705,7 +724,7 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
            )}>
       <p className="rw-fhelp">
         {link
-          ? `${name || "This model"}'s parameters were typed in. Change them here: every position, RBD block and calculation that uses it takes the new numbers.`
+          ? `${name || "This model"}'s parameters were typed in. Change its unit or numbers here: saving makes a new version (the earlier one is kept), which every position, RBD block and calculation that uses it takes; a mission worked out before says so until it's worked out again.`
           : `A life model from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to Models (with no data behind it, so its row says where the numbers came from) and attached to ${position.name}.`}
       </p>
       <ParamsFields f={f} />

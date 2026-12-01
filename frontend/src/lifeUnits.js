@@ -26,3 +26,14 @@ export const UNIT_LABELS = { hours: "running hours" };
 export function unitChoices(list) {
   return list.map((u) => ({ value: u, label: UNIT_LABELS[u] || u }));
 }
+
+// A unit as words: "hours" reads "running hours" (UNIT_LABELS), the rest as they are.
+export const unitWordsOf = (unit) => UNIT_LABELS[unit] || unit;
+
+// The measure a counter counts, as the life list spells it. The server keeps a flight hours counter's
+// unit as "hours" (one clock to ages), so one named for flight hours ("Airframe flight hours") reads as
+// flight hours: a new life on that aircraft then starts in flight hours, not running hours.
+export function counterClock(point) {
+  const u = listedUnit(point?.unit);
+  return u === "hours" && /flight/i.test(String(point?.name || "")) ? "flight hours" : u;
+}

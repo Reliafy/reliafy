@@ -123,8 +123,15 @@ items. Under **Life model**:
   rate if you choose; a figure that means an MTBF under about an hour says so,
   with one click to take it the other way. The same form is on Models › New
   model › Enter parameters, and wherever a tool takes typed parameters. A
-  model entered this way has **Edit parameters…** on its row's **⋯**, which
-  changes its numbers wherever it's used. **Wear process** in the
+  model entered this way has **Edit unit and parameters…** on its row's
+  **⋯**: saving makes a new version, used wherever the model is, and the
+  earlier one is kept. The row then says which version it is and what the
+  last one was, a forecast that uses it names the version, and a mission
+  worked out on the earlier version keeps its figure marked **model edited**
+  until you calculate it again. If a life's unit isn't one any counter
+  ageing the position counts (an engine's life in running hours on an
+  aircraft whose counters count flight hours and landings), its row shows
+  **Check unit**, also when the counter is added later. **Wear process** in the
   distribution list is for a part that fails when its wear reaches a limit (a
   liner worn to 12 mm): **Only grows (gamma)** takes a shape per hour and a
   rate per mm of wear, **Can dip (Wiener)** a drift and a spread, then the

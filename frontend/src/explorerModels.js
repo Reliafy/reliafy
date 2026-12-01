@@ -283,6 +283,9 @@ export function rowActions(r, { viewOnly = null } = {}) {
   return [
     opensInPane(link) ? { id: "model-rbd-pane", label: "Open in the pane" } : { id: "model-open", label: "Open" },
     link.model?.path ? { id: "model-page", label: rbd ? "Open full page" : "Open in Models" } : null,
+    // Typed-in parameters (Assumed): its unit and numbers edited as a new version, without unlinking
+    // and entering them again; near the top, so it isn't folded under More.
+    link.model?.entered ? { id: "model-params-edit", label: "Edit unit and parameters…", ...off } : null,
     r.ref.many && !link.in_use ? { id: "model-use", label: "Use this one", ...off,
       title: viewOnly || "Make this the position's model in use: what its roll-up, the RCM and a parent's RBD take" } : null,
     rbd && link.source?.built_from != null ? { id: "model-rebuild", label: "Rebuild from what's inside…", ...off } : null,
@@ -300,8 +303,6 @@ export function rowActions(r, { viewOnly = null } = {}) {
     isLifeModelLink(link) ? { id: "model-to-library", label: "Add to library…", pro: true, ...off } : null,
     // One saved life on many like positions (eight motors, #1011): the same model attached to each.
     isLifeModelLink(link) ? { id: "model-use-on", label: "Use on several positions…", ...off } : null,
-    // Typed-in parameters (Assumed): changed in place, without unlinking and entering them again.
-    link.model?.entered ? { id: "model-params-edit", label: "Edit parameters…", ...off } : null,
     strategy,
     rbd ? null : { id: "model-replace", label: "Replace with…", ...off },
     { id: "model-unlink", label: "Unlink…", danger: true, ...off },

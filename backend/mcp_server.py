@@ -9894,11 +9894,40 @@ def update_model(
         "One of the user's own model ids (list kind models) — life or recurrent."))],
     name: _NewName = None,
     notes: _NewNotes = None,
+    params: Annotated[Optional[list[dict[str, Any]]], Field(description=(
+        "A model saved from parameters only: its new numbers, [{name, value}] (SurPyval names: alpha, "
+        "beta; failure_rate; mu, sigma), with distribution. Saved as a new version; the earlier is kept "
+        "(spec.versions) and missions worked out on it say so."))] = None,
+    distribution: Annotated[Optional[str], Field(description="With params: weibull, exponential, lognormal, "
+                                                           "normal or gamma.")] = None,
+    unit: Annotated[Optional[str], Field(description="With params: its life's unit (hours, flight hours, "
+                                                   "landings, months...).")] = None,
 ) -> dict[str, Any]:
-    """Rename one of the user's own models (life or recurrent) or set its notes; never the fit
-    or data, never a sample."""
+    """Rename one of the user's own models (life or recurrent) or set its notes; or, for a life model
+    saved from parameters, its unit and numbers as a new version (params). Never a fit to data,
+    never a sample."""
     user, db = _caller(ctx), _db()
     uid = user["uid"]
+    if params is not None or unit is not None:
+        if params is None or not distribution:
+            raise ToolError("Send params with distribution (and unit) to edit a model saved from parameters.")
+        m = models_service.get_model(db, model_id, _owners(uid))
+        if m is None:
+            raise ToolError("Model not found.")
+        if samples_service.is_sample(m.owner_id):
+            raise ToolError(f"“{m.name}” is a shared sample model, not yours — it can't be edited.")
+        if m.owner_id != uid:
+            raise ToolError("Only the model's owner can edit its parameters.")
+        try:
+            m = models_service.update_params(db, m.id, uid, distribution, params, unit)
+        except models_service.ModelNotFound:
+            raise ToolError("Model not found.") from None
+        if name is not None:
+            m = models_service.rename_model(db, m.id, _details(name, None)[0], uid)
+        spec = m.spec or {}
+        return {"updated": ["params", *(["name"] if name is not None else [])], "model_id": m.id, "kind": "life",
+                "name": m.name, "version": spec.get("version"), "unit": (m.results or {}).get("unit"),
+                "url": _url(f"/models/m/{m.id}")}
     name, notes = _details(name, notes)
     m = models_service.get_model(db, model_id, _owners(uid))
     service, kind = models_service, "life"
