@@ -34,7 +34,7 @@ export function needsK(set, answer) {
 }
 
 // Of two, "Fewer will do" or "Duty and standby" can only be 1 of 2: said there and then, beside the
-// choice, so it isn't first seen later on the tree or a mission phase (planning #1012). null when
+// choice, so it isn't first seen later on the tree or a mission phase. null when
 // there's nothing to say (in series, not answered, or three or more, which are asked).
 export function onlyKText(set, answer) {
   if (!answer?.how || answer.how === "series" || (set.position_ids || []).length !== 2) return null;

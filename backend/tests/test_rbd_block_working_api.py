@@ -1,4 +1,4 @@
-"""A block marked Working over the API, as the builder can (planning #971): pinned working for good
+"""A block marked Working over the API, as the builder can: pinned working for good
 (the builder's "Never fails": a frame or base, with no model), or guaranteed working in one phase of a
 mission; and a two-clock block's starts set per phase (usage_rates). Over REST /api/v1 (so MCP and
 the CLI too), checked against hand calculations."""

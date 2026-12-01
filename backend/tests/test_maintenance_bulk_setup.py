@@ -1,4 +1,4 @@
-"""Setting an asset up many parts at once (planning #1007): Add several (positions from a
+"""Setting an asset up many parts at once: Add several (positions from a
 pattern and a count) and Fit every empty position new on a date, each previewed first and
 undone while nothing has changed; the routes and the MCP actions."""
 

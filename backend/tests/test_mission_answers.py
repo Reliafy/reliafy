@@ -311,7 +311,7 @@ def _weib(a, b, unit="hours"):
 
 
 def test_failures_to_expect_count_a_block_in_starts_from_the_phases_starts(db):
-    """Planning #1001 (SYS-MIS-12): the generator set's run (24 h, one start) with the starter on starts.
+    """The generator set's run (24 h, one start) with the starter on starts.
     Failures to expect were "Not worked out: the starter has a model in starts" while the phase counted
     its start. Now each counted block wears by the phase's starts spread over its hours, and a one-shot
     start's misses are left to the chance of completing, said in words. From new over so short a run the

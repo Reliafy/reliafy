@@ -1,4 +1,4 @@
-"""A position marked as never failing (planning #1008): "Doesn't fail (always works)" instead of
+"""A position marked as never failing: "Doesn't fail (always works)" instead of
 "No model yet". The mark, its undo and a rebuilt graph; the position and tree reads; an RBD built
 from what's inside draws it as a Working block, never a placeholder; an item built from a
 product's design keeps the mark; the route and the MCP action."""

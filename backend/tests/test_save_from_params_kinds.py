@@ -1,5 +1,5 @@
 """change model_save (MCP, REST /api/v1/change/model_save and the CLI) saves the three kinds the app
-can make but the API couldn't (planning #968): a life on two clocks, a wear process (gamma or
+can make but the API couldn't: a life on two clocks, a wear process (gamma or
 Wiener) and a Crow-AMSAA model, each from its parameters. Each saved one gives the same numbers as
 its app-made twin (the fitted model's parameters typed back in, or the app's own from-params route)
 wherever that one is used: reliability at a rate, an RBD block, a mission, a wear block from a

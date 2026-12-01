@@ -34,7 +34,7 @@ export function OutOfDate({ stale, onRefresh = null, busy = false }) {
 }
 
 // As today: each block's age and where it came from (its counter, its fitting date, 24 h a day with no
-// counter), or why it starts new (planning #996). Open when a block starts new, so the reason is seen.
+// counter), or why it starts new. Open when a block starts new, so the reason is seen.
 export function StartingAges({ answers }) {
   const rows = answers?.setup?.from === "today" ? answers.start_ages || [] : [];
   if (!rows.length) return null;
@@ -46,7 +46,7 @@ export function StartingAges({ answers }) {
         {rows.map((r) => (
           <li key={r.block}>
             <b>{r.label}</b>: {r.age == null ? <>starts new, because {r.reason}.</> : <>{fmt(r.age)} {r.unit}{r.note ? `, ${r.note}` : ""}
-              {/* A life on two clocks: its starts now as well, from its starts counter (planning #1000). */}
+              {/* A life on two clocks: its starts now as well, from its starts counter. */}
               {r.count ? `; and ${fmt(r.count.value)} ${r.count.unit}${r.count.note ? `, ${r.count.note}` : ""}` : ""}.</>}
           </li>
         ))}
@@ -58,7 +58,7 @@ export function StartingAges({ answers }) {
 export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null }) {
   if (error) return <p className="field-error" role="alert">{error}</p>;
   // Changed and not saved: the answers worked out before the change aren't shown, and it says so
-  // plainly, so an old one-phase figure is never read as final (planning #1012).
+  // plainly, so an old one-phase figure is never read as final.
   if (!answers) {
     return busy ? <p className="rim-tquiet mission-wait" role="status">Working out the answers…</p> : (
       <p className="rim-tquiet mission-wait" role="status">

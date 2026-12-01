@@ -1,4 +1,4 @@
-"""Planning #967: an item built from a product carries its design's redundancy sets and missions.
+"""An item built from a product carries its design's redundancy sets and missions.
 
 AG-3 drone (a product): Motors 1-3 (exponential, MTBF 2,000 h), any 2 of 3 will do; a Spray pump
 (Weibull alpha 400 h, beta 1.6); a Landing leg (Weibull alpha 3,000 h, beta 2.5). Its mission

@@ -1,4 +1,4 @@
-"""A built item's copies of its product design's missions (Dec 2026, planning #967).
+"""A built item's copies of its product design's missions.
 
 A product's design can carry missions ("Spraying day": the phases, the blocks each phase can do
 without, the votes, the setup). An item built from it gets its own copy of each, its blocks the

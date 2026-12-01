@@ -910,7 +910,7 @@ def _start_stop_columns(df: pd.DataFrame, unit: pd.Series, numeric: list) -> tup
     return None
 
 
-# What a dataset holds, as tags on the Data list (planning #261). Detected
+# What a dataset holds, as tags on the Data list. Detected
 # from the columns; the "use for" line says which analyses take it.
 TAGS = ("Non-repairable", "Repairable", "Covariates", "Time-varying covariates", "Measurements")
 _CENSOR_NAME_RE = re.compile(r"(^c$|censor|status|failed|event|^c_)", re.IGNORECASE)

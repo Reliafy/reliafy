@@ -1,4 +1,4 @@
-// Add a counter… on an asset's or a position's Summary (planning #1006): a counter in one unit, its
+// Add a counter… on an asset's or a position's Summary: a counter in one unit, its
 // first reading, and which parts it ages. A part's life in a measure of use (starts, landings) is aged
 // on the nearest counter in that unit on its position or above it, so a counter on the asset ages
 // every part below it with a life in its unit, except a part with a counter of its own (or one on a

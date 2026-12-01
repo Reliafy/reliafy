@@ -147,7 +147,7 @@ export function boundsStatement({ band, asked, reason = null }) {
     };
   }
   if (asked && band) {
-    // Say why from the blocks the band kept fixed (planning #997): a fitted regression (AFT, PH)
+    // Say why from the blocks the band kept fixed: a fitted regression (AFT, PH)
     // block isn't hand-entered, it's kept at its fitted curve.
     const why = (band.fixed || []).map((f) => String(f.reason || ""));
     const has = (word) => why.some((r) => r.startsWith(word));

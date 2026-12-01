@@ -1,4 +1,4 @@
-"""Covariate schedules on repairable blocks and within mission phases (planning #372).
+"""Covariate schedules on repairable blocks and within mission phases.
 
 * A repairable block on a schedule is RePyability's repairable ``"covariates"``: the schedule
   belongs to the plant (repairs reset age, never the schedule). Checked against RePyability called

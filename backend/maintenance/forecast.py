@@ -197,7 +197,7 @@ def _fitted_new(m: Maintenance, fitment: dict) -> bool:
 def _zero_at_fitting(m: Maintenance, position_id: str, fitment: dict, counter: dict, first: dict,
                      per_day: float | None, unit: str) -> dict:
     """The counter's value when the item was fitted, for a counter whose readings all came after the
-    fitting (planning #996): never its first reading, which would make the use before that reading
+    fitting: never its first reading, which would make the use before that reading
     vanish (a lone reading of 310 h read as age 0).
 
     The rule: the position's own counter, with the item fitted new, counted from 0 at the fitting

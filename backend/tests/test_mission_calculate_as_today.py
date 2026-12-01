@@ -1,4 +1,4 @@
-"""Calculate flies a mission from the starting state shown (planning #997).
+"""Calculate flies a mission from the starting state shown.
 
 SYS-MIS-14: under As today the headline (…/answers) used each block's age now, while the Phases
 table and the curve came from …/calculate with no starting state, so they stayed on the from-new

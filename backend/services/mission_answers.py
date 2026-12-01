@@ -230,7 +230,7 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
                 ages: Optional[list] = None) -> tuple[Optional[dict], list[str]]:
     """Each block's item at its age now ({block id: {"age": t}}), for a mission started "as today",
     and the notes. A block whose life is in landings or cycles has its age read on that counter
-    (:func:`_age_measure`). Every block's age says where it came from (planning #996): a block with no
+    (:func:`_age_measure`). Every block's age says where it came from: a block with no
     age to read starts new and says why; one aged at 24 h a day (no hours counter, no duty) or from a
     counter with no reading at fitting says so. ``ages``, when given, is filled with a row per block
     ({block, label, age, unit, source, note | reason, starts_new}) for the mission's Starting ages."""
@@ -271,7 +271,7 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
         two = _second_clock((b.get("data") or {}).get("model"))
         if two:
             # A life on two clocks (hours and starts): its starts now from the counter in its second
-            # clock's unit, beside its hours (planning #1000); none to read is said in the assumed list.
+            # clock's unit, beside its hours; none to read is said in the assumed list.
             more = rbd_tree_plan.block_age(m, pos, two) if pos else {"reason": "it stands for no position"}
             if more.get("age") is not None:
                 state[b["id"]] = {**state.get(b["id"], {"age": age}), "count": float(more["age"])}
@@ -601,7 +601,7 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         "failures": fails,
         "plan": plan_of(m, position_id, graph) if position_id else [],
         "assumed": [*notes, *(chance.get("notes") or [])[:4], PLAN_NOTE],
-        # Each block's age as today and where it came from, or why it starts new (planning #996).
+        # Each block's age as today and where it came from, or why it starts new.
         "start_ages": start_ages,
         "series_warning": chance.get("series_warning"),
         # How each block's changing covariate is applied, and what is held: said on the cards (#939).

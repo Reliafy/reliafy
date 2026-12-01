@@ -50,7 +50,7 @@ export { MODEL_TREE_HEAD } from "../explorerModels.js";
 // load(positionId): read every link again; given the position just changed (a model attached or
 // taken off), its own rows are read first and put in at once (the whole asset's read can take
 // seconds), and until they are, `pending` has it, so the tab says it's updating rather than "No
-// model … yet" (planning #1013). An older read that lands after a newer one is dropped.
+// model … yet". An older read that lands after a newer one is dropped.
 export function useTreeModels({ on, within = null }) {
   const [state, setState] = useState({ links: null, classModels: null, error: null });
   const [pending, setPending] = useState(() => new Set());
@@ -534,7 +534,7 @@ function useParamsForm(position, link, onDone) {
   const units = LIFE_UNITS.includes(unit) || !saved || listedUnit(saved) ? LIFE_UNITS : [...LIFE_UNITS, saved];
   // An exponential's figure: an MTBF (what handbooks give) or a failure rate.
   const [expAs, setExpAs] = useState("mtbf");
-  // Named for what it is, the part it's for ("Motor 5"), never "Motor 5 (entered)" (planning #1012):
+  // Named for what it is, the part it's for ("Motor 5"), never "Motor 5 (entered)":
   // where it came from is in the model's record, not its name.
   const [name, setName] = useState(link ? (link.model?.name || link.name || "") : defaultModelName(position));
   const [busy, setBusy] = useState(false);

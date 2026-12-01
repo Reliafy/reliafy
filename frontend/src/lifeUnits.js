@@ -1,5 +1,5 @@
 // The units a life is counted in, and the counters that count them: one list, so a life entered in
-// landings always has a landings counter to read (planning #1004). A life model reads a counter in
+// landings always has a landings counter to read. A life model reads a counter in
 // its own unit (a starts life reads a starts counter, never a cycles one); a calendar life (months)
 // needs no counter, so counters offer the use units only, plus the throughput ones a task may count.
 

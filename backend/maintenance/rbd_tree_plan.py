@@ -512,7 +512,7 @@ COUNT_MEASURES = ("landings", "cycles", "starts")
 
 def _other_measure(m: Maintenance, position_id: str, unit: str) -> str:
     """A model's life is in one count (landings) and the position counts another (cycles): said, never
-    matched silently, since a cycle isn't always a landing (planning #996)."""
+    matched silently, since a cycle isn't always a landing."""
     from backend.maintenance import service as svc
 
     if unit not in COUNT_MEASURES:

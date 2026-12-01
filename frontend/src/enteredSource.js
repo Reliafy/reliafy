@@ -1,5 +1,5 @@
 // A life model typed in (Add a life model…, Enter parameters…): where its numbers come from, kept
-// with the model as its notes and shown as its Source (planning #1013), and why Save is off.
+// with the model as its notes and shown as its Source, and why Save is off.
 
 export const ENTERED_SOURCES = [
   { value: "Supplier's figure", label: "Supplier's figure" },

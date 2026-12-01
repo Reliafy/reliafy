@@ -441,7 +441,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const [paneSeed, setPaneSeed] = useState(null);
   const paneDirty = useUnsavedRef("explorer-pane"); // also the update bar's unsaved signal
   // The mission open in the pane with unsaved changes (its id), so its tree rows don't show the old
-  // figure as if it were final (planning #1012).
+  // figure as if it were final.
   const [unsavedMission, setUnsavedMission] = useState(null);
   const paneSaving = useRef(false);
   const paneHeading = useRef(null);
@@ -3009,8 +3009,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       if (isMissionRow(r)) return missionPhoneRow(r, "", unsavedMission);
       const got = modelPhoneRow(r, r.type === "pos" ? modellingRollup(r, isOpen) : "");
       // On a phone the tree is the screen, with no empty state beside it: the picked position with no
-      // model of its own has Add a life model… on its second line (planning #1012; #1005 gave the
-      // wide screen its button).
+      // model of its own has Add a life model… on its second line (the wide
+      // screen has its button).
       if (r.type !== "pos" || r.key !== focus || viewOnly || r.ref?.never_fails || ((display.rows.get(r.key) || r).lsum?.n || 0) > 0) return got;
       return {
         ...got,

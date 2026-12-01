@@ -1,4 +1,4 @@
-// Like parts directly inside a position (planning #1013): "Motor 1" … "Motor 8", or positions of one
+// Like parts directly inside a position: "Motor 1" … "Motor 8", or positions of one
 // class. The Summary offers Redundancy… where there are some, so "any 7 of the 8 motors" can be said
 // from the product or position page, not only from an RBD. Pure, for the tests.
 
