@@ -285,6 +285,12 @@ MATCH (a:Node {ns: $ns, org: $org})-[r]->(b:Node {ns: $ns, org: $org})
 WHERE type(r) = $type
 RETURN a.id AS src, b.id AS dst
 """
+# The same, in the order the edges were written (as _ENDS gives one node's).
+_PAIRS_WRITTEN = """
+MATCH (a:Node {ns: $ns, org: $org})-[r]->(b:Node {ns: $ns, org: $org})
+WHERE type(r) = $type AND a.label IS NOT NULL AND b.label IS NOT NULL
+RETURN a.id AS src, b.id AS dst ORDER BY r._w
+"""
 # One edge's properties, found by its ends.
 _EDGE = """
 MATCH (:Node {ns: $ns, org: $org, id: $src})-[r]->(:Node {ns: $ns, org: $org, id: $dst})
@@ -689,6 +695,18 @@ class Neo4jGraphStore:
             return found
         mine = {(k[2], k[3]): e["op"] for k, e in pending.edges.items() if k[0] == org and k[1] == type}
         return [p for p in found if p not in mine] + [p for p, op in mine.items() if op == "put"]
+
+    def edges_written(self, org: str, type: str) -> list[tuple[str, str]]:
+        """(src, dst) for every ``type`` edge in the organisation, in the order they were
+        written: the order ``out`` and ``inn`` give one node's ends in (bulk_view.py)."""
+        found = [(r["src"], r["dst"]) for r in self.conn.run(_PAIRS_WRITTEN, {"ns": self.ns, "org": org, "type": type})]
+        pending = self._pending()
+        if pending is None or not pending.edges:
+            return found
+        mine = sorted(((k, e) for k, e in pending.edges.items() if k[0] == org and k[1] == type),
+                      key=lambda kv: kv[1].get("w", 0))
+        written = {(k[2], k[3]) for k, _ in mine}
+        return [p for p in found if p not in written] + [(k[2], k[3]) for k, e in mine if e["op"] == "put"]
 
     def edge(self, org: str, type: str, src: str, dst: str) -> dict | None:
         """The properties of the ``type`` edge from ``src`` to ``dst`` (None: there's none)."""

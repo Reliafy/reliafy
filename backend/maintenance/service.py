@@ -3344,6 +3344,32 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         was made, for one sent later: ``as_of``)."""
         return self.as_of or time_zones.today(self.time_zone).isoformat()
 
+    # What the whole-register reads (the Assets list, the items of your products) ask of
+    # every position, item and task: read once, in bulk (_read_in_bulk).
+    # A task by use reads its counter and its readings, and the operating plans of the
+    # positions on its way up; one in a package reads the package's layers and visits.
+    BULK_LABELS = ("Position", "Item", "Location", "Fitment", "Placement", "Task", "WorkOrder", "FailureMode",
+                   "Proposal", "MeasurementPoint", "Reading", "OperatingPlan", "WorkPackage")
+    BULK_TYPES = ("PART_OF", "LOCATED_AT", "AT", "IN", "ON", "FOR", "MITIGATES", "ABOUT", "OF", "RUNS_TO",
+                  "LAYERED_ON", "RAISED_FROM")
+
+    @contextmanager
+    def _read_in_bulk(self, labels=BULK_LABELS, types=BULK_TYPES):
+        """Within it, the store's node, out and inn answer from one bulk read of these
+        labels and edge types (bulk_view.py): the same answers, in a fixed number of
+        store queries instead of several per row. For reads only."""
+        from backend.maintenance.bulk_view import BulkView
+
+        real = self.s
+        if isinstance(real, BulkView) or not hasattr(real, "edges_written"):
+            yield
+            return
+        self.s = BulkView(real, self.org, labels, types)
+        try:
+            yield
+        finally:
+            self.s = real
+
     def latest_day(self) -> str:
         """The latest day a change may carry: the workspace's day CLOCK_TOLERANCE from now,
         so a clock a few minutes fast isn't "in the future" just before midnight."""
@@ -14440,6 +14466,11 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         return [build(loc) for loc in sorted(children.get(None, []), key=lambda c: c["name"].lower())]
 
     def places(self, horizon_days: int = 30) -> dict:
+        """The Assets list (_places), read in bulk: a fixed number of store queries."""
+        with self._read_in_bulk():
+            return self._places(horizon_days)
+
+    def _places(self, horizon_days: int = 30) -> dict:
         """The assets: each top-level location (a place with nothing above it: a house,
         a site, a plant), with what it holds anywhere inside it: locations, positions
         (set or inherited), items (fitted to those positions, or placed there), open
