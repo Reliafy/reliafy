@@ -171,6 +171,41 @@ test("update a baseline with a position's one failure, and save it as the positi
   await expectHealthy(page, problems, { label: "a Bayesian update" });
 });
 
+// An action binds to the position its dialog names when it opens, never the tree's selection when
+// it's saved: the selection moved under an open Assign a saved model…, Attach still goes to the
+// first position (build round 9 read a wrong-target attach; this keeps it from ever being one).
+test("an open Assign dialog keeps its position when the selection changes under it", async ({ page, request, problems }) => {
+  const tag = `b${Date.now()}`;
+  const fleet = await postOk(request, `${M}/positions`, { name: `Fleet ${tag}` });
+  const three = await postOk(request, `${M}/positions`, { name: `Rig 3 pump ${tag}`, parent_id: fleet.id });
+  const four = await postOk(request, `${M}/positions`, { name: `Rig 4 pump ${tag}`, parent_id: fleet.id });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${fleet.id}&sel=${three.id}&tab=models`);
+  await expect(row(page, three.id)).toBeVisible();
+  await headPick(page, "Life model", "Assign a saved model…");
+  const dialog = page.getByRole("dialog", { name: "Assign a saved model" });
+  await expect(dialog).toContainText(`to Rig 3 pump ${tag}`);
+  // The selection moves to Rig 4's pump while the dialog is open (the address, as a click or a late
+  // reveal would change it).
+  await page.evaluate((id) => {
+    const u = new URL(window.location.href);
+    u.searchParams.set("sel", id);
+    window.history.pushState(window.history.state, "", u.toString());
+    window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+  }, four.id);
+  await expect(page).toHaveURL(new RegExp(`sel=${four.id}`));
+  await expect(dialog).toContainText(`to Rig 3 pump ${tag}`);
+  await dialog.getByRole("radio", { name: sampleRadio }).check();
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/maintenance\/positions\/[^/]+\/models$/.test(r.url()));
+  await dialog.getByRole("button", { name: "Attach" }).click();
+  expect((await saved).url()).toContain(`/positions/${three.id}/models`);
+  await expect(dialog).toHaveCount(0);
+  const linksOf = async (id) => (await (await request.get(`${M}/position-models?position_ids=${id}`)).json()).links;
+  expect((await linksOf(three.id)).map((l) => l.position_id)).toEqual([three.id]);
+  expect(await linksOf(four.id)).toEqual([]);
+  await expectHealthy(page, problems, { label: "Assign kept its position" });
+});
+
 // An accelerated-life model attached as it is (the stress is set where it's used), and a
 // parts-count prediction row from a position's parts list.
 test("an ALT model attached as fitted, and a prediction row from the parts list", async ({ page, request, problems }) => {

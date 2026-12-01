@@ -60,6 +60,9 @@ def test_failures_on_an_inferred_rate_say_so(m, db):
     assert got["totals"]["hours"] == pytest.approx(1800 / 76 * 365, abs=1)
     assert "failures expected" in got["answer"]
     assert "at about 23.7 h a day, worked out from its hour-meter readings: no duty set" in got["answer"]
+    # The model's own note names the readings' rate, never a duty plan it doesn't have.
+    notes = " ".join(n for r in got["models"] for n in r["notes"])
+    assert "duty plan" not in notes and "Operating time: from its running-hours readings" in notes
 
 
 def test_nothing_to_forecast_from_is_said(m, db):

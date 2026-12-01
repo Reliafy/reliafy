@@ -639,3 +639,15 @@ test("a result worked out before a saved model was edited says so", () => {
     "Worked out before Engine life was edited: this figure is from the earlier version. Calculate it again for the new one.");
   assert.match(modelsChangedText({ models_changed: ["A", "B", "C"] }), /^Worked out before A, B and 1 more were edited/);
 });
+
+test("a standby cell's Chance it starts: 100 when none is set, a typed percentage saved 0–1", async () => {
+  const { startPctOf, withStartChance } = await import("./explorerMissions.js");
+  const p = { standby: ["b"], start_probability: { c: 0.5 } };
+  assert.equal(startPctOf(p, "b"), "100");
+  assert.equal(startPctOf({ start_probability: { b: 0.98 } }, "b"), "98");
+  assert.deepEqual(withStartChance(p, "b", "98"), { start_probability: { c: 0.5, b: 0.98 } });
+  assert.deepEqual(withStartChance({ start_probability: { b: 0.98 } }, "b", "100"), { start_probability: {} });
+  assert.deepEqual(withStartChance({ start_probability: { b: 0.98 } }, "b", ""), { start_probability: {} });
+  assert.equal(withStartChance(p, "b", "120"), null);
+  assert.equal(withStartChance(p, "b", "abc"), null);
+});

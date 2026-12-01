@@ -43,7 +43,7 @@ import { deviceClockDiffers, workspaceClock, workspaceMoment, workspaceZoneName 
 import { NewPositionModal } from "./MaintenanceHome.jsx";
 import Modal from "../components/Modal.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
-import { liveReadings, readingWhen } from "../maintenanceReadings.js";
+import { liveReadings, readingSavedAs, readingTimeFor, readingWhen, readingWhere } from "../maintenanceReadings.js";
 import ReadingsTable from "../components/ReadingsTable.jsx";
 import { READINGS_INTRO } from "../measuringPoint.js";
 import { pointPagePath } from "../measurementsTab.js";
@@ -914,16 +914,26 @@ export function PointReadingModal({ point, onClose, onDone }) {
   // The time of day it was read, now by default, on the workspace's clock (as the
   // date is: the device's own clock is hours out when it's in another time zone).
   // Clear it when it isn't known.
+  // A past day picked with the time untouched: the time clears (the day only), never now's time on
+  // that day; the line under it says what will be stored.
   const [time, setTime] = useState(() => workspaceClock());
+  const [timeTouched, setTimeTouched] = useState(false);
   const zone = workspaceZoneName();
   const setting = point.kind === "setting";
+  const where = readingWhere(point);
+  const pickDay = (day) => {
+    setOn(day);
+    setTime((t) => readingTimeFor(day, today(), workspaceClock(), timeTouched, t));
+  };
   return (
-    <FormModal title={`${setting ? "New setting" : "Reading"}: ${point.name}`} submitLabel="Save" canSubmit={Number.isFinite(typedNumber(value))} onClose={onClose}
+    <FormModal title={`${setting ? "New setting" : "Reading"}: ${point.name}${where ? ` ${where}` : ""}`} submitLabel="Save" canSubmit={Number.isFinite(typedNumber(value))} onClose={onClose}
                onSubmit={async () => onDone(await recordMeasurementReading(point.id, typedNumber(value), on, time ? workspaceMoment(on, time) : undefined))}>
       <Field label={`${setting ? "Set to" : "Reading"}${point.unit ? ` (${point.unit})` : ""}`}><input type="text" inputMode="decimal" autoFocus value={value}
              placeholder={point.reading != null ? `${setting ? "now" : "last"}: ${point.reading}` : ""} onChange={(e) => setValue(e.target.value)} /></Field>
-      <Field label={setting ? "Changed on" : "Read on"}><DateInput value={on} max={today()} onChange={(e) => setOn(e.target.value)} /></Field>
-      <Field label={`At, ${zone} time (clear it if not known)`}><TimeInput value={time} onChange={(e) => setTime(e.target.value)} /></Field>
+      <Field label={setting ? "Changed on" : "Read on"}><DateInput value={on} max={today()} onChange={(e) => pickDay(e.target.value)} /></Field>
+      <Field label={`At, ${zone} time (clear it if not known)`} help={readingSavedAs(on ? fmtDate(on) : "", time, zone)}>
+        <TimeInput value={time} onChange={(e) => { setTimeTouched(true); setTime(e.target.value); }} />
+      </Field>
       {deviceClockDiffers() && (
         <p className="lib-date">The date and time are on this workspace&apos;s clock ({zone}), not this device&apos;s.</p>
       )}

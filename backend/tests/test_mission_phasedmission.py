@@ -237,3 +237,27 @@ def test_mcp_saves_start_chance_and_phase_models(env):
     direct = rbd_phases.analyze_phases({**WHATS_NEW, "phases": phases})
     assert got["result"]["method"] == "exact"
     assert got["result"]["mission_reliability"] == pytest.approx(direct["reliability"], rel=1e-12)
+    # The start chance it counted is said on the result (never a silent 100%).
+    assert got["result"]["standby_starts"] == [{"phase": "Duty", "block": "b", "label": "Pump B",
+                                                "start_probability": 0.9, "set": True}]
+    assert "Standby start chance used: Pump B 90% in Duty." in got["result"]["notes"]
+
+
+def test_a_standby_with_no_start_chance_says_it_counted_a_perfect_start():
+    from backend.services import rbd_missions
+
+    phases = [{"name": "Winter", "duration": 500, "standby": ["b"]}]
+    starts = rbd_missions.standby_starts(WHATS_NEW, phases)
+    assert starts == [{"phase": "Winter", "block": "b", "label": "Pump B", "start_probability": 1.0, "set": False}]
+    assert rbd_missions.standby_note(starts) == ("Standby start chance used: Pump B 100% in Winter "
+                                                 "(none set: a perfect start).")
+    assert rbd_missions.standby_note(rbd_missions.standby_starts(
+        WHATS_NEW, [{**phases[0], "start_probability": {"b": 0.98}}])) == "Standby start chance used: Pump B 98% in Winter."
+    assert rbd_missions.standby_note([]) is None
+
+
+def test_the_answers_never_cut_the_start_chance_off_their_assumed_list():
+    from backend.services import mission_answers
+
+    notes = [f"Note {i}." for i in range(6)] + ["Standby start chance used: Pump B 98% in Winter."]
+    assert mission_answers._chance_notes({"notes": notes}) == notes[:4] + [notes[-1]]

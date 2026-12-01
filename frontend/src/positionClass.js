@@ -41,3 +41,26 @@ export function classFields(ref) {
     ...(ref?.class_key ? { class_key: ref.class_key, class_label: ref.class_label || "" } : {}),
   };
 }
+
+// Typing a class the workspace already has joins it, with its costs: said under the box, so a new
+// position never takes on another's costs silently. `classes`: the workspace's (GET classes);
+// "" for a new name or a design class. "Joins the class Dredge impeller (1 position): failure
+// $14,000, planned $3,000 apply here too. Type another name for a class of its own."
+export function classJoinText(classes, value) {
+  const name = String(value || "").trim();
+  if (!name) return "";
+  const c = (classes || []).find((x) => !String(x.class_key || "").startsWith("design:")
+    && String(x.position_class || "").trim() === name);
+  if (!c) return "";
+  const money = (v) => `$${Math.round(Number(v)).toLocaleString("en-AU")}`;
+  const costs = c.costs || {};
+  const parts = [
+    costs.failure_cost != null && `failure ${money(costs.failure_cost)}`,
+    costs.planned_cost != null && `planned ${money(costs.planned_cost)}`,
+    c.replacement_cost != null && `replacement ${money(c.replacement_cost)}`,
+  ].filter(Boolean);
+  const n = Number(c.positions) || 0;
+  const used = n ? ` (${n} position${n === 1 ? "" : "s"})` : "";
+  return `Joins the class ${name}${used}: ${parts.length ? `${parts.join(", ")} apply here too` : "no costs set yet"}. `
+    + "Type another name for a class of its own.";
+}

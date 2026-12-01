@@ -851,11 +851,23 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         "support_hr": support_hr,
         "replacing_task": ({"id": effects["renew_task"]["id"], "resets": effects["resets"]}
                            if effects.get("renew_task") is not None else None),
-        "method": fc.method, "notes": list(fc.notes) + (
+        "method": fc.method, "notes": _own_hours_note(fc.notes, hours_text) + (
             ["The checks' share of warnings missed is applied to the expected failures and cost; no range is "
              "given for them yet."] if effects["miss"] < 1.0 else []),
     }
     return {"row": row, "fc": fc, "joint": joint}, None
+
+
+def _own_hours_note(notes, hours_text: str) -> list[str]:
+    """The forecast's notes with RePyability's "Operating time comes from the duty plan (about
+    9.52555 h a day)" said as the app knows it: the hours' own basis (a duty, the hour-meter
+    readings' rate, or all the time), since the readings' rate reaches the package as a plan."""
+    out = []
+    for n in notes or []:
+        if hours_text and str(n).startswith("Operating time comes from the duty plan"):
+            n = f"Operating time: {hours_text[0].lower() + hours_text[1:]}; the part's age is at the forecast's start."
+        out.append(n)
+    return out
 
 
 def _count_at(counts, probabilities, q: float) -> float:

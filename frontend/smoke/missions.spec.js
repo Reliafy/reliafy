@@ -214,11 +214,16 @@ test("missions: each mission builds its own RBD; blocks set working, standby or 
   await choose(grid.getByRole("combobox", { name: `Pump B ${tag} in Day` }), "standby");
   await choose(grid.getByRole("combobox", { name: `Pump A ${tag} in Night` }), "standby");
   await expectChosen(grid.getByRole("combobox", { name: `Pump A ${tag} in Day` }), "working");
+  // Each Standby cell has its Chance it starts beside it (100% unless set); Pump B's is 98% by day.
+  await expect(grid.getByLabel(`Chance Pump A ${tag} starts in Night (%)`)).toHaveValue("100");
+  await grid.getByLabel(`Chance Pump B ${tag} starts in Day (%)`).fill("98");
   await shot(page, "mission-grid-1440");
   await pane.getByRole("button", { name: "Calculate" }).click();
   const answer = pane.locator(".mission-answer");
   await expect(answer).toContainText("The mission completes with probability", { timeout: 30_000 });
   await expect(answer).toContainText("Standby: the block is idle until the phase needs it");
+  // The start chances it counted, said on the result: never a silent 100%.
+  await expect(answer).toContainText(`Standby start chance used: Pump B ${tag} 98% in Day; Pump A ${tag} 100% in Night (none set: a perfect start).`);
   // A18: one curve through the whole mission (simulated here: Weibull spares, so its band too).
   await expect(pane.locator(".mission-curve .js-plotly-plot")).toBeVisible({ timeout: 20_000 });
   await answer.scrollIntoViewIfNeeded();

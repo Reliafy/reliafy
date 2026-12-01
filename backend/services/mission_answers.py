@@ -572,6 +572,15 @@ def blocked_by(graph: dict, phases: list) -> list[dict]:
     return out
 
 
+def _chance_notes(chance: dict) -> list[str]:
+    """The chance's own notes for the assumed list: its first four, and always the standby start
+    chances it counted (never cut off, so a 100% start is never silent)."""
+    notes = list(chance.get("notes") or [])
+    kept = notes[:4]
+    kept += [n for n in notes[4:] if n.startswith("Standby start chance used:")]
+    return kept
+
+
 def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Optional[str] = None,
             today: Optional[str] = None, simulate: bool = False, age_now: Optional[dict] = None,
             from_state: Optional[str] = None) -> dict:
@@ -676,10 +685,12 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         "summary": {"chance": chance.get("reliability"), "clock": kind, "length": total, "unit": unit,
                     "label": words["label"], "calendar_length": words.get("calendar_length")},
         "chance": {"value": chance.get("reliability"), "lower_bound": bound, "bound_note": bound_note,
-                   "method": chance.get("method"), "start": chance.get("start")},
+                   "method": chance.get("method"), "start": chance.get("start"),
+                   # Each standby block's start chance as counted (100% where none is set).
+                   "standby_starts": chance.get("standby_starts") or []},
         "failures": fails,
         "plan": plan_of(m, position_id, graph) if position_id else [],
-        "assumed": [*notes, *(chance.get("notes") or [])[:4], PLAN_NOTE],
+        "assumed": [*notes, *_chance_notes(chance), PLAN_NOTE],
         # Each block's age as today and where it came from, or why it starts new.
         "start_ages": start_ages,
         "series_warning": chance.get("series_warning"),

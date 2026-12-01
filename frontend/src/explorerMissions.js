@@ -24,6 +24,7 @@
 
 import { reliabilityPercent } from "./rbdMission.js";
 import { tabPlace } from "./explorerTabs.js";
+import { startChanceValue, startPctError } from "./rbdStartChance.js";
 
 export const MISSION_TYPE = "mission";
 export const PHASE_TYPE = "phase";
@@ -757,6 +758,22 @@ export function withBlockState(phase, id, state, dormancy = null, start = null) 
   } else if (state === "guaranteed") guaranteed.push(id);
   else if (state === "off") notNeeded.push(id);
   return { standby, guaranteed, not_needed: notNeeded, dormancy: dorm, start_probability: starts };
+}
+// A standby block's chance of starting in a phase, as the grid shows it: a percentage ("98"),
+// "100" when none is set (a perfect start, said beside it).
+export function startPctOf(phase, id) {
+  const p = Number(phase?.start_probability?.[id]);
+  return Number.isFinite(p) && p >= 0 && p < 1 ? String(Number((p * 100).toPrecision(6))) : "100";
+}
+// The phase with standby block `id`'s start chance set from a typed percentage: the patch, or null
+// while the text isn't a percentage from 0 to 100 (blank counts as 100%: a perfect start).
+export function withStartChance(phase, id, text) {
+  if (startPctError(text)) return null;
+  const starts = { ...(phase?.start_probability || {}) };
+  delete starts[id];
+  const v = startChanceValue(text);
+  if (v != null) starts[id] = v;
+  return { start_probability: starts };
 }
 // "Standby (warm, ages at 20%; starts 95%)", "Standby (cold)", "Guaranteed working", "Not needed".
 export function ruleText(rule) {
