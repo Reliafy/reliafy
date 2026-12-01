@@ -1738,9 +1738,13 @@ _HOURS_IN = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 87
 
 
 def _factor(model_unit: str, diagram_unit: str) -> float | None:
+    """Diagram units in one model unit, for two time units; running time ("flight hours") counts in
+    its clock unit (hours), as the diagram's analysis reads it. None for units of different kinds."""
+    from backend.services.rbd_analysis import _operating_base
     from backend.units import normalize_unit
 
-    a, b = normalize_unit(model_unit) or "hour", normalize_unit(diagram_unit) or "hour"
+    a = _operating_base(model_unit) or normalize_unit(model_unit) or "hour"
+    b = _operating_base(diagram_unit) or normalize_unit(diagram_unit) or "hour"
     if a == b:
         return 1.0
     if a in _HOURS_IN and b in _HOURS_IN:
@@ -1755,8 +1759,10 @@ def _measure(unit) -> str:
     """What a model's life is counted in: "time" for any time unit, else the count (landings)."""
     from backend.units import normalize_unit
 
+    from backend.services.rbd_analysis import _operating_base
+
     key = normalize_unit(unit) or "hour"
-    return "time" if key in _TIME_WORDS or key.endswith(" hours") or key.endswith(" hour") else key
+    return "time" if key in _TIME_WORDS or _operating_base(unit) in _TIME_WORDS else key
 
 
 def _count_measure(unit) -> bool:
@@ -1921,7 +1927,11 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
                         if d is not None and in_use[cid]["model_type"] == "model" and (d.results or {}).get("unit"))
         if not units and owner_id is not None:
             units = Counter(_descendant_units(m, lambda x: fetch(x["model_type"], x["model_id"]), position_id))
-        unit = units.most_common(1)[0][0] if units else "Hours"
+        # A time unit wherever any model is in time: the lives in counts (landings, cycles) then run on
+        # their usage rate or the phases' counts, each on its own measure. A majority of counts never
+        # puts the hours lives out of the diagram.
+        timed = Counter({u: k for u, k in units.items() if _measure(u) == "time"})
+        unit = (timed or units).most_common(1)[0][0] if units else "Hours"
     nested_placeholders: list[str] = []
 
     def life(child, d, source: str, link: dict | None = None):
