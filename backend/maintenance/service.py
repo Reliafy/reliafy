@@ -12204,6 +12204,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         if asked["label"] == "Item":
             out["note"] = "An item runs as the position it's fitted to." if holder else \
                 "Not fitted anywhere: it runs to no plan."
+        out["meter"] = self._meter_brief(holder) if holder else None
         duty = self.duty_of(position_id, root) if current else None
         if current and duty:
             start = date.fromisoformat(today)
@@ -12215,6 +12216,26 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             if holder is not None and asked["label"] == "Position":
                 out["against_actual"] = self._plan_against_actual(position_id, duty)
         return out
+
+    def _meter_brief(self, position_id: str) -> dict | None:
+        """The hours counter a position's ages and dates by use count on (its own, else the nearest
+        above it), with its latest reading: so a summary can show the age a forecast starts from.
+        ``rate_per_day`` is the readings' recent rate (what a date by use rests on with no duty).
+        None without an hours counter."""
+        counter = _use_counter_at(self.s, self.org, position_id, "hours")
+        if counter is None:
+            return None
+        on = self.s.out(self.org, counter["id"], "ON")
+        holder = on[0] if on else None
+        readings = _readings(self.s, self.org, counter, self.tz)
+        last = readings[-1] if readings else None
+        rate = _rate(readings) if len(readings) > 1 else None
+        return {"id": counter["id"], "name": counter.get("name", ""), "unit": counter.get("unit") or "hours",
+                "reading": float(last["value"]) if last else None, "read_on": last["on"][:10] if last else None,
+                "rate_per_day": round(rate, 3) if rate else None,
+                # Where it's kept, when that's a position above this one.
+                "on": ({"id": holder["id"], "name": holder.get("name", "")}
+                       if holder and holder["id"] != position_id else None)}
 
     def _plan_against_actual(self, position_id: str, duty: dict) -> dict | None:
         """The plan against the position's hours counter over the last 90 days: the hours it

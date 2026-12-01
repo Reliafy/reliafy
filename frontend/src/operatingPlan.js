@@ -316,3 +316,20 @@ export function planWords(plan) {
   if (n) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
   return text;
 }
+
+// The set runs a plan books on top of its duty (its `specific` layers): how many, the first day
+// and the last, and their hours added up, so a summary can say "14 booked runs, 4 Jan to 17 Jan
+// 2027 · 412 h". Null when it has none. Days are the plan's wall-clock days (ISO).
+export function bookedRuns(plan) {
+  const runs = (plan?.specific || []).flatMap((s) => s.runs || []);
+  if (!runs.length) return null;
+  const sorted = [...runs].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const ms = (t) => Date.parse(`${t.slice(0, 16)}:00Z`);
+  const hours = sorted.reduce((t, [on, off]) => t + Math.max(0, ms(off) - ms(on)) / 3.6e6, 0);
+  return {
+    count: sorted.length,
+    from: sorted[0][0].slice(0, 10),
+    to: sorted.reduce((m, r) => (r[1] > m ? r[1] : m), sorted[0][1]).slice(0, 10),
+    hours: Math.round(hours * 10) / 10,
+  };
+}

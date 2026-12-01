@@ -69,3 +69,13 @@ test("a task waiting for its event says so in the Work list", () => {
   assert.equal(taskDueText({ on_event: true, trigger: RAIN, open_work_order: { id: "w" } }, fmt), "Raised: its work order is open");
   assert.equal(taskDueText({}, fmt, "By use"), "By use");
 });
+
+import { dueBasisText } from "./taskTrigger.js";
+
+test("what a next date rests on, to follow the date", () => {
+  assert.equal(dueBasisText({ next: { on: "2027-08-31", basis: "From its running-hours readings, about 3.66 h a day (no duty set)" } }),
+    "from its running-hours readings, about 3.66 h a day (no duty set)");
+  assert.equal(dueBasisText({ next: { on: null, basis: null, why: "No record" } }), null);
+  assert.equal(dueBasisText({ next_due: "2027-01-01" }), null);
+  assert.equal(dueBasisText(null), null);
+});

@@ -37,9 +37,15 @@ as the position it's fitted to, so you set the duty on the position, never on
 the item.
 
 Click a position to open its **Operations** beside the table: its operating
-plan, then its shutdowns and outages. A position's **Summary** keeps one line
-about how it runs, with **Open in Operations**. Older links to a position's
-operating plan open here too.
+plan, then its shutdowns and outages. A position's **Summary** keeps a short
+**Operations** section: how it runs, with **Open in Operations**; its booked
+runs (how many, the days they fall on and their hours); and the **Hours meter**
+its ages count on, with the latest reading and its date (the age its forecasts
+start from). With no duty but hour readings, it says the rate the readings give
+(*about 3.66 h a day*), because that is what its dates by use rest on. Each
+task's next date says what it rests on, for example *Next planned 31 Aug 2027 ·
+from its running-hours readings, about 3.66 h a day (no duty set)*. Older links
+to a position's operating plan open here too.
 
 ## Say how it runs
 
