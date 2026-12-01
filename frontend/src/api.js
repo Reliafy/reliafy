@@ -4265,9 +4265,10 @@ export function deleteMission(rbdId, missionId) {
 }
 // The chance of completing it, per phase, and each phase's weakest block; `phases`: unsaved edits.
 // `start` (a plain life model's mission): an unsaved starting age, {age}, "now" or "new".
-export function calculateMission(rbdId, missionId, phases = null, { start } = {}) {
+// ``from``: "today" works it out from the blocks' ages now (the starting state shown), as …/answers does.
+export function calculateMission(rbdId, missionId, phases = null, { start, from } = {}) {
   return request(`${missionPath(rbdId, missionId)}/calculate`,
-    asJson("POST", { ...(phases ? { phases } : {}), ...(start !== undefined ? { start } : {}) }));
+    asJson("POST", { ...(phases ? { phases } : {}), ...(start !== undefined ? { start } : {}), ...(from ? { from } : {}) }));
 }
 
 // ---- Libraries (backend/routers/libraries.py): the user's own libraries of data and models,

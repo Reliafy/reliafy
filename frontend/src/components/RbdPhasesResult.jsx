@@ -186,7 +186,7 @@ function MissionAnswer({ result, unit, name, dim }) {
                   <td>{pct(r.reliability_at_end)}</td>
                   <td>{r.conditional_failure == null ? "—" : formatNumber(r.conditional_failure)}</td>
                   <td>
-                    {r.weakest ? <>{r.weakest.label} ({formatPercent(r.weakest.share, { sig: 2 })})</> : "—"}
+                    {r.weakest ? <>{r.weakest.label} ({formatPercent(r.weakest.share, { sig: 2 })} of the phase&apos;s failures)</> : "—"}
                     {driversText(r) ? <span className="rbd-mission-needs">also {driversText(r)}</span> : null}
                   </td>
                 </tr>

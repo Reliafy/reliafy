@@ -184,12 +184,16 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   const setupOn = answersMode && ownRbd;
   const setupChanged = setupOn && !sameSetup(setup, savedSetup);
   const setupBad = setupOn && Object.keys(setupErrors(setup)).length > 0;
+  // The starting state shown (New or As today): the Phases table and curve are worked out from it,
+  // as the headline is, saved or not (planning #997).
+  const fromShown = setupOn && !simple && setup.from === "today" ? "today" : null;
   const editSetup = (next) => {
     // Only the starting state changed (New / As today): the answers are worked out from it at once,
     // nothing saved, as Calculate works out unsaved phases (#990). Anything else waits for Save.
     if (!dirty && sameSetup({ ...next, from: savedSetup.from }, savedSetup)) {
       setSetup(next);
       loadAnswers(next.from === savedSetup.from ? null : next.from);
+      if (phases.length && !errors.length) calculate(next.from === "today" ? "today" : null);
       return;
     }
     setSetup(next);
@@ -212,12 +216,12 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   });
 
   // Worked out with what's on screen (saved or not); a saved mission's result is kept for the table.
-  const calculate = async () => {
+  const calculate = async (from = fromShown) => {
     setTried(true);
     if (errors.length || !phases.length) return;
     setCalc({ busy: true, error: null, stale: false });
     try {
-      const got = await calculateMission(rbdId, missionId, dirty ? phases : null, startDirty ? { start: startBody } : {});
+      const got = await calculateMission(rbdId, missionId, dirty ? phases : null, { ...(startDirty ? { start: startBody } : {}), from });
       setResult(got);
       setCalc({ busy: false, error: null, stale: false });
       if (!dirty) onSaved?.(null);
@@ -251,7 +255,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       onSaved?.(`Saved ${name.trim() || detail.mission.name}.`);
       // The saved mission worked out, its result kept for the table: the table is told again once
       // it's there (its read after the save can come back before this has finished).
-      await calculateMission(rbdId, missionId).then((got) => {
+      await calculateMission(rbdId, missionId, null, { from: fromShown }).then((got) => {
         setResult(got);
         onSaved?.(null);
       }, () => {});
@@ -274,7 +278,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     try {
       const got = await refreshPositionMission(pid, rbdId);
       await load();
-      await calculateMission(rbdId, missionId).then((r) => setResult(r), () => {});
+      await calculateMission(rbdId, missionId, null, { from: fromShown }).then((r) => setResult(r), () => {});
       await loadAnswers();
       onSaved?.(`Refreshed: ${(got.refreshed || []).map((b) => `${b.label} now uses ${b.now}`).join("; ") || "already up to date"}.`);
     } catch (e) {
@@ -386,7 +390,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             <table className="mission-phase-table">
               <thead>
                 <tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col" className="num">Duration</th>
-                  <th scope="col" className="num">Completes</th><th scope="col">Weakest block</th>{!readOnly && <th scope="col"><span className="sr-only">Move or remove</span></th>}</tr>
+                  <th scope="col" className="num">Completes</th><th scope="col" title="The block behind most of the phase's failures, and its share of them (not its chance of failing)">Weakest block</th>{!readOnly && <th scope="col"><span className="sr-only">Move or remove</span></th>}</tr>
               </thead>
               <tbody>
                 {rows.map((row, i) => {
@@ -399,7 +403,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                       <td className="num">{row.duration === "" || row.duration == null ? "—" : shownLength(row.duration)}</td>
                       <td className="num">{res?.waiting || (needs.length && !res) ? <Chip tone="warning" title={`Needs a value: ${needs.join(", ")}`}>Needs values</Chip>
                         : res ? pct(phaseCompletes(res)) : <span className="rw-blank">—</span>}</td>
-                      <td>{res?.weakest ? <>{res.weakest.label} <span className="mission-sub">({fmt(res.weakest.share * 100)}%)</span></> : <span className="rw-blank">—</span>}</td>
+                      <td>{res?.weakest ? <>{res.weakest.label} <span className="mission-sub">{fmt(res.weakest.share * 100)}% of the phase&apos;s failures</span></> : <span className="rw-blank">—</span>}</td>
                       {!readOnly && (
                         <td className="mission-phase-tools">
                           <button type="button" className="ghost sm" onClick={() => change((rs) => movePhase(rs, i, -1))} disabled={i === 0}
@@ -511,7 +515,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               {!readOnly && onDelete && !atRow && (
                 <button type="button" className="secondary danger" onClick={onDelete} disabled={saving}>Delete…</button>
               )}
-              <button type="button" className={dirty && !readOnly ? "secondary" : ""} onClick={calculate}
+              <button type="button" className={dirty && !readOnly ? "secondary" : ""} onClick={() => calculate()}
                       disabled={calc.busy || !rows.length} aria-busy={calc.busy || undefined} data-wt="mission-calculate">
                 {calc.busy ? "Working it out…" : "Calculate"}
               </button>
@@ -730,7 +734,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               {!readOnly && onDelete && (
                 <button type="button" className="secondary danger" onClick={onDelete} disabled={saving}>Delete…</button>
               )}
-              <button type="button" className={dirty && !readOnly ? "secondary" : ""} onClick={calculate}
+              <button type="button" className={dirty && !readOnly ? "secondary" : ""} onClick={() => calculate()}
                       disabled={calc.busy || !rows.length} aria-busy={calc.busy || undefined} data-wt="mission-calculate">
                 {calc.busy ? "Working it out…" : "Calculate"}
               </button>

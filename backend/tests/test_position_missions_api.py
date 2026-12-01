@@ -141,3 +141,18 @@ def test_a_repairable_rbd_is_flown_as_the_app_flies_it(maint):
     assert copy.get("repairable") is False
     added = maint.post("/api/v1/change/rbd_mission", {"rbd_id": rbd_id, "name": "x", "phases": SORTIE})
     assert added.status_code == 200, added.text
+
+
+def test_997_analyse_rbd_mission_flies_from_today_as_calculate_does(maint):
+    """The MCP twin of Calculate's {"from": "today"}: from_state "today" builds the same starting state
+    as the answers and says where each block's age came from (nothing is fitted here, so each starts new
+    and says why)."""
+    pid, _ = _position_with_rbd(maint)
+    rid = _sortie(maint, pid).json()["rbd"]["id"]
+    r = maint.post("/api/v1/analyse/rbd_mission", {"rbd_id": rid, "mission_id": "mission", "answers": True,
+                                                   "from_state": "today"})
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert got["start_ages"] and all(a["starts_new"] and a["reason"] for a in got["start_ages"])
+    assert got["answers"]["setup"]["from"] == "today"
+    assert got["result"]["mission_reliability"] == pytest.approx(got["answers"]["summary"]["chance"], rel=1e-9)
