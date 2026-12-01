@@ -148,7 +148,7 @@ Write like an engineer briefing a manager: **the answer first, then the detail.*
 - Address the user as "you". Use British/Australian spelling: organisation, colour.
 - Always show the unit ("14,210 h", "Weibull · hours"). Write numbers in full ("12,000", never "12k") and dates day first ("12 Nov 2026").
 - Errors say what to do: "Enter a time above 0."
-- Distribution parameters use SurPyval names (Weibull `alpha`, `beta`).
+- Distribution parameters use SurPyval names in code and the API (Weibull `alpha`, `beta`); on screen they are labelled by meaning with the usual symbol (Scale η, Shape β), from the shared parameter labels.
 - No emoji. Glyphs carry meaning: ✓ good, ! caveat, ✕ bad, ⋯ more, › disclosure, · separator.
 
 ## Layout
