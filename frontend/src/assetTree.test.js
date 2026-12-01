@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  assetOf, nextGutter,
+  assetOf, assetOpenMode, nextGutter,
   ARRANGEMENTS, CHIPS, CHIP_MARK, chipsFor, ancestorsOf, arrangementFor, arrangementOf, buildDisplay, carryOver, clampWidth, computeFilter, explorerPath,
   filterOpen, findByPrefix, flatten, insideWords, levelSet, loadTreeState, markersOf, TREE_ROW_MARKERS, pinnedRows, saveTreeState,
   classKey, scopedArrangeQuery, scopedArrangements, statusWords, structuralRow, viaKey, windowOf,
@@ -831,4 +831,10 @@ test("rows with the same name say which row they sit in", async () => {
   assert.equal(rows.get("h2").where, "Rig 2");
   assert.equal(rows.get("m1").where, undefined);
   assert.equal(rows.get("r1").where, undefined);
+});
+
+test("a place asset opens by Locations, where it's a row, not by Positions (#1012)", () => {
+  assert.equal(assetOpenMode({ type: "loc", key: "p" }, "positions"), "locations");
+  assert.equal(assetOpenMode({ type: "loc", key: "p" }, "locations"), "locations");
+  assert.equal(assetOpenMode({ type: "pos", key: "a" }, "positions"), "positions");
 });

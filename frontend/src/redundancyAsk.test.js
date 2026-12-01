@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arrangementsFrom, askProblem, needsK, setKey, setNames } from "./redundancyAsk.js";
+import { arrangementsFrom, askProblem, needsK, onlyKText, setKey, setNames } from "./redundancyAsk.js";
 
 const pumps = { position_ids: ["a", "b"], names: ["Pump set 1", "Pump set 2"] };
 const bearings = { position_ids: ["w1", "w2", "w3", "w4"], names: ["Wheel 1", "Wheel 2", "Wheel 3", "Wheel 4"] };
@@ -33,4 +33,12 @@ test("fewer than all, or standby, among three or more needs how many: never a de
   assert.equal(askProblem([pumps], { [setKey(pumps)]: { how: "parallel" } }), null);
   assert.equal(needsK(motors, { how: "parallel" }), true);
   assert.equal(needsK(motors, {}), false);
+});
+
+test("of two, the count is said beside the choice, not first seen later (#1012)", () => {
+  assert.equal(onlyKText(pumps, { how: "parallel" }), "1 of 2 needed: either one can do the job.");
+  assert.equal(onlyKText(pumps, { how: "standby" }), "1 of 2 runs at once; the other waits to take over.");
+  assert.equal(onlyKText(pumps, { how: "series" }), null);
+  assert.equal(onlyKText(pumps, {}), null);
+  assert.equal(onlyKText(bearings, { how: "parallel" }), null);
 });

@@ -1,7 +1,7 @@
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field from "./ui/Field.jsx";
 import Select from "./Select.jsx";
-import { HOW, needsK, setKey, setNames } from "../redundancyAsk.js";
+import { HOW, needsK, onlyKText, setKey, setNames } from "../redundancyAsk.js";
 import "./RedundancyAsk.css";
 
 // Asked before an RBD is built from a structure: for each set of positions inside that look like
@@ -34,6 +34,7 @@ export default function RedundancyAsk({ sets, answers, onChange, disabled = fals
                         onChange={(v) => set(s, { k: Number(v) })} />
               </Field>
             )}
+            {onlyKText(s, a) && <p className="rask-k" role="status">{onlyKText(s, a)}</p>}
           </div>
         );
       })}

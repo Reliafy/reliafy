@@ -57,7 +57,15 @@ export function StartingAges({ answers }) {
 
 export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null }) {
   if (error) return <p className="field-error" role="alert">{error}</p>;
-  if (!answers) return <p className="rim-tquiet mission-wait" role="status">{busy ? "Working out the answers…" : "Changed: Save to work its answers out again."}</p>;
+  // Changed and not saved: the answers worked out before the change aren't shown, and it says so
+  // plainly, so an old one-phase figure is never read as final (planning #1012).
+  if (!answers) {
+    return busy ? <p className="rim-tquiet mission-wait" role="status">Working out the answers…</p> : (
+      <p className="rim-tquiet mission-wait" role="status">
+        <Chip tone="warning">Not yet worked out with your phases</Chip> Save to work its answers out with your changes.
+      </p>
+    );
+  }
   if (answers.blocked?.length) {
     return (
       <>

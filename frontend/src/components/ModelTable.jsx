@@ -32,6 +32,7 @@ import LibraryRecordPicker, { PickedRecord } from "./LibraryRecordPicker.jsx";
 import ClassCosts from "./ClassCosts.jsx";
 import { adjustRequest } from "../modelAdjust.js";
 import { LIFE_UNITS, listedUnit } from "../lifeUnits.js";
+import { paramLabel } from "../paramLabels.js";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
@@ -497,15 +498,12 @@ export function NewRbdModal({ position, hasInside = false, hasModel = false, onC
 // An exponential is given as an MTBF (a handbook's figure) or a failure rate, the unit shown, and a
 // figure that can't be what was meant says so. With `link` (Edit parameters… on a row whose model
 // was typed in), the same form changes that model's numbers in place.
-const PARAMS = {
-  weibull: [["alpha", "Characteristic life (alpha)"], ["beta", "Shape (beta)"]],
-  exponential: [["failure_rate", "Failure rate"]],
-  lognormal: [["mu", "mu (log of the median)"], ["sigma", "sigma (spread)"]],
-  normal: [["mu", "Mean (mu)"], ["sigma", "Standard deviation (sigma)"]],
-  gamma: [["alpha", "alpha (shape)"], ["beta", "beta (rate)"]],
-};
+const PARAMS = Object.fromEntries(Object.entries({
+  weibull: ["alpha", "beta"], exponential: ["failure_rate"], lognormal: ["mu", "sigma"], normal: ["mu", "sigma"], gamma: ["alpha", "beta"],
+}).map(([d, ks]) => [d, ks.map((k) => [k, paramLabel(d, k)])]));
 // The form's state and save, shared by the dialog (Edit parameters…, the row menu's Enter
 // parameters…) and the panel beside the table (Add a life model…, #1005).
+const defaultModelName = (position) => String(position?.name || "").trim() || "Life model";
 function useParamsForm(position, link, onDone) {
   const entered = link?.model?.entered || null;
   const [distribution, setDistribution] = useState(entered?.distribution && PARAMS[entered.distribution] ? entered.distribution : "weibull");
@@ -516,7 +514,9 @@ function useParamsForm(position, link, onDone) {
   const units = LIFE_UNITS.includes(unit) || !saved || listedUnit(saved) ? LIFE_UNITS : [...LIFE_UNITS, saved];
   // An exponential's figure: an MTBF (what handbooks give) or a failure rate.
   const [expAs, setExpAs] = useState("mtbf");
-  const [name, setName] = useState(link ? (link.model?.name || link.name || "") : `${position.name} (entered)`);
+  // Named for what it is, the part it's for ("Motor 5"), never "Motor 5 (entered)" (planning #1012):
+  // where it came from is in the model's record, not its name.
+  const [name, setName] = useState(link ? (link.model?.name || link.name || "") : defaultModelName(position));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const names = PARAMS[distribution];

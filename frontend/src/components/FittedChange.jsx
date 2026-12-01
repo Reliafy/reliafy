@@ -110,13 +110,14 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
         )}
         {kind !== "remove" && (
           <>
-            <Field label={kind === "replace" ? "New item" : "Item"} optional={kind === "replace"}
-                   help={kind === "replace" ? `Blank: named after what it replaces (${old?.name || "the old item"}).` : null}>
+            <Field label={kind === "replace" ? "New item's name" : "Item name"} optional={kind === "replace"}
+                   help={kind === "replace" ? `What it is (its make and model or part name); its serial goes below. Blank: named after what it replaces (${old?.name || "the old item"}).`
+                     : "What it is: its make and model or part name. Its serial goes below."}>
               <TextInput value={name} maxLength={200} placeholder={kind === "replace" ? old?.name || "" : "e.g. Brake unit"}
                          onChange={(e) => setName(e.target.value)} disabled={busy} />
             </Field>
-            <Field label="Serial" optional>
-              <TextInput value={serial} maxLength={120} onChange={(e) => setSerial(e.target.value)} disabled={busy} />
+            <Field label="Serial number" optional help="The number on this one unit, such as ENG-1123.">
+              <TextInput value={serial} maxLength={120} placeholder="e.g. ENG-1123" onChange={(e) => setSerial(e.target.value)} disabled={busy} />
             </Field>
             {classless && (
               <Field label="Class" optional

@@ -120,7 +120,7 @@ import { NewLocationModal } from "./MaintenanceLists.jsx";
 import { ImportModal, NewPositionModal } from "./MaintenanceHome.jsx";
 import { DEFAULT_LEVEL, changedFromUsual, levelShown, showingOnly } from "../treeControls.js";
 import {
-  ARRANGEMENTS, CHIPS, PANE, ancestorsOf, arrangementFor, arrivalNamed, arrivalRoot, assetOf, assetOfId, opensAsset, rcmPositionOf, scopedArrangeQuery, scopedArrangements, buildDisplay, carryOver, clampWidth, computeFilter, explorerPath, fitTreeWidth, treeColumnWidth,
+  ARRANGEMENTS, CHIPS, PANE, ancestorsOf, arrangementFor, arrivalNamed, arrivalRoot, assetOf, assetOfId, assetOpenMode, opensAsset, rcmPositionOf, scopedArrangeQuery, scopedArrangements, buildDisplay, carryOver, clampWidth, computeFilter, explorerPath, fitTreeWidth, treeColumnWidth,
   filterOpen, flatten, levelSet, loadTreeState, panelRow, saveTreeState, withNewRow,
 } from "../assetTree.js";
 import { keepLevel } from "../outlineTree.js";
@@ -440,6 +440,9 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // (leaving it for another row asks first only then).
   const [paneSeed, setPaneSeed] = useState(null);
   const paneDirty = useUnsavedRef("explorer-pane"); // also the update bar's unsaved signal
+  // The mission open in the pane with unsaved changes (its id), so its tree rows don't show the old
+  // figure as if it were final (planning #1012).
+  const [unsavedMission, setUnsavedMission] = useState(null);
   const paneSaving = useRef(false);
   const paneHeading = useRef(null);
   const { full, toggle: toggleFull } = useFullScreen(frame, { returnFocus: fullBtn });
@@ -804,6 +807,16 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Serves, a task's package): that row is revealed once it's in the tree, before the
   // address is set back to the position picked (the effect below).
   const selParam = params.get("sel");
+  // A place asset asked for by Positions with itself picked (an old link, a bookmark): it's the
+  // tree's heading there, not a row, so the first position would be shown in its place (planning
+  // #1012). It opens by Locations, where it's a row.
+  const placeAsked = !!root && !arrangeLock && mode === "positions" && selParam === root
+    && data?.scope?.kind === "place" && data.scope.id === root && !display.rows.has(root);
+  useEffect(() => {
+    if (!placeAsked) return;
+    const q = scopedArrangeQuery(params, "locations", { ownPage: !!rootProp });
+    navigate(`${location.pathname}?${q}${location.hash}`, { replace: true, state: location.state });
+  }, [placeAsked]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastSel = useRef(selParam);
   useEffect(() => {
     if (selParam === lastSel.current) return;
@@ -1237,6 +1250,9 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const panePosition = paneRow?.type === "pos"
     ? { id: paneRow.key, name: paneRow.ref.name || "(no name)", type: paneRow.type, ...classFields(paneRow.ref) } : null;
   const paneKind = panePosition ? paneAt.kind : null;
+  // Another mission opened, or the pane shut: no mission row is marked unsaved any more.
+  const openMissionParam = paneKind === "mission" ? paneAt.mission : null;
+  useEffect(() => { setUnsavedMission(null); }, [openMissionParam]);
   // An operating plan belongs to the Operations tab (Derryn, 23 Nov 2026: the duty moved out of
   // Summary): an old ?plan= address on the Summary or Measurements tab moves there, with the
   // position picked, so the tabs show where it is.
@@ -1371,6 +1387,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Back to the table, the row picked as it was (focus on it); `focusRow`: false when another row is being picked.
   const closePane = ({ focusRow = true } = {}) => {
     paneDirty.current = false;
+    setUnsavedMission(null);
     paneSaving.current = false;
     setPaneSeed(null);
     setQuery_((q) => { for (const k of PANE_PARAMS) q.delete(k); });
@@ -1399,7 +1416,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     // tab (RCM, Measurements, Modelling, Missions): a row picked there is the table's row.
     if (!root && opts.go && !tableOn && opensAsset(data, r, mode)) {
       // On a phone its details open, as a row's do there.
-      navigate(explorerPath(mode, { root: key, sel: key, tab: tab === "summary" ? null : tab }),
+      navigate(explorerPath(assetOpenMode(r, mode), { root: key, sel: key, tab: tab === "summary" ? null : tab }),
                phone ? { state: { treeDetail: key } } : undefined);
       return;
     }
@@ -2972,13 +2989,29 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     cols: lcols, widths: lwidths, treeW: shownWidth, total: shownWidth + lcols.reduce((t, c) => t + c.width, 0), expanded: wideDetails,
     tab: "models", what: "models and missions", treeHead: MODEL_TREE_HEAD, readOnly: true,
     canEditName: () => false, onEdit: () => {}, onCommit: () => {}, onCancel: () => {}, onGoto: (key) => reveal(key),
-    renderCell: (r, c) => (isModelRow(r) ? <ModelCell r={r} col={c} /> : isMissionRow(r) ? <MissionModelCell r={r} col={c} /> : null),
+    renderCell: (r, c) => (isModelRow(r) ? <ModelCell r={r} col={c} /> : isMissionRow(r) ? <MissionModelCell r={r} col={c} unsaved={unsavedMission} /> : null),
     onOpen: (key) => {
       const r = display.rows.get(key);
       return isModelRow(r) ? openModel(key) : isMissionRow(r) ? openMissionRow(r) : undefined;
     },
     rollupOf: (r, isOpen) => (r.type === "pos" ? modellingRollup(r, isOpen) || (r.lall?.n ? "" : classModelHint(r, pmodels.classModels, { short: true })) : null),
-    phoneRow: (r, isOpen) => (isMissionRow(r) ? missionPhoneRow(r, "") : modelPhoneRow(r, r.type === "pos" ? modellingRollup(r, isOpen) : "")),
+    phoneRow: (r, isOpen) => {
+      if (isMissionRow(r)) return missionPhoneRow(r, "", unsavedMission);
+      const got = modelPhoneRow(r, r.type === "pos" ? modellingRollup(r, isOpen) : "");
+      // On a phone the tree is the screen, with no empty state beside it: the picked position with no
+      // model of its own has Add a life model… on its second line (planning #1012; #1005 gave the
+      // wide screen its button).
+      if (r.type !== "pos" || r.key !== focus || viewOnly || r.ref?.never_fails || ((display.rows.get(r.key) || r).lsum?.n || 0) > 0) return got;
+      return {
+        ...got,
+        line: (
+          <span>
+            {got.line}{got.line ? " · " : null}
+            <button type="button" className="link mt-add-life" onClick={(e) => { e.stopPropagation(); setLifeAdd(r.key); }}>Add a life model…</button>
+          </span>
+        ),
+      };
+    },
     hint: null, drag: null,
   };
   // The Missions tab's table: the tree (each mission under the position it lives on, its phases
@@ -2990,14 +3023,14 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     total: shownWidth + mscols.reduce((t, c) => t + c.width, 0), expanded: wideDetails,
     tab: "missions", what: "missions", treeHead: MISSION_TREE_HEAD, readOnly: true,
     canEditName: () => false, onEdit: () => {}, onCommit: () => {}, onCancel: () => {}, onGoto: (key) => reveal(key),
-    renderCell: (r, c) => (isMissionRow(r) ? <MissionCell r={r} col={c} /> : null),
+    renderCell: (r, c) => (isMissionRow(r) ? <MissionCell r={r} col={c} unsaved={unsavedMission} /> : null),
     onOpen: (key) => {
       const r = display.rows.get(key);
       return isMissionRow(r) ? openMissionRow(r) : undefined;
     },
     rollupOf: (r, isOpen) => (r.type === "pos"
       ? <MissionRollup text={missionRollupText(r, isOpen)} onAdd={viewOnly ? null : () => addMission(r.key)} label="New mission…" /> : null),
-    phoneRow: (r, isOpen) => missionPhoneRow(r, r.type === "pos" ? missionRollupText(r, isOpen).replace(/ · Add a mission$/, "") : ""),
+    phoneRow: (r, isOpen) => missionPhoneRow(r, r.type === "pos" ? missionRollupText(r, isOpen).replace(/ · Add a mission$/, "") : "", unsavedMission),
     hint: null, drag: null,
   };
   // The Maintenance tab's table: the tree, then Interval, Next due, Cost each time, Package, From and
@@ -3628,7 +3661,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                    answersMode={missionTabOn} jump={missionTabOn ? missionJump : null}
                    phase={seed?.start?.phase ?? null}
                    headingRef={paneHeading} onClose={() => leavePane().then((ok) => ok && closePane())}
-                   onDirty={(d) => { paneDirty.current = d; }}
+                   onDirty={(d) => { paneDirty.current = d; setUnsavedMission(d ? parseMissionParam(paneAt.mission).missionId : null); }}
                    onSaved={(text) => { if (text) say(text); pmissions.load(); }}
                    onOpenRbd={() => openRbd(panePosition, parseMissionParam(paneAt.mission).rbdId)}
                    onDelete={() => {

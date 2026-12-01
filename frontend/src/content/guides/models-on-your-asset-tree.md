@@ -55,12 +55,15 @@ to the model's own page.
 ## Attach a model
 
 The quickest way: pick the position and press **Add a life model…**. It's on
-the Models tab beside the table when the position has no model of its own,
-and in the **Life model** section of its **Summary** (which says which model
-it has, once it has one). It opens the parameters form beside the table, not
-in a dialog: the distribution, the unit (a measure of use or calendar time),
-then the numbers. An exponential takes its **MTBF** first and shows the
-failure rate it means under it (or the other way round). **Fit one from it
+the Models tab beside the table when the position has no model of its own
+(on a phone, on the position's row once you pick it), and in the **Life
+model** section of its **Summary** (which says which model it has, once it
+has one). It opens the parameters form beside the table, not in a dialog: the
+distribution, the unit (a measure of use or calendar time), then the numbers.
+A Weibull asks for its **Scale η**, the characteristic life, and its
+**Shape β**. An exponential takes its **MTBF** first and shows the failure
+rate it means under it (or the other way round). The model is named after the
+position (Motor 5); rename it there or later in Models. **Fit one from it
 instead** in the form, or **Fit from failure history…** beside it, fits one
 from the position's history.
 
@@ -278,8 +281,9 @@ their own plan.
 Blocks built from the tree are in series unless the tree says otherwise.
 Positions inside that look like units of one job (the same name but for a
 number or letter, and the same class) with no set marked are asked about when
-you build: **Every one needed**, **Fewer will do** (with how many are needed,
-for three or more) or **Duty and standby**. The last two are saved as a set,
+you build: **Every one needed**, **Fewer will do** (with how many are needed:
+chosen for three or more, and said beside the choice for two, where 1 of 2 is
+the only answer) or **Duty and standby**. The last two are saved as a set,
 as below. To say
 two or more positions inside one back each other up, open the position's
 **⋯** menu on the **Models** tab and choose **RBD ›

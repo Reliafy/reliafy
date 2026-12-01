@@ -980,7 +980,9 @@ export default function TreePane({
   const status = statusText ? <p className="tp-status" role="status" title={statusText}>{statusText}</p> : null;
   const titleRow = (
     <div className="tp-title-row">
-      {wide ? <div className="tt-title"><TitleTag className="tp-title">{title}</TitleTag>{status}</div> : <TitleTag className="tp-title">{title}</TitleTag>}
+      {/* Cut short where the pane is narrow (the switch keeps its words): the whole title in its tooltip. */}
+      {wide ? <div className="tt-title"><TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>{status}</div>
+        : <TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
       {canArrange && <ArrangeSwitch value={mode} options={arrangements || ARRANGEMENTS} onChange={onMode} locked={arrangeLocked} />}
       {/* Folding is for the Summary tab; on the RCM and FME(C)A tabs the tree
           is the table's first column, so the button stays, greyed, and says

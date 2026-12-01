@@ -476,7 +476,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       </section>
       <section className="mission-sec" aria-labelledby="phase-result-h">
         <h3 className="mission-k" id="phase-result-h">Result</h3>
-        {dirty ? <p className="rim-tquiet">Changed: Save (or Calculate) to work it out again.</p>
+        {dirty ? <p className="rim-tquiet" role="status"><Chip tone="warning">Not yet worked out with your phases</Chip> Save (or Calculate) to work it out with your changes.</p>
           : atRes?.waiting ? <Chip tone="warning">Needs values: {phaseNeeds(atCovs).join(", ")}</Chip>
           : atRes ? (
             <dl className="mission-phase-result-list">
@@ -854,7 +854,7 @@ function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, sim
   if (error && pro) return <MissionProNote message={error} />;
   if (error) return <p className="field-error" role="alert">{error}</p>;
   if (!result) {
-    return <p className="rim-tquiet mission-wait" role="status">{busy ? "Working the mission out…" : stale ? "Changed: Calculate to work it out again."
+    return <p className="rim-tquiet mission-wait" role="status">{busy ? "Working the mission out…" : stale ? <><Chip tone="warning">Not yet worked out with your phases</Chip> Calculate to work it out with your changes.</>
       : simple && !total ? "Give the mission its length, then Calculate." : "Calculate to work out the chance the mission completes."}</p>;
   }
   const lb = result.lower_bound;

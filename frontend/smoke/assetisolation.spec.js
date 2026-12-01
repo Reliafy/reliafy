@@ -211,3 +211,17 @@ for (const width of [1440, 400]) {
     await expectHealthy(page, problems);
   });
 }
+
+// A place asset asked for by Positions with itself picked: it's the tree's heading there, not a row,
+// so its first position was shown in its place (#1012). It opens by Locations, the place picked.
+test("a place asset picked by Positions opens by Locations, the place itself picked", async ({ page, request, problems }) => {
+  const tag = `ispl${Date.now()}`;
+  const a = await twoAssets(request, tag);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${a.farm.id}&sel=${a.farm.id}`);
+  await expect(page).toHaveURL(/arrange=locations/);
+  await expect(row(page, `Farm ${tag}`)).toHaveAttribute("aria-selected", "true");
+  // The switch names every choice on screen, Classes included, at the pane's default width.
+  await expect(arrangeSwitch(page).getByText("Classes", { exact: true })).toBeVisible();
+  await expectHealthy(page, problems, { label: "a place asset by Positions" });
+});
