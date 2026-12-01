@@ -4,7 +4,7 @@
 // costs, the test that it matters, the life at the fleet's low, typical and high rates,
 // the parameters) and Data. Every word uses the model's units. A fresh fit asks its at_rate_path; a saved model its
 // /at-rate route.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import TwoClockLife from "./TwoClockLife.jsx";
 import DataTab from "./model/DataTab.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
@@ -38,12 +38,25 @@ export default function TwoClockResult({ result, modelId = null, split = null, d
     } finally { setBusy(false); }
   };
 
+  // No rate saved with the model (typed in from parameters, no fleet to take a typical rate from):
+  // show the life with none of the second clock, so the tab opens on an answer, and say so.
+  const asked = useRef(false);
+  const canAsk = !!(modelId || result.functions?.at_rate_path);
+  useEffect(() => {
+    if (tab !== "rate" || atRate || asked.current || !canAsk) return;
+    asked.current = true;
+    ask(0).catch(() => {});
+  }, [tab, atRate, canAsk]); // eslint-disable-line react-hooks/exhaustive-deps
+  const noRate = result.default_rate == null && atRate?.rate === 0
+    ? { kind: "default", text: `No usage rate is saved with this model, so this is the life with no ${words.second_word}. Type your own rate.` }
+    : null;
+
   let body = null;
   if (tab === "rate") {
     body = (
       <div className="detail-panel tc-panel">
         <p className="tc-headline">{kWords(result)}</p>
-        <TwoClockLife atRate={atRate} unit={unit} onRate={ask} busy={busy} clocks={words} />
+        <TwoClockLife atRate={atRate} unit={unit} onRate={ask} busy={busy} clocks={words} source={noRate} />
       </div>
     );
   } else if (tab === "chars") {

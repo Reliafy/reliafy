@@ -4,11 +4,12 @@ import RefLink from "./RefLink.jsx";
 import { CRITERION_CHOICES, CRITERION_HELP, FRAILTY_FAMILIES, MORE_DESCRIPTIONS, familyApplies,
   pickerGroups } from "../moreModels.js";
 import { Checkbox } from "./ui/Controls.jsx";
+import { paramLabel } from "../paramLabels.js";
 // Short blurbs shown under the dropdown for context (keyed by distribution id).
 const DESCRIPTIONS = {
   best: "Fits every distribution and keeps the winner on the score you choose (AIC unless changed) — let the data decide.",
-  best_discrete: "Fits every count model (Poisson, Geometric, Negative Binomial, Discrete Weibull, Beta-Geometric, the discretized ones) and keeps the winner on the score you choose.",
-  weibull: "Two-parameter (α scale, β shape). The most common non-repairable model.",
+  best_discrete: "Fits every count model (Poisson, Geometric, Negative Binomial, Discrete Weibull, Beta-Geometric, the discretised ones) and keeps the winner on the score you choose.",
+  weibull: "Two-parameter (scale η, shape β). The most common non-repairable model.",
   exponential: "Single rate parameter; constant hazard.",
   normal: "Gaussian location–scale model.",
   lognormal: "Normal on the log scale; right-skewed lifetimes.",
@@ -373,7 +374,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                   <div className="fitopts-fixed-row">
                     {selected.params.map((p) => (
                       <label key={p} className="login-field" style={{ width: 120 }}>
-                        <span>{p}</span>
+                        <span>{paramLabel(selected.id, p)}</span>
                         <input
                           type="number"
                           step="any"

@@ -102,6 +102,24 @@ def test_the_results_say_the_hazard_ratios_plainly_and_list_the_running_units(fi
     json.dumps(fitted["out"], allow_nan=False)  # strict JSON: it crosses the wire and into Mongo
 
 
+def test_a_new_units_survival_band_is_90_percent_two_sided_and_says_so(fitted):
+    """The Calculator's "A new unit's survival" band: 90% two-sided (the rule for bounds that aren't a
+    life), carried as alpha_ci so the chart names its level rather than assuming 95%."""
+    r = fitted["out"]["results"]
+    curve = r["survival_new"]
+    assert curve["alpha_ci"] == pytest.approx(0.10) and r["confidence"] == pytest.approx(0.90)
+    new = joint.predict(fitted["model"], r["typical_covariates"], None, None)
+    x = np.asarray(curve["x"], dtype=float)
+    with np.errstate(all="ignore"):
+        at90 = new.to_dict(x=x, alpha_ci=0.10)
+        at95 = new.to_dict(x=x, alpha_ci=0.05)
+    assert np.allclose(curve["sf_lower"], at90["sf_lower"], rtol=1e-6, atol=1e-9, equal_nan=True)
+    assert np.allclose(curve["sf_upper"], at90["sf_upper"], rtol=1e-6, atol=1e-9, equal_nan=True)
+    # Narrower than a 95% band wherever the curve is uncertain.
+    mid = len(x) // 2
+    assert at95["sf_lower"][mid] < curve["sf_lower"][mid] <= curve["sf"][mid] <= curve["sf_upper"][mid] < at95["sf_upper"][mid]
+
+
 def test_each_running_units_chance_carries_its_90_percent_upper_bound(fitted):
     """The pull list says how sure: each chance of failing with its one-sided
     90% upper bound (one less the lower bound on survival), and each median

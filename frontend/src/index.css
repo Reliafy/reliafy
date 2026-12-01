@@ -3067,7 +3067,8 @@ h1 .chip,
 }
 
 /* A fitted non-repairable model's reading, quietly under its parameters (#311). */
-.detail-panel .life-reading {
+.detail-panel .life-reading,
+.mf-before.life-reading {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -3076,7 +3077,7 @@ h1 .chip,
   line-height: var(--lh-13);
   color: var(--text-secondary);
 }
-.detail-panel .life-reading.caveat { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text); }
+.detail-panel .life-reading.caveat, .mf-before.life-reading.caveat { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text); }
 .detail-panel .life-reading-title { font-size: var(--fs-14); font-weight: 600; color: var(--text); margin-bottom: var(--space-0-5); }
 .detail-panel .life-reading b { color: var(--text); font-weight: 600; }
 .detail-panel .life-method { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
@@ -3126,6 +3127,8 @@ h1 .chip,
 .detail-panel .gofr.life-row { display: grid; grid-template-columns: 1fr auto minmax(4.4em, auto); gap: var(--space-2); padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .detail-panel.life-panel .aside { gap: var(--space-3); }
 .detail-panel .life-row .gv { text-align: right; }
+.detail-panel .gofr.life-row-cols { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.detail-panel .gofr.life-row-cols .gk, .detail-panel .gofr.life-row-cols .gv { color: var(--text-secondary); font-weight: 500; }
 .detail-panel .life-row .life-lo { text-align: right; font-size: var(--fs-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 /* A repairable model's tabs (RecurrentResultView.jsx, in the model frame):
    cause rows that pick a band, effects in words, the next-failure and
@@ -5092,6 +5095,8 @@ h1 .chip,
 .xcn > .rs-details .rs-details-body > .xcn { margin-top: 0; }
 .xcn-key { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .xcn-key code, .xcn-pair code, .xcn-fields > code { font-weight: 600; color: var(--text); font-size: var(--fs-14); white-space: nowrap; }
+/* A row named in words ("Stress 1", "Path"), not a column key: the body face. */
+.xcn-key .xcn-name { font-weight: 600; color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); white-space: nowrap; }
 .xcn-words { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .xcn-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
 .xcn-pick { min-width: 0; width: 15rem; max-width: 100%; }

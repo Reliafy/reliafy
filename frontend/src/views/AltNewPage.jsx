@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Select from "../components/Select.jsx";
 import RefLink from "../components/RefLink.jsx";
 import { getEntry } from "../reference.js";
@@ -45,6 +45,9 @@ const STRESS_UNITS = ["°C", "K", "°F", "V", "kV", "MPa", "kPa", "psi", "bar", 
 // unit and the use stress.
 export default function AltNewPage() {
   const navigate = useNavigate();
+  // ?dataset= (the Data list's Fit menu, a dataset's "Use this dataset") starts the flow on that dataset.
+  const [params] = useSearchParams();
+  const fromData = params.get("dataset");
   const [step, setStep] = useState(1);
 
   const [lifeModels, setLifeModels] = useState([]);
@@ -146,6 +149,10 @@ export default function AltNewPage() {
       setStep(2);
     } catch (err) { setError(err); } finally { setLoading(false); }
   };
+
+  useEffect(() => {
+    if (fromData) pickDataset({ id: fromData, name: "" });
+  }, [fromData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onDrop = (e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); };
 
@@ -256,7 +263,7 @@ export default function AltNewPage() {
       <header>
         <div>
           <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Model</button> /{" "}
+            <button className="crumb-link" onClick={() => navigate("/models")}>Models</button> /{" "}
             <button className="crumb-link" onClick={() => navigate("/models/alt")}>Accelerated life</button> /{" "}
             <b>New model</b>
           </div>
@@ -367,7 +374,7 @@ export default function AltNewPage() {
                 return (
                   <div className="xcn-row" key={j}>
                     <span className="xcn-key">
-                      <code>Stress {j + 1}</code>
+                      <span className="xcn-name">Stress {j + 1}</span>
                       <span className="xcn-words">{temperature ? "the temperature each unit was tested at" : "the stress each unit was tested at"}</span>
                     </span>
                     <div className="xcn-fields">

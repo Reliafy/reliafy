@@ -1552,10 +1552,12 @@ def _within_ids(m: Maintenance, within: str, ids: list[str] | None) -> list[str]
 
 
 @router.get("/position-models")
-def position_models(position_ids: str | None = None, within: str | None = None, session=Depends(get_session),
+def position_models(position_ids: str | None = None, within: str | None = None, model_id: str | None = None,
+                    session=Depends(get_session),
                     ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """Every model attached to a position in use (position_ids: only these, comma-separated; within: only
-    one asset's positions, a position or a place), each with its
+    one asset's positions, a position or a place; model_id: only the links to this saved model, which is
+    all a model's own page asks, and quick where describing every link takes seconds), each with its
     model's kind, headline numbers with bounds, data counts and a one-word quality, and what uses it (RCM
     decisions linking it as evidence, RBD blocks)."""
     from backend.maintenance import position_models as pm
@@ -1568,7 +1570,11 @@ def position_models(position_ids: str | None = None, within: str | None = None, 
             return JSONResponse(status_code=404, content={"detail": "That asset wasn't found."})
     # class_models: the classes with a fitted model, so a position of one with no model of its own
     # can say so (From the class…), and whether the class has failed again since its fit.
-    return _run(lambda: {"links": pm.describe(m, session, ctx.read_owners, ctx.hidden, m.all_position_models(ids)),
+    def links():
+        out = m.all_position_models(ids)
+        return [x for x in out if x.get("model_id") == model_id] if model_id else out
+
+    return _run(lambda: {"links": pm.describe(m, session, ctx.read_owners, ctx.hidden, links()),
                          "class_models": m.class_models()})
 
 

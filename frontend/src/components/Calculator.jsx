@@ -248,7 +248,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                                      paramLabel = null, fill = false, ciLabel = "90%", ciNote = null,
                                      credible = false, spread = null, bases = {}, dataRange = null }) {
   const { meta, evaluate_path: evaluatePath } = functions;
-  const tLabel = unit ? `t (${unit})` : "t";
+  const tLabel = unit ? `t (${unitInText(unit)})` : "t";
   const covariates = functions.covariates || [];
   const hasCov = covariates.length > 0 && !!evaluatePath;
 
@@ -516,7 +516,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
   const baseLabel = FUNCTIONS[active]?.axis || fnLabel(active, meta);
   const activeLabel = cond > 0 ? `${baseLabel} | survived to ${sLabel}` : baseLabel;
   const tAxisLabel =
-    cond > 0 ? `additional time${unit ? ` (${unit})` : ""}` : tLabel;
+    cond > 0 ? `additional time${unit ? ` (${unitInText(unit)})` : ""}` : tLabel;
   const multi = series.length > 1;
 
   // Per-series debounced re-evaluation against the backend (over the current

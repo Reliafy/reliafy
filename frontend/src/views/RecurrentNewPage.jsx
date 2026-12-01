@@ -393,7 +393,7 @@ export default function RecurrentNewPage() {
       <header>
         <div>
           <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Model</button> /{" "}
+            <button className="crumb-link" onClick={() => navigate("/models")}>Models</button> /{" "}
             <button className="crumb-link" onClick={() => navigate("/models/recurrent")}>Repairable</button> /{" "}
             <b>New model</b>
           </div>

@@ -296,7 +296,7 @@ regression models when failure depends on covariates like temperature or load.
 For counts (cycles, demands or shots to failure), **Best fit for counts (auto)**
 does what Best fit does for times: it fits every count model (Poisson,
 Geometric, Negative Binomial, Discrete Weibull, Beta-Geometric and the
-discretized ones) to the same counts and keeps the winner on the score you
+discretised ones) to the same counts and keeps the winner on the score you
 choose. The Diagnostics tab shows the whole ranking, with the same "within 2"
 rule and what couldn't be fitted.
 

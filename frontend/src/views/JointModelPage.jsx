@@ -37,7 +37,7 @@ export default function JointModelPage() {
     setOnPositions(false);
     if (!has.maintenance) return undefined;
     let live = true;
-    listPositionModels().then((r) => live && setOnPositions(usedOnPositions(r?.links, id))).catch(() => {});
+    listPositionModels(null, { modelId: id }).then((r) => live && setOnPositions(usedOnPositions(r?.links, id))).catch(() => {});
     return () => { live = false; };
   }, [id, has.maintenance]);
 

@@ -174,9 +174,14 @@ function NextCard({ nf, unit, onNext }) {
   const rows = nf.units.slice(0, 2);
   return (
     <div className="gof-card life-card">
-      <div className="gofh life-card-head" title={unit ? `In ${unit} from now` : undefined}>
+      <div className="gofh life-card-head">
         <span>Next failure</span>
-        <span className="gof-sub">{unit ? `${unit} ahead: ` : ""}median · 1-in-10 by</span>
+        <span className="gof-sub">{unit ? `${unit} from now` : "from now"}</span>
+      </div>
+      <div className="gofr life-row life-row-cols" aria-hidden="true">
+        <span className="gk">System</span>
+        <span className="gv">Half by</span>
+        <span className="life-lo">1 in 10 by</span>
       </div>
       {rows.map((u) => (
         <div className="gofr life-row" key={u.system}

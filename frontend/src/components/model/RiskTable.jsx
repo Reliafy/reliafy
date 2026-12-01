@@ -5,6 +5,7 @@ import { bandPair, dataPoints, fitLine, referenceShape } from "../../plotTheme.j
 import { bandLevel, medianLowerText, medianText, rankColumn, riskText, riskTone, riskUpperText, sortColumn, sortRiskRows } from "../../joint.js";
 import { PlotCard } from "./ModelLayouts.jsx";
 import ChartPair from "./ChartPair.jsx";
+import { unitInText } from "../unitText.js";
 import "./ModelFrame.css";
 
 // Risk now, one implementation for every place it shows: the table of running
@@ -16,14 +17,19 @@ import "./ModelFrame.css";
 
 const n3 = (v) => formatNumber(v);
 
-export function SurvivalChart({ curve, unit, name, title, age = null, fill = false }) {
+// The band is two-sided at the curve's own level (``alpha_ci``); a curve saved without one takes
+// ``alpha`` (the model's: 1 - its ``confidence``), else 90%.
+export function SurvivalChart({ curve, unit, name, title, age = null, fill = false, alpha = 0.1 }) {
   if (!curve?.x) return null;
   const traces = [];
-  if (curve.sf_lower && curve.sf_upper) traces.push(...bandPair(curve.x, curve.sf_lower, curve.sf_upper, { name: `${bandLevel(curve.alpha_ci)} band` }));
+  if (curve.sf_lower && curve.sf_upper) {
+    traces.push(...bandPair(curve.x, curve.sf_lower, curve.sf_upper,
+                            { name: `${bandLevel(curve.alpha_ci ?? alpha, 0.1)} band (two-sided)` }));
+  }
   traces.push(fitLine({ x: curve.x, y: curve.sf, name: "Survival" }));
   const layout = {
     height: 320,
-    xaxis: { title: { text: `Age since new${unit ? ` (${unit})` : ""}` } },
+    xaxis: { title: { text: `Age since new${unit ? ` (${unitInText(unit)})` : ""}` } },
     yaxis: { title: { text: "Probability still running" }, range: [0, 1.02] },
     shapes: age != null ? [referenceShape({ x: age })] : [],
     showlegend: true,
@@ -37,13 +43,13 @@ export function MarkerChart({ pred, results, name, fill = false }) {
   const marker = results.marker || "reading";
   const pts = pred.markers || [];
   const traces = [
-    ...bandPair(m.x, m.lower, m.upper, { name: `${bandLevel(pred.alpha_ci)} interval of its path` }),
+    ...bandPair(m.x, m.lower, m.upper, { name: `${bandLevel(pred.alpha_ci, 0.1)} interval of its path (two-sided)` }),
     fitLine({ x: m.x, y: m.mean, name: "Its path (smoothed, then projected)" }),
     dataPoints({ x: pts.map((p) => p[0]), y: pts.map((p) => p[1]), name: "Its readings" }),
   ];
   const layout = {
     height: 320,
-    xaxis: { title: { text: `Age since new${unit ? ` (${unit})` : ""}` } },
+    xaxis: { title: { text: `Age since new${unit ? ` (${unitInText(unit)})` : ""}` } },
     yaxis: { title: { text: `${marker}${results.marker_unit ? ` (${results.marker_unit})` : ""}` } },
     shapes: [referenceShape({ x: pred.age })],
     showlegend: true,

@@ -231,7 +231,7 @@ export default function DegradationNewPage() {
       <header>
         <div>
           <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Model</button> /{" "}
+            <button className="crumb-link" onClick={() => navigate("/models")}>Models</button> /{" "}
             <button className="crumb-link" onClick={() => navigate("/models/degradation")}>Degradation</button> /{" "}
             <b>New model</b>
           </div>
@@ -332,7 +332,7 @@ export default function DegradationNewPage() {
             {/* The model's own inputs: when an item counts as failed, and the path's shape. */}
             <div className="xcn">
               <div className="xcn-row">
-                <span className="xcn-key"><code>Fixed inputs</code><span className="xcn-words">when an item counts as failed</span></span>
+                <span className="xcn-key"><span className="xcn-name">Fixed inputs</span><span className="xcn-words">when an item counts as failed</span></span>
                 <div className="xcn-fields">
                   <span className="xcn-words">Fails when <code>m</code></span>
                   <SegmentedControl size="sm" label="Which way m goes to failure" value={way} onChange={setDirection}
@@ -345,7 +345,7 @@ export default function DegradationNewPage() {
                 {thresholdWhy && <div className="xcn-below"><p className="xcn-issue" role="status">{thresholdWhy}</p></div>}
               </div>
               <div className="xcn-row">
-                <span className="xcn-key"><code>Path</code><span className="xcn-words">the shape a reading follows on each item</span></span>
+                <span className="xcn-key"><span className="xcn-name">Path</span><span className="xcn-words">the shape a reading follows on each item</span></span>
                 <div className="xcn-fields">
                   <Select value={path} onChange={setPath} ariaLabel="Degradation path" className="xcn-pick"
                           options={[...(options.paths || []), ...processes].map((o) => ({ value: o.id, label: o.name }))} />
@@ -362,7 +362,7 @@ export default function DegradationNewPage() {
               </div>
               {isProcess && (
                 <div className="xcn-row">
-                  <span className="xcn-key"><code>New part</code><span className="xcn-words">its reading when new (optional)</span></span>
+                  <span className="xcn-key"><span className="xcn-name">New part</span><span className="xcn-words">its reading when new (optional)</span></span>
                   <div className="xcn-fields">
                     <input className="units-input deg-threshold" type="number" step="any" value={y0}
                            aria-label="A new part's reading" placeholder="e.g. 0"

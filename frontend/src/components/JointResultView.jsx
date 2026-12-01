@@ -14,6 +14,7 @@ import { JointDiagnostics } from "./model/Diagnostics.jsx";
 import { modelTabs, resolveTab } from "../modelFrame.js";
 import { explorerPath } from "../assetTree.js";
 import { ciPct, levelPct } from "../levels.js";
+import { unitInText } from "./unitText.js";
 
 // A fitted condition and life model in the model frame's five tabs:
 //   Risk now     the running units' risk (highest first) and the chosen unit
@@ -32,6 +33,9 @@ import { ciPct, levelPct } from "../levels.js";
 // the model again says to sign in.
 
 const n3 = (v) => formatNumber(v);
+// A covariate's name as a field label, in sentence case ("load" → "Load"); a name with capitals
+// of its own ("pH", "RPM") stays as it is.
+const fieldLabel = (c) => (c && c === c.toLowerCase() ? c.charAt(0).toUpperCase() + c.slice(1) : c);
 const FAINT = "rgba(20, 23, 28, 0.18)";
 const SIGN_IN = "Sign in to change this: a unit's prediction needs your own copy of the model.";
 
@@ -82,7 +86,7 @@ export function PathChart({ results, name, fill = false }) {
   }
   const layout = {
     height: 360,
-    xaxis: { title: { text: `Age since new${unit ? ` (${unit})` : ""}` } },
+    xaxis: { title: { text: `Age since new${unit ? ` (${unitInText(unit)})` : ""}` } },
     yaxis: { title: { text: `${marker}${results.marker_unit ? ` (${results.marker_unit})` : ""}` } },
     showlegend: true,
   };
@@ -175,13 +179,13 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
         <div className="gofh" style={{ padding: "12px 14px" }}>Enter a unit</div>
         <div className="joint-enter" style={{ padding: "0 14px 14px" }}>
           <label className="dist-field">
-            <span className="dist-label">Age now{unit ? ` (${unit}, since new)` : " (since new)"}</span>
+            <span className="dist-label">Age now{unit ? ` (${unitInText(unit)}, since new)` : " (since new)"}</span>
             <input type="number" inputMode="decimal" min="0" step="any" value={entered.age}
                    onChange={(e) => setEntered({ ...entered, age: e.target.value })} />
           </label>
           {covNames.map((c) => (
             <label className="dist-field" key={c}>
-              <span className="dist-label">{c}</span>
+              <span className="dist-label">{fieldLabel(c)}</span>
               <input type="number" inputMode="decimal" step="any" value={entered.covariates[c] ?? ""}
                      onChange={(e) => setEntered({ ...entered, covariates: { ...entered.covariates, [c]: e.target.value } })} />
             </label>
@@ -211,8 +215,10 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
               A new unit with typical covariates{life != null ? <>: half fail by <b>{medianText({ median_remaining: life, median_reached: true }, unit)}</b></> : ""}.
               {" "}Enter a unit's age and readings to see its own.
             </p>
+            <p className="hint m-0">The shaded band is a 90% two-sided range; a life bound is 90% one-sided.</p>
             <PlotCard title="A new unit's survival">
-              <SurvivalChart fill curve={results.survival_new} unit={unit} name={name} title="new unit survival" />
+              <SurvivalChart fill curve={results.survival_new} unit={unit} name={name} title="new unit survival"
+                             alpha={1 - (results.confidence ?? 0.9)} />
             </PlotCard>
           </>
         )}
