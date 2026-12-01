@@ -160,3 +160,40 @@ test("tokens read at runtime: a colour at an opacity, and the legend's ground", 
   assert.equal(legendBg(), "rgba(255, 255, 255, 0.85)");
   assert.equal(legendBg(0.8), "rgba(255, 255, 255, 0.8)");
 });
+
+// ---- Reset zoom ----
+import { axisRanges, resetZoomUpdate, zoomedAxes } from "./plotTheme.js";
+
+test("a chart as drawn is not zoomed", () => {
+  const drawn = { xaxis: { title: "Hours" }, yaxis: { range: [0, 1] } };
+  const initial = axisRanges(drawn);
+  // Plotly fills in the autoranged x-axis's range but leaves autorange on.
+  const now = { xaxis: { range: [0, 120], autorange: true }, yaxis: { range: [0, 1], autorange: false } };
+  assert.deepEqual(zoomedAxes(now, initial), []);
+});
+
+test("zooming either axis is seen, and reset puts each back as drawn", () => {
+  const drawn = { xaxis: { title: "Hours" }, yaxis: { range: [0, 1] }, legend: {} };
+  const initial = axisRanges(drawn);
+  // Plotly writes the zoom into the very layout it was given: the snapshot must not move.
+  drawn.yaxis.range = [0.2, 0.4];
+  const now = { xaxis: { range: [10, 40], autorange: false }, yaxis: drawn.yaxis };
+  const axes = zoomedAxes(now, initial);
+  assert.deepEqual(axes, ["xaxis", "yaxis"]);
+  assert.deepEqual(resetZoomUpdate(axes, initial), {
+    "xaxis.autorange": true, "yaxis.range": [0, 1], "yaxis.autorange": false,
+  });
+});
+
+test("a second axis and a reversed one reset to how they were drawn", () => {
+  const initial = axisRanges({ yaxis2: { autorange: "reversed" } });
+  const axes = zoomedAxes({ yaxis2: { range: [5, 1], autorange: false } }, initial);
+  assert.deepEqual(axes, ["yaxis2"]);
+  assert.deepEqual(resetZoomUpdate(axes, initial), { "yaxis2.autorange": "reversed" });
+});
+
+test("date ranges compare as text", () => {
+  const initial = axisRanges({ xaxis: { range: ["2026-01-01", "2026-12-31"] } });
+  assert.deepEqual(zoomedAxes({ xaxis: { range: ["2026-01-01", "2026-12-31"], autorange: false } }, initial), []);
+  assert.deepEqual(zoomedAxes({ xaxis: { range: ["2026-03-01", "2026-04-01"], autorange: false } }, initial), ["xaxis"]);
+});

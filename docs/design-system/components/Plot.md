@@ -1,0 +1,32 @@
+# Plot
+
+The one chart. Every chart in the app is `components/Plot.jsx` (Plotly's basic build) wearing the shared theme (`frontend/src/plotTheme.js`), so a call site sets only what is particular to its chart: its traces, axis titles and any fixed range. Colours and roles follow **Charts** in the README.
+
+## Props
+
+`data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
+
+## Downloads
+
+- A download icon then PNG, SVG (and CSV when given), over the chart's top right corner. They show on hover or keyboard focus, and always on a touch screen.
+- When legend text reaches that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller.
+- The saved image is on white, 1000 px wide, titled with the chart's name.
+
+## Zoom and reset
+
+Every chart can be zoomed (drag a box over it) and panned. A zoomed chart must always have a way back that a user can see:
+
+- **"Reset zoom"** shows in the plot area's top right corner whenever any axis is off the range the chart was drawn with, and only then. It is always visible, never on hover only, so nobody is left stuck on a zoomed chart.
+- It is a real button: Tab reaches it, Enter or Space presses it, and it has the focus ring. Its tooltip names the other way back: **double-click the chart**, which does exactly the same reset (Plot.jsx sets Plotly's `doubleClick: false` and handles it, because Plotly's own autoranged an axis drawn with a fixed range).
+- Reset puts each axis back as drawn: an autoranged axis autoranges again; an axis drawn with a fixed `range` (a 0–1 probability axis) gets that range back.
+- Look: a secondary button on the chart's ground (`bg-surface`, `border`, `radius-md`, `shadow-sm`, `fs-12`, a reset icon then the words), `control-sm` high on a desktop and `control-lg` (40px) on a touch screen or at 720px and under. Hover is `accent-subtle` with `accent-text`. It isn't printed.
+- The chart is always inside a `plot-frame`, so the button comes and goes without remounting the chart (a remount would drop the zoom).
+- Don't add a reset control of your own to a chart, and don't turn zoom off (`fixedrange`) to avoid the question.
+
+## Behaviour
+
+- A chart is never drawn narrower (or, filling, shorter) than its margins plus a plot area (`minPlotSize`).
+- Numbers are written in full ("12,000") and dates day first ("1 Nov 2026").
+- A chart whose layout prop changes is redrawn as drawn, which also clears a zoom. Give a layout a `uirevision` where a zoom should survive new data (the Signals chart does).
+
+Source: `frontend/src/components/Plot.jsx`, `frontend/src/plotTheme.js`, `.plot-frame`/`.plot-dl`/`.plot-reset` in `frontend/src/index.css`.

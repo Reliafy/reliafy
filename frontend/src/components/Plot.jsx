@@ -10,13 +10,18 @@
 // buttons that save the chart named after it (the Plotly toolbar is off);
 // `csv={{ rows: () => [[…]], filename }}` adds a CSV button beside them that
 // saves the numbers drawn (csv.js downloadCsv).
+//
+// Zoom: every chart can be zoomed (drag a box) and panned. While any
+// axis is off the range it was drawn with, a "Reset zoom" button shows in the
+// plot area's top right corner; it, a double-click on the chart, or Escape
+// with the button focused, puts the axes back.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import createPlotlyComponent from "react-plotly.js/factory";
 import Plotly from "plotly.js-basic-dist-min";
 import { downloadCsv } from "../csv.js";
 import {
-  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, chartFileName, downloadCorner, minPlotSize, ownHeight, reachesCorner, shorterBy,
-  themedConfig, themedLayout,
+  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
+  resetZoomUpdate, shorterBy, themedConfig, themedLayout, zoomedAxes,
 } from "../plotTheme.js";
 
 const PlotlyPlot = createPlotlyComponent(Plotly);
@@ -95,6 +100,7 @@ export default function Plot({
   onInitialized,
   onUpdate,
   onAfterPlot,
+  onDoubleClick,
   fill = false,
   className,
   ...rest
@@ -133,7 +139,31 @@ export default function Plot({
     const own = fill ? (layout ? { ...layout, height: undefined } : layout) : ownRow ? shorterBy(layout, DOWNLOAD_ROW) : layout;
     return themedLayout(own, { narrow });
   }, [layout, narrow, fill, ownRow]);
-  const cfg = useMemo(() => themedConfig(config), [config]);
+  // Double-click resets through resetZoom below, not Plotly's own, so it puts
+  // the axes back exactly as the button does (Plotly's autoranged a 0–1 axis).
+  const cfg = useMemo(() => themedConfig({ doubleClick: false, ...config }), [config]);
+  // The ranges the chart is drawn with, taken before Plotly writes the user's
+  // zoom into the layout it is handed.
+  const initial = useMemo(() => axisRanges(merged), [merged]);
+  // The zoomed axes, and where the reset button sits: the plot area's top right
+  // corner, measured from the graph div within its positioned container.
+  const [zoom, setZoom] = useState(null);
+  const checkZoom = useCallback((div) => {
+    const el = div || gd.current;
+    if (!el) return;
+    const axes = zoomedAxes(el.layout, initial);
+    if (!axes.length) { setZoom((z) => (z ? null : z)); return; }
+    const size = el._fullLayout?._size || { l: 0, t: 0, w: el.offsetWidth };
+    const top = el.offsetTop + size.t + 4;
+    const right = Math.max(0, el.offsetWidth - size.l - size.w) + 4;
+    setZoom((z) => (z && z.top === top && z.right === right && z.axes.join() === axes.join() ? z : { axes, top, right }));
+  }, [initial]);
+  const resetZoom = useCallback(() => {
+    const el = gd.current;
+    const axes = el ? zoomedAxes(el.layout, initial) : [];
+    if (!axes.length) return;
+    Plotly.relayout(el, resetZoomUpdate(axes, initial))?.catch?.(() => {});
+  }, [initial]);
   // Never drawn in a box narrower (or, filling, shorter) than its margins plus a
   // plot area: a squeezed box gave Plotly a 2 px plot and axis titles at -Infinity.
   const least = useMemo(() => minPlotSize(merged), [merged]);
@@ -165,10 +195,24 @@ export default function Plot({
         ? { width: "100%", height: "100%", minWidth: least.width, minHeight: least.height, ...style }
         : { width: "100%", height: ownHeight(layout, ownRow ? DOWNLOAD_ROW : 0), minWidth: least.width, ...style }}
       useResizeHandler={useResizeHandler}
-      onInitialized={(fig, div) => { gd.current = div; measure(); onInitialized?.(fig, div); }}
-      onUpdate={(fig, div) => { gd.current = div; measure(); onUpdate?.(fig, div); }}
-      onAfterPlot={(...args) => { measure(); onAfterPlot?.(...args); }}
+      onInitialized={(fig, div) => { gd.current = div; measure(); checkZoom(div); onInitialized?.(fig, div); }}
+      // Also fired on every zoom, pan and double-click (react-plotly's update events).
+      onUpdate={(fig, div) => { gd.current = div; measure(); checkZoom(div); onUpdate?.(fig, div); }}
+      onAfterPlot={(...args) => { measure(); checkZoom(); onAfterPlot?.(...args); }}
+      onDoubleClick={(...args) => { if (cfg.doubleClick === false) resetZoom(); onDoubleClick?.(...args); }}
     />
+  );
+  const reset = zoom && (
+    <button
+      type="button"
+      className="plot-reset"
+      style={{ top: zoom.top, right: zoom.right }}
+      title="Reset zoom (or double-click the chart)"
+      onClick={resetZoom}
+    >
+      <ResetIcon />
+      Reset zoom
+    </button>
   );
   const own = ownRow ? " plot-dl-own" : "";
   // The saved image is as tall as the chart was before it gave up that row.
@@ -177,16 +221,27 @@ export default function Plot({
     return (
       <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame}>
         {download && <DownloadButtons title={download} gd={gd} height={height} csv={csv} />}
-        <div className="plot-fill-inner" ref={box}>{plot}</div>
+        <div className="plot-fill-inner" ref={box}>{plot}{reset}</div>
       </div>
     );
   }
-  if (!download) return plot;
+  // Always framed, even without downloads, so the reset button can show over
+  // the chart without remounting it (a remount would drop the zoom).
   return (
     <div className={"plot-frame" + own} ref={frame}>
-      <DownloadButtons title={download} gd={gd} height={height} csv={csv} />
+      {download && <DownloadButtons title={download} gd={gd} height={height} csv={csv} />}
       {plot}
+      {reset}
     </div>
+  );
+}
+
+function ResetIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
+         strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3" />
+    </svg>
   );
 }
 

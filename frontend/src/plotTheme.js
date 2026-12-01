@@ -382,3 +382,56 @@ export function logTicks(lo, hi, max = 9) {
   }
   return { tickvals: vals, ticktext: vals.map(logTickText) };
 }
+
+// ---- Zoom and reset -----------------------------------------------
+// Every cartesian chart can be zoomed (drag a box) and panned. Plot.jsx shows
+// a "Reset zoom" button while any axis is off the range the chart was drawn
+// with. Plotly writes the user's range into the layout it was handed, so the
+// ranges drawn are snapshotted from the layout before Plotly sees it. (AXIS_KEY: above.)
+
+// {xaxis: {range: [a, b] | null, autorange}, …} for each axis the layout names.
+export function axisRanges(layout) {
+  const out = {};
+  for (const [key, ax] of Object.entries(layout || {})) {
+    if (!AXIS_KEY.test(key) || !ax || typeof ax !== "object") continue;
+    out[key] = {
+      range: Array.isArray(ax.range) ? [...ax.range] : null,
+      autorange: ax.autorange === undefined ? true : ax.autorange,
+    };
+  }
+  return out;
+}
+
+const sameRange = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => String(v) === String(b[i]));
+
+// The axes of the chart now drawn (`current`, the graph div's layout) that the
+// user zoomed or panned away from the ranges snapshotted with axisRanges.
+export function zoomedAxes(current, initial) {
+  const out = [];
+  for (const [key, ax] of Object.entries(current || {})) {
+    if (!AXIS_KEY.test(key) || !ax || typeof ax !== "object") continue;
+    const start = initial?.[key];
+    if (start?.range) {
+      if (ax.range && !sameRange(ax.range, start.range)) out.push(key);
+    } else if (ax.autorange === false) {
+      // Zooming or panning turns autorange off; the chart was drawn with it on.
+      out.push(key);
+    }
+  }
+  return out;
+}
+
+// The Plotly.relayout update that puts those axes back as they were drawn.
+export function resetZoomUpdate(axes, initial) {
+  const update = {};
+  for (const key of axes) {
+    const start = initial?.[key];
+    if (start?.range) {
+      update[`${key}.range`] = [...start.range];
+      update[`${key}.autorange`] = false;
+    } else {
+      update[`${key}.autorange`] = start?.autorange ?? true;
+    }
+  }
+  return update;
+}
