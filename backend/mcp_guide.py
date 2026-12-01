@@ -255,7 +255,7 @@ of landings only). In a mission that counts a unit, each block whose model is in
 amounts (its usage_rate is set aside; no rate needed), every other block by the phases' durations; current_state \
 ages for such blocks are in their own unit (landings). A two-clock block (hours + k x starts) wears in each phase \
 by its hours plus k x the phase's count of its second clock ({Starts: 84}); its own usage_rate only fills a phase \
-that counts none (with no rate, such a phase has none), and isn't needed when the phases count; current_state \
+that counts none (with no rate, such a phase is refused: type 0 if it has none), and isn't needed when the phases count; current_state \
 {age: hours, count: starts}. Exact (RePyability's PhasedMission, one unit a phase).
 - One-shot block (works or fails each time it is called on: an igniter, a squib, a relay; non-repairable \
 diagrams only): model = {kind: per_demand, reliability: 0.9995 (chance it works per demand), demands: N (over \

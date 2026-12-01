@@ -437,7 +437,8 @@ frame or base, which then needs no model; `"failed"` pins it failed) on `change 
 `change rbd_edit` `update_node` (`clear: ["state"]` unpins it). Usage counts are phase behaviour: a
 phase's `usage` (`{"starts": 84}`, `{"landings": 50}`) counts a two-clock block's second clock, or a life
 in landings, in that phase, and no block then needs a `usage_rate`. A block's own `usage_rate` only fills in
-a phase that counts none (with none, such a phase has none); the older `usage_rates` (`{block id: rate per
+a phase that counts none (with no rate, such a phase is refused, asking for its count: type 0 if it has
+none); the older `usage_rates` (`{block id: rate per
 hour}`) still works, and a phase's count wins over it. A two-clock block's state now in a mission is
 `{age: <hours>, count: <starts>}`.
 
