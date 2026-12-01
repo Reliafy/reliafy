@@ -125,6 +125,16 @@ from the data library takes the same hazard ratio as an option (with every covar
 for a record that has them). The [Fit your first model](/guides/fit-your-first-model)
 guide says more.
 
+A part that never fails (a base frame, a bracket) needs no model. On its **Models** tab,
+choose **Doesn't fail (always works)**: the tab and its Summary then say so instead of
+"No model yet", and an RBD built from what it sits in draws it as a block that's always
+working. **It can fail** takes the mark off.
+
+What a failure and a planned replacement cost is on the position's class, so like
+positions share it. Open **Failure and replacement costs** under a position's facts on
+its **Summary**, or under **Costs** in a life model's details, to see or change them. A
+failure mode's own costs, on the RCM tab, win over the class's.
+
 ## Accelerated-life and covariate models
 
 An accelerated-life model (how life shortens with temperature, voltage or

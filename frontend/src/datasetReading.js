@@ -217,8 +217,13 @@ export function itemRows(r, facts, nRows) {
 // the Data step's own checks (lifeData.dataStepIssues).
 // ``readings``: a table of readings (Measurements), where a failure status is optional and the
 // reading's value (m) is what's needed.
-export function readingIssues(r, facts, nRows, { readings = false } = {}) {
+// ``need``: roles the fit in hand needs that a dataset can do without (a condition-and-life fit
+// needs i, the item each row is): each missing one is a note beside its selector.
+export function readingIssues(r, facts, nRows, { readings = false, need = [] } = {}) {
   const out = [];
+  if (need.includes("i") && !r.i && !r.one_stream) {
+    out.push({ col: null, row: "i", text: "Pick i: the column saying which item each row is." });
+  }
   const range = !!(r.xl || r.xr);
   if (!r.x && !range) {
     out.push({ col: null, row: "x", text: readings
@@ -263,7 +268,9 @@ export function readingWaiting(reading, facts, nRows, opts = {}) {
   const row = ROW_NAMES[first.row] || first.row || "x";
   const more = issues.length - 1;
   const text = String(first.text).replace(/\.\s*$/, "");
-  return `${text} (beside ${row}${more ? `; ${more} more note${more === 1 ? "" : "s"} above` : ""}).`;
+  // A row folded under More columns is said to be there, so nobody looks for it among x, c and n.
+  const where = READING_MORE.includes(first.row) && !(opts.need || []).includes(first.row) ? `at ${row}, under More columns` : `beside ${row}`;
+  return `${text} (${where}${more ? `; ${more} more note${more === 1 ? "" : "s"} above` : ""}).`;
 }
 
 // What the reading notes without stopping the save: [{ col, row, text }].

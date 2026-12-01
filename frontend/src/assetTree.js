@@ -291,6 +291,26 @@ export const NO_CLASS = { name: "No class", note: "Positions with nothing fitted
 // be mistaken for a position's).
 export const classKey = (id) => `cls:${id}`;
 
+// Rows with the same name as another row of their kind (four "Hydraulic pump"s, one in each rig)
+// carry `where`: the name of the row they sit in, shown after the name so a click lands on the
+// right one (persona runs, Dec 2026). Rows named uniquely carry none.
+export function markTwins(rows) {
+  const seen = new Map();
+  for (const r of rows.values()) {
+    if (r.type !== "pos" && r.type !== "loc" && r.type !== "item") continue;
+    const k = `${r.type}:${String(r.ref?.name || "").trim().toLowerCase()}`;
+    if (!seen.has(k)) seen.set(k, []);
+    seen.get(k).push(r);
+  }
+  for (const same of seen.values()) {
+    if (same.length < 2) continue;
+    for (const r of same) {
+      const up = r.parent != null ? rows.get(r.parent) : null;
+      if (up?.ref?.name) r.where = up.ref.name;
+    }
+  }
+}
+
 // The display tree for one arrangement: rows {key, type (pos | loc | item |
 // cls | group), ref, parent, kids, depth, own, sum} keyed by id, and the tops.
 // Every position appears exactly once: one the arrangement has no place for
@@ -460,6 +480,7 @@ export function buildDisplay(data, mode) {
   rollUp(rows, roots);
   let items = 0;
   for (const r of rows.values()) items += r.type === "item";
+  markTwins(rows);
   return { rows, roots, positions: positions.length, items };
 }
 

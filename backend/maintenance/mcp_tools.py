@@ -327,10 +327,10 @@ POSITIONS: Table = {
         to compare and pool. operating_context: how it's used (load, environment, hours). location_id: where it
         physically is; leave it out to inherit its parent's. Returns the position."""),
     "update": ("position_id", "name tag position_class description operating_context parent_id move_to_top_level "
-               "location_id clear_location operating_plan end_operating_plan until", """Rename, change tag / class
+               "location_id clear_location operating_plan end_operating_plan until never_fails", """Rename, change tag / class
         / description / operating_context, move it (parent_id, or move_to_top_level true), set where it is
         (location_id: positions inside without their own follow) or clear_location true to inherit its parent's
-        again. operating_plan: how it runs (guide topic operating_plan); end_operating_plan true stops its own
+        again. never_fails true: it always works (a frame), so it wants no life model; false undoes it. operating_plan: how it runs (guide topic operating_plan); end_operating_plan true stops its own
         plan from until (default today)."""),
     "add_several": ("parent_id pattern count", "start position_class tag_pattern dry_run", """Several like
         positions at once inside a position, an item or a product's design: pattern 'Motor {n}' x count 8 makes
@@ -1725,6 +1725,7 @@ def register() -> None:
                                   "update: how it runs from a date: {plan: {background: {kind: continuous | "
                                   "shifts | roster | rate | runs, ...}, specific?: [{runs: [[on, off], ...]}]}, "
                                   "name?, time_zone?, from?, notes?}; guide topic operating_plan."))] = None,
+                              never_fails: bool | None = None,
                               end_operating_plan: Annotated[bool | None, Field(description=(
                                   "update: stop its own operating plan from until (default today)."))] = None
                               ) -> dict[str, Any]:
@@ -1745,6 +1746,10 @@ def register() -> None:
                 changes["location_id"] = None if clear_location else location_id
 
             def update():
+                if never_fails is not None:
+                    if changes:
+                        m.update_position(position_id, **changes)
+                    return m.set_never_fails(position_id, never_fails)
                 if operating_plan is not None or end_operating_plan:
                     if changes:
                         m.update_position(position_id, **changes)

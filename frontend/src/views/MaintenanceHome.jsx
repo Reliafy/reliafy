@@ -9,7 +9,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { browserTimeZone, shouldSuggestTimeZone } from "../workspaceDate.js";
 import { itemAtText, subjectBadge, subjectPath } from "../maintenanceSubjects.js";
 import "./Maintenance.css";
-import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
+import { DESCRIPTION_HINT, nameMissing } from "../maintenanceText.js";
 import { locationChoices } from "../maintenanceAssets.js";
 import { Select } from "../components/ui/Controls.jsx";
 
@@ -72,7 +72,10 @@ export function SubjectCell({ subject, at, link = true }) {
 // shown as a Location box (left out when none are given); `locationId` fills it
 // with the place you came from, so a position made at a place is at that place.
 // Left empty, a position inside another is wherever that one is.
-export function NewPositionModal({ positions, parentId = null, locations = null, locationId = null, onClose, onCreated }) {
+// `positions` null: still being read. `parentName`: the parent's name, shown while they are.
+// `emptyLabel`: what "inside nothing" means here (at a place: straight at that place).
+export function NewPositionModal({ positions, parentId = null, parentName = "", locations = null, locationId = null,
+  emptyLabel = "None (top level)", onClose, onCreated }) {
   const [name, setName] = useState("");
   const [tag, setTag] = useState("");
   const [positionClass, setPositionClass] = useState("");
@@ -84,17 +87,19 @@ export function NewPositionModal({ positions, parentId = null, locations = null,
       title="New position"
       submitLabel="Create position"
       pendingLabel="Adding…"
-      canSubmit={!!name.trim() && !tooLong(name)}
+      canSubmit={!nameMissing(name)}
+      missing={nameMissing(name, "the position")}
       onClose={onClose}
       onSubmit={async () => onCreated(await createMaintenancePosition({
         name, tag, position_class: positionClass, parent_id: parent, ...(location ? { location_id: location } : {}),
       }), { parentId: parent || null, locationId: location || null })}
     >
-      <Field label="Name" text={name} hint={DESCRIPTION_HINT}>
-        <input autoFocus value={name} placeholder="e.g. Hot water system" onChange={(e) => setName(e.target.value)} />
+      <Field label="Name" text={name} hint={DESCRIPTION_HINT} help="What it does, such as Hot water system or Pump A.">
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Inside">
-        <PositionPicker positions={positions} value={parent} onChange={setParent} />
+      <Field label="Inside" help="The position it's part of: the pump an impeller sits in.">
+        <PositionPicker positions={positions} value={parent} onChange={setParent} emptyLabel={emptyLabel}
+                        current={parentId && parentName ? { id: parentId, name: parentName } : null} />
       </Field>
       {places.length > 0 && (
         <Field label="Location (where it physically is; what's inside follows)">
@@ -104,11 +109,11 @@ export function NewPositionModal({ positions, parentId = null, locations = null,
           </Select>
         </Field>
       )}
-      <Field label="Tag (optional)">
-        <input value={tag} placeholder="e.g. =HOUSE.HWS" onChange={(e) => setTag(e.target.value)} />
+      <Field label="Tag (optional)" help="Its code on drawings, such as =HOUSE.HWS or P-201.">
+        <input value={tag} onChange={(e) => setTag(e.target.value)} />
       </Field>
-      <Field label="Class (optional, to compare like positions)">
-        <input value={positionClass} placeholder="e.g. Electric storage water heater" onChange={(e) => setPositionClass(e.target.value)} />
+      <Field label="Class (optional, to compare like positions)" help="Such as Electric storage water heater.">
+        <input value={positionClass} onChange={(e) => setPositionClass(e.target.value)} />
       </Field>
     </FormModal>
   );

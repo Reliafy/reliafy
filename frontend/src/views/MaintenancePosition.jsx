@@ -77,7 +77,7 @@ export default function MaintenancePosition() {
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState(null);
-  const [positions, setPositions] = useState([]);
+  const [positions, setPositions] = useState(null);
 
   const refresh = useCallback(() => {
     getMaintenancePosition(id).then(setP).catch((e) => setError(e.message));
@@ -85,6 +85,7 @@ export default function MaintenancePosition() {
   useEffect(() => refresh(), [refresh]);
 
   const openChild = () => {
+    setPositions(null);
     getMaintenanceOverview().then((d) => setPositions(flatten(d.tree))).catch(() => {});
     setModal("child");
   };
@@ -291,7 +292,7 @@ export default function MaintenancePosition() {
                            onDone={(wo) => navigate(`/maintenance/work-orders/${wo.id}`)} />
       )}
       {modal === "child" && (
-        <NewPositionModal positions={positions} parentId={id} onClose={() => setModal(null)}
+        <NewPositionModal positions={positions} parentId={id} parentName={p.name} onClose={() => setModal(null)}
                           onCreated={(c) => navigate(`/asset-register/positions/${c.id}`)} />
       )}
     </div>

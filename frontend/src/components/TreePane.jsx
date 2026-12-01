@@ -374,6 +374,8 @@ function TreeBit({ r, v, open, phone, query, rcm, table, pinRoot, onGoto, info =
         <Highlight text={label(r)} query={query} />
         {r.ref?.via && <span className="sr-only"> (not at this place)</span>}
       </span>
+      {/* A name another row has too: the row it sits in, so the right one is picked. */}
+      {r.where && !isRcmRow(r) && <span className="tp-on" title={`${label(r)} in ${r.where}`}>in {r.where}</span>}
       {r.type === "cause" && <span className="tp-on" title={causeTip(r)}>on {r.ref.on}</span>}
       {/* A work package's task, listed under it: where the task is (it shows there too). */}
       {r.type === "mpref" && r.ref.on && <span className="tp-on" title={`${label(r)} is on ${r.ref.on}`}>on {r.ref.on}</span>}

@@ -44,8 +44,10 @@ export function flatten(tree, depth = 0, out = [], path = []) {
 }
 
 // `text`: the input's value, for a field with a length limit (a name or a title):
-// a count shows as it nears `max`, and past it, what to do (`hint`).
-export function Field({ label, children, text, max = SHORT_TEXT, hint }) {
+// a count shows as it nears `max`, and past it, what to do (`hint`). `help`: one line under
+// the box saying what goes in it (an example lives here, never as a placeholder that reads as
+// a value already filled in).
+export function Field({ label, children, text, max = SHORT_TEXT, hint, help = null }) {
   const note = text === undefined ? null : lengthNote(text, max, hint);
   return (
     <label className="login-field">
@@ -53,6 +55,7 @@ export function Field({ label, children, text, max = SHORT_TEXT, hint }) {
       {children}
       {note && <small className={note.over ? "maint-length maint-length-over" : "maint-length"}
                       role={note.over ? "alert" : undefined}>{note.text}</small>}
+      {!note && help && <small className="maint-length">{help}</small>}
     </label>
   );
 }
@@ -255,12 +258,14 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
 // One position from a tree, by typing (the shared Select with its search box): each
 // by name and tag, with the way down to it under the name (positionPicker.js), so a
 // tree of hundreds is found by a tag, a name or the system it's in. `positions`: from
-// flatten(). emptyLabel null: one must be chosen (no "None").
-export function PositionPicker({ positions, value, onChange, emptyLabel = "None (top level)", "aria-label": ariaLabel }) {
+// flatten(); null while they're being read (the box says so). emptyLabel null: one must be
+// chosen (no "None"). `current` ({id, name}): the one already chosen, shown by name meanwhile.
+export function PositionPicker({ positions, value, onChange, emptyLabel = "None (top level)", current = null, "aria-label": ariaLabel }) {
+  const loading = positions == null;
   return (
     <Select value={value || ""} onChange={(v) => onChange(v || null)} searchable ariaLabel={ariaLabel}
-            options={positionOptions(positions, emptyLabel)} placeholder={emptyLabel ?? "Choose a position…"}
-            className="position-picker" />
+            options={positionOptions(loading ? [] : positions, loading && !value ? "Loading positions…" : emptyLabel, current)}
+            placeholder={emptyLabel ?? "Choose a position…"} className="position-picker" />
   );
 }
 
@@ -305,20 +310,29 @@ export function useSendOnce(onSubmit, canSubmit = true) {
 // `pendingLabel` (default "Saving…"), and a second click, double-click or
 // Enter sends nothing more (a ref, set before React draws again). A refusal
 // shows in the modal, in the server's words, or what to do when there was no
-// answer at all.
-export function FormModal({ title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, children }) {
+// answer at all. `missing`: what the form still needs while the button is greyed ("Give the
+// product a name."), said beside the button, so it's never greyed without a reason.
+export function FormModal({ title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, missing = null, children }) {
   const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
+  const why = !canSubmit && !busy && missing ? missing : null;
+  const buttons = (
+    <>
+      <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
+      <button className={danger ? "secondary danger" : undefined} onClick={submit} disabled={busy || !canSubmit} aria-busy={busy || undefined}
+              title={why || undefined}>{busy ? pendingLabel : submitLabel}</button>
+    </>
+  );
   return (
     <Modal
       title={title}
       locked={busy}
       onClose={onClose}
-      footer={
+      footer={missing == null ? buttons : (
         <>
-          <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className={danger ? "secondary danger" : undefined} onClick={submit} disabled={busy || !canSubmit} aria-busy={busy || undefined}>{busy ? pendingLabel : submitLabel}</button>
+          <span className="hint" role="status">{why}</span>
+          <div className="row">{buttons}</div>
         </>
-      }
+      )}
     >
       {error && <div className="card error">{error}</div>}
       <div className="rcm-form">{children}</div>

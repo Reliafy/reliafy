@@ -1,0 +1,104 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { getMaintenancePosition, getPositionClass, setClassCosts } from "../api.js";
+import Fold from "./ui/Fold.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import { costsBody, costsClassKey, costsProblem, costsSummary } from "../classCosts.js";
+import { saveErrorText } from "../confirm.js";
+
+// What a failure and a planned replacement cost at a position, kept on its class (so every
+// position of the class shares them; a failure mode's own figures on the RCM tab win). A fold
+// beside the position's facts on its Summary and on a life model's details, so they're found
+// where people look (persona runs, Dec 2026: the class page was the only way in).
+//
+//   position     the position's read (getMaintenancePosition), or
+//   positionId   to read it here (a model's details)
+//   designRowId  a product's design row: its class is itself
+//   name         the position's name, for the words when it has no class
+
+const EMPTY = { planned_cost: "", failure_cost: "", downtime_hours: "", downtime_rate: "" };
+const formOf = (c) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, c?.[k] ?? ""]));
+
+export default function ClassCosts({ position = null, positionId = null, designRowId = null, name = "" }) {
+  const [read, setRead] = useState(position);
+  const [cls, setCls] = useState(null); // the class's read, or {error}
+  const [form, setForm] = useState(EMPTY);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState(null);
+  useEffect(() => { setRead(position); }, [position]);
+  useEffect(() => {
+    if (position || !positionId) return undefined;
+    let live = true;
+    getMaintenancePosition(positionId).then((d) => live && setRead(d), () => live && setRead({ id: positionId }));
+    return () => { live = false; };
+  }, [position, positionId]);
+  const key = costsClassKey(read, { designRowId });
+  useEffect(() => {
+    let live = true;
+    setCls(null);
+    setSaid(null);
+    if (!key) return undefined;
+    getPositionClass(key).then((d) => { if (!live) return; setCls(d); setForm(formOf(d.costs)); },
+      (e) => live && setCls({ error: e }));
+    return () => { live = false; };
+  }, [key]);
+  if (!read && !designRowId) return null;
+  const label = cls?.position_class || key;
+  const problem = costsProblem(form);
+  const save = async (e) => {
+    e.preventDefault();
+    if (problem || busy) return;
+    setBusy(true);
+    setSaid(null);
+    try {
+      const d = await setClassCosts(costsBody(key, form));
+      setCls(d);
+      setForm(formOf(d.costs));
+      setSaid({ text: `Saved for every ${label} position.` });
+    } catch (err) {
+      setSaid({ text: saveErrorText(err, { offline: navigator.onLine === false }), error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const field = (k, labelText, help = null, optional = false) => (
+    <Field label={labelText} help={help} optional={optional}>
+      <TextInput type="number" inputMode="decimal" min="0" step="any" value={form[k]} disabled={busy}
+                 onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setSaid(null); }} />
+    </Field>
+  );
+  return (
+    <Fold title="Failure and replacement costs" summary={cls && !cls.error ? costsSummary(cls.costs) : ""}
+          open={open} onToggle={setOpen} className="class-costs">
+      {!key ? (
+        <p className="td-quiet">
+          Costs are kept per class, so like positions share them. Give {name || read?.name || "this position"} a class
+          first{read?.id ? <> on <Link to={`/asset-register/positions/${read.id}`}>its page</Link></> : null}; a failure
+          mode's own costs go on the RCM tab.
+        </p>
+      ) : cls?.error ? (
+        <p className="field-error" role="alert">Couldn't read the costs of {key}: {cls.error.message}</p>
+      ) : !cls ? (
+        <p className="td-quiet">Reading the costs…</p>
+      ) : (
+        <form className="td-fit-form" onSubmit={save} aria-label={`Costs of a ${label}`}>
+          <p className="td-quiet">Kept on the class {label}: every position of it shares them. A failure mode's own costs (RCM tab) win.</p>
+          {field("failure_cost", "A failure costs to put right", "Repair, parts and any damage.")}
+          {field("planned_cost", "A planned replacement costs", "Changed before it fails, as planned.")}
+          {field("downtime_hours", "A failure keeps it out of use (hours)", null, true)}
+          {field("downtime_rate", "An hour out of use costs", null, true)}
+          {(problem || said) && (
+            <p className={problem || said?.error ? "field-error" : "td-quiet"} role={problem || said?.error ? "alert" : "status"}>
+              {problem || said.text}
+            </p>
+          )}
+          <div className="td-fit-btns">
+            <button type="submit" className="secondary sm" disabled={busy || !!problem}>{busy ? "Saving…" : "Save costs"}</button>
+          </div>
+        </form>
+      )}
+    </Fold>
+  );
+}

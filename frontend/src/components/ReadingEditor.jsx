@@ -28,8 +28,13 @@ import { recordEndIssue } from "../recurrentMapping.js";
 // no failure status needed (c is optional, under More columns) and no "every row failed" tick.
 // ``onLeaveOut(col)``: leave out the rows with no value in x (the new-dataset
 // dialog reads its file again without them); offered beside that note.
-export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null }) {
-  const issues = readingIssues(reading, facts, nRows, { readings }).map((i) => (
+// ``need``: roles the fit in hand needs that are usually folded under More columns (i, for a
+// condition-and-life fit): shown first, not folded, and not marked optional.
+export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null, need = [] }) {
+  const mainRows = readings ? READINGS_MAIN : READING_MAIN;
+  const moreRows = readings ? READINGS_MORE : READING_MORE;
+  const promoted = need.filter((r) => moreRows.includes(r));
+  const issues = readingIssues(reading, facts, nRows, { readings, need }).map((i) => (
     i.kind === "blank-x" && onLeaveOut && !disabled
       ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${i.n.toLocaleString("en-US")} rows`}`, onClick: () => onLeaveOut(i.col) } }
       : i));
@@ -96,12 +101,13 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
         x2Unit={reading.x2_unit}
         onX2UnitChange={(u) => update((cur) => ({ ...cur, x2_unit: u }))}
         facts={facts}
-        rows={readings ? READINGS_MAIN : READING_MAIN}
-        more={readings ? READINGS_MORE : READING_MORE}
+        rows={[...promoted, ...mainRows]}
+        more={moreRows.filter((r) => !promoted.includes(r))}
         lifeRules
         words={{
           ...(readings ? { x: "when each reading was taken", c: "optional: failed or still running, where known" } : {}),
-          i: readings ? "which item (unit, pump, tag) each reading belongs to" : "optional: which item (unit, pump, tag) each row belongs to",
+          i: readings ? "which item (unit, pump, tag) each reading belongs to"
+            : `${promoted.includes("i") ? "" : "optional: "}which item (unit, pump, tag) each row belongs to`,
           m: readings ? "each reading's value" : "optional: a measured value, for readings",
           e: "optional: each failure's mode (the state entered)",
           s: "optional: the state the unit was in during this row (multi-state data)",

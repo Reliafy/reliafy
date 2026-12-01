@@ -396,6 +396,13 @@ def update_position(position_id: str, body: dict = Body(...),
     return _run(go)
 
 
+@router.post("/positions/{position_id}/never-fails")
+def set_never_fails(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """{never_fails: true}: the position never fails (a frame: it always works), so it wants no life
+    model and its RBD block is Working; false: it can fail again."""
+    return _run(m.set_never_fails, position_id, body.get("never_fails", True))
+
+
 @router.post("/positions/{position_id}/fit")
 def fit(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     return _run(m.fit, position_id, body.get("item_id"), body.get("new_item"), body.get("on"),

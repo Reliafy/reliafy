@@ -16,6 +16,10 @@ The help drawer follows the same focus rules (`useDialogFocus` and `trapTab` in 
 
 `title` (the heading, which names the dialog for screen readers), `onClose`, `locked`, `footer` (its buttons, primary last), `className`, `overlayClassName` (e.g. a dialog that becomes a sheet on a phone), children.
 
+## A form in a dialog (FormModal)
+
+`FormModal` (`MaintenanceParts.jsx`) is a modal with Cancel and its submit button. A greyed submit always says why: pass `missing` (the words, naming the field: "Give the product a name to create it."), shown as the footer's note beside the buttons while it's greyed and as the button's tooltip. Examples go in a field's help line ("Such as PS-200"), never as a placeholder, which reads as a value already filled in.
+
 ## Look
 
 `radius-lg`, `shadow-lg`, over the `scrim`. The close button is the × at the top right.

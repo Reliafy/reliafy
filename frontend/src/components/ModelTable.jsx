@@ -28,6 +28,7 @@ import { strategyHeadline } from "../positionStrategy.js";
 import "./MeasurementTable.css";
 import "./ModelTable.css";
 import LibraryRecordPicker, { PickedRecord } from "./LibraryRecordPicker.jsx";
+import ClassCosts from "./ClassCosts.jsx";
 import { adjustRequest } from "../modelAdjust.js";
 import { LIFE_UNITS, listedUnit } from "../lifeUnits.js";
 
@@ -297,6 +298,12 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               </dl>
             </section>
           </>
+        )}
+        {link.position_id && (
+          <section aria-label="Costs">
+            <h3 className="ml-h">Costs</h3>
+            <ClassCosts positionId={link.position_id} />
+          </section>
         )}
         <section aria-label="Used by">
           <h3 className="ml-h">Used by</h3>

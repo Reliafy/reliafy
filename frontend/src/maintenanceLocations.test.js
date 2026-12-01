@@ -47,3 +47,17 @@ test("a location's counts read as a line", () => {
   assert.equal(countsText({ positions: 1, fitted_items: 0, items: 0, open_work_orders: 0 }), "1 position");
   assert.equal(countsText(null), "");
 });
+
+test("a place's positions, for Inside there: each once, with the way down to it", async () => {
+  const { placePositions } = await import("./maintenanceLocations.js");
+  const loc = { systems: [
+    { positions: [{ id: "p", name: "Dredge pump", tag: "P-201", path: "Dredge pump" },
+      { id: "i", name: "Impeller", path: "Dredge pump › Impeller" }] },
+    { positions: [{ id: "p", name: "Dredge pump", path: "Dredge pump" }] },
+  ] };
+  assert.deepEqual(placePositions(loc), [
+    { id: "p", name: "Dredge pump", tag: "P-201", depth: 0, path: [] },
+    { id: "i", name: "Impeller", tag: "", depth: 1, path: ["Dredge pump"] },
+  ]);
+  assert.deepEqual(placePositions(null), []);
+});

@@ -316,7 +316,7 @@ export default function JointNewPage() {
             />
           )}
           {!editing && issueList(lifeIssues, startChange)}
-          <ReadingChange name={dataset.name} rd={rd} />
+          <ReadingChange name={dataset.name} rd={rd} need={["i"]} />
 
           <h3 className="joint-h3">Measurements</h3>
           <p className="muted-line m-0">m is what was measured on each item over time: readings, not covariates.</p>

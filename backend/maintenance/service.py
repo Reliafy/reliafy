@@ -1036,6 +1036,12 @@ def _position_created(s: GraphStore, org: str, p: dict) -> None:
         s.put_edge(org, "LOCATED_AT", p["id"], p["location_id"])
 
 
+def _position_never_fails_set(s: GraphStore, org: str, p: dict) -> None:
+    """A position marked as never failing (a frame, a bracket: it always works) or back to one
+    that can fail. Dec 2026, planning #1008."""
+    s.patch_node(org, p["id"], {"never_fails": bool(p.get("never_fails"))})
+
+
 def _position_updated(s: GraphStore, org: str, p: dict) -> None:
     changes = {k: v for k, v in p["changes"].items() if k not in ("parent_id", "location_id")}
     if changes:
@@ -3085,6 +3091,7 @@ def _failure_report_verified(s: GraphStore, org: str, p: dict) -> None:
 PROJECTORS = {
     "position.created": _position_created,
     "position.updated": _position_updated,
+    "position.never_fails_set": _position_never_fails_set,
     "location.created": _location_created,
     "item.created": _item_created,
     "item.placed": _item_placed,
@@ -3438,6 +3445,16 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
           | ({"operating_context": context} if context else {}))
         return self._get(pid, "Position")
 
+    def set_never_fails(self, position_id: str, never_fails=True) -> dict:
+        """Mark a position as never failing (a frame, a bracket: it always works), or as one that
+        can fail again. Marked, it wants no life model: the Models tab says so instead of "No model
+        yet", and an RBD built from what's inside its parent draws its block as Working."""
+        p = self._get(position_id, "Position")
+        on = _flag_value(never_fails, "never_fails")
+        if bool(p.get("never_fails")) != on:
+            self._emit("position.never_fails_set", {"id": position_id, "never_fails": on})
+        return self.position(position_id)
+
     def update_position(self, id: str, **changes) -> dict:
         """Change a position's name, tag, class, description or operating context ("" clears
         it), move it (parent_id), or set where it is (location_id; None or "" clears it:
@@ -3621,6 +3638,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 "on": today,
             } | ({"location_id": at} if at else {})
               | ({"operating_context": src["operating_context"]} if src.get("operating_context") else {}))
+            if src.get("never_fails"):
+                self._emit("position.never_fails_set", {"id": pid, "never_fails": True})
             mode_ids = {}
             for fm in modes:
                 mode_ids[fm["id"]] = copied_modes[fm["id"]] = new_id()
@@ -15559,6 +15578,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             shape[pid] = {
                 "id": pid, "name": p["name"], "tag": p.get("tag", ""),
                 "position_class": p.get("position_class", ""), "parent_id": parent[pid],
+                **({"never_fails": True} if p.get("never_fails") else {}),
                 "carried_by": {"id": up, "name": items[up].get("name", "")} if up else None,
                 "item": self._item_brief(items.get(fitted_item.get(pid, ""))),
                 "location_id": located_at.get(pid) if located_at.get(pid) in locations else None,
@@ -15693,6 +15713,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 **{k: row[k] for k in ("id", "name", "tag", "position_class", "parent_id")},
                 "class_key": self._class_key(p),
                 **{k: row[k] for k in ("carried_by", "item", "location_id", "location")},
+                **({"never_fails": True} if row.get("never_fails") else {}),
                 # On it and on the item fitted there now (whose tasks show on its page).
                 "status": _add_status(_blank_status(), own, status.get(item["id"]) if item else None),
                 # The position's own, as the tree always gave them.
@@ -16008,8 +16029,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             row = {"id": pid, "name": r["name"], "parent_id": r["parent_id"]}
             if pid in sets:  # in a redundancy set: the tree's badge
                 row["redundancy"] = sets[pid]
-            for key in ("tag", "position_class", "location_id", "location", "carried_by"):
-                if r[key]:
+            for key in ("tag", "position_class", "location_id", "location", "carried_by", "never_fails"):
+                if r.get(key):
                     row[key] = r[key]
             row.update(self._design_class_marks(r))
             if r.get("via"):  # its parent, outside this place (one of `ancestors`)
@@ -16074,6 +16095,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             # the design position it implements when built from a product, else that text.
             "class": self._class_view(self._class_key(p)) if self._class_key(p) else None,
             "operating_context": p.get("operating_context", ""),
+            # Marked as never failing (always works): no life model is wanted, and its RBD block is Working.
+            "never_fails": bool(p.get("never_fails")),
             "path": path, "retired": bool(p.get("retired")),
             # The asset it's in (the Explorer's ?root=), so a link to the Explorer opens that asset
             # alone at once instead of reading the whole register to find it.

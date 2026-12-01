@@ -9,6 +9,7 @@ import { Checkbox } from "./ui/Controls.jsx";
 import { roughDateValue } from "../maintenanceFields.js";
 import { consequenceShort, isOpen, statusLabel } from "../failureReports.js";
 import { buildProblem, itemPagePath, itemTreePath, revText } from "../products.js";
+import { nameMissing } from "../maintenanceText.js";
 import Loading from "./ui/Loading.jsx";
 
 // Where one report is: its item's tree, on the Failure reports tab, opened on it.
@@ -84,13 +85,13 @@ export function NewProductModal({ onClose, onDone }) {
   const [number, setNumber] = useState("");
   const [rev, setRev] = useState("A");
   return (
-    <FormModal title="New product" submitLabel="Create" canSubmit={!!name.trim()} onClose={onClose}
+    <FormModal title="New product" submitLabel="Create" canSubmit={!nameMissing(name)} missing={nameMissing(name, "the product")} onClose={onClose}
                onSubmit={async () => onDone(await createProduct({ name: name.trim(), part_number: number.trim(), rev: rev.trim() }))}>
-      <Field label="Name" text={name}><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
-      <Field label="Part number (optional)" hint="A new part in the catalogue: its bill of materials is the product's parts list.">
-        <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="e.g. PS-200" />
+      <Field label="Name" text={name} help="Such as IN-8 line inspection drone."><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
+      <Field label="Part number (optional)" help="Its code, such as PS-200: a new part in the catalogue, whose bill of materials is the product's parts list.">
+        <input value={number} onChange={(e) => setNumber(e.target.value)} />
       </Field>
-      <Field label="Revision"><input value={rev} onChange={(e) => setRev(e.target.value)} placeholder="e.g. A" /></Field>
+      <Field label="Revision" help="Such as A or 2.1."><input value={rev} onChange={(e) => setRev(e.target.value)} /></Field>
       <p className="lib-date">Then add its functional structure (what each part of it does) on its page, and build items from it.</p>
     </FormModal>
   );
