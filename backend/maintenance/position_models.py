@@ -857,6 +857,46 @@ def repairable_rate_now(m, link: dict, doc, model: dict) -> dict:
     return {**model, "numbers": out}
 
 
+def ages_now(m, fetch, position_id: str) -> list[dict]:
+    """Each life attached to a position (not its RBD or a parts count), with the fitted item's age now
+    in that life's own unit: the age its forecasts, missions and model panel read
+    (rbd_tree_plan.block_age). A life in a measure of use reads the nearest counter in that unit: the
+    item's own, the position's, one on a position above it, or one on the asset it's at (a set, an
+    aircraft), so a counter on the asset ages every part in it. Each row: {link_id, model, unit, age,
+    basis, note, fitted_on, counter {id, name, on {id, name, kind}}} or {link_id, model, unit, age None,
+    reason}. ``life_data`` stays the calendar (days in service, for fitting)."""
+    from backend.maintenance import rbd_tree_plan
+
+    position = m.s.node(m.org, position_id)
+    if position is None:
+        return []
+    out = []
+    for link in m._model_links(position_id):
+        if link.get("model_type") == "rbd" or is_prediction(link):
+            continue
+        doc = fetch(link["model_type"], link["model_id"])
+        unit = str(((getattr(doc, "results", None) or {}).get("unit") or "") if doc is not None else "").strip()
+        row = {"link_id": link["id"], "model": link.get("name") or "", "unit": unit}
+        if not unit:
+            out.append(row | {"age": None, "reason": "its life has no unit" if doc is not None
+                              else "its model can't be opened"})
+            continue
+        got = rbd_tree_plan.block_age(m, position, unit)
+        if got.get("age") is None:
+            out.append(row | {"age": None, "reason": got.get("reason") or "no age to read"})
+            continue
+        row |= {"age": round(float(got["age"]), 2), "basis": got.get("basis") or "", "note": got.get("note") or "",
+                "fitted_on": got.get("fitted_on")}
+        counter = got.get("counter")
+        if counter and counter.get("id"):
+            held = m.s.out(m.org, counter["id"], "ON")
+            row["counter"] = {"id": counter["id"], "name": counter.get("name") or "",
+                              "on": held and {"id": held[0]["id"], "name": held[0].get("name") or "",
+                                              "kind": held[0]["label"].lower()} or None}
+        out.append(row)
+    return out
+
+
 def is_prediction(link: dict) -> bool:
     """A parts-count row: the position's own (role prediction), or a built item's copy of its
     design's (role design, from a prediction)."""

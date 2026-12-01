@@ -121,6 +121,11 @@ the day a new unit went in. Type numbers as 2,900 or 2900. It says which parts
 it ages: every part here and below with a life model in that unit, unless one
 has a nearer counter in the same unit.
 
+Each part's **Summary** then shows its age under **Life model**, in its life's
+unit and read on the counter that counts it ("Age now: 400 flight hours, from
+Airframe flight hours on Survey aircraft"). A part with no counter of its own
+says which of the asset's counters it's counted on.
+
 For later readings, or earlier ones from a logbook, press **Readings…** beside
 the counter: give the value and the day it was read (today or any day before),
 then **Add reading**. Its history is listed under it, newest first. A wrong

@@ -739,6 +739,15 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     else:
         from backend.services import running_clock
 
+        # Its counter in that unit (its own, one above it, or the asset's): said, never "set a duty" when
+        # a counter is there already.
+        counter = m._use_counter(pos["id"], unit) if unit else None
+        if counter is not None:
+            held = m.s.out(m.org, counter["id"], "ON")
+            where = f" on {held[0]['name']}" if held and held[0]["id"] != pos["id"] else ""
+            return None, {**brief, "reason": (f"this life is in {unit}: {counter['name']}{where} gives its age, but "
+                                              "lives are laid on dates in operating hours or calendar time only "
+                                              "for now")}
         if unit and running_clock.is_use(unit):
             why = running_clock.refusal(unit, "days", running_clock.for_position(m, pos["id"]))
             if why:
@@ -746,11 +755,8 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
             # The duty gives a rate in it, but RePyability lays lives on dates in operating time only.
             return None, {**brief, "reason": (f"this life is in {unit}: its duty gives {unit} a day, but lives are "
                                               "laid on dates in operating hours or calendar time only for now")}
-        counter = svc._counter_on(m.s, m.org, pos["id"], unit) if unit else None
         what = unit or "a unit not given"
-        return None, {**brief, "reason": (f"this life is in {what}: only lives in operating hours or calendar time "
-                                          "are laid on dates for now" if counter else
-                                          f"this life is in {what}: no {what} counter here, and only lives in "
+        return None, {**brief, "reason": (f"this life is in {what}: no {what} counter here, and only lives in "
                                           "operating hours or calendar time are laid on dates for now")}
     cost, cost_basis, consequence = _cost_per_failure(m, pos, mode_ids)
     end = end_excl - timedelta(days=1)
