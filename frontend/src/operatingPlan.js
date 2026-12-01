@@ -295,7 +295,7 @@ export function overnightTimes(form) {
 }
 
 // The plan in words: "Monday to Friday, 06:00 to 22:00", "3 hours a day".
-export function planWords(plan) {
+export function planWords(plan, { runs = true } = {}) {
   const bg = plan.background;
   let text;
   if (bg.kind === "continuous") text = "All the time";
@@ -313,7 +313,7 @@ export function planWords(plan) {
   if (plan.utilisation) text += `, ${Math.round(plan.utilisation * 100)}% utilisation`;
   for (const m of plan.meters || []) text += `; about ${Number(m.amount).toLocaleString("en-GB")} ${m.meter} a ${m.per}`;
   const n = (plan.specific || []).reduce((t, s) => t + s.runs.length, 0);
-  if (n) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
+  if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
   return text;
 }
 
@@ -332,4 +332,13 @@ export function bookedRuns(plan) {
     to: sorted.reduce((m, r) => (r[1] > m ? r[1] : m), sorted[0][1]).slice(0, 10),
     hours: Math.round(hours * 10) / 10,
   };
+}
+
+// The booked runs in words: "14 runs, 4 Jan to 17 Jan 2027 · 224 h"; "" with none. `fmt` formats
+// an ISO day.
+export function bookedWords(plan, fmt) {
+  const b = bookedRuns(plan);
+  if (!b) return "";
+  const days = b.from === b.to ? fmt(b.from) : `${fmt(b.from)} to ${fmt(b.to)}`;
+  return `${b.count.toLocaleString("en-AU")} run${b.count === 1 ? "" : "s"}, ${days} · ${b.hours.toLocaleString("en-AU", { maximumFractionDigits: 1 })} h`;
 }

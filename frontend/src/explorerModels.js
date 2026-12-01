@@ -9,6 +9,7 @@
 // drawn by ModelTable.jsx. The links come from GET /api/maintenance/position-models.
 
 import { classKey } from "./positionClass.js";
+import { formatNumber } from "./format.js";
 import { handbookCovariates } from "./predictions.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 import { strategiesFor, strategyKey } from "./positionStrategy.js";
@@ -35,13 +36,11 @@ export const MODEL_COLUMNS = [
 export const MODEL_USUAL = MODEL_COLUMNS.filter((c) => c.usual !== false).map((c) => c.id);
 export const MODEL_TREE_HEAD = "Position, its models and their missions";
 
-// A number to 3–4 significant figures, thousands separated; "—" for none.
+// A number in the app's shared format (format.js formatNumber: three significant figures,
+// thousands separated), so a model's mean life reads the same here as on its own page (it was
+// four figures here, 5,324 h beside the page's 5,320 h); "—" for none.
 export function fmt(v) {
-  const x = Number(v);
-  if (v == null || !Number.isFinite(x)) return "—";
-  if (x !== 0 && (Math.abs(x) < 0.001 || Math.abs(x) >= 1e9)) return x.toPrecision(3);
-  const sig = Math.abs(x) >= 1000 ? 4 : 3;
-  return Number(x.toPrecision(sig)).toLocaleString("en-AU", { maximumFractionDigits: 6 });
+  return formatNumber(v);
 }
 
 // The bound beside a fitted number: "1,410–2,530" (two-sided), or "≥ 467" (one-sided
