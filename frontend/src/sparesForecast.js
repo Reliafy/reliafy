@@ -10,7 +10,7 @@
 export const VIEWS = [
   { value: "spares", label: "Spares", path: "/forecasts/spares", title: "Spares forecast",
     purpose: "How many spares a set of units will use over a horizon, and how many to hold: a quick forecast, not saved." },
-  { value: "hours", label: "Labour hours", path: "/forecasts/hours", title: "Hours forecast",
+  { value: "hours", label: "Hours", path: "/forecasts/hours", title: "Hours forecast",
     purpose: "The maintenance hours a set of units will need over a horizon: planned task hours plus corrective hours. A quick forecast, not saved." },
   { value: "costs", label: "Costs", path: "/forecasts/costs", title: "Cost forecast",
     purpose: "What a set of units will cost to maintain over a horizon: planned work, corrective work and spares. A quick forecast, not saved." },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Chip from "./ui/Chip.jsx";
+import WhereItLives from "./ui/WhereItLives.jsx";
 import Section, { AddRow } from "./ui/Section.jsx";
 import ClampLines from "./ui/ClampLines.jsx";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
@@ -117,9 +118,10 @@ function StatusChips({ r, position, version }) {
   );
 }
 
-// Everything here and below (summaryRollup.js), each a chip that opens the tab listing them.
-function Rollup({ r, design }) {
-  const { pathname, search } = useLocation();
+// The counts here and below (GET /rollup), read once for the row: the Here and below chips and the
+// Measurements list (the points below it, each with where it lives) both use them.
+function useRollup(r) {
+  const { search } = useLocation();
   const root = new URLSearchParams(search).get("root");
   const wanted = r.type === "pos" || r.type === "loc";
   const [state, setState] = useState({ key: null, data: null, error: null });
@@ -131,7 +133,13 @@ function Rollup({ r, design }) {
       (e) => live && setState({ key, data: null, error: e.message }));
     return () => { live = false; };
   }, [key, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!wanted || state.key !== key) return null;
+  return wanted && state.key === key ? state : null;
+}
+
+// Everything here and below (summaryRollup.js), each a chip that opens the tab listing them.
+function Rollup({ r, design, state }) {
+  const { pathname, search } = useLocation();
+  if (!state) return null;
   if (state.error) return <p className="td-quiet">The counts below this row didn't load: {state.error} Choose it again to retry.</p>;
   const chips = rollupChips(state.data, { design: design || state.data?.design });
   if (!chips.length) return null;
@@ -650,6 +658,10 @@ function OperatingPlanLine({ r }) {
 }
 
 const SHOWN_POINTS = 6;
+// A point's latest reading in words: "2,610 hours · read 1 Dec 2026", or that it has none.
+const pointMeta = (m) => (m.reading != null
+  ? `${m.reading.toLocaleString("en-AU")} ${m.unit || ""}`.trim() + (m.read_at ? ` · read ${fmtDated(m.read_when || m.read_at, m.read_precision)}` : "")
+  : "No reading yet");
 const ALARM = { low: "Below its alarm limit", high: "Above its alarm limit" };
 
 // `onAddCounter`: Add a counter…, shown even with nothing measured yet. `added`: counters just added
@@ -657,14 +669,19 @@ const ALARM = { low: "Below its alarm limit", high: "Above its alarm limit" };
 // after the add said it was done). A hand-read counter's Readings… opens Add a reading and its
 // history under its row. `place`: an asset that's a location (its counters age every part on it).
 // `here`: the position's id; counters elsewhere that count its use (the asset's) are named when it has none.
-function Measurements({ data, fullPage, onAddCounter = null, added = [], place = false, onChanged = null, here = null }) {
+// `below`: the rollup's points_below (counters and readings on the parts below, each with `subject`,
+// where it lives) and `belowCount` how many there are in all: listed after its own, as every tab
+// rolls up.
+function Measurements({ data, fullPage, onAddCounter = null, added = [], place = false, onChanged = null, here = null,
+  below = [], belowCount = 0 }) {
   const [open, setOpen] = useState(null); // the counter whose readings are open
   const [fresh, setFresh] = useState({}); // a counter as read again after a reading here
   const listed = data?.measurements || [];
   const known = new Set(listed.map((m) => m.id));
   const points = [...listed, ...added.filter((m) => !known.has(m.id))]
     .map((m) => (fresh[m.id] ? { ...m, ...fresh[m.id] } : m)).filter((m) => !m.retired);
-  if (!points.length && !onAddCounter) return null;
+  const under = (below || []).filter((m) => !m.retired && !known.has(m.id));
+  if (!points.length && !under.length && !onAddCounter) return null;
   const readable = (m) => m.kind === "counter" && m.source !== "automated" && !m.derived;
   const changed = (m) => (p) => {
     if (p?.id) setFresh((f) => ({ ...f, [m.id]: p }));
@@ -673,26 +690,37 @@ function Measurements({ data, fullPage, onAddCounter = null, added = [], place =
   const sorted = [...points].sort((a, b) => ((b.status !== "ok") - (a.status !== "ok")));
   const alarms = points.filter((m) => m.status && m.status !== "ok").length;
   return (
-    <Section title={place ? "Counters" : "Measurements"} count={points.length || null}
+    <Section title={place ? "Counters" : "Measurements"} count={points.length + (belowCount || under.length) || null}
              action={onAddCounter ? { label: "Add a counter…", onClick: onAddCounter } : null}>
-      {!points.length && (place
+      {!points.length && !under.length && (place
         ? <p className="td-quiet">No counter on this asset yet. One counter here (run hours, landings, starts) ages every part on it with a life in its unit: no need for one on each part.</p>
         : countedFrom(data?.ages, here).length
           ? <p className="td-quiet">Nothing measured here. Its use is counted on {countedFrom(data?.ages, here).map((c) => `${c.name} (on ${c.on.name})`).join(" and ")}, which gives it its age.</p>
           : <p className="td-quiet">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>)}
+      {!points.length && under.length > 0 && !place && (
+        <p className="td-quiet">Nothing measured on this position itself. Below it:</p>
+      )}
       <ul className="td-rows">
         {sorted.slice(0, SHOWN_POINTS).map((m) => (
           <Row key={m.id} title={m.name}
-               meta={m.reading != null
-                 ? `${m.reading.toLocaleString("en-AU")} ${m.unit || ""}`.trim() + (m.read_at ? ` · read ${fmtDated(m.read_when || m.read_at, m.read_precision)}` : "")
-                 : "No reading yet"}
+               meta={pointMeta(m)}
                chips={m.status && m.status !== "ok" ? <Chip tone="danger">{ALARM[m.status] || m.status}</Chip> : null}
                act={readable(m) ? { label: open === m.id ? "Close" : "Readings…", expanded: open === m.id,
                                     ariaLabel: open === m.id ? `Close ${m.name}'s readings` : `Add a reading to ${m.name}, or see its history`,
                                     onClick: () => setOpen((o) => (o === m.id ? null : m.id)) } : null}
                after={open === m.id ? <CounterReadings point={m} onChanged={changed(m)} /> : null} />
         ))}
+        {under.map((m) => (
+          <Row key={m.id} title={m.name} meta={pointMeta(m)}
+               chips={<>
+                 {m.status && m.status !== "ok" ? <Chip tone="danger">{ALARM[m.status] || m.status}</Chip> : null}
+                 <WhereItLives rec={m} here={here} className="td-where" />
+               </>} />
+        ))}
       </ul>
+      {belowCount > under.length && (
+        <p className="td-quiet">{n(belowCount - under.length, "more measurement")} below: see {tabPlace("measurements")}.</p>
+      )}
       {(points.length > SHOWN_POINTS || alarms > 0) && fullPage && (
         <Link className="td-more" to={fullPage}>
           {points.length > SHOWN_POINTS ? `${n(points.length - SHOWN_POINTS, "more measurement")} on its page` : "Readings and trends on its page"}
@@ -827,6 +855,7 @@ export default function TreeSummary({
   ].filter((a) => a && !bulkKind);
   const bulkClose = () => setBulk(null);
   const bulkChanged = () => fitDone?.onSelect?.(null);
+  const rolled = useRollup(row);
   return (
     <div className="td-sum">
       {!design && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}
@@ -844,7 +873,7 @@ export default function TreeSummary({
       {row.type === "pos" && !facts && position?.data && (
         <ClassCosts key={row.key} position={design ? null : position.data} designRowId={design ? row.key : null} name={row.ref.name} />
       )}
-      <Rollup r={row} design={design} />
+      <Rollup r={row} design={design} state={rolled} />
       {row.type === "loc" && !design && canCount && (
         <>
           <PlaceCounters r={row} version={version} adding={counting === row.key} added={justAdded[row.key] || []}
@@ -875,6 +904,7 @@ export default function TreeSummary({
       )}
       {row.type === "pos" && !design && (
         <Measurements data={position.data} fullPage={fullPage} added={justAdded[row.key] || []} here={row.key}
+                      below={rolled?.data?.points_below || []} belowCount={rolled?.data?.inside?.points || 0}
                       onAddCounter={canCount && counting !== row.key ? () => setCounting(row.key) : null} />
       )}
       {row.type === "pos" && !design && canCount && counting === row.key && counterForm("pos")}

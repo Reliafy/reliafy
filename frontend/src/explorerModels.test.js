@@ -64,7 +64,7 @@ test("a position rolls up its own models open, and everything inside it closed",
 });
 
 test("the cells: headline with bounds, mean, B10, counts, used by", () => {
-  assert.equal(headline(WEIBULL), "Life 1,440 hours (1,230–1,670) · shape 2.5 (1.88–3.32)");
+  assert.equal(headline(WEIBULL), "Scale η 1,440 hours (1,230–1,670) · shape β 2.5 (1.88–3.32)");
   assert.equal(meanText(WEIBULL), "1,270 hours (≥ 1,150)");
   assert.equal(b10Text(WEIBULL), "582 hours (≥ 467)");
   assert.equal(countsText(WEIBULL), "30 failures, 0 suspensions");
@@ -137,7 +137,7 @@ test("a Bayesian update's numbers are credible intervals at its level, never bou
       { id: "mean", value: 3.68, lower: 2.9, upper: 4.6, unit: "Years", bound: "credible" },
     ],
   };
-  assert.equal(headline(bayes), "Life 4.15 years, 90% credible 3.23–5.35 · shape 2.03, 90% credible 1.5–2.74");
+  assert.equal(headline(bayes), "Scale η 4.15 years, 90% credible 3.23–5.35 · shape β 2.03, 90% credible 1.5–2.74");
   assert.equal(meanText(bayes), "3.68 years, 90% credible 2.9–4.6");
   assert.equal(boundsLabel(bayes), "90% credible interval");
   assert.equal(boundsLabel({ ...bayes, credible_level: 0.95 }), "95% credible interval");
@@ -170,7 +170,7 @@ test("a covariate model's headline names the level it's read at", () => {
     { id: "char_life", value: 2121.8, lower: 1788.5, upper: 2478, unit: "Hours" },
     { id: "reference", label: "at", text: "its lowest tested stress (Temperature (°C) 60, Load 0.5)" },
   ] };
-  assert.equal(headline(alt), "Life 2,120 hours (1,790–2,480) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
+  assert.equal(headline(alt), "Characteristic life 2,120 hours (1,790–2,480) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
 });
 
 test("one model in use per position: its chip, its actions, the roll-up and the evidence order", () => {

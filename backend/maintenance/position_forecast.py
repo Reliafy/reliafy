@@ -196,7 +196,7 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
     if duty is not None:
         usage = duty["plan"].forecast(start, end_excl)
         where = f", from {duty['inherited_from']['name']}" if duty["inherited_from"] else ""
-        text = f"Hours from the operating plan ({duty['text']}{where}); no hours counter reading here to anchor it"
+        text = f"Hours from the operating plan ({duty['text']}{where}); {_anchor_words(m, pos)}"
         if duty["ended"]:
             text += f"; the plan ended on {_short(duty['ended'])}: nothing runs after it"
         return {"usage": usage, "counter": counter, "readings": readings,
@@ -221,6 +221,40 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
         return {"usage": usage, "counter": counter, "readings": readings, "above": above,
                 "basis": said(basis) if last else basis}
     return None
+
+
+def _counters_below(m: Maintenance, pos: dict, limit: int = 3) -> list[tuple[dict, dict, dict]]:
+    """The hours counters with a reading on positions inside ``pos`` (nearest first, at most
+    ``limit``): [(position, counter, last reading)]. Each counts its own position's age, and the
+    plan above projects it from its latest reading."""
+    found, queue, seen = [], [pos["id"]], {pos["id"]}
+    while queue and len(found) < limit and len(seen) <= MAX_POSITIONS:
+        kids = [c for c in m.s.inn(m.org, queue.pop(0), "PART_OF") if c["label"] == "Position" and not c.get("retired")]
+        for kid in sorted(kids, key=lambda c: c.get("name", "").lower()):
+            if kid["id"] in seen:
+                continue
+            seen.add(kid["id"])
+            queue.append(kid["id"])
+            counter = svc._counter_on(m.s, m.org, kid["id"], "hours")
+            readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
+            if readings and len(found) < limit:
+                found.append((kid, counter, readings[-1]))
+    return found
+
+
+def _anchor_words(m: Maintenance, pos: dict) -> str:
+    """Where a position's ages are counted from when it has no hours counter of its own: the
+    counters below it ("the age of Impeller is projected by the plan from its hours counter: 2,610 h
+    on 1 Dec 2026"), else that there's none here or below."""
+    below = _counters_below(m, pos)
+    if not below:
+        return "no hours counter reading here or below to count ages from"
+    if len(below) == 1:
+        kid, _counter, last = below[0]
+        return (f"the age of {kid.get('name') or 'the position below'} is projected by the plan from its hours "
+                f"counter ({float(last['value']):,.6g} h on {_short(last['on'])})")
+    names = ", ".join(kid.get("name") or "a position" for kid, _c, _r in below)
+    return f"ages below are projected by the plan from each one's own hours counter ({names})"
 
 
 def _period_hours(hours_map: dict | None, period: str, n: int) -> list[float] | None:

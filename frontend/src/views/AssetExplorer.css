@@ -729,6 +729,11 @@ button.rw-cklink {
   color: var(--text-secondary);
 }
 .tt-rollup { flex: none; display: inline-flex; }
+/* The name wins (Derryn's review, Dec 2026: "REVIEW-…" beside a long rollup line): it keeps its
+   whole width up to three quarters of the row, and a tab's rollup line beside it is what gets cut,
+   with the whole line in its tooltip. */
+.tt-name-row > .tt-h1 { flex: 0 0 auto; max-width: 75%; }
+.tt-name-row > .tt-rollup.mt-rollup { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; }
 /* The heading's two controls, the same on every tab: the "…" menu and Full
    screen (tp-icon-btn, above), 8 px apart. The column chooser the menu opens
    hangs from their right edge. */

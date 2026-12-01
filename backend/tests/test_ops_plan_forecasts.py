@@ -584,6 +584,40 @@ def test_an_age_read_yesterday_is_carried_to_today_through_the_plan(setting):
     assert got["age"] == pytest.approx(2626, abs=1e-6)
     [row] = pm.ages_now(m, fetch, imp)
     assert row["age"] == pytest.approx(2626, abs=0.01)
+    # It says so: 2,610 h read on 1 Dec plus 16 h the plan adds since.
+    assert row["counter"]["reading"] == pytest.approx(2610) and row["counter"]["read_on"][:10] == "2026-12-01"
+    assert row["projected"] == {"added": pytest.approx(16, abs=0.01), "by": "plan"}
     fc = pf.position_forecast(m, pump, pump, fetch=fetch)
     line = next(r for r in fc["lines"]["lines"] if r.get("ages"))
     assert line["ages"] == [pytest.approx(2626, abs=0.5)]
+
+
+def test_hours_basis_names_the_counter_below_and_writes_dates_as_the_app_does(setting):
+    """A plan on the pump, the hours counter on the impeller below it: the basis says the impeller's
+    age is projected from its counter (not "no counter here"), and the set runs' end is "21 Dec 2026,
+    02:00", not ISO."""
+    m, db, fetch = setting
+    _life(db, "impeller", 6000, 2.5)
+    pump = m.create_position("Dredge pump P-201")["id"]
+    imp = m.create_position("Impeller", parent_id=pump)["id"]
+    m.fit(imp, new_item={"name": "Impeller SN1"}, on="2026-03-02")
+    meter = m.add_point(imp, "Hours", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2026-03-02")
+    m.record_reading(meter, 2610, on=TODAY)
+    camp = [[f"2026-12-{d:02d}T06:00", f"2026-12-{d + 1:02d}T02:00"] for d in range(7, 21)]
+    m.set_operating_plan(pump, {"background": {"kind": "shifts",
+                                               "shifts": [{"days": WEEKDAYS, "start": "06:00", "stop": "22:00"}]},
+                                "specific": [{"kind": "runs", "runs": camp}]}, from_=TODAY)
+    out = fl.node_forecast(m, fetch, "position", pump, pump, 12)
+    basis = out["hours_basis"]
+    assert "to 21 Dec 2026, 02:00" in basis and "T02:00" not in basis
+    assert "no hours counter reading here" not in basis
+    assert "the age of Impeller is projected by the plan from its hours counter (2,610 h on 1 Dec 2026)" in basis
+
+
+def test_moment_words():
+    from backend.maintenance.operating_plan import moment_words
+
+    assert moment_words("2026-12-21T02:00") == "21 Dec 2026, 02:00"
+    assert moment_words("2027-01-21T00:00") == "21 Jan 2027"
+    assert moment_words("not a date") == "not a date"
