@@ -310,11 +310,17 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   const title = detail ? `Mission: ${detail.mission.name}` : "Mission";
   // The phase view's phase (null: the mission's view, or a phase that's gone).
   const atRow = answersMode && at != null ? rows[at] || null : null;
-  const addPhase = () => change((rs) => {
-    const p = newPhase(rs.length, rs);
-    setOpen((st) => new Set([...st, p.key]));
-    return [...rs, p];
-  });
+  // A new phase opens for its name and duration, and what it still needs is said only at the next
+  // Save or Calculate, not the moment it's added (planning #1001: a blank row with a red error).
+  const addPhase = () => {
+    setTried(false);
+    if (answersMode) setAt(rows.length);
+    change((rs) => {
+      const p = newPhase(rs.length, rs);
+      setOpen((st) => new Set([...st, p.key]));
+      return [...rs, p];
+    });
+  };
   const removePhase = (key) => change((rs) => rs.filter((r) => r.key !== key));
   // The mission's clock (operating or calendar time): its phases' durations follow it. On calendar
   // time they're shown and typed in its calendar unit, through its duty (the answers' per_day); the
@@ -721,12 +727,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             {saveError && <p className="field-error" role="alert">{saveError}</p>}
             <div className="mission-foot">
               {!readOnly && !lengthOnly && (
-                <button type="button" className="secondary" disabled={rows.length >= 50}
-                        onClick={() => change((rs) => {
-                          const p = newPhase(rs.length, rs);
-                          setOpen((s) => new Set([...s, p.key]));
-                          return [...rs, p];
-                        })}>
+                <button type="button" className="secondary" disabled={rows.length >= 50} onClick={addPhase}>
                   Add a phase
                 </button>
               )}
