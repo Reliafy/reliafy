@@ -17,7 +17,7 @@ import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formFromTask, howOftenProblem, previewFor, taskAnchor, taskBody, taskUnitChoices } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, taskAnchor, taskBody, taskUnitChoices } from "../howOften.js";
 import { costFields, figureText, placeholderFor, RESPONSE_KIND, responseKindOf, responseTrigger, usedText } from "../failureCosts.js";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { basisLine } from "../intervalBasis.js";
@@ -174,6 +174,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         if (!live) return;
         setLoaded({ key, task, data, modes: pos?.failure_modes || [], counters: counterUnits(pos), costs, error: null });
         const start = startFrom(task);
+        if (!task && !respond) start.how = newTaskHow(counterUnits(pos));
         if (respond && !task) start.respMode = respond.mode || (pos?.failure_modes || [])[0]?.id || "";
         if (costs?.own) start.fail = Object.fromEntries(Object.entries(costs.own).map(([k, v]) => [k, v == null ? "" : String(v)]));
         setF(start);

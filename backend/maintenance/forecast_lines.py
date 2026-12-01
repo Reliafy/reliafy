@@ -322,7 +322,10 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
     for r in model_rows:
         row, lib = r["row"], r["fc"]
         found = float(row.get("found_share") or 0.0)
-        left = float(row["expected_failures"] or 0.0)
+        # The library's own figure, not the row's 4-figure rounding: a line's cost is that times the cost
+        # each, so it rounds to the same dollar as the forecast's failure cost ($4,516, never $4,517 beside it).
+        exact = (getattr(lib, "total", None) or {}).get("expected_failures")
+        left = float(exact if exact is not None else row["expected_failures"] or 0.0)
         n_all = left / (1.0 - found) if found and found < 1.0 else left
         each = row.get("cost_per_failure")
         follow = responses.response_view(m, row["response_mode"], "found") if found and row.get("response_mode") else None
@@ -730,7 +733,8 @@ def _side(fc: dict) -> dict:
             "hours_by_position": [{"position": x["position"], "total": x["total"]}
                                   for x in fc.get("hours_by_position") or []],
             "services": [{"id": x["id"], "name": x["name"], "position": x["position"], "dates": x["dates"],
-                          "moments": x["moments"]} for x in fc.get("tasks") or []]}
+                          "moments": x["moments"], "cost_known": x.get("cost_each") is not None}
+                         for x in fc.get("tasks") or []]}
 
 
 def _unchanged_why(out: dict, said: dict, as_is: dict, alt: dict) -> str | None:

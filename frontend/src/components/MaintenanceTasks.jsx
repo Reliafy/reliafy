@@ -10,7 +10,7 @@ import { AGE_NOTE, TASK_HINT, tooLong } from "../maintenanceText.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
 import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
-import { formFromTask, howOftenProblem, previewFor, taskAnchor, taskBody } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, taskAnchor, taskBody } from "../howOften.js";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 
 // What a task's "how often" shows under it: the next dates, from when it was last done (else today);
@@ -115,7 +115,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
   const workOrders = useWorkManagementOn();
   const kind = subject.kind;
   const units = taskUnits(kind);
-  const [how, setHow] = useState(() => formFromTask(null));
+  const [how, setHow] = useState(() => (kind === "position" ? newTaskHow(counters.map((c) => c.unit)) : formFromTask(null)));
   const [f, setF] = useState({
     name: "", outcome: "", source: "manual",
     reference: "", point_id: "", failure_mode_id: "", instructions: "", checklist: "", last_done: "", trade: "",

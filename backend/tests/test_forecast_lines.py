@@ -423,3 +423,23 @@ def test_count_words_never_a_long_float():
     assert fl.count_words(1234.5) == "1,230"
     assert fl.count_words(0) == "0"
     assert fl.count_words(None) == "—"
+
+
+def test_a_failure_line_costs_the_same_dollar_as_the_forecast(setting):
+    """#993: the corrective line's cost is the library's failures × the cost each, not the 4-figure
+    rounded count × it (0.195 × $22,000 = $4,290 beside the forecast's $4,290.31)."""
+    m, db, fetch = setting
+    _life(db, "gear", "Gear life", 9000, 2.0)
+    gb = m.create_position("Drive gearbox")["id"]
+    m.fit(gb, new_item={"name": "GB 1"}, on="2025-02-03")
+    m.set_operating_plan(gb, {"background": {"kind": "rate", "amount": 2088, "per": "year"}}, from_="2025-02-03")
+    meter = m.add_point(gb, "Hours", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2025-02-03")
+    m.record_reading(meter, 3088, on=TODAY)
+    worn = m.add_failure_mode(gb, "Gears worn")["id"]
+    m.set_mode_costs(worn, failure_cost=22000)
+    pm.link_saved(m, db, [ORG], set(), gb, "model", "gear", [worn])
+    out = fl.node_forecast(m, fetch, "position", gb, gb, 12)
+    line = _by(out, "corrective")["cost"]["expected"]
+    assert round(line) == round(out["totals"]["failure_cost"]) == round(out["lines"]["totals"]["cost"]["expected"])
+    assert line == pytest.approx(out["totals"]["failure_cost"], abs=0.01)

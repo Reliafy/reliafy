@@ -43,8 +43,8 @@ Click a position to open its **Operations** beside the table: its operating
 plan, then its shutdowns and outages. A position's **Summary** keeps a short
 **Operations** section: how it runs, with **Open in Operations**; its booked
 runs (how many, the days they fall on and their hours); and the **Hours meter**
-its ages count on, with the latest reading and its date (the age its forecasts
-start from). With no duty but hour readings, it says the rate the readings give
+its ages count on, with the latest reading and its date (forecasts count the
+age on from this reading). With no duty but hour readings, it says the rate the readings give
 (*about 3.66 h a day*), because that is what its dates by use rest on. Each
 task's next date says what it rests on, for example *Next planned 31 Aug 2027 ·
 from its running-hours readings, about 3.66 h a day (no duty set)*. Older links
@@ -60,7 +60,7 @@ point to change, and the preview is marked *Not saved yet*.
 
 Under **It runs**, pick the kind that fits how the position really works:
 
-- **Repeating week**: the same clock times every week, on the days you tick.
+- **Every week**: the same clock times every week, on the days you tick.
   Tick the days, then set a start and a stop. **+ Add a shift** adds another,
   for a short Saturday morning, say. A stop before the start ends the next
   morning, and the page says so. Two shifts can't overlap.

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  formFromPackage, formFromTask, howOftenProblem, packageBody, previewFor, ruleOf, stepChoices, taskBody, typesFor,
+  formFromPackage, formFromTask, howOftenProblem, newTaskHow, packageBody, previewFor, ruleOf, stepChoices, taskBody, typesFor,
 } from "./howOften.js";
 
 const TODAY = "2026-12-01";
@@ -86,4 +86,13 @@ test("a package's cadence round-trips through the form", () => {
 test("a rule's step not in the list (every 9 weeks, from Optimise) is still offered", () => {
   assert.equal(stepChoices("weeks:9").at(-1)[1], "every 9 weeks");
   assert.equal(stepChoices("months:1").length, stepChoices(null).length);
+});
+
+// #993: a new task on a position with an hours counter starts by running hours; otherwise by months.
+test("a new task's How often: hours where there's an hours counter, else months", () => {
+  assert.deepEqual([newTaskHow(["hours"]).type, newTaskHow(["hours"]).unit], ["hours", "hours"]);
+  assert.equal(newTaskHow(["h", "km"]).unit, "hours");
+  assert.deepEqual([newTaskHow([]).type, newTaskHow([]).unit], ["interval", "months"]);
+  assert.equal(newTaskHow(["km"]).unit, "months");
+  assert.equal(newTaskHow(["hours"]).every, "");
 });

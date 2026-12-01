@@ -41,7 +41,7 @@ missions of different lengths sit side by side under it. Each model row shows:
   MTBF; for a repairable model the failure rate now and whether it's getting
   worse.
 - **Mean life** (or **B10 life**, from **Columns…**).
-- **Confidence**: how much data is behind it, in one word (Rough, Fair, Good;
+- **Data behind it**: how much data is behind it, in one word (Rough, Fair, Good;
   Assumed for typed-in numbers; Stale when failures have been recorded since
   it was fitted).
 - **Used by**: the RCM decisions that link it as evidence, and RBD blocks on it.

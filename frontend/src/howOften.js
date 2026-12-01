@@ -100,6 +100,13 @@ export function formFromTask(task) {
   return { ...base, ...ruleFields(r) };
 }
 
+// A new task's How often (#993): by running hours where the position has an hours counter (a pump's
+// seal is serviced by its hours), else every so many months.
+export function newTaskHow(counterUnits = []) {
+  const hours = counterUnits.some((u) => USE_OF[String(u || "").toLowerCase()] === "hours");
+  return formFromTask(hours ? { unit: "hours" } : null);
+}
+
 // The form from a package's cadence as read ({every, unit, weekday, nth, day, month, anchor}).
 export function formFromPackage(pkg) {
   const c = pkg?.cadence || {};

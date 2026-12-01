@@ -88,11 +88,15 @@ months: 2.4 h* for work alone, or *64% chance it fails in the next 12 months:
 $124,000 expected* for one part with less than one failure expected. Then:
 
 - **The lines**: one row for each owner, the work and the part's failures, with
-  how many times, the view's figure and the **kind of number**: *certain* (from
-  a schedule), *worked out* (exact arithmetic) or *simulated* (from many seeded
-  runs, the same every time).
+  how many times, the view's figure and **how it's counted**: *from the
+  schedule* (no chance involved), *from the life model* (exact arithmetic) or
+  *simulated from the life model* (many seeded runs, the same every time).
 - **Ranges** are **90% two-sided**: in nine years out of ten the number falls
-  inside it. A certain line has none; in a total it's added to both ends of the
+  inside it. A count of failures has whole-number ends, so "0.0465 (0 to 0)"
+  means even one failure has under a 5% chance, and "0 to 1" that one is
+  possible. **Failures expected** counts the ones a check doesn't catch first.
+  When the labour hours or costs aren't recorded, the failures lead the answer
+  and the line under it says what isn't counted. A certain line has none; in a total it's added to both ends of the
   range. "90% chance of no failure before month 2" is **90% one-sided**, the
   lower bound on life.
 - **Not counted**: anything a figure leaves out because it wasn't given (no
@@ -223,7 +227,7 @@ is written back to the Explorer.
 **Operating plan: what if** tries a different way of running without
 changing the real plan: pick the position (the one opened, or one inside it),
 set how it would run with the same **It runs** fields as Operations (a
-repeating week, a roster, a rate, runs only, all the time, with set runs
+every week, a roster, a rate, runs only, all the time, with set runs
 first if you like) and **What-if from** when it would take over, then **Compare**.
 A position with no plan of its own (a gearbox that runs as its conveyor) runs
 as the position above it until that day, then to the what-if.
