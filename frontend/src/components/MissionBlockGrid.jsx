@@ -1,10 +1,14 @@
+import { useState } from "react";
 import Chip from "./ui/Chip.jsx";
-import { BLOCK_STATES, STATE_SHORT, blockState, withBlockState } from "../explorerMissions.js";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { BLOCK_STATES, STATE_SHORT, blockState, startPctOf, withBlockState, withStartChance } from "../explorerMissions.js";
 import { Select } from "./ui/Controls.jsx";
 
 // Each block's state in each phase of a mission (MissionPane.jsx): a grid with a row per block of
 // the mission's RBD and a column per phase, each cell Working (the default), Standby, Guaranteed
-// working or Not needed, changed in place (a warm standby's dormancy is set on its rule in the tree). Wide missions scroll inside the grid's own box, never the page.
+// working or Not needed, changed in place (a warm standby's dormancy is set on its rule in the tree).
+// A Standby cell has "Chance it starts" beside it (100% unless set), so the start chance the result
+// counts is never a hidden default. Wide missions scroll inside the grid's own box, never the page.
 //
 // A block with no model (a placeholder stands in) says so beside its name.
 //
@@ -50,6 +54,11 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
                                 onChange={(e) => onChange?.(p.key, withBlockState(p, b.id, e.target.value))}>
                           {BLOCK_STATES.map((s) => <option key={s.id} value={s.id}>{STATE_SHORT[s.id]}</option>)}
                         </Select>
+                        {state === "standby" && (
+                          <StartChance key={`${p.key}:${b.id}`} phase={p} id={b.id} disabled={readOnly}
+                                       label={`Chance ${b.label} starts in ${p.name || `phase ${i + 1}`} (%)`}
+                                       onChange={(patch) => onChange?.(p.key, patch)} />
+                        )}
                       </td>
                     );
                   })}
@@ -65,5 +74,23 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
         ))}
       </dl>
     </section>
+  );
+}
+
+// A standby cell's "Chance it starts": the percentage as typed, saved into the phase while it's
+// 0–100 (blank is 100%: a perfect start).
+function StartChance({ phase, id, label, disabled, onChange }) {
+  const [text, setText] = useState(() => startPctOf(phase, id));
+  const bad = withStartChance(phase, id, text) == null;
+  return (
+    <div className="mission-grid-start" title="How often it starts when called on. One that fails to start has failed for the rest of the mission.">
+      <span className="mission-grid-start-k" aria-hidden="true">Chance it starts</span>
+      <QuantityInput label={label} suffix="%" chars={4} min="0" max="100" value={text} disabled={disabled} invalid={bad}
+                     onChange={(t) => {
+                       setText(t);
+                       const patch = withStartChance(phase, id, t);
+                       if (patch) onChange(patch);
+                     }} />
+    </div>
   );
 }

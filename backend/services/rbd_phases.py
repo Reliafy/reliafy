@@ -1430,7 +1430,8 @@ def agent_summary(result: dict) -> dict:
         out["through"] = result.get("through")
     if result.get("interval"):
         out["interval"] = result["interval"]
-    for k in ("lower_bound", "start"):  # a mission on a plain life model (rbd_missions.analyze)
+    # A plain life model's bound and start (rbd_missions.analyze); each standby block's start chance as counted.
+    for k in ("lower_bound", "start", "standby_starts"):
         if result.get(k):
             out[k] = result[k]
     if result.get("bound_note") and result.get("reliability") is not None:

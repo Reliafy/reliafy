@@ -461,6 +461,36 @@ def tree_wiring_note(graph: dict) -> Optional[str]:
             "added, before the tree said which positions are redundant.")
 
 
+def standby_starts(graph: dict, phases: list) -> list[dict]:
+    """Each standby block's chance of starting when called on, phase by phase, as the mission
+    used it: [{phase, block, label, start_probability, set}] (``set`` False: none given, so a
+    perfect start, 100%, was counted)."""
+    labels = {n.get("id"): (n.get("data") or {}).get("label") or n.get("id") for n in (graph or {}).get("nodes") or []}
+    out = []
+    for p in phases or []:
+        starts = p.get("start_probability") or {}
+        for b in p.get("standby") or []:
+            given = b in starts
+            out.append({"phase": p.get("name") or "", "block": b, "label": labels.get(b, b),
+                        "start_probability": float(starts[b]) if given else 1.0, "set": given})
+    return out
+
+
+def standby_note(starts: list[dict]) -> Optional[str]:
+    """The start chances a mission counted, in words: "Standby start chance used: Pump B 98% in
+    Winter." A block with none set says so (a perfect start), so a 100% is never silent."""
+    if not starts:
+        return None
+
+    def pct(x: float) -> str:
+        v = round(x * 100, 2)
+        return f"{v:g}%"
+
+    bits = [f"{s['label']} {pct(s['start_probability'])} in {s['phase']}"
+            + ("" if s["set"] else " (none set: a perfect start)") for s in starts]
+    return "Standby start chance used: " + "; ".join(bits) + "."
+
+
 def missions_of(graph: dict) -> list[dict]:
     """Every mission of a diagram: its own (``phases``) first, then its named ones. Each {id, name,
     phases, own (the diagram's own)}; a setting that can't be read is left out."""
@@ -1213,6 +1243,11 @@ def _analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = Non
         out["needs"] = needs
     else:
         out["through"] = None
+    # The chance each standby block starts, as counted: said on the result, never a silent 100%.
+    starts_used = standby_starts(graph, clean[:gap])
+    if starts_used:
+        out["standby_starts"] = starts_used
+        out["notes"] = [*(out.get("notes") or []), standby_note(starts_used)]
     warn = series_warning(graph)
     if warn:
         out["series_warning"] = warn

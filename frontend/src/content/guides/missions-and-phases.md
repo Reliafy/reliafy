@@ -152,7 +152,9 @@ Under each phase are two kinds of rows:
   details), pick the block and its state: **Standby**, **Guaranteed working**
   or **Not needed**. A standby block can be warm: **Ages while idle** sets how
   fast it wears while idle, from 0% (cold) to 100% (as if running). **Chance it
-  starts** is how often it starts when called on (100% unless you set it). Blocks
+  starts** is how often it starts when called on (100% unless you set it). The
+  mission's phase table has the same **Chance it starts** beside each Standby
+  cell, and the result says the start chance it counted. Blocks
   with no rule are working. Edit or delete a rule in its details or its menu.
 
 These are the very values the mission's RBD keeps: the RBD builder's **Phased
