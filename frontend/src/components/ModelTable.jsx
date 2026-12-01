@@ -635,9 +635,10 @@ function useParamsForm(position, link, onDone) {
 // life in running hours on an aircraft whose counters count flight hours) a check, said before saving.
 function unitHelp(f, link, unit) {
   const units = f.counterUnits;
-  if (!units.length || !unit) return null;
+  if (!units.length) return null;
   const words = units.map(unitWordsOf).join(" and ");
-  if (unit && !units.includes(unit) && !CALENDAR_LIFE_UNITS.includes(unit)) {
+  if (!unit) return !link && units.length > 1 ? `Its counters count ${words}: pick the one its life is in.` : null;
+  if (!units.includes(unit) && !CALENDAR_LIFE_UNITS.includes(unit)) {
     return `Check the unit: the counters that age it count ${words}, not ${unitWordsOf(unit)}.`;
   }
   if (link) return null;

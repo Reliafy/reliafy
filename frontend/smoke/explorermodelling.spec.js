@@ -628,6 +628,9 @@ test("Add a life model…: the unit comes from the counters that age the positio
   await page.getByRole("button", { name: "Add a life model…" }).first().click();
   await expect(form).toContainText("pick the one its life is in");
   await expect(form.getByRole("button", { name: "Save and attach" })).toBeDisabled();
+  // A unit neither counter counts is warned before saving.
+  await choose(form.getByRole("combobox", { name: "Unit" }), "cycles");
+  await expect(form).toContainText("Check the unit: the counters that age it count landings and running hours, not cycles.");
   await expectHealthy(page, problems, { label: "the unit from the counters" });
 });
 
