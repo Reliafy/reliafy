@@ -1554,6 +1554,19 @@ def position_missions(position_ids: str | None = None, within: str | None = None
     return _run(read)
 
 
+@router.get("/positions/{position_id}/mission-measures")
+def position_mission_measures(position_id: str, link_id: str | None = None, tree: bool = False,
+                              session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+                              m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The measures besides time (landings, starts) a new mission's phases would count, for the New
+    mission form to ask for with its length: link_id and tree as the create call takes them.
+    {measures: [as written]}. Agents give the counts on the phases themselves (models.link's
+    mission phases, each phase's usage)."""
+    from backend.maintenance import position_models as pm
+
+    return _run(pm.mission_measures, m, session, ctx.read_owners, ctx.hidden, position_id, link_id, tree)
+
+
 @router.post("/positions/{position_id}/missions")
 def add_position_mission(position_id: str, body: dict = Body(default={}), session=Depends(get_session),
                          ctx: AccessCtx = Depends(get_access),
@@ -1567,7 +1580,8 @@ def add_position_mission(position_id: str, body: dict = Body(default={}), sessio
     The Missions tab's form: link_id may be an RBD on a position inside this one; tree: true builds
     it from the positions inside (in series where nothing says what's redundant); setup: {start,
     calendar, from} (rbd_missions.parse_setup); length: {value, unit (hours, days, months, years)},
-    its one first phase, through the calendar."""
+    its one first phase, through the calendar; counts: {measure: amount} ({"Landings": 50}), what that
+    phase counts besides time."""
     from backend.maintenance import position_models as pm
     from backend.services import billing as billing_service
 
@@ -1582,8 +1596,9 @@ def add_position_mission(position_id: str, body: dict = Body(default={}), sessio
     body = body if isinstance(body, dict) else {}
     setup = body.get("setup") if isinstance(body.get("setup"), dict) else None
     length = body.get("length") if isinstance(body.get("length"), dict) else None
+    counts = body.get("counts") if isinstance(body.get("counts"), dict) else None
     return _run(pm.build_mission_rbd, m, session, ctx.read_owners, ctx.hidden, position_id, ctx.write_owner, name,
-                link_id, body.get("tree") is True, setup, length)
+                link_id, body.get("tree") is True, setup, length, None, counts)
 
 
 @router.post("/positions/{position_id}/missions/{rbd_id}/refresh")

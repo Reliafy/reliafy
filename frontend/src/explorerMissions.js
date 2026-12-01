@@ -169,7 +169,8 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
           const set = (m.phase_settings || [])[i] || { covariates: [], rules: [] };
           const covs = (m.covariates || []).map((c) => ({ ...c, ...((set.covariates || []).find((x) => x.name === c.name) || {}) }));
           const under = [];
-          const phaseRef = { index: i, name, of: names.length, duration: lengths[i] ?? null, usage: (m.phase_usage || [])[i] || null };
+          const phaseRef = { index: i, name, of: names.length, duration: lengths[i] ?? null, usage: (m.phase_usage || [])[i] || null,
+            demands: (m.phase_demands || [])[i] || null };
           for (const c of covs) {
             const ck = covKey(link.rbd.id, m.id, i, c.name);
             under.push(ck);

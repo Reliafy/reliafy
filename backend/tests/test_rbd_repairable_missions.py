@@ -141,3 +141,81 @@ def test_a_repairable_diagrams_down_block_is_failed_for_the_mission():
 def test_the_check_has_no_warning_for_a_repairable_diagrams_phases():
     g = ps2(0, 0, repairable=True, phase_rates=False)
     assert rp.validation_warnings(g) == []
+
+
+# ---- Starts counted by phase (Derryn, 1 Dec 2026: usage counts are phase behaviour) -----------------
+
+def ps2_counted(peak_starts, shoulder_starts, rate=None):
+    """PS-2 with each phase's starts counted on the phase (``usage``) and, by default, no rate on the
+    pumps at all."""
+    g = ps2(0, 0, phase_rates=False)
+    for n in g["nodes"]:
+        if n["id"] in ("A", "B"):
+            n["data"]["model"] = {k: v for k, v in two_clock(rate).items() if v is not None}
+    if peak_starts is not None:
+        g["phases"][0]["usage"] = {"Starts": peak_starts}
+    if shoulder_starts is not None:
+        g["phases"][1]["usage"] = {"Starts": shoulder_starts}
+    return g
+
+
+@pytest.mark.parametrize("peak, shoulder, expected", [
+    (6 * 14, 2 * 76, 0.59178),  # SYS-MIS-06: 6 starts a day for the 14-day peak, 2 a day for 76 days
+    (8 * 14, 2 * 76, 0.52680),  # eight a day in the peak
+])
+def test_starts_counted_on_the_phases_need_no_rate_on_the_block(peak, shoulder, expected):
+    out = rp.analyze_phases(ps2_counted(peak, shoulder), resolve_model=resolve)
+    assert out["reliability"] == pytest.approx(expected, abs=5e-6)
+    assert out["reliability"] == pytest.approx(hand_ps2(peak / 336, shoulder / 1824), rel=1e-10)
+
+
+def test_a_phase_count_wins_over_the_blocks_rate_and_the_rate_fills_in_a_phase_with_none():
+    # The pumps' own rate (0.5 starts an hour) is ignored where a phase counts starts...
+    out = rp.analyze_phases(ps2_counted(84, 152, rate=0.5), resolve_model=resolve)
+    assert out["reliability"] == pytest.approx(0.59178, abs=5e-6)
+    # ...and fills in only for a phase that counts none.
+    out = rp.analyze_phases(ps2_counted(84, None, rate=2 / 24), resolve_model=resolve)
+    assert out["reliability"] == pytest.approx(hand_ps2(84 / 336, 2 / 24), rel=1e-10)
+
+
+def test_with_no_rate_a_phase_that_counts_no_starts_has_none():
+    out = rp.analyze_phases(ps2_counted(84, None), resolve_model=resolve)
+    assert out["reliability"] == pytest.approx(hand_ps2(84 / 336, 0), rel=1e-10)
+
+
+def test_no_count_and_no_rate_asks_for_the_phases_counts_first():
+    with pytest.raises(rp.AnalysisError) as err:
+        rp.analyze_phases(ps2_counted(None, None), resolve_model=resolve)
+    msg = str(err.value)
+    assert "count its starts on the phases" in msg and msg.index("phases") < msg.index("usage rate")
+    assert "per hour" in msg  # the fallback, in the model's words
+
+
+def test_age_now_in_hours_and_starts_without_a_rate():
+    """Pump A has run 1,000 h and made 30 starts: it starts the mission 1,000 + 20 x 30 = 1,600 combined
+    hours worn; its hours alone, with no rate and no count, are refused in words."""
+    g = ps2_counted(84, 152)
+    out = rp.analyze_phases(g, resolve_model=resolve, current_state={"A": {"age": 1000, "count": 30}})
+    u1, u2 = 336 + 20 * 84, 1824 + 20 * 152
+
+    def sf(u):
+        return math.exp(-(u / 9000) ** 1.5)
+
+    a1, a2 = sf(1600 + u1) / sf(1600), sf(1600 + u1 + u2) / sf(1600)
+    b1, b2 = sf(u1), sf(u1 + u2)
+    hand = (a1 * b1 - (a1 - a2) * (b1 - b2)) * math.exp(-2160 / 20000)
+    assert out["reliability"] == pytest.approx(hand, rel=1e-9)
+    with pytest.raises(rp.AnalysisError, match="give its starts now as well"):
+        rp.analyze_phases(g, resolve_model=resolve, current_state={"A": {"age": 1000}})
+
+
+def test_a_count_now_is_for_two_clock_blocks_and_phased_missions():
+    from backend.services import rbd_analysis as ra
+
+    g = ps2_counted(84, 152)
+    with pytest.raises(rp.AnalysisError, match="for a block on two clocks"):
+        rp.analyze_phases(g, resolve_model=resolve, current_state={"C": {"age": 10, "count": 3}})
+    g = ps2_counted(84, 152, rate=0.1)
+    g.pop("phases")
+    with pytest.raises(ra.AnalysisError, match="read in a phased mission"):
+        ra.analyze(g, resolve_model=resolve, current_state={"A": {"age": 10, "count": 3}})

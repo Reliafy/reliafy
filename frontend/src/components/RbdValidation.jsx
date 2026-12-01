@@ -99,30 +99,32 @@ export function NeedsModels({ blocks, onOpenBlock = null }) {
   );
 }
 
-// Blocks whose model counts in another kind of unit from the diagram's (cycles in hours) and has no
-// usage rate yet (the check's ``needs_rate``: [{id, label, from, to}], #904): nothing is worked out
-// until each says how many of its units it uses per unit of the diagram's time. Each name opens the
-// block where the page can.
+// Blocks whose model counts in another kind of unit from the diagram's (cycles in hours), counted by
+// no phase and with no usage rate (the check's ``needs_rate``: [{id, label, from, to}], #904): nothing
+// is worked out from them yet. Usage counts are phase behaviour (Derryn, 1 Dec 2026), so the phases'
+// counts come first and the block's rate is the fallback. Each name opens the block where the page can.
 export function NeedsRates({ blocks, onOpenBlock = null }) {
   if (!blocks?.length) return null;
   const per = (b) => (b.to || "").replace(/s$/, "") || "unit";
   return (
     <div className="rbd-needs-models">
       <p>{blocks.length === 1 ? "This block's model counts" : "These blocks' models count"} in another unit from the
-        diagram's, so no number is worked out yet:</p>
+        diagram's, so no number is worked out yet. Count {blocks.length === 1 ? `its ${blocks[0].from}` : "them"} on a
+        mission's phases (Phases: a box for each measure):</p>
       <ul className="rbd-check-list">
         {blocks.map((b) => (
           <li key={b.id}>
             {onOpenBlock ? (
               <button type="button" className="link" onClick={() => onOpenBlock(b.id)}
-                title={`Set how many ${b.from} ${b.label} uses per ${per(b)}`}>
-                {b.label}: set {b.from} per {per(b)}
+                title={`Open ${b.label}: as a fallback for answers over time, give how many ${b.from} it uses per ${per(b)}`}>
+                {b.label} ({b.from})
               </button>
-            ) : `${b.label}: set ${b.from} per ${per(b)}`}
+            ) : `${b.label} (${b.from})`}
           </li>
         ))}
       </ul>
-      <p className="rbd-check-note">Or give the block a model in {blocks[0].to}.</p>
+      <p className="rbd-check-note">As a fallback for answers over time, open the block and give its usage rate
+        ({blocks[0].from} per {per(blocks[0])}), or give it a model in {blocks[0].to}.</p>
     </div>
   );
 }

@@ -114,9 +114,9 @@ Download as Python) and every model read returns it. Any text works ("landings")
 - A saved model on a diagram block in another unit of the same kind (days on an hours diagram; km and miles) is \
 converted to the diagram's unit before the analysis (24 hours a day, 7 days a week, 365.25/12 days a month, \
 365.25 days a year): the result's unit_conversions says which blocks. A model in a unit of another kind (cycles, \
-landings or starts on an hours diagram) needs the block's usage_rate on its model (its units per diagram unit: \
-30 cycles an hour is 30); without one the diagram isn't worked out (validation lists needs_rate). Blank units \
-aren't converted.
+landings or starts on an hours diagram) is counted on a mission's phases (usage, below); only for answers over \
+time does it need the block's usage_rate on its model (its units per diagram unit: 30 cycles an hour is 30), a \
+fallback; with neither the diagram isn't worked out (validation lists needs_rate). Blank units aren't converted.
 - The same rule wherever a saved model meets another clock: a calculator given model_id and a unit of the same \
 kind (a model in days, unit=months) converts the model and answers in that unit (unit_conversion says so); \
 RCM evidence in another time unit is read in the task interval's unit; a class model by use in km proposes for \
@@ -253,7 +253,10 @@ for a fitted model).
 - Phases in a measure besides time: a phase's usage {unit: amount} ({Landings: 50}, duration 0 for a phase \
 of landings only). In a mission that counts a unit, each block whose model is in it wears only by the counted \
 amounts (its usage_rate is set aside; no rate needed), every other block by the phases' durations; current_state \
-ages for such blocks are in their own unit (landings). Exact (RePyability's PhasedMission, one unit a phase).
+ages for such blocks are in their own unit (landings). A two-clock block (hours + k x starts) wears in each phase \
+by its hours plus k x the phase's count of its second clock ({Starts: 84}); its own usage_rate only fills a phase \
+that counts none (with no rate, such a phase has none), and isn't needed when the phases count; current_state \
+{age: hours, count: starts}. Exact (RePyability's PhasedMission, one unit a phase).
 - One-shot block (works or fails each time it is called on: an igniter, a squib, a relay; non-repairable \
 diagrams only): model = {kind: per_demand, reliability: 0.9995 (chance it works per demand), demands: N (over \
 the mission, default 1) or demand_rate + demand_rate_unit (40 per Days)}, or {saved_model_id: <per-demand fit>} \

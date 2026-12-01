@@ -141,15 +141,24 @@ export function voteNodes(nodes, edges) {
 // Phases as they're stored: trimmed names, numeric durations, no empty or
 // unknown entries. Returns { phases, errors } — errors in plain words.
 // The measures besides time that the diagram's blocks are counted in (landings, starts, cycles), as
-// written: a phase can say how much of each it uses. Time units (hours, days) aren't among them.
+// written: a phase can say how much of each it uses. A block on two clocks (hours and starts) is
+// counted in its second clock. Time units (hours, days) aren't among them. Twin of
+// rbd_missions.counted_measures.
 const TIME_WORDS = /^(s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|d|days?|wks?|weeks?|mo|mons?|mths?|months?|y|yrs?|years?)$/i;
+const capFirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 export function usageUnits(nodes) {
   const seen = new Map();
   for (const n of nodes || []) {
     if (!["component", "series", "parallel"].includes(n.type)) continue;
     const m = n.data?.model;
+    if (m?.kind === "two_clock") {
+      if (n.type !== "component") continue;
+      const second = String(m.clocks?.second_word || m.second_unit || "starts").trim();
+      if (second && !TIME_WORDS.test(second) && !seen.has(second.toLowerCase())) seen.set(second.toLowerCase(), capFirst(second));
+      continue;
+    }
     const u = String(m?.unit || "").trim();
-    if (!u || TIME_WORDS.test(u) || m?.kind === "per_demand" || m?.kind === "two_clock") continue;
+    if (!u || TIME_WORDS.test(u) || m?.kind === "per_demand") continue;
     if (!seen.has(u.toLowerCase())) seen.set(u.toLowerCase(), u);
   }
   return [...seen.values()];

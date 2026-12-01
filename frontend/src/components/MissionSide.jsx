@@ -239,15 +239,37 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
   const usedText = (u) => Object.fromEntries(measures.map((k) => [k, u?.[k] ?? ""]));
   const [use, setUse] = useState(() => usedText(r.ref.phase.usage));
   const useKey = JSON.stringify(r.ref.phase.usage || {});
+  // A one-shot block's demands in the phase (how many times it is called on), a box for each, as the
+  // builder has: blank in every phase, it is called on its own number of times in the first phase that
+  // needs it.
+  const shots = m.one_shots || [];
+  const shotText = (d) => Object.fromEntries(shots.map((b) => [b.id, d?.[b.id] ?? ""]));
+  const [calls, setCalls] = useState(() => shotText(r.ref.phase.demands));
+  const callsKey = JSON.stringify(r.ref.phase.demands || {});
   useEffect(() => { setName(r.ref.phase.name); setLen(r.ref.phase.duration ?? ""); }, [r.key, r.ref.phase.name, r.ref.phase.duration]);
   useEffect(() => { setUse(usedText(r.ref.phase.usage)); }, [r.key, useKey, measures.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setCalls(shotText(r.ref.phase.demands)); }, [r.key, callsKey, shots.map((b) => b.id).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (addRule) setAdding(true); }, [addRule, r.key]);
   const unit = String(m.unit || "").toLowerCase();
   const n = Number(len);
   const lenOk = String(len).trim() !== "" && Number.isFinite(n) && n >= 0;
   const useOk = measures.every((k) => String(use[k] ?? "").trim() === "" || (Number.isFinite(Number(use[k])) && Number(use[k]) >= 0));
   const useChanged = measures.some((k) => String(use[k] ?? "").trim() !== String(r.ref.phase.usage?.[k] ?? ""));
-  const changed = name.trim() !== r.ref.phase.name || (lenOk && n !== Number(r.ref.phase.duration)) || (useOk && useChanged);
+  const callOk = (v) => String(v ?? "").trim() === "" || (Number.isInteger(Number(v)) && Number(v) >= 0);
+  const callsOk = shots.every((b) => callOk(calls[b.id]));
+  const callsChanged = shots.some((b) => String(calls[b.id] ?? "").trim() !== String(r.ref.phase.demands?.[b.id] ?? ""));
+  const changed = name.trim() !== r.ref.phase.name || (lenOk && n !== Number(r.ref.phase.duration)) || (useOk && useChanged)
+    || (callsOk && callsChanged);
+  // The phase's demands as saved: blanks dropped, so a block left blank falls back to its own count.
+  const demandsOf = (p) => {
+    const out = { ...(p.demands || {}) };
+    for (const b of shots) {
+      const t = String(calls[b.id] ?? "").trim();
+      if (t === "") delete out[b.id];
+      else out[b.id] = Number(t);
+    }
+    return out;
+  };
   const ruled = new Set((settings.rules || []).map((x) => x.block));
   const free = (m.blocks || []).filter((b) => !ruled.has(b.id));
   return (
@@ -264,8 +286,9 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
 
       <form className="msd-form" onSubmit={(e) => {
         e.preventDefault();
-        if (!changed || !name.trim() || !lenOk || !useOk) return;
-        savePhases(atPhase(index, (p) => ({ name: name.trim(), duration: n, ...(measures.length ? { usage: { ...(p.usage || {}), ...use } } : {}) })), `Saved ${name.trim()}.`);
+        if (!changed || !name.trim() || !lenOk || !useOk || !callsOk) return;
+        savePhases(atPhase(index, (p) => ({ name: name.trim(), duration: n, ...(measures.length ? { usage: { ...(p.usage || {}), ...use } } : {}),
+          ...(shots.length ? { demands: demandsOf(p) } : {}) })), `Saved ${name.trim()}.`);
       }}>
         <Field label="Name">
           <TextInput value={name} maxLength={80} disabled={!!viewOnly || busy} onChange={(e) => setName(e.target.value)} />
@@ -280,7 +303,15 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
                            disabled={!!viewOnly || busy} onChange={(x) => setUse((u) => ({ ...u, [k]: x }))} />
           </Field>
         ))}
-        <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !changed || !name.trim() || !lenOk || !useOk}>Save</button>
+        {shots.map((b) => (
+          <Field key={b.id} label={`${b.label}: times called on`} error={callOk(calls[b.id]) ? null : "A whole number of 0 or more."}
+                 help="Blank in every phase: its own count, at the first phase that needs it.">
+            <QuantityInput label={`${b.label}: times called on in ${r.ref.phase.name}`} suffix="times" min="0" step="1" inputMode="numeric"
+                           placeholder="its own" value={calls[b.id] ?? ""} disabled={!!viewOnly || busy}
+                           onChange={(x) => setCalls((c) => ({ ...c, [b.id]: x }))} />
+          </Field>
+        ))}
+        <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !changed || !name.trim() || !lenOk || !useOk || !callsOk}>Save</button>
       </form>
 
       <section aria-labelledby={`msd-cov-${r.key}`}>

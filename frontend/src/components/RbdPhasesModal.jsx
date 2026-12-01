@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Modal from "./Modal.jsx";
 import { getPhaseCovariates } from "../api.js";
 import { cleanPhases, oneShotBlocks, phaseBlocks, twoClockBlocks, usageUnits, voteNodes } from "../rbdMission.js";
-import { clockWords, rateLabel, rateText } from "../twoClocks.js";
+import { clockWords } from "../twoClocks.js";
 import { BLOCK_STATES, STATE_SHORT, blockState, covValueText, isSchedule, withBlockState } from "../explorerMissions.js";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./RbdMission.css";
@@ -54,7 +54,9 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
   const shots = useMemo(() => blocks.filter((b) => oneShotBlocks(nodes).has(b.id)), [blocks, nodes]);
   // The measures besides time the blocks are counted in (landings, starts): each phase can count them.
   const measures = useMemo(() => usageUnits(nodes), [nodes]);
-  // Blocks on a life on two clocks: each phase can set their starts (or landings) per hour.
+  // Blocks on a life on two clocks (hours and starts): each phase counts their starts in its box for
+  // that measure, like landings (usage counts are phase behaviour); their own rate only fills in a
+  // phase that counts none.
   const twoClocks = useMemo(() => twoClockBlocks(nodes), [nodes]);
   const { phases, errors } = cleanPhases(rows, nodes);
   const u = unit ? ` (${unit})` : "";
@@ -115,6 +117,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
         <p className="muted-line">
           Blocks with a life in {measures.join(" or ").toLowerCase()} wear by what each phase counts (none where it
           counts none); the others by its duration. A phase of {measures[0].toLowerCase()} only can last no time.
+          {twoClocks.length > 0 && ` ${twoClocks.map((b) => b.label).join(", ")} ${twoClocks.length === 1 ? "wears" : "wear"} by each phase's duration plus its ${clockWords(twoClocks[0].model.clocks, twoClocks[0].model.unit, twoClocks[0].model.second_unit).second_word}; a block's own rate only fills in a phase that counts none.`}
         </p>
       )}
       <ol className="rbd-phase-list">
@@ -168,7 +171,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                           disabled={rows.length === 1} aria-label={`Remove phase ${i + 1}`} title="Remove">×</button>
                 </div>
               </div>
-              {(blocks.length > 0 || votes.length > 0 || covs.length > 0 || shots.length > 0 || twoClocks.length > 0) && (
+              {(blocks.length > 0 || votes.length > 0 || covs.length > 0 || shots.length > 0) && (
                 <details className="rbd-phase-needs">
                   <summary>{summary}</summary>
                   {blocks.length > 0 && (
@@ -258,26 +261,6 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                         ))}
                       </div>
                       <small className="muted">Blank in every phase: called on its own number of times in the first phase that needs it.</small>
-                    </div>
-                  )}
-                  {twoClocks.length > 0 && (
-                    <div className="rbd-phase-blocks">
-                      <span className="rbd-phase-k">Two-clock blocks: their rate in this phase</span>
-                      <div className="rbd-phase-states">
-                        {twoClocks.map((b) => {
-                          const w = clockWords(b.model.clocks, b.model.unit, b.model.second_unit);
-                          return (
-                            <label key={b.id} className="rbd-phase-state">
-                              <span title={`${b.label}: ${rateLabel(w).toLowerCase()}`}>{b.label} ({w.rate_unit})</span>
-                              <input type="number" inputMode="decimal" min="0" step="any" value={row.usage_rates?.[b.id] ?? ""}
-                                     placeholder={rateText(b.model.usage_rate) || "its own"}
-                                     aria-label={`${b.label}: ${w.rate_unit} in ${row.name || `phase ${i + 1}`}`}
-                                     onChange={(e) => update(row.key, { usage_rates: { ...(row.usage_rates || {}), [b.id]: e.target.value } })} />
-                            </label>
-                          );
-                        })}
-                      </div>
-                      <small className="muted">Blank: the block's own rate. The wear of each phase's starts is carried into the next.</small>
                     </div>
                   )}
                   {votes.map((v) => (

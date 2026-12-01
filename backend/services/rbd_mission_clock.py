@@ -143,10 +143,11 @@ def counted_graph(graph: dict, phases) -> dict:
     try:
         from backend.services.rbd_phases import parse_phases
 
-        counted = counted_units(parse_phases(phases))
+        parsed = parse_phases(phases)
+        counted = counted_units(parsed)
     except Exception:  # noqa: BLE001 - phases that can't be read are refused where they are built
         return graph
-    if not counted:
+    if not wanted(parsed):
         return graph
     nodes = []
     for n in graph.get("nodes") or []:
@@ -157,8 +158,15 @@ def counted_graph(graph: dict, phases) -> dict:
             if model.get("kind") == "wear":
                 model["_own_measure"] = True  # its wear builds up per counted unit, on that measure
             n = {**n, "data": {**data, "model": model}}
+        elif n.get("type") == "component" and isinstance(model, dict) and model.get("kind") == "two_clock":
+            # A life on two clocks on the mission's clock: its second clock from each phase's count
+            # (rbd_phases._two_clock_on_clock), so its own rate is only a fallback, not a must.
+            n = {**n, "data": {**data, "model": {**model, "_mission_clock": True}}}
         nodes.append(n)
-    return {**graph, "nodes": nodes, "_mission_counts": sorted(counted)}
+    out = {**graph, "nodes": nodes}
+    if counted:
+        out["_mission_counts"] = sorted(counted)
+    return out
 
 
 def exposure(model, phases: list[dict]) -> list[float]:

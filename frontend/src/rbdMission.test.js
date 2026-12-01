@@ -166,6 +166,16 @@ test("phases count the measures the blocks are in besides time", async () => {
     ["“A”: its landings must be a number of 0 or more."]);
 });
 
+test("#999: a two-clock block's second clock is a measure each phase counts (no rate needed)", async () => {
+  const { usageUnits } = await import("./rbdMission.js");
+  const pump = (id, second) => ({ id, type: "component", data: { label: id, model: { kind: "two_clock", unit: "hours",
+    ...(second ? { clocks: { second_word: second } } : {}) } } });
+  assert.deepEqual(usageUnits([pump("A", "starts"), pump("B", "starts")]), ["Starts"]);
+  // A model saved before the second clock had a unit reads starts; landings beside it stay as written.
+  const leg = { id: "L", type: "component", data: { label: "Leg", model: { distribution_id: "weibull", unit: "Landings" } } };
+  assert.deepEqual(usageUnits([leg, pump("C")]), ["Landings", "Starts"]);
+});
+
 test("a phase sets a two-clock block's rate; other blocks are left out", async () => {
   const { cleanPhases, twoClockBlocks } = await import("./rbdMission.js");
   const nodes = [

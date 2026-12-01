@@ -23,6 +23,8 @@ import { CLOCKS, setupErrors, unitsFor, withClock } from "../missionSetup.js";
 //   conversion: the answers' words for the calendar's conversion ("12 months ≈ 2,087 operating hours at …")
 //   withFrom: show Starting state (a plain life model's mission has its own "Starts at")
 //   tried: show errors   disabled
+//   counts: {measures, values, onChange} (a new mission's form): a box for each measure besides time
+//     (landings, starts) its first phase counts, beside its length (usage counts are phase behaviour)
 //   sections: group the fields under two modest headings (a new mission's form): "Clock and length"
 //     (clock, length and what its hours are called, then its calendar) and "What it runs on"
 //     (starting state, then `runsOn`, the form's Runs on field). The open mission's Set-up is one
@@ -30,7 +32,7 @@ import { CLOCKS, setupErrors, unitsFor, withClock } from "../missionSetup.js";
 // Every number with a unit is the shared QuantityInput: one box, one focus ring, no spinners.
 
 export default function MissionSetup({ value, onChange, withLength = false, withFrom = true, tried = false, disabled = false, conversion = "",
-  sections = false, runsOn = null }) {
+  sections = false, runsOn = null, counts = null }) {
   const v = value;
   const set = (patch) => onChange({ ...v, ...patch });
   const errs = setupErrors(v, { withLength });
@@ -70,7 +72,8 @@ export default function MissionSetup({ value, onChange, withLength = false, with
     </Field>
   );
   const lengthHelp = calendar ? "Turned into operating hours by its calendar."
-    : lengthUnit === "hours" ? `In ${opWord}. Cycles or km need a rate per hour.` : `Needs models in ${lengthUnit}, or a rate per hour.`;
+    : lengthUnit === "hours" ? `In ${opWord}. Landings, starts or cycles are counted on each phase.`
+      : `Needs models in ${lengthUnit}, or count it on each phase.`;
   const clock = (
     <Field label="Clock" as="fieldset"
            help={calendar ? "Length in days to years, turned into operating hours by its calendar."
@@ -90,6 +93,17 @@ export default function MissionSetup({ value, onChange, withLength = false, with
                          unit={lengthUnit} onUnitChange={(u) => set({ length: { ...(v.length || {}), unit: u } })} />
         </Field>
       )}
+      {withLength && (counts?.measures || []).map((k) => {
+        const raw = counts.values?.[k] ?? "";
+        const bad = String(raw).trim() !== "" && !(Number.isFinite(Number(raw)) && Number(raw) >= 0);
+        return (
+          <Field key={k} label={k} optional error={tried && bad ? "A count of 0 or more." : null}
+                 help={`Blocks that wear by ${k.toLowerCase()} use this count, not a rate.`}>
+            <QuantityInput label={`${k} in the mission`} suffix={k.toLowerCase()} min="0" placeholder="0" disabled={disabled}
+                           value={raw} onChange={(x) => counts.onChange({ ...(counts.values || {}), [k]: x })} />
+          </Field>
+        );
+      })}
       {!calendar && (
         <Field label="Its operating hours are called" optional help="Shown with every figure. Nothing is converted.">
           <TextInput value={v.label || ""} maxLength={40} placeholder="e.g. flight hours" disabled={disabled}

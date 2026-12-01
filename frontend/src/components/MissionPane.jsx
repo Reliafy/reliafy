@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { calculateMission, getMission, getRbd, missionAnswers, refreshPositionMission, updateMission } from "../api.js";
+import { calculateMission, getMission, getMissionMeasures, getRbd, missionAnswers, refreshPositionMission, updateMission } from "../api.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers from "./MissionAnswers.jsx";
 import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameSetup, setupBody, setupErrors, setupForm } from "../missionSetup.js";
@@ -768,6 +768,17 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const [pick, setPick] = useState(() => (full && runsOn.length ? runsOn[0].value : ""));
   // An asset with items fitted starts "As today" (each block at its item's age); a design, new.
   const [setup, setSetup] = useState(() => ({ ...DEFAULT_SETUP, ...(fitted ? { from: "today" } : {}), length: { ...NEW_LENGTH } }));
+  // What its phases would count besides time (landings, starts): a box each beside the length (#999).
+  const [measures, setMeasures] = useState([]);
+  const [counts, setCounts] = useState({});
+  useEffect(() => {
+    if (!full) return undefined;
+    let live = true;
+    getMissionMeasures(position.id, runsOnBody(pick)).then((d) => live && setMeasures(d.measures || []), () => live && setMeasures([]));
+    return () => { live = false; };
+  }, [full, position.id, pick]);
+  const countsBody = Object.fromEntries(measures.filter((k) => String(counts[k] ?? "").trim() !== "").map((k) => [k, Number(counts[k])]));
+  const countsBad = Object.values(countsBody).some((v) => !Number.isFinite(v) || v < 0);
   const clean = name.trim().replace(/\s+/g, " ");
   const clash = clean && taken.some((t) => String(t || "").trim().toLowerCase() === clean.toLowerCase());
   const setupBad = full && Object.keys(setupErrors(setup, { withLength: true })).length > 0;
@@ -777,11 +788,12 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const save = async (e) => {
     e?.preventDefault();
     setTried(true);
-    if (why || setupBad || busy) return;
+    if (why || setupBad || countsBad || busy) return;
     setBusy(true);
     setFailed(null);
     try {
-      await onCreate(clean, full ? { ...runsOnBody(pick), setup: setupBody(setup), length: { value: Number(setup.length.value), unit: setup.length.unit } } : undefined);
+      await onCreate(clean, full ? { ...runsOnBody(pick), setup: setupBody(setup), length: { value: Number(setup.length.value), unit: setup.length.unit },
+        counts: countsBody } : undefined);
     } catch (err) {
       setFailed(err.message);
       setBusy(false);
@@ -800,6 +812,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
           {full ? (
             <>
               <MissionSetup value={setup} onChange={setSetup} withLength tried={tried} disabled={busy} sections
+                            counts={{ measures, values: counts, onChange: setCounts }}
                             runsOn={(
                               <Field label="Runs on" error={tried && runsWhy ? runsWhy : null}
                                      help={picked?.value === "tree" ? `${picked.hint}.`

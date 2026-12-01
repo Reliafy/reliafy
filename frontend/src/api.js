@@ -4239,10 +4239,17 @@ export function createMission(rbdId, { name = null, phases = null } = {}) {
 // linkId: one of the position's model rows to fly it on (an RBD copied, or its model in use as the one block).
 // The Missions tab's form adds: `tree` (built from the positions inside, in series where nothing
 // says what's redundant), `setup` ({start, calendar, from}) and `length` ({value, unit}: its first phase).
-export function createPositionMission(positionId, { name = null, linkId = null, tree = false, setup = null, length = null } = {}) {
+// `counts` ({Landings: 50}): what that first phase counts besides time.
+export function createPositionMission(positionId, { name = null, linkId = null, tree = false, setup = null, length = null, counts = null } = {}) {
   return request(`/api/maintenance/positions/${encodeURIComponent(positionId)}/missions`,
     asJson("POST", { ...(name ? { name } : {}), ...(linkId ? { link_id: linkId } : {}), ...(tree ? { tree: true } : {}),
-      ...(setup ? { setup } : {}), ...(length ? { length } : {}) }));
+      ...(setup ? { setup } : {}), ...(length ? { length } : {}), ...(counts && Object.keys(counts).length ? { counts } : {}) }));
+}
+// The measures besides time (landings, starts) a new mission's phases would count, for the New mission
+// form: {measures: [as written]}. linkId / tree as createPositionMission takes them.
+export function getMissionMeasures(positionId, { linkId = null, tree = false } = {}) {
+  const q = new URLSearchParams({ ...(linkId ? { link_id: linkId } : {}), ...(tree ? { tree: "true" } : {}) }).toString();
+  return request(`/api/maintenance/positions/${encodeURIComponent(positionId)}/mission-measures${q ? `?${q}` : ""}`);
 }
 // A mission built from a position's tree (or its model in use) after a position's model in use changed:
 // each such block takes the model in use now, the phases kept. {rbd, mission, refreshed: [{label, was, now}], added}.

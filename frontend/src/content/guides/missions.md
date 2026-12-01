@@ -80,7 +80,8 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
 leaks by flight hours, say) counts every one: each is its own block, in
 series, so either way of failing ends the mission. Each runs on its own
 measure: a model in landings or cycles uses the landings each phase counts,
-or its usage rate. Two models for the same failures (a design figure and a
+and a model on two clocks (hours and starts) uses each phase's hours and its
+starts. A position's usage rate only fills in a phase that counts none. Two models for the same failures (a design figure and a
 field fit, both for every failure, or both for the same failure mode) are
 alternatives, so only the one in use counts. The answers name the models
 combined and any left out; give each model its failure mode on the Models
@@ -91,10 +92,13 @@ The mission starts with one phase covering its whole length. Add phases, give
 each its covariates (a constant value, or a schedule over the phase) and say
 which blocks each needs, just as in
 the Missions and phases guide. When a block's model counts landings, starts or
-cycles, each phase has a box for that count beside its duration (on the
-phase's details and in the mission editor): a phase of landings only can last
-no time and reads "40 landings" in the table. The phases rule: the
-mission's length is always their sum.
+cycles (or a model on two clocks counts starts), each phase has a box for that
+count beside its duration (on the phase's details and in the mission editor):
+a phase of landings only can last no time and reads "40 landings" in the table.
+**New mission** asks for the same counts beside its length, for its first
+phase. A one-shot block (a chance per demand) gets a **times called on** box on
+each phase's details. The phases rule: the mission's length is always their
+sum.
 
 ## The two answers
 

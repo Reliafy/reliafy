@@ -4561,13 +4561,15 @@ class MissionPhase(BaseModel):
     votes: Optional[dict[str, int]] = Field(None, description=(
         "knode id -> working inputs it needs in this phase (instead of its n), e.g. both engines at take-off."))
     usage: Optional[dict[str, float]] = Field(None, description=(
-        "unit -> amount this phase uses besides its time, e.g. {'Landings': 50} (duration may be 0): blocks "
-        "whose model is in that unit wear by it here, other blocks by the duration."))
+        "unit -> amount this phase uses besides its time, e.g. {'Landings': 50} or {'Starts': 84} (duration may "
+        "be 0): blocks whose model is in that unit wear by it here, a two-clock block by its hours plus k x its "
+        "second clock's count here, other blocks by the duration. No block needs a usage_rate when the phases "
+        "count its measure."))
     demands: Optional[dict[str, int]] = Field(None, description=(
         "one-shot block id -> how many times it is called on in this phase (instead of its own count)."))
     usage_rates: Optional[dict[str, float]] = Field(None, description=(
-        "two-clock block id -> its second clock per diagram unit in this phase (6 starts a day = 0.25 an "
-        "hour), instead of its own usage_rate."))
+        "Older form; prefer usage. two-clock block id -> its second clock per diagram unit in this phase. A "
+        "phase's usage count of the second clock ({'Starts': 84}) wins over it."))
     values: Optional[dict[str, Union[float, str, dict[str, Any]]]] = Field(None, description=(
         "Use / Environment covariate name -> its value in this phase, set once for every block it feeds "
         "(analyse rbd_mission lists them); or a schedule over the phase, t from the phase's start: "
@@ -5456,6 +5458,9 @@ class BlockState(BaseModel):
     age: Optional[float] = Field(None, ge=0, description=(
         "A running block: time since it was new or last renewed (diagram unit)."))
     level: Optional[float] = Field(None, description="A wear block: its measured wear now (its reading's unit).")
+    count: Optional[float] = Field(None, ge=0, description=(
+        "A two-clock block in a phased mission: its second clock's count now (starts, landings), beside age in "
+        "hours; it starts the mission at age + k x count."))
 
 
 def _await_job(db, job_id: str, wait_s: float) -> Optional[dict]:

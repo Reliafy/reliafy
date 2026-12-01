@@ -434,9 +434,12 @@ what. Over MCP: `analyse rbd_mission` and `change rbd_mission`.
 Blocks marked Working, as the builder marks them: a phase's `guaranteed` (block ids that run and age but
 can't fail in that phase), and a block's own `state: "working"` (it never fails at all: structure such as a
 frame or base, which then needs no model; `"failed"` pins it failed) on `change rbd_create`'s nodes or
-`change rbd_edit` `update_node` (`clear: ["state"]` unpins it). A phase's `usage_rates`
-(`{block id: rate}`) sets a two-clock block's second clock per hour in that phase (6 starts a day is 0.25),
-instead of the block's own `usage_rate`; `usage` (`{"starts": 84}`) gives the phase's count instead.
+`change rbd_edit` `update_node` (`clear: ["state"]` unpins it). Usage counts are phase behaviour: a
+phase's `usage` (`{"starts": 84}`, `{"landings": 50}`) counts a two-clock block's second clock, or a life
+in landings, in that phase, and no block then needs a `usage_rate`. A block's own `usage_rate` only fills in
+a phase that counts none (with none, such a phase has none); the older `usage_rates` (`{block id: rate per
+hour}`) still works, and a phase's count wins over it. A two-clock block's state now in a mission is
+`{age: <hours>, count: <starts>}`.
 
 The Explorer's Missions tab adds, on `POST /api/maintenance/positions/{id}/missions`:
 `link_id` may be an RBD on a position inside this one; `tree: true` builds it
@@ -444,7 +447,8 @@ from the positions inside even where the position has an RBD of its own;
 `setup: {clock: "operating" | "calendar", label?, start: "now" | "YYYY-MM-DD",
 calendar: {linked: true} | {hours_per_day, days_per_week}, from: "new" |
 "today"}` is kept as `graph.mission_setup`; and `length: {value, unit}` becomes
-its one first phase, in running time. On operating time (`clock: "operating"`,
+its one first phase, in running time, with `counts: {"Landings": 50}` as that phase's `usage`
+(`GET /api/maintenance/positions/{id}/mission-measures?link_id=&tree=` lists the measures it would count). On operating time (`clock: "operating"`,
 the default for a mission saved with no start date or calendar) the length is in
 `hours` of operation (called `label`, e.g. "flight hours"), `cycles` or `km`, and
 no calendar is needed; on calendar time it's in `days`, `weeks`, `months` or
@@ -988,7 +992,8 @@ works in missions, RBD blocks, positions and forecasts the same way. None has co
 
 An RBD block takes a saved wear process with `model: {wear_model_id: …}`; `analyse rbd` then starts it from
 its measured wear with `current_state: {<block id>: {level: 9.6}}`. A two-clock block takes
-`{saved_model_id, usage_rate}`, and a mission phase's `usage` (`{"starts": 84}`) counts its starts there.
+`{saved_model_id}` (plus `usage_rate`, the fallback for answers over time), and a mission phase's `usage`
+(`{"starts": 84}`) counts its starts there.
 
 ```bash
 reliafy change model_save --name "Engine" --distribution weibull_two_clock --unit hours \

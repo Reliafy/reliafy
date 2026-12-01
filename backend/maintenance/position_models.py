@@ -1964,7 +1964,8 @@ def _open_covariates_below(m, position_id: str, depth: int = 0) -> bool:
 
 
 def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False, owner_id: str | None = None,
-                unit: str | None = None, depth: int = 0, use_link: dict | None = None, inline: dict | None = None):
+                unit: str | None = None, depth: int = 0, use_link: dict | None = None, inline: dict | None = None,
+                for_mission: bool = False):
     """What Build from what's inside works from: (position, fetch, the live positions inside, the
     diagram's unit, block(child) -> (block data, note), nested placeholders).
 
@@ -2132,6 +2133,14 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
             # Two clocks: the block runs at the position's usage rate (its own, else its plan's or the fleet's).
             rate = usage_rate_for(m, x, d) or {}
             per = (rate.get("clocks") or {}).get("rate_unit") or "usage rate"
+            mission = inline is not None or for_mission
+            if mission and rate.get("rate") is None and _factor((d.results or {}).get("unit") or unit, unit) == 1.0:
+                # A mission's diagram: its phases count the second clock (Derryn, 1 Dec 2026: usage counts
+                # are phase behaviour), so no rate is needed on the block.
+                second = ((rate.get("clocks") or {}).get("second_word")) or "starts"
+                return ({"model": {"saved_model_id": d.id},
+                         "data": {"model_source": f"Its model in use ({d.name}), on two clocks: each phase counts "
+                                                  f"its {second}"}}, None)
             if rate.get("rate") is None or _factor((d.results or {}).get("unit") or unit, unit) != 1.0:
                 return None, (f"{child['name']}'s model in use ({d.name}) is on two clocks and "
                               + (f"needs its {per}" if rate.get("rate") is None
@@ -2342,6 +2351,80 @@ _REPAIR_BLOCK_KEYS = ("repair", "instant_repair", "preventive", "inspection", "d
                       "maintenance_group", "tree_settings", "tree_plan", "costs", "spares")
 
 
+def _model_measure(doc) -> str | None:
+    """What a saved model's phases would count besides time, as written: a life on two clocks its
+    second clock (starts), a life in landings or cycles that unit; None for a life in time."""
+    if doc is None:
+        return None
+    r = doc.results or {}
+    if doc.kind == "two_clock":
+        from backend import two_clocks
+
+        word = two_clocks.results_words(r)["second_word"]
+        return word[:1].upper() + word[1:] if word else None
+    unit = r.get("unit")
+    if doc.kind in ("distribution", "regression") and _count_measure(unit):
+        return str(unit).strip()
+    return None
+
+
+def mission_measures(m, db, owners, hidden, position_id: str, link_id: str | None = None,
+                     tree: bool = False) -> dict:
+    """The measures besides time (landings, starts) a new mission's phases would count, before it is
+    made, so the New mission form can ask for them with its length (usage counts are phase behaviour,
+    Derryn 1 Dec 2026): from the RBD it would copy (``link_id`` an RBD), the one model it would fly
+    (``link_id`` a model row, or a position with nothing inside), else the models in use at the
+    positions inside. {measures: [as written]}."""
+    from backend.services import rbd_missions
+    from backend.units import normalize_unit
+
+    p = m._get(position_id, "Position")
+    fetch = fetcher(db, owners, hidden)
+    seen: dict[str, str] = {}
+
+    def add(word):
+        if word and normalize_unit(word) not in seen:
+            seen[normalize_unit(word)] = word
+
+    on = None
+    if link_id:
+        on = next((x for x in m.all_position_models() if x.get("id") == link_id), None)
+    if on is not None and on.get("model_type") == "rbd":
+        doc = fetch("rbd", on.get("model_id"))
+        for word in rbd_missions.counted_measures((doc.graph if doc is not None else None) or {}):
+            add(word)
+        return {"measures": list(seen.values())}
+    if on is not None:
+        add(_model_measure(fetch(on["model_type"], on["model_id"]) if on.get("model_type") == "model" else None))
+        return {"measures": list(seen.values())}
+    kids = [c for c in m.s.inn(m.org, position_id, "PART_OF") if c["label"] == "Position" and not c.get("retired")]
+    if not kids:
+        x = m.in_use_link(p["id"])
+        add(_model_measure(fetch("model", x["model_id"]) if x and x.get("model_type") == "model" else None))
+        return {"measures": list(seen.values())}
+    if not tree:
+        src = _mission_source_rbd(m, fetch, position_id)
+        if src is not None:
+            for word in rbd_missions.counted_measures(src.graph or {}):
+                add(word)
+            return {"measures": list(seen.values())}
+
+    def walk(pid: str, depth: int = 0):
+        if depth > MAX_NEST:
+            return
+        for c in m.s.inn(m.org, pid, "PART_OF"):
+            if c["label"] != "Position" or c.get("retired"):
+                continue
+            x = m.in_use_link(c["id"])
+            if x and x.get("model_type") == "model":
+                add(_model_measure(fetch("model", x["model_id"])))
+            elif not x:
+                walk(c["id"], depth + 1)
+
+    walk(position_id)
+    return {"measures": list(seen.values())}
+
+
 def _mission_source_rbd(m, fetch, position_id: str):
     """The position's own RBD a mission starts from: the one in use, else the one built there, else
     the first linked; never a network (a mission isn't flown on one). None where it has none."""
@@ -2406,7 +2489,7 @@ def _mission_blocks(db, owners, hidden, graph: dict) -> tuple[dict, list[str]]:
 
 def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, name: str | None = None,
                       link_id: str | None = None, tree: bool = False, setup: dict | None = None,
-                      length: dict | None = None, ref: str | None = None) -> dict:
+                      length: dict | None = None, ref: str | None = None, counts: dict | None = None) -> dict:
     """A new mission on a position, with an RBD of its own (one RBD per mission). It starts from a
     copy of the position's own RBD where it has one (wired as drawn there: parallel trains, standby
     and k-of-n stay as they are; a repairable one loses only its repairs and planned work), else is
@@ -2422,7 +2505,8 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
     from the positions inside, in series where nothing says what's redundant, even where the
     position has an RBD of its own. ``setup`` (rbd_missions.parse_setup: start, calendar, starting
     state) and ``length`` ({value, unit}: hours of running, or days, months or years through the
-    calendar): the mission starts with one phase of that length, in the RBD's unit.
+    calendar): the mission starts with one phase of that length, in the RBD's unit; ``counts``
+    ({"Landings": 50}): what that phase counts besides time (its usage).
     {rbd: {id, name}, mission: summary, notes, placeholders}."""
     from backend.services import rbd_missions
     from backend.services import rbds as rbds_service
@@ -2515,6 +2599,19 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
         except AnalysisError as exc:
             raise sv.Invalid(str(exc)) from None
         graph["phases"] = [{"name": "Whole mission", "duration": round(run, 6)}]
+    if counts:
+        # What the mission counts besides time (landings, starts), on its first phase: usage counts are
+        # phase behaviour, so no block needs a usage rate for them.
+        from backend.services import rbd_phases
+
+        if not graph.get("phases"):
+            raise sv.Invalid("Give the mission its length to count landings or starts in it.")
+        try:
+            usage = rbd_phases._usage(counts, "The mission")
+        except rbd_phases.PhaseError as exc:
+            raise sv.Invalid(str(exc)) from None
+        if usage:
+            graph["phases"][0]["usage"] = usage
     if source == "model" and rbd_missions.simple_block(graph) is not None:
         # A plain life model's mission is a length from a starting age: the item's age now when one is
         # fitted (read each time it's worked out, as the Calculator's "As of now"), else new.
@@ -2874,7 +2971,8 @@ def _one_block_graph(m, db, owners, hidden, p: dict, link: dict | None = None) -
     from backend.services.rbd_graph import wrap_layout
 
     sv = _sv()
-    _, _, _, unit, block, _ = _tree_parts(m, db, owners, hidden, p["id"], with_self=True, use_link=link)
+    _, _, _, unit, block, _ = _tree_parts(m, db, owners, hidden, p["id"], with_self=True, use_link=link,
+                                          for_mission=True)
     fields, note = block(p)
     if link is not None and fields is None:
         raise sv.Invalid(note or f"{link.get('name') or 'That model'} can't fly a mission: a mission's block takes a "
@@ -2925,7 +3023,7 @@ def flyable_links(m, db, owners, hidden, links: list) -> list[str]:
         if x.get("model_type") != "model":
             continue
         d = fetch("model", x["model_id"])
-        if d is not None and d.kind in ("distribution", "regression"):
+        if d is not None and d.kind in ("distribution", "regression", "two_clock"):
             out.append(x["id"])
     return out
 
@@ -2947,7 +3045,7 @@ def blockable_positions(m, db, owners, hidden, links: list) -> list[str]:
         d = fetch(x["model_type"], x["model_id"])
         if d is None:
             continue
-        if x["model_type"] == "model" and d.kind in ("distribution", "regression"):
+        if x["model_type"] == "model" and d.kind in ("distribution", "regression", "two_clock"):
             out.append(x["position_id"])
     return sorted(set(out))
 

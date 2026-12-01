@@ -532,6 +532,12 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             {rateError || (value.rate_words ? `${value.rate_words}: a life on two clocks, used at this rate.`
               : rateHint(clockWords(value.clocks, value.unit, value.second_unit)))}
           </span>
+          {rbdBlock && (
+            // Usage counts are phase behaviour: a mission's phases count the second clock; this rate fills in only
+            // for answers over time and a phase that counts none.
+            <span className="rbd-dlg-echo">{`In a mission, each phase counts its ${clockWords(value.clocks, value.unit, value.second_unit).second_word}: `
+              + "this rate is only the fallback, for answers over time and a phase that counts none."}</span>
+          )}
         </label>
       )}
     </div>
