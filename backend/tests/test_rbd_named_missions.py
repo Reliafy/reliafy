@@ -268,11 +268,12 @@ def test_an_alt_block_follows_its_phases_by_cumulative_exposure(db):
     rows = rm.gather(g, lambda b: cb.inputs_of(b, db, OWNERS))["rows"]
     [temp] = rows
     assert temp["role"] == "environment" and temp["blocks"][0]["label"] == "Seal"
-    phases = [{"name": "Cool", "duration": 200, "values": {temp["name"]: 70}},
-              {"name": "Hot", "duration": 300, "values": {temp["name"]: 95}}]
+    # 70 and 95 °C, in kelvin: the seal model is fitted in kelvin and its input reads K.
+    phases = [{"name": "Cool", "duration": 200, "values": {temp["name"]: 343.15}},
+              {"name": "Hot", "duration": 300, "values": {temp["name"]: 368.15}}]
     out = rm.analyze(db, OWNERS, g, phases)
     live = alt_service.get_live_model(db, ALT, OWNERS)
-    s = StepSchedule.from_changepoints([0.0, 200.0], np.array([[70, 0.6], [95, 0.6]]))
+    s = StepSchedule.from_changepoints([0.0, 200.0], np.array([[343.15, 0.6], [368.15, 0.6]]))
     want = float(live.sf_tvc(np.array([500.0]), s)[0])
     assert out["reliability"] == pytest.approx(want, rel=1e-6)
     assert out["reliability"] < out["phases"][0]["reliability_at_end"]

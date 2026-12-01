@@ -484,7 +484,7 @@ def test_covariate_models_are_attached_as_they_are(m, db):
     assert a["source_text"] == ("Assigned: Valve seal — Weibull ALT on temp & load (accelerated life, "
                                 "stress: temperature, load)")
     ref = next(n for n in a["model"]["numbers"] if n["id"] == "reference")
-    assert ref["text"] == "its lowest tested stress (Temperature (°C) 60, Load 0.5)"
+    assert ref["text"] == "its lowest tested stress (Temperature 333.15 K, Load 0.5)"  # 60 °C, fitted in kelvin
     assert "covariates" not in a or a.get("covariates") is None
     p = rows[ph["id"]]
     assert p["source_text"].endswith("(covariate model, covariates: temp_C, load)")

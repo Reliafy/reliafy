@@ -89,7 +89,7 @@ def test_an_aged_accelerated_life_block_carries_its_wear_into_the_phases(db):
     from backend.services.rbd_analysis import _build_distribution
 
     resolve_model = rbds_service.resolvers(db, OWNERS)[1]
-    s1, s2 = (70.0, 0.6), (95.0, 0.8)
+    s1, s2 = (343.15, 0.6), (368.15, 0.8)  # 70 and 95 °C: the seal model is fitted in kelvin
 
     def weibull_at(stress):
         node = _build_distribution(_alt(stress), "seal", resolve_model)
