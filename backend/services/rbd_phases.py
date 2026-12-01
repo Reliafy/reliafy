@@ -888,9 +888,9 @@ def _two_clock_on_clock(nid: str, spec: dict, phases: list[dict], label: str, re
     plus k times its starts there. Usage counts are phase behaviour (Derryn, 1 Dec 2026), so a phase's
     starts are, in order: the phase's count of them (``usage``), else its hours times the phase's rate
     for the block (``usage_rates``, older missions), else its hours times the block's own rate (a
-    fallback), else none when another phase counts them (as a life in landings wears only in the phases
-    that count landings). With no count anywhere and no rate, the block is refused, asking for the
-    phases' counts first. The wear of each phase's starts is carried exactly into the next. Its age now
+    fallback). A phase with none of these is refused, asking how many starts it has (never a silent 0;
+    a 0 typed on the phase is fine), and with no count anywhere the refusal asks for the phases'
+    counts first. The wear of each phase's starts is carried exactly into the next. Its age now
     is its hours plus k times its count of starts now (``count``), else its hours at its own rate."""
     from backend import two_clocks
     from backend.services import rbd_two_clocks
@@ -915,6 +915,14 @@ def _two_clock_on_clock(nid: str, spec: dict, phases: list[dict], label: str, re
     counted_somewhere = any(c is not None for c in counts) or any(r is not None for r in rates)
     if own is None and not counted_somewhere:
         raise AnalysisError(rbd_two_clocks.needs_rate(label, words))
+    missing = [p["name"] for p, c, r in zip(phases, counts, rates) if c is None and r is None]
+    if own is None and missing:
+        second = words["second_word"]
+        asks = " ".join(f"How many {second} in {name}?" for name in missing)
+        raise AnalysisError(f"{label} wears by {words['first_word']} and {second}, and "
+                            f"{'these phases count' if len(missing) > 1 else 'this phase counts'} none of its "
+                            f"{second}: {asks} Type the count on the phase (0 if none), or give the block a usage "
+                            f"rate ({words['rate_unit']}) as a fallback.")
     exposure = []
     for p, counted, rate in zip(phases, counts, rates):
         hours = float(p["duration"])
@@ -922,10 +930,8 @@ def _two_clock_on_clock(nid: str, spec: dict, phases: list[dict], label: str, re
             starts = float(counted)
         elif rate is not None:
             starts = hours * float(rate)
-        elif own is not None:
-            starts = hours * own
         else:
-            starts = 0.0  # another phase counts them; this one counts none
+            starts = hours * own  # own is set: a phase with no count and no rate is refused above
         exposure.append(hours + k * starts)
     life = live.at_usage(0.0)
     age = float(now.get("age") or 0.0)

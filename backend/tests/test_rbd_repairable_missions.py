@@ -178,8 +178,12 @@ def test_a_phase_count_wins_over_the_blocks_rate_and_the_rate_fills_in_a_phase_w
     assert out["reliability"] == pytest.approx(hand_ps2(84 / 336, 2 / 24), rel=1e-10)
 
 
-def test_with_no_rate_a_phase_that_counts_no_starts_has_none():
-    out = rp.analyze_phases(ps2_counted(84, None), resolve_model=resolve)
+def test_with_no_rate_a_phase_with_no_count_is_refused_but_a_typed_0_is_fine():
+    """Never a silent 0: a phase that gives no starts count, with no rate to fall back on, is asked for
+    it by name; a 0 typed on the phase is the user's own answer."""
+    with pytest.raises(rp.AnalysisError, match=r"How many starts in Shoulder\?"):
+        rp.analyze_phases(ps2_counted(84, None), resolve_model=resolve)
+    out = rp.analyze_phases(ps2_counted(84, 0), resolve_model=resolve)
     assert out["reliability"] == pytest.approx(hand_ps2(84 / 336, 0), rel=1e-10)
 
 

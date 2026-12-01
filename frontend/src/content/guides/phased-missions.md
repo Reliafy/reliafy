@@ -49,8 +49,9 @@ worth. Six starts a day in a 14-day peak is 84 starts; two a day over the next
 76 days is 152. Its wear is followed on its combined clock, so the starts of
 the busy phase are still in its age when the quiet one begins. One average rate
 for the whole mission gives a different, wrong answer. The block needs no usage
-rate: a rate on the block only fills in a phase that counts none (and, with no
-rate, a phase that counts none has none). From today, give such a block its
+rate: a rate on the block only fills in a phase that counts none. With no
+rate, every phase needs its count (type 0 for a phase with no starts), and the
+mission asks for any that's missing. From today, give such a block its
 hours and its starts so far.
 
 ## Fly it from today, and what one renewal would do
