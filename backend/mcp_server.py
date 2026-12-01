@@ -4523,6 +4523,8 @@ class RbdNode(BaseModel):
         "Repairable component on a repairable model (model.repairable_model_id or repairable_form): when it's "
         "replaced with a new one. Required unless the model never wears out; guide('rbds')."))
     capacity: Optional[Union[float, list[CapacityLevel]]] = Field(None, description=_CAPACITY_DESCRIPTION)
+    state: Optional[Literal["working", "failed"]] = Field(None, description=(
+        "Pin the block: working = never fails (structure such as a frame or base; needs no model), failed."))
     covariate_schedules: Optional[dict[str, CovariateSchedule]] = Field(None, description=(
         "Non-repairable component/series/parallel block on a saved covariate (regression) model: covariates "
         "that change over time, by name, e.g. {\"load_pct\": {\"expression\": \"90 if t % 24 < 8 else 30\"}}. "
@@ -4546,7 +4548,8 @@ class MissionPhase(BaseModel):
         "Block ids on standby in this phase, in the order they're called on: idle until the phase needs "
         "them (a block they back up fails), then running to the phase's end."))
     guaranteed: Optional[list[str]] = Field(None, description=(
-        "Block ids guaranteed working in this phase: they run and age but can't fail in it."))
+        "Block ids guaranteed working in this phase: they run and age but can't fail in it (a block that never "
+        "fails at all: its node's state working)."))
     dormancy: Optional[dict[str, float]] = Field(None, description=(
         "standby block id -> how fast it ages while idle, 0 (cold, default) to 1 (hot)."))
     start_probability: Optional[dict[str, float]] = Field(None, description=(
@@ -4562,6 +4565,9 @@ class MissionPhase(BaseModel):
         "whose model is in that unit wear by it here, other blocks by the duration."))
     demands: Optional[dict[str, int]] = Field(None, description=(
         "one-shot block id -> how many times it is called on in this phase (instead of its own count)."))
+    usage_rates: Optional[dict[str, float]] = Field(None, description=(
+        "two-clock block id -> its second clock per diagram unit in this phase (6 starts a day = 0.25 an "
+        "hour), instead of its own usage_rate."))
     values: Optional[dict[str, Union[float, str, dict[str, Any]]]] = Field(None, description=(
         "Use / Environment covariate name -> its value in this phase, set once for every block it feeds "
         "(analyse rbd_mission lists them); or a schedule over the phase, t from the phase's start: "
@@ -4882,9 +4888,11 @@ class UpdateNodeOp(_Op):
     capacity: Optional[Union[float, list[CapacityLevel]]] = Field(None, description="Replaces the capacity.")
     covariate_schedules: Optional[dict[str, CovariateSchedule]] = Field(None, description=(
         "Replaces the block's covariate schedules (#52; see change rbd_create's node)."))
+    state: Optional[Literal["working", "failed"]] = Field(None, description=(
+        "Pin the block: working = never fails (a frame; needs no model), failed. clear state unpins it."))
     clear: Optional[list[Literal["costs", "preventive", "inspection", "maintenance_group", "crew_priority",
                                  "instant_repair", "repair_one_at_a_time", "repair_quality", "capacity",
-                                 "covariate_schedules", "duty", "replacement", "start_chance"]]] = Field(
+                                 "covariate_schedules", "duty", "replacement", "start_chance", "state"]]] = Field(
         None, description="Remove these block settings.")
 
 

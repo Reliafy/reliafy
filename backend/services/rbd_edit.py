@@ -72,12 +72,14 @@ _FIELD_TYPES = {
     "capacity": ("component", "standby"),
     # A regression block's covariates over time (#52).
     "covariate_schedules": ("component", "series", "parallel"),
+    # Pinned working (never fails: a frame, a base) or failed (rbd_graph.check_state).
+    "state": rbd_graph.STATE_TYPES,
 }
 UPDATE_FIELDS = ("label", *_FIELD_TYPES)
 #: Block settings ``update_node``'s ``clear`` can remove.
 CLEARABLE = ("costs", "preventive", "inspection", "maintenance_group", "crew_priority", "instant_repair",
              "repair_one_at_a_time", "repair_quality", "capacity", "covariate_schedules", "duty", "replacement",
-             "start_chance")
+             "start_chance", "state")
 
 
 class EditError(ValueError):
@@ -335,6 +337,7 @@ class _Editor:
                 except rbd_tvc.ScheduleError as exc:
                     raise EditError(f"{where}: {exc}") from None
             rbd_graph.check_counts(ntype, data, where)
+            rbd_graph.check_state(ntype, data, where)
             node["data"] = data
         parts = [f"updated {', '.join(changes)}"] if changes else []
         if clear:
