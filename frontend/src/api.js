@@ -4246,8 +4246,9 @@ export function refreshPositionMission(positionId, rbdId) {
 }
 // A mission's two answers over its whole phased length (the chance of completing it, the failures
 // to expect), its calendar, starting state, plan and what it assumed (mission_answers.py).
-export function missionAnswers(rbdId, missionId) {
-  return request(`${missionPath(rbdId, missionId)}/answers`, { method: "POST" });
+// `body` (optional): {from: "new" | "today"}, a starting state to work it out from, unsaved.
+export function missionAnswers(rbdId, missionId, body = null) {
+  return request(`${missionPath(rbdId, missionId)}/answers`, body ? asJson("POST", body) : { method: "POST" });
 }
 // {name?, phases?, setup?, expected_updated_at?}
 export function updateMission(rbdId, missionId, body) {

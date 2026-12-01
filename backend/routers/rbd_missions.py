@@ -399,7 +399,7 @@ def maintenance_for(user, org: str, actor: str, time_zone):
         return None
 
 
-def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, dict]:
+def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str, from_state: str | None = None) -> tuple[int, dict]:
     """(status, payload) of a mission's two answers: the REST route's and the MCP action's."""
     from backend.services import billing as billing_service
     from backend.services import mission_answers, rbd_missions, rbd_standby
@@ -416,7 +416,7 @@ def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[
             out = mission_answers.answers(session, ctx.read_owners, graph, mission, m=m,
                                           position_id=owner.get("position_id"),
                                           today=m.today() if m is not None else None, simulate=simulate,
-                                          age_now=_age_now(ctx, graph))
+                                          age_now=_age_now(ctx, graph), from_state=from_state)
     except rbd_standby.SimulationNeedsPro as exc:
         return 402, _pro_payload(exc)
     except AnalysisError as exc:
@@ -445,16 +445,20 @@ def _out_of_date(session, ctx: AccessCtx, m, graph: dict) -> dict | None:
 
 
 @router.post("/rbds/{rbd_id}/missions/{mission_id}/answers")
-def mission_answers(rbd_id: str, mission_id: str, session=Depends(get_session),
-                    ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+def mission_answers(rbd_id: str, mission_id: str, body: dict | None = Body(default=None),
+                    session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """A mission's two answers over its whole phased length: the chance of completing it (with its
     90% one-sided lower bound where one can be drawn) and the system failures to expect during it
     (failed blocks replaced at once, like new), with a 90% two-sided range of outcomes (simulated:
     Pro). With them: its calendar (start, end through its duty), its starting state, the current
     maintenance plan on its blocks (read only, not counted yet) and what it assumed. Blocks with no
-    model, or a placeholder, stop both answers and are listed (``blocked``)."""
+    model, or a placeholder, stop both answers and are listed (``blocked``). Body (optional):
+    {from: "new" | "today"}, a starting state to work it out from without saving it."""
     rbd, err = _rbd_or_404(session, rbd_id, ctx)
     if err:
         return err
-    status, out = mission_answers_for(session, ctx, rbd, mission_id)
+    want = (body or {}).get("from") if isinstance(body, dict) else None
+    if want not in (None, "new", "today"):
+        return JSONResponse(status_code=422, content={"detail": "from is new or today (the starting state to work it out from)."})
+    status, out = mission_answers_for(session, ctx, rbd, mission_id, from_state=want)
     return JSONResponse(status_code=status, content=out)

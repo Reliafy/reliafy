@@ -115,3 +115,31 @@ def test_ages_for_a_landings_block_on_its_usage_rate_are_in_the_diagrams_hours()
     assert ma._age_measure(model, "Hours", {}) == ("Landings", 2.0)
     assert ma._age_measure(model, "Hours", {"landings": "Landings"}) == ("Landings", None)
     assert ma._age_measure({"unit": "Hours"}, "Hours", {}) == ("Hours", None)
+
+
+def test_990_an_unsaved_starting_state_and_as_today_with_no_ages(m, db):
+    """The Missions tab works out New or As today without saving it (from_state); As today where no
+    block has an age to read says so (setup.no_ages), so a design's figure isn't read as today's."""
+    top = _aircraft(m, db)
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), top, ORG, "Sortie", tree=True,
+                                setup={"clock": "operating", "from": "new"})
+    graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    g, mission = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Fly", "duration": 100}])
+    saved = ma.answers(db, OWNERS, g, mission, m=m, position_id=top, today=m.today())
+    today = ma.answers(db, OWNERS, g, mission, m=m, position_id=top, today=m.today(), from_state="today")
+    assert saved["setup"]["from"] == "new" and today["setup"]["from"] == "today"
+    assert saved["chance"]["value"] == pytest.approx(_r(100, 3000, 2) ** 2, rel=1e-6)
+    assert today["chance"]["value"] == pytest.approx(_aged(1850, 100, 3000, 2) * _aged(400, 100, 3000, 2), rel=1e-6)
+    assert "no_ages" not in today["setup"]
+    # Nothing fitted anywhere (a design's positions): As today has no age to read, and says so.
+    bare = m.create_position("Design copy")["id"]
+    engine = _weibull(db, "Engine B", 3000, 2, "Hours")
+    for name in ("Engine 1", "Engine 2"):
+        pm.link_saved(m, db, OWNERS, set(), m.create_position(name, parent_id=bare)["id"], "model", engine)
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), bare, ORG, "Sortie", tree=True,
+                                setup={"clock": "operating", "from": "today"})
+    graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    g, mission = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Fly", "duration": 100}])
+    got = ma.answers(db, OWNERS, g, mission, m=m, position_id=bare, today=m.today())
+    assert got["setup"]["no_ages"] is True
+    assert got["chance"]["value"] == pytest.approx(_r(100, 3000, 2) ** 2, rel=1e-6)

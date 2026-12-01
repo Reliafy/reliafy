@@ -17,7 +17,7 @@ import PredictionPane from "../components/PredictionPane.jsx";
 import RbdPane, { NEW_RBD, NewRbdPane } from "../components/RbdPane.jsx";
 import MissionPane, { NewMissionPane } from "../components/MissionPane.jsx";
 import MissionSide, { phaseRowChange } from "../components/MissionSide.jsx";
-import { runsOnOptions } from "../missionSetup.js";
+import { hasFitted, runsOnOptions } from "../missionSetup.js";
 import { MissionCell, MissionModelCell, MissionRollup, MissionsLanding, missionPhoneRow, useTreeMissions } from "../components/MissionTable.jsx";
 import {
   NEW_MISSION, changedPhases, isMissionRow, isPhaseRow, missionKey, missionParam, missionRowActions, movePhase, openForMissions,
@@ -3571,6 +3571,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                       on={seed?.link?.model?.name || null}
                       onClose={() => closePane()}
                       runsOn={missionTabOn ? runsOnOptions(display.rows, panePosition.id) : null}
+                      fitted={hasFitted(display.rows, panePosition.id)}
                       onCreate={(name, form) => createMission(panePosition.id, panePosition.name, name, seed?.link || null, form || null)} />
     </div>
   ) : paneKind === "mission" && parseMissionParam(paneAt.mission) ? (

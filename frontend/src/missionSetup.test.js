@@ -86,3 +86,17 @@ test("the answers in plain words, the bound and the range saying which side", ()
   assert.equal(calendarText({ start: "2026-12-01", end: "2026-12-15", clock: { text: "its own duty: 8 h a day, 5 days a week" } }),
     "1 Dec 2026 to about 15 Dec 2026 · its own duty: 8 h a day, 5 days a week");
 });
+
+test("#990: a position with something fitted at it or inside starts its new missions As today", async () => {
+  const { hasFitted } = await import("./missionSetup.js");
+  const rows = new Map([
+    ["top", { type: "pos", kids: ["a", "b"], ref: {} }],
+    ["a", { type: "pos", kids: [], ref: {} }],
+    ["b", { type: "pos", kids: ["c"], ref: {} }],
+    ["c", { type: "pos", kids: [], ref: { item: { id: "i" } } }],
+    ["design", { type: "pos", kids: [], ref: {} }],
+  ]);
+  assert.equal(hasFitted(rows, "top"), true);
+  assert.equal(hasFitted(rows, "a"), false);
+  assert.equal(hasFitted(rows, "design"), false);
+});

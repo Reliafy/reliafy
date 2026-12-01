@@ -50,6 +50,7 @@ import {
   ComponentNode,
   KNode,
   RbdCcfContext,
+  RbdCountedContext,
   RbdRenameContext,
   RbdVoteFixContext,
   RbdRepairableContext,
@@ -59,6 +60,7 @@ import {
 import { clampNote, clampVotes, inputCounts } from "../rbdVotes.js";
 import { lazy, Suspense } from "react";
 import { unitInText } from "./unitText.js";
+import { normalizeUnit } from "../unitConvert.js";
 import Chip from "./ui/Chip.jsx";
 import Switch from "./ui/Switch.jsx";
 import Field from "./ui/Field.jsx";
@@ -77,7 +79,7 @@ import RbdPhasesModal from "./RbdPhasesModal.jsx";
 import RbdPhasesResult from "./RbdPhasesResult.jsx";
 import RbdRepairAvailability from "./RbdRepairAvailability.jsx";
 import RbdNetworkPanel, { NetworkOnlyNote } from "./RbdNetworkPanel.jsx";
-import { MISSION_KEYS, missionFields, undirectedEdges } from "../rbdMission.js";
+import { MISSION_KEYS, countedUnits, missionFields, undirectedEdges } from "../rbdMission.js";
 import { graphWithModel, plainName } from "../modelNext.js";
 import Tabs from "./ui/Tabs.jsx";
 import useFullScreen from "./useFullScreen.js";
@@ -539,6 +541,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // The Calculator's "Evaluate at t" (null until it has one): the fault tree opens at the same time.
   const [calcTime, setCalcTime] = useState(null);
   const network = !!mission.network;
+  // The measures (landings, starts) its phases or missions count: blocks in them need no usage rate.
+  const countedMeasures = useMemo(() => countedUnits(mission, normalizeUnit), [mission]);
   // Carried with the diagram wherever the costs are (save, validate, analyse).
   const costsField = useMemo(
     () => ({
@@ -2144,6 +2148,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 
   return (
     <RbdUnitContext.Provider value={rbdUnit}>
+    <RbdCountedContext.Provider value={countedMeasures}>
     <RbdRepairableContext.Provider value={repairable}>
     <RbdCcfContext.Provider value={ccfMap}>
     <RbdRenameContext.Provider value={rename}>
@@ -2790,6 +2795,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     </RbdRenameContext.Provider>
     </RbdCcfContext.Provider>
     </RbdRepairableContext.Provider>
+    </RbdCountedContext.Provider>
     </RbdUnitContext.Provider>
   );
 }

@@ -383,13 +383,17 @@ def blocked_by(graph: dict, phases: list) -> list[dict]:
 
 
 def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Optional[str] = None,
-            today: Optional[str] = None, simulate: bool = False, age_now: Optional[dict] = None) -> dict:
+            today: Optional[str] = None, simulate: bool = False, age_now: Optional[dict] = None,
+            from_state: Optional[str] = None) -> dict:
     """The mission's two answers, what it assumed, its calendar and its plan. Raises AnalysisError
-    (``blocks`` set for blocks with no model)."""
+    (``blocks`` set for blocks with no model). ``from_state`` ("new" | "today"): the starting state
+    to work it out from in place of the saved one (the Missions tab's unsaved choice; nothing saved)."""
     from backend.services import rbd_phases
     from backend.services import rbds as rbds_service
 
     setup = rbd_missions.setup_of(graph) or {"start": "now", "calendar": {"linked": True}, "from": "new"}
+    if from_state in ("new", "today"):
+        setup = {**setup, "from": from_state}
     phases = mission.get("phases") or []
     unit = graph.get("unit") or ""
     blocked = blocked_by(graph, phases)
@@ -405,9 +409,13 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
                         if isinstance(n, dict) and (n.get("data") or {}).get("models_combined")]
     state = None
     simple = rbd_missions.is_simple(graph, mission)
+    no_ages = False
     if setup["from"] == "today" and not simple and position_id:
         state, more = today_state(m, position_id, graph, phases)
         notes += more
+        # As today with no age to read anywhere (a product's design has no items): the from-new
+        # figure, said beside it rather than only in a truncated note.
+        no_ages = state is None
     chance = rbd_missions.analyze(db, owner_id, graph, phases, current_state=state, age_now=age_now, weakest=False)
     total = float(chance.get("duration") or rbd_missions.duration(phases))
     bound = chance.get("lower_bound")
@@ -451,7 +459,8 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
     words = clock_words(kind, total, unit, setup.get("label"), setup, clock, mission_start(setup, today))
     return {
         "mission": {"id": mission["id"], "name": mission["name"]},
-        "unit": unit, "length": total, "phases": len(got["phases"]), "setup": {**setup, "clock": kind}, "calendar": span,
+        "unit": unit, "length": total, "phases": len(got["phases"]),
+        "setup": {**setup, "clock": kind, **({"no_ages": True} if no_ages else {})}, "calendar": span,
         "clock": words,
         # The one number, with its clock and length, for anything that later counts missions (a year of
         # sorties' expected aborts): the chance of completing a mission this long on this clock.

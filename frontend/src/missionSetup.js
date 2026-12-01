@@ -104,6 +104,23 @@ export function runsOnOptions(rows, positionKey) {
   return out;
 }
 
+// Whether anything is fitted at the position or inside it (an in-service asset, not a design): a new
+// mission there starts "As today", each block at its item's age, rather than new (#990).
+export function hasFitted(rows, positionKey) {
+  const stack = [positionKey];
+  const seen = new Set();
+  while (stack.length) {
+    const k = stack.pop();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const r = rows?.get(k);
+    if (!r || r.type !== "pos") continue;
+    if (r.ref?.item) return true;
+    stack.push(...(r.kids || []));
+  }
+  return false;
+}
+
 // The create body's runs-on part, from a runsOnOptions value.
 export function runsOnBody(value) {
   if (String(value || "").startsWith("rbd:")) return { linkId: value.slice(4) };

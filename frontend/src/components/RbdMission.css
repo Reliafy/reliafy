@@ -90,3 +90,10 @@
 @media (max-width: 640px) {
   .rbd-repair-avail .rbd-mission-head { flex-wrap: wrap; }
 }
+/* A block's state in a phase, and under a standby block its start chance and dormancy (#990). */
+.rbd-phase-state.rbd-phase-block { flex-direction: column; align-items: stretch; gap: var(--space-1); }
+.rbd-phase-state-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.rbd-phase-state-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbd-phase-state.is-off .rbd-phase-state-row > span { text-decoration: line-through; color: var(--text-secondary); }
+.rbd-phase-standby { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.rbd-phase-state .rbd-phase-standby .ctl.qty-num { width: calc(var(--qty-chars, 6) * 1ch + 2 * var(--space-3)); flex: 0 1 auto; }

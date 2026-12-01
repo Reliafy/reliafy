@@ -65,6 +65,10 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
               <span className="mission-figure-sub">{chanceOf(answers.clock)}. {boundText(chance)}</span>
             </p>
           )}
+          {/* As today with no age to read (a product's design has no items): said beside the figure (#990). */}
+          {chance?.value != null && answers.setup?.from === "today" && answers.setup?.no_ages && (
+            <p className="rim-tquiet">No block has an age to read (a product&apos;s design has no items, or nothing fitted has a date or counter), so this is the from-new figure. Fly the mission on a built item for its own.</p>
+          )}
           {!lb && chance?.value != null && <Chip tone="neutral">No bound</Chip>}
           {chance?.method === "out_of_date" && <Chip tone="warning" title="From the models it was built with: Refresh to use the models in use now">Out of date</Chip>}
           {/* How each block's changing covariate is applied across the phases, and what is held (the RBD
@@ -95,7 +99,9 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           {answers.clock?.kind === "calendar" ? `Calendar time: ${answers.clock.words}` : `Operating time: ${answers.clock ? missionLength(answers.clock) : lengthText(length, unit)}, no calendar needed`}
           {` in ${answers.phases} phase${answers.phases === 1 ? "" : "s"}`}{answers.calendar ? ` · ${calendarText(answers.calendar)}` : ""}.
         </li>
-        <li>{answers.setup?.from === "today" ? "Blocks start at their items' ages today." : "Every block starts new."}</li>
+        <li>{answers.setup?.from !== "today" ? "Every block starts new."
+          : answers.setup?.no_ages ? "As today, but no block has an age to read, so every block starts new."
+            : "Blocks start at their items' ages today."}</li>
         {(answers.assumed || []).filter((a) => !heldSaidBeside(a, answers.covariate_schedules)).map((a) => <li key={a}>{a}</li>)}
       </ul>
       {answers.plan?.length > 0 && (
