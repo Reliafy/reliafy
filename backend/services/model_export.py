@@ -453,25 +453,41 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
 
 
 def _gof_test_lines(results: dict) -> list[str]:
-    """The Anderson-Darling test as the page shows it (backend/gof_test.py): SurPyval's statistic and its
-    parametric-bootstrap p-value, with the same refits and seed."""
+    """The Anderson-Darling test as the page shows it (backend/gof_test.py): SurPyval's statistic, and its
+    parametric-bootstrap p-value with the same seed where the page offers one. The page works the p-value out
+    only on asking, capped by time; the script always does the full count (or the count a model saved before
+    Dec 2026 stored)."""
     gt = results.get("gof_test") or {}
-    if not gt.get("n_boot") or _hazard_ratio(results) is not None:
+    if gt.get("statistic") is None or _hazard_ratio(results) is not None:
         # A model adjusted for conditions isn't fitted to the data, so it has no test (as on its page);
         # its rebuilt model carries no data to test either.
         return []
     from backend import gof_test
 
+    lines = [
+        "",
+        "# Does the distribution describe the data at all? The Anderson-Darling statistic: how far the data",
+        "# sit from the fitted curve, with extra weight in the tails.",
+        "from surpyval.diagnostics.univariate import bootstrap, gof_statistics, transform",
+        "",
+        "d = model.data",
+        "t = d.get(\"t\")",
+        "t = np.column_stack([np.full(len(d[\"x\"]), -np.inf), np.full(len(d[\"x\"]), np.inf)]) if t is None else t",
+        "u = transform(model, np.asarray(d[\"x\"], dtype=float), np.asarray(t, dtype=float).reshape(-1, 2))",
+        "print_value(\"Anderson-Darling\", gof_statistics(u, np.asarray(d[\"c\"]) == 0, d.get(\"n\"))[\"AD\"])",
+    ]
+    n_boot = gt.get("n_boot") or (gof_test.N_BOOT if gt.get("p_available") else None)
+    if not n_boot:
+        return lines
     return [
+        *lines,
         "",
-        "# Does the distribution describe the data at all? The Anderson-Darling statistic (how far the data",
-        "# sit from the fitted curve, tails weighted) and how often data drawn from this fitted model sit at",
-        "# least that far off (the p-value, from refits to simulated data). A small p-value is evidence the",
-        "# distribution doesn't fit; a large one is no proof that it does.",
-        "from surpyval.diagnostics.univariate import bootstrap",
-        "",
-        f"gof = bootstrap(model, {int(gt['n_boot'])}, random_state={gof_test.SEED})",
-        "print_value(\"Anderson-Darling\", gof[\"observed\"][\"AD\"])",
+        "# How often data drawn from this fitted model sit at least that far off (the p-value, from refits to",
+        "# simulated data). A small p-value is evidence the distribution doesn't fit; a large one is no proof",
+        "# that it does. It can take a while. The app caps it by time and says how many refits it used: set",
+        "# n_boot to that number to match it exactly.",
+        f"n_boot = {int(n_boot)}",
+        f"gof = bootstrap(model, n_boot, random_state={gof_test.SEED})",
         "print_value(\"Anderson-Darling p-value\", gof[\"p\"][\"AD\"])",
     ]
 

@@ -4,6 +4,11 @@
 
 Needs a server on the same release.
 
+- **Goodness-of-fit p-value on asking**: a plain fit's `gof_test` now carries the Anderson-Darling statistic only
+  (`p_value` null, `p_available` true), so fits answer as fast as before. The p-value refits the model, so it comes
+  from `reliafy analyse model_gof_test --model-id ID` (or `POST /api/v1/analyse/model_gof_test`) on a saved model:
+  capped at about 10 seconds, with `n_boot` saying how many refits it used. Four-parameter Beta and Uniform fits get
+  the statistic only.
 - **Missions on a position** (Reliafy Maintenance): `maintenance models.link` with `mission` makes a mission on a
   position with an RBD of its own, as the Explorer's Missions tab does, and sets its phases in the same
   call: `clock` (operating, the default, with `label` e.g. "flight hours"; or calendar with `start`,

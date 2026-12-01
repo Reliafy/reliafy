@@ -754,6 +754,9 @@ def fit_endpoint(
             functions["life_path"] = f"/api/life/{functions['model_id']}"
         else:
             functions.update(regression_bands.notes(result))
+        if (result.get("gof_test") or {}).get("p_available"):
+            # The Anderson-Darling p-value, on asking (never inside the fit: it refits the model).
+            functions["gof_test_path"] = f"/api/gof-test/{functions['model_id']}"
         if result.get("kind") == two_clocks.KIND:  # the life at a usage rate (two clocks)
             functions["at_rate_path"] = f"/api/at-rate/{functions['model_id']}"
         if result.get("kind") == "regression":  # the residual plots (#61)
@@ -786,6 +789,24 @@ def evaluate_endpoint(
         )
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
+@app.post("/api/gof-test/{model_id}")
+def gof_test_endpoint(model_id: str, user: dict = Depends(get_current_user)) -> JSONResponse:
+    """The Anderson-Darling p-value of an unsaved fit (backend.gof_test.test): a parametric bootstrap,
+    capped by time, saying how many refits it used. Never part of the fit request itself; a saved
+    model's twin is ``POST /api/models/{id}/gof-test``. Same access rule as :func:`evaluate_endpoint`."""
+    from backend import gof_test
+
+    try:
+        entry = _entry_for(model_id, user["uid"])
+    except ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found: fit again to test it."})
+    out = gof_test.test(entry.get("model"))
+    if out is None:
+        return JSONResponse(status_code=422, content={
+            "detail": "This model can't be tested: it needs its data, and a single fitted distribution."})
+    return JSONResponse(content=out)
 
 
 @app.post("/api/confidence/{model_id}")

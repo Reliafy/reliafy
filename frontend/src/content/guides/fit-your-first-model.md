@@ -392,9 +392,11 @@ AIC only ranks distributions against each other: the best of a bad bunch still
 comes first. The **Goodness-of-fit test** card answers the other question,
 whether the distribution describes the data at all. It gives the
 Anderson-Darling statistic (how far the data sit from the fitted curve, with
-extra weight in the tails) and a p-value: how often data drawn from the fitted
-model would sit at least that far off, found by refitting simulated data
-censored as yours were. A small p-value (under 0.05 or 0.10, say) is evidence
+extra weight in the tails) straight away. **Work out the p-value** adds how
+often data drawn from the fitted model would sit at least that far off, found
+by refitting simulated data censored as yours were. It takes up to about 10
+seconds, so it isn't part of the fit; for a slow distribution it uses fewer
+refits than the usual 200 and says how many. A small p-value (under 0.05 or 0.10, say) is evidence
 the distribution doesn't fit; a large one means the data give no reason to
 doubt it, which isn't proof it is right. The Best fit ranking lists each
 candidate's Anderson-Darling statistic beside its AIC. Inspection data (failures

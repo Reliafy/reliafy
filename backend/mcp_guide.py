@@ -28,8 +28,9 @@ with SurPyval, the way when fitting isn't on the plan): change model_save with t
 selection.left_out says what sat out and why; 'best_discrete' every count model) and keeps the lowest AIC \
 (criterion: aic_c, bic or neg_ll to rank by another score; selection gives each candidate's parameters, score \
 and delta to the best, under 2 is a tie, ad (its Anderson-Darling statistic), what it skipped and why, and \
-guidance in words: relay it; a plain fit's gof_test is Anderson-Darling with a bootstrap p-value: AIC only ranks, \
-gof_test says whether the distribution fits at all (small p = evidence it doesn't; never call it a good fit); \
+guidance in words: relay it; a plain fit's gof_test is the Anderson-Darling statistic: AIC only ranks, \
+its p-value says whether the distribution fits at all (small p = evidence it doesn't; never call it a good fit) and \
+refits the model, so it isn't in the fit: save it, then analyse model_gof_test (time-capped, says how many refits); \
 include_mixtures lets two-mode mixtures compete, decided by BIC); discrete, bounded, spline, regression (with \
 covariates and a dataset: weibull_ph, weibull_aft, loglogistic_aft, weibull_po, weibull_ah, cox_ph, …; \
 id_column for covariates that change over time; the read is a hazard ratio for _ph, a time ratio (the life ×) for \
