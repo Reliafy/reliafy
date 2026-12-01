@@ -178,3 +178,76 @@ def test_a_later_window_a_year_from_march(setting):
     assert (out["start"], out["end"]) == ("2027-03-01", "2028-02-29")
     assert out["models"][0]["age"] == pytest.approx(2610 + 1144)
     assert out["rows"][0]["hours"] == pytest.approx(368)
+
+
+def flood_set(m, db):
+    """SUP-OPS-02: pump set PS-1 booked for ten night runs only (18:00 to 06:00 from 14 Dec), its engine
+    (Weibull 4,000 h, 1.1) 1,100 h old and its pump end (1,800 h, 2.0) fitted at 200 h, so 900 h old."""
+    _life(db, "engine", 4000, 1.1)
+    _life(db, "pump_end", 1800, 2.0)
+    ps = m.create_position("Pump set PS-1")["id"]
+    meter = m.add_point(ps, "Hours", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2025-01-01")
+    m.record_reading(meter, 200, on="2025-06-01")
+    m.record_reading(meter, 1100, on=TODAY)
+    for name, life, fitted, cost in (("Engine", "engine", "2025-01-01", 18000), ("Pump end", "pump_end", "2025-06-01", 7500)):
+        pos = m.create_position(name, parent_id=ps)["id"]
+        m.fit(pos, new_item={"name": f"{name} SN1"}, on=fitted)
+        mode = m.add_failure_mode(pos, f"{name} fails")["id"]
+        m.set_mode_costs(mode, failure_cost=cost)
+        pm.link_saved(m, db, [ORG], set(), pos, "model", life, [mode])
+    nights = [[f"2026-12-{d:02d}T18:00", f"2026-12-{d + 1:02d}T06:00"] for d in range(14, 24)]
+    m.set_operating_plan(ps, {"background": {"kind": "runs", "runs": nights}}, from_=TODAY)
+    return ps, nights
+
+
+def test_the_chance_of_no_failure_at_all_across_a_set(setting):
+    m, db, fetch = setting
+    ps, _nights = flood_set(m, db)
+    out = fl.node_forecast(m, fetch, "position", ps, ps, window={"value": 1, "unit": "months"})
+    by = {r["position"]["name"]: r for r in out["models"]}
+    assert by["Engine"]["age"] == pytest.approx(1100) and by["Pump end"]["age"] == pytest.approx(900)
+    # Each part's chance of none: R(1,220)/R(1,100) = 0.9713 and R(1,020)/R(900) = 0.9314; the set 0.9046.
+    assert 1 - by["Engine"]["probability"] == pytest.approx(_weibull_through(1100, 1220, 4000, 1.1), abs=5e-4)
+    assert 1 - by["Pump end"]["probability"] == pytest.approx(_weibull_through(900, 1020, 1800, 2.0), abs=5e-4)
+    nf = out["totals"]["no_failure"]
+    assert nf["probability"] == pytest.approx(0.9046, abs=5e-4)
+    assert nf["lives"] == 2 and nf["independent"]
+    assert nf["text"].startswith("90.5% chance of no failure at all from 1 Dec 2026 to 31 Dec 2026 across the 2 lives")
+    assert "assuming they fail independently" in nf["text"]
+
+
+def test_the_chance_of_no_failure_across_a_fleet_on_four_plans(setting):
+    m, db, fetch = setting
+    fleet, _rigs = drill_fleet(m, db)
+    out = fl.node_forecast(m, fetch, "position", fleet, fleet, 12)
+    # Each rig's pump through its own plan (planning values: renewal, RePyability and simulation agree).
+    per = sorted(r["expected_failures"] for r in out["models"])
+    assert per == pytest.approx(sorted([1.2860, 0.3987, 0.3376, 0.6263]), abs=0.003)
+    assert out["totals"]["failures"] == pytest.approx(2.6486, abs=0.01)
+    assert out["totals"]["failures_range"] == [1, 5]
+    assert out["totals"]["no_failure"]["probability"] == pytest.approx(0.03225, abs=5e-4)
+    assert out["totals"]["no_failure"]["text"].startswith("3.23% chance of no failure at all")
+
+
+def test_one_life_has_no_independence_to_assume(setting):
+    m, db, fetch = setting
+    pump, _imp = dredge(m, db)
+    nf = fl.node_forecast(m, fetch, "position", pump, pump, 12)["totals"]["no_failure"]
+    assert nf["probability"] == pytest.approx(1 - 0.7265, abs=5e-4) and not nf["independent"]
+    assert "independently" not in nf["text"]
+
+
+def test_no_failure_with_a_check_counted_is_from_the_count_s_distribution():
+    """With an on-condition check finding 80% of warnings, no failure means every failure there would have
+    been is found: Σ P(k) × 0.2^k. P(0, 1, 2) = 0.5, 0.3, 0.2 gives 0.5 + 0.06 + 0.008 = 0.568."""
+    from backend.maintenance import position_forecast as pf
+
+    class Fc:
+        method, notes = "numerical", ()
+        expected_failures = [0.7]
+        expected_cost = None
+        total = {"expected_failures": 0.7, "probability": 0.5, "failure_probabilities": [0.5, 0.3, 0.2]}
+
+    assert pf._none_of(pf._Credited(Fc(), 0.2)) == pytest.approx(0.568)
+    assert pf._none_of(Fc()) == pytest.approx(0.5)

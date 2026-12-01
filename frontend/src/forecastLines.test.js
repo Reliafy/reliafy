@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, hourColumns, metaLine, tableRows } from "./forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, hourColumns, metaLine, percentText, tableRows } from "./forecastLines.js";
 
 // The mower deck of the forecast plan (3.4), as the server answers it before a follow-on is recorded.
 const OUT = {
@@ -136,4 +136,18 @@ test("the headline for a window that starts later says from when to when", () =>
   assert.match(headline(out, "costs").lead, /expected from 7 Dec 2026 to 20 Dec 2026 \(90% two-sided/);
   const now = { of: { months: 12 }, lines: { lines: [], totals: { cost: { expected: 10, known: true } } } };
   assert.match(headline(now, "costs").lead, /expected in the next 12 months/);
+});
+
+test("the chance of no failure at all: a tile while there's room, and the server's sentence", () => {
+  const out = { of: { months: 1 }, totals: { no_failure: { probability: 0.9046, lives: 2, independent: true,
+    text: "90.5% chance of no failure at all from 1 Dec 2026 to 31 Dec 2026 across the 2 lives here (Pump set PS-1), assuming they fail independently (each life's chance of none, multiplied)." } },
+  lines: { lines: [{ kind: "corrective", times: { expected: 0.0977 } }], totals: { cost: { expected: 1038, known: true, by_kind: { planned: 0, corrective: 1038 } } } } };
+  const h = headline(out, "costs");
+  const tile = h.tiles.find((t) => t.label === "No failure at all");
+  assert.equal(tile.value, "90.5%");
+  assert.equal(tile.hint, "2 lives, independent");
+  assert.match(h.chance, /assuming they fail independently/);
+  assert.equal(percentText(0.03225), "3.23%");
+  assert.equal(percentText(0.0004), "under 0.1%");
+  assert.equal(percentText(0.99995), "over 99.9%");
 });
