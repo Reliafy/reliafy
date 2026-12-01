@@ -2222,7 +2222,7 @@ export default function RbdCalculator({
             />
           </label>
           <label className="calc-t">
-            <span>Evaluate at t{unitLabel}</span>
+            <span>{!asOf && Number(condAge) > 0 ? "Further time" : "Evaluate at t"}{unitLabel}</span>
             <input
               type="number" inputMode="decimal"
               min="0"
@@ -2237,7 +2237,7 @@ export default function RbdCalculator({
           </label>
           {!asOf && (
             <label className="calc-t">
-              <span>Given survived to{unitLabel}</span>
+              <span>Age now{unitLabel}</span>
               <input
                 type="number" inputMode="decimal"
                 min="0"

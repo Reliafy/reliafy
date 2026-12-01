@@ -458,10 +458,12 @@ time in the data. A time can carry its unit: *1 year* on a model in hours is
 8,766 hours (a year is 365.25 days, running all the time). Every answer comes
 with a confidence bound, stated in words.
 
-For a unit that is still running, type its age in **Given survived to**: the
-answer becomes the chance it survives a *further* time, with its bound. On the
-bearings, a bearing that has run 1,000 hours and the chance it lasts another
-500 reads like *we're 90% sure it's at least …*: a 90% one-sided lower bound,
+For a unit that is still running, type its age in **Age now**: the box below
+it becomes **Further time**, and the answer is the chance it survives that much
+longer, with its bound. The ages it covers sit beside the answer, so a bearing
+that has run 1,000 hours, asked about another 500, shows *ages 1,000 → 1,500
+hours*; if you typed the end age as the further time by mistake, the window
+shows it straight away. The answer reads like *we're 90% sure it's at least …*: a 90% one-sided lower bound,
 as every reliability gets. The chance of failing, the hazard and the cumulative
 hazard get their bounds the same way. **Remaining life** answers the other
 question about that unit: how much longer, on average, it will last (its mean

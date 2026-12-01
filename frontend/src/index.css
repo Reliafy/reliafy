@@ -4176,6 +4176,12 @@ h1 .chip,
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
+/* The ages a further time covers, "ages 2,610 → 3,050 hours". */
+.calc-answer-window {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* Axis limits: a button at the foot of the calculator's options that opens
    the Axes dialog, with the range now beside it. */
