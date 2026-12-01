@@ -54,13 +54,16 @@ for (const width of [1440, 400]) {
     await expect(table).toContainText(`Grease deck spindles ${tag}`, { timeout: 30_000 });
     await expect(table).toContainText(`Inspect bearings for play ${tag}`);
     await expect(table).toContainText("Corrective: after a failure");
-    await expect(table).toContainText("Certain");
-    await expect(table).toContainText("Worked out");
+    // #993's words for how each figure is counted (not "Certain" / "Worked out").
+    await expect(table).toContainText("From the schedule");
+    await expect(table).toContainText("From the life model");
     await expect(page.locator(".ft-result .rs-sentence")).toContainText("known costs expected in the next 12 months");
     const gaps = page.getByRole("region", { name: "Not counted" });
     await expect(gaps).toContainText("no response if it fails");
     await expect(gaps).toContainText("no P-F interval");
-    await expect(page.getByRole("textbox")).toHaveCount(0); // no form: the records are the inputs
+    // No life or age form: the records are the inputs (the window's dates and length, #983, are the only boxes).
+    await expect(page.locator("#ft-life")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Age now" })).toHaveCount(0);
     await shot(page, `forecast-lines-costs-${width}`);
     // A supporting task: its worth, and a what-if (not done) in a column beside the plan as recorded.
     const whatif = page.getByRole("region", { name: "Supporting tasks: what if" });

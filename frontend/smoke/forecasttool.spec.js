@@ -34,7 +34,7 @@ for (const width of [1440, 400]) {
     await label(page, "Scale α (hours)").fill("100");
     await label(page, "Shape β").fill("2.2");
     await label(page, "Age now").fill("23");
-    await expect(page.getByRole("combobox", { name: "Unit" })).toHaveAttribute("data-value", "hours");
+    await expect(page.getByRole("combobox", { name: "Unit", exact: true })).toHaveAttribute("data-value", "hours");
     await calc.click();
     const answer = page.locator(".ft-result .rs-sentence");
     // Plain: "About 99 spares in the next 12 months (90% range: 91–107).", no auto-name in brackets.
