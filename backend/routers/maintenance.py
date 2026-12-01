@@ -409,6 +409,17 @@ def remove(position_id: str, body: dict = Body(default={}), m: Maintenance = Dep
                 body.get("failure_mode_text"), body.get("to_precision"))
 
 
+@router.post("/positions/{position_id}/replace")
+def replace(position_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Replace the fitted item, a renewal (the Explorer's Replace…): on, reason (failure with
+    failure_mode_id or failure_mode_text, planned or other), item_id or new_item {name, serial, ...}
+    (neither: named after what it replaces), notes. With work management on, recorded as a work
+    order closed at once with a replace action. Agents do the same with work_orders open and close (a replace action), or fitments remove then fit."""
+    new_item = body.get("new_item") if isinstance(body.get("new_item"), dict) else None
+    return _run(m.replace, position_id, body.get("on"), body.get("reason"), body.get("failure_mode_id"),
+                body.get("failure_mode_text"), body.get("item_id"), new_item, body.get("notes") or "")
+
+
 @router.post("/positions/{position_id}/past-fitments")
 def add_past_fitment(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """A past fitment into the position's history: start, end, reason, an item (item_id or new_item)."""

@@ -2760,6 +2760,12 @@ export function removeMaintenanceItem(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/remove`, body);
 }
 
+// Replace the fitted item, a renewal (the Explorer's Replace…): {on, reason, failure_mode_id |
+// failure_mode_text, item_id | new_item}. With work management on it's a work order closed at once.
+export function replaceMaintenanceItem(positionId, body) {
+  return postJson(`/api/maintenance/positions/${positionId}/replace`, body);
+}
+
 // ---- products (designs) and the items built from them --------------------------
 
 export function listProducts() {

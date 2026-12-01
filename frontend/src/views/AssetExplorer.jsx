@@ -66,6 +66,7 @@ import MergeAssetPane from "../components/MergeAssetPane.jsx";
 import { mergeSourceKind, separateChange, separateConfirm } from "../assetMerge.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import TreePane from "../components/TreePane.jsx";
+import { requestFitting } from "../fittingRequest.js";
 import TreeDetail, { HeaderTabs, SlimHeader, fullPagePath, forgetPositions, prefetchPosition, rememberChange, usePosition } from "../components/TreeDetail.jsx";
 import DecisionModal from "../components/DecisionModal.jsx";
 import LinkFailurePicker from "../components/FailureLinks.jsx";
@@ -2362,6 +2363,13 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       } else if (id === "tree-rename" || id === "tree-move" || id === "tree-delete") setRowModal({ kind: id.slice(5), row: r });
       else if (id === "report-new") setReportFor({ id: r.key, name: r.ref.name, select: r.key });
       else if (id === "event-log") setEventFor({ id: r.key, name: r.ref.name });
+      else if (id === "fit-change") {
+        // Replace… / Fit an item…: the position picked, its Summary open with the form under its facts.
+        setSelected((s) => ({ ...s, [mode]: r.key }));
+        setPanel(true);
+        if (tab !== "summary") setTab("summary");
+        requestFitting(r.key, r.ref.item ? "replace" : "fit");
+      }
       else if (id === "tree-export") openSheet("export", { id: r.key, name: r.ref.name || "(no name)" });
       else if (id === "build-item") buildFrom(r.key);
       else if (id === "asset-merge") openMerge();
@@ -3391,8 +3399,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // screen on a phone.
   // The row's own changes (the tree's row menu, less Pin and Isolate), for
   // the Summary's add row and footer.
-  const summaryActionsOf = (r) => (r ? designActions(summaryActions(r, { mode, viewOnly, kidsOf: (k) => kids.get(k) || 0 }), designScope, { row: r, viewOnly })
-    .map((a) => ({ ...a, onSelect: () => rowMenu.onAction(r, a.id) })) : []);
+  const summaryActionsOf = (r) => (r ? [...designActions(summaryActions(r, { mode, viewOnly, kidsOf: (k) => kids.get(k) || 0 }), designScope, { row: r, viewOnly })
+    .map((a) => ({ ...a, onSelect: () => rowMenu.onAction(r, a.id) })),
+    // After Replace, Remove or Fit in the Summary panel: the tree read again, and said.
+    { id: "fit-done", onSelect: (text) => { load(); if (text) say(text, "ok", { fade: true }); } }] : []);
   const summary = !tableOn && (
     <section className="tx-detail" aria-label="Details"
              onKeyDown={(e) => {

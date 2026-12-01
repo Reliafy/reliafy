@@ -180,7 +180,8 @@ export const BUILD_ITEM = { id: "build-item", label: "Build an item…" };
 export function designActions(actions, design, { row = null, viewOnly = null } = {}) {
   if (!design) return actions;
   // A design's (and a built unit's) tree isn't in the Excel export: it's the product's.
-  const out = actions.filter((a) => a.id !== "report-new" && a.id !== "event-log" && a.id !== "pos-here" && a.id !== "tree-export");
+  const out = actions.filter((a) => a.id !== "report-new" && a.id !== "event-log" && a.id !== "pos-here" && a.id !== "tree-export"
+    && a.id !== "fit-change");
   if (row?.type !== "pos" || !row.ref?.design) return out;
   const offer = (a) => (viewOnly ? { ...a, disabled: true, reason: viewOnly } : a);
   return [offer(BUILD_ITEM), ...out];

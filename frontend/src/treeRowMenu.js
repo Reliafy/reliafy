@@ -52,6 +52,9 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
     out.push(write({ id: "report-new", label: "Add failure report…" }, viewOnly));
     // Something that happened there (a storm, a lightning strike): tasks triggered by it raise their work.
     out.push(write({ id: "event-log", label: "Log an event…" }, viewOnly));
+    // What's fitted (#989): Replace… (a renewal) where an item is fitted, else Fit an item…; its form
+    // opens in the Summary panel (Remove… is there too). Not where an item carries the position.
+    if (!r.ref.carried_by) out.push(write({ id: "fit-change", label: r.ref.item ? "Replace…" : "Fit an item…" }, viewOnly));
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
     // Its place in the positions tree (in Locations, a position's place is
     // where it is, set on its own page).

@@ -85,16 +85,19 @@ several positions would be counted more than once.
 
 ## Fit the items
 
-Open a position's own page (**Open the full page** in the details' **…**
-menu); **Fit an item** there records what's fitted and when. Give the date it
-went in (the month or the year will do), or tick **Date unknown** if nobody
-knows: its age is then counted from today, the least it can be, and every
-forecast and age says the fitted date is unknown until you correct it.
-**Open in the Explorer** takes you back to the tree.
-Replacing it later is done by closing a work order, so the old item's life (and
-whether it failed) goes into the position's history. Where work management is
-turned off, a replacement goes in as history: remove the old item (saying how
-it ended, with the failure mode if it failed), then fit the new one.
+Pick a position in the Explorer: its **Summary** shows what's fitted, with
+**Fit an item…** where nothing is (also in the position's **⋯** menu). Give the
+date it went in (the month or the year will do), or tick **Date unknown** if
+nobody knows: its age is then counted from today, the least it can be, and
+every forecast and age says the fitted date is unknown until you correct it.
+
+When the item is changed, press **Replace…** beside it (or in the position's
+**⋯** menu). Say when, why the old one came out (it failed, with how, or it
+was still working) and the new item's serial: a replacement is a renewal, so
+the position's tasks and its life data start again from that day. With work
+management on, it's recorded as a work order closed with a replace action.
+**Remove…** takes the item out with nothing put in its place (a correction,
+or an item moved elsewhere).
 
 ## Import or export your tree
 

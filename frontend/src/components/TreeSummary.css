@@ -97,3 +97,9 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 .td-tab-page .card {
   font-size: var(--fs-14);
 }
+
+/* What's fitted, changed in the panel (#989): Replace… / Remove… / Fit an item…, and its form. */
+.td-fit-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.td-fit-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.td-fit-form .ctl { max-width: 100%; }
+.td-fit-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
