@@ -23,6 +23,8 @@ const SIGNED_IN = [
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
   ["GET", "/api/maintenance/operations"], // the Explorer's Operations tab
+  ["POST", "/api/maintenance/setup/add-several"], // Add several… (#1007)
+  ["POST", "/api/maintenance/setup/fit-every-empty"], // Fit every empty position… (#1007)
   ["POST", "/api/maintenance/hierarchy/import"],
   ["POST", "/api/maintenance/schedule/dates"], // How often's next dates, from the server
   // RCM studies (the standalone worksheets under Maintenance).

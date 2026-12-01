@@ -1,0 +1,216 @@
+import { useState } from "react";
+import { addSeveralPositions, fitEveryEmpty, undoAddSeveral, undoFitEveryEmpty } from "../api.js";
+import Field from "./ui/Field.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Section from "./ui/Section.jsx";
+import { fmtDate } from "./MaintenanceParts.jsx";
+import { saveErrorText } from "../confirm.js";
+import {
+  fitAllDoneText, fitAllMissing, namesLine, severalDoneText, severalMissing, severalNames, undoneText,
+} from "../bulkSetup.js";
+
+// Many parts at once (#1007), in the Explorer's Summary panel under "Directly inside", never a
+// dialog: Add several… (positions from a name pattern and a count) and Fit every empty position…
+// (a new item in each, all in on one date: the fit action once per position, so the fitments are
+// history as any fit is). Each is checked first (Check lists what it will do and writes nothing),
+// then run, then offers Undo while nothing has changed.
+//
+//   AddSeveral    parent {id, name}
+//   FitEveryEmpty root {id, name}, today
+//   onChanged()   after a run or an undo (the page reads the tree again)
+//   onClose()
+
+const errText = (e) => saveErrorText(e, { offline: navigator.onLine === false });
+
+function Done({ text, onUndo, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState(null);
+  const [error, setError] = useState(null);
+  const undo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setSaid(await onUndo());
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="td-fit-form" role="status">
+      <p>{said || text}</p>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <div className="td-fit-btns">
+        {!said && <button type="button" className="secondary sm" onClick={undo} disabled={busy}>{busy ? "Undoing…" : "Undo"}</button>}
+        <button type="button" className="sm" onClick={onClose} disabled={busy}>Done</button>
+      </div>
+    </div>
+  );
+}
+
+export function AddSeveral({ parent, onChanged, onClose }) {
+  const [pattern, setPattern] = useState("");
+  const [count, setCount] = useState("");
+  const [start, setStart] = useState("1");
+  const [tags, setTags] = useState("");
+  const [cls, setCls] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [done, setDone] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const missing = severalMissing(pattern, Number(count));
+  const body = () => ({ parent_id: parent.id, pattern: pattern.trim(), count: Number(count), start: Number(start || 1),
+    tag_pattern: tags.trim(), position_class: cls.trim() });
+  const edit = (set) => (e) => { set(e.target.value); setPreview(null); };
+  const submit = async (e) => {
+    e.preventDefault();
+    if (missing || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!preview) setPreview(await addSeveralPositions({ ...body(), dry_run: true }));
+      else {
+        const out = await addSeveralPositions({ ...body(), dry_run: false });
+        setDone(out);
+        onChanged?.();
+      }
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const names = severalNames(pattern, Number(count), start);
+  return (
+    <Section title={`Add several inside ${parent.name}`}>
+      {done ? (
+        <Done text={severalDoneText(done.position_ids.length, parent.name)} onClose={onClose}
+              onUndo={async () => {
+                const out = await undoAddSeveral(done.position_ids);
+                onChanged?.();
+                return undoneText(out.undone, "position");
+              }} />
+      ) : (
+        <form className="td-fit-form" onSubmit={submit} aria-label={`Add several positions inside ${parent.name}`}>
+          <p className="td-quiet">Like positions at once, numbered: eight motors, four landing legs.</p>
+          <Field label="Names" help={names.length ? `Makes ${namesLine(names)}` : "{n} is the number: Motor {n} makes Motor 1, Motor 2 …"}>
+            <TextInput value={pattern} maxLength={200} onChange={edit(setPattern)} disabled={busy} />
+          </Field>
+          <Field label="How many">
+            <TextInput type="number" min={1} max={100} step={1} inputMode="numeric" value={count}
+                       onChange={edit(setCount)} disabled={busy} />
+          </Field>
+          <Field label="First number">
+            <TextInput type="number" min={0} step={1} inputMode="numeric" value={start} onChange={edit(setStart)} disabled={busy} />
+          </Field>
+          <Field label="Tags" optional help="{n} the number, e.g. M{n}">
+            <TextInput value={tags} maxLength={120} onChange={edit(setTags)} disabled={busy} />
+          </Field>
+          <Field label="Class" optional help="Like positions to compare and pool, e.g. Motor">
+            <TextInput value={cls} maxLength={120} onChange={edit(setCls)} disabled={busy} />
+          </Field>
+          {preview && (
+            <div className="td-bulk-preview">
+              <p>
+                {preview.count ? `Adds ${preview.count.toLocaleString("en-AU")} ${preview.count === 1 ? "position" : "positions"}: ${namesLine(preview.names)}.`
+                  : "Nothing to add: every name is there already."}
+              </p>
+              {preview.skipped.length > 0 && <p className="td-quiet">Already there, skipped: {namesLine(preview.skipped)}.</p>}
+            </div>
+          )}
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="td-fit-btns">
+            <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}
+                    title={missing || undefined}>
+              {busy ? "Checking…" : preview ? `Add ${preview.count.toLocaleString("en-AU")}` : "Check"}
+            </button>
+            <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>
+          </div>
+          {missing && <p className="td-quiet">{missing}</p>}
+        </form>
+      )}
+    </Section>
+  );
+}
+
+export function FitEveryEmpty({ root, today = "", onChanged, onClose }) {
+  const [on, setOn] = useState("");
+  const [leaves, setLeaves] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [done, setDone] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const missing = fitAllMissing(on);
+  const body = () => ({ root_id: root.id, on, leaves_only: leaves });
+  const submit = async (e) => {
+    e.preventDefault();
+    if (missing || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!preview) setPreview(await fitEveryEmpty({ ...body(), dry_run: true }));
+      else {
+        const out = await fitEveryEmpty({ ...body(), dry_run: false });
+        setDone(out);
+        onChanged?.();
+      }
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Fit every empty position">
+      {done ? (
+        <Done text={fitAllDoneText(done.fitments.length, fmtDate(done.on))} onClose={onClose}
+              onUndo={async () => {
+                const out = await undoFitEveryEmpty(done.fitments);
+                onChanged?.();
+                return undoneText(out.undone, "fitted item");
+              }} />
+      ) : (
+        <form className="td-fit-form" onSubmit={submit} aria-label={`Fit every empty position inside ${root.name}`}>
+          <p className="td-quiet">
+            A new item in each empty position inside {root.name}, named after its position, all in on one date:
+            a first fit, so each position's tasks count from then. Fit any part that went in on another date
+            (a replacement) on its own afterwards.
+          </p>
+          <Field label="Fitted on">
+            <TextInput type="date" value={on} max={today || undefined}
+                       onChange={(e) => { setOn(e.target.value); setPreview(null); }} disabled={busy} />
+          </Field>
+          <Checkbox label="Leave assemblies empty (positions with positions inside)" checked={leaves}
+                    onChange={(e) => { setLeaves(e.target.checked); setPreview(null); }} disabled={busy} />
+          {preview && (
+            <div className="td-bulk-preview">
+              <p>
+                {preview.count ? `Fits ${preview.count.toLocaleString("en-AU")} new ${preview.count === 1 ? "item" : "items"} on ${fmtDate(preview.on)}:`
+                  : "Nothing to fit: every position here has an item."}
+              </p>
+              {preview.count > 0 && (
+                <ul className="td-bulk-list">
+                  {preview.positions.map((p) => <li key={p.position_id}>{p.path}</li>)}
+                  {preview.count > preview.positions.length && <li className="td-quiet">and {(preview.count - preview.positions.length).toLocaleString("en-AU")} more</li>}
+                </ul>
+              )}
+              {preview.left_empty.length > 0 && (
+                <p className="td-quiet">Left empty: {namesLine(preview.left_empty.map((p) => p.name))}.</p>
+              )}
+            </div>
+          )}
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="td-fit-btns">
+            <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}
+                    title={missing || undefined}>
+              {busy ? "Checking…" : preview ? `Fit ${preview.count.toLocaleString("en-AU")}` : "Check"}
+            </button>
+            <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>
+          </div>
+          {missing && <p className="td-quiet">{missing}</p>}
+        </form>
+      )}
+    </Section>
+  );
+}

@@ -912,6 +912,12 @@ an item's own edits are never overwritten. \
 dry_run is true by default: show the user the paths, then run it with dry_run false. A serial already used by an \
 item of the product is refused. Items fitted into the built tree's positions are its as-built parts (fitments, as \
 anywhere: topic register).
+- Many parts at once: positions.add_several (parent_id, pattern 'Motor {n}', count 8; tag_pattern 'M{n}') makes \
+Motor 1 to Motor 8 inside a design, a position or an item, skipping names already there. fitments.fit_every_empty \
+(root_id = the built item's top_position_id, on = the day its parts went in) fits a new item, named after its \
+position, to every empty position inside it (leaves_only true: not assemblies). Both dry-run by default: show the \
+list, then run with dry_run false; the answer's undo (send it to apply) takes it back while nothing has changed. \
+Then set the exceptions one by one (a part replaced later: its own fitment history).
 - The link survives renames and moves inside the item's tree; a design position retired later shows as gone \
 (implements.gone on maintenance get.position), never unlinked. A change to the design doesn't reach items already \
 built: say so if the user expects it.

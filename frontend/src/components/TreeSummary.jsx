@@ -23,6 +23,8 @@ import { formatNumber } from "../format.js";
 import { Select } from "./ui/Controls.jsx";
 import FittedChange, { fittedActions } from "./FittedChange.jsx";
 import { onFitting, takeFitting } from "../fittingRequest.js";
+import { AddSeveral, FitEveryEmpty } from "./BulkSetup.jsx";
+import { offersFitAll } from "../bulkSetup.js";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
 // column, a readable width at most. Status chips and the description first,
@@ -416,7 +418,7 @@ function insideChips(k) {
   );
 }
 
-function Inside({ r, display, onSelect, add, here = null, design = false }) {
+function Inside({ r, display, onSelect, add, here = null, design = false, more = [] }) {
   const [sort, setSort] = useState("tree");
   // Work management off (workManagement.js): no sort by overdue or open work.
   const workOrders = useWorkManagementOn();
@@ -475,11 +477,11 @@ function Inside({ r, display, onSelect, add, here = null, design = false }) {
           {here.label}{here.disabled && here.reason ? <span className="sr-only">: {here.reason}</span> : null}
         </AddRow>
       )}
-      {add && (
-        <AddRow onClick={add.onSelect} disabled={add.disabled}>
-          {add.label}{add.disabled && add.reason ? <span className="sr-only">: {add.reason}</span> : null}
+      {[add, ...more].filter(Boolean).map((a) => (
+        <AddRow key={a.label} onClick={a.onSelect} disabled={a.disabled}>
+          {a.label}{a.disabled && a.reason ? <span className="sr-only">: {a.reason}</span> : null}
         </AddRow>
-      )}
+      ))}
     </Section>
   );
 }
@@ -649,6 +651,17 @@ export default function TreeSummary({
   const fitData = row.type === "pos" && !design ? position?.data : null;
   const fitKinds = fitData && canFit && !canFit.disabled ? fittedActions(fitData) : [];
   const fitKind = fitting?.key === row.key && fitKinds.some((a) => a.kind === fitting.kind) ? fitting.kind : null;
+  // Many parts at once (#1007): Add several… (a position's, a product's) and Fit every empty
+  // position… (an asset's or a built item's), their forms under Directly inside.
+  const [bulk, setBulk] = useState(null); // {key, kind: "several" | "fit"}
+  const bulkKind = bulk?.key === row.key ? bulk.kind : null;
+  const blocked = add?.disabled ? { disabled: true, reason: add.reason } : {};
+  const more = [
+    add && row.type === "pos" && { label: "Add several…", onSelect: () => setBulk({ key: row.key, kind: "several" }), ...blocked },
+    add && offersFitAll(row, { design }) && { label: "Fit every empty position…", onSelect: () => setBulk({ key: row.key, kind: "fit" }), ...blocked },
+  ].filter((a) => a && !bulkKind);
+  const bulkClose = () => setBulk(null);
+  const bulkChanged = () => fitDone?.onSelect?.(null);
   return (
     <div className="td-sum">
       {!design && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}
@@ -672,7 +685,15 @@ export default function TreeSummary({
       {row.type === "pos" && (
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
       )}
-      <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} />
+      <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} more={more} />
+      {bulkKind === "several" && (
+        <AddSeveral key={`${row.key}:several`} parent={{ id: row.key, name: row.ref.name || "this position" }}
+                    onChanged={bulkChanged} onClose={bulkClose} />
+      )}
+      {bulkKind === "fit" && (
+        <FitEveryEmpty key={`${row.key}:fit`} root={{ id: row.key, name: row.ref.name || "this asset" }} today={today}
+                       onChanged={bulkChanged} onClose={bulkClose} />
+      )}
       {row.type === "pos" && !design && <Measurements data={position.data} fullPage={fullPage} />}
       {row.type === "pos" && <Documents data={position.data} fullPage={fullPage} />}
       <Footer actions={rest} />

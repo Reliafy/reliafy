@@ -64,6 +64,11 @@ A pump set has a pump and a motor inside it. Open its asset from **Assets**
 position inside** from its row's menu (right-click, or its **⋯**). A position
 inside another is wherever that one is, unless you give it a place of its own.
 
+Eight motors or four legs alike? **Add several…**, under **Directly inside**
+on a position's Summary, makes them from a name and a count: `Motor {n}` × 8
+makes Motor 1 to Motor 8. **Check** shows the names first, a name already there
+is skipped, and **Undo** takes them back.
+
 In the Explorer arranged by **Locations**, a place's menu has **New position
 here** too: the new position is at that place.
 
@@ -90,6 +95,12 @@ Pick a position in the Explorer: its **Summary** shows what's fitted, with
 date it went in (the month or the year will do), or tick **Date unknown** if
 nobody knows: its age is then counted from today, the least it can be, and
 every forecast and age says the fitted date is unknown until you correct it.
+
+Setting up a whole asset or a built item at once? On its **Summary**, under
+**Directly inside**, **Fit every empty position…** puts a new item, named after
+its position, into every empty position inside it, all on one date. **Check**
+lists them first; **Undo** takes them back while nothing has changed. Then fit
+any part that went in on another date (a replacement) on its own.
 
 When the item is changed, press **Replace…** beside it (or in the position's
 **⋯** menu). Say when, why the old one came out (it failed, with how, or it
