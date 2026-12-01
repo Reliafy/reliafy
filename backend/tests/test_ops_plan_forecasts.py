@@ -228,6 +228,7 @@ def test_the_chance_of_no_failure_across_a_fleet_on_four_plans(setting):
     assert out["totals"]["failures_range"] == [1, 5]
     assert out["totals"]["no_failure"]["probability"] == pytest.approx(0.03225, abs=5e-4)
     assert out["totals"]["no_failure"]["text"].startswith("3.23% chance of no failure at all")
+    assert out["totals"]["no_failure"]["percent"] == "3.23%"  # the one rounding, for the sentence and the tile
 
 
 def test_one_life_has_no_independence_to_assume(setting):

@@ -80,7 +80,7 @@ test("the headline: known costs with the 90% two-sided range, and the split by k
   const h = headline(OUT, "costs", money);
   assert.equal(h.lead, "$473 known costs expected in the next 12 months (90% two-sided: $351 to $1,251).");
   assert.deepEqual(h.tiles, [{ label: "Planned", value: "$351" }, { label: "Follow-on", value: "not known" },
-    { label: "Corrective", value: "$122" }, { label: "Failures expected", value: "0.135", hint: "missed by the checks" }]);
+    { label: "Corrective", value: "$122" }, { label: "Failures expected", value: "0.135 (0 to 1)", hint: "missed by the checks; range 90% two-sided" }]);
   assert.equal(headline(OUT, "hours", money).lead, "4.2 h known hours expected in the next 12 months.");
   assert.match(headline(OUT, "spares", money).lead, /^1\.65 like items to replace failures \(0 to 3, 90% two-sided\)/);
   assert.equal(metaLine(OUT), "3 lives (each 900 h) · Hours from the operating plan (About 12 hours a week)");
@@ -172,4 +172,27 @@ test("the chance of no failure at all: a tile while there's room, and the server
   assert.equal(percentText(0.03225), "3.23%");
   assert.equal(percentText(0.0004), "under 0.1%");
   assert.equal(percentText(0.99995), "over 99.9%");
+});
+
+test("the headline's failures carry their 90% two-sided range; one rounding for the chance of none", () => {
+  // The dredge impeller (ANA-OPS-01): 0.803 failures (0 to 2); the chance of none 27.3% in the sentence and the tile.
+  const out = { of: { months: 12 }, totals: { failures: 0.8031, failures_range: [0, 2],
+    no_failure: { probability: 0.2735, percent: "27.3%", lives: 1, text: "27.3% chance of no failure at all from 1 Dec 2026 to 30 Nov 2027." } },
+  lines: { lines: [{ id: "c", kind: "corrective", times: { expected: 0.8031, interval: [0, 2] } }],
+    totals: { cost: { expected: 11242, known: true, by_kind: { planned: 0, corrective: 11242 } },
+      hours: { expected: 0, interval: [0, 0], known: false, leaves_out: ["hours to put failures right"] } } } };
+  const h = headline(out, "costs");
+  const tile = (label) => h.tiles.find((t) => t.label === label);
+  assert.equal(tile("Failures expected").value, "0.803 (0 to 2)");
+  assert.match(tile("Failures expected").hint, /90% two-sided/);
+  assert.equal(tile("No failure at all").value, "27.3%");
+  assert.match(h.chance, /^27\.3% chance/);
+  // Two lives on separate lines: the forecast's own range on all its failures, when it's the same figure.
+  const two = { ...out, totals: { ...out.totals, failures: 0.07, failures_range: [0, 1] },
+    lines: { ...out.lines, lines: [{ kind: "corrective", times: { expected: 0.05, interval: [0, 1] } }, { kind: "corrective", times: { expected: 0.02, interval: [0, 1] } }] } };
+  assert.equal(headline(two, "costs").tiles.find((t) => t.label === "Failures expected").value, "0.07 (0 to 1)");
+  // Hours with none known read as not known, never "0 h known hours".
+  const hrs = headline(out, "hours");
+  assert.match(hrs.lead, /^Hours not known in the next 12 months/);
+  assert.doesNotMatch(hrs.lead, /0 h/);
 });

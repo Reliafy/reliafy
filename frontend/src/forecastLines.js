@@ -42,6 +42,20 @@ export function failuresExpected(lines) {
   return corr.reduce((a, l) => a + Number(l.times.expected || 0), 0);
 }
 
+// The 90% two-sided range on that figure: the one corrective line's own; with several, the forecast's
+// range on all its failures when they're the same figure (no check finds any first). Null otherwise:
+// ranges on separate lines don't add.
+export function failuresRange(out) {
+  const corr = (out?.lines?.lines || []).filter((l) => l.kind === "corrective" && l.times?.expected != null);
+  if (!corr.length) return null;
+  if (corr.length === 1) return corr[0].times.interval || null;
+  const sum = failuresExpected(out.lines);
+  const t = out.totals || {};
+  const r = t.failures_range;
+  if (t.failures == null || !r || r[0] == null || r[1] == null) return null;
+  return Math.abs(Number(t.failures) - sum) <= 1e-3 * Math.max(1, sum) ? r : null;
+}
+
 const KIND_LABEL = { follow_on: "Follow-on: found at an inspection", corrective: "Corrective: after a failure" };
 const NUMBER_WORDS = { certain: "Certain", "worked out": "Worked out", simulated: "Simulated" };
 
@@ -116,7 +130,11 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const known = t.known !== false;
   const word = key === "hours" ? "known hours" : "known costs";
   const range = t.interval ? `${fmt(t.interval[0])} to ${fmt(t.interval[1])}` : null;
-  const lead = `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`;
+  // Nothing known at all reads as not known, never as "0 h known hours".
+  const none = !known && !(Number(t.expected) > 0);
+  const lead = none
+    ? `${key === "hours" ? "Hours" : "Costs"} not known ${when}: nothing here has them recorded (see Not counted for what to add).`
+    : `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`;
   const tiles = [];
   if (key === "cost" && t.by_kind) {
     tiles.push({ label: "Planned", value: money(t.by_kind.planned || 0) });
@@ -125,7 +143,12 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   }
   // The one failures figure (the run-sheet's "≈ 0.002 per plan"): the corrective lines added up.
   const failures = failuresExpected(out.lines);
-  if (failures != null) tiles.push({ label: "Failures expected", value: countText(failures), hint: "missed by the checks" });
+  // With its 90% two-sided range (the bounds rule), as the table shows it.
+  const fr = failures != null ? failuresRange(out) : null;
+  if (failures != null) {
+    tiles.push({ label: "Failures expected", value: `${countText(failures)}${fr ? ` (${countText(fr[0])} to ${countText(fr[1])})` : ""}`,
+      hint: fr ? "missed by the checks; range 90% two-sided" : "missed by the checks" });
+  }
   return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [] });
 }
 
@@ -140,11 +163,12 @@ export function percentText(p) {
 
 // The chance of no failure at all across every life here (the server's sentence, which says when the
 // lives are taken to fail independently), as `chance`, and as a tile while there's room (four at most).
+// The tile uses the server's own rounding (`percent`), the same as the sentence: one figure, one text.
 function withNoFailure(out, h) {
   const nf = out.totals?.no_failure;
   if (!nf) return h;
   const tiles = nf.probability != null && h.tiles.length < 4
-    ? [...h.tiles, { label: "No failure at all", value: percentText(nf.probability), hint: nf.independent ? `${nf.lives} lives, independent` : null }]
+    ? [...h.tiles, { label: "No failure at all", value: nf.percent || percentText(nf.probability), hint: nf.independent ? `${nf.lives} lives, independent` : null }]
     : h.tiles;
   return { ...h, tiles, chance: nf.text };
 }
@@ -212,7 +236,7 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
     { key: "hours", label: "Operating hours", now: h(hoursOf(now)), alt: h(hoursOf(alt)), change: diff(hoursOf(now), hoursOf(alt), (v) => `${formatNumber(v, { sig: 4 })} h`) },
     { key: "failures", label: "Failures expected (90% two-sided)", now: now.failures == null ? dash : `${countText(now.failures)}${range(now)}`,
       alt: alt.failures == null ? dash : `${countText(alt.failures)}${range(alt)}`, change: diff(now.failures, alt.failures, countText) },
-    { key: "none", label: "No failure at all", now: pct(now.no_failure), alt: pct(alt.no_failure), change: pts(now.no_failure, alt.no_failure) },
+    { key: "none", label: "No failure at all", now: now.no_failure_percent || pct(now.no_failure), alt: alt.no_failure_percent || pct(alt.no_failure), change: pts(now.no_failure, alt.no_failure) },
     { key: "unplanned", label: "Failure cost", now: now.failure_cost == null ? dash : money(now.failure_cost),
       alt: alt.failure_cost == null ? dash : money(alt.failure_cost), change: diff(now.failure_cost, alt.failure_cost, money) },
     { key: "planned", label: "Planned cost", now: money(now.planned_cost || 0), alt: money(alt.planned_cost || 0), change: diff(now.planned_cost || 0, alt.planned_cost || 0, money) },

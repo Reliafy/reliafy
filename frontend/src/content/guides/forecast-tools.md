@@ -159,7 +159,9 @@ found**, on the Maintenance tab). The same
   as planned. An assumed impact carries an **Assumed** chip.
 - **The total** is the sum of the lines, each counted once, with its 90%
   two-sided range; on **Costs** it splits into planned, follow-on and
-  corrective.
+  corrective. Hours or costs with nothing recorded read **not known**, never
+  0. **Failures expected** shows its 90% two-sided range beside it, such as
+  0.803 (0 to 2).
 - **No failure at all** is the chance that nothing here fails in the window:
   each life's chance of none, multiplied. With several positions that assumes
   they fail independently, and the answer says so. A flood pump set booked for

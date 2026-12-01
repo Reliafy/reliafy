@@ -659,6 +659,7 @@ def _side(fc: dict) -> dict:
     lt = fc["lines"]["totals"]
     return {"failures": t.get("failures"), "failures_range": t.get("failures_range"),
             "probability": t.get("probability"), "no_failure": (t.get("no_failure") or {}).get("probability"),
+            "no_failure_percent": (t.get("no_failure") or {}).get("percent"),
             "failure_cost": t.get("failure_cost"), "planned_cost": t.get("planned_cost"),
             "cost": lt["cost"].get("expected"), "cost_range": lt["cost"].get("interval"),
             "tasks": t.get("tasks"), "hours": t.get("hours"),
