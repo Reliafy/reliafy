@@ -78,10 +78,56 @@ export function defaultText(input = {}) {
 
 // A number input past one of its limits, in words (null when it's within them, blank or not a
 // number): what the field shows under it as you type.
+// A temperature an accelerated life model was fitted on in kelvin (covariate_binding.temperature_kelvin):
+// typed as a number and a unit, °C, K or °F. Stored as text: a number alone is kelvin, as before;
+// "40 °C" or "104 °F" carries its unit, and the server converts it.
+export const TEMPERATURE_UNITS = ["°C", "K", "°F"];
+const ABSOLUTE_ZERO = { K: 0, "°C": -273.15, "°F": -459.67 };
+
+export function splitTemperature(raw, emptyUnit = "K") {
+  const s = String(raw ?? "").trim();
+  if (s === "") return { num: "", unit: emptyUnit };
+  const m = s.match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)?\s*(°\s*C|°\s*F|K|C|F)?$/i);
+  if (!m) return { num: s, unit: emptyUnit };
+  const u = (m[2] || "K").replace(/\s+/g, "").toUpperCase();
+  return { num: m[1] ?? "", unit: u === "C" || u === "°C" ? "°C" : u === "F" || u === "°F" ? "°F" : "K" };
+}
+
+export function joinTemperature(num, unit) {
+  const n = String(num ?? "").trim();
+  if (n === "") return "";
+  return unit === "K" ? n : `${n} ${unit}`;
+}
+
+// The temperature in kelvin, or null when it isn't a number.
+export function temperatureKelvin(raw) {
+  const { num, unit } = splitTemperature(raw);
+  const v = Number(num);
+  if (String(num).trim() === "" || !Number.isFinite(v)) return null;
+  return unit === "°C" ? v + 273.15 : unit === "°F" ? (v - 32) * 5 / 9 + 273.15 : v;
+}
+
+// What's wrong with a typed temperature, as the server would say it: below absolute zero, or a bare number
+// under 200 K (colder than −73 °C), which is almost surely °C typed without its unit.
+export function temperatureProblem(raw) {
+  const s = String(raw ?? "").trim();
+  if (s === "") return null;
+  const { num, unit } = splitTemperature(s);
+  const v = Number(num);
+  if (String(num).trim() === "" || !Number.isFinite(v)) return { severity: "refuse", text: "Not a temperature: type a number, then pick its unit." };
+  if (v < ABSOLUTE_ZERO[unit] || (unit === "K" && v === 0)) return { severity: "refuse", text: `${v} ${unit} is at or below absolute zero.` };
+  if (unit === "K" && !/K\s*$/i.test(s) && v < 200) return { severity: "refuse", text: `${v} K is colder than −73 °C: is it °C? Pick the unit.` };
+  return null;
+}
+
 export function limitProblem(input = {}, raw = "") {
   const s = String(raw ?? "").trim();
   if (input.kind === "choice" || s === "") return null;
-  const v = Number(s);
+  if (input.temperature) {
+    const bad = temperatureProblem(s);
+    if (bad) return bad;
+  }
+  const v = input.temperature ? temperatureKelvin(s) : Number(s);
   if (!Number.isFinite(v)) return { severity: "refuse", text: "Not a number." };
   for (const l of input.limits || []) {
     const below = l.min != null && (v < l.min || (l.exclusive && v === l.min));

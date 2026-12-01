@@ -219,3 +219,21 @@ test("a handbook line's own environment and grade", () => {
   assert.deepEqual(linesForServer([{ name: "IC", quantity: 1, record_id: "mil:x", quality: "B", environment: "" }]),
     [{ name: "IC", quantity: 1, record_id: "mil:x", quality: "B" }]);
 });
+
+test("a temperature is typed with its unit and read in kelvin", async () => {
+  const { splitTemperature, joinTemperature, temperatureKelvin, temperatureProblem, limitProblem } = await import("./covariate.js");
+  assert.deepEqual(splitTemperature("40 °C"), { num: "40", unit: "°C" });
+  assert.deepEqual(splitTemperature("313.15"), { num: "313.15", unit: "K" });
+  assert.deepEqual(splitTemperature("", "°C"), { num: "", unit: "°C" });
+  assert.equal(joinTemperature("40", "°C"), "40 °C");
+  assert.equal(joinTemperature("313.15", "K"), "313.15");
+  assert.ok(Math.abs(temperatureKelvin("40 °C") - 313.15) < 1e-9);
+  assert.ok(Math.abs(temperatureKelvin("104 °F") - 313.15) < 1e-9);
+  assert.match(temperatureProblem("40").text, /°C/);
+  assert.match(temperatureProblem("-300 °C").text, /absolute zero/);
+  assert.equal(temperatureProblem("40 °C"), null);
+  // Limits (the tested stresses, in kelvin) read the converted value.
+  const inp = { temperature: true, unit: "K", limits: [{ min: 333.15, max: 373.15, severity: "warn" }] };
+  assert.equal(limitProblem(inp, "80 °C"), null);
+  assert.equal(limitProblem(inp, "20 °C").severity, "warn");
+});

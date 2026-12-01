@@ -1,6 +1,7 @@
 import Field from "./ui/Field.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
-import { ROLES, defaultText, groupInputs, limitProblem, limitText, neededInputs } from "../covariate.js";
+import { ROLES, TEMPERATURE_UNITS, defaultText, groupInputs, joinTemperature, limitProblem, limitText, neededInputs,
+  splitTemperature } from "../covariate.js";
 import "./CovariateCalculator.css";
 
 // A covariate model's inputs, grouped Design / Use / Environment: the one input component for
@@ -62,6 +63,9 @@ export default function CovariateInputs({
                         {i.default == null && <option value="">Choose…</option>}
                         {(i.choices || []).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                       </Select>
+                    ) : i.temperature ? (
+                      <TemperatureInput input={i} value={raw} disabled={off} onChange={(v) => set(i.key, v)}
+                                        placeholder={from?.value != null ? String(from.value) : i.default != null ? String(i.default) : "Needed"} />
                     ) : (
                       <span className="cov-num">
                         <TextInput inputMode="decimal" value={raw} disabled={off}
@@ -102,5 +106,23 @@ export default function CovariateInputs({
         </fieldset>
       ))}
     </div>
+  );
+}
+
+
+// A temperature an accelerated life model was fitted on in kelvin: the number, and its unit beside it
+// (°C, K or °F; a new value starts in the unit the model's data were typed in). Stored as text: a number
+// alone is kelvin; "40 °C" carries its unit, and the server converts it.
+export function TemperatureInput({ input, value, onChange, disabled = false, placeholder = "", label = null }) {
+  const { num, unit } = splitTemperature(value, input.entered_unit || "K");
+  return (
+    <span className="cov-num">
+      <TextInput inputMode="decimal" value={num} disabled={disabled} placeholder={placeholder}
+                 aria-label={label || undefined} onChange={(e) => onChange(joinTemperature(e.target.value, unit))} />
+      <Select className="cov-temp-unit" aria-label={`Unit of ${input.label || input.name || "the temperature"}`}
+              value={unit} disabled={disabled} onChange={(e) => onChange(joinTemperature(num, e.target.value))}>
+        {(input.units || TEMPERATURE_UNITS).map((u) => <option key={u} value={u}>{u}</option>)}
+      </Select>
+    </span>
   );
 }
