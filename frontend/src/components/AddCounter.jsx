@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { addMeasurementPoint, listPositionModels, listMeasurementPoints, recordMeasurementReading } from "../api.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { addLocationMeasurementPoint, addMeasurementPoint, listPositionModels, listMeasurementPoints, recordMeasurementReading } from "../api.js";
+import { typedNumber } from "../typedNumber.js";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { QuantityInput } from "./ui/QuantityInput.jsx";
@@ -10,21 +11,24 @@ import { useBringIntoView } from "../useBringIntoView.js";
 import { COUNTER_UNITS } from "../lifeUnits.js";
 import { agedBy, agesLine, counterName } from "../addCounter.js";
 
-// Add a counter… on an asset's or a position's Summary, in the panel under its
+// Add a counter… on an asset's (a location's) or a position's Summary, in the panel under its
 // Measurements, never a dialog: the unit it counts, its first reading (a value on a day: 0 on the day
 // a new unit went in) and a line saying which parts it ages (those below with a life in its unit and
 // no nearer counter of their own). Saved as a measuring point (kind counter) and its first reading,
 // the same records Monitoring's Add a measuring point… makes.
 //
-//   position  {id, name};  rows: the tree's rows (for what's below);  today (YYYY-MM-DD)
-//   onDone(text), onCancel()
+// The first reading starts blank (never a 0 that typing lands beside: "2900" became 29,000) and must
+// be typed before Add counter is on; "2,900", "2900" and "2 900" all read as 2,900 (typedNumber.js).
+//
+//   position  {id, name, kind?: "loc"};  rows: the tree's rows (for what's below);  today (YYYY-MM-DD)
+//   onDone(text, point), onCancel()
 
 function below(rows, key) {
   const out = [];
   const walk = (k) => {
     const r = rows?.get(k);
-    if (!r || r.type !== "pos") return;
-    out.push(k);
+    if (!r || (r.type !== "pos" && r.type !== "loc")) return;
+    if (r.type === "pos") out.push(k);
     for (const c of r.kids || []) walk(c);
   };
   walk(key);
@@ -33,7 +37,7 @@ function below(rows, key) {
 
 export default function AddCounter({ position, rows, today = "", onDone, onCancel }) {
   const [unit, setUnit] = useState("hours");
-  const [value, setValue] = useState("0");
+  const [value, setValue] = useState("");
   const [on, setOn] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,17 +58,26 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
     return () => { alive = false; };
   }, [position.id, rows]);
   const aged = useMemo(() => (known ? agedBy({ rootKey: position.id, unit, rows, ...known }) : null), [known, unit, rows, position.id]);
-  const number = Number(value);
-  const ready = !!unit && !!on && value.trim() !== "" && Number.isFinite(number) && number >= 0;
+  const number = typedNumber(value);
+  const bad = number !== null && !(Number.isFinite(number) && number >= 0);
+  const ready = !!unit && !!on && number !== null && !bad;
+  const numberBox = useRef(null);
+  // Picking the unit hands the keyboard back to the reading when it's still blank, so typing
+  // after choosing "starts" lands in the box, not on the unit list.
+  const pickUnit = (u) => {
+    setUnit(u);
+    if (!value.trim()) setTimeout(() => numberBox.current?.focus(), 0);
+  };
   const submit = async (e) => {
     e.preventDefault();
     if (!ready || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const point = await addMeasurementPoint(position.id, { name: name.trim() || counterName(unit), kind: "counter", unit, source: "manual" });
-      await recordMeasurementReading(point.id, number, on);
-      onDone?.(`Added ${point.name} at ${position.name}, reading ${number.toLocaleString("en-AU")} ${unit} on ${fmtDate(on)}.`);
+      const body = { name: name.trim() || counterName(unit), kind: "counter", unit, source: "manual" };
+      const point = position.kind === "loc" ? await addLocationMeasurementPoint(position.id, body) : await addMeasurementPoint(position.id, body);
+      const read = await recordMeasurementReading(point.id, number, on);
+      onDone?.(`Added ${point.name} at ${position.name}, reading ${number.toLocaleString("en-AU")} ${unit} on ${fmtDate(on)}.`, read || point);
     } catch (err) {
       setError(saveErrorText(err, { offline: navigator.onLine === false }));
       setBusy(false);
@@ -79,9 +92,10 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
           Something that counts use: an hour meter, landings, starts. Parts here and below with a life in its unit are
           aged on it.
         </p>
-        <Field label="First reading" help="Its value on that day: 0 on the day a new unit went in.">
-          <QuantityInput label="First reading" value={value} onChange={setValue} min={0} chars={8}
-                         units={COUNTER_UNITS} unit={unit} onUnitChange={setUnit} unitLabel="Counts" disabled={busy} />
+        <Field label="First reading" help="Its value on that day: 0 on the day a new unit went in. 2,900 and 2900 both work."
+               error={bad ? "Type a number, 0 or more: 2,900 or 2900 (a decimal takes a point)." : null}>
+          <QuantityInput ref={numberBox} type="text" label="First reading" value={value} onChange={setValue} chars={8} placeholder="0"
+                         units={COUNTER_UNITS} unit={unit} onUnitChange={pickUnit} unitLabel="Counts" disabled={busy} invalid={bad} />
         </Field>
         <Field label="Read on">
           <TextInput type="date" value={on} max={today || undefined} onChange={(e) => setOn(e.target.value)} disabled={busy} />

@@ -262,6 +262,9 @@ def test_a_typed_in_model_says_where_its_numbers_come_from(client):
     rows = {x["model_id"]: x for x in client.get("/api/maintenance/position-models", params={"position_ids": pump}).json()["links"]}
     assert rows[said["id"]]["source_text"] == "Supplier's figure: data sheet DS-200"
     assert rows[plain["id"]]["source_text"] == "Assigned: Pump plain"
+    # Its "Data behind it" names the source chosen, not Assumed; Assumed stays for one with none.
+    assert rows[said["id"]]["model"]["quality"]["word"] == "Supplier's figure"
+    assert rows[plain["id"]]["model"]["quality"]["word"] == "Assumed"
 
 
 CAP = "mil-hdbk-217f-n2:10-1-cp-25"

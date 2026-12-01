@@ -33,7 +33,13 @@ export function agedBy({ rootKey, unit, rows, models = [], counters = [] }) {
   const counted = new Set(counters.filter((c) => unitKey(c.unit) === want).map((c) => c.position_id));
   const walk = (key, covered) => {
     const r = rows.get(key);
-    if (!r || r.type !== "pos") return;
+    if (!r) return;
+    // An asset that's a location (a generator set): its counter ages the positions there.
+    if (r.type === "loc") {
+      for (const k of r.kids || []) walk(k, covered);
+      return;
+    }
+    if (r.type !== "pos") return;
     const nearer = covered || (key !== rootKey && counted.has(key));
     if (lives.has(key)) (nearer ? out.own : out.ages).push({ key, name: r.ref?.name || "(no name)" });
     for (const k of r.kids || []) walk(k, nearer);

@@ -113,3 +113,10 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 /* A position's swap history in its facts: what was fitted before, newest first. */
 .td-before { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); }
 p.td-life { margin: 0; }
+
+/* A row's one small button (a counter's Readings…), and what it opens under the row. */
+.td-row.has-after { flex-wrap: wrap; }
+.td-row-act { margin-left: auto; flex: none; }
+.td-row-after { flex-basis: 100%; min-width: 0; padding-top: var(--space-3); cursor: default; }
+.td-readings { display: flex; flex-direction: column; gap: var(--space-3); }
+.td-readings-head { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; }

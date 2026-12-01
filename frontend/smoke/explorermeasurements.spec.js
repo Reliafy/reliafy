@@ -312,7 +312,7 @@ test.describe("a device in another time zone", () => {
     // Day first whatever the browser's language (the shared date field): "22 Nov 2026".
     await expect(form.getByLabel("Read on")).toHaveValue(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
     await expect(form).toContainText("on this workspace's clock (UTC), not this device's");
-    await form.getByRole("spinbutton").first().fill("7.4");
+    await form.getByLabel(/^Reading/).fill("7.4");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/reading-form-400.png` });
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toHaveCount(0);

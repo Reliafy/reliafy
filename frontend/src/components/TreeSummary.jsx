@@ -14,7 +14,7 @@ import { annualLsa, annualText, nextVisit } from "../lsaTab.js";
 import { explorerHere } from "../products.js";
 import { tabPlace, tabsFor } from "../explorerTabs.js";
 import { rollupChips } from "../summaryRollup.js";
-import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRollup, listPositionModels } from "../api.js";
+import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRollup, listMeasurementPoints, listPositionModels } from "../api.js";
 import { headline, inUseWords } from "../explorerModels.js";
 import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
@@ -28,6 +28,7 @@ import ClassCosts from "./ClassCosts.jsx";
 import { pastFitments } from "../fittedHistory.js";
 import { AddSeveral, FitEveryEmpty } from "./BulkSetup.jsx";
 import AddCounter from "./AddCounter.jsx";
+import CounterReadings from "./CounterReadings.jsx";
 import { unlinkModel } from "./ModelTable.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { offersFitAll } from "../bulkSetup.js";
@@ -304,15 +305,24 @@ function LocationClass({ r, design }) {
 }
 
 // A row of a list: an icon or nothing, the title, a meta line, chips at the right.
-function Row({ lead = null, title, meta, chips, onClick, className = "" }) {
+// `act`: one small button at the row's end ({label, ariaLabel, onClick, expanded}); `after`: what it
+// opened, under the row.
+function Row({ lead = null, title, meta, chips, onClick, className = "", act = null, after = null }) {
   return (
-    <li className={"td-row" + (onClick ? " is-go" : "") + (className ? ` ${className}` : "")} onClick={onClick}>
+    <li className={"td-row" + (onClick ? " is-go" : "") + (after ? " has-after" : "") + (className ? ` ${className}` : "")} onClick={onClick}>
       {lead}
       <span className="td-row-main">
         <span className="td-row-title">{title}</span>
         {meta && <span className="td-row-meta">{meta}</span>}
       </span>
       {chips && <span className="chip-row td-row-chips">{chips}</span>}
+      {act && (
+        <button type="button" className="secondary sm td-row-act" aria-label={act.ariaLabel} aria-expanded={act.expanded}
+                onClick={(e) => { e.stopPropagation(); act.onClick(); }}>
+          {act.label}
+        </button>
+      )}
+      {after && <div className="td-row-after">{after}</div>}
     </li>
   );
 }
@@ -635,23 +645,42 @@ function OperatingPlanLine({ r }) {
 const SHOWN_POINTS = 6;
 const ALARM = { low: "Below its alarm limit", high: "Above its alarm limit" };
 
-// `onAddCounter`: Add a counter… (#1006), shown even with nothing measured yet.
-function Measurements({ data, fullPage, onAddCounter = null }) {
-  const points = (data?.measurements || []).filter((m) => !m.retired);
+// `onAddCounter`: Add a counter…, shown even with nothing measured yet. `added`: counters just added
+// here, shown at once while the page reads them again (so the list never says "Nothing measured"
+// after the add said it was done). A hand-read counter's Readings… opens Add a reading and its
+// history under its row. `place`: an asset that's a location (its counters age every part on it).
+function Measurements({ data, fullPage, onAddCounter = null, added = [], place = false, onChanged = null }) {
+  const [open, setOpen] = useState(null); // the counter whose readings are open
+  const [fresh, setFresh] = useState({}); // a counter as read again after a reading here
+  const listed = data?.measurements || [];
+  const known = new Set(listed.map((m) => m.id));
+  const points = [...listed, ...added.filter((m) => !known.has(m.id))]
+    .map((m) => (fresh[m.id] ? { ...m, ...fresh[m.id] } : m)).filter((m) => !m.retired);
   if (!points.length && !onAddCounter) return null;
+  const readable = (m) => m.kind === "counter" && m.source !== "automated" && !m.derived;
+  const changed = (m) => (p) => {
+    if (p?.id) setFresh((f) => ({ ...f, [m.id]: p }));
+    onChanged?.();
+  };
   const sorted = [...points].sort((a, b) => ((b.status !== "ok") - (a.status !== "ok")));
   const alarms = points.filter((m) => m.status && m.status !== "ok").length;
   return (
-    <Section title="Measurements" count={points.length || null}
+    <Section title={place ? "Counters" : "Measurements"} count={points.length || null}
              action={onAddCounter ? { label: "Add a counter…", onClick: onAddCounter } : null}>
-      {!points.length && <p className="td-quiet">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>}
+      {!points.length && (place
+        ? <p className="td-quiet">No counter on this asset yet. One counter here (run hours, landings, starts) ages every part on it with a life in its unit: no need for one on each part.</p>
+        : <p className="td-quiet">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>)}
       <ul className="td-rows">
         {sorted.slice(0, SHOWN_POINTS).map((m) => (
           <Row key={m.id} title={m.name}
                meta={m.reading != null
                  ? `${m.reading.toLocaleString("en-AU")} ${m.unit || ""}`.trim() + (m.read_at ? ` · read ${fmtDated(m.read_when || m.read_at, m.read_precision)}` : "")
                  : "No reading yet"}
-               chips={m.status && m.status !== "ok" ? <Chip tone="danger">{ALARM[m.status] || m.status}</Chip> : null} />
+               chips={m.status && m.status !== "ok" ? <Chip tone="danger">{ALARM[m.status] || m.status}</Chip> : null}
+               act={readable(m) ? { label: open === m.id ? "Close" : "Readings…", expanded: open === m.id,
+                                    ariaLabel: open === m.id ? `Close ${m.name}'s readings` : `Add a reading to ${m.name}, or see its history`,
+                                    onClick: () => setOpen((o) => (o === m.id ? null : m.id)) } : null}
+               after={open === m.id ? <CounterReadings point={m} onChanged={changed(m)} /> : null} />
         ))}
       </ul>
       {(points.length > SHOWN_POINTS || alarms > 0) && fullPage && (
@@ -660,6 +689,24 @@ function Measurements({ data, fullPage, onAddCounter = null }) {
         </Link>
       )}
     </Section>
+  );
+}
+
+// An asset that's a location: its own counters (each ages every part there), read here, since a
+// location has no position page to carry them. `version`: read again when the tree is.
+function PlaceCounters({ r, version, adding, onAddCounter, onChanged, added }) {
+  const [data, setData] = useState(null);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    let live = true;
+    listMeasurementPoints({ locationIds: [r.key] })
+      .then((d) => live && setData({ measurements: d.points || [] }))
+      .catch(() => live && setData({ measurements: [] }));
+    return () => { live = false; };
+  }, [r.key, version, asked]);
+  return (
+    <Measurements data={data} place added={added} onAddCounter={adding ? null : onAddCounter}
+                  onChanged={() => { setAsked((n) => n + 1); onChanged?.(); }} />
   );
 }
 
@@ -730,6 +777,16 @@ export default function TreeSummary({
   const canCount = actions.find((a) => a.id === "counter-add") || null;
   const redundancy = actions.find((a) => a.id === "redundancy-open") || null;
   const [counting, setCounting] = useState(null); // the row key whose Add a counter form is open
+  const [justAdded, setJustAdded] = useState({}); // row key -> counters added here, until the page has them
+  const counterForm = (kind) => (
+    <AddCounter key={`${row.key}:counter`} position={{ id: row.key, name: row.ref.name || (kind === "loc" ? "this asset" : "this position"), kind }}
+                rows={display?.rows} today={today} onCancel={() => setCounting(null)}
+                onDone={(text, point) => {
+                  setCounting(null);
+                  if (point?.id) setJustAdded((a) => ({ ...a, [row.key]: [...(a[row.key] || []), point] }));
+                  fitDone?.onSelect?.(text);
+                }} />
+  );
   const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done", "counter-add", "life-add", "life-open", "redundancy-open"].includes(a.id));
   const [fitting, setFitting] = useState(null); // {key, kind}
   // Many parts at once (#1007): Add several… (a position's, a product's) and Fit every empty
@@ -778,6 +835,13 @@ export default function TreeSummary({
         <ClassCosts key={row.key} position={design ? null : position.data} designRowId={design ? row.key : null} name={row.ref.name} />
       )}
       <Rollup r={row} design={design} />
+      {row.type === "loc" && !design && canCount && (
+        <>
+          <PlaceCounters r={row} version={version} adding={counting === row.key} added={justAdded[row.key] || []}
+                         onAddCounter={() => setCounting(row.key)} />
+          {counting === row.key && counterForm("loc")}
+        </>
+      )}
       {children}
       {row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version}
                                                                        onChanged={(text) => fitDone?.onSelect?.(text)} />}
@@ -800,14 +864,10 @@ export default function TreeSummary({
                        onChanged={bulkChanged} onClose={bulkClose} />
       )}
       {row.type === "pos" && !design && (
-        <Measurements data={position.data} fullPage={fullPage}
+        <Measurements data={position.data} fullPage={fullPage} added={justAdded[row.key] || []}
                       onAddCounter={canCount && counting !== row.key ? () => setCounting(row.key) : null} />
       )}
-      {row.type === "pos" && !design && canCount && counting === row.key && (
-        <AddCounter key={`${row.key}:counter`} position={{ id: row.key, name: row.ref.name || "this position" }}
-                    rows={display?.rows} today={today} onCancel={() => setCounting(null)}
-                    onDone={(text) => { setCounting(null); fitDone?.onSelect?.(text); }} />
-      )}
+      {row.type === "pos" && !design && canCount && counting === row.key && counterForm("pos")}
       {row.type === "pos" && <Documents data={position.data} fullPage={fullPage} />}
       <Footer actions={rest} />
     </div>

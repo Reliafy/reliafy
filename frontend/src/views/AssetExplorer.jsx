@@ -3462,8 +3462,9 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     .map((a) => ({ ...a, onSelect: () => rowMenu.onAction(r, a.id) })),
     // After Replace, Remove or Fit in the Summary panel: the tree read again, and said.
     { id: "fit-done", onSelect: (text) => { load(); if (text) say(text, "ok", { fade: true }); } },
-    // The Summary's Add a counter… (#1006): an asset's or a position's, its form in the panel.
-    ...(r.type === "pos" && !viewOnly ? [{ id: "counter-add" }] : []),
+    // The Summary's Add a counter…: a position's, or an asset's that's a location (its counter ages
+    // every part on it), its form in the panel.
+    ...((r.type === "pos" || r.type === "loc") && !viewOnly ? [{ id: "counter-add" }] : []),
     // Redundancy… (#1013): offered under Directly inside when like parts sit there.
     ...(r.type === "pos" ? [{ id: "redundancy-open", onSelect: () => {
       const position = { id: r.key, name: r.ref.name || "(no name)", type: r.type, ...classFields(r.ref) };

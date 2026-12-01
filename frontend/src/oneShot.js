@@ -3,6 +3,7 @@
 // demand_rate_unit, source, modelId?, name?, bound? } (backend/services/rbd_one_shot.py). Tested in
 // oneShot.test.js.
 import { formatNumber } from "./format.js";
+import { typedNumber } from "./typedNumber.js";
 
 export const ONE_SHOT = "per_demand";
 
@@ -35,7 +36,7 @@ export function chanceText(r) {
 export function parseCount(text) {
   const t = String(text ?? "").trim();
   if (t === "") return null;
-  const v = Number(t.replace(/,/g, ""));
+  const v = typedNumber(t);
   return Number.isInteger(v) && v >= 0 && v <= 10_000_000 ? v : null;
 }
 

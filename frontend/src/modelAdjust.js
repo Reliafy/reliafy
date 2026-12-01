@@ -4,6 +4,7 @@
 // form and words the answer. Pure, so `node --test` covers it.
 
 import { fmt } from "./explorerModels.js";
+import { ungroup } from "./typedNumber.js";
 
 // The life scales offered in words, and what each means. Only where a life scale is exact (a
 // Weibull or an exponential, no offset, LFP or zero inflation): the server converts it.
@@ -40,7 +41,7 @@ export function lifeScaleExact(results) {
 
 // The form's numbers as the request's: {hazardRatio} or {lifeScale}, or {error} in words.
 export function adjustRequest(mode, text) {
-  const raw = String(text ?? "").trim().replace(/,/g, "");
+  const raw = ungroup(String(text ?? "").trim());
   if (!raw) return { error: mode === "life" ? "Choose how long it lasts here." : "Enter a hazard ratio, e.g. 1.5." };
   const v = Number(raw);
   if (!Number.isFinite(v) || v <= 0) {

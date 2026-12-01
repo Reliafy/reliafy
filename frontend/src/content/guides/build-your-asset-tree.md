@@ -111,12 +111,21 @@ lists them first; **Undo** takes them back while nothing has changed. Then fit
 any part that went in on another date (a replacement) on its own.
 
 Parts whose life is counted in use (hours run, landings, starts) take their
-age from a counter. On the asset's (or a position's) **Summary**, under
-**Measurements**, **Add a counter…** asks what it counts (hours, flight hours,
-landings, starts, cycles, km and so on) and its first reading: the value on a
-day, 0 on the day a new unit went in. It says which parts it ages: every part
-here and below with a life model in that unit, unless one has a nearer counter
-in the same unit. Record later readings on the Monitoring tab.
+age from a counter. One counter on the whole asset (a generator set's run
+hours, an aircraft's flight hours) ages every part on it, so you don't need one
+per part: on the asset's **Summary**, under **Counters**, press **Add a
+counter…**. A position's **Summary** has the same under **Measurements**, for a
+counter of its own. It asks what it counts (hours, flight hours, landings,
+starts, cycles, km and so on) and its first reading: the value on a day, 0 on
+the day a new unit went in. Type numbers as 2,900 or 2900. It says which parts
+it ages: every part here and below with a life model in that unit, unless one
+has a nearer counter in the same unit.
+
+For later readings, or earlier ones from a logbook, press **Readings…** beside
+the counter: give the value and the day it was read (today or any day before),
+then **Add reading**. Its history is listed under it, newest first. A wrong
+reading is never changed in place: **Correct…** or **Void** it from its **⋯**,
+with a reason, and the original stays listed, struck out.
 
 When the item is changed, press **Replace…** beside it (or in the position's
 **⋯** menu). Say when, why the old one came out (it failed, with how, or it

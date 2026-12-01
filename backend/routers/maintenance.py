@@ -2045,6 +2045,14 @@ def add_item_point(item_id: str, body: dict = Body(...), m: Maintenance = Depend
                 item_id=item_id, range_min=body.get("range_min"), range_max=body.get("range_max"))
 
 
+@router.post("/locations/{location_id}/points")
+def add_location_point(location_id: str, body: dict = Body(...),
+                       m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """A counter on a location (an asset's run hours or landings): it counts every position there."""
+    return _run(m.add_point, None, body.get("name", ""), body.get("kind") or "counter", body.get("unit", ""),
+                body.get("source") or "manual", body.get("tag", ""), location_id=location_id)
+
+
 # ---- signal channels (rows of the Explorer's Measurements tab; their own pages) --------------------------------------
 # The same operations as the maintenance tool's signals.* / signal_data.* actions.
 
@@ -2138,12 +2146,12 @@ def remove_signal_band(point_id: str, m: Maintenance = Depends(maintenance_write
 
 
 @router.get("/points")
-def points_at(position_ids: str = "", item_ids: str = "", m: Maintenance = Depends(maintenance)) -> JSONResponse:
-    """The measurement points on several positions and items (comma-separated ids):
-    the Explorer's Measurements tab reads a branch of the tree with it."""
-    positions = [i.strip() for i in position_ids.split(",") if i.strip()]
-    items = [i.strip() for i in item_ids.split(",") if i.strip()]
-    return _run(m.points_at, positions, items)
+def points_at(position_ids: str = "", item_ids: str = "", location_ids: str = "",
+              m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The measurement points on several positions, items and locations (comma-separated
+    ids): the Explorer's Measurements tab reads a branch of the tree with it."""
+    ids = [[i.strip() for i in x.split(",") if i.strip()] for x in (position_ids, item_ids, location_ids)]
+    return _run(m.points_at, *ids)
 
 
 @router.post("/positions/{position_id}/consumables")

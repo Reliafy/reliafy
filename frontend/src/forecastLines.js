@@ -7,6 +7,7 @@
 
 import { formatNumber } from "./format.js";
 import { formatDate, formatDateTime } from "./dates.js";
+import { typedNumber } from "./typedNumber.js";
 
 // A number to n significant figures through the shared formatter (never a long float).
 const sig = (v, n = 3) => formatNumber(v, { sig: n });
@@ -316,7 +317,7 @@ export function holdRows(spares, level = 0.95) {
 // 31 Dec. Null for operating hours (only the server can put those on dates) or a value that isn't a number.
 const isoDay = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 export function windowLastDay(first, span) {
-  const v = Number(String(span?.value ?? "").replace(/,/g, ""));
+  const v = typedNumber(span?.value);
   if (!first || !(v > 0)) return null;
   const d = new Date(`${first}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return null;
@@ -366,7 +367,7 @@ export function windowProblem(span) {
   if (MONTH_WORD.test(raw) || /^\d{1,4}[/-]\d{1,2}([/-]\d{1,4})?$/.test(raw)) {
     return `"${raw}" is a date, not a length. Type a number (16 days, say), or pick the last day in "to".`;
   }
-  const v = Number(raw.replace(/,/g, ""));
+  const v = typedNumber(raw);
   if (!Number.isFinite(v)) return `"${raw}" isn't a number. Type how long the window is, such as 12.`;
   if (!(v > 0)) return "The window must be more than 0.";
   if (span.unit === "months" && !Number.isInteger(v)) return "A window in months is a whole number: give it in days or weeks instead.";

@@ -11,6 +11,8 @@
 //
 // Pure logic, tested in percent.test.js; PercentField.jsx shows it.
 
+import { ungroup } from "./typedNumber.js";
+
 const trimNum = (n) => String(Number(n.toPrecision(6)));
 
 export const RANGE_MESSAGE = "Enter a percentage between 0 and 100, e.g. 95.";
@@ -30,7 +32,7 @@ export const RANGE_MESSAGE = "Enter a percentage between 0 and 100, e.g. 95.";
 export function checkPercent(text, { optional = false, fractionCheck = true, allowMax = false, example = 95 } = {}) {
   const raw = String(text ?? "").trim();
   const explicit = raw.endsWith("%");
-  const body = (explicit ? raw.slice(0, -1) : raw).trim().replace(/,/g, "");
+  const body = ungroup((explicit ? raw.slice(0, -1) : raw).trim());
   const range = example === 95 ? RANGE_MESSAGE : `Enter a percentage between 0 and 100, e.g. ${example}.`;
   if (body === "") {
     return optional ? { state: "empty" } : { state: "error", message: `Enter a percentage, e.g. ${example}.` };

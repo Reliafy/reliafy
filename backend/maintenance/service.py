@@ -2248,19 +2248,38 @@ def _counter_on(s: GraphStore, org: str, node_id: str, unit: str) -> dict | None
     return sorted(points, key=lambda mp: mp["name"].lower())[0] if points else None
 
 
-def _use_counter_at(s: GraphStore, org: str, node_id: str, unit: str) -> dict | None:
-    """The counter that counts ``node_id``'s use in ``unit``: its own, else the nearest
-    position (or item) above it with one. A propeller runs whenever its air vehicle flies,
-    so its flight hours are the air vehicle's. Ages (``Maintenance._use_counter``), tasks by
-    use (:func:`_task_point`) and the forecasts' hours maps all find their meter this way."""
-    seen = set()
+def _use_chain(s: GraphStore, org: str, node_id: str) -> list[str]:
+    """Where ``node_id``'s use can be counted, nearest first: itself, the positions above it,
+    then the location it's at (the nearest set on it or a position above it) and the
+    locations around that. A counter on an asset that's a location (a generator set, an
+    aircraft) so counts every position there."""
+    out, seen, place = [], set(), None
     while node_id and node_id not in seen:
         seen.add(node_id)
-        counter = _counter_on(s, org, node_id, unit)
-        if counter is not None:
-            return counter
+        out.append(node_id)
+        if place is None:
+            located = s.out(org, node_id, "LOCATED_AT")
+            place = located[0]["id"] if located else None
         parents = s.out(org, node_id, "PART_OF")
         node_id = parents[0]["id"] if parents else None
+    while place and place not in seen:
+        seen.add(place)
+        out.append(place)
+        parents = [x for x in s.out(org, place, "PART_OF") if x["label"] == "Location"]
+        place = parents[0]["id"] if parents else None
+    return out
+
+
+def _use_counter_at(s: GraphStore, org: str, node_id: str, unit: str) -> dict | None:
+    """The counter that counts ``node_id``'s use in ``unit``: its own, else the nearest
+    position (or item) above it with one, else one on the location it's at or around it
+    (:func:`_use_chain`). A propeller runs whenever its air vehicle flies, so its flight
+    hours are the air vehicle's. Ages (``Maintenance._use_counter``), tasks by use
+    (:func:`_task_point`) and the forecasts' hours maps all find their meter this way."""
+    for nid in _use_chain(s, org, node_id):
+        counter = _counter_on(s, org, nid, unit)
+        if counter is not None:
+            return counter
     return None
 
 
@@ -8232,7 +8251,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
     # ---- measurement points ---------------------------------------------------------
 
     def add_point(self, position_id: str | None, name, kind="condition", unit="", source="manual", tag="",
-                  alarm_above=None, alarm_below=None, item_id=None, range_min=None, range_max=None) -> dict:
+                  alarm_above=None, alarm_below=None, item_id=None, range_min=None, range_max=None,
+                  location_id=None) -> dict:
         """Something measured on a position, or on an item (item_id: it travels with the
         item, like a portable generator's own hour meter; an item's counter is what its
         tasks by use go by, ahead of the counters where it's fitted). kind 'counter'
@@ -8241,10 +8261,13 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         is a value someone sets (output %, hours a day, a setpoint): it holds until the
         next change, with an optional allowed range (range_min, range_max) checked when
         it's entered. source 'manual' (someone reads it) or 'automated' (a feed sends it,
-        matched by tag)."""
-        _, on = self._subject_ref("measurement point", position_id, item_id, live_position=False)
+        matched by tag). On a location (location_id), a counter only: an asset's run hours or
+        landings, counting every position there that has no nearer counter in its unit."""
+        _, on = self._subject_ref("measurement point", position_id, item_id, location_id, live_position=False)
         if kind not in POINT_KINDS or source not in POINT_SOURCES:
             raise Invalid("kind is counter, condition or setting; source is manual or automated.")
+        if location_id not in (None, "") and kind != "counter":
+            raise Invalid("A location takes a counter only (run hours, landings): measure condition on a position.")
         tag = _text(tag, "tag")[:200]
         if source == "automated" and not tag:
             raise Invalid("An automated point needs the tag its feed sends readings under.")
@@ -8741,10 +8764,11 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         if mp.get("derived"):
             out["derived"] = {"from": mp["derived"]["from"], "rule": mp["derived"]["rule"]}
         on = self.s.out(self.org, point_id, "ON")
-        # What it measures: a position (position), or an item (item: it travels with it).
+        # What it measures: a position (position), an item (item: it travels with it), or a
+        # location (location: a counter for every position there).
         out["position"] = on and on[0]["label"] == "Position" and {"id": on[0]["id"], "name": on[0]["name"]} or None
-        if on and on[0]["label"] == "Item":
-            out["item"] = {"id": on[0]["id"], "name": on[0]["name"]}
+        if on and on[0]["label"] in ("Item", "Location"):
+            out[on[0]["label"].lower()] = {"id": on[0]["id"], "name": on[0]["name"]}
         if out["kind"] == "setting":
             # It holds until the next change: no trend, no alarm date, never due.
             out["changes"] = self._setting_changes(readings)
@@ -8904,7 +8928,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         given = [(k, v) for k, v in (("position", position_id), ("item", item_id), ("location", location_id))
                  if v not in (None, "")]
         if len(given) != 1:
-            names = "position_id or item_id" if what in ("measurement point", "signal channel") else "position_id, item_id or location_id"
+            names = "position_id or item_id" if what == "signal channel" else "position_id, item_id or location_id"
             raise Invalid(f"Say what the {what} is on: exactly one of {names}.")
         kind, ref = given[0]
         node = self._get(str(ref), kind.capitalize())
@@ -14276,7 +14300,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 out.append({"location": {"id": at[0]["id"], "name": at[0]["name"]}, "on_hand": st.get("quantity", 0)})
         return sorted(out, key=lambda x: x["location"]["name"].lower())
 
-    def points_at(self, position_ids=(), item_ids=()) -> dict:
+    def points_at(self, position_ids=(), item_ids=(), location_ids=()) -> dict:
         """The live measurement points on several positions and items at once (the
         Explorer's Measurements tab: a branch of the tree), each as ``point`` gives it
         (its position or item, latest reading, limits, status and recent readings).
@@ -14287,7 +14311,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         ``consumables``: what's added at the positions (salt, acid), as _consumable_rows."""
         out, channels, seen = [], [], set()
         more = False
-        for label, ids in (("Position", position_ids), ("Item", item_ids)):
+        for label, ids in (("Position", position_ids), ("Item", item_ids), ("Location", location_ids)):
             for nid in ids:
                 if nid in seen or not self.s.node(self.org, nid, label):
                     continue
@@ -17245,7 +17269,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         key = self._resolve_class(position_class)
         units: list[str] = []
         for p in (self._class_members(key) if key else []):
-            for node_id in (p["id"], *self._ancestor_ids(p["id"])):
+            for node_id in _use_chain(self.s, self.org, p["id"]):
                 for mp in self.s.inn(self.org, node_id, "ON"):
                     if mp["label"] == "MeasurementPoint" and mp.get("kind") == "counter" \
                             and not mp.get("retired") and not _is_calendar(mp.get("unit")):

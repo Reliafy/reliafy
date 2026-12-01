@@ -453,10 +453,26 @@ def _number(id_, label, value, lower=None, upper=None, unit="", bound=""):
             "unit": unit or "", "bound": bound}
 
 
-def _quality(count, kind: str, *, assumed=False, warning=None, what="failures") -> dict:
+# Where a typed-in model's numbers come from, as Add a life model… offers them: the word its
+# "Data behind it" shows in place of Assumed (Assumed stays for one typed in with no source).
+ENTERED_SOURCE_WORDS = {"supplier's figure": "Supplier's figure", "handbook": "Handbook", "our estimate": "Our estimate"}
+
+
+def entered_source_word(doc) -> str:
+    """The source chosen for a typed-in model ("Supplier's figure", "Handbook", "Our estimate"),
+    read from its notes' first line ("Supplier's figure: DS-200"), or "" for none of them."""
+    said = entered_source(doc).split(":", 1)[0].strip().replace("\u2019", "'").lower()
+    return ENTERED_SOURCE_WORDS.get(said, "")
+
+
+def _quality(count, kind: str, *, assumed=False, warning=None, what="failures", source="") -> dict:
     """One word on how much to trust a fit, with why: Assumed (parameters typed in, no
-    data), Check (the fit came with a warning), Rough (under 5 failures), Fair (under
+    data), or the source they were typed in from (Supplier's figure, Handbook, Our
+    estimate), Check (the fit came with a warning), Rough (under 5 failures), Fair (under
     15) or Good. The thresholds are the fitting's own (loop.FEW_FAILURES, fitting.FEW_FAILURES)."""
+    if assumed and source:
+        return {"word": source, "tone": "neutral",
+                "why": f"Its parameters were typed in ({source.lower()}), not fitted to data."}
     if assumed:
         return {"word": "Assumed", "tone": "neutral", "why": "Its parameters were typed in, not fitted to data."}
     if warning:
@@ -615,7 +631,8 @@ def summary(model_type: str, doc) -> dict:
         b10 = next((b for b in life.get("b_lives") or [] if b.get("label") == "B10"), None)
         if b10 and b10.get("value") is not None:
             out["numbers"].append(_number("b10", "B10 life", b10.get("value"), b10.get("lower"), None, unit, "lower"))
-        out["quality"] = _quality(failed, "life", assumed=assumed, warning=r.get("fit_warning"))
+        out["quality"] = _quality(failed, "life", assumed=assumed, warning=r.get("fit_warning"),
+                                  source=entered_source_word(doc) if assumed else "")
         return out
     if model_type == "recurrent_model":
         out["path"] = f"/models/recurrent/{doc.id}"

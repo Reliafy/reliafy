@@ -7,6 +7,7 @@ import { readingClock } from "../maintenanceReadings.js";
 import { workspaceMoment, workspaceZoneName } from "../workspaceDate.js";
 import { canEditReadings, readingMenu, readingRows, valueHeading } from "../measuringPoint.js";
 import "./ReadingsTable.css";
+import { typedNumber } from "../typedNumber.js";
 import { DateInput, TimeInput } from "./ui/DateTimeInput.jsx";
 
 // A measuring point's readings, newest first (the point's page and the
@@ -48,7 +49,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
       const next = edit.mode === "void"
         ? await voidMeasurementReading(edit.id, edit.reason)
         : await correctMeasurementReading(edit.id, {
-          value: Number(edit.value), on: edit.on, at: edit.time ? workspaceMoment(edit.on, edit.time) : undefined, reason: edit.reason,
+          value: typedNumber(edit.value), on: edit.on, at: edit.time ? workspaceMoment(edit.on, edit.time) : undefined, reason: edit.reason,
         });
       setEdit(null);
       onChanged?.(next);
@@ -114,7 +115,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                       <div className="rcm-form">
                         {edit.mode === "correct" && <>
                           <Field label={`Right value${unit ? ` (${unit})` : ""}`}>
-                            <input type="number" inputMode="decimal" step="any" value={edit.value} onChange={set("value")} />
+                            <input type="text" inputMode="decimal" value={edit.value} onChange={set("value")} />
                           </Field>
                           <Field label="Really read on"><DateInput value={edit.on} max={today()} onChange={set("on")} /></Field>
                           <Field label={`At, ${workspaceZoneName()} time (optional)`}><TimeInput value={edit.time} onChange={set("time")} /></Field>
