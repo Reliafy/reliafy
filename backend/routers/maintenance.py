@@ -1559,6 +1559,16 @@ def position_models(position_ids: str | None = None, within: str | None = None, 
                          "class_models": m.class_models()})
 
 
+@router.get("/positions/{position_id}/model-uses")
+def position_model_uses(position_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """Where the saved models sit on positions, seen from this one: the top of its tree (a product or an
+    asset) and each link's model, position and tree, ``here`` when in the same tree. The Assign list
+    shows this tree's models first and says where each other one is used."""
+    from backend.maintenance import position_models as pm
+
+    return _run(pm.model_uses, m, position_id)
+
+
 @router.get("/position-missions")
 def position_missions(position_ids: str | None = None, within: str | None = None, session=Depends(get_session),
                       ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance)) -> JSONResponse:

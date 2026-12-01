@@ -32,3 +32,4 @@
 /* Why Save is off (#1013): one quiet line by the buttons. */
 .ml-why { color: var(--text-secondary); font-size: var(--fs-13); margin: 0; }
 .modal-foot .ml-why { margin-right: auto; }
+.ml-existing { font-size: var(--fs-13); color: var(--text-secondary); margin: var(--space-1) 0 0; }

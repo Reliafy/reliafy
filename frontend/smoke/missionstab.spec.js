@@ -36,7 +36,7 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
 
   // New mission… on the pump station: runs on an RBD built from its positions (redundancy sets kept,
   // the rest in series: 0b503447), 12 months at its own duty.
-  await landing.getByRole("button", { name: "New mission…" }).click();
+  await landing.getByRole("button", { name: /^New mission on .+…$/ }).click();
   await expect(page.getByRole("heading", { name: /New mission/ })).toBeVisible();
   await page.getByLabel("Mission name").fill(`Year of use ${tag}`);
   await expect(page.getByText("Built from its positions").first()).toBeVisible();
@@ -178,7 +178,7 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${jet.id}&sel=${jet.id}&tab=missions`);
-  await page.locator(".missions-landing").getByRole("button", { name: "New mission…" }).click();
+  await page.locator(".missions-landing").getByRole("button", { name: /^New mission on .+…$/ }).click();
   await page.getByLabel("Mission name").fill(`Sortie ${tag}`);
   // Operating time: called flight hours, 10 of them; no calendar needed (folded, optional).
   await page.getByRole("textbox", { name: "Its operating hours are called" }).fill("flight hours");

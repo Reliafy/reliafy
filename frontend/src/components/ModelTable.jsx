@@ -3,7 +3,8 @@ import TwoClockLife from "./TwoClockLife.jsx";
 import { clockWords } from "../twoClocks.js";
 import { Link, useLocation } from "react-router-dom";
 import {
-  createModelFromParams, getMaintenancePosition, getPositionModel, linkPositionModel, listAltModels, listDegradationModels, listModels,
+  createModelFromParams, createWearProcessFromParams, getMaintenancePosition, getPositionModel, getPositionModelUses, linkPositionModel,
+  listAltModels, listDegradationModels, listJointModels, listModels,
   setPositionModelUsageRate,
   listPositionModels, listRbds, listRecurrentModels, unlinkPositionModel, updateModelParams,
 } from "../api.js";
@@ -14,6 +15,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Modal from "./Modal.jsx";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
+import WearFields from "./WearFields.jsx";
 import Plot from "./Plot.jsx";
 import PredictionResult from "./PredictionResult.jsx";
 import { predictionPath } from "../predictions.js";
@@ -24,7 +26,7 @@ import { optimisePath, setsLine } from "../taskOptimise.js";
 import { explorerHere } from "../products.js";
 import {
   MODEL_COLUMNS, b10Text, boundsLabel, countsText, enteredParams, enteredStart, fmt, forText, headline,
-  meanText, rowActions, unitWord, usedText, withBounds,
+  meanText, rowActions, unitWord, usedText, withBounds, ASSIGN_KINDS, assignGroups, sameNamed,
 } from "../explorerModels.js";
 import { strategyHeadline } from "../positionStrategy.js";
 import "./MeasurementTable.css";
@@ -542,15 +544,50 @@ function useParamsForm(position, link, onDone) {
   // Where the numbers come from (#1013): kept with the model, shown as its Source.
   const [source, setSource] = useState("");
   const [sourceRef, setSourceRef] = useState("");
-  const names = PARAMS[distribution];
-  // Why Save is off, said under it (#1013): the figures missing, then the name.
-  const missing = paramsMissing(distribution, names, values, expAs, unit) || (!link && !name.trim() ? "Give the model a name." : "");
+  // A wear process (gamma or Wiener) typed in: a degradation model, from WearFields.
+  const [wear, setWear] = useState(null);
+  const isWear = distribution === "wear";
+  const names = PARAMS[distribution] || [];
+  // The saved models of this kind, so a name already used offers that model instead of a second one.
+  const [savedModels, setSavedModels] = useState([]);
+  useEffect(() => {
+    if (link) return undefined;
+    let live = true;
+    (isWear ? listDegradationModels : listModels)().then((out) => live && setSavedModels(out.models || []), () => {});
+    return () => { live = false; };
+  }, [link, isWear]);
+  const existing = link ? null : sameNamed(savedModels, name);
+  // Why Save is off, said under it: the figures missing, then the name.
+  const missing = (isWear ? (wear ? "" : "Fill in how it wears and its wear limit.")
+    : paramsMissing(distribution, names, values, expAs, unit)) || (!link && !name.trim() ? "Give the model a name." : "");
   const ok = !missing;
+  const useExisting = async () => {
+    if (!existing) return;
+    setBusy(true);
+    setFailed(null);
+    try {
+      const made = await linkPositionModel(position.id, { model_id: existing.id, model_type: isWear ? "degradation_model" : "model" });
+      onDone(made, `Attached ${existing.name} to ${position.name}.`);
+    } catch (e) {
+      setBusy(false);
+      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
+    }
+  };
   const save = async () => {
     setBusy(true);
     setFailed(null);
-    const params = enteredParams(distribution, names, values, expAs);
     try {
+      if (isWear) {
+        const { process } = wear;
+        const params = process === "wiener" ? { mu: wear.mu, sigma: wear.sigma } : { alpha: wear.alpha, beta: wear.beta };
+        const model = await createWearProcessFromParams({ name: name.trim(), process, params, threshold: wear.threshold,
+          y0: wear.y0 ?? null, unit, measurement_unit: wear.level_unit || "",
+          notes: enteredNotes(source, sourceRef) || null });
+        const made = await linkPositionModel(position.id, { model_id: model.id, model_type: "degradation_model" });
+        onDone(made, `Saved ${model.name} and attached it to ${position.name}.`);
+        return;
+      }
+      const params = enteredParams(distribution, names, values, expAs);
       if (link) {
         const model = await updateModelParams(link.model_id, { distribution, params, unit });
         onDone(null, `Changed ${model.name}'s parameters: everything using it now takes them.`);
@@ -565,7 +602,8 @@ function useParamsForm(position, link, onDone) {
     }
   };
   return { position, link, distribution, setDistribution, values, setValues, unit, setUnit, units, expAs, setExpAs,
-    name, setName, busy, failed, names, ok, missing, save, source, setSource, sourceRef, setSourceRef };
+    name, setName, busy, failed, names, ok, missing, save, source, setSource, sourceRef, setSourceRef,
+    isWear, wear, setWear, existing, useExisting };
 }
 
 function ParamsFields({ f }) {
@@ -577,6 +615,7 @@ function ParamsFields({ f }) {
           <Select value={distribution} onChange={(e) => { f.setDistribution(e.target.value); f.setValues({}); }}>
             <option value="weibull">Weibull</option><option value="exponential">Exponential</option>
             <option value="lognormal">Lognormal</option><option value="normal">Normal</option><option value="gamma">Gamma</option>
+            {!link && <option value="wear">Wear process (wears to a limit)</option>}
           </Select>
         </Field>
         <Field label="Unit">
@@ -585,7 +624,11 @@ function ParamsFields({ f }) {
           </Select>
         </Field>
       </div>
-      {distribution === "exponential" ? (
+      {f.isWear ? (
+        // Wear that builds up to a limit (a liner worn to 12 mm): gamma (only grows) or Wiener (can dip),
+        // saved as a degradation model and attached here.
+        <WearFields value={f.wear} onChange={f.setWear} unit={unit} onPosition />
+      ) : distribution === "exponential" ? (
         // MTBF first, the failure rate it means under it, an MTBF under about an hour warned (#1010).
         <ExponentialLifeField value={values.failure_rate || ""} as={expAs} unit={unit}
                               onChange={({ value, as }) => { f.setExpAs(as); f.setValues({ failure_rate: value }); }} />
@@ -599,6 +642,15 @@ function ParamsFields({ f }) {
         </div>
       )}
       {!link && <Field label="Name"><TextInput value={f.name} onChange={(e) => f.setName(e.target.value)} /></Field>}
+      {f.existing && (
+        // A name already in Models: offer that model rather than saving a second one with the same name.
+        <p className="ml-existing" role="status">
+          Models already has “{f.existing.name}”{[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).length
+            ? ` (${[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).join(", ")})` : ""}.{" "}
+          <button type="button" className="link" onClick={f.useExisting} disabled={f.busy}>Use it here</button>
+          {" "}instead of saving a second model, or change the name.
+        </p>
+      )}
       {!link && (
         <Field label="Where the numbers come from" as="fieldset" optional>
           <ChoiceChips label="Where the numbers come from" options={ENTERED_SOURCES} value={f.source} clearable
@@ -753,36 +805,40 @@ export function ModesField({ modes, value, onChange }) {
   );
 }
 
-const KINDS = [
-  { value: "model", label: "Non-repairable", load: listModels },
-  { value: "recurrent_model", label: "Repairable", load: listRecurrentModels },
-  { value: "degradation_model", label: "Degradation", load: listDegradationModels },
-  { value: "alt_model", label: "Accelerated life", load: listAltModels },
-];
+const LOADERS = { model: listModels, recurrent_model: listRecurrentModels, degradation_model: listDegradationModels,
+  alt_model: listAltModels, joint: listJointModels };
+const assignType = (kind) => ASSIGN_KINDS.find((k) => k.value === kind)?.type || "model";
 
-// The model library: the user's models and the samples, of one kind.
-function ModelPicker({ kind, onKind, value, onChange }) {
+// The model library of one kind, grouped by where each model is used: this asset's or product's
+// models first, then those used elsewhere (saying where), then the user's unused ones, then samples.
+function ModelPicker({ kind, onKind, value, onChange, positionId }) {
   const [list, setList] = useState(null);
+  const [where, setWhere] = useState({ uses: [], top: null });
   const [q, setQ] = useState("");
   useEffect(() => {
     let live = true;
     setList(null);
-    (KINDS.find((k) => k.value === kind)?.load || listModels)()
+    (LOADERS[kind] || listModels)()
       .then((out) => live && setList(out.models || []), () => live && setList([]));
     return () => { live = false; };
   }, [kind]);
+  useEffect(() => {
+    let live = true;
+    if (positionId) getPositionModelUses(positionId).then((out) => live && setWhere(out), () => {});
+    return () => { live = false; };
+  }, [positionId]);
   const shown = useMemo(() => (list || []).filter((m) => !q.trim() || m.name.toLowerCase().includes(q.trim().toLowerCase())), [list, q]);
-  const groups = [["Yours", shown.filter((m) => !m.is_sample)], ["Samples", shown.filter((m) => m.is_sample)]];
+  const groups = assignGroups(shown, { ...where, type: assignType(kind) });
   return (
     <div className="ml-picker">
       <SegmentedControl size="sm" label="Kind of model" value={kind} onChange={(v) => { onKind(v); onChange(null); }}
-                        options={KINDS.map((k) => ({ value: k.value, label: k.label }))} />
+                        options={ASSIGN_KINDS.map((k) => ({ value: k.value, label: k.label }))} />
       <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search models" aria-label="Search models" />
       {list === null ? <p className="rim-tquiet">Loading models…</p> : shown.length === 0 ? (
         <p className="rim-tquiet">No models of this kind{q.trim() ? ` matching “${q.trim()}”` : ""}. Fit one under Models first.</p>
       ) : (
         <div className="evidence-picker" role="radiogroup" aria-label="Saved models">
-          {groups.filter(([, g]) => g.length).map(([title, g]) => (
+          {groups.map(([title, g]) => (
             <div key={title}>
               <div className="ml-group">{title}</div>
               {g.map((m) => (
@@ -790,7 +846,7 @@ function ModelPicker({ kind, onKind, value, onChange }) {
                        name="ml-model" checked={value === m.id} onChange={() => onChange(m.id)}
                        label={<>
                          <span className="evidence-name">{m.name}</span>
-                         <span className="evidence-meta">{[m.distribution, m.unit].filter(Boolean).join(" · ")}</span>
+                         <span className="evidence-meta">{[m.distribution || m.path_model, m.unit, m.where].filter(Boolean).join(" · ")}</span>
                        </>} />
               ))}
             </div>
@@ -814,7 +870,7 @@ function AttachModal({ modal, onClose, onDone }) {
   const { kind, position, link } = modal;
   const modes = useModes(position.id);
   const [chosen, setChosen] = useState(() => (link?.failure_modes || []).map((f) => f.id));
-  const [mkind, setMkind] = useState(link?.model_type || "model");
+  const [mkind, setMkind] = useState(link?.model?.family === "condition" ? "joint" : link?.model_type || "model");
   const [modelId, setModelId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
@@ -823,7 +879,7 @@ function AttachModal({ modal, onClose, onDone }) {
     setBusy(true);
     setFailed(null);
     const body = { failure_mode_ids: chosen, ...(link ? { replace_link_id: link.id } : {}),
-      ...(kind === "class" ? { from_class: true } : { model_id: modelId, model_type: mkind }) };
+      ...(kind === "class" ? { from_class: true } : { model_id: modelId, model_type: assignType(mkind) }) };
     try {
       const made = await linkPositionModel(position.id, body);
       onDone(made, `Attached ${made.name} to ${position.name}.`);
@@ -846,7 +902,7 @@ function AttachModal({ modal, onClose, onDone }) {
         {kind === "assign" && <>Links a model from your library (or a sample) to {position.name}. It isn’t copied: a change in Models shows here.</>}
         {kind === "class" && <>Links the model fitted to {position.name}’s position class, pooled from every position of that class.</>}
       </p>
-      {kind === "assign" && <ModelPicker kind={mkind} onKind={setMkind} value={modelId} onChange={setModelId} />}
+      {kind === "assign" && <ModelPicker kind={mkind} onKind={setMkind} value={modelId} onChange={setModelId} positionId={position.id} />}
       <ModesField modes={modes} value={chosen} onChange={setChosen} />
       {failed && <p className="field-error" role="alert">{failed}</p>}
     </Modal>

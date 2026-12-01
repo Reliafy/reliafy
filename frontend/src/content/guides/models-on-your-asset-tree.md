@@ -96,7 +96,12 @@ items. Under **Life model**:
   (the class's history then counts as all, half or a fifth of its
   evidence). The class's history can't be both the data and the prior. Tick
   the failure modes it's for; failures by other modes count as still running.
-- **Assign a saved model…** links a model from your library, or a sample.
+- **Assign a saved model…** links a model from your library, or a sample:
+  non-repairable, repairable, degradation, accelerated life, or condition and
+  life (fitted to failures and readings). The list shows this product's or
+  asset's models first (**On Drone X**, with the positions they're on), then
+  models **Used elsewhere** (saying where), then those **Not on any position
+  yet**, then the samples.
 - **From the class…** links the model fitted to the position's class.
   A class's model counts lives in days, or in a counter's unit when its
   positions have one (their own, or one above them: a belt's flight hours are
@@ -119,7 +124,13 @@ items. Under **Life model**:
   with one click to take it the other way. The same form is on Models › New
   model › Enter parameters, and wherever a tool takes typed parameters. A
   model entered this way has **Edit parameters…** on its row's **⋯**, which
-  changes its numbers wherever it's used.
+  changes its numbers wherever it's used. **Wear process** in the
+  distribution list is for a part that fails when its wear reaches a limit (a
+  liner worn to 12 mm): **Only grows (gamma)** takes a shape per hour and a
+  rate per mm of wear, **Can dip (Wiener)** a drift and a spread, then the
+  limit and the wear unit. It's saved as a degradation model and attached. If
+  the name you type is already a model in Models, the form says so and offers
+  **Use it here**, so the same supplier's figure isn't saved twice.
 - **Use on several positions…** on a life model's row puts the same model on
   other positions too: tick them, or type a name such as `Motor *` and tick
   every match. It's one model, kept once, so a supplier's figure is typed once

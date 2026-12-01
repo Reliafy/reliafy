@@ -243,6 +243,42 @@ def save_model(
     return JSONResponse(content={**_model_summary(doc, ctx), "spec": doc.spec, "results": doc.results})
 
 
+@router.post("/degradation/models/from-params")
+def save_process_from_params(
+    name: str = Body(...),
+    process: str = Body(default="gamma"),
+    params: dict = Body(default={}),
+    threshold: float | None = Body(default=None),
+    y0: float | None = Body(default=None),
+    unit: str | None = Body(default=None),
+    measurement_unit: str | None = Body(default=None),
+    notes: str | None = Body(default=None),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """A wear process typed in from its parameters (no data): ``process`` gamma (params alpha, the
+    shape per unit of time, and beta, the rate per unit of wear) or wiener (mu, sigma), the wear
+    limit ``threshold`` and a new part's wear ``y0`` (0 when blank). The REST twin of MCP
+    ``change.model_save`` with a gamma_process or wiener_process distribution. Counts against the
+    degradation model cap."""
+    denied = _creation_denied(session, ctx, "degradation_models")
+    if denied is not None:
+        return denied
+    if not (name or "").strip():
+        return JSONResponse(status_code=422, content={"detail": "A name is required."})
+    if threshold is None:
+        return JSONResponse(status_code=422, content={"detail": "A wear process needs its wear limit (threshold)."})
+    try:
+        doc = degradation_service.save_process_from_params(
+            session, name.strip()[:200], str(process or "").strip().lower(), params or {}, threshold, ctx.write_owner,
+            y0=y0, unit=canonical_unit(unit) if unit else "", measurement_unit=(measurement_unit or "").strip()[:20],
+            notes=(notes or "")[:500] or None)
+        access_service.stamp_editor(session, "degradation_models", doc.id, ctx)
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    return JSONResponse(content={**_model_summary(doc, ctx), "spec": doc.spec, "results": doc.results})
+
+
 @router.get("/degradation/models")
 def list_models(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
     shared_by = shares_service.shared_by_map(session, ctx.uid, "degradation_models") if ctx.is_personal else {}

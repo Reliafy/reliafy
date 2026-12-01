@@ -23,7 +23,7 @@ import {
   NEW_MISSION, changedPhases, isMissionRow, isPhaseRow, missionKey, missionParam, missionRowActions, movePhase, openForMissions,
   parseMissionParam, phaseKey, positionMissionActions, headRollupText as missionHeadRollup, withNewPhase, withoutPhase,
   nestMissions, missionCountText, missionsOf, modelMissionActions, graftMissions, MISSION_COLUMNS, MISSION_TREE_HEAD,
-  rollupText as missionRollupText,
+  rollupText as missionRollupText, newMissionLabel,
 } from "../explorerMissions.js";
 import TaskOptimisePane from "../components/TaskOptimisePane.jsx";
 import TabLanding from "../components/TabLanding.jsx";
@@ -3039,7 +3039,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       return isMissionRow(r) ? openMissionRow(r) : undefined;
     },
     rollupOf: (r, isOpen) => (r.type === "pos"
-      ? <MissionRollup text={missionRollupText(r, isOpen)} onAdd={viewOnly ? null : () => addMission(r.key)} label="New mission…" /> : null),
+      ? <MissionRollup text={missionRollupText(r, isOpen)} onAdd={viewOnly ? null : () => addMission(r.key)} label={newMissionLabel(r.ref.name)} /> : null),
     phoneRow: (r, isOpen) => missionPhoneRow(r, r.type === "pos" ? missionRollupText(r, isOpen).replace(/ · Add a mission$/, "") : "", unsavedMission),
     hint: null, drag: null,
   };
@@ -3294,13 +3294,13 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                 meta={pmissions.links ? (
                   <span className="tt-rollup mt-rollup">
                     {(display.rows.get(posRow.key)?.mall?.missions || 0) > 0
-                      ? <MissionRollup text={missionHeadRollup(display.rows.get(posRow.key) || posRow)} label="New mission…"
+                      ? <MissionRollup text={missionHeadRollup(display.rows.get(posRow.key) || posRow)} label={newMissionLabel(posRow.ref.name)}
                                        onAdd={viewOnly ? null : () => addMission(posRow.key)} />
                       : "No missions here"}
                   </span>
                 ) : null}
                 menu={headMenu(posRow, positionMissionActions(display.rows.get(posRow.key) || posRow, { viewOnly }).map((it) => ({
-                  ...it, label: it.id === "mission-new" || it.id === "mission-none" ? "New mission…" : it.label, title: it.reason || it.title,
+                  ...it, label: it.id === "mission-new" || it.id === "mission-none" ? newMissionLabel(posRow.ref.name) : it.label, title: it.reason || it.title,
                   onSelect: () => missionAction(display.rows.get(posRow.key) || posRow, it.id) })))} />
   ) : modelsOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}

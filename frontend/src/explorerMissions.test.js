@@ -618,3 +618,10 @@ test("missionHref opens a built item's mission or its design's in the Explorer (
   assert.equal(missionHref({ position: "p1", rbdId: "r1" }).startsWith("/asset-register/explorer?root=p1&"), true);
   assert.equal(missionHref({ position: null, rbdId: "r1" }), null);
 });
+
+test("New mission says which position it makes the mission on", async () => {
+  const { newMissionLabel } = await import("./explorerMissions.js");
+  assert.equal(newMissionLabel("Pump A"), "New mission on Pump A…");
+  assert.equal(newMissionLabel(""), "New mission…");
+  assert.equal(newMissionLabel("A very long position name that keeps on going"), "New mission on A very long position name that k…");
+});

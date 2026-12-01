@@ -383,3 +383,30 @@ test("an MTBF typed as a rate is warned, in hours where the unit is time (#1010)
   assert.ok(Number.isNaN(exponentialRate("mtbf", "0")));
   assert.equal(exponentialOther("rate", "0.0005", ""), "MTBF 2,000");
 });
+
+test("Assign a saved model groups by where each model is used: this tree's first, then elsewhere, unused, samples", async () => {
+  const { assignGroups, sameNamed, ASSIGN_KINDS } = await import("./explorerModels.js");
+  const list = [
+    { id: "m1", name: "Engine maker life" }, { id: "m2", name: "Gear life" }, { id: "m3", name: "Spare idea" },
+    { id: "s1", name: "Bearing sample", is_sample: true }, { id: "m4", name: "Liner wear" },
+  ];
+  const uses = [
+    { model_type: "model", model_id: "m1", position_name: "Motor 1", top_name: "Drone X", here: true },
+    { model_type: "model", model_id: "m1", position_name: "Motor 2", top_name: "Drone X", here: true },
+    { model_type: "model", model_id: "m2", position_name: "Gearbox", top_name: "Haul truck 7", here: false },
+    { model_type: "degradation_model", model_id: "m4", position_name: "Liner", top_name: "Drone X", here: true },
+  ];
+  const groups = assignGroups(list, { uses, top: { name: "Drone X" }, type: "model" });
+  assert.deepEqual(groups.map(([t, g]) => [t, g.map((m) => m.id)]),
+    [["On Drone X", ["m1"]], ["Used elsewhere", ["m2"]], ["Not on any position yet", ["m3", "m4"]], ["Samples", ["s1"]]]);
+  assert.equal(groups[0][1][0].where, "on Motor 1 and Motor 2");
+  assert.equal(groups[1][1][0].where, "on Gearbox (Haul truck 7)");
+  // Nothing is labelled "Yours": every group says where its models are.
+  assert.ok(groups.every(([t]) => t !== "Yours"));
+  // A condition-and-life model is listed as its own kind and links as a saved model.
+  assert.deepEqual(ASSIGN_KINDS.find((k) => k.value === "joint"), { value: "joint", type: "model", label: "Condition and life" });
+  // A name already in Models (case and spaces ignored) is found; samples and blanks aren't.
+  assert.equal(sameNamed(list, "  engine   MAKER life ")?.id, "m1");
+  assert.equal(sameNamed(list, "Bearing sample"), null);
+  assert.equal(sameNamed(list, ""), null);
+});

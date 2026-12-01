@@ -1829,6 +1829,12 @@ export function saveDegradationModel(name, file, opts) {
   );
 }
 
+// A wear process typed in from its parameters (no data): { name, process: "gamma" | "wiener",
+// params: {alpha, beta} | {mu, sigma}, threshold, y0?, unit?, measurement_unit?, notes? }.
+export function createWearProcessFromParams(body) {
+  return withEvent(request("/api/degradation/models/from-params", jsonBody("POST", body)), "degradation_save");
+}
+
 export function listDegradationModels() {
   return request("/api/degradation/models");
 }
@@ -4112,6 +4118,12 @@ function positionsQuery(positionIds, within) {
   if (within) q.set("within", within);
   const text = q.toString();
   return text ? `?${text}` : "";
+}
+
+// Where the saved models sit on positions, seen from one: {top: {id, name}, uses: [{model_type,
+// model_id, position_id, position_name, top_id, top_name, here}]} (the Assign list's groups).
+export function getPositionModelUses(positionId) {
+  return request(`/api/maintenance/positions/${encodeURIComponent(positionId)}/model-uses`);
 }
 
 export function listPositionModels(positionIds, { within = null } = {}) {

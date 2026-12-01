@@ -1288,6 +1288,36 @@ def two_clock_detail(m, db, owners, link: dict, doc) -> dict | None:
     return out
 
 
+def model_uses(m, position_id: str) -> dict:
+    """Where the saved models sit on positions, seen from one position (the Assign list groups by it):
+    {top: {id, name} (the top of the position's own tree, a product or an asset), uses: [{model_type,
+    model_id, position_id, position_name, top_id, top_name, here}]}, ``here`` when the position is in the
+    same tree."""
+    top = m._top_of(position_id)
+    tops: dict = {}
+    uses = []
+    for link in m.s.nodes(m.org, "ModelLink"):
+        pid = link.get("position_id")
+        if link.get("removed") or not link.get("model_id"):
+            continue
+        pos = m.s.node(m.org, pid, "Position")
+        if pos is None or pos.get("retired"):
+            continue
+        if pid not in tops:
+            try:
+                tops[pid] = m._top_of(pid)
+            except Exception:  # noqa: BLE001 - a position whose tree can't be read is left out
+                tops[pid] = None
+        t = tops[pid]
+        if t is None:
+            continue
+        uses.append({"model_type": link.get("model_type") or "model", "model_id": link["model_id"],
+                     "position_id": pid, "position_name": pos.get("name") or "", "top_id": t["id"],
+                     "top_name": t.get("name") or "", "here": t["id"] == top["id"]})
+    uses.sort(key=lambda u: (not u["here"], u["top_name"].lower(), u["position_name"].lower()))
+    return {"top": {"id": top["id"], "name": top.get("name") or ""}, "uses": uses}
+
+
 def link_saved(m, db, owners, hidden, position_id: str, model_type: str, model_id: str, failure_mode_ids=None,
                note: str = "", replace_link_id: str | None = None) -> dict:
     """Attach a saved model the reader can open (theirs or a sample) to a position."""
