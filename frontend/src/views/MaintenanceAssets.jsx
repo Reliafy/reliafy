@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { listItemsOfProducts, listMaintenancePlaces } from "../api.js";
 import RegisterList, { CountCell } from "../components/RegisterList.jsx";
+import Select from "../components/Select.jsx";
 import { PlusIcon } from "../components/LibRows.jsx";
 import { DeleteTreeModal, DeletedToast } from "../components/DeleteTree.jsx";
 import { fmtDate } from "../components/MaintenanceParts.jsx";
@@ -11,17 +12,20 @@ import AssetSearchResults from "../components/AssetSearchResults.jsx";
 import { itemPagePath } from "../products.js";
 import usePhone from "../usePhone.js";
 import {
-  NOT_PLACED_PATH, assetOpenPath, assetsSummary, dueText, insideText, itemHitText, openWorkPath, placePath,
+  ASSET_TYPES, NOT_PLACED_PATH, assetNameText, assetOpenPath, assetRows, assetsSummary, dueText, itemHitText, openWorkPath,
+  placePath, strayPositions,
 } from "../maintenanceAssets.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import "./Maintenance.css";
 
 const HELP = { guide: "build-your-asset-tree" };
 
-// Assets (the menu entry's landing page): the assets themselves, the top-level
-// places (a house, a site, a plant), each with what it holds anywhere inside
-// it. The positions at no place are one row at the end, opening the Explorer
-// filtered to them. Opening an asset opens the Explorer on it; Parts and stock
+// Assets (the menu entry's landing page): the assets themselves, the roots of the
+// register: the top-level places (a house, a site, a plant), each with what it
+// holds anywhere inside it, and beside them each piece of equipment at no place
+// yet (the top of its own tree), A to Z, a type filter picking either kind. Any
+// positions at no place that no listed equipment holds are one row at the end,
+// opening the Explorer filtered to them. Opening an asset opens the Explorer on it; Parts and stock
 // and Classes are tabs there. The same page as Products (RegisterList), with
 // the maintenance columns: open work and what's due. The search finds the assets
 // by name, and under them the positions (name or tag) and items (name or serial)
@@ -81,6 +85,15 @@ export default function MaintenanceAssets() {
 
   const workOrders = useWorkManagementOn();
   const rest = view?.not_placed;
+  const stray = strayPositions(view);
+  const all = useMemo(() => assetRows(view), [view]);
+  // The type filter: shown when both places and equipment with no place are listed.
+  const [type, setType] = useState("");
+  const kinds = new Set((all || []).map((r) => r.kind));
+  const typeFilter = (kinds.size > 1 || type) && (
+    <Select className="section-type-filter" ariaLabel="Type" value={type} onChange={setType}
+            options={[{ value: "", label: "All types" }, ...ASSET_TYPES]} />
+  );
   const horizon = view?.horizon_days ?? 30;
   const newAsset = <button onClick={() => setModal(true)}><PlusIcon /> New asset</button>;
   const columns = [
@@ -89,26 +102,29 @@ export default function MaintenanceAssets() {
     // Work management off (workManagement.js): no open-work column.
     workOrders && {
       key: "work", label: "Open work", num: true,
-      cell: (p) => <CountCell n={p.open_work_orders} to={p.id ? openWorkPath(p.id) : null}
+      cell: (p) => <CountCell n={p.open_work_orders} to={p.id && p.kind === "place" ? openWorkPath(p.id) : null}
                               label={`${p.open_work_orders} open work order${p.open_work_orders === 1 ? "" : "s"} at ${p.name}`} />,
     },
     { key: "due", label: `Due in ${horizon} days`, cell: (p) => <Due row={p} today={view?.today} /> },
   ].filter(Boolean);
-  const notPlaced = rest?.positions > 0 && (
+  // Only with every kind shown: the row is about positions at no place.
+  const notPlaced = stray > 0 && type !== "place" && (
     <tr className="lib-row maint-not-placed" onClick={() => navigate(NOT_PLACED_PATH)}>
       <td>
         <Link to={NOT_PLACED_PATH} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>
           Not at a place yet</Link>
-        <div className="lib-date">Positions with no place set. Set one on a position's page, or on the position above it.</div>
+        <div className="lib-date">Other positions with no place set. Set one on a position's page, or on the position above it.</div>
       </td>
       {columns.map((c) => (
-        <td key={c.key} className={c.num ? "num" : undefined} data-label={c.label}>{c.cell({ ...rest, name: "no place" })}</td>
+        <td key={c.key} className={c.num ? "num" : undefined} data-label={c.label}>
+          {c.key === "positions" ? stray : <span className="lib-date">—</span>}
+        </td>
       ))}
       <td />
     </tr>
   );
 
-  const ofProducts = productItems?.length > 0 && (
+  const ofProducts = productItems?.length > 0 && !type && (
     <>
       <tr className="lib-row maint-not-placed reg-products-row" onClick={() => setItemsOpen((o) => !o)}>
         <td>
@@ -144,19 +160,23 @@ export default function MaintenanceAssets() {
       <RegisterList
         title="Assets"
         purpose={fromExplorer != null ? "Pick an asset to open it in the Explorer. Each asset opens on its own."
-          : "The places you look after, and everything at each one."}
+          : "The places and equipment you look after, and everything in each."}
         help={HELP} primary={newAsset} menu={menu} pane={sheetPane}
-        loadError={error} onRetry={reload} rows={view ? view.places || [] : null} noun={["asset", "assets"]}
-        count={assetsSummary(view)} search={(p) => [p.name, p.description]}
-        name={(p) => ({ to: assetOpenPath(p.id, fromExplorer || ""), label: p.name, sub: [p.description, insideText(p)].filter(Boolean).join(" · ") })}
+        loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={typeFilter}
+        keep={type ? (p) => p.kind === type : null}
+        count={assetsSummary(view)} search={(p) => [p.name, p.tag, p.description, p.kind === "unplaced" ? "not at a place yet" : ""]}
+        name={(p) => ({ to: assetOpenPath(p.id, fromExplorer || "", p.kind), ...assetNameText(p) })}
         columns={columns} after={notPlaced || ofProducts ? <>{notPlaced || null}{ofProducts || null}</> : null}
         found={(q, shown) => <AssetSearchResults query={q} shown={shown} />}
         placeholder="Name, tag or serial…"
         // Merge into another asset… opens the asset in the Explorer with the merge pane beside its tree.
+        // Equipment at no place: Set a place… opens its own page, where the place is set.
         rowMenu={(p) => [
-          { id: "open", label: "Open", onSelect: () => navigate(assetOpenPath(p.id, fromExplorer || "")) },
+          { id: "open", label: "Open", onSelect: () => navigate(assetOpenPath(p.id, fromExplorer || "", p.kind)) },
           { separator: true },
-          { id: "merge", label: "Merge into another asset…", onSelect: () => navigate(assetOpenPath(p.id, "merge=1")) },
+          p.kind === "unplaced"
+            ? { id: "place", label: "Set a place…", onSelect: () => navigate(`/asset-register/positions/${p.id}`) }
+            : { id: "merge", label: "Merge into another asset…", onSelect: () => navigate(assetOpenPath(p.id, "merge=1")) },
           { separator: true },
           { id: "delete", label: "Delete…", danger: true, onSelect: () => setDeleting(p) },
         ]}
@@ -169,7 +189,7 @@ export default function MaintenanceAssets() {
       {modal && <NewLocationModal asset locations={[]} onClose={() => setModal(false)}
                                   onDone={(l) => navigate(placePath(l.id))} />}
       {deleting && (
-        <DeleteTreeModal kind="location" id={deleting.id} name={deleting.name} onClose={() => setDeleting(null)}
+        <DeleteTreeModal kind={deleting.kind === "unplaced" ? "position" : "location"} id={deleting.id} name={deleting.name} onClose={() => setDeleting(null)}
                          onDone={(answer, done) => { setDeleting(null); setDeleted(done); reload(); }} />
       )}
       {deleted && <DeletedToast key={deleted.id} deleted={deleted} onClose={() => setDeleted(null)} onRestored={reload} />}

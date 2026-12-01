@@ -190,29 +190,34 @@ test("a class's spares stock levels and the what-if", async ({ page, problems })
   await expectHealthy(page, problems, { label: "class stock levels", chart: true });
 });
 
-// Assets opens on the top-level places, each with what's inside it; the positions
-// at no place are the last row, opening the Explorer filtered to them (smoke/seed.js
-// puts one position in the depot and leaves the pumps at no place).
-test("the assets are the top-level places, and the positions at none stay reachable", async ({ page, problems }) => {
+// Assets lists the roots: the top-level places, each with what's inside it, and each
+// piece of equipment at no place yet as its own row beside them, opening the Explorer
+// on its own tree (smoke/seed.js puts one position in the depot and leaves the pumps
+// at no place).
+test("the assets are the top-level places and the equipment at no place, each its own row", async ({ page, problems }) => {
   await open(page, "/asset-register");
   await expect(page.getByRole("heading", { name: "Assets", exact: true })).toBeVisible();
   const depot = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Smoke test depot", exact: true }) });
   await expect(depot).toBeVisible();
-  const rest = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Not at a place yet" }) });
-  await expect(rest).toBeVisible();
+  const pump = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Smoke pump 1", exact: true }) });
+  await expect(pump).toContainText("Not at a place yet");
   await expectHealthy(page, problems, { label: "assets" });
 
-  await rest.getByRole("link", { name: "Not at a place yet" }).click();
-  await expect(page).toHaveURL(/\/asset-register\/explorer\?arrange=positions&place=none$/);
-  await expect(page.locator(".tp-notice")).toContainText("Not at a location yet");
+  // The type filter keeps one kind; the search finds a pump by name.
+  await choose(page.getByLabel("Type", { exact: true }), "unplaced");
+  await expect(depot).toHaveCount(0);
+  await expect(pump).toBeVisible();
+  await choose(page.getByLabel("Type", { exact: true }), { label: "All types" });
+  await page.getByPlaceholder("Name, tag or serial…").fill("Smoke pump 1");
+  await expect(pump).toBeVisible();
+  await expect(depot).toHaveCount(0);
+
+  await pump.getByRole("link", { name: "Smoke pump 1", exact: true }).click();
+  await expect(page).toHaveURL(/\/asset-register\/explorer\?arrange=positions&root=([^&]+)&sel=\1(&|$)/);
   await expect(page.getByRole("treeitem", { name: /^Smoke pump 1\b/ })).toBeVisible();
-  // The seeded conveyor is at the depot.
+  // The seeded conveyor is at the depot: another asset, so not shown.
   await expect(page.getByRole("treeitem", { name: /^Depot conveyor \(smoke test\)/ })).toHaveCount(0);
-  // Its way back: the Assets list (there's no whole-register Explorer).
-  await page.getByRole("link", { name: "Back to the assets" }).click();
-  await expect(page).toHaveURL(/\/asset-register$/);
-  await expect(page.getByRole("heading", { name: "Assets", exact: true })).toBeVisible();
-  await expectHealthy(page, problems, { label: "positions" });
+  await expectHealthy(page, problems, { label: "equipment at no place in the Explorer" });
 
   await open(page, "/asset-register");
   await depot.getByRole("link", { name: "Smoke test depot", exact: true }).click();
