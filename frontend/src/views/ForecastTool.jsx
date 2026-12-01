@@ -29,7 +29,7 @@ import {
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
-import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, tableRows, tidyMoney } from "../forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -307,6 +307,12 @@ function FromRecords({ view, from, root }) {
                                          units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
                                          onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
                                          onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
+                          {/* The last day, shown and editable: a campaign (14 to 24 Dec) is asked by its dates; picking
+                              one sets the window in days. Operating hours end where the server puts them. */}
+                          <span className="ft-window-word">to</span>
+                          <DateInput aria-label="The window's last day" min={firstDay}
+                                     value={windowLastDay(firstDay, span) || (span.unit === HOURS_WINDOW && !busy ? out.of?.end : "") || ""}
+                                     onChange={(e) => { const got = e.target.value && spanToDay(firstDay, e.target.value); if (got) setSpan(got); }} />
                         </div>
                       )} />
           <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>

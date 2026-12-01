@@ -189,7 +189,9 @@ with a gap says it's the **known** total; nothing is guessed.
 The window is from today: 12 months unless you set another number of days,
 weeks or months, or **operating hours**. **From** sets a later first day, to
 ask about a window in the future on its own: the chance of getting through a
-two-week campaign that starts next Monday, say. Each item in place today is
+two-week campaign that starts next Monday, say. **to** shows the window's last
+day; pick a date there to set the window in days, so a campaign from 14 to
+24 Dec is asked by its dates (From 14 Dec, to 24 Dec: 11 days). Each item in place today is
 aged to that day by the hours its position runs (its operating plan as it
 really is, else its hours rate, else all the time) and taken to be working
 then, so the chance of no failure is the chance of getting through the window

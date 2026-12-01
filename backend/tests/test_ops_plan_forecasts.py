@@ -511,3 +511,14 @@ def test_a_what_if_that_changes_nothing_says_why(setting):
     same = {"background": {"kind": "shifts", "shifts": [{"days": WEEKDAYS, "start": "07:00", "stop": "15:00"}]}}
     side = fl.node_forecast(m, fetch, "position", cv, cv, 12, plan_whatif={"plan": same})["plan_whatif"]
     assert side["unchanged"].startswith("Nothing changes: the what-if gives Crusher feed conveyor CV-2 the same")
+
+
+def test_a_campaign_window_by_its_dates(setting):
+    """A window in days from a later first day: the flood campaign of 14 to 24 Dec (11 days), as the page
+    asks for it when its last day is picked."""
+    m, db, fetch = setting
+    ps, _nights = flood_set(m, db)
+    out = fl.node_forecast(m, fetch, "position", ps, ps, window={"value": 11, "unit": "days"}, start="2026-12-14")
+    assert out["of"]["start"] == "2026-12-14" and out["of"]["end"] == "2026-12-24"
+    assert out["of"]["period"] == "week" and out["of"]["window"]["days"] == 11
+    assert out["of"]["span_text"] == "14 Dec 2026 to 24 Dec 2026"
