@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { MONTHS, formatDate, formatDateTime, formatMonth } from "./dates.js";
+import { MONTHS, dayOf, formatDate, formatDateTime, formatDay, formatMonth } from "./dates.js";
+import { setWorkspaceTimeZone } from "./workspaceDate.js";
 
 test("a day reads day first, with a short month and no leading zero", () => {
   assert.equal(formatDate("2026-11-01"), "1 Nov 2026");
@@ -26,11 +27,69 @@ test("a timestamp reads with a 24-hour clock", () => {
   assert.equal(formatDate(Date.UTC(2026, 10, 1), { utc: true }), "1 Nov 2026");
 });
 
-test("an instant shows in the viewer's time zone unless UTC is asked for", () => {
-  const local = new Date(2026, 10, 1, 14, 5);
-  assert.equal(formatDate(local), "1 Nov 2026");
-  assert.equal(formatDateTime(local), "1 Nov 2026, 14:05");
-  assert.equal(formatDateTime(new Date(2026, 0, 9, 7, 3)), "9 Jan 2026, 07:03");
+// Runs `fn` with the workspace on `zone` and the device on `device`.
+function inZones(zone, device, fn) {
+  const before = process.env.TZ;
+  process.env.TZ = device;
+  setWorkspaceTimeZone(zone);
+  try {
+    fn();
+  } finally {
+    setWorkspaceTimeZone(null);
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+  }
+}
+
+test("an instant shows on the workspace's clock, never the device's (#969)", () => {
+  // 1 Dec 2026 00:00 in Brisbane is 30 Nov 14:00 UTC.
+  const midnight = "2026-11-30T14:00:00Z";
+  for (const device of ["UTC", "America/Los_Angeles", "Australia/Brisbane", "Pacific/Kiritimati"]) {
+    inZones("Australia/Brisbane", device, () => {
+      assert.equal(formatDate(midnight), "1 Dec 2026", device);
+      assert.equal(formatDate(midnight, { weekday: true }), "Tue 1 Dec 2026", device);
+      assert.equal(formatDateTime(midnight), "1 Dec 2026, 00:00", device);
+      assert.equal(formatDateTime(new Date(midnight)), "1 Dec 2026, 00:00", device);
+      assert.equal(formatDateTime(Date.parse(midnight)), "1 Dec 2026, 00:00", device);
+      assert.equal(formatMonth("2026-11-30T14:00:00Z"), "Dec 2026", device);
+      // `utc` still asks for UTC; a day on its own never moves.
+      assert.equal(formatDate(midnight, { utc: true }), "30 Nov 2026", device);
+      assert.equal(formatDate("2026-11-30"), "30 Nov 2026", device);
+    });
+  }
+  // Daylight saving: 1 Jul 2026 01:30 UTC is 21:30 on 30 Jun in New York (EDT).
+  inZones("America/New_York", "UTC", () => {
+    assert.equal(formatDateTime("2026-07-01T01:30:00Z"), "30 Jun 2026, 21:30");
+    assert.equal(formatDateTime("2026-01-01T01:30:00Z"), "31 Dec 2025, 20:30");
+  });
+});
+
+test("a workspace with no zone (or one this browser doesn't know) shows UTC, as the server does", () => {
+  for (const zone of [null, "Not/AZone"]) {
+    inZones(zone, "Australia/Brisbane", () => {
+      assert.equal(formatDateTime("2026-11-30T14:00:00Z"), "30 Nov 2026, 14:00");
+      assert.equal(dayOf("2026-11-30T14:00:00Z"), "2026-11-30");
+    });
+  }
+});
+
+test("dayOf: the day a value falls on, on the workspace's clock", () => {
+  inZones("Australia/Brisbane", "UTC", () => {
+    assert.equal(dayOf("2026-11-30T14:00:00Z"), "2026-12-01");
+    assert.equal(dayOf("2026-11-30T13:59:00Z"), "2026-11-30");
+    assert.equal(dayOf("2026-11-30T14:00:00+00:00"), "2026-12-01");
+    assert.equal(dayOf(new Date("2026-11-30T14:00:00Z")), "2026-12-01");
+    assert.equal(dayOf("2026-11-30T14:00:00Z", { utc: true }), "2026-11-30");
+    // A day, or a local time without a zone (a reading's `when`), is its own day.
+    assert.equal(dayOf("2026-11-30"), "2026-11-30");
+    assert.equal(dayOf("2026-12-01 00:00"), "2026-12-01");
+    assert.equal(dayOf("2026-12-01T00:00:00"), "2026-12-01");
+    assert.equal(formatDay("2026-11-30T14:00:00Z"), "1 Dec 2026");
+    assert.equal(formatDay("2026-11-30T14:00:00Z", { weekday: true, year: false }), "Tue 1 Dec");
+    for (const bad of [null, undefined, "", "soon", "2026-02-31", "2026-13-01T00:00:00Z"]) {
+      assert.equal(dayOf(bad), "", String(bad));
+      assert.equal(formatDay(bad), "", String(bad));
+    }
+  });
 });
 
 test("a day on its own is shown as written, whatever the time zone", () => {
@@ -152,4 +211,39 @@ test("no date is formatted outside dates.js", () => {
     }
   }
   assert.deepEqual(problems, [], "Format dates with src/dates.js (formatDate, formatDateTime, formatMonth), not the browser's locale.");
+});
+
+// A timestamp cut to its first ten characters is its UTC day, a day early or
+// late wherever the workspace isn't on UTC (#969). Show a value's day with
+// formatDay (or dayOf, then formatDate), never formatDate(x.slice(0, 10)).
+const CUT_TO_DAY = /\b(formatDate|fmtDate|dayText|dayWords)\(\s*(String\()?[\w$.?]+(\s*\|\|\s*"")?\)?\s*\.slice\(0,\s*10\)/g;
+
+test("the guard spots a timestamp cut to its UTC day for the screen", () => {
+  const hits = (code) => [...code.matchAll(CUT_TO_DAY)].length;
+  assert.equal(hits("formatDate(String(w.start).slice(0, 10))"), 1);
+  assert.equal(hits("fmtDate(u.last.at.slice(0, 10))"), 1);
+  assert.equal(hits('dayText(String(r.read_at || "").slice(0, 10))'), 1);
+  assert.equal(hits("formatDay(w.start)"), 0);
+  assert.equal(hits("formatDate(iso)"), 0);
+});
+
+test("no timestamp is cut to its UTC day before it's shown", () => {
+  const problems = [];
+  for (const path of sources()) {
+    const file = path.slice(SRC.length);
+    const text = readFileSync(path, "utf8");
+    for (const m of text.matchAll(CUT_TO_DAY)) problems.push(`src/${file}:${text.slice(0, m.index).split("\n").length}`);
+  }
+  assert.deepEqual(problems, [], "Show a timestamp's day with formatDay (dates.js): it's on the workspace's clock.");
+});
+
+test("a clock time with no zone is shown as written, on any device or workspace", () => {
+  for (const zone of [null, "Australia/Brisbane", "America/Los_Angeles"]) {
+    inZones(zone, "Pacific/Kiritimati", () => {
+      assert.equal(formatDateTime("2026-11-01T14:05:00"), "1 Nov 2026, 14:05", String(zone));
+      assert.equal(formatDateTime("2026-11-01 08:04"), "1 Nov 2026, 08:04", String(zone));
+      assert.equal(formatDate("2026-11-01T23:30"), "1 Nov 2026", String(zone));
+      assert.equal(formatDateTime("2026-11-01T25:00"), "", String(zone));
+    });
+  }
 });

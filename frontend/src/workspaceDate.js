@@ -36,6 +36,29 @@ export function isTimeZone(zone) {
   }
 }
 
+// The calendar parts of instant `d` (a Date) on `zone`'s clock: { year, month
+// (0-11), day, weekday (0 Sun-6 Sat), hour, minute }. dates.js shows instants
+// with these, so a timestamp reads on the workspace's clock.
+const PART_FORMATS = new Map();
+const WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+export function partsIn(zone, d) {
+  const timeZone = isTimeZone(zone) ? zone : "UTC";
+  let f = PART_FORMATS.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone, year: "numeric", month: "numeric", day: "numeric", weekday: "short",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    PART_FORMATS.set(timeZone, f);
+  }
+  const got = {};
+  for (const p of f.formatToParts(d)) got[p.type] = p.value;
+  return {
+    year: Number(got.year), month: Number(got.month) - 1, day: Number(got.day), weekday: WEEKDAY_INDEX[got.weekday],
+    hour: Number(got.hour) % 24, minute: Number(got.minute),
+  };
+}
+
 // The ISO day ("2026-10-15") it is in `zone` (UTC when unset or unknown) at `now`.
 export function todayIn(zone, now = new Date()) {
   const timeZone = isTimeZone(zone) ? zone : "UTC";

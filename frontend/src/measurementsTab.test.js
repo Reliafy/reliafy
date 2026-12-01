@@ -262,7 +262,7 @@ test("a setting: a Setting chip with its value, never due, its range in words", 
   assert.equal(isSetting(setting), true);
   assert.equal(kindWord(setting), "setting");
   assert.deepEqual([pointChip(setting, TODAY).label, pointChip(setting, TODAY).tone], ["Setting", "accent"]);
-  assert.equal(pointChip(setting, TODAY).title, "Set to 60% since 2026-10-01. Allowed 0 to 100%");
+  assert.equal(pointChip(setting, TODAY).title, "Set to 60% since 1 Oct 2026. Allowed 0 to 100%");
   assert.equal(readingDue(setting, "2030-01-01"), false);
   assert.equal(needsAttention(setting, "2030-01-01"), false);
   assert.equal(pointChip(cond({ kind: "setting", reading: null }), TODAY).label, "Setting");

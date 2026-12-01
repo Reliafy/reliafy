@@ -5,7 +5,7 @@
 // zone. One server read gives every position (GET /api/maintenance/operations, inheritance worked
 // out there, the same rule every calculation uses). An item runs as the position it's fitted to.
 
-import { formatDate } from "./dates.js";
+import { formatDate, formatDay } from "./dates.js";
 import { bookedWords, hoursWords, planWords } from "./operatingPlan.js";
 import { EXPLORER_PATH } from "./navigation.js";
 
@@ -64,9 +64,9 @@ export function useText(op) {
 }
 
 function windowWhen(w) {
-  const start = formatDate(String(w.start).slice(0, 10));
+  const start = formatDay(w.start);
   if (w.kind === "shutdown") return `${start}${w.hours != null ? `, ${Number(w.hours).toLocaleString("en-AU")} h` : ""}`;
-  return w.end ? `${start} to ${formatDate(String(w.end).slice(0, 10))}` : `from ${start}, no return date`;
+  return w.end ? `${start} to ${formatDay(w.end)}` : `from ${start}, no return date`;
 }
 
 // One window in words: "Annual shut · 1 Mar 2027, 72 h · from Line 1".

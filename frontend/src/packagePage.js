@@ -3,7 +3,7 @@
 // (only what changed). Pure: no React, so the tests can hold it.
 import { cadenceWords, daysLate } from "./lsaTab.js";
 import { doneText } from "./maintenanceOrders.js";
-import { formatDate } from "./dates.js";
+import { formatDate, formatDay } from "./dates.js";
 import { CALENDAR, cadenceOf, formFromPackage, howOftenProblem, packageBody } from "./howOften.js";
 
 // A package's cadence is edited with the shared "How often" control (HowOften.jsx).
@@ -17,7 +17,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function visitDay(iso, today = null) {
   if (!iso) return "";
   const sameYear = !!today && String(today).slice(0, 4) === String(iso).slice(0, 4);
-  return formatDate(String(iso).slice(0, 10), { weekday: true, year: !sameYear }) || String(iso);
+  return formatDay(iso, { weekday: true, year: !sameYear }) || String(iso);
 }
 
 // A package as its page shows it with work management turned off (workManagement.js): a

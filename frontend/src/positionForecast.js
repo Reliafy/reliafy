@@ -1,5 +1,6 @@
 // The Maintenance tab's Forecast view (PositionForecast.jsx): words and numbers for the screen,
 // from GET /api/maintenance/positions/{id}/forecast (backend/maintenance/position_forecast.py).
+import { formatDay } from "./dates.js";
 import { formatCost } from "./money.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -68,8 +69,7 @@ export function besidesRoutine(row, tasks, few = 4) {
 // A day-first date ("14 Nov 2026") from an ISO date, as the design system writes dates.
 export function dayText(iso) {
   if (!iso) return "";
-  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  return formatDay(iso) || String(iso);
 }
 
 // A task's interval in words: "every week", "every 2,000 hours"; a pattern's own words

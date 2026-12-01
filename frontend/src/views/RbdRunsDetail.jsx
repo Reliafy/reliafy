@@ -17,7 +17,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 
 const when = (iso) =>
-  iso ? formatDateTime(new Date(iso)) : "—";
+  iso ? formatDateTime(iso) : "—";
 
 // "±0.012 points, within the target" / "not reached within the time budget".
 function precisionText(p) {

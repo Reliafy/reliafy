@@ -10,6 +10,7 @@
 
 import { toCsv } from "./csv.js";
 import { nextSort, sortParam } from "./lsaTab.js";
+import { dayOf } from "./dates.js";
 import { dayText, numberText } from "./measuringPoint.js";
 import { consumableState, monthlyTotals, qtyText, stockText } from "./consumables.js";
 import {
@@ -60,7 +61,7 @@ export function rowState(r, today) {
   const chip = pointChip(r, today);
   if (isSetting(r)) {
     return r.reading != null
-      ? { label: `Set ${dayText(String(r.read_at || "").slice(0, 10))}`, tone: "accent", rank: 5, title: chip.title }
+      ? { label: `Set ${dayText(r.read_at)}`, tone: "accent", rank: 5, title: chip.title }
       : { label: "Not set", tone: "neutral", rank: 5, title: chip.title };
   }
   const s = pointState(r, today);
@@ -121,7 +122,7 @@ export function tableRows(points = [], channels = [], today, fittedAt = new Map(
 }
 
 // When a value was taken, short: "18 Oct 2026" (a feed's instant: its day).
-export const whenText = (when) => (when ? dayText(String(when).slice(0, 10)) : "");
+export const whenText = (when) => (when ? dayText(when) : "");
 
 // What a column shows for a row (and what it searches by).
 export function cellText(r, col) {
@@ -238,6 +239,6 @@ export function measurementsCsv(rows) {
   const head = ["Position", "Point", "Tag", "Kind", "Latest", "Unit", "When", "State", "Next due"];
   return toCsv([head, ...rows.map((r) => [
     r.place.name, r.name, r.tag, r.kind, r.value == null ? "" : Number(r.value), r.unit,
-    r.when ? String(r.when).slice(0, 10) : "", r.state.label, r.due || "",
+    r.when ? dayOf(r.when) : "", r.state.label, r.due || "",
   ])]);
 }

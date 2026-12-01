@@ -143,7 +143,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
                 <div className="hint">
                   {rule.kind === "within" && rule.current_value != null && <>Now {fmt(rule.current_value, 2)} · </>}
                   {rule.last_fired_at
-                    ? `Last fired ${formatDateTime(new Date(rule.last_fired_at))}${rule.last_fired_value != null ? ` at ${fmt(rule.last_fired_value)}` : ""}`
+                    ? `Last fired ${formatDateTime(rule.last_fired_at)}${rule.last_fired_value != null ? ` at ${fmt(rule.last_fired_value)}` : ""}`
                     : "Not fired yet"}
                   {!rule.mine && " · set by a teammate"}
                 </div>

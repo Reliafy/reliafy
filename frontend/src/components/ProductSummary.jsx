@@ -203,14 +203,14 @@ function Analyses({ product }) {
         <ul className="pp-links">
           {rbds.map((r) => (
             <li key={r.id}><Link to={`/systems/b/${r.id}`}>{r.name}</Link>
-              {r.updated_at && <span className="lib-date"> · updated {fmtDate(String(r.updated_at).slice(0, 10))}</span>}</li>
+              {r.updated_at && <span className="lib-date"> · updated {fmtDate(r.updated_at)}</span>}</li>
           ))}
         </ul>
       )}
       {found && (
         <div className="pp-existing" role="group" aria-label="An RBD from this structure exists">
           <p>An RBD was made from this structure before: <Link to={`/systems/b/${found.rbd_id}`}>{found.name}</Link>
-            {found.updated_at && <span className="lib-date"> · updated {fmtDate(String(found.updated_at).slice(0, 10))}</span>}.
+            {found.updated_at && <span className="lib-date"> · updated {fmtDate(found.updated_at)}</span>}.
             {" "}Open it to keep your edits, or make a new copy beside it.</p>
           <div className="maint-row">
             <button type="button" className="sm" onClick={() => navigate(`/systems/b/${found.rbd_id}`)}>

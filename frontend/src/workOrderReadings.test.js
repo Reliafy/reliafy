@@ -15,7 +15,7 @@ test("the rows: asked first, then the other points there, each once", () => {
   assert.deepEqual(rows.map((r) => [r.id, r.group]), [["chl", "asked"], ["salt", "asked"], ["temp", "other"]]);
   assert.equal(whyText(["tool", "setting"]), "a tool the task uses reads it · a setting here");
   assert.equal(rowDetail(rows[0]), "a setting here · for Change-over · now 45%");
-  assert.equal(rowDetail(rows[1]), "recorded 3200 ppm here · a tool the task uses reads it · for Change-over · last 3100 ppm");
+  assert.equal(rowDetail(rows[1]), "recorded 3,200 ppm here · a tool the task uses reads it · for Change-over · last 3,100 ppm");
   assert.equal(rowDetail(rows[2]), "never read");
 });
 
@@ -33,7 +33,7 @@ test("progress and what was taken, in words", () => {
   assert.equal(progressText({ asked: 0, recorded: 0 }), "");
   assert.equal(takenText({ point: { name: "Chlorinator output", unit: "%", kind: "setting" }, value: 60, from: 45 }),
     "Chlorinator output set to 60% (from 45%)");
-  assert.equal(takenText({ point: { name: "Salt", unit: "ppm", kind: "condition" }, value: 3200 }), "Salt 3200 ppm");
+  assert.equal(takenText({ point: { name: "Salt", unit: "ppm", kind: "condition" }, value: 3200 }), "Salt 3,200 ppm");
 });
 
 test("a reload keeps a box being typed in; a Record clears only what it sent", () => {

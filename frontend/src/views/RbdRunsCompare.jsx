@@ -19,7 +19,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 
 const when = (iso) =>
-  iso ? formatDateTime(new Date(iso), { year: false }) : "—";
+  iso ? formatDateTime(iso, { year: false }) : "—";
 
 function tint(hex, alpha) {
   const n = parseInt(hex.slice(1), 16);

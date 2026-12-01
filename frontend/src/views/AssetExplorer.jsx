@@ -146,6 +146,7 @@ import "./AssetExplorer.css";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { classFields, classKey } from "../positionClass.js";
 import Loading from "../components/ui/Loading.jsx";
+import { workspaceToday } from "../workspaceDate.js";
 
 // The new-position (or new-location) dialog opened from the tree's last row:
 // at the top level, whatever row is picked.
@@ -684,7 +685,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const ptasksLoad = ptasks.load;
   useEffect(() => { if (rcmOn && !fmeaOn && rcm) ptasksLoad(); }, [rcm]); // eslint-disable-line react-hooks/exhaustive-deps
   const whole = useMemo(() => (rcmOn && rcm ? (fmeaOn ? graftFmea(base, rcm) : graftRcm(base, rcm))
-    : measOn && meas.data ? graftMeasurements(base, meas.data, data?.today || new Date().toISOString().slice(0, 10), meas.fittedAt)
+    : measOn && meas.data ? graftMeasurements(base, meas.data, data?.today || workspaceToday(), meas.fittedAt)
       : modelsOn && pmodels.links ? (pmissions.links ? nestMissions(graftModels(base, pmodels.links, strategies), pmissions.links, pmissions.hasModel, pmissions.otherModel, pmissions.flyable)
         : graftModels(base, pmodels.links, strategies))
         : missionTabOn && pmissions.links ? graftMissions(base, pmissions.links, pmissions.hasModel, pmissions.otherModel, pmissions.flyable)

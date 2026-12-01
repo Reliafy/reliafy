@@ -213,7 +213,7 @@ function SharedLinks({ reports, inTeam }) {
                     <td className="lib-opt">{LINK_KIND[l.collection] || l.collection}</td>
                     <td>
                       <a href={l.path} target="_blank" rel="noreferrer">Open the shared page</a>
-                      {l.expires_at && <div className="lib-date">until {formatDate(new Date(l.expires_at))}</div>}
+                      {l.expires_at && <div className="lib-date">until {formatDate(l.expires_at)}</div>}
                     </td>
                     <td className="lib-date lib-opt">{relativeTime(l.created_at)}</td>
                   </tr>

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setWorkspaceTimeZone } from "./workspaceDate.js";
 import {
   READINGS_INTRO, canEditReadings, chartData, chartTime, dayText, numberText, pageState, pointDates, pointMeta, readingChip,
   readingDate, readingMenu, readingRows, trendText, valueHeading, pointMoveChoices, rangeFact, settingChangeRows, settingSummary, spanText } from "./measuringPoint.js";
@@ -22,9 +23,27 @@ test("dates read on one line, to the precision they're known", () => {
   assert.equal(readingDate({ at: "2026-11-01T00:00:00Z" }), "1 Nov 2026");
 });
 
+test("a feed's reading reads on the workspace's clock, not UTC (#969)", () => {
+  setWorkspaceTimeZone("Australia/Brisbane");
+  try {
+    // 00:00 on 1 Dec in Brisbane is 14:00 on 30 Nov in UTC.
+    assert.equal(readingDate({ at: "2026-11-30T14:00:00Z" }), "1 Dec 2026");
+    assert.equal(readingDate({ at: "2026-11-30T14:30:00Z" }), "1 Dec 2026, 00:30");
+    assert.equal(dayText("2026-11-30T14:00:00Z"), "1 Dec 2026");
+    // A day, or the server's local `when`, is already on that clock.
+    assert.equal(dayText("2026-11-30"), "30 Nov 2026");
+    assert.equal(readingDate({ at: "2026-11-30T14:00:00Z", on: "2026-12-01", when: "2026-12-01 00:00" }), "1 Dec 2026, 00:00");
+  } finally {
+    setWorkspaceTimeZone(null);
+  }
+});
+
 test("values to four significant figures, the unit in the heading only", () => {
   assert.equal(numberText(3.14159), "3.142");
-  assert.equal(numberText(1250), "1250");
+  assert.equal(numberText(1250), "1,250");
+  // The shared number format: thousands separators on counters (#969).
+  assert.equal(numberText(3088), "3,088");
+  assert.equal(numberText(123456), "123,500");
   assert.equal(numberText(null), "—");
   assert.equal(valueHeading(point()), "Value (mm/s)");
   assert.equal(valueHeading(point({ unit: "" })), "Value");
