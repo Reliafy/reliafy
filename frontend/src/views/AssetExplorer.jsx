@@ -8,7 +8,7 @@ import {
 import { graftMeasurements, isMeasRow, measAddActions, measKey, openForMeasurements, rollupText as measRollup } from "../explorerMeasurements.js";
 import { measColumns as measColumnsFor, measurementsCsv } from "../measurementsTable.js";
 import {
-  LibraryAttachModal, MODEL_COLUMNS, MODEL_TREE_HEAD, ModelCell, ModelDialogs, ModelSide, NewRbdModal, ParamsModal, RbdLinkModal, modelPhoneRow, modelRowActions,
+  LibraryAttachModal, MODEL_COLUMNS, MODEL_TREE_HEAD, ModelCell, ModelDialogs, ModelSide, NewRbdModal, ParamsModal, ParamsPanel, RbdLinkModal, modelPhoneRow, modelRowActions,
   unlinkModel, useTreeModels,
 } from "../components/ModelTable.jsx";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
@@ -428,6 +428,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     try { localStorage.setItem("reliafy.models.treecols", JSON.stringify(next)); } catch { /* not kept */ }
   };
   const [modelModal, setModelModal] = useState(null);
+  // Add a life model… (#1005): the position whose parameters form is open beside the Models tab's table.
+  const [lifeAdd, setLifeAdd] = useState(null);
   // "Fit a life model…", "Add a prediction…" and a position's RBD fill the table area (?fit= /
   // ?predict=<position id>, ?rbd=<RBD id>&on=<position id>, so a reload keeps it open;
   // tablePane.js), the tree kept beside it (Derryn, 9 Nov 2026: "It shouldn't be a modal itself").
@@ -3408,7 +3410,13 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const summaryActionsOf = (r) => (r ? [...designActions(summaryActions(r, { mode, viewOnly, kidsOf: (k) => kids.get(k) || 0 }), designScope, { row: r, viewOnly })
     .map((a) => ({ ...a, onSelect: () => rowMenu.onAction(r, a.id) })),
     // After Replace, Remove or Fit in the Summary panel: the tree read again, and said.
-    { id: "fit-done", onSelect: (text) => { load(); if (text) say(text, "ok", { fade: true }); } }] : []);
+    { id: "fit-done", onSelect: (text) => { load(); if (text) say(text, "ok", { fade: true }); } },
+    // The Summary's Life model section (#1005): Add a life model… opens the parameters form beside the
+    // Models tab's table on this position; Open in Models shows the tab.
+    ...(r.type === "pos" ? [
+      { id: "life-open", onSelect: () => setTab("models") },
+      ...(viewOnly ? [] : [{ id: "life-add", onSelect: () => { setLifeAdd(r.key); setTab("models"); } }]),
+    ] : [])] : []);
   const summary = !tableOn && (
     <section className="tx-detail" aria-label="Details"
              onKeyDown={(e) => {
@@ -3446,37 +3454,48 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // The Models tab with a mission, phase, covariate or rule row picked: its details beside the
   // table (a sheet on a phone).
   const missionRow = missionsOn && panel && isMissionRow(focusRow) ? focusRow : null;
-  // The Models tab on a position with no model here or below (nothing picked in the table): its
-  // empty state beside the table, with the two usual ways to add one and the guide; every other
-  // way stays in the row's ⋯ menu. Not on a phone, where the tree is the screen (the ⋯ menu has them).
-  const modelsLanding = modelsOn && !phone && !panePosition && !!pmodels.links && posRow?.type === "pos"
-    && (display.rows.get(posRow.key)?.lall?.n || 0) === 0;
-  const landingItems = modelsLanding
-    ? modelGroups(posRow.key, classKey(posRow.ref)).flatMap((g) => g.items)
-      .filter((it) => it.id === "model-attach-fit-life" || it.id === "model-attach-params") : [];
+  // The Models tab on a position with no model of its own (nothing picked in the table): its empty
+  // state beside the table, with Add a life model… (#1005: the one visible way, opening the parameters
+  // form there), fitting one from its failure history and Never fails; every other way stays in the
+  // row's ⋯ menu. At the asset's top it shows only when nothing below has a model either, so a full
+  // table keeps its width. Not on a phone, where the tree is the screen (the ⋯ menu and the Summary have it).
+  const posSums = posRow?.type === "pos" ? display.rows.get(posRow.key) : null;
+  const modelsLanding = modelsOn && !phone && !panePosition && !!pmodels.links && !!posSums
+    && (posSums.lsum?.n || 0) === 0 && ((posSums.lall?.n || 0) === 0 || (posRow.depth || 0) > 0);
+  const lifeAddRow = modelsOn && !panePosition && lifeAdd && posRow?.type === "pos" && posRow.key === lifeAdd ? posRow : null;
   // Marked as never failing (a frame: it always works), or marked back, from the landing.
   const markNeverFails = (key, on) => setNeverFails(key, on).then(() => {
     load();
     say(on ? "Marked as never failing: it needs no life model." : "It can fail again: give it a life model.", "ok", { fade: true });
   }, (e) => say(e.message, "error"));
   const neverFailsHere = modelsLanding && !!posRow.ref.never_fails;
-  const modelLandingSide = modelsLanding ? (
+  const landingOff = viewOnly ? { disabled: true, reason: viewOnly } : {};
+  const modelLandingSide = lifeAddRow ? (
+    <div className="rw tt-side">
+      {phone && <div className="rw-scrim" onClick={() => setLifeAdd(null)} aria-hidden="true" />}
+      <ParamsPanel key={lifeAddRow.key} position={{ id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position" }}
+                   onCancel={() => setLifeAdd(null)}
+                   onFit={() => { setLifeAdd(null); attachAt(lifeAddRow.key, "model-attach-fit-life"); }}
+                   onDone={(made, text) => { setLifeAdd(null); say(text); pmodels.load(); }} />
+    </div>
+  ) : modelsLanding ? (
     <div className="rw tt-side">
       {neverFailsHere ? (
         <TabLanding title={`${posRow.ref.name || "This position"}: ${NEVER_FAILS.toLowerCase()}`} guide="models-on-your-asset-tree" className="models-landing"
-                    actions={[{ id: "can-fail", label: "It can fail", onSelect: () => markNeverFails(posRow.key, false),
-                      ...(viewOnly ? { disabled: true, reason: viewOnly } : {}) }]}>
+                    actions={[{ id: "can-fail", label: "It can fail", onSelect: () => markNeverFails(posRow.key, false), ...landingOff }]}>
           Marked as never failing, so it needs no life model. An RBD built from what it sits in draws it as a block
           that is always working.
         </TabLanding>
       ) : (
         <TabLanding title={`No model on ${posRow.ref.name || "this position"} yet`} guide="models-on-your-asset-tree" className="models-landing"
-                    actions={[...landingItems.map((it) => ({ ...it, primary: it.id === "model-attach-fit-life", onSelect: () => attachAt(posRow.key, it.id) })),
-                      { id: "never-fails", label: NEVER_FAILS, onSelect: () => markNeverFails(posRow.key, true),
-                        ...(viewOnly ? { disabled: true, reason: viewOnly } : {}) }]}>
-          A life model says how this position fails over time. Fit one from its failure history, or type in parameters you
-          already have (from a data sheet or handbook). A part that never fails (a frame) needs none: mark it so. The row's
-          ⋯ menu has the other ways: a saved model, the data library, its class, an RBD or a parts-count prediction.
+                    actions={[
+                      { id: "life-add", label: "Add a life model…", primary: true, onSelect: () => setLifeAdd(posRow.key), ...landingOff },
+                      { id: "model-attach-fit-life", label: "Fit from failure history…", onSelect: () => attachAt(posRow.key, "model-attach-fit-life"), ...landingOff },
+                      { id: "never-fails", label: NEVER_FAILS, onSelect: () => markNeverFails(posRow.key, true), ...landingOff },
+                    ]}>
+          A life model says how this position fails over time. Add one from numbers you have (a data sheet, a handbook,
+          an MTBF), or fit one from its failure history. A part that never fails (a frame) needs none: mark it so. The
+          row's ⋯ menu has the other ways: a saved model, the data library, its class, an RBD or a parts-count prediction.
         </TabLanding>
       )}
     </div>

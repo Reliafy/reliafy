@@ -26,3 +26,6 @@
 .ml-picker { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); }
 .ml-picker .evidence-picker { max-height: 260px; overflow: auto; }
 .ml-group { font-size: var(--fs-12); color: var(--text-secondary); margin: var(--space-1-5) 0 var(--space-0-5); text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* Add a life model… beside the Models tab's table (#1005): the parameters form in the empty state's card. */
+.ml-add-life-form { align-self: stretch; display: flex; flex-direction: column; gap: var(--space-3); }

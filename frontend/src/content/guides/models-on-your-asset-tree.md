@@ -54,6 +54,16 @@ to the model's own page.
 
 ## Attach a model
 
+The quickest way: pick the position and press **Add a life model…**. It's on
+the Models tab beside the table when the position has no model of its own,
+and in the **Life model** section of its **Summary** (which says which model
+it has, once it has one). It opens the parameters form beside the table, not
+in a dialog: the distribution, the unit (a measure of use or calendar time),
+then the numbers. An exponential takes its **MTBF** first and shows the
+failure rate it means under it (or the other way round). **Fit one from it
+instead** in the form, or **Fit from failure history…** beside it, fits one
+from the position's history.
+
 The heading's **…** (and a position's **⋯**) has three groups, **Life
 model**, **RBD** and **Prediction**; point at one (or press →) to see its
 items. Under **Life model**:

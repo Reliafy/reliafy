@@ -14,7 +14,8 @@ import { annualLsa, annualText, nextVisit } from "../lsaTab.js";
 import { explorerHere } from "../products.js";
 import { tabPlace, tabsFor } from "../explorerTabs.js";
 import { rollupChips } from "../summaryRollup.js";
-import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRollup } from "../api.js";
+import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRollup, listPositionModels } from "../api.js";
+import { headline, inUseWords } from "../explorerModels.js";
 import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
@@ -507,6 +508,39 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
   );
 }
 
+// Life model (#1005): what this position's life is modelled as, with Add a life model… when it has
+// none, so the way to add one is visible where a first-timer looks (it opens the parameters form
+// beside the Models tab's table). `add` is the page's {onSelect, disabled, reason}; `open` shows the
+// Models tab. A position with several shows the one in use.
+function LifeModel({ r, add, open, version }) {
+  const [links, setLinks] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setLinks(null);
+    listPositionModels([r.key]).then((d) => alive && setLinks((d.links || []).filter((l) => l.position_id === r.key)))
+      .catch(() => alive && setLinks([]));
+    return () => { alive = false; };
+  }, [r.key, version]);
+  if (links == null) return null;
+  const link = links.find((l) => l.in_use) || links[0] || null;
+  const name = link ? (link.model?.name || link.name || "a model that's gone") : "";
+  const numbers = link?.model ? headline(link.model) : "";
+  return (
+    <Section title="Life model" tip="How this position fails over time: what its forecasts, missions and RBDs use."
+             action={!link && add ? { label: "Add a life model…", onClick: add.onSelect, disabled: add.disabled } : null}>
+      {link ? (
+        <p className="td-life">
+          <strong>{name}</strong>{" · "}{inUseWords(link)}{numbers ? ` · ${numbers}` : ""}
+          {links.length > 1 ? ` (${links.length.toLocaleString("en-AU")} attached, this one in use)` : ""}
+          {open && <> · <button type="button" className="link" onClick={open}>Open in Models</button></>}
+        </p>
+      ) : (
+        <p className="td-quiet">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
+      )}
+    </Section>
+  );
+}
+
 // Forecast: the left menu's forecast tool filled in from this position and everything below it.
 // Visible here (the persona runs, Dec 2026: the row menu's Open in › on the Maintenance tab went
 // unfound), the tool itself stays in the left menu.
@@ -658,7 +692,10 @@ export default function TreeSummary({
   // form opens below), "fit-done" what the page does after a change (reads the tree again).
   const canFit = actions.find((a) => a.id === "fit-change") || null;
   const fitDone = actions.find((a) => a.id === "fit-done") || null;
-  const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done"].includes(a.id));
+  // Add a life model… and Open in Models (#1005): the page's, for the Life model section.
+  const lifeAdd = actions.find((a) => a.id === "life-add") || null;
+  const lifeOpen = actions.find((a) => a.id === "life-open") || null;
+  const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done", "life-add", "life-open"].includes(a.id));
   const [fitting, setFitting] = useState(null); // {key, kind}
   useEffect(() => {
     const ask = takeFitting(row.key);
@@ -702,6 +739,7 @@ export default function TreeSummary({
       )}
       <Rollup r={row} design={design} />
       {children}
+      {row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version} />}
       {row.type === "pos" && design && <BuiltAs state={position} />}
       {row.type === "loc" && <LocationClass r={row} design={design} />}
       {row.type === "pos" && !design && <Work r={row} state={position} today={today} fullPage={fullPage} logEvent={logEvent} />}
