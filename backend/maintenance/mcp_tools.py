@@ -145,12 +145,13 @@ GET_KINDS: Table = {
     "support_fit": ("id", "", """id = a supporting task. Its impact (failure rate × k while overdue) fitted from the
         history where it holds the life up: k with its 90% two-sided range, "not shown to matter" when the range
         includes 1, or why it can't be estimated; use: what to send as tasks.update support."""),
-    "forecast": ("id", "root period periods months window start whatif", """id = a position (it and everything inside it), a task
+    "forecast": ("id", "root period periods months window start whatif plan_whatif", """id = a position (it and everything inside it), a task
         or a work package. Tasks on dates, work, failures and cost per period with a 90% range, and lines by owner
         (each task; each failure mode's corrective and follow-on) with what's not counted; months (12, 24, 36,
         60): whole months from today, or window {value, unit: days|weeks|months|hours} (hours by the position's
         duty or hours rate, said; refused with neither), from start (a later date: aged to it, working then); whatif {task_id: {drop: true} | {interval: N}} on supporting tasks: the same
-        with them changed, beside it, and each supporting task's worth (guide topic forecast)."""),
+        with them changed, beside it, and each supporting task's worth; plan_whatif {plan, from?}: an unsaved
+        operating plan, beside (guide topic forecast)."""),
     "position": ("id", "missions", """Its path, positions inside it, the item fitted now, every past fitment (with
         from_precision / to_precision for rough dates), failure modes (from RCM, by hand or ad hoc),
         class_failure_modes (seen at other positions of its class), tasks with last-done / next-due and trade,
@@ -1390,6 +1391,8 @@ def register() -> None:
                             "forecast: {value, unit: days|weeks|months|hours} in place of months; hours go on "
                             "dates by the position's duty or hours rate, else refused."))] = None,
                         start: Annotated[str | None, Field(description="forecast: the window's first day.")] = None,
+                        plan_whatif: Annotated[dict[str, Any] | None, Field(description=(
+                            "forecast: {plan, from?, position_id?}, unsaved."))] = None,
                         hours_per_day: float | None = None,
                         leave_out: Annotated[list[str] | None, Field(description=(
                             "spares_year, package_parts: task ids taken off their next visit."))] = None
@@ -1461,12 +1464,12 @@ def register() -> None:
             reader = _reader(_caller(ctx))
             fetch = pm.fetcher(_db(), reader.read_owners, reader.hidden)
             label = (m.s.node(m.org, str(rid)) or {}).get("label")
-            if months is not None or whatif or window or start or label in ("Task", "WorkPackage"):
+            if months is not None or whatif or window or start or plan_whatif or label in ("Task", "WorkPackage"):
                 from backend.maintenance import forecast_lines
 
                 of = {"Task": "task", "WorkPackage": "package"}.get(label, "position")
                 return run(forecast_lines.node_forecast, m, fetch, of, rid, root, _d(months, 12), whatif, window,
-                           start)
+                           start, plan_whatif)
             return run(position_forecast.position_forecast, m, rid, root, _d(period, "month"), _d(periods, 12),
                        fetch)
         if kind == "item_class" and fleet:

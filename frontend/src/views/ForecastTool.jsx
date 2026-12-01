@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { getForecastLines, quickForecast } from "../api.js";
+import { getForecastLines, getOperatingPlan, quickForecast } from "../api.js";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -29,7 +29,9 @@ import {
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
-import { byPeriodCsv, cells, countText, headline, hourColumns, hoursText, metaLine, tableRows, tidyMoney } from "../forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, hourColumns, hoursText, metaLine, planCompareRows, tableRows, tidyMoney } from "../forecastLines.js";
+import { formFromPlan, planFromForm } from "../operatingPlan.js";
+import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
 
 // Decisions › Forecasts › Spares, Hours and Cost forecast: one quick forecast tool (forecast plan step 1,
@@ -250,7 +252,11 @@ function FromRecords({ view, from, root }) {
   // Supporting tasks changed for a what-if (step 7): {task_id: {mode: "" | "stretch" | "drop", every}}.
   const [changes, setChanges] = useState({});
   const whatif = whatifOf(changes);
-  const ask = { ...recordsWindow(span), ...(firstDay && firstDay > today() ? { start: firstDay } : {}) };
+  // An unsaved what-if operating plan ({plan, from, position_id}), asked for by Compare: its forecast
+  // comes back beside the plans as they are (out.plan_whatif). Nothing is saved.
+  const [planAsk, setPlanAsk] = useState(null);
+  const ask = { ...recordsWindow(span), ...(firstDay && firstDay > today() ? { start: firstDay } : {}),
+    ...(planAsk ? { planWhatif: planAsk } : {}) };
   const key = `${from.kind}:${from.id}:${root || ""}:${JSON.stringify(ask)}:${JSON.stringify(whatif)}`;
   useEffect(() => {
     if (ask.invalid) return undefined;
@@ -347,10 +353,109 @@ function FromRecords({ view, from, root }) {
               <p className="rs-note">A total with a gap is the known total: it leaves these out rather than guess them.</p>
             </section>
           )}
+          <PlanWhatIf out={out} root={root} money={money} asked={planAsk} onAsk={setPlanAsk} busy={busy} error={got.error} />
           <ByPeriodRecords out={out} money={money} />
         </Card>
       )}
     </div>
+  );
+}
+
+// An unsaved what-if operating plan (a second shift from 1 March; five more nights), set beside the
+// forecast on the plans as recorded: the same "It runs" fields as Operations (PlanKind, SetRunsFirst),
+// a From date, and Compare. The answer is a table, as planned against what if, with the change: hours,
+// failures, the chance of none, costs and each task's dates; and By month for both. Nothing is saved:
+// the records are read as if the plan were set, and the plan as recorded is unchanged.
+function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
+  const positions = (out.by_position || []).map((x) => x.position);
+  const [who, setWho] = useState(out.position?.id || positions[0]?.id || "");
+  const [form, setForm] = useState(null);
+  const [from, setFrom] = useState(today());
+  const [problem, setProblem] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  useEffect(() => {
+    if (!who) return undefined;
+    let live = true;
+    setForm(null);
+    // Start from the plan it runs to now (its own, or the one from above), to change what differs.
+    getOperatingPlan("position", who, root)
+      .then((d) => live && setForm(formFromPlan(d.plan, today())))
+      .catch((e) => live && (setLoadError(e.message), setForm(formFromPlan(null, today()))));
+    return () => { live = false; };
+  }, [who, root]);
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const side = out.plan_whatif || null;
+  const compare = () => {
+    const got = planFromForm(form);
+    if (got.problem) { setProblem(got.problem); return; }
+    setProblem(null);
+    onAsk({ plan: got.plan, from, position_id: who });
+  };
+  const rows = side ? planCompareRows(side, money) : [];
+  return (
+    <ResultDetails summary="Operating plan: what if" open={!!asked}>
+      <p className="rs-note">Try a different way of running (a second shift from a date, more runs) and see its forecast beside the plan as recorded. Nothing is saved.</p>
+      {positions.length > 1 && (
+        <Field label="On">
+          <Select value={who} ariaLabel="The position the what-if plan is on" options={positions.map((p) => ({ value: p.id, label: p.name }))}
+                  onChange={(v) => { setWho(v); onAsk(null); }} />
+        </Field>
+      )}
+      {loadError && <p className="rs-note">Couldn&apos;t read its plan now ({loadError}): starting from a repeating week.</p>}
+      {!form ? <p className="rs-note">Reading its plan…</p> : (
+        <div className="ft-plan-form op-inputs">
+          <PlanKind form={form} set={set} />
+          <SetRunsFirst form={form} set={set} />
+          <div className="ft-plan-from">
+            <Field label="From" help="The what-if takes over that day; before it, the plan as recorded.">
+              <DateInput value={from} min={today()} onChange={(e) => setFrom(e.target.value || today())} />
+            </Field>
+            <div className="ft-plan-actions">
+              {asked && <button type="button" className="secondary sm" onClick={() => onAsk(null)}>Clear</button>}
+              <Button type="button" variant="secondary" onClick={compare}>Compare</Button>
+            </div>
+          </div>
+          {problem && <p className="field-error" role="alert">{problem}</p>}
+        </div>
+      )}
+      {asked && !side && <p className="rs-note" role="status">{busy ? "Working it out…" : ""}</p>}
+      {side && (
+        <section className="ft-plan-compare" aria-label="As planned against the what-if plan">
+          <p className="ft-lead-line"><b>{side.words}.</b> {side.ended.length ? `It takes over from ${side.ended.map((p) => p.text).join("; ")} that day. ` : ""}{side.left_out.length ? `A later plan of its own is left out: ${side.left_out.map((p) => p.text).join("; ")}. ` : ""}{side.note}</p>
+          <div className="maint-scroll">
+            <table className="lib-table ft-table">
+              <caption className="sr-only">As planned against what if</caption>
+              <thead><tr><th scope="col" /><th scope="col" className="num">As planned</th><th scope="col" className="num">What if</th><th scope="col" className="num">Change</th></tr></thead>
+              <tbody>{rows.map((r) => (
+                <tr key={r.key} className={r.task ? "ft-plan-task" : undefined}>
+                  <th scope="row">{r.task ? <>{r.label}<span className="ft-owner-meta">Falls due</span></> : r.label}</th>
+                  <td className={r.task ? "ft-plan-dates" : "num"}>{r.now}</td><td className={r.task ? "ft-plan-dates" : "num"}>{r.alt}</td>
+                  <td className="num">{r.change}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <ResultDetails summary={`By ${out.of?.period === "week" ? "week" : "month"}: as planned and what if`}>
+            <div className="maint-scroll">
+              <table className="lib-table ft-table">
+                <thead><tr><th scope="col">From</th><th scope="col" className="num">Hours</th><th scope="col" className="num">Hours, what if</th>
+                  <th scope="col" className="num">Failures</th><th scope="col" className="num">Failures, what if</th>
+                  <th scope="col" className="num">Failure cost</th><th scope="col" className="num">Failure cost, what if</th></tr></thead>
+                <tbody>{(out.rows || []).map((r, k) => {
+                  const w = side.rows[k] || {};
+                  const hrs = (v) => (v == null ? "\u2014" : `${sig3(v)} h`);
+                  return (
+                    <tr key={r.start}><td>{formatDate(r.start)}</td><td className="num">{hrs(r.hours)}</td><td className="num">{hrs(w.hours)}</td>
+                      <td className="num">{r.failures == null ? "\u2014" : countText(r.failures)}</td><td className="num">{w.failures == null ? "\u2014" : countText(w.failures)}</td>
+                      <td className="num">{r.unplanned_cost == null ? "\u2014" : money(r.unplanned_cost)}</td><td className="num">{w.unplanned_cost == null ? "\u2014" : money(w.unplanned_cost)}</td></tr>
+                  );
+                })}</tbody>
+              </table>
+            </div>
+          </ResultDetails>
+        </section>
+      )}
+    </ResultDetails>
   );
 }
 

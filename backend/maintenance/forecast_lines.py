@@ -652,14 +652,61 @@ def window_end(m, position_id: str, root, start, window) -> tuple:
     return end, out
 
 
+def _side(fc: dict) -> dict:
+    """A forecast's figures to set beside another's: failures, chance of none, costs, hours and each
+    task's dates."""
+    t = fc["totals"]
+    lt = fc["lines"]["totals"]
+    return {"failures": t.get("failures"), "failures_range": t.get("failures_range"),
+            "probability": t.get("probability"), "no_failure": (t.get("no_failure") or {}).get("probability"),
+            "failure_cost": t.get("failure_cost"), "planned_cost": t.get("planned_cost"),
+            "cost": lt["cost"].get("expected"), "cost_range": lt["cost"].get("interval"),
+            "tasks": t.get("tasks"), "hours": t.get("hours"),
+            "hours_by_position": [{"position": x["position"], "total": x["total"]}
+                                  for x in fc.get("hours_by_position") or []],
+            "services": [{"id": x["id"], "name": x["name"], "position": x["position"], "dates": x["dates"],
+                          "moments": x["moments"]} for x in fc.get("tasks") or []]}
+
+
+def plan_whatif_side(m, out: dict, run, position_id: str, raw) -> dict:
+    """The forecast with a position on an unsaved operating plan (``raw`` {plan, from?, position_id?}:
+    the plan as Operations takes it, from a date, today or later; default the position opened), set
+    beside the forecast on the plans as they are: {position, from, text, as_is, whatif (the same
+    figures each), rows, lines, hours_basis, ended, left_out}. Nothing is saved: the records are read
+    as if the plan were set (Maintenance.plan_whatif)."""
+    from backend.maintenance.service import Invalid
+
+    if not isinstance(raw, dict) or not isinstance(raw.get("plan"), dict):
+        raise Invalid("plan_whatif is {plan: {background, specific?}, from?: a date, position_id?}: the plan as "
+                      "Operations takes it.")
+    target = str(raw.get("position_id") or position_id)
+    scope = {x["position"]["id"] for x in out.get("by_position") or []}
+    if target not in scope:
+        raise Invalid("A what-if plan goes on the position opened or one inside it.")
+    with m.plan_whatif(target, raw["plan"], raw.get("from"), raw.get("time_zone")) as said:
+        changed = run()
+    from backend.maintenance.position_forecast import _short
+
+    words = f"What if {said['position']['name']} ran {said['text']}, from {_short(said['from'])}"
+    return {"position": said["position"], "from": said["from"], "plan": said["plan"], "text": said["text"],
+            "words": words, "as_is": _side(out), "whatif": _side(changed), "rows": changed["rows"],
+            "lines": changed["lines"], "hours_basis": changed.get("hours_basis"),
+            "ended": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["ended"]],
+            "left_out": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["left_out"]],
+            "note": "An unsaved what-if: the operating plans as recorded are unchanged and nothing is written."}
+
+
+
 def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None,
-                  window=None, start=None) -> dict:
+                  window=None, start=None, plan_whatif=None) -> dict:
     """The forecast with its lines for an Explorer node (Open in ›): a position and everything
     below it, one task (the position it's on, that task and the failures of the modes it serves),
     or a work package (its tasks, from where they meet). From today (or ``start``, an ISO date
     today or later: a window that starts in the future, each item aged to it through its plan and
     taken to be working then) for ``months`` whole months, or for ``window`` {value, unit}: days,
-    weeks, months or the opened position's operating hours (:func:`window_end`)."""
+    weeks, months or the opened position's operating hours (:func:`window_end`). ``plan_whatif``
+    {plan, from?, position_id?}: the same forecast with that position (default the one opened) running
+    to an unsaved operating plan from a date, beside it (:func:`plan_whatif_side`)."""
     from datetime import date
 
     from dateutil.relativedelta import relativedelta
@@ -764,6 +811,8 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
         ratios = [r["support_hr"] for r in changed.get("models") or [] if r.get("support_hr")]
         out["whatif"] = {"plan": whatif, "lines": changed["lines"], "rows": changed["rows"],
                          "ratios": ratios, "approximate": any(r["approximate"] for r in ratios)}
+    if plan_whatif not in (None, "", {}):
+        out["plan_whatif"] = plan_whatif_side(m, out, run, position_id, plan_whatif)
     from backend.maintenance.forecast_start import _explorer_link as link_to
     from backend.maintenance.forecast_start import _path
 

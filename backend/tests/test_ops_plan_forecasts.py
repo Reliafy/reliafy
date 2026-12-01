@@ -348,3 +348,107 @@ def test_a_saved_mission_s_phases_are_the_plan_s_hours(setting):
     rbd = db.rbds.find_one({"_id": got["rbd"]["id"]})
     durations = [p["duration"] for p in rbd["graph"]["phases"]]
     assert durations == pytest.approx([488, 336], abs=1e-6)
+
+
+# ---- an unsaved what-if plan, side by side ------------------------------------------------------------
+
+def conveyor(m, db):
+    """PLN-OPS-01: conveyor CV-2 on one shift (Mon-Fri 07:00 to 15:00); its drive gearbox (Weibull 9,000 h,
+    1.8) 3,088 h old; an oil and inspection service every 1,000 h on CV-2's counter, last at 3,000 h."""
+    _life(db, "gearbox", 9000, 1.8)
+    cv = m.create_position("Crusher feed conveyor CV-2")["id"]
+    gb = m.create_position("Drive gearbox", parent_id=cv)["id"]
+    m.fit(gb, new_item={"name": "Gearbox SN1"}, on="2025-02-03")
+    meter = m.add_point(cv, "Hours", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2025-02-03")
+    m.record_reading(meter, 3000, on="2026-11-13")
+    m.record_reading(meter, 3088, on=TODAY)
+    mode = m.add_failure_mode(gb, "Gearbox fails")["id"]
+    m.set_mode_costs(mode, failure_cost=22000)
+    pm.link_saved(m, db, [ORG], set(), gb, "model", "gearbox", [mode])
+    task = m.create_task(gb, "Oil and inspection service", 1000, "hours", last_done="2026-11-13", point_id=meter)["id"]
+    m.set_operating_plan(cv, {"background": {"kind": "shifts",
+                                             "shifts": [{"days": WEEKDAYS, "start": "07:00", "stop": "15:00"}]}},
+                         from_=TODAY)
+    return cv, gb, task
+
+
+TWO_SHIFTS = {"background": {"kind": "shifts", "shifts": [{"days": WEEKDAYS, "start": "06:00", "stop": "22:00"}]}}
+
+
+def test_a_what_if_plan_beside_the_plan_as_it_is(setting):
+    m, db, fetch = setting
+    cv, _gb, task = conveyor(m, db)
+    before = m.operating_plan(cv)
+    out = fl.node_forecast(m, fetch, "position", cv, cv, 12, plan_whatif={"plan": TWO_SHIFTS, "from": "2027-03-01"})
+    side = out["plan_whatif"]
+    now, alt = side["as_is"], side["whatif"]
+    # One shift as now (planning values): 2,088 h, 0.205 failures, $4,516; services at 15:00 on 7 May and 29 Oct.
+    assert now["hours"] == pytest.approx(2088) and now["failures"] == pytest.approx(0.2053, abs=0.002)
+    assert now["failure_cost"] == pytest.approx(4515.77, abs=50)
+    oil = next(x for x in now["services"] if x["id"] == task)
+    assert oil["moments"] == ["2027-05-07T15:00", "2027-10-29T15:00"]
+    # Two shifts from 1 Mar: 3,664 h, 0.386 failures (36.3% chance of one or more), $8,500; three services.
+    assert alt["hours"] == pytest.approx(3664) and alt["failures"] == pytest.approx(0.3864, abs=0.002)
+    assert alt["probability"] == pytest.approx(0.3626, abs=0.002)
+    assert alt["failure_cost"] == pytest.approx(8500, abs=100)
+    oil2 = next(x for x in alt["services"] if x["id"] == task)
+    assert oil2["moments"] == ["2027-04-02T22:00", "2027-06-30T14:00", "2027-09-24T22:00"]
+    # By month: Dec to Feb unchanged, then March's cost about $766.
+    assert [r["hours"] for r in side["rows"]][:4] == pytest.approx([184, 168, 160, 368])
+    assert side["rows"][3]["unplanned_cost"] == pytest.approx(766.06, abs=5)
+    assert side["words"] == "What if Crusher feed conveyor CV-2 ran Monday to Friday, 06:00 to 22:00, from 1 Mar 2027"
+    assert len(side["ended"]) == 1 and side["ended"][0]["text"].startswith("Monday to Friday, 07:00")
+    # Nothing was saved: the plan as recorded is the one shift, and the forecast after is as before.
+    assert m.operating_plan(cv) == before
+    again = fl.node_forecast(m, fetch, "position", cv, cv, 12)
+    assert again["totals"]["failures"] == pytest.approx(now["failures"])
+    assert "plan_whatif" not in again
+
+
+def test_a_what_if_on_runs_only_five_more_nights(setting):
+    m, db, fetch = setting
+    ps, nights = flood_set(m, db)
+    more = nights + [[f"2026-12-{d:02d}T18:00", f"2026-12-{d + 1:02d}T06:00"] for d in range(24, 29)]
+    out = fl.node_forecast(m, fetch, "position", ps, ps, window={"value": 1, "unit": "months"},
+                           plan_whatif={"plan": {"background": {"kind": "runs", "runs": more}}})
+    side = out["plan_whatif"]
+    # Ten nights: the set gets through 90.5% of the time; fifteen nights (180 h): 85.7%; cost $1,038 to $1,568.
+    assert side["as_is"]["no_failure"] == pytest.approx(0.9046, abs=5e-4)
+    assert side["whatif"]["no_failure"] == pytest.approx(0.8574, abs=5e-4)
+    assert side["whatif"]["hours"] == pytest.approx(180) and side["as_is"]["hours"] == pytest.approx(120)
+    assert side["as_is"]["failure_cost"] == pytest.approx(1038, abs=5)
+    assert side["whatif"]["failure_cost"] == pytest.approx(1568, abs=5)
+
+
+def test_a_what_if_plan_is_checked(setting):
+    from backend.maintenance.service import Invalid
+
+    m, db, fetch = setting
+    cv, gb, _task = conveyor(m, db)
+    with pytest.raises(Invalid, match="what-if plan"):
+        fl.node_forecast(m, fetch, "position", cv, cv, 12, plan_whatif={"plan": {"background": {"kind": "nope"}}})
+    with pytest.raises(Invalid, match="today or later"):
+        fl.node_forecast(m, fetch, "position", cv, cv, 12, plan_whatif={"plan": TWO_SHIFTS, "from": "2026-01-01"})
+    other = m.create_position("Elsewhere")["id"]
+    with pytest.raises(Invalid, match="opened or one inside it"):
+        fl.node_forecast(m, fetch, "position", cv, cv, 12, plan_whatif={"plan": TWO_SHIFTS, "position_id": other})
+
+
+def test_age_replacement_through_the_plan_with_the_counter_above(setting):
+    """ANA-OPS-01, stage 7: the impeller replaced every 4,000 h on P-201's counter (a failure restarts the count):
+    0.384 failures, 0.814 planned changes, $7,816 a year (planning values: simulation 0.3840 and 0.8135)."""
+    m, db, fetch = setting
+    pump, imp = dredge(m, db)
+    mode = m._modes_on(imp)[0]["id"]
+    meter = next(p for p in m.s.inn(m.org, pump, "ON") if p["label"] == "MeasurementPoint")["id"]
+    task = m.create_task(imp, "Replace impeller", 4000, "hours", outcome="fixed_interval", last_done="2026-03-02",
+                         failure_mode_id=mode, point_id=meter)["id"]
+    m.set_task_cost(task, 3000)
+    out = fl.node_forecast(m, fetch, "position", pump, pump, 12)
+    t = next(x for x in out["tasks"] if x["id"] == task)
+    assert t["moments"] == ["2027-03-22T12:00"]
+    assert out["totals"]["failures"] == pytest.approx(0.384, abs=0.01)
+    planned = next(x for x in out["lines"]["lines"] if x["kind"] == "planned")
+    assert planned["times"]["expected"] == pytest.approx(0.8144, abs=0.01)
+    assert out["lines"]["totals"]["cost"]["expected"] == pytest.approx(7816, abs=100)

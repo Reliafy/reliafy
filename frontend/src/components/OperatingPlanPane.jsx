@@ -154,6 +154,35 @@ function KindForm({ form, set, disabled }) {
   );
 }
 
+// How it runs: the kind ("It runs": a repeating week, a roster, a rate, runs only, all the time) and its
+// fields. The one way a plan's running is entered: Operations' plan pane and the forecast's unsaved
+// what-if (ForecastTool) both use it, with SetRunsFirst. ``form`` is operatingPlan.js's formFromPlan.
+export function PlanKind({ form, set, disabled }) {
+  return (
+    <>
+      <div className="op-kinds" role="group" aria-labelledby="op-kinds-label">
+        <span className="op-label" id="op-kinds-label">It runs</span>
+        <ChoiceChips label="It runs" value={form.kind} disabled={disabled} className="op-kind-list"
+                     options={PLAN_KINDS.map(([value, label, title]) => ({ value, label, title }))}
+                     onChange={(k) => k && set({ kind: k })} />
+        <p className="lib-date op-hint">{PLAN_KINDS.find(([k]) => k === form.kind)?.[2]}.</p>
+      </div>
+      <KindForm form={form} set={set} disabled={disabled} />
+    </>
+  );
+}
+
+// Set runs first (optional): runs known about, laid over the plan above for their span.
+export function SetRunsFirst({ form, set, disabled }) {
+  if (form.kind === "runs") return null;
+  return (
+    <ResultDetails summary="Set runs first (optional)" open={!!form.specific.trim()}>
+      <RunsBox label="Runs you know about" value={form.specific} onChange={(v) => set({ specific: v })} disabled={disabled}
+               hint="Today's and tomorrow's runs, say. From the start of the first run's day to the end of the last, they're all the running there is; then the plan you picked above takes over, with no gap." />
+    </ResultDetails>
+  );
+}
+
 // A stop before its start ends the next morning: said with the times entered, only when one does.
 function Overnight({ form }) {
   const times = overnightTimes(form);
@@ -303,14 +332,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
             <div className="op-inputs">
               {!plan && <p className="op-answer op-text">Say how {position.name} runs. Tasks that fall due by operating hours go on dates from it.</p>}
               {plan && data.inherited_from && <p className="lib-date op-text">Starting from {data.inherited_from.name}&apos;s plan: change what differs here.</p>}
-              <div className="op-kinds" role="group" aria-labelledby="op-kinds-label">
-                <span className="op-label" id="op-kinds-label">It runs</span>
-                <ChoiceChips label="It runs" value={form.kind} disabled={saving} className="op-kind-list"
-                             options={PLAN_KINDS.map(([value, label, title]) => ({ value, label, title }))}
-                             onChange={(k) => k && set({ kind: k })} />
-                <p className="lib-date op-hint">{PLAN_KINDS.find(([k]) => k === form.kind)?.[2]}.</p>
-              </div>
-              <KindForm form={form} set={set} disabled={saving} />
+              <PlanKind form={form} set={set} disabled={saving} />
               <div className="op-kinds op-use" role="group" aria-labelledby="op-use-label">
                 <span className="op-label" id="op-use-label">Other use <span className="field-opt">optional</span></span>
                 <p className="lib-date op-hint op-text">Distance or counts it does in a day, week, month or year, so a model in km or cycles can be read against dates.</p>
@@ -329,12 +351,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   </Select>
                 </div>
               </div>
-              {form.kind !== "runs" && (
-                <ResultDetails summary="Set runs first (optional)" open={!!form.specific.trim()}>
-                  <RunsBox label="Runs you know about" value={form.specific} onChange={(v) => set({ specific: v })} disabled={saving}
-                           hint="Today's and tomorrow's runs, say. From the start of the first run's day to the end of the last, they're all the running there is; then the plan you picked above takes over, with no gap." />
-                </ResultDetails>
-              )}
+              <SetRunsFirst form={form} set={set} disabled={saving} />
               <div className="op-row op-meta">
                 <label htmlFor="op-from">From</label>
                 <DateInput id="op-from" value={form.from} min={own ? plan.from : undefined} onChange={(e) => set({ from: e.target.value })} disabled={saving} />

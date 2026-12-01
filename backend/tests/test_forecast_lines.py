@@ -299,6 +299,16 @@ def test_the_route_and_the_mcp_twin(api):  # noqa: F811
     assert (later.json()["start"], later.json()["end"]) == ("2030-01-07", "2030-01-20")
     assert later.json()["of"]["starts_later"]
     assert api.get(f"{M}/positions/{pump['id']}/forecast-lines?start=2000-01-01").status_code >= 400
+    # An unsaved what-if operating plan beside it; nothing is saved.
+    import json
+
+    plan = json.dumps({"plan": {"background": {"kind": "continuous"}}})
+    alt = api.get(f"{M}/positions/{pump['id']}/forecast-lines", params={"plan_whatif": plan})
+    assert alt.status_code == 200, alt.text
+    assert alt.json()["plan_whatif"]["text"] and "nothing is written" in alt.json()["plan_whatif"]["note"]
+    assert not api.get(f"{M}/positions/{pump['id']}/operating-plan").json()["own"]
+    assert api.get(f"{M}/positions/{pump['id']}/forecast-lines?plan_whatif=nope").status_code == 422
+    assert "plan_whatif" in mcp_tools.GET_KINDS["forecast"][1].split()
 
 
 def _truck(m, db):

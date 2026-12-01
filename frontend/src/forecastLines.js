@@ -6,6 +6,7 @@
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
 import { formatNumber } from "./format.js";
+import { formatDate, formatDateTime } from "./dates.js";
 
 // A number to n significant figures through the shared formatter (never a long float).
 const sig = (v, n = 3) => formatNumber(v, { sig: n });
@@ -183,4 +184,49 @@ export function byPeriodCsv(out) {
     "planned_cost", "failures", "unplanned_cost"];
   return [head, ...(out?.rows || []).map((r, k) => [r.start, r.end, ...cols.map((c) => n4(c.hours[k])), r.tasks,
     n4(r.labour_hours), n4(r.planned_cost), n4(r.failures), n4(r.unplanned_cost)])];
+}
+
+// An unsaved what-if operating plan beside the plans as they are (the forecast's plan_whatif): the rows
+// of the comparison, [{key, label, now, alt, change}], each already in words. Operating hours are the
+// opened position's own, else the positions' with hours of their own added up; services list each
+// task's dates (the moment, by use).
+export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
+  const money = tidyMoney(given);
+  const hoursOf = (x) => (x.hours != null ? x.hours
+    : (x.hours_by_position || []).length ? x.hours_by_position.reduce((a, p) => a + Number(p.total || 0), 0) : null);
+  const MINUS = "\u2212";
+  const diff = (a, b, fmt) => {
+    if (a == null || b == null) return "";
+    const d = Number(b) - Number(a);
+    if (Math.abs(d) < 1e-9) return "no change";
+    return `${d > 0 ? "+" : MINUS}${fmt(Math.abs(d))}`;
+  };
+  const range = (x) => (x.failures_range && x.failures_range[0] != null ? ` (${countText(x.failures_range[0])} to ${countText(x.failures_range[1])})` : "");
+  const pct = (p) => (p == null ? "\u2014" : percentText(p));
+  const pts = (a, b) => (a == null || b == null ? "" : Math.abs(b - a) < 5e-5 ? "no change"
+    : `${b > a ? "+" : MINUS}${Number((Math.abs(b - a) * 100).toPrecision(2))} points`);
+  const { as_is: now, whatif: alt } = side;
+  const h = (v) => (v == null ? "\u2014" : `${formatNumber(v, { sig: 5 })} h`);
+  const dash = "\u2014";
+  const rows = [
+    { key: "hours", label: "Operating hours", now: h(hoursOf(now)), alt: h(hoursOf(alt)), change: diff(hoursOf(now), hoursOf(alt), (v) => `${formatNumber(v, { sig: 4 })} h`) },
+    { key: "failures", label: "Failures expected (90% two-sided)", now: now.failures == null ? dash : `${countText(now.failures)}${range(now)}`,
+      alt: alt.failures == null ? dash : `${countText(alt.failures)}${range(alt)}`, change: diff(now.failures, alt.failures, countText) },
+    { key: "none", label: "No failure at all", now: pct(now.no_failure), alt: pct(alt.no_failure), change: pts(now.no_failure, alt.no_failure) },
+    { key: "unplanned", label: "Failure cost", now: now.failure_cost == null ? dash : money(now.failure_cost),
+      alt: alt.failure_cost == null ? dash : money(alt.failure_cost), change: diff(now.failure_cost, alt.failure_cost, money) },
+    { key: "planned", label: "Planned cost", now: money(now.planned_cost || 0), alt: money(alt.planned_cost || 0), change: diff(now.planned_cost || 0, alt.planned_cost || 0, money) },
+    { key: "cost", label: "Cost in all", now: money(now.cost || 0), alt: money(alt.cost || 0), change: diff(now.cost || 0, alt.cost || 0, money) },
+  ];
+  const when = (t) => (t.moments?.length ? t.moments.map((m) => formatDateTime(`${m}:00`)) : (t.dates || []).map((d) => formatDate(d)));
+  for (const t of now.services || []) {
+    const other = (alt.services || []).find((x) => x.id === t.id) || { dates: [], moments: [] };
+    const a = when(t);
+    const b = when(other);
+    const n = b.length - a.length;
+    rows.push({ key: `task:${t.id}`, label: t.name, task: true, now: a.length ? a.join("; ") : "none",
+      alt: b.length ? b.join("; ") : "none",
+      change: n === 0 ? (a.join() === b.join() ? "no change" : "moved") : `${n > 0 ? "+" : MINUS}${Math.abs(n)}` });
+  }
+  return rows;
 }

@@ -236,6 +236,11 @@ def for_position(m, position_id: Optional[str], root: Optional[str] = None) -> C
     # until the graph changes or the day does (read_cache.py). A Clock is frozen.
     from backend.maintenance.read_cache import cached
 
+    if getattr(m, "_plan_whatif", None):
+        # An unsaved what-if plan (Maintenance.plan_whatif): never from, or into, the cache of saved plans.
+        clock = _clock_of(m, position_id, root)
+        memo[key] = clock
+        return clock
     clock = cached(getattr(m, "s", None),
                    ("running_clock", getattr(m, "org", None), position_id, root, m.today(), getattr(m, "time_zone", None)),
                    lambda: _clock_of(m, position_id, root), frozen=True)

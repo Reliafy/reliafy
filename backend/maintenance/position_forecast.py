@@ -178,12 +178,19 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
     hours reading, else 0 h today; basis kind "continuous" says it's assumed. The same maps as a
     task's next due (service.meter_usage), so the two agree."""
     counter = svc._counter_on(m.s, m.org, pos["id"], "hours")
+    above = False
+    if counter is None:
+        # No counter here: the one above it counts its hours (a gearbox runs whenever its conveyor
+        # does), as its age and a task's next due read them.
+        counter = m._use_counter(pos["id"], "hours")
+        above = counter is not None
     readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
     if counter and readings:
         mapped = m._usage_map(pos["id"], counter, readings, root, start=start.isoformat(),
                               end=end_excl.isoformat())
         if mapped is not None:
-            return {"usage": mapped["usage"], "basis": mapped["basis"], "counter": counter, "readings": readings}
+            return {"usage": mapped["usage"], "basis": mapped["basis"], "counter": counter, "readings": readings,
+                    "above": above}
     duty = m.duty_of(pos["id"], root)
     if duty is not None:
         usage = duty["plan"].forecast(start, end_excl)
@@ -201,7 +208,7 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
         per_day = min(rate, 24.0)
         usage = svc.meter_usage(start, end_excl, last, per_day)
         text = f"{svc.rate_text(per_day)}, anchored on {float(last['value']):,.6g} h on {_short(last['on'])}"
-        return {"usage": usage, "counter": counter, "readings": readings,
+        return {"usage": usage, "counter": counter, "readings": readings, "above": above,
                 "basis": {"kind": "rate", "text": text, "rate_per_day": _num(per_day),
                           "reading": {"value": last["value"], "on": last["on"][:10]}}}
     if strict:
@@ -228,8 +235,8 @@ def _own_hours(hours_map: dict | None) -> bool:
     rate, or a plan above it anchored on its own counter. Hours taken unchanged from the plan
     above (a child with no counter) or assumed (running all the time) are the parent's or no
     one's, so a table of hours by position leaves them out."""
-    if hours_map is None:
-        return False
+    if hours_map is None or hours_map.get("above"):
+        return False  # the counter above it counts these hours: they're that position's
     basis = hours_map["basis"]
     if basis["kind"] == "continuous":
         return False

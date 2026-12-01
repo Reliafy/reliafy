@@ -3179,6 +3179,7 @@ def package_forecast_start(package_id: str, root: str | None = None, session=Dep
 @router.get("/{kind}/{node_id}/forecast-lines")
 def node_forecast_lines(kind: str, node_id: str, root: str | None = None, months: int = 12, whatif: str | None = None,
                         window: float | None = None, window_unit: str | None = None, start: str | None = None,
+                        plan_whatif: str | None = None,
                         session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
                         m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The forecast by owner for an Explorer node (Open in › in the quick forecast tool): a position
@@ -3186,7 +3187,8 @@ def node_forecast_lines(kind: str, node_id: str, root: str | None = None, months
     for window so many window_unit (days, weeks, months, or hours: operating hours, put on dates by the
     opened position's duty or hours rate and said; refused with neither). start (an ISO date, today
     or later): a window that starts in the future, each item aged to it through its plan and taken to
-    be working then.
+    be working then. plan_whatif (JSON {plan, from?, position_id?}): the same with that position (default
+    the one opened) on an unsaved operating plan from a date, beside it; nothing is saved.
     Each task's line (certain), each failure mode's corrective and follow-on lines (worked out, with
     90% two-sided ranges), totals and what's not counted; each supporting task's worth; with whatif
     (JSON {task_id: {drop: true} | {interval: N}}), the same with those supporting tasks changed. Also
@@ -3206,9 +3208,18 @@ def node_forecast_lines(kind: str, node_id: str, root: str | None = None, months
             plan = json.loads(whatif)
         except ValueError:
             raise HTTPException(status_code=422, detail="whatif is JSON: {task_id: {drop: true} or {interval: N}}.")
+    alt = None
+    if plan_whatif:
+        import json
+
+        try:
+            alt = json.loads(plan_whatif)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="plan_whatif is JSON: {plan: {background, specific?}, from?}.")
     fetch = pm.fetcher(session, ctx.read_owners, ctx.hidden)
     span = {"value": window, "unit": window_unit or "days"} if window is not None else None
-    return _run(forecast_lines.node_forecast, m, fetch, of, node_id, root or None, months, plan, span, start or None)
+    return _run(forecast_lines.node_forecast, m, fetch, of, node_id, root or None, months, plan, span, start or None,
+                alt)
 
 
 @router.get("/positions/{position_id}/forecast")
