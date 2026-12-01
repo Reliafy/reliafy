@@ -235,7 +235,10 @@ leaves_out when a figure is missing), spares. lines.not_counted: every gap with 
 work package, or months (12, 24, 36, 60: whole months from today), forecasts that node as Open in › does; window \
 {value, unit: days|weeks|months|hours} in place of months (hours go on dates by the position's duty or hours rate, \
 said in of.window.conversion; refused with neither, never assumed). start (a later ISO date) begins the window then: each item aged to it through its plan and taken to be working then (of.starts_later, models[].age_today).
-- totals.no_failure: the chance of no failure at all across every life here over the window (each life's chance of none multiplied, so independent lives: said in its text; with a check counted, every failure found in time). hours_by_position: each position with operating hours of its own (its plan or counter), by period."""),
+- totals.no_failure: the chance of no failure at all across every life here over the window (each life's chance of none multiplied, so independent lives: said in its text; with a check counted, every failure found in time). hours_by_position: each position with operating hours of its own (its plan or counter), by period.
+- plan_whatif {plan (as operating_plan.set takes it), from?: a date, position_id?: the one opened or inside \
+it}: the same forecast with that position on the plan from then, unsaved, beside the plans as recorded \
+(plan_whatif.as_is and .whatif: hours, failures, no_failure, costs, services' dates; rows by period)."""),
     "plan": ("RCM or tasks directly; tasks on a position, an item or a location; work packages.", """\
 Planning the maintenance.
 - RCM, step by step, on the position itself (the asset tree is its spine: position > function > performance \

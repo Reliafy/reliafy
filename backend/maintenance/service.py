@@ -48,6 +48,7 @@ import re
 import time
 import unicodedata
 from collections import Counter
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
 from dateutil.relativedelta import relativedelta
@@ -11936,9 +11937,57 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
     # an item has none of its own and runs as the position it's fitted to.
 
     def _plans_on(self, position_id: str) -> list[dict]:
-        """A position's own plans, oldest first."""
+        """A position's own plans, oldest first (inside :meth:`plan_whatif`, the what-if's for its
+        position: nothing stored)."""
+        whatif = getattr(self, "_plan_whatif", None)
+        if whatif and position_id in whatif:
+            return whatif[position_id]
         return sorted((p for p in self.s.out(self.org, position_id, "RUNS_TO") if p["label"] == "OperatingPlan"),
                       key=lambda p: (p["from"], p.get("created") or "", p["id"]))
+
+    @contextmanager
+    def plan_whatif(self, position_id: str, plan, from_=None, time_zone=None):
+        """Read the records as if ``position_id`` ran to ``plan`` from ``from_`` (default today), as
+        :meth:`set_operating_plan` would save it (the plan in force there ends that day; a plan of its
+        own that starts later is left out), without saving anything: an unsaved what-if. Yields
+        {position {id, name}, from, plan (checked), text, ended [the own plans it cuts short]}."""
+        from backend.maintenance import operating_plan as op
+
+        node = self._any(position_id)
+        if node["label"] != "Position":
+            raise Invalid("A what-if plan goes on a position: an item runs as the position it's fitted to.")
+        try:
+            checked = op.check_plan(plan)
+        except op.PlanError as err:
+            raise Invalid(f"The what-if plan: {err}") from None
+        start = _day(from_, "what-if from date", self.today()) if from_ not in (None, "") else self.today()
+        if start < self.today():
+            raise Invalid("A what-if plan starts today or later: the past isn't rewritten.")
+        zone = time_zones.zone_name(time_zone) if time_zone not in (None, "") else None
+        if time_zone not in (None, "") and zone is None:
+            raise Invalid(f"{str(time_zone)[:60]!r} isn't a time zone: give one like Australia/Brisbane.")
+        own = self._plans_on(position_id)
+        kept, cut, dropped = [], [], []
+        for p in own:
+            if p["from"] > start and not (p.get("until") and p["until"] <= p["from"]):
+                dropped.append(self._plan_brief(p, self.today()))
+                continue
+            if not p.get("until") or p["until"] > start:
+                cut.append(self._plan_brief(p, self.today()))
+                p = {**p, "until": max(start, p["from"])}
+            kept.append(p)
+        record = {"id": "whatif", "label": "OperatingPlan", "name": "What-if", "plan": checked,
+                  "time_zone": zone or (own[-1].get("time_zone") if own else None) or self.time_zone,
+                  "from": start, "until": None, "notes": "", "created": "~whatif"}
+        before = getattr(self, "_plan_whatif", None)
+        self._plan_whatif = {**(before or {}), position_id: kept + [record]}
+        self._memo.clear()
+        try:
+            yield {"position": {"id": node["id"], "name": node.get("name", "")}, "from": start, "plan": checked,
+                   "text": op.describe(checked), "ended": cut, "left_out": dropped}
+        finally:
+            self._plan_whatif = before
+            self._memo.clear()
 
     def _plan_on(self, position_id: str, day: str) -> dict | None:
         """The position's own plan that applies on ``day``."""

@@ -1,6 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, hourColumns, metaLine, percentText, tableRows } from "./forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, hourColumns, metaLine, percentText, planCompareRows, tableRows } from "./forecastLines.js";
+
+// The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
+test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
+  const side = {
+    as_is: { hours: 2088, failures: 0.2053, failures_range: [0, 1], no_failure: 0.7996, failure_cost: 4515.77, planned_cost: 0, cost: 4515.77,
+      services: [{ id: "t1", name: "Oil and inspection service", dates: ["2027-05-07", "2027-10-29"], moments: ["2027-05-07T15:00", "2027-10-29T15:00"] }] },
+    whatif: { hours: 3664, failures: 0.3864, failures_range: [0, 1], no_failure: 0.6374, failure_cost: 8500.4, planned_cost: 0, cost: 8500.4,
+      services: [{ id: "t1", name: "Oil and inspection service", dates: ["2027-04-02", "2027-06-30", "2027-09-24"],
+        moments: ["2027-04-02T22:00", "2027-06-30T14:00", "2027-09-24T22:00"] }] },
+  };
+  const money = (v) => `$${Math.round(v).toLocaleString("en-GB")}`;
+  const rows = Object.fromEntries(planCompareRows(side, money).map((r) => [r.key, r]));
+  assert.equal(rows.hours.now, "2,088 h");
+  assert.equal(rows.hours.alt, "3,664 h");
+  assert.equal(rows.hours.change, "+1,576 h");
+  assert.equal(rows.failures.alt, "0.386 (0 to 1)");
+  assert.equal(rows.none.change, "−16 points");
+  assert.equal(rows.unplanned.change, "+$3,985");
+  assert.equal(rows["task:t1"].now, "7 May 2027, 15:00; 29 Oct 2027, 15:00");
+  assert.equal(rows["task:t1"].alt, "2 Apr 2027, 22:00; 30 Jun 2027, 14:00; 24 Sep 2027, 22:00");
+  assert.equal(rows["task:t1"].change, "+1");
+});
 
 // The mower deck of the forecast plan (3.4), as the server answers it before a follow-on is recorded.
 const OUT = {

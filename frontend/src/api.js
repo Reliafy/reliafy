@@ -2466,13 +2466,15 @@ export function quickForecast(body) {
 }
 // The forecast by owner for an Explorer node (Open in › in the quick forecast tool): `kind`
 // position (and everything below it), task or package; `root` the asset opened; months 12–60.
-export function getForecastLines({ kind, id, root = null, months = 12, window = null, windowUnit = null, whatif = null, start = null }) {
+export function getForecastLines({ kind, id, root = null, months = 12, window = null, windowUnit = null, whatif = null, start = null, planWhatif = null }) {
   const base = { position: "positions", task: "tasks", package: "packages" }[kind];
   // The window: 12, 24, 36 or 60 months, or so many days, weeks, months or (operating) hours.
   const q = new URLSearchParams(window != null ? { window: String(window), window_unit: windowUnit || "days" } : { months: String(months) });
   if (root) q.set("root", root);
   // A window that starts later (an ISO day): each item aged to it by its plan, working then.
   if (start) q.set("start", start);
+  // An unsaved what-if operating plan, {plan, from?, position_id?}: its forecast beside (nothing saved).
+  if (planWhatif) q.set("plan_whatif", JSON.stringify(planWhatif));
   // A what-if on supporting tasks: {task_id: {drop: true} | {interval: N}} (nothing is written).
   if (whatif && Object.keys(whatif).length) q.set("whatif", JSON.stringify(whatif));
   return request(`/api/maintenance/${base}/${encodeURIComponent(id)}/forecast-lines?${q}`);

@@ -69,3 +69,8 @@
 .ft-table tfoot th, .ft-table tfoot td { font-weight: 600; }
 .ft-window { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ft-window-word { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.ft-plan-form { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-3) 0; }
+.ft-plan-from { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.ft-plan-actions { display: flex; gap: var(--space-2); align-items: center; }
+.ft-plan-compare { margin-top: var(--space-3); }
+.ft-plan-dates { white-space: normal; min-width: 12em; }
