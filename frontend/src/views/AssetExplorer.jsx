@@ -3012,7 +3012,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // On the Operations tab the operating plan is the position's details: beside the table, not across it.
   // The Missions tab on a position with no missions here or below: its landing state fills the table
   // area (what a mission is for, New mission…, Read the guide), as a section page's empty state does.
-  const missionsLanding = missionTabOn && !panePosition && !!pmissions.links && posRow?.type === "pos"
+  // Not on a phone, where the tree is the screen (TabLanding): there the row's ⋯ menu has New mission….
+  const missionsLanding = missionTabOn && !phone && !panePosition && !!pmissions.links && posRow?.type === "pos"
     && (display.rows.get(posRow.key)?.mall?.missions || 0) === 0;
   const paneWide = ((!!panePosition && !(opsOn && paneKind === "plan")) || (tasksOn && !!pkgPane) || missionsLanding) && !phone;
   const wideDetails = wideOn || paneWide;
@@ -3333,7 +3334,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const head = phone ? null : opsOn ? posRow && (posRow.type === "pos" || posRow.type === "item") && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
-                meta={pops.data ? <span className="tt-rollup mt-rollup">{posRow.type === "item" ? "Runs as the position it's fitted to" : opsHeadline(pops.byId.get(posRow.key))}</span> : null}
+                meta={pops.data ? (() => {
+                  const line = posRow.type === "item" ? "Runs as the position it's fitted to" : opsHeadline(pops.byId.get(posRow.key));
+                  return <span className="tt-rollup mt-rollup" title={typeof line === "string" ? line : undefined}>{line}</span>;
+                })() : null}
                 actions={posRow.type === "pos" && !designScope ? <ForecastLinks row={posRow} root={root || null} /> : null}
                 menu={headMenu(posRow, posRow.type === "pos" && !viewOnly ? [{ id: "ops-plan", label: "Operating plan…", onSelect: () => leavePane().then((ok) => ok && openPane("plan", { id: posRow.key, name: posRow.ref.name || "(no name)" })) }] : [])} />
   ) : tasksOn ? taskHolder && (
@@ -3350,7 +3354,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
                 meta={pmissions.links ? (
-                  <span className="tt-rollup mt-rollup">
+                  <span className="tt-rollup mt-rollup"
+                        title={(display.rows.get(posRow.key)?.mall?.missions || 0) > 0 ? missionHeadRollup(display.rows.get(posRow.key) || posRow) : undefined}>
                     {(display.rows.get(posRow.key)?.mall?.missions || 0) > 0
                       ? <MissionRollup text={missionHeadRollup(display.rows.get(posRow.key) || posRow)} label={newMissionLabel(posRow.ref.name)}
                                        onAdd={viewOnly ? null : () => addMission(posRow.key)} />

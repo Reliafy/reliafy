@@ -9,7 +9,8 @@ An Explorer tab's empty state for the position picked: a heading that says there
 ## Placement and look
 
 - Where the details would be: beside the table (the Models tab), or across the table area (the Missions tab, where the table has nothing to show).
-- A `card` (`radius-lg`, `space-6` padding), at most 68 characters wide. Heading `heading-sm` (16/24, 600); the line `body` in `text-secondary`; `space-3` between them.
+- A `card` (`radius-lg`, `space-6` padding), at most 68 characters wide. Heading `heading-sm` (16/24, 600); the line `body` in `text-secondary`; `space-3` between them. The card sets `body` (14/20) itself, so a line or a form inside it (Add a life model…) is never in a larger type than its fields.
+- Its buttons and text wrap: it never makes the page wider than a 400px phone.
 - Buttons in a wrapping row, `space-3` apart, then Read the guide as a link. At most one primary (the usual way to add); the rest secondary. More ways than two or three stay in the row's ⋯ menu, and the line says so.
 - A disabled action keeps its reason as the tooltip, as in the row menu.
 - Not on a phone where the tree is the screen: the row's ⋯ menu has the same actions there.

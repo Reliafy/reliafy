@@ -204,3 +204,37 @@ test("#1000: a one-shot block called on once per start gives each phase a starts
   assert.deepEqual(usageUnits([shot("start", "Starts"), shot("relay")]), ["Starts"]);
   assert.deepEqual(usageUnits([shot("relay")]), []);
 });
+
+test("phase labels on the mission curve never collide: staggered, then left off", async () => {
+  const { placePhaseLabels } = await import("./rbdMission.js");
+  // Three phases starting within half an hour of each other on a 132-hour mission, 1,000 px wide.
+  const b = [
+    { t: 6, next: "Ferry out" }, { t: 6.2, next: "Arrival landing" }, { t: 6.4, next: "Survey flying" },
+    { t: 60, next: "Middle" }, { t: 126, next: "Survey landings" }, { t: 126.1, next: "Ferry back" },
+  ];
+  const placed = placePhaseLabels(b, 132, 1000);
+  const names = placed.map((p) => `${p.next}@${p.row}`);
+  // Near the right edge a label runs left of its line.
+  assert.deepEqual(names, ["Ferry out@0", "Arrival landing@1", "Survey flying@2", "Middle@0", "Survey landings@0", "Ferry back@1"]);
+  assert.equal(placed[4].side, "left");
+  // Labels on one row never overlap.
+  for (const r of [0, 1, 2]) {
+    const onRow = placed.filter((p) => p.row === r).map((p) => {
+      const x = p.t / 132 * 1000; const w = p.next.length * 6.2;
+      return p.side === "right" ? [x, x + w] : [x - w, x];
+    }).sort((a, c) => a[0] - c[0]);
+    for (let i = 1; i < onRow.length; i += 1) assert.ok(onRow[i][0] >= onRow[i - 1][1]);
+  }
+  // A single row: the near ones are left off.
+  assert.deepEqual(placePhaseLabels(b, 132, 1000, { rows: 1 }).map((p) => p.next), ["Ferry out", "Middle", "Survey landings"]);
+  assert.deepEqual(placePhaseLabels(b, 0, 1000), []);
+});
+
+test("a diagram counted only by its missions asks for no answer over time", async () => {
+  const { missionOnly } = await import("./rbdMission.js");
+  assert.equal(missionOnly({ valid: true, can_calculate: true, mission_counts: ["landings"],
+    needs_rate: [{ id: "b1", label: "Brake 1", from: "landings", to: "hours" }] }), "landings");
+  assert.equal(missionOnly({ valid: true, can_calculate: true, needs_rate: [] }), "");
+  assert.equal(missionOnly({ valid: true, mission_counts: ["landings"] }), "");
+  assert.equal(missionOnly(null), "");
+});

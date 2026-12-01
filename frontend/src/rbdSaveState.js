@@ -42,7 +42,7 @@ export function rbdDirty({ tracked = true, rebasing = false, graph, savedSnap })
   return rbdSaveSnapshot(graph) !== savedSnap;
 }
 
-// The words for the status: { text, tone, icon, title, action } (icon: "tick" | "saving" | "warn" | "dot", the status on a phone, where the words are for screen readers). Tone is a hint for the styling
+// The words for the status: { text, tone, icon, title, action } (icon: "saved" | "saving" | "warn" | "dot", the status on a phone, where the words are for screen readers). Tone is a hint for the styling
 // only; the text says it. `autosave`: the diagram saves itself (on, and it's the user's to
 // write), with `saveState` the autosaver's ("idle" | "pending" | "saving" | "failed") and
 // `error` a failed save's. `action`: what the status offers ("retry", or "copy" when someone
@@ -68,9 +68,9 @@ export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, save
     if (saveState === "saving" || saveState === "pending" || dirty) {
       return { text: "Saving…", tone: "plain", icon: "saving", title: "Saving your changes." };
     }
-    return { text: "Saved", tone: "ok", icon: "tick", title: "Every change saves itself. Undo with Ctrl+Z (⌘Z on a Mac)." };
+    return { text: "Saved", tone: "ok", icon: "saved", title: "Every change saves itself. Undo with Ctrl+Z (⌘Z on a Mac)." };
   }
   return dirty
     ? { text: "Unsaved changes", tone: "todo", title: "Changed since the last save. Autosave is off." }
-    : { text: "Saved", tone: "ok", icon: "tick", title: "No changes since the last save." };
+    : { text: "Saved", tone: "ok", icon: "saved", title: "No changes since the last save." };
 }

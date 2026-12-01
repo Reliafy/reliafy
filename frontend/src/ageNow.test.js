@@ -23,3 +23,11 @@ test("the counters elsewhere that count it, once each", () => {
     ["Airframe flight hours", "Landings"]);
   assert.deepEqual(countedFrom([{ ...hours, counter: { ...hours.counter, on: { id: "e1" } } }], "e1"), []);
 });
+
+test("an age read days ago says it's projected from the reading, and how", () => {
+  const row = { age: 2626, unit: "hours", basis: "plan", counter: { id: "c", name: "Hours", on: { id: "imp", name: "Impeller" }, reading: 2610, read_on: "2026-12-01" },
+    projected: { added: 16, by: "plan" } };
+  assert.equal(ageText(row, "imp"), "2,626 hours, projected by its operating plan from Hours (2,610 hours on 1 Dec 2026)");
+  assert.equal(ageText({ ...row, projected: { added: 9, by: "rate" } }, "pump"),
+    "2,626 hours, projected at its usual rate from Hours on Impeller (2,610 hours on 1 Dec 2026)");
+});

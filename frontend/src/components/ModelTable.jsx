@@ -683,7 +683,8 @@ function ParamsFields({ f }) {
       ) : (
         <div className="ml-row">
           {names.map(([k, label]) => (
-            <Field key={k} label={label}>
+            // With its unit once one is picked ("Scale η (running hours)"), as the fit pages give it.
+            <Field key={k} label={unit ? paramLabel(distribution, k, unitWordsOf(unit)) : label}>
               <TextInput inputMode="decimal" value={values[k] || ""} onChange={(e) => f.setValues((v) => ({ ...v, [k]: e.target.value }))} />
             </Field>
           ))}

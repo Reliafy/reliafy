@@ -38,7 +38,10 @@ function below(rows, key) {
 export default function AddCounter({ position, rows, today = "", onDone, onCancel }) {
   const [unit, setUnit] = useState("hours");
   const [value, setValue] = useState("");
-  const [on, setOn] = useState("");
+  // Today by default, written as every date on the page is ("2 Dec 2026", as Replace… shows its day),
+  // never a blank "dd/mm/yyyy" box beside a filled one.
+  const [on, setOn] = useState(today || "");
+  useEffect(() => { if (today) setOn((d) => d || today); }, [today]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);

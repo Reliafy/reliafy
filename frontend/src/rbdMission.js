@@ -322,3 +322,40 @@ export function missionCurve(result) {
 export function otherDrivers(row) {
   return (row?.drivers || []).slice(1).filter((d) => Number(d.share) >= 0.01);
 }
+
+// Where each phase's name goes on the mission curve, so no two collide: each label runs right from its
+// boundary (left of it near the chart's right edge), on the lowest of `rows` lines where it clears the
+// labels already there; a label with no room on any line is left off (its dashed line stays, and the
+// phase table names it). Widths are estimated from the characters at the chart's 11px label font.
+// ``boundaries``: missionCurve's; ``span``: the x-axis length in the diagram's unit; ``plotPx``: the
+// plot area's width in pixels. Returns [{...boundary, row, side: "right" | "left"}] for the labels that fit.
+export const PHASE_LABEL_CHAR_PX = 6.2;
+export function placePhaseLabels(boundaries, span, plotPx, { rows = 3, gapPx = 8 } = {}) {
+  const s = Number(span);
+  const px = Number(plotPx);
+  if (!(s > 0) || !(px > 0)) return [];
+  const taken = Array.from({ length: rows }, () => []);
+  const clear = (row, a, z) => taken[row].every(([p, q]) => z + gapPx <= p || a >= q + gapPx);
+  const out = [];
+  for (const b of [...(boundaries || [])].sort((a, c) => a.t - c.t)) {
+    const x = (Number(b.t) / s) * px;
+    const w = String(b.next ?? "").length * PHASE_LABEL_CHAR_PX + 3;
+    const side = x + w <= px ? "right" : "left";
+    const [a, z] = side === "right" ? [x, x + w] : [x - w, x];
+    if (a < 0) continue;
+    const row = taken.findIndex((_, r) => clear(r, a, z));
+    if (row < 0) continue;
+    taken[row].push([a, z]);
+    out.push({ ...b, row, side });
+  }
+  return out;
+}
+
+// A check whose blocks are counted only by the phases of a mission (landings, with no usage rate):
+// the Calculator's answers over time have nothing to count them by, so it asks for none (the server
+// would refuse it beside the mission's good answer). Returns the measure in words ("landings"), or "".
+export function missionOnly(validation) {
+  const v = validation || {};
+  if (!v.mission_counts?.length || !v.needs_rate?.length) return "";
+  return String(v.needs_rate[0].from || v.mission_counts[0] || "");
+}

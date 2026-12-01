@@ -93,8 +93,11 @@ export function headline(model) {
   const lv = model.credible_level;
   const life = byId(model, "char_life");
   const shape = byId(model, "shape");
-  if (life) parts.push(`Life ${withBounds(life, lv)}`);
-  if (shape) parts.push(`shape ${withBounds(shape, lv)}`);
+  // A Weibull's parameters by their names (scale η, shape β), as the model pages give them; an
+  // accelerated-life model's is its characteristic life at the level named after it.
+  const alt = !!byId(model, "reference");
+  if (life) parts.push(`${alt ? "Characteristic life" : "Scale η"} ${withBounds(life, lv)}`);
+  if (shape) parts.push(`shape β ${withBounds(shape, lv)}`);
   const mtbf = byId(model, "mtbf");
   const rate = byId(model, "rate");
   // A repairable model's rate is at the position's age ("at 3,200 hours (its age now)"), or says

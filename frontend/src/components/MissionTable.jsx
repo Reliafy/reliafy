@@ -98,14 +98,14 @@ export function MissionCell({ r, col, unsaved = null }) {
     }
     if (col.id !== "duration") return null;
     const text = phaseLengthText(r.ref.phase, r.ref.mission.unit);
-    return text ? <span className="ml-num">{text}</span> : <span className="rw-blank">—</span>;
+    return text ? <span className="ml-num" title={text}>{text}</span> : <span className="rw-blank">—</span>;
   }
   const m = r.ref.mission;
   switch (col.id) {
     case "phases":
       return <span className="ml-src" title={phasesText(m)}>{phasesText(m)}</span>;
     case "duration":
-      return m.phases ? <span className="ml-num">{missionLengthText(m)}</span> : <span className="rw-blank">—</span>;
+      return m.phases ? <span className="ml-num" title={missionLengthText(m)}>{missionLengthText(m)}</span> : <span className="rw-blank">—</span>;
     case "reliability": {
       const text = completesText(m);
       if (!m.result) return <span className="rw-blank" title="Open it and Calculate">—</span>;

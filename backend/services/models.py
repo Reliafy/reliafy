@@ -342,17 +342,29 @@ def create_per_demand(db, uid: str, name: str, demands=None, failures=None, conf
 SEPARATE_KINDS = ("joint",)
 
 
+# What a list of models leaves in the database: the serialised live model (the calculator's)
+# and the results' curves and plot points, about 50 kB of a 50 kB model. A list of 500 models
+# read 25 MB for names, distributions and sizes.
+BRIEF_PROJECTION = {
+    "serialized": 0,
+    **{f"results.{k}": 0 for k in ("functions", "plot", "curves", "path", "survival_new", "risk", "one_sided",
+                                    "diagnostics")},
+}
+
+
 def list_models(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset(),
-                kinds: tuple | None = None) -> list[Model]:
+                kinds: tuple | None = None, brief: bool = False) -> list[Model]:
     """The owner's models plus the shared samples, minus hidden samples.
     ``kinds``: only those kinds; by default every kind but the
-    :data:`SEPARATE_KINDS`."""
+    :data:`SEPARATE_KINDS`. ``brief``: without the serialised live model and
+    the results' curves (:data:`BRIEF_PROJECTION`), which only a model's own
+    page needs, for a list of hundreds."""
     query = _list_query(owner_id, shared)
     kind_filter = {"kind": {"$in": list(kinds)}} if kinds else {"kind": {"$nin": list(SEPARATE_KINDS)}}
     return [
         from_doc(Model, m)
         for m in db.models.find(
-            {"$and": [query, kind_filter]}
+            {"$and": [query, kind_filter]}, BRIEF_PROJECTION if brief else None
         ).sort("created_at", -1)
         if m["_id"] not in hidden
     ]

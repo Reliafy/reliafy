@@ -57,6 +57,8 @@ p.td-quiet.td-like { margin-top: var(--space-2); }
 .td-row button.td-go { font-size: var(--fs-14); font-weight: 500; color: var(--text); text-align: left; text-decoration: none; padding: 0; overflow-wrap: anywhere; }
 .td-row button.td-go:hover:not(:disabled) { color: var(--accent-text); text-decoration: underline; }
 .td-row a:focus-visible, .td-row button.td-go:focus-visible {  border-radius: var(--radius-sm); }
+/* Where a point below lives (WhereItLives), at the row's end: cut, never wider than a third. */
+.td-row-chips .td-where { max-width: 14rem; text-align: right; font-size: var(--fs-13); line-height: var(--lh-13); }
 a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 
 /* The sort beside "Directly inside". */
@@ -73,6 +75,7 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
   .td-row { flex-wrap: wrap; }
   .td-row-chips { flex-basis: 100%; justify-content: flex-start; padding-left: var(--space-5); }
   .td-row:not(:has(> .tp-ic)) .td-row-chips { padding-left: 0; }
+  .td-row-chips .td-where { max-width: 100%; text-align: left; }
   .td-row-chips:empty { display: none; }
   .td-foot button { min-height: 40px; }
   .td-sort .ctl.td-sort-sel { min-height: 40px; font-size: var(--fs-16); }

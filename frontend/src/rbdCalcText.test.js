@@ -123,3 +123,13 @@ test("a shared result without a band says so, with nothing to turn on", async ()
   const { boundsStatement } = await import("./rbdCalcText.js");
   assert.match(boundsStatement({ band: null, asked: false, reason: "shared" }).text, /^No bounds: this result was worked out without/);
 });
+
+test("up and down over a window add up to the window as shown", async () => {
+  const { upDownSplit } = await import("./rbdCalcText.js");
+  // A year of 8,760 hours at 99.946% available: 4.73 h down. Up was "8,760" (three figures).
+  assert.deepEqual(upDownSplit(8760, 4.7273), { down: "4.73", up: "8,755" });
+  assert.deepEqual(upDownSplit(720, 0.3888), { down: "0.389", up: "719.6" });
+  assert.deepEqual(upDownSplit(43800, 23.64), { down: "23.6", up: "43,776" });
+  assert.deepEqual(upDownSplit(100, 0), { down: "0", up: "100" });
+  assert.deepEqual(upDownSplit(100, 120), { down: "100", up: "0" });
+});
