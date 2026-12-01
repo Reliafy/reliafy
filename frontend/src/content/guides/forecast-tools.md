@@ -44,7 +44,7 @@ or both of these sections (each has **Add** and **Remove** at its right):
   through the running hours; work on the calendar counts on dates whatever the
   running.
 - **A part that fails**: its life, **Saved model** (it brings its own unit) or
-  **Type parameters** (the distribution, its parameters such as **Scale α** and
+  **Type parameters** (the distribution, its parameters such as **Scale η** and
   **Shape β**, and the **Unit**, hours unless you pick another: days, weeks,
   months, years, cycles, starts, km, miles or operations); its **Age now**, in
   the same unit; and what a failure needs (**if it fails**). Its failures are a chance, so they

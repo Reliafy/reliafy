@@ -9,7 +9,7 @@ test("β and α in plain words, read for the fitted values", () => {
   assert.match(paramMeaning("weibull", "beta", 0.6).text, /below 1/);
   assert.match(paramMeaning("weibull", "beta", 1.0).text, /about 1/);
   const a = paramMeaning("weibull", "alpha", 1440, "Hours");
-  assert.equal(a.name, "Scale α");
+  assert.equal(a.name, "Scale η");
   assert.match(a.text, /about 63% of units have failed/);
   assert.match(a.text, /Here, 1,440 hours\./);
 });

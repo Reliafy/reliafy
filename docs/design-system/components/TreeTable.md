@@ -50,4 +50,6 @@ While a focus is on (`focused`: `{name, onClear}`):
 ## Look
 
 - Rows are 30px tall on a wide screen (54px with two lines on a phone), indent 16px a level, the tree column sticky at the left with a `border` right edge.
+- The arrangement switch (Positions / Locations / Classes, `ArrangeSwitch`) sits on the pane's title line. Where the tree pane is under 420px (its default 320px, and a phone) its words go to `fs-12` with tighter padding and the title gives way first (cut short, whole in its tooltip): a choice is never an icon alone, and the switch never takes a second line (the tree keeps its rows).
+- On a phone there's no empty state beside the tree: a tab's main add action for the picked row goes on that row's second line as a `link` button (the Models tab's **Add a life model…** on a position with no model of its own).
 - The header row is `bg-subtle`, `caption` type in `text-secondary`. Pills in it (Pinned, Focused, Filtered by) are `accent-subtle` with an `accent-border`, `radius-full`, `fs-12` at 500 in `accent-text`; they cut short with the whole text in the tooltip.

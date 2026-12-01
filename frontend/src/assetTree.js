@@ -185,6 +185,14 @@ export function opensAsset(data, row, mode) {
   return assetOf(data, row) === row.key;
 }
 
+// The arrangement an asset opens in from its top row: a place opened by Positions draws as the
+// tree's heading, not a row, so the click landed on its first position instead (planning #1012:
+// a click on the generator set opened its Alternator). A place opens by Locations, where it is a
+// row and is the one picked; anything else keeps the arrangement on show.
+export function assetOpenMode(row, mode) {
+  return row?.type === "loc" && mode === "positions" ? "locations" : mode;
+}
+
 // The Explorer's address for an arrangement, with any other query
 // ({sel, place}; empty values left out).
 export function explorerPath(mode = "positions", extra = {}) {

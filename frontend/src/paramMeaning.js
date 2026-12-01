@@ -23,8 +23,8 @@ export function paramMeaning(distId, name, value, unit = "") {
       + "age makes no difference; above 1, it rises with age." + shapeReading(v) };
   }
   if (SHAPED.has(distId) && name === "alpha") {
-    return { name: "Scale α", text: distId === "weibull"
-      ? `The characteristic life: the age by which about 63% of units have failed, whatever the shape.${at ? ` Here, ${at}.` : ""} A larger α means longer lives.`
+    return { name: distId === "weibull" ? "Scale η" : "Scale α", text: distId === "weibull"
+      ? `The characteristic life: the age by which about 63% of units have failed, whatever the shape.${at ? ` Here, ${at}.` : ""} A larger η means longer lives.`
       : `The typical life: the age by which half the units have failed.${at ? ` Here, ${at}.` : ""} A larger α means longer lives.` };
   }
   if (distId === "expo_weibull" && name === "mu") {

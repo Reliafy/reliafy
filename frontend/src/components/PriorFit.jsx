@@ -11,6 +11,7 @@ import { AROUND_PARAMS, countsWords, libraryPriorWords } from "../fitDialog.js";
 import { fmt, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
+import { paramLabel } from "../paramLabels.js";
 
 // A fit with a prior, shared by every place that fits one: the Explorer's "Fit a life model…"
 // (FitLifeModel.jsx, a position's history) and New model's "With a prior" (FitFlow.jsx, a saved
@@ -20,7 +21,9 @@ import "./FitLifeModel.css";
 // fitDialog.js's (initialFit, bodyOf, problem); the arithmetic is the server's (fit_life.py).
 
 export const PARAM_NAMES = { weibull: ["alpha", "beta"], exponential: ["failure_rate"], lognormal: ["mu", "sigma"] };
-export const PARAM_WORDS = { alpha: "Characteristic life (alpha)", beta: "Shape (beta)", failure_rate: "Failure rate", mu: "mu", sigma: "sigma" };
+// Their labels (planning #1012): a Weibull's alpha is its scale (η), beta its shape (β).
+export const PARAM_WORDS = { alpha: paramLabel("weibull", "alpha"), beta: paramLabel("weibull", "beta"),
+  failure_rate: paramLabel("exponential", "failure_rate"), mu: paramLabel("lognormal", "mu"), sigma: paramLabel("lognormal", "sigma") };
 const UNITS = ["hours", "days", "weeks", "months", "years"];
 
 export function Range({ p }) {

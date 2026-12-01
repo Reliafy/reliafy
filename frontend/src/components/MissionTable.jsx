@@ -60,10 +60,20 @@ export function MissionsLanding({ row, onAdd = null }) {
   );
 }
 
+// A mission open in the pane with changes not yet saved or calculated (planning #1012): its row and
+// its phases' rows say so, rather than showing the figure worked out before the changes, which
+// reads as final (a one-phase 74.1% with three phases being set up).
+export const UNSAVED_TITLE = "Changed in the mission and not saved: Save (or Calculate) there to work it out with your phases.";
+export const isUnsavedMission = (r, unsavedId) => !!unsavedId && !isCovRow(r) && !isRuleRow(r) && r?.ref?.mission?.id === unsavedId;
+export function UnsavedChip() {
+  return <Chip tone="warning" title={UNSAVED_TITLE}>Not yet worked out with your phases</Chip>;
+}
+
 // One cell of a mission row (r.ref: {mission, rbd}); a phase row (r.ref.phase: {index, of,
 // duration}) has its place in the mission under Phases and its own length under Length, in the
 // mission's unit (the mission's row has their total). A phase's own chance is in the mission, opened.
-export function MissionCell({ r, col }) {
+export function MissionCell({ r, col, unsaved = null }) {
+  if (col.id === "reliability" && isUnsavedMission(r, unsaved)) return <UnsavedChip />;
   // Under a phase: a covariate's value in it (flagged when unset), what it feeds; a rule's state.
   if (isCovRow(r)) {
     const st = covStatus(r.ref.cov);
@@ -134,10 +144,11 @@ export function missionKindText(r) {
 // completes, then its length); Used by the RBD it's flown on (a covariate: the blocks it feeds).
 // The life-model columns (Mean life, B10, Confidence) have nothing for a mission.
 const AS_MISSION = { source: "phases", used: "rbd" };
-export function MissionModelCell({ r, col }) {
+export function MissionModelCell({ r, col, unsaved = null }) {
   if (col.id === "kind") return <span className="ml-kind">{missionKindText(r)}</span>;
   if (col.id === "numbers") {
     if (isCovRow(r) || isRuleRow(r)) return null;
+    if (isUnsavedMission(r, unsaved)) return <UnsavedChip />;
     // Not worked out yet (a mission never calculated, a phase with no result): its length alone.
     const worked = isPhaseRow(r) ? r.ref.result?.waiting || r.ref.result?.completes != null : !!r.ref.mission.result;
     const chance = worked ? MissionCell({ r, col: { id: "reliability" } }) : null;
@@ -150,7 +161,12 @@ export function MissionModelCell({ r, col }) {
 }
 
 // A row's second line on a phone.
-export function missionPhoneRow(r, rollup) {
+export function missionPhoneRow(r, rollup, unsaved = null) {
+  if (isUnsavedMission(r, unsaved)) {
+    const line = isPhaseRow(r) ? [phaseOfText(r.ref.phase), phaseLengthText(r.ref.phase, r.ref.mission.unit)]
+      : [phasesText(r.ref.mission), r.ref.mission.phases ? missionLengthText(r.ref.mission) : null];
+    return { line: line.filter(Boolean).join(" · "), status: <UnsavedChip /> };
+  }
   if (isCovRow(r)) {
     const st = covStatus(r.ref.cov);
     return { line: st.flag ? "" : st.text, status: st.flag === "needs" ? <Chip tone="warning">Needs a value</Chip> : st.flag ? <Chip tone="neutral">Not set</Chip> : null };

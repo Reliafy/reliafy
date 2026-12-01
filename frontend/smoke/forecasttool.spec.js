@@ -31,7 +31,7 @@ for (const width of [1440, 400]) {
     await shot(page, `after-blocked-${width}`);
     // The owner's case: Weibull scale 100, shape 2.2, 23 old, in the default unit (hours).
     await life.getByRole("radio", { name: "Type parameters" }).click();
-    await label(page, "Scale α (hours)").fill("100");
+    await label(page, "Scale η (hours)").fill("100");
     await label(page, "Shape β").fill("2.2");
     await label(page, "Age now").fill("23");
     await expect(page.getByRole("combobox", { name: "Unit", exact: true })).toHaveAttribute("data-value", "hours");

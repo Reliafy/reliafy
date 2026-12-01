@@ -6,7 +6,8 @@ import { unitInText } from "./components/unitText.js";
 
 // ``time``: the value is in the model's time unit; ``rate``: per unit time.
 export const PARAMS = {
-  weibull: { alpha: ["Scale α", "time"], beta: ["Shape β"] },
+  // A Weibull's scale is η to engineers (planning #1012); SurPyval stores it as alpha.
+  weibull: { alpha: ["Scale η", "time"], beta: ["Shape β"] },
   exponential: { failure_rate: ["Failure rate λ", "rate"] },
   normal: { mu: ["Mean μ", "time"], sigma: ["Std dev σ", "time"] },
   lognormal: { mu: ["Log-mean μ"], sigma: ["Log-std σ"] },

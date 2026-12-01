@@ -98,8 +98,8 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
   await page.getByRole("radio", { name: "With a prior" }).click();
   await choose(page.getByLabel("Prior", { exact: true }), "params");
   await expect(page.getByRole("button", { name: "Fit with the prior" })).toBeDisabled();
-  await page.getByLabel("Characteristic life (alpha)").fill("1000");
-  await page.getByLabel("Shape (beta)").fill("2");
+  await page.getByLabel(/^Scale η/).fill("1000");
+  await page.getByLabel("Shape β").fill("2");
   await page.getByRole("button", { name: "Fit with the prior" }).click();
   await expect(page.getByText(/the best B10 is about/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("90% credible band")).toBeVisible();
@@ -320,7 +320,7 @@ test("replacement over a shutdown calendar: the rule, the next months and one un
   await page.getByRole("radio", { name: "Shutdown calendar" }).click();
   await expect(page).toHaveURL(/mode=calendar/);
   await page.getByRole("radio", { name: "Parameters" }).click();
-  await page.getByLabel(/Scale α/).fill("365");
+  await page.getByLabel(/Scale η/).fill("365");
   await page.getByLabel(/Shape β/).fill("2");
   await page.getByRole("combobox", { name: "Model time unit" }).click();
   await page.getByRole("option", { name: "Days", exact: true }).click();

@@ -500,8 +500,8 @@ test("a Bayesian update from numbers I know, on a position whose class has no mo
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "params");
   await expect(dialog).not.toContainText("no history besides");
   await expect(dialog).toContainText("Give the prior's numbers.");
-  await dialog.getByLabel("Characteristic life (alpha)").fill("4");
-  await dialog.getByLabel("Shape (beta)").fill("2");
+  await dialog.getByLabel(/^Scale η/).fill("4");
+  await dialog.getByLabel("Shape β").fill("2");
   await choose(dialog.getByLabel("Unit"), "years");
   // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be "Working it
   // out…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
@@ -543,11 +543,13 @@ test("a position's row menu on the Modelling tab is two levels, and Enter parame
   await page.getByRole("menuitem", { name: "Life model", exact: true }).click();
   await page.getByRole("menu", { name: "Life model" }).getByRole("menuitem", { name: "Enter parameters…" }).click();
   const dialog = page.getByRole("dialog", { name: "Enter parameters" });
-  await dialog.getByLabel("Characteristic life (alpha)").fill("5000");
-  await dialog.getByLabel("Shape (beta)").fill("1.5");
+  await dialog.getByLabel(/^Scale η/).fill("5000");
+  await dialog.getByLabel("Shape β").fill("1.5");
   await dialog.getByRole("button", { name: "Save and attach" }).click();
   await expect(dialog).toHaveCount(0);
-  const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Menu pump ${tag} (entered)` }) });
+  // Named after the part it's for, with no "(entered)" (#1012): the row whose kind is the model's.
+  const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Menu pump ${tag}` }) })
+    .filter({ has: page.locator(".mt-c-kind", { hasText: "Weibull" }) });
   await expect(model.locator(".mt-c-kind")).toContainText("Weibull");
   await expect(model.locator(".mt-c-numbers")).toContainText("Life 5,000 hours");
   await expectHealthy(page, problems, { label: "the Modelling row menu" });
@@ -578,12 +580,33 @@ test("Add a life model… from the Summary opens the parameters form beside the 
       await shot(page, `add-life-form-${width}`);
       await form.getByRole("button", { name: "Save and attach" }).click();
       await expect(form).toHaveCount(0);
-      const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Fuel pump ${tag} (entered)` }) });
+      // Named after the position, with no "(entered)" (#1012): the model's row is the one with a kind.
+      const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Fuel pump ${tag}` }) })
+        .filter({ has: page.locator(".mt-c-kind", { hasText: "Exponential" }) });
       await expect(model.locator(".mt-c-numbers")).toContainText("8,000");
       await expectHealthy(page, problems, { label: "Add a life model" });
     }
     expect(await sideways(page)).toBeLessThanOrEqual(width);
   }
+});
+
+// On a phone the tree is the screen, with no empty state beside it (#1012): the picked position with
+// no model of its own has Add a life model… on its row, opening the same form.
+test("Add a life model… on a phone: on the picked position's row in the Models tab", async ({ page, request, problems }) => {
+  const tag = `q${Date.now()}`;
+  const pump = await postOk(request, `${M}/positions`, { name: `Phone life ${tag}` });
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=models`);
+  const add = row(page, pump.id).getByRole("button", { name: "Add a life model…" });
+  await expect(add).toBeVisible();
+  await add.click();
+  const form = page.locator(".ml-add-life");
+  await expect(form).toBeVisible();
+  await expect(form.getByLabel(/^Scale η/)).toBeVisible();
+  await expect(form.getByLabel("Shape β")).toBeVisible();
+  await expect(form.getByLabel("Name")).toHaveValue(`Phone life ${tag}`);
+  expect(await sideways(page)).toBeLessThanOrEqual(400);
+  await expectHealthy(page, problems, { label: "Add a life model on a phone" });
 });
 
 test("the Modelling row menu at 400 px: groups open in place", async ({ page, request }) => {

@@ -314,8 +314,13 @@ function FitModal({ positionId, onClose, onDone }) {
                  new_item: { name, serial, part_number: partNumber, manufacturer },
                  ...(unknown ? { date_unknown: true } : { on: onText, from_precision: on.precision }),
                }))}>
-      <Field label="Item"><input autoFocus value={name} placeholder="e.g. Rheem 315 L electric" onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Serial (optional)"><input value={serial} onChange={(e) => setSerial(e.target.value)} /></Field>
+      {/* Item vs serial (planning #1012: a serial typed into Item became the item's name, with no serial). */}
+      <Field label="Item name" help="What the item is, as you'd call it: its make and model or part name. Its serial goes in the next box.">
+        <input autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="Serial number (optional)" help="The number on this one unit, such as ENG-1123: it tells this unit apart from others of the same kind.">
+        <input value={serial} placeholder="e.g. ENG-1123" onChange={(e) => setSerial(e.target.value)} />
+      </Field>
       <Field label="Part or model number (optional)"><input value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
       <Field label="Manufacturer (optional)"><input value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
       {!unknown && <RoughDateField label="Fitted on" value={on} onChange={setOn} max={today()} />}

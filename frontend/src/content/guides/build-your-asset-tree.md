@@ -92,7 +92,9 @@ several positions would be counted more than once.
 ## Fit the items
 
 Pick a position in the Explorer: its **Summary** shows what's fitted, with
-**Fit an item…** where nothing is (also in the position's **⋯** menu). Give the
+**Fit an item…** where nothing is (also in the position's **⋯** menu). The
+**Item name** says what it is (its make and model, or part name); its **Serial
+number**, the one on that unit, goes in the box below. Give the
 date it went in (the month or the year will do), or tick **Date unknown** if
 nobody knows: its age is then counted from today, the least it can be, and
 every forecast and age says the fitted date is unknown until you correct it.
