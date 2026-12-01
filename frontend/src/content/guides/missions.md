@@ -60,6 +60,17 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
   way the mission gets an RBD of its own (a copy), so changing it never changes
   the original.
 
+**A position with more than one life model** (fatigue by landings and seal
+leaks by flight hours, say) counts every one: each is its own block, in
+series, so either way of failing ends the mission. Each runs on its own
+measure: a model in landings or cycles uses the landings each phase counts,
+or its usage rate. Two models for the same failures (a design figure and a
+field fit, both for every failure, or both for the same failure mode) are
+alternatives, so only the one in use counts. The answers name the models
+combined and any left out; give each model its failure mode on the Models
+tab to combine them. A mission added on one model's row runs on that model
+alone.
+
 The mission starts with one phase covering its whole length. Add phases, give
 each its covariates (a constant value, or a schedule over the phase) and say
 which blocks each needs, just as in
