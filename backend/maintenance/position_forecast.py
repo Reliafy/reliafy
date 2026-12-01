@@ -185,11 +185,21 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
         counter = m._use_counter(pos["id"], "hours")
         above = counter is not None
     readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
+    held_by = svc._subject(m.s, m.org, counter) if above else None
+
+    def said(basis: dict) -> dict:
+        # Counted on a meter above it: say which (the seal's hours are its pump's meter).
+        if not held_by:
+            return basis
+        return {**basis, "text": f"{basis['text']}; {svc.meter_words(counter, held_by)}",
+                "meter": {"id": counter["id"], "name": counter.get("name") or "",
+                          "on": {"id": held_by["id"], "name": held_by.get("name") or ""}}}
+
     if counter and readings:
         mapped = m._usage_map(pos["id"], counter, readings, root, start=start.isoformat(),
                               end=end_excl.isoformat())
         if mapped is not None:
-            return {"usage": mapped["usage"], "basis": mapped["basis"], "counter": counter, "readings": readings,
+            return {"usage": mapped["usage"], "basis": said(mapped["basis"]), "counter": counter, "readings": readings,
                     "above": above}
     duty = m.duty_of(pos["id"], root)
     if duty is not None:
@@ -209,15 +219,16 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
         usage = svc.meter_usage(start, end_excl, last, per_day)
         text = f"{svc.rate_text(per_day)}, anchored on {float(last['value']):,.6g} h on {_short(last['on'])}"
         return {"usage": usage, "counter": counter, "readings": readings, "above": above,
-                "basis": {"kind": "rate", "text": text, "rate_per_day": _num(per_day),
-                          "reading": {"value": last["value"], "on": last["on"][:10]}}}
+                "basis": said({"kind": "rate", "text": text, "rate_per_day": _num(per_day),
+                               "reading": {"value": last["value"], "on": last["on"][:10]}})}
     if strict:
         usage = svc.meter_usage(start, end_excl, last)
         value = float(last["value"]) if last else 0.0
         anchor = (f", from {value:,.6g} h on {_short(last['on'])}" if last else ", counted from 0 h today (no hours reading)")
-        return {"usage": usage, "counter": counter, "readings": readings,
-                "basis": {"kind": "continuous", "reading": {"value": value, "on": last["on"][:10] if last else start.isoformat()},
-                          "text": f"{CONTINUOUS_NOTE}{anchor}"}}
+        basis = {"kind": "continuous", "reading": {"value": value, "on": last["on"][:10] if last else start.isoformat()},
+                 "text": f"{CONTINUOUS_NOTE}{anchor}"}
+        return {"usage": usage, "counter": counter, "readings": readings, "above": above,
+                "basis": said(basis) if last else basis}
     return None
 
 

@@ -722,6 +722,13 @@ def _url(value) -> str:
 CONTINUOUS_TEXT = "No duty or readings: assuming it runs all the time (24 h a day)"
 
 
+def meter_words(counter: dict, on: dict | None) -> str:
+    """Which meter a number was counted on, when it's on a position above: "counted on BP-2
+    hours (on Booster pump BP-2)"."""
+    name = counter.get("name") or "its hours counter"
+    return f"counted on {name} (on {on.get('name') or 'the position above'})" if on else f"counted on {name}"
+
+
 def rate_text(per_day: float) -> str:
     return f"From its running-hours readings, about {per_day:,.3g} h a day (no duty set)"
 
@@ -2203,16 +2210,37 @@ def _counter_on(s: GraphStore, org: str, node_id: str, unit: str) -> dict | None
     return sorted(points, key=lambda mp: mp["name"].lower())[0] if points else None
 
 
+def _use_counter_at(s: GraphStore, org: str, node_id: str, unit: str) -> dict | None:
+    """The counter that counts ``node_id``'s use in ``unit``: its own, else the nearest
+    position (or item) above it with one. A propeller runs whenever its air vehicle flies,
+    so its flight hours are the air vehicle's. Ages (``Maintenance._use_counter``), tasks by
+    use (:func:`_task_point`) and the forecasts' hours maps all find their meter this way."""
+    seen = set()
+    while node_id and node_id not in seen:
+        seen.add(node_id)
+        counter = _counter_on(s, org, node_id, unit)
+        if counter is not None:
+            return counter
+        parents = s.out(org, node_id, "PART_OF")
+        node_id = parents[0]["id"] if parents else None
+    return None
+
+
 def _task_point(s: GraphStore, org: str, task: dict) -> dict | None:
-    """The use counter a task by use goes by: the one chosen, else its subject's (the
-    position's, or the item's own) counter in the task's unit."""
+    """The use counter a task by use goes by: the one chosen, else its subject's counter in
+    the task's unit: a position's own, else the nearest above it (as ages find theirs,
+    :func:`_use_counter_at`); an item's own."""
     chosen = task.get("point_id") or task.get("meter_id")
     if chosen:
         return s.node(org, chosen)
+    subject = None
     for unit in (task.get("unit"), task.get("also_unit")):
         if unit and not _is_calendar(unit):
-            subject = _subject(s, org, task)
-            point = subject and _counter_on(s, org, subject["id"], unit)
+            subject = subject or _subject(s, org, task)
+            if not subject:
+                return None
+            point = (_use_counter_at(s, org, subject["id"], unit) if subject["label"] == "Position"
+                     else _counter_on(s, org, subject["id"], unit))
             if point:
                 return point
     return None
@@ -6825,8 +6853,15 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             return {"limit": limit, "next_due": None, "note": "needs counter readings"}
         holder = subject if subject.get("label") == "Position" else None
         mapped = self._usage_map(holder["id"], meter, readings) if holder else None
-        return {"limit": limit, **self._due_from(task, interval, readings, base, {
-            "id": meter["id"], "name": meter["name"], "unit": meter["unit"]}, mapped=mapped)}
+        brief = {"id": meter["id"], "name": meter["name"], "unit": meter["unit"]}
+        on = _subject(self.s, self.org, meter)
+        if holder and on and on["id"] != holder["id"]:
+            # Counted on a meter above it (the pump's, for its seal): say which.
+            brief["on"] = {"id": on["id"], "name": on.get("name") or ""}
+        due = self._due_from(task, interval, readings, base, brief, mapped=mapped)
+        if brief.get("on") and isinstance(due.get("basis"), dict) and due["basis"].get("text"):
+            due["basis"] = {**due["basis"], "text": f"{due['basis']['text']}; {meter_words(meter, on)}"}
+        return {"limit": limit, **due}
 
     def _reading_moment(self, r: dict, zone: str | None) -> datetime:
         """When a reading was taken, as wall-clock time at the site: its time of day where it
@@ -16990,11 +17025,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         """The counter that counts a position's use in ``unit``: its own, else the nearest
         position (or item) above it with one. A propeller runs whenever its air vehicle
         flies, so its flight hours are the air vehicle's."""
-        for node_id in (position_id, *self._ancestor_ids(position_id)):
-            counter = _counter_on(self.s, self.org, node_id, unit)
-            if counter is not None:
-                return counter
-        return None
+        return _use_counter_at(self.s, self.org, position_id, unit)
 
     def life_units(self, position_class: str) -> list[str]:
         """The units a class's lives can be counted in: days, and the unit of every use
