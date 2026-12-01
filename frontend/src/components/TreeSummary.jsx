@@ -28,7 +28,10 @@ import ClassCosts from "./ClassCosts.jsx";
 import { pastFitments } from "../fittedHistory.js";
 import { AddSeveral, FitEveryEmpty } from "./BulkSetup.jsx";
 import AddCounter from "./AddCounter.jsx";
+import { unlinkModel } from "./ModelTable.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import { offersFitAll } from "../bulkSetup.js";
+import { likeParts, likePartsText } from "../likeParts.js";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
 // column, a readable width at most. Status chips and the description first,
@@ -449,7 +452,7 @@ function insideChips(k) {
   );
 }
 
-function Inside({ r, display, onSelect, add, here = null, design = false, more = [] }) {
+function Inside({ r, display, onSelect, add, here = null, design = false, more = [], redundancy = null }) {
   const [sort, setSort] = useState("tree");
   // Work management off (workManagement.js): no sort by overdue or open work.
   const workOrders = useWorkManagementOn();
@@ -465,6 +468,10 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
     return [...rows].sort((a, b) => cmp(a, b) || byName(a, b));
   }, [r, display, sort]);
   if (!r.kids.length && !add && !here) return null;
+  // Like parts inside (Motor 1–8): Redundancy… says which back each other up (#1013).
+  const like = redundancy && r.type === "pos" && !ofItems
+    ? likeParts(r.kids.map((k) => display.rows.get(k)).filter((k) => k?.type === "pos").map((k) => ({ name: k.ref.name, position_class: k.ref.position_class })))
+    : null;
   const metaOf = (k) => {
     if (ofItems) return [k.ref.serial && `Serial ${k.ref.serial}`, where(k) || "No home yet"].filter(Boolean).join(" · ");
     const s = k.sum;
@@ -500,6 +507,12 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
           ))}
         </ul>
       )}
+      {like && (
+        <p className="td-quiet td-like">
+          {likePartsText(like)}{" "}
+          <button type="button" className="link" onClick={redundancy.onSelect}>Redundancy…</button>
+        </p>
+      )}
       {kids.length > SHOWN_INSIDE && (
         <p className="td-quiet">Showing the first {SHOWN_INSIDE} of {kids.length.toLocaleString("en-AU")}. Filter the tree to find the rest.</p>
       )}
@@ -521,17 +534,22 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
 // none, so the way to add one is visible where a first-timer looks (it opens the parameters form
 // beside the Models tab's table). `add` is the page's {onSelect, disabled, reason}; `open` shows the
 // Models tab. A position with several shows the one in use.
-function LifeModel({ r, add, open, version }) {
+//   `onChanged(text)`: after Unlink… (#1013: a model attached to the wrong position comes off from
+//   here too, as the Models tab's row menu does it; the model stays in Models).
+function LifeModel({ r, add, open, version, onChanged = null }) {
+  const confirm = useConfirm();
   const [links, setLinks] = useState(null);
+  const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
     setLinks(null);
     listPositionModels([r.key]).then((d) => alive && setLinks((d.links || []).filter((l) => l.position_id === r.key)))
       .catch(() => alive && setLinks([]));
     return () => { alive = false; };
-  }, [r.key, version]);
+  }, [r.key, version, n]);
   if (links == null) return null;
   const link = links.find((l) => l.in_use) || links[0] || null;
+  const unlink = () => unlinkModel(confirm, link, (text) => { setN((x) => x + 1); onChanged?.(text); });
   const name = link ? (link.model?.name || link.name || "a model that's gone") : "";
   const numbers = link?.model ? headline(link.model) : "";
   return (
@@ -542,6 +560,7 @@ function LifeModel({ r, add, open, version }) {
           <strong>{name}</strong>{" · "}{inUseWords(link)}{numbers ? ` · ${numbers}` : ""}
           {links.length > 1 ? ` (${links.length.toLocaleString("en-AU")} attached, this one in use)` : ""}
           {open && <> · <button type="button" className="link" onClick={open}>Open in Models</button></>}
+          {add && !add.disabled && <> · <button type="button" className="link" onClick={unlink}>Unlink…</button></>}
         </p>
       ) : (
         <p className="td-quiet">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
@@ -709,8 +728,9 @@ export default function TreeSummary({
   const lifeOpen = actions.find((a) => a.id === "life-open") || null;
   // Add a counter… (#1006): the page's, offered on an asset's or a position's Summary.
   const canCount = actions.find((a) => a.id === "counter-add") || null;
+  const redundancy = actions.find((a) => a.id === "redundancy-open") || null;
   const [counting, setCounting] = useState(null); // the row key whose Add a counter form is open
-  const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done", "counter-add", "life-add", "life-open"].includes(a.id));
+  const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done", "counter-add", "life-add", "life-open", "redundancy-open"].includes(a.id));
   const [fitting, setFitting] = useState(null); // {key, kind}
   // Many parts at once (#1007): Add several… (a position's, a product's) and Fit every empty
   // position… (an asset's or a built item's), their forms under Directly inside.
@@ -759,7 +779,8 @@ export default function TreeSummary({
       )}
       <Rollup r={row} design={design} />
       {children}
-      {row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version} />}
+      {row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version}
+                                                                       onChanged={(text) => fitDone?.onSelect?.(text)} />}
       {row.type === "pos" && design && <BuiltAs state={position} />}
       {row.type === "loc" && <LocationClass r={row} design={design} />}
       {row.type === "pos" && !design && <Work r={row} state={position} today={today} fullPage={fullPage} logEvent={logEvent} />}
@@ -768,7 +789,7 @@ export default function TreeSummary({
       {row.type === "pos" && (
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
       )}
-      <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} more={more} />
+      <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} more={more} redundancy={redundancy} />
       {bulkKind === "several" && (
         <AddSeveral key={`${row.key}:several`} parent={{ id: row.key, name: row.ref.name || "this position" }}
                     onChanged={bulkChanged} onClose={bulkClose} />

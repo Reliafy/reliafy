@@ -823,6 +823,9 @@ button.rw-cklink {
    way up beside it gives way (its steps are cut short, their names in their
    tooltips). */
 .tt-msg.error { flex: 0 0 auto; max-width: 100%; }
+/* A message with one next step (#1013: "Use it on other positions too…"): never cut off. */
+.tt-msg.has-act { max-width: 100%; white-space: normal; }
+.tt-msg .tt-msg-act { font-size: inherit; padding: 0; min-height: 0; }
 .tt-main {
   position: relative; /* the table's scroll shadows sit over it */
   flex: 1 1 auto;

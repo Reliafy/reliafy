@@ -61,11 +61,20 @@ model** section of its **Summary** (which says which model it has, once it
 has one). It opens the parameters form beside the table, not in a dialog: the
 distribution, the unit (a measure of use or calendar time), then the numbers.
 A Weibull asks for its **Scale η**, the characteristic life, and its
-**Shape β**. An exponential takes its **MTBF** first and shows the failure
-rate it means under it (or the other way round). The model is named after the
-position (Motor 5); rename it there or later in Models. **Fit one from it
-instead** in the form, or **Fit from failure history…** beside it, fits one
-from the position's history.
+**Shape β**. An exponential takes one figure, its **MTBF**, and shows the
+failure rate it means under it; **Give a failure rate instead** takes the rate
+the other way round. Until the numbers are in, a line under **Save and attach**
+says what's still missing. The model is named after the position (Motor 5);
+rename it there or later in Models. **Where the numbers come from** (optional:
+**Supplier's figure**, **Handbook** or **Our estimate**, with a reference such as
+the data sheet) is kept with the model and shown as its **Source** in the table.
+**Fit one from it instead** in the form, or **Fit from failure history…** beside
+it, fits one from the position's history.
+
+Once it's saved, the message at the top offers **Use it on other positions
+too…**: the same model on the other motors, typed once. Attached to the wrong
+position? **Unlink…** in the Summary's **Life model** section (or on the
+model's row) takes it off; the model stays in Models.
 
 The heading's **…** (and a position's **⋯**) has three groups, **Life
 model**, **RBD** and **Prediction**; point at one (or press →) to see its

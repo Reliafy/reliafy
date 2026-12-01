@@ -10,6 +10,8 @@
 }
 .td-quiet { color: var(--text-secondary); font-size: var(--fs-13); }
 p.td-quiet { margin: 0; }
+/* Like parts inside, with Redundancy… (#1013). */
+p.td-quiet.td-like { margin-top: var(--space-2); }
 .td-sum .td-status { display: flex; }
 .td-sum .td-status .chip { white-space: normal; text-align: left; }
 /* A chip that opens the tab explaining it (risk now, counters): the chip is the link. */

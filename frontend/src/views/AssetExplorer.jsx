@@ -599,7 +599,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const [tsort, setTsort] = useState(null);
   const [excel, setExcel] = useState(null); // null: not asked yet
   const [assigning, setAssigning] = useState(null); // a "No functional failure yet" row: Assign to a functional failure…
-  const say = (text, tone = "ok", { fade = false } = {}) => setMessage({ text, tone, at: Date.now(), fade });
+  // `action` {label, onSelect}: one next step offered with the message (a link after it).
+  const say = (text, tone = "ok", { fade = false, action = null } = {}) => setMessage({ text, tone, at: Date.now(), fade, action });
   // A message about a change made from the Summary tab's row menu goes after a while.
   useEffect(() => {
     if (!message?.fade) return undefined;
@@ -1311,6 +1312,15 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     if (!(await leavePane())) return;
     openPane("redundancy", position);
   };
+  // The Summary's Redundancy… (#1013: a parent with like parts inside): the Models tab first, then
+  // its pane, once the tab is up (both change the address, so one after the other).
+  const redundancyNext = useRef(null);
+  useEffect(() => {
+    if (!modelsOn || !redundancyNext.current || !data) return;
+    const position = redundancyNext.current;
+    redundancyNext.current = null;
+    openRedundancy(position);
+  }, [modelsOn, data]); // eslint-disable-line react-hooks/exhaustive-deps
   // A covariate model with covariates fixed at the position (?bind=<source>:<ref>&on=<position>).
   const openBind = (position, binding, { link = null, name = "" } = {}) =>
     openPane("bind", position, { link, start: { name }, rbd: bindingParam(binding.source, binding.ref) });
@@ -3149,7 +3159,12 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       dragging: drag ? new Set(drag.src.kind === "task" || drag.src.kind === "copy" ? [] : drag.src.keys) : null,
     } : null,
   } : null;
-  const msg = message && <p className={"tt-msg " + message.tone} role="status" title={message.text}>{message.text}</p>;
+  const msg = message && (
+    <p className={"tt-msg " + message.tone + (message.action ? " has-act" : "")} role="status" title={message.text}>
+      {message.text}
+      {message.action && <>{" "}<button type="button" className="link tt-msg-act" onClick={() => { const a = message.action; setMessage(null); a.onSelect(); }}>{message.action.label}</button></>}
+    </p>
+  );
   // The panel's heading and tabs, in the two slim rows over the tree on both
   // tabs (a wide screen): the same elements on each, so nothing in them is
   // drawn afresh and the focus stays on the tab picked.
@@ -3449,6 +3464,12 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     { id: "fit-done", onSelect: (text) => { load(); if (text) say(text, "ok", { fade: true }); } },
     // The Summary's Add a counter… (#1006): an asset's or a position's, its form in the panel.
     ...(r.type === "pos" && !viewOnly ? [{ id: "counter-add" }] : []),
+    // Redundancy… (#1013): offered under Directly inside when like parts sit there.
+    ...(r.type === "pos" ? [{ id: "redundancy-open", onSelect: () => {
+      const position = { id: r.key, name: r.ref.name || "(no name)", type: r.type, ...classFields(r.ref) };
+      if (modelsOn) openRedundancy(position);
+      else { redundancyNext.current = position; setTab("models"); }
+    } }] : []),
     // The Summary's Life model section (#1005): Add a life model… opens the parameters form beside the
     // Models tab's table on this position; Open in Models shows the tab.
     ...(r.type === "pos" ? [
@@ -3508,13 +3529,23 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   }, (e) => say(e.message, "error"));
   const neverFailsHere = modelsLanding && !!posRow.ref.never_fails;
   const landingOff = viewOnly ? { disabled: true, reason: viewOnly } : {};
+  // A life model just typed in and attached: offered on the other positions at once (#1013: Use on
+  // several positions… went unfound on the row menu), as that row's own Use on several positions… does.
+  const savedLife = (made, text, position) => {
+    if (!made?.id || viewOnly) return say(text);
+    say(text, "ok", { action: { label: "Use it on other positions too…",
+      onSelect: () => leavePane().then((ok) => ok && openPane("useon", position, { link: made, rbd: made.id })) } });
+  };
   const modelLandingSide = lifeAddRow ? (
     <div className="rw tt-side">
       {phone && <div className="rw-scrim" onClick={() => setLifeAdd(null)} aria-hidden="true" />}
       <ParamsPanel key={lifeAddRow.key} position={{ id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position" }}
                    onCancel={() => setLifeAdd(null)}
                    onFit={() => { setLifeAdd(null); attachAt(lifeAddRow.key, "model-attach-fit-life"); }}
-                   onDone={(made, text) => { setLifeAdd(null); say(text); pmodels.load(lifeAddRow.key); }} />
+                   onDone={(made, text) => {
+                     const position = { id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position" };
+                     setLifeAdd(null); savedLife(made, text, position); pmodels.load(lifeAddRow.key);
+                   }} />
     </div>
   ) : modelsLanding ? (
     <div className="rw tt-side">
@@ -3979,7 +4010,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       )}
       {modelModal?.kind === "params" && (
         <ParamsModal position={modelModal.position} link={modelModal.link || null} onClose={() => setModelModal(null)}
-                     onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); pmodels.load(at); }} />
+                     onDone={(made, text) => {
+                       const position = modelModal.position;
+                       setModelModal(null); savedLife(made, text, position); pmodels.load(made?.position_id || position.id);
+                     }} />
       )}
       {modelModal?.kind === "rbd-link" && (
         <RbdLinkModal position={modelModal.position} onClose={() => setModelModal(null)}

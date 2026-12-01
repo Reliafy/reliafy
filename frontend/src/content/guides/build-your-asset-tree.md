@@ -70,6 +70,11 @@ makes Motor 1 to Motor 8. **Check** shows the names first, a name already there
 is skipped, and **Undo** takes them back. The tree's last row has it too,
 beside **New position inside** (a product's eight motors, before any exist).
 
+With like parts inside (Motor 1 to Motor 8, or positions of one class),
+**Directly inside** offers **Redundancy…**: say which back each other up (any 7
+of the 8 motors, or a pump on duty and one on standby). It opens beside the
+Models tab's table, where an RBD built from what's inside takes the sets.
+
 In the Explorer arranged by **Locations**, a place's menu has **New position
 here** too: the new position is at that place.
 
