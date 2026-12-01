@@ -23,6 +23,12 @@ mission sits under the position it lives on, with its phases under it, then
 each phase's covariates and node status rules. The heading counts them: "2 here
 · 3 on 2 positions below".
 
+A diagram that isn't on any product or asset (two camp generators drawn on
+their own, say) takes its phases in the RBD builder instead: open it, then the
+**⋯** menu at the right of the toolbar, **Phased mission…** (see
+[phased missions](/guides/phased-missions)). Standby, start chances and
+starts or landings by phase work there too.
+
 Missions also still show under the model each runs on, on the **Models** tab.
 
 ## Make one
