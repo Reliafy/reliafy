@@ -1,6 +1,6 @@
 # ForecastLinks
 
-**Forecast › Cost · Spares · Hours**: a position's visible way to the left menu's forecast tool, filled in from that position and everything below it (its models, ages, operating plan and costs). In code: `components/ForecastLinks.jsx`; the addresses come from `forecastLinks` in `explorerTasks.js`, the same ones as the Maintenance tab's row menu **Open in ›** (see `ContextMenu`).
+**Forecast: Cost · Spares · Hours**: a position's visible way to the left menu's forecast tool, filled in from that position and everything below it (its models, ages, operating plan and costs). In code: `components/ForecastLinks.jsx`; the addresses come from `forecastLinks` in `explorerTasks.js`, the same ones as the Maintenance tab's row menu **Open in ›** (see `ContextMenu`).
 
 ## Where it goes
 
@@ -12,7 +12,7 @@ The rule it keeps (Derryn, 23 Nov 2026): quick tools live in the left menu; the 
 
 ## Look
 
-- A small `text-secondary` lead, "Forecast ›" (`fs-13`/`lh-13` at 500), then one `secondary sm` button per view, `space-2` apart.
+- A small `text-secondary` lead, "Forecast" (`fs-13`/`lh-13` at 500), then one `secondary sm` button per view, `space-2` apart. The lead is a plain label: no chevron, nothing that reads as a link (people clicked "Forecast ›" and nothing happened). Where a heading already says Forecast (the Summary's `Section`), `lead={false}` leaves it out.
 - It wraps on a phone (40px touch targets come from the phone rule); in a heading it stays on one line.
 - Each button's name for a screen reader says what and where: "Cost forecast for P-201".
 
@@ -22,3 +22,4 @@ The rule it keeps (Derryn, 23 Nov 2026): quick tools live in the left menu; the 
 - `root` — the asset opened (`?root=`), passed on so the tool stays inside it.
 - `design` — true on a product's design: draws nothing.
 - `className` — extra classes (`fc-links-pane` in the Operations pane).
+- `lead` — false: no "Forecast" label (under a heading that already says it).

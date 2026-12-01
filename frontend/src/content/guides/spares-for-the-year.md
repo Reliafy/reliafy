@@ -12,7 +12,7 @@ hidden: true
 The Explorer's **Forecast…** and its **Spares for the year** have moved
 (23 Nov 2026): a quick spares forecast is now a tool in the left menu.
 
-Pick a position in the Explorer and choose **Forecast › Spares** on its
+Pick a position in the Explorer and choose **Spares** under **Forecast** on its
 **Summary** or **Operations** tab, or, on the **Maintenance** tab, **Open in ›
 Spares forecast** in a position's, a task's or a work package's menu. **Decisions › Forecasts › Spares
 forecast** opens filled in from that row and everything below it, and gives the

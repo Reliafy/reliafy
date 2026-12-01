@@ -3216,6 +3216,11 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
                 meta={ptasks.tasks ? <span className="tt-rollup mt-rollup">{taskRollup(taskHolder, true)}</span> : null}
+                actions={!viewOnly ? (
+                  // The visible way to add a task here (the persona runs, Dec 2026: Add task… only in the ⋯ went unfound).
+                  <button type="button" className="secondary sm" onClick={() => addTaskAt(taskHolder)}
+                          aria-label={`Add a task to ${taskHolder.ref?.name || "this position"}`}><PlusIcon /> Add task…</button>
+                ) : null}
                 menu={headMenu(posRow, taskMenu)} />
   ) : missionTabOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}

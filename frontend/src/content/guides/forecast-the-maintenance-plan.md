@@ -12,7 +12,7 @@ hidden: true
 The Explorer doesn't forecast any more (23 Nov 2026): a quick forecast is a tool
 in the left menu, and a deliberate, saved one is a mission on the Models tab.
 
-Pick a position in the Explorer and use **Forecast ›** on its **Summary** tab
+Pick a position in the Explorer and use the **Forecast** buttons on its **Summary** tab
 (or in the heading of its **Operations** tab): **Cost**, **Spares** or
 **Hours**. On the **Maintenance** tab, a position's, a task's or a work
 package's menu has the same under **Open in ›**. The tool in **Decisions › Forecasts** opens filled in from
