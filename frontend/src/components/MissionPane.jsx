@@ -721,7 +721,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
               <MissionSetup value={setup} onChange={setSetup} withLength tried={tried} disabled={busy} sections
                             runsOn={(
                               <Field label="Runs on" error={tried && runsWhy ? runsWhy : null}
-                                     help={picked?.value === "tree" ? "In series: the tree doesn't say which positions back each other up. Rewire its RBD where some do."
+                                     help={picked?.value === "tree" ? `${picked.hint}.`
                                        : picked ? `${picked.hint}. It gets its own copy, so the original never changes.` : null}>
                                 <Select value={pick} disabled={busy || !runsOn.length} onChange={(e) => setPick(e.target.value)}>
                                   {runsOn.map((o) => <option key={o.value} value={o.value}>{o.label}{o.value.startsWith("rbd:") ? ` (${o.hint.toLowerCase()})` : ""}</option>)}

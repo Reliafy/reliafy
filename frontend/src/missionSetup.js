@@ -76,9 +76,13 @@ export function setupForm(saved) {
 
 export const sameSetup = (a, b) => JSON.stringify(setupBody(a)) === JSON.stringify(setupBody(b));
 
+// What the tree option builds: the redundancy sets marked in the tree are kept (k of n, standby);
+// only the positions in no set go in series.
+export const TREE_HINT = "Redundancy sets marked in the tree are kept (k of n, standby); positions in no set go in series. Rewire its RBD where others back each other up";
+
 // What a new mission can run on, from the tree (graftMissions' rows): each saved, non-repairable
 // RBD on this position or one below it ("Pump station RBD · at Pump station"), the position's own
-// tree in series when it has positions inside, and its own model in use when it has none (a leaf).
+// tree (its redundancy sets kept) when it has positions inside, and its own model in use when it has none (a leaf).
 // [{value, label, hint}]: value "rbd:<link id>", "tree" or "model".
 export function runsOnOptions(rows, positionKey) {
   const out = [];
@@ -95,7 +99,7 @@ export function runsOnOptions(rows, positionKey) {
     for (const k of [...(r.kids || [])].reverse()) stack.push(k);
   }
   const inside = (top.kids || []).some((k) => rows.get(k)?.type === "pos") || top.inside;
-  if (inside) out.push({ value: "tree", label: "Its positions, in series", hint: "Every position inside, in series: rewire its RBD where some back each other up" });
+  if (inside) out.push({ value: "tree", label: "Built from its positions", hint: TREE_HINT });
   else if (top.hasModel) out.push({ value: "model", label: "Its model in use", hint: "One block: this position's own life or covariate model" });
   return out;
 }

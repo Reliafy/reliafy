@@ -58,6 +58,10 @@ test("runs on: every saved non-repairable RBD here and below, then the tree (or 
   assert.deepEqual(runsOnOptions(rows, "site").map((o) => [o.value, o.hint]),
     [["rbd:L1", "At Pump station"], ["tree", runsOnOptions(rows, "site")[1].hint]]);
   assert.deepEqual(runsOnOptions(rows, "st").map((o) => o.value), ["rbd:L1", "tree"]);
+  // The tree option keeps the tree's redundancy sets: never called "in series" outright.
+  const tree = runsOnOptions(rows, "st")[1];
+  assert.equal(tree.label, "Built from its positions");
+  assert.match(tree.hint, /Redundancy sets marked in the tree are kept/);
   assert.deepEqual(runsOnOptions(rows, "pa").map((o) => o.value), ["model"]);
   assert.deepEqual(runsOnBody("rbd:L1"), { linkId: "L1" });
   assert.deepEqual(runsOnBody("tree"), { tree: true });
