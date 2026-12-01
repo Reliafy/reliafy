@@ -3,7 +3,7 @@ import { dataStepNotes } from "../lifeData.js";
 import {
   ROLES, lifeMapping, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
-import { READING_MAIN, READING_MORE } from "../datasetReading.js";
+import { READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
 import { defaultSecondUnit } from "../twoClocks.js";
 import Field from "./ui/Field.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
@@ -24,14 +24,16 @@ import { recordEndIssue } from "../recurrentMapping.js";
 // the selectors can change the unit and the role in one go.
 // x and c are required (c: a column, or "every row failed" ticked; a range or
 // a table of readings needs none): readingIssues says why beside the selector.
-export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false }) {
-  const issues = readingIssues(reading, facts, nRows);
+// ``readings``: a table of readings (Measurements: degradation, condition): i, x and m first,
+// no failure status needed (c is optional, under More columns) and no "every row failed" tick.
+export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false }) {
+  const issues = readingIssues(reading, facts, nRows, { readings });
   // A 0 in x, named (a failure there can't be fitted). Readings (m) start at 0 as a matter of course.
   const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading)];
   const update = (fn) => onChange((cur) => fn(cur || reading));
   const range = !!(reading.xl || reading.xr);
   // A failure-mode column with no status column says it itself: a blank mode is a unit still running.
-  const cMissing = !reading.c && !range && !reading.m && !reading.e;
+  const cMissing = !readings && !reading.c && !range && !reading.m && !reading.e;
 
   const failedTick = (cMissing || reading.all_failed) && (
     <Checkbox className="xcn-tick" key="all-failed" checked={!!reading.all_failed} disabled={disabled}
@@ -41,7 +43,7 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
 
   // No item column: each row is its own unit, unless every row is one stream
   // of events (one fleet's replacements, one system's failures), said here.
-  const streamTick = !reading.i && !reading.m && (
+  const streamTick = !readings && !reading.i && !reading.m && (
     <Checkbox className="xcn-tick" key="one-stream" checked={!!reading.one_stream} disabled={disabled}
               onChange={(e) => { const on = e.target.checked; update((cur) => ({ ...cur, one_stream: on })); }}
               label="No item column: every row is one stream of events (one fleet or one system)" />
@@ -49,7 +51,7 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
 
   // Where observation stopped, one number for repairable data (a column of ends is tr).
   // Fits use it as their end of test unless they are given their own.
-  const recordEndField = (reading.i || reading.one_stream) && !reading.tr && !reading.m && !range && (
+  const recordEndField = !readings && (reading.i || reading.one_stream) && !reading.tr && !reading.m && !range && (
     <Field label="Where the record ends" optional error={recordEndIssue(reading.record_end)} as="fieldset" key="record-end"
            help="For repairable data: when observation stopped (for example 216,000 fleet hours). Fits use it as the end of test unless they are given their own; leave it empty if it stopped at the last failure.">
       <InputGroup label="Where the record ends, and its unit">
@@ -89,19 +91,20 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
         x2Unit={reading.x2_unit}
         onX2UnitChange={(u) => update((cur) => ({ ...cur, x2_unit: u }))}
         facts={facts}
-        rows={READING_MAIN}
-        more={READING_MORE}
+        rows={readings ? READINGS_MAIN : READING_MAIN}
+        more={readings ? READINGS_MORE : READING_MORE}
         lifeRules
         words={{
-          i: "optional: which item (unit, pump, tag) each row belongs to",
-          m: "optional: a measured value, for readings",
+          ...(readings ? { x: "when each reading was taken", c: "optional: failed or still running, where known" } : {}),
+          i: readings ? "which item (unit, pump, tag) each reading belongs to" : "optional: which item (unit, pump, tag) each row belongs to",
+          m: readings ? "each reading's value" : "optional: a measured value, for readings",
           e: "optional: each failure's mode (the state entered)",
           s: "optional: the state the unit was in during this row (multi-state data)",
           x2: "optional: a second measure of use, e.g. starts, cycles, landings, shots, km",
         }}
         none={{
           x: "— pick a column —",
-          c: range ? "— none: read from the values —" : reading.e ? "— none: a blank failure mode is still running —" : "— pick a column —",
+          c: readings ? "— none —" : range ? "— none: read from the values —" : reading.e ? "— none: a blank failure mode is still running —" : "— pick a column —",
           i: "— none —", m: "— none —", e: "— none —", s: "— none —", x2: "— none —",
         }}
         issues={issues}

@@ -12,6 +12,7 @@ import { columnFacts, mappingFields, startingMapping } from "./lifeData.js";
 import {
   datasetReading, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
+  READINGS_MAIN, READINGS_MORE,
 } from "./datasetReading.js";
 
 const CASES = JSON.parse(readFileSync(new URL("./readingGuessCases.json", import.meta.url), "utf8"));
@@ -300,4 +301,19 @@ test("the end of record is kept on the reading and shown on its summary", () => 
   // A column of ends (tr) says it instead; with none, nothing is shown.
   assert.equal(readingParts({ ...r, tr: "ends" }).some((p) => p.key === "record_end"), false);
   assert.equal(readingParts({ ...r, record_end: null }).some((p) => p.key === "record_end"), false);
+});
+
+test("readings (Measurements): no failure status needed, the value is", () => {
+  const facts = { unit: { numeric: false }, hours: { numeric: true }, wear: { numeric: true } };
+  const base = { ...emptyReading(), i: "unit", x: "hours" };
+  // As a life table, a missing status stops the save until m is picked; as readings, m is what's asked for.
+  assert.equal(readingIssues(base, facts, 20).some((i) => i.row === "c"), true);
+  const asReadings = readingIssues(base, facts, 20, { readings: true });
+  assert.equal(asReadings.some((i) => i.row === "c"), false);
+  assert.equal(asReadings[0].row, "m");
+  assert.match(asReadings[0].text, /Readings need no failure status/);
+  const done = readingIssues({ ...base, m: "wear" }, facts, 20, { readings: true });
+  assert.equal(done.some((i) => i.row === "c" || i.row === "m"), false);
+  assert.deepEqual(READINGS_MAIN, ["i", "x", "m"]);
+  assert.equal(READINGS_MORE.includes("c"), true);
 });

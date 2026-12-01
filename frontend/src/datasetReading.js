@@ -29,6 +29,10 @@ export const ROLES = ["x", "xl", "xr", "c", "n", "tl", "tr", "i", "m", "e", "s",
 export const READING_MAIN = ["x", "c", "n"];
 export const READING_MORE = ["tl", "tr", "i", "m", "e", "s", "x2"];
 export const READING_ROWS = [...READING_MAIN, ...READING_MORE];
+// Readings (Measurements: degradation paths, condition readings): which item, when, and the
+// value first; a failure status is optional, so it waits under "More columns" with the rest.
+export const READINGS_MAIN = ["i", "x", "m"];
+export const READINGS_MORE = ["c", "n", "tl", "tr", "e", "s", "x2"];
 // x2: a second clock beside x (a second measure of use: starts, cycles, landings), for a
 // life worn by both; x2_unit its unit.
 const LABEL = { e: "failure mode", x2: "second clock" };
@@ -211,13 +215,20 @@ export function itemRows(r, facts, nRows) {
 // [{ col, row, text }]. x and c are required (c: a status column, or "every
 // row failed" ticked; a range or a readings table needs none); the rest are
 // the Data step's own checks (lifeData.dataStepIssues).
-export function readingIssues(r, facts, nRows) {
+// ``readings``: a table of readings (Measurements), where a failure status is optional and the
+// reading's value (m) is what's needed.
+export function readingIssues(r, facts, nRows, { readings = false } = {}) {
   const out = [];
   const range = !!(r.xl || r.xr);
   if (!r.x && !range) {
-    out.push({ col: null, row: "x", text: "Pick x: the column with the value when each unit failed or was removed (hours, cycles, km…). Every model is built on it, so the dataset can't be saved without it." });
+    out.push({ col: null, row: "x", text: readings
+      ? "Pick x: the column with when each reading was taken (hours, cycles, days…)."
+      : "Pick x: the column with the value when each unit failed or was removed (hours, cycles, km…). Every model is built on it, so the dataset can't be saved without it." });
   }
-  if (!r.c && !r.all_failed && !range && !r.m && !r.e && (r.x || range)) {
+  if (readings && !r.m) {
+    out.push({ col: null, row: "m", text: "Pick m: the column with each reading's value (wear, vibration, crack length…). Readings need no failure status." });
+  }
+  if (!readings && !r.c && !r.all_failed && !range && !r.m && !r.e && (r.x || range)) {
     out.push({ col: null, row: "c", text: "Pick c: the column that says failed or still running, or tick “No status column: every row failed”. Without it a model can't tell failures from units still running." });
   }
   const used = {};
@@ -245,8 +256,8 @@ export function readingIssues(r, facts, nRows) {
 // more there are: "Say whether “Removed” means failed or still running
 // (beside c)." / "… (beside c; 1 more note above)".
 const ROW_NAMES = { e: "failure mode", x2: "second clock", xl: "x", xr: "x", u: "x" };
-export function readingWaiting(reading, facts, nRows) {
-  const issues = readingIssues(reading, facts, nRows);
+export function readingWaiting(reading, facts, nRows, opts = {}) {
+  const issues = readingIssues(reading, facts, nRows, opts);
   if (!issues.length) return null;
   const first = issues[0];
   const row = ROW_NAMES[first.row] || first.row || "x";

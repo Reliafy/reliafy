@@ -401,6 +401,7 @@ export default function DegradationNewPage() {
           initialName={baseName(pending.name)}
           title="Save the readings as a dataset"
           withMeasurements={false}
+          readings
           onClose={() => setPending(null)}
           onCreated={(ds) => {
             setPending(null);
