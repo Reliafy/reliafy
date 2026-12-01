@@ -505,6 +505,33 @@ def _dicts(value, what: str, limit: int = MAX_LIST) -> list[dict]:
 
 DATE_PRECISIONS = ("exact", "month", "year", "estimated")
 ESTIMATE_MONTHS = 3
+# A fitment whose start isn't known at all (Dec 2026): stored as the day it was recorded with
+# from_precision "unknown", meaning "fitted on or before this day". Its age is then at least the
+# days since that day, never taken as new: life data counts it as surviving at least that long
+# (right-censored, even when it failed), and every age-based result says the date is unknown.
+UNKNOWN = "unknown"
+FIT_DATE_NEEDED = ("Say when it was fitted: a date (2025-06-02), a month (2025-06) or a year (2025), "
+                   "or say the date is unknown (date_unknown: true). Without one it would count as new today.")
+
+
+def fitted_words(fitment: dict) -> str:
+    """How an age is counted from a fitment, for a result's words: "since it was fitted on 2 Jun
+    2025", or, with the date unknown, "since 1 Dec 2026, when it was recorded (fitted date unknown:
+    it is at least this old)"."""
+    day = fitment.get("from")
+    if fitment.get("from_precision") == UNKNOWN:
+        return (f"since {date_text(day, 'exact')}, when it was recorded (fitted date unknown: it is at "
+                "least this old)")
+    return f"since it was fitted on {date_text(day, fitment.get('from_precision'))}"
+
+
+def unknown_fit_note(names: list[str]) -> str | None:
+    """One note for a result over several positions whose items' fitted dates are unknown."""
+    if not names:
+        return None
+    shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+    return (f"Fitted date unknown at {shown}: each age is counted from the day it was recorded, the least "
+            "it can be, so failures may be understated. Correct the fitted date to fix it.")
 _WEEKDAY_NAMES = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -563,6 +590,8 @@ def date_range(day: str, precision: str | None) -> tuple[date, date]:
         return first, first + relativedelta(months=1) - timedelta(days=1)
     if precision == "estimated":
         return d - relativedelta(months=ESTIMATE_MONTHS), d + relativedelta(months=ESTIMATE_MONTHS)
+    if precision == UNKNOWN:
+        return date.min, d
     return d, d
 
 
@@ -577,6 +606,8 @@ def date_text(day: str | None, precision: str | None) -> str | None:
         return f"{month} {day[:4]}"
     if precision == "estimated":
         return f"~{month} {day[:4]}"
+    if precision == UNKNOWN:
+        return f"Unknown (by {int(day[8:10])} {month} {day[:4]})"
     return f"{int(day[8:10])} {month} {day[:4]}"
 
 
@@ -4009,10 +4040,14 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
     def _current_fitment_of_item(self, item_id: str) -> dict | None:
         return next((f for f in self._fitments_of(item_id) if f.get("to") is None), None)
 
-    def fit(self, position_id: str, item_id=None, new_item=None, on=None, from_precision=None) -> dict:
+    def fit(self, position_id: str, item_id=None, new_item=None, on=None, from_precision=None,
+            date_unknown=False, require_date=False) -> dict:
         """Fit an item to an empty position (a first install, or after a removal).
         ``on`` may be known only roughly: "2022", "2022-03", or a day with
-        from_precision estimated."""
+        from_precision estimated. ``date_unknown`` (or from_precision "unknown"): when it went
+        in isn't known; recorded as on or before ``on`` (today if not given), never as new.
+        ``require_date``: refuse a fit with neither a date nor date_unknown (the API, the
+        tree import and the Fit form; code fitting something made today needn't)."""
         self._get(position_id, "Position")
         self._not_a_design(position_id)
         if self.current_fitment(position_id):
@@ -4020,7 +4055,14 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                           "or remove it first." if work_management_on() else
                           "Something is already fitted here. Remove it first (saying how it ended), "
                           "then fit the new one.")
-        day, precision = dated(on, from_precision, "fitted date", today=self.today())
+        if from_precision == UNKNOWN:
+            date_unknown, from_precision = True, None
+        if date_unknown:
+            day, precision = dated(on, None, "fitted date", today=self.today())[0], UNKNOWN
+        else:
+            if require_date and not str(on or "").strip():
+                raise Invalid(FIT_DATE_NEEDED)
+            day, precision = dated(on, from_precision, "fitted date", today=self.today())
         iid = self._item_from(item_id, new_item)
         self.note_done_before_fit(position_id, day)  # keep tasks read it back (restart.py)
         self._emit("item.fitted", {"fitment_id": new_id(), "item_id": iid, "position_id": position_id, "on": day,
@@ -16981,7 +17023,14 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 end_span = (date.fromisoformat(lower), date.fromisoformat(end)) if lower is not None \
                     else date_range(end, end_p)
                 _spans[f["id"]] = (date_range(f["from"], from_p), end_span, failed)
-            if lower is not None:
+            if from_p == UNKNOWN:
+                # Fitted on or before its recorded day: it lasted at least the days since, so a
+                # lower bound on its life, failed or not (right-censored), never an exact life.
+                e_lo = date_range(end, end_p)[0]
+                c, days = 1, max(0, (e_lo - date.fromisoformat(f["from"])).days)
+                extra = {"from_precision": UNKNOWN, "to_precision": end_p or None,
+                         "note": "fitted date unknown: counted as lasting at least this long"}
+            elif lower is not None:
                 s_lo, s_hi = date_range(f["from"], from_p)
                 lo = max(0, (date.fromisoformat(lower) - s_hi).days)
                 hi = max(lo, (date.fromisoformat(end) - s_lo).days)
@@ -17081,6 +17130,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         rows, excluded = [], []
         for r in calendar_rows:
             (s_lo, s_hi), (e_lo, e_hi), failed = spans[r["fitment_id"]]
+            if r.get("from_precision") == UNKNOWN:
+                failed = False  # fitted on or before its day: at least the use since, censored
             start_least, start_most = at_or_before(s_lo), at_or_after(s_hi)
             end_least, end_most = at_or_before(e_lo), at_or_after(e_hi)
             least = None if end_least is None or start_most is None else max(0.0, end_least - start_most)

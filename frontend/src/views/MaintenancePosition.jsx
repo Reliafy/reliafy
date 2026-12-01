@@ -302,21 +302,25 @@ function FitModal({ positionId, onClose, onDone }) {
   const [serial, setSerial] = useState("");
   const [partNumber, setPartNumber] = useState("");
   const [manufacturer, setManufacturer] = useState("");
-  const [on, setOn] = useState(roughDate(today()));
+  // No default date (planning: a fit left on today counted an old part as new): the date, or "Date unknown".
+  const [on, setOn] = useState(roughDate(""));
+  const [unknown, setUnknown] = useState(false);
   const onText = roughDateValue(on.text, on.precision);
   return (
-    <FormModal title="Fit an item" submitLabel="Fit" canSubmit={!!name.trim() && !!onText} onClose={onClose}
+    <FormModal title="Fit an item" submitLabel="Fit" canSubmit={!!name.trim() && (unknown || !!onText)} onClose={onClose}
                onSubmit={async () => onDone(await fitMaintenanceItem(positionId, {
-                 new_item: { name, serial, part_number: partNumber, manufacturer }, on: onText,
-                 from_precision: on.precision,
+                 new_item: { name, serial, part_number: partNumber, manufacturer },
+                 ...(unknown ? { date_unknown: true } : { on: onText, from_precision: on.precision }),
                }))}>
       <Field label="Item"><input autoFocus value={name} placeholder="e.g. Rheem 315 L electric" onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Serial (optional)"><input value={serial} onChange={(e) => setSerial(e.target.value)} /></Field>
       <Field label="Part or model number (optional)"><input value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
       <Field label="Manufacturer (optional)"><input value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
-      <RoughDateField label="Fitted on" value={on} onChange={setOn} />
-      <p className="lib-date">A new item counts as a renewal: this position's tasks count from the day it went in.
-        Known only to the year or month? Say so: its life data becomes a range rather than a guessed day.</p>
+      {!unknown && <RoughDateField label="Fitted on" value={on} onChange={setOn} max={today()} />}
+      <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
+      <p className="lib-date">{unknown
+        ? "Its age is counted from today, the least it can be, and every forecast says the fitted date is unknown. Correct the date when you find it."
+        : "A new item counts as a renewal: this position's tasks count from the day it went in. Known only to the year or month? Say so: its life data becomes a range rather than a guessed day."}</p>
     </FormModal>
   );
 }
@@ -496,19 +500,22 @@ function EditPositionModal({ p, onClose, onDone }) {
 }
 
 function FixModal({ row, onClose, onDone }) {
-  const [start, setStart] = useState(roughDate(row.from, row.from_precision));
+  // A fitted date nobody knew: the field starts empty, and stays unknown unless a date is given.
+  const unknownStart = row.from_precision === "unknown";
+  const [start, setStart] = useState(unknownStart ? roughDate("") : roughDate(row.from, row.from_precision));
   const [end, setEnd] = useState(roughDate(row.to, row.to_precision));
   const [busy, setBusy] = useState(false);
   const startText = roughDateValue(start.text, start.precision);
   const endText = roughDateValue(end.text, end.precision);
   return (
-    <FormModal title={`Fix: ${row.item}`} submitLabel="Save dates" canSubmit={!!startText && (!row.to || !!endText)}
+    <FormModal title={`Fix: ${row.item}`} submitLabel="Save dates" canSubmit={(!!startText || unknownStart) && (!row.to || !!endText)}
                onClose={onClose}
                onSubmit={async () => onDone(await correctMaintenanceFitment(row.fitment_id, {
-                 start: startText, from_precision: start.precision,
+                 ...(startText ? { start: startText, from_precision: start.precision } : {}),
                  ...(row.to ? { end: endText, to_precision: end.precision } : {}),
                }))}>
       <RoughDateField label="Went in" value={start} onChange={setStart} />
+      {unknownStart && <p className="lib-date">Went in on an unknown date (recorded {fmtDate(row.from)}). Give the date, or the month or year, if you find it.</p>}
       {row.to && <RoughDateField label="Came out" value={end} onChange={setEnd} />}
       <p className="lib-date">Recorded by mistake (wrong item or position)? Strike it out: it leaves the history and the life data.</p>
       <button className="secondary" disabled={busy} onClick={async () => {

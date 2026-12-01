@@ -399,7 +399,7 @@ def update_position(position_id: str, body: dict = Body(...),
 @router.post("/positions/{position_id}/fit")
 def fit(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     return _run(m.fit, position_id, body.get("item_id"), body.get("new_item"), body.get("on"),
-                body.get("from_precision"))
+                body.get("from_precision"), bool(body.get("date_unknown")), True)
 
 
 @router.post("/positions/{position_id}/remove")

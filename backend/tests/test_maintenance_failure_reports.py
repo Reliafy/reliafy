@@ -640,7 +640,7 @@ def test_the_nine_routes(api):
     M = "/api/maintenance"
     plant = api.post(f"{M}/positions", json={"name": "Plant"}).json()
     pump = api.post(f"{M}/positions", json={"name": "Pump", "parent_id": plant["id"]}).json()
-    api.post(f"{M}/positions/{pump['id']}/fit", json={"new_item": {"name": "Pump unit 7", "serial": "MU-7"}})
+    api.post(f"{M}/positions/{pump['id']}/fit", json={"new_item": {"name": "Pump unit 7", "serial": "MU-7"}, "date_unknown": True})
     r = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking",
                                                "failure_mode_text": "Seal worn", "consequence": "operational"})
     assert r.status_code == 200, r.text
@@ -732,7 +732,7 @@ def test_failure_reports_over_mcp(env):  # noqa: F811
         plant = _ok(await _do(client, "maintenance", "positions.create", name="Plant"))
         pump = _ok(await _do(client, "maintenance", "positions.create", name="Pump", parent_id=plant["id"]))
         _ok(await _do(client, "maintenance", "fitments.fit", position_id=pump["id"], item_name="Pump unit 7",
-                      serial="MU-7"))
+                      serial="MU-7", date_unknown=True))
         filed = _ok(await _do(client, "maintenance", "failure_reports.file", position_id=pump["id"],
                               title="Seal leaking", failure_mode_text="Seal worn", consequence="operational"))
         missing = await _do(client, "maintenance", "failure_reports.file", position_id=pump["id"])

@@ -250,7 +250,7 @@ def test_problems_are_listed_by_row_and_nothing_is_written(m):
             "Plant 1 > New,,,,\n"                        # 4: duplicate path
             "Plant 1 > Later,,2150-01-01,Pump,\n"        # 5: in the future
             "Plant 1 > Odd,,not a date,Pump,\n"          # 6: not a date
-            "Plant 1 > Classy,,,Pump,Rotating > Pump > New kind\n")  # 7: a new class is made, not refused
+            "Plant 1 > Classy,,2024-01-01,Pump,Rotating > Pump > New kind\n")  # 7: a new class is made, not refused
     sheets = hierarchy.read_file(text.encode(), "bad.csv")
     n = _events(m)
     dry = hierarchy.run(m, sheets, dry_run=True)

@@ -80,8 +80,11 @@ several positions would be counted more than once.
 ## Fit the items
 
 Open a position's own page (**Open the full page** in the details' **…**
-menu); **Fit an item** there records what's fitted and when. **Open
-in the Explorer** takes you back to the tree.
+menu); **Fit an item** there records what's fitted and when. Give the date it
+went in (the month or the year will do), or tick **Date unknown** if nobody
+knows: its age is then counted from today, the least it can be, and every
+forecast and age says the fitted date is unknown until you correct it.
+**Open in the Explorer** takes you back to the tree.
 Replacing it later is done by closing a work order, so the old item's life (and
 whether it failed) goes into the position's history. Where work management is
 turned off, a replacement goes in as history: remove the old item (saying how
@@ -99,6 +102,9 @@ adding positions one by one.
    where it sits, every level from the top: `Plant 1 > Unit 2 > Feed pump A`.
    Add its **Tag**, **Position class**, **Location** and the **Fitted item**
    (with its serial, part number and **Installed on** date) if you know them.
+   A newly fitted item needs its **Installed on**: a date, a month or a year,
+   or `unknown` when nobody knows. A blank one is refused, so an old part
+   never goes in as new today.
    A row's parent must be in the file or already in Reliafy.
 3. Choose **Import from Excel…** in the same menu (or on an empty Explorer)
    and pick the file. Reliafy checks every row first and shows what will

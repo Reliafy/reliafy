@@ -11,6 +11,7 @@ import {
 test("a rough date is shown as it's known, never as a made-up day", () => {
   assert.equal(datedText("2022-01-01", "year"), "2022");
   assert.equal(datedText("2022-03-01", "month"), "Mar 2022");
+  assert.equal(datedText("2026-12-01", "unknown"), "Unknown (by 1 Dec 2026)");
   assert.equal(datedText("2022-03-20", "estimated"), "~Mar 2022");
   assert.equal(datedText("2022-03-05", "exact"), "5 Mar 2022");
   assert.equal(datedText("2022-03-05", undefined, (d) => `day ${d}`), "day 2022-03-05");
