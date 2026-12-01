@@ -176,14 +176,33 @@ def get_mission(rbd_id: str, mission_id: str, session=Depends(get_session),
     if err:
         return err
     graph = rbd.graph or {}
+    m = maintenance_for(ctx.user, ctx.write_owner, ctx.uid, getattr(ctx, "time_zone", None)) \
+        if rbd_missions.mission_of(graph) else None
+    links = {}
+    if m is not None:
+        from backend.maintenance import built_missions
+
+        try:
+            if (rbd_missions.mission_of(graph) or {}).get("from_design"):
+                # A built item's copy of its design's mission: brought up to date with the design first.
+                if built_missions.sync(m, session, ctx.read_owners, ctx.hidden,
+                                       [rbd_missions.mission_of(graph)["position_id"]])["updated"]:
+                    rbd, err = _rbd_or_404(session, rbd_id, ctx)
+                    if err:
+                        return err
+                    graph = rbd.graph or {}
+            links = built_missions.links(m, session, ctx.read_owners, graph, rbd.id)
+        except Exception:  # noqa: BLE001 - the mission still opens
+            logger.exception("Couldn't read a mission's design or built-item links")
     mission = rbd_missions.find(graph, mission_id)
     if mission is None:
         return JSONResponse(status_code=404, content={"detail": "That mission isn't on this RBD (deleted?)."})
     out = rbd_missions.detail(session, ctx.read_owners, graph, mission)
     out["summary"] = rbd_missions.summary(graph, mission, _results(session, rbd_id))
+    # design / follows_design (a built item's copy) or built_copies (a design's mission): planning #967, #994.
+    out |= links
     if rbd_missions.mission_of(graph):
-        stale = _out_of_date(session, ctx, maintenance_for(ctx.user, ctx.write_owner, ctx.uid,
-                                                           getattr(ctx, "time_zone", None)), graph)
+        stale = _out_of_date(session, ctx, m, graph)
         if stale:
             rbd_missions.mark_out_of_date(out["summary"], stale)
     if out["summary"].get("simple"):

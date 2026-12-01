@@ -2335,7 +2335,11 @@ def register() -> None:
             return run(m.declare_design, position_id, part_id, rev)
         if action == "clear":
             return run(m.clear_design, product_id)
-        return run(m.build_item, product_id, serial, rev, name, _d(dry_run, True))
+        from backend.maintenance import built_missions
+
+        reader = _reader(_caller(ctx))
+        return run(built_missions.build_item, m, _db(), reader.read_owners, reader.hidden, product_id, serial, rev,
+                   name, _d(dry_run, True))
 
     PackageTasks = Annotated[list[dict[str, Any] | str] | None, Field(description=(
         "Task ids, or [{task_id, visit_rule?: every|nth, every_nth?: N (nth: the first visit and every Nth after), "

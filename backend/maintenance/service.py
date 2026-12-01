@@ -2644,7 +2644,10 @@ def _interface_added(s: GraphStore, org: str, p: dict) -> None:
 
 def _group_created(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["id"], "RedundancyGroup", {k: p.get(k) for k in ("name", "k", "mode", "standby")}
-               | {"duty": None, "created": p["on"]})
+               | {"duty": None, "created": p["on"]}
+               # A built item's copy of its design's set (Dec 2026, planning #967): it follows the
+               # design's until it's edited on the item (``overridden``, set by group.updated).
+               | ({"design_group_id": p["design_group_id"]} if p.get("design_group_id") else {}))
 
 
 def _group_member(add: bool):
@@ -14951,6 +14954,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             self._emit("group.member_added", {"group_id": gid, "position_id": m["id"]})
         if switching:
             self._emit("group.standby_set", {"group_id": gid, **switching})
+        self._flow_group_created(gid)  # a design's set: each item built from it gets its copy
         return self.group(gid)
 
     def _not_in_another_group(self, position: dict, group_id: str | None = None) -> None:
@@ -14997,6 +15001,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         except (TypeError, ValueError):
             raise Invalid("k (how many are needed) is a whole number.")
         members = {m["id"] for m in self._members(group_id)}
+        before = set(members)
         after = (members | set(add or [])) - set(remove or [])
         if len(after) < 2:
             raise Invalid("A redundancy group needs at least two positions: retire it instead.")
@@ -15027,10 +15032,15 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             changes["standby"] = standby
         if k is not None:
             changes["k"] = new_k
+        added = [pid for pid in add or [] if pid not in before]
+        removed = [pid for pid in remove or [] if pid in before]
+        if changes or switching or added or removed:
+            self._own_group_edit(g)  # an item's copy edited on the item stops following its design
         if changes:
             self._emit("group.updated", {"id": group_id, "changes": changes})
         if switching:
             self._emit("group.standby_set", {"group_id": group_id, **switching})
+        self._flow_group_updated(group_id, changes, added, removed, switching)
         return self.group(group_id)
 
     def set_duty(self, group_id: str, position_id: str) -> dict:
@@ -15043,9 +15053,12 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         return self.group(group_id)
 
     def retire_group(self, group_id: str, reason="") -> None:
-        if self._get(group_id, "RedundancyGroup").get("retired"):
+        g = self._get(group_id, "RedundancyGroup")
+        if g.get("retired"):
             raise Invalid("That group was already retired.")
+        self._own_group_edit(g)
         self._emit("group.retired", {"id": group_id, "on": self.today(), "reason": _text(reason, "reason")})
+        self._flow_group_retired(group_id, True, _text(reason, "reason"))
 
     def restore_group(self, group_id: str) -> dict:
         """Bring a retired redundancy group back, with the members it had."""
@@ -15055,7 +15068,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         if gone:
             raise Invalid(f"{', '.join(gone[:3])} (in the group) {'is' if len(gone) == 1 else 'are'} retired: "
                           "restore them first, or take them out of the group after restoring it.")
+        self._own_group_edit(g)
         self._emit("group.restored", {"id": group_id, "on": self.today()})
+        self._flow_group_retired(group_id, False)
         return self.group(group_id)
 
     def _members(self, group_id: str) -> list[dict]:
@@ -15067,7 +15082,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         return {"id": group_id, "name": g["name"], "k": g["k"], "n": len(members), "mode": g["mode"],
                 "standby": g["standby"], "duty": g.get("duty"), "retired": bool(g.get("retired")),
                 "start_probability": g.get("start_probability"), "dormancy": g.get("dormancy"),
-                "members": [{"id": m["id"], "name": m["name"]} for m in members]}
+                "members": [{"id": m["id"], "name": m["name"]} for m in members],
+                **self._group_design_view(g)}
 
     def redundancy_inside(self, position_id: str) -> dict:
         """The Explorer's redundancy sets on a position (Nov 2026): the positions one level inside

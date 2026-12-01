@@ -19,6 +19,17 @@ item copies the product's functional structure into the item's own tree and
 fits the item at its top, so each item keeps its own fitments, readings and
 failure reports.
 
+An item also gets its product's **life models**, **redundancy sets** (any 7
+of 8 motors, a standby pump) and **missions** (a spraying day, with the
+blocks each phase doesn't need). Each built item's mission starts **As
+today**, so it answers for that item at its own ages: open the mission on
+serial 0007 and you get 0007's chance of tomorrow, not the brochure figure.
+They follow the design: change a set or a mission on the product and every
+item gets the change, unless you've edited that set or mission on the item.
+Your edits on an item are never overwritten, and a mission you delete there
+stays deleted. A product's mission lists the items built from it, and each
+item's mission links back to the product's.
+
 ## Make a product
 
 On **Products**, press **New product**: give it a name and, if you have one,

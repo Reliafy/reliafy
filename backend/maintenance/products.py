@@ -16,8 +16,10 @@ as "design node gone", never silently unlinked.
 
 Design-level answers are reads that group the built positions by the design
 position they implement: the roll-up (items, what's fitted, pooled life data,
-failure reports across items). A change to the design never reaches a built item
-by itself; applying one is a later, explicit step.
+failure reports across items). A change to the design's tree never reaches a built
+item by itself; applying one is a later, explicit step. Two things do follow the design
+(Dec 2026, planning #967): its redundancy sets (copied at the build, each change reaching
+every copy not edited on the item) and its missions (built_missions.py, the same rule).
 
 Events (new types only; older logs replay unchanged):
 
@@ -615,14 +617,138 @@ class ProductOps:
         for src_id, pid in mapping.items():
             self._emit("position.implements", {"position_id": pid, "design_position_id": src_id, "design_rev": rev_text}
                        | ({"item_id": item["id"], "serial": serial} if pid == new else {}))
-        # The design's life models come with it, as its RCM does (position_models.py).
+        # The design's life models come with it, as its RCM does (position_models.py), and its
+        # redundancy sets (7 of 8, standby), following the design's until edited on the item (#967).
+        # Its missions are copied by built_missions.sync (they're RBDs, outside the graph).
         self._copy_model_links(mapping)
+        self._copy_design_groups(mapping)
         for row in rows:
             row["id"] = mapping[row["design_position_id"]]
         out |= {"positions": rows[:SHOWN_PATHS], "top_position_id": new,
                 "item": {"id": item["id"], "name": item["name"], "serial": item.get("serial", ""),
                          "part": self._part_view(part and part["id"])}}
         return out
+
+    # -- a design's redundancy sets on the items built from it (Dec 2026, planning #967)
+    #
+    # A built item carries a copy of each of its design's redundancy sets (7 of 8 motors, a standby
+    # pump), its members the item's own positions. A copy follows the design's set: a change to the
+    # design's (k, standby, members, retired) reaches every copy not edited on the item; once a copy
+    # is edited there (``overridden``) it is the item's own and the design never changes it again.
+
+    def _unit_map(self, top_id: str) -> dict[str, str]:
+        """{design position id: built position id} across one built unit (live positions)."""
+        return {p["design_position_id"]: p["id"] for p in self._tree_positions(top_id)
+                if p.get("label") == "Position" and p.get("design_position_id") and not p.get("retired")}
+
+    def _group_copies(self, group_id: str) -> list[dict]:
+        return [g for g in self.s.nodes(self.org, "RedundancyGroup") if g.get("design_group_id") == group_id]
+
+    def _in_live_group(self, position_id: str) -> bool:
+        return any(g["label"] == "RedundancyGroup" and not g.get("retired")
+                   for g in self.s.out(self.org, position_id, "IN_GROUP"))
+
+    def _copy_group(self, g: dict, members: list[str]) -> str | None:
+        """Copy the design's set ``g`` onto ``members`` (the item's positions, mapped); None where
+        it can't stand (fewer than k + 1 of them, or one already in another set)."""
+        if len(members) < 2 or not 1 <= int(g.get("k") or 1) < len(members) \
+                or any(self._in_live_group(pid) for pid in members):
+            return None
+        gid = _sv().new_id()
+        self._emit("group.created", {"id": gid, "name": g["name"], "k": g["k"], "mode": g.get("mode") or "active",
+                                     "standby": g.get("standby") or "cold", "on": self.today(),
+                                     "design_group_id": g["id"]})
+        for pid in members:
+            self._emit("group.member_added", {"group_id": gid, "position_id": pid})
+        if g.get("start_probability") is not None or g.get("dormancy") is not None:
+            self._emit("group.standby_set", {"group_id": gid, "start_probability": g.get("start_probability"),
+                                             "dormancy": g.get("dormancy")})
+        if g.get("retired"):
+            self._emit("group.retired", {"id": gid, "on": self.today(), "reason": "Retired on the design."})
+        return gid
+
+    def _copy_design_groups(self, mapping: dict[str, str]) -> int:
+        """At a build: each live redundancy set wholly inside the design, copied onto the item."""
+        made, seen = 0, set()
+        for src in mapping:
+            for g in self.s.out(self.org, src, "IN_GROUP"):
+                if g["label"] != "RedundancyGroup" or g["id"] in seen or g.get("retired"):
+                    continue
+                seen.add(g["id"])
+                members = [m["id"] for m in self._members(g["id"])]
+                if all(m in mapping for m in members) and self._copy_group(g, [mapping[m] for m in members]):
+                    made += 1
+        return made
+
+    def _design_group_root(self, group_id: str) -> dict | None:
+        """The product a redundancy set belongs to (its members in a design), or None."""
+        members = self._members(group_id)
+        return self._design_root_of(members[0]["id"]) if members else None
+
+    def _flow_group_created(self, group_id: str) -> None:
+        """A new set on a design: each item built from it gets its copy (where every member was built)."""
+        root = self._design_group_root(group_id)
+        if root is None:
+            return
+        g = self._get(group_id, "RedundancyGroup")
+        members = [m["id"] for m in self._members(group_id)]
+        for top in self._built_tops(root["id"]):
+            if top.get("retired"):
+                continue
+            unit = self._unit_map(top["id"])
+            if all(m in unit for m in members):
+                self._copy_group(g, [unit[m] for m in members])
+
+    def _following_copies(self, group_id: str) -> list[dict]:
+        return [c for c in self._group_copies(group_id) if not c.get("overridden")]
+
+    def _flow_group_updated(self, group_id: str, changes: dict, added: list, removed: list,
+                            switching: dict) -> None:
+        """A design set's change, made on every copy still following it (never one edited on the item)."""
+        copies = self._following_copies(group_id)
+        if not copies:
+            return
+        for c in copies:
+            have = [m["id"] for m in self._members(c["id"])]
+            if not have:
+                continue
+            unit = self._unit_map(self._top_of(have[0])["id"])
+            add = [unit[pid] for pid in added if pid in unit and unit[pid] not in have
+                   and not self._in_live_group(unit[pid])]
+            drop = [unit[pid] for pid in removed if unit.get(pid) in have]
+            n = len(have) + len(add) - len(drop)
+            k = int(changes.get("k", c.get("k")) or 1)
+            if n < 2 or not 1 <= k < n:
+                continue  # it can't take the change and stay a set: left as it is
+            for pid in add:
+                self._emit("group.member_added", {"group_id": c["id"], "position_id": pid})
+            for pid in drop:
+                self._emit("group.member_removed", {"group_id": c["id"], "position_id": pid})
+            if changes:
+                self._emit("group.updated", {"id": c["id"], "changes": dict(changes)})
+            if switching:
+                self._emit("group.standby_set", {"group_id": c["id"], **switching})
+
+    def _flow_group_retired(self, group_id: str, retired: bool, reason: str = "") -> None:
+        for c in self._following_copies(group_id):
+            if bool(c.get("retired")) == retired:
+                continue
+            if retired:
+                self._emit("group.retired", {"id": c["id"], "on": self.today(),
+                                             "reason": reason or "Retired on the design."})
+            elif not any(m.get("retired") for m in self._members(c["id"])):
+                self._emit("group.restored", {"id": c["id"], "on": self.today()})
+
+    def _own_group_edit(self, g: dict) -> None:
+        """An item's copy of its design's set, edited on the item: its own from now on."""
+        if g.get("design_group_id") and not g.get("overridden"):
+            self._emit("group.updated", {"id": g["id"], "changes": {"overridden": True}})
+
+    def _group_design_view(self, g: dict) -> dict:
+        """A copy's link to its design's set: {design_group_id, follows_design}; {} for any other."""
+        if not g.get("design_group_id"):
+            return {}
+        return {"design_group_id": g["design_group_id"], "follows_design": not g.get("overridden")}
 
     # -- design positions as position classes (and design locations as location classes)
 

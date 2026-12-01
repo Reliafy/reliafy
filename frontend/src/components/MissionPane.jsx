@@ -16,8 +16,9 @@ import { saveErrorText } from "../confirm.js";
 import { ShowMe } from "./SectionPage.jsx";
 import {
   SOURCE_WORDS, answerText, cleanPhases, editablePhase, fadedIn, feedsText, fmt, leaveOut, lengthText, movePhase, newPhase, pct, phaseCompletes,
-  phaseCovariates, phaseLine, phaseNeeds, placeholderWarning, unitWord, withBlockValue, withValue, isSchedule, covValueText,
+  phaseCovariates, phaseLine, phaseNeeds, placeholderWarning, unitWord, withBlockValue, withValue, isSchedule, covValueText, missionHref,
 } from "../explorerMissions.js";
+import { Link } from "react-router-dom";
 import "./CovariateCalculator.css";
 import { levelPct } from "../levels.js";
 import "./RbdMission.css";
@@ -45,6 +46,34 @@ const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
 //   onSaved(text)        onDeleted(text)      onDirty(changed)
 //   onOpenRbd()          the mission's RBD opened in the shared RBD builder, in this table area
 //   phone, headingRef, onClose: TablePane's
+
+// A built item's copy of its product design's mission, or the design's own mission (#967, #994):
+// linked both ways, and a copy says whether it still follows the design's.
+function DesignLinks({ detail }) {
+  const d = detail?.design;
+  if (d) {
+    const href = d.rbd_id ? missionHref({ top: d.top_position_id, position: d.position_id, rbdId: d.rbd_id }) : null;
+    return (
+      <p className="rim-tquiet mission-on">
+        From the design&apos;s mission{d.product ? <> on <b>{d.product}</b></> : null}
+        {href ? <> (<Link to={href}>open it</Link>)</> : " (since deleted)"}.{" "}
+        {detail.follows_design
+          ? "It follows the design's: a change there reaches it until you edit it here."
+          : "Edited here, so it's this item's own: changes to the design's don't reach it."}
+      </p>
+    );
+  }
+  const rows = detail?.built_copies || [];
+  if (!rows.length) return null;
+  return (
+    <p className="rim-tquiet mission-on">
+      Flown on the items built from this design, each from its own ages:{" "}
+      {rows.map((r, i) => (
+        <span key={r.rbd_id}>{i ? ", " : ""}<Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></span>
+      ))}.
+    </p>
+  );
+}
 
 // A phase's duration on the mission's clock: typed in operating units, or on calendar time in its
 // calendar unit (kept as typed while editing; stored in operating time).
@@ -312,6 +341,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           {conv.clock === "calendar" && conv.perDay ? ` (${fmt(total)} ${ansClock?.label || u})` : ""}.{" "}
           <ShowMe help={{ guide: "missions" }}>Read the guide</ShowMe>
         </p>
+        <DesignLinks detail={detail} />
       </div>
       <section className="mission-sec" aria-labelledby="mission-setup-h">
         <h3 className="mission-k" id="mission-setup-h">Set-up</h3>
@@ -346,7 +376,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                               onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
         ) : (
           <MissionAnswers answers={dirty ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
-                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} />
+                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} />
         )}
       </section>
       <section className="mission-sec" aria-labelledby="mission-phases-h">

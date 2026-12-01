@@ -906,6 +906,9 @@ part_id, rev); declare again to change the rev label. A tree with items fitted i
 - Build an item: maintenance products.build (product_id, serial; rev, default the design's; name, default \
 '<product> · <serial>'). It copies the design's tree to the top level, makes the item (of the product's part, with \
 that serial), fits it at the new tree's top and links every copied position to the design position it implements. \
+The item also gets the design's life models, redundancy sets and missions (counts.missions; each mission starts As \
+today, on the item's ages). Sets and missions follow the design's until edited on the item (follows_design), and \
+an item's own edits are never overwritten. \
 dry_run is true by default: show the user the paths, then run it with dry_run false. A serial already used by an \
 item of the product is refused. Items fitted into the built tree's positions are its as-built parts (fitments, as \
 anywhere: topic register).

@@ -971,3 +971,12 @@ export function phaseCompletes(row) {
   if (!row || row.waiting || row.conditional_failure == null) return null;
   return 1 - row.conditional_failure;
 }
+
+// Where a mission opens in the Explorer (its own RBD on a position, the tree isolated to its asset):
+// a built item's copy of its design's mission and the design's, linked both ways (#967, #994).
+export function missionHref({ top, position, rbdId }) {
+  if (!position || !rbdId) return null;
+  const q = new URLSearchParams({ root: top || position, sel: position, arrange: "positions", tab: "missions",
+    mission: `${rbdId}:mission`, on: position });
+  return `/asset-register/explorer?${q.toString()}`;
+}

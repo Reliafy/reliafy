@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
-import { fmt, lengthText, pct } from "../explorerMissions.js";
+import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
 import { boundText, calendarText, chanceOf, chanceSentence, failuresSentence, missionLength, rangeShort } from "../missionSetup.js";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
@@ -33,7 +33,7 @@ export function OutOfDate({ stale, onRefresh = null, busy = false }) {
   );
 }
 
-export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false }) {
+export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null }) {
   if (error) return <p className="field-error" role="alert">{error}</p>;
   if (!answers) return <p className="rim-tquiet mission-wait" role="status">{busy ? "Working out the answers…" : "Changed: Save to work its answers out again."}</p>;
   if (answers.blocked?.length) {
@@ -67,7 +67,12 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           )}
           {/* As today with no age to read (a product's design has no items): said beside the figure (#990). */}
           {chance?.value != null && answers.setup?.from === "today" && answers.setup?.no_ages && (
-            <p className="rim-tquiet">No block has an age to read (a product&apos;s design has no items, or nothing fitted has a date or counter), so this is the from-new figure. Fly the mission on a built item for its own.</p>
+            <p className="rim-tquiet">No block has an age to read (a product&apos;s design has no items, or nothing fitted has a date or counter), so this is the from-new figure.{" "}
+              {builtCopies?.length
+                ? <>Each built item flies it from its own ages: {builtCopies.map((r, i) => (
+                    <span key={r.rbd_id}>{i ? ", " : ""}<Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></span>
+                  ))}.</>
+                : "Fly the mission on a built item for its own."}</p>
           )}
           {!lb && chance?.value != null && <Chip tone="neutral">No bound</Chip>}
           {chance?.method === "out_of_date" && <Chip tone="warning" title="From the models it was built with: Refresh to use the models in use now">Out of date</Chip>}
