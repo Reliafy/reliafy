@@ -131,8 +131,12 @@ Open a mission (double-click it, or **Open** in its menu) to see two cards:
 - **Failures to expect:** the part failures during the mission when each failed
   part is replaced at once with a like new one, with a **90% two-sided range**
   of outcomes ("in 90 of 100 missions like this, between 0 and 2"). The range
-  comes from simulated missions, which is Pro. A mission whose phases switch
-  blocks off or stand them by has no figure here yet.
+  comes from simulated missions, which is Pro. When phases switch blocks off,
+  stand them by or change a vote, each block is counted over the share of the
+  mission it runs: a block not needed in a phase still runs, and a spare on
+  standby runs only at its dormancy while idle. The card lists each share. A
+  phase with a life model of its own, or a block guaranteed working whose
+  failure rate changes with age, has no figure here yet.
 
 Under the cards, it says what it assumed: its running time and dates, the
 starting state, and that **planned maintenance isn't counted yet**. The current

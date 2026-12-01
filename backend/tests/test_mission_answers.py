@@ -73,11 +73,68 @@ def test_parallel_two_phases_counts_part_failures_and_says_no_bound(db):
     assert got["failures"]["range"] is None and got["failures"]["pro"]
 
 
-def test_a_phase_that_switches_a_block_off_has_no_failures_figure_yet(db):
+def test_a_phase_that_switches_a_block_off_still_counts_its_failures(db):
+    """A block not needed in a phase still runs, so it still fails there: both blocks run the whole
+    30 hours (exponentials: rate x time each). Which of them take the system down depends on the
+    phase, so that count isn't given, and the card says so."""
     g, mission = _mission(_parallel(), [{"name": "Out", "duration": 10, "not_needed": ["b"]}, {"name": "Back", "duration": 20}])
     got = ma.answers(db, [OWNER], g, mission, today="2026-11-23")
     assert got["chance"]["value"] is not None
-    assert got["failures"]["expected"] is None and "switch blocks off" in got["failures"]["note"]
+    assert got["failures"]["expected"] == pytest.approx(2 * RATE * 30, rel=1e-6)
+    assert got["failures"]["system"] is None
+    assert ma.PHASE_SYSTEM_NOTE in got["assumed"]
+
+
+def _renewal(alpha, beta, t, n=4000):
+    """A Weibull's renewal function at ``t`` by hand: M(t) = F(t) + integral of M(t - x) f(x) dx."""
+    h = t / n
+    x = np.arange(n + 1) * h
+    F = 1 - np.exp(-(x / alpha) ** beta)
+    M = np.zeros(n + 1)
+    for i in range(1, n + 1):
+        dF = np.diff(F[: i + 1])  # f(x) dx over each step
+        M[i] = F[i] + float(np.sum(M[i - 1::-1][:i] * dF))
+    return M[n]
+
+
+def test_a_cold_standby_block_counts_only_the_phases_it_runs(db, monkeypatch):
+    """By hand: a Weibull (alpha 100 h, beta 2) on standby (cold) for 10 h of a 30 h mission runs 20 h,
+    so with a failed block replaced at once its expected failures are its renewal function at 20 h; the
+    other runs all 30 h (the renewal function worked out by hand below, M = F + M * f)."""
+    from backend.services import rbd_standby
+
+    monkeypatch.setattr(rbd_standby, "simulation_allowed", lambda: True)  # the chance's standby route (Pro)
+    graph = _diagram([("input", "a"), ("input", "b"), ("a", "output"), ("b", "output")],
+                     {"a": _weib(100, 2), "b": _weib(100, 2)})
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "standby": ["b"]}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")
+    f = got["failures"]
+    assert f["method"] == "exact"
+    assert f["expected"] == pytest.approx(_renewal(100, 2, 30) + _renewal(100, 2, 20), rel=1e-3)
+    # A warm spare ages at its dormancy while idle: 20 h + 0.5 x 10 h = 25 h.
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "standby": ["b"], "dormancy": {"b": 0.5}},
+                                  {"name": "Back", "duration": 20}])
+    warm = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")["failures"]["expected"]
+    assert warm == pytest.approx(_renewal(100, 2, 30) + _renewal(100, 2, 25), rel=1e-3)
+    assert any("share of the mission it runs" in n and "B 66.7%" in n for n in got["assumed"])
+
+
+def test_a_vote_change_counts_part_failures_and_a_guaranteed_constant_rate_block_spends_nothing(db):
+    graph = _diagram([("input", "a"), ("a", "b"), ("b", "output")], {"a": _exp(), "b": _exp()})
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "guaranteed": ["b"]}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")
+    assert got["failures"]["expected"] == pytest.approx(RATE * 30 + RATE * 20, rel=1e-6)
+
+
+def test_a_guaranteed_wearing_block_or_a_phase_model_has_no_figure_yet(db):
+    graph = _diagram([("input", "a"), ("a", "b"), ("b", "output")], {"a": _exp(), "b": _weib(100, 2)})
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "guaranteed": ["b"]}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, today="2026-11-23")
+    assert got["chance"]["value"] is not None
+    assert got["failures"]["expected"] is None and "B is guaranteed working" in got["failures"]["note"]
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "models": {"a": _exp(0.02)}}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, today="2026-11-23")
+    assert got["failures"]["expected"] is None and got["failures"]["note"] == ma.PHASE_MODELS_REFUSAL
 
 
 def test_a_block_with_no_model_stops_both_answers(db):
