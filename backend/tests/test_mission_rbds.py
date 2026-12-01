@@ -16,6 +16,7 @@ import pytest
 from backend.maintenance import position_models as pm
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
+from backend.services import mission_answers as ma
 from backend.services import rbd_missions as rm
 from backend.services import rbd_phases
 from backend.services.rbd_analysis import AnalysisError
@@ -849,3 +850,38 @@ def test_the_explorer_lists_a_missions_one_shot_blocks_and_their_demands_by_phas
     row = rm.summary(g, g["missions"][0])
     assert row["one_shots"] == [{"id": "s", "label": "S"}]
     assert row["phase_demands"] == [{}, {"s": 1}]
+
+
+def test_as_today_reads_a_two_clock_block_s_starts_counter_beside_its_hours(m, live_db):
+    """Planning #1000: a pump on hours + 20 x starts with its run-hour counter at 1,200 h and its start
+    counter at 150 starts flies As today from 1,200 + 20 x 150 = 4,200 on its combined clock, with no usage
+    rate on the block. Peak: 336 h and 84 starts. With no start counter it says so in the assumed list."""
+    doc = _typed_two_clock(live_db)
+    plant = m.create_position("PS-3 skid")["id"]
+    pos = m.create_position("Pump A", parent_id=plant)["id"]
+    pm.link_saved(m, live_db, OWNERS, set(), pos, "model", doc.id)
+    m.fit(pos, new_item={"name": "PA-1"}, on="2025-01-06")
+    hours = m.add_point(pos, "Pump A hours", kind="counter", unit="hours")["id"]
+    m.record_reading(hours, 0, at="2025-01-06T00:00")
+    m.record_reading(hours, 1200, at=f"{m.today()}T00:00")
+    made = pm.build_mission_rbd(m, live_db, OWNERS, set(), plant, ORG, "Peak", None, True,
+                                {"clock": "operating", "from": "today"}, {"value": 336, "unit": "hours"}, None,
+                                {"Starts": 84})
+    graph = live_db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    mission = rm.find(graph, rm.LEGACY_ID)
+
+    def sf(x):
+        return math.exp(-((x / 9000) ** 1.5))
+
+    with pytest.raises(AnalysisError, match="starts counter on its position"):
+        ma.answers(live_db, ORG, graph, mission, m=m, position_id=plant, today=m.today())
+    _, notes = ma.today_state(m, plant, graph, mission["phases"])
+    assert any("second clock" in n and "Pump A" in n for n in notes)
+
+    starts = m.add_point(pos, "Pump A starts", kind="counter", unit="starts")["id"]
+    m.record_reading(starts, 0, at="2025-01-06T00:00")
+    m.record_reading(starts, 150, at=f"{m.today()}T00:00")
+    out = ma.answers(live_db, ORG, graph, mission, m=m, position_id=plant, today=m.today())
+    age = 1200 + 20 * 150
+    assert out["chance"]["value"] == pytest.approx(sf(age + 336 + 20 * 84) / sf(age), rel=1e-9)
+    assert out["start_ages"][0]["count"]["value"] == 150 and out["start_ages"][0]["count"]["unit"] == "starts"

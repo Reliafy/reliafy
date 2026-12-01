@@ -942,7 +942,8 @@ def _two_clock_on_clock(nid: str, spec: dict, phases: list[dict], label: str, re
         if own is None:
             raise AnalysisError(
                 f"{label} has run {age:g} {words['first_word']} and wears by {words['second_word']} too: give its "
-                f"{words['second_word']} now as well (count), or a usage rate on the block ({words['rate_unit']}).")
+                f"{words['second_word']} now as well (count; As today reads it from a {words['second_word']} counter on its "
+                f"position), or a usage rate on the block ({words['rate_unit']}).")
         life = _Aged(life, age * (1.0 + k * own))
     return rbd_mission_clock.OnMissionClock(life, exposure)
 

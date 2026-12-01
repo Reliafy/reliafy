@@ -243,7 +243,7 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
         counted = rbd_mission_clock.counted_units(parse_phases(phases or []))
     except Exception:  # noqa: BLE001 - phases that can't be read are refused where they're worked out
         counted = {}
-    state, new, zeroed, clocked = {}, [], [], []
+    state, new, zeroed, clocked, uncounted = {}, [], [], [], []
     rows = ages if ages is not None else []
     for b in blocks:
         label = (b.get("data") or {}).get("label") or b.get("id")
@@ -262,6 +262,16 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
         basis = got.get("basis") or ""
         if age > 0:
             state[b["id"]] = {"age": age / rate if rate else age}
+        two = _second_clock((b.get("data") or {}).get("model"))
+        if two:
+            # A life on two clocks (hours and starts): its starts now from the counter in its second
+            # clock's unit, beside its hours (planning #1000); none to read is said in the assumed list.
+            more = rbd_tree_plan.block_age(m, pos, two) if pos else {"reason": "it stands for no position"}
+            if more.get("age") is not None:
+                state[b["id"]] = {**state.get(b["id"], {"age": age}), "count": float(more["age"])}
+                row["count"] = {"value": float(more["age"]), "unit": two, "note": more.get("note") or ""}
+            else:
+                uncounted.append(f"{label} ({more.get('reason') or f'no {two} counter to read'})")
         if basis == "continuous":
             # A constant-rate block's age doesn't change its chance: listed after the ones it does.
             flat = _constant_rate((b.get("data") or {}).get("model"))
@@ -281,7 +291,24 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
         notes.append(f"Aged at 24 h a day since fitted (no counter in their unit, no duty set): "
                      f"{', '.join(clocked[:8])}{'…' if len(clocked) > 8 else ''}. Add a counter or the position's duty "
                      "for their real hours.")
+    if uncounted:
+        notes.append(f"No count now to read in their second clock, so their {_second_word(blocks)} now come from their "
+                     f"hours at the block's usage rate, where it has one: {'; '.join(uncounted[:6])}"
+                     f"{'…' if len(uncounted) > 6 else ''}. Add the counter to the position for its real count.")
     return (state or None), notes
+
+
+def _second_clock(model) -> Optional[str]:
+    """A life on two clocks' second clock, as its counter's unit ("starts"); None for any other life."""
+    if not isinstance(model, dict) or model.get("kind") != "two_clock":
+        return None
+    word = str(((model.get("clocks") or {}).get("second_word")) or "starts").strip().lower()
+    return word or "starts"
+
+
+def _second_word(blocks: list) -> str:
+    words = sorted({w for w in (_second_clock((b.get("data") or {}).get("model")) for b in blocks) if w})
+    return " or ".join(words) or "starts"
 
 
 def plan_of(m, position_id: str, graph: dict) -> list[dict]:
