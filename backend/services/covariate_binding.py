@@ -37,6 +37,7 @@ model with the values.
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Callable, Optional
 
 from backend.errors import client_message
@@ -166,10 +167,14 @@ def inputs_of(binding: dict, db=None, owners=None) -> list[dict]:
             if tested:
                 limits.append({"min": min(tested), "max": max(tested), "severity": "warn", "page": None,
                                "why": "outside the tested stresses, so the model extrapolates"})
+            temp = str(st.get("unit") or "").strip() == "K"  # a temperature the model was fitted on in kelvin
             out.append({"key": key, "name": key, "kind": "number", "label": st.get("label") or key,
                         "unit": st.get("unit") or "", "role": roles.get(key) or _guess_role(f"{key} {st.get('label')}"),
                         "group": None,
-                        "limits": limits, "help": "A stress of the accelerated life model."})
+                        "limits": limits, "help": "A stress of the accelerated life model."
+                        + (" A temperature: in kelvin, or type it with its unit, e.g. 40 °C or 104 °F." if temp else ""),
+                        **({"temperature": True, "units": list(TEMPERATURE_UNITS),
+                            "entered_unit": st.get("entered_unit") or "K"} if temp else {})})
         return out
     if source == "ph":
         doc = _ph_doc(ref, db, owners)
@@ -190,6 +195,49 @@ def inputs_of(binding: dict, db=None, owners=None) -> list[dict]:
     raise BindingError(f"A binding's source is one of {', '.join(SOURCES)}.")
 
 
+TEMPERATURE_UNITS = ("°C", "K", "°F")
+#: Absolute zero in each unit: nothing is colder.
+_ABSOLUTE_ZERO = {"K": 0.0, "°C": -273.15, "°F": -459.67}
+#: A temperature given with no unit below this many kelvin is colder than −73 °C: almost surely °C.
+_KELVIN_FLOOR = 200.0
+_WITH_UNIT = re.compile(r"^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(\S.*?)?\s*$", re.I)
+
+
+def temperature_kelvin(inp: dict, value: Any) -> float:
+    """A temperature input's value in kelvin, the unit its accelerated life model was fitted in. The value
+    is a number (kelvin, as the input reads), a string with its unit ("40 °C", "104 F", "313.15 K") or
+    ``{"value", "unit"}``. Below absolute zero is refused, and so is a bare number under 200 K (colder than
+    −73 °C), which is almost surely °C typed without its unit."""
+    from backend.alt import temperature_unit, to_kelvin
+
+    label = inp.get("label") or inp.get("key") or "The temperature"
+    unit = ""
+    if isinstance(value, dict):
+        value, unit = value.get("value"), str(value.get("unit") or "")
+    elif isinstance(value, str):
+        m = _WITH_UNIT.match(value)
+        if not m:
+            raise BindingError(f"{label} must be a temperature, e.g. 40 °C, 313.15 K or 104 °F.")
+        value, unit = m.group(1), m.group(2) or ""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise BindingError(f"{label} must be a temperature, e.g. 40 °C, 313.15 K or 104 °F.") from None
+    if not math.isfinite(v):
+        raise BindingError(f"{label} must be a finite number.")
+    given = temperature_unit(unit) if unit.strip() else ""
+    if unit.strip() and not given:
+        raise BindingError(f"{label}: “{unit.strip()}” isn't a temperature unit. Use °C, K or °F.")
+    stated = given or "K"
+    if v < _ABSOLUTE_ZERO[stated] or (stated == "K" and v == 0):
+        raise BindingError(f"{label} is {v:g} {stated}: that's at or below absolute zero, so it can't be right.")
+    if not given and v < _KELVIN_FLOOR:
+        raise BindingError(
+            f"{label} is {v:g} with no unit, read as kelvin: that's colder than −73 °C, so it is probably °C. "
+            f"Give it with its unit, e.g. {v:g} °C (or {v:g} K if you mean kelvin).")
+    return float(to_kelvin(v, stated))
+
+
 def _number(inp: dict, value: Any) -> Any:
     if inp.get("kind") == "choice":
         codes = [c["code"] for c in inp.get("choices") or []]
@@ -197,7 +245,7 @@ def _number(inp: dict, value: Any) -> Any:
             raise BindingError(f"{inp['label']} must be one of {', '.join(codes)}.")
         return str(value)
     try:
-        v = float(value)
+        v = temperature_kelvin(inp, value) if inp.get("temperature") else float(value)
     except (TypeError, ValueError):
         raise BindingError(f"{inp['label']} must be a number.") from None
     if not math.isfinite(v):
@@ -268,6 +316,12 @@ def _unit(text: Any) -> str:
     return _norm(text).replace("°", "").replace("deg ", "").strip()
 
 
+def _is_temperature_unit(text: Any) -> bool:
+    from backend.alt import temperature_unit
+
+    return bool(temperature_unit(text))
+
+
 def match_condition(inp: dict, conditions: list[dict], mapped: Optional[str] = None) -> Optional[dict]:
     """The diagram's Use or Environment value an input takes: the one the block maps it to by name,
     else one of the input's own role whose name is its key, symbol or label, in the same unit."""
@@ -279,7 +333,8 @@ def match_condition(inp: dict, conditions: list[dict], mapped: Optional[str] = N
     for c in usable:
         if c.get("role") not in (None, inp.get("role")):
             continue
-        if _norm(c["name"]) in names and _unit(c.get("unit")) == _unit(inp.get("unit")):
+        if _norm(c["name"]) in names and (_unit(c.get("unit")) == _unit(inp.get("unit")) or (
+                inp.get("temperature") and _is_temperature_unit(c.get("unit")))):
             return c
     return None
 
@@ -305,6 +360,8 @@ def resolve_node(binding: dict, inputs: list[dict], block_values: Optional[dict]
         if c is not None:
             role = (c.get("role") or inp.get("role") or "condition").capitalize()
             values[key] = c["value"]
+            if inp.get("temperature") and _is_temperature_unit(c.get("unit")) and not isinstance(c["value"], str):
+                values[key] = f"{c['value']} {c['unit']}"  # converted to kelvin with the rest (temperature_kelvin)
             sources[key] = {"from": "diagram", "name": c["name"],
                             "words": FROM["diagram"].format(role=role, name=c["name"])}
             continue
@@ -433,6 +490,9 @@ def bind_graph(graph: dict, inputs_for: Callable[[dict], list[dict]], covariates
             continue
         ordered = {i["key"]: got["values"][i["key"]] for i in inputs if i["key"] in got["values"]}
         try:
+            # A temperature typed in °C or °F (or as kelvin) in the kelvin its model was fitted in.
+            ordered = {i["key"]: temperature_kelvin(i, ordered[i["key"]]) if i.get("temperature") else ordered[i["key"]]
+                       for i in inputs if i["key"] in ordered}
             made = concrete(binding, ordered, unit)
         except BindingError as exc:
             needs.append(f"{label}: {client_message(exc)}")

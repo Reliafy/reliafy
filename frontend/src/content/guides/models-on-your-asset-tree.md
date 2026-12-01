@@ -150,6 +150,11 @@ an RBD built from the tree, on each block, or once for the whole diagram under
 the calculator's **Covariates…** (its Use and Environment values, which every
 block with a covariate of that name and unit takes unless it sets its own).
 Until every block has its values, the calculator says which blocks need what.
+An accelerated life model's temperature was fitted in kelvin, so its field has a
+unit beside it: type the number and pick **°C**, **K** or **°F**. A new value
+starts in the unit the test data were in. A number below absolute zero is
+refused, and so is a bare number below 200 K (colder than −73 °C), which is
+almost surely °C typed without its unit.
 Fix every covariate and it's a constant-rate model at that position. Change
 them later with **Fix covariates at this position…** on the row's ⋯ menu.
 

@@ -730,7 +730,10 @@ def gather(graph: dict, inputs_for: Callable[[dict], list]) -> dict:
                     "name": name, "role": inp.get("role") or "use", "unit": inp.get("unit") or "",
                     "kind": inp.get("kind") or "number", "choices": inp.get("choices"),
                     "limits": inp.get("limits") or [], "help": inp.get("help") or "", "symbol": inp.get("symbol"),
-                    "diagram": c.get("value") if c else None, "blocks": []}
+                    "diagram": c.get("value") if c else None, "blocks": [],
+                    # A temperature fitted in kelvin: typed in °C, K or °F (covariate_binding.temperature_kelvin).
+                    **({"temperature": True, "units": inp.get("units"), "entered_unit": inp.get("entered_unit")}
+                       if inp.get("temperature") else {})}
             value = own.get(key)
             row["blocks"].append({"id": nid, "label": label, "key": key,
                                   "own": None if value in (None, "") else value, "default": inp.get("default")})

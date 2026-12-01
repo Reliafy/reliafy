@@ -10,6 +10,7 @@
 .cov-num { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; }
 .cov-num input { min-width: 0; flex: 1 1 auto; }
 .cov-unit { color: var(--text-secondary); font-size: var(--fs-14); white-space: nowrap; }
+.cov-temp-unit { flex: 0 0 auto; width: auto; }
 .cov-warn .field-help { color: var(--warning-text); }
 .cov-out { position: sticky; top: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
 .cov-big { font-size: var(--fs-16); margin: 0 0 var(--space-1); }

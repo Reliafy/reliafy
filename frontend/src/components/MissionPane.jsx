@@ -6,7 +6,7 @@ import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameSet
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
-import CovariateInputs from "./CovariateInputs.jsx";
+import CovariateInputs, { TemperatureInput } from "./CovariateInputs.jsx";
 import MissionBlockGrid from "./MissionBlockGrid.jsx";
 import MissionCurve, { MissionProNote, driversText } from "./MissionCurve.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
@@ -879,7 +879,8 @@ function covInput(r) {
   const ds = r.blocks.map((b) => b.default);
   const shared = ds.length && ds.every((d) => d != null && d === ds[0]) ? ds[0] : null;
   return { key: r.name, label: r.name, unit: r.unit, role: r.role, kind: r.kind, choices: r.choices,
-    limits: r.limits, help: r.help, symbol: null, default: shared };
+    limits: r.limits, help: r.help, symbol: null, default: shared,
+    ...(r.temperature ? { temperature: true, units: r.units, entered_unit: r.entered_unit } : {}) };
 }
 
 // What a phase's covariate feeds, and each block's own value in the phase (set with "Set a block's
@@ -961,7 +962,7 @@ function PhaseCovariateList({ rows, phase, idPrefix, readOnly, onChange, unit })
         const ru = String(r.unit || "").trim();
         return (
           <div key={r.name} className="mission-cov-item">
-            <Field label={`${r.name}${ru ? ` (${ru})` : ""}`}
+            <Field label={`${r.name}${ru && !r.temperature ? ` (${ru})` : ""}`}
                    help={sched ? "It follows this schedule through the phase: every block it feeds takes it." : "Set once for the phase: every block it feeds takes it."}>
               <PhaseCovValue cov={r} value={value} onChange={set} unit={unit} duration={Number(phase.duration) || null} disabled={readOnly}
                              constant={choice ? (
@@ -969,6 +970,10 @@ function PhaseCovariateList({ rows, phase, idPrefix, readOnly, onChange, unit })
                                  <option value="">Not set</option>
                                  {r.choices.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                                </Select>
+                             ) : r.temperature ? (
+                               <TemperatureInput input={{ ...covInput(r), label: r.name }} value={sched ? "" : value} disabled={readOnly}
+                                                 placeholder={covInput(r).default != null ? String(covInput(r).default) : "—"}
+                                                 onChange={set} />
                              ) : (
                                <TextInput type="number" inputMode="decimal" step="any" value={sched ? "" : value} disabled={readOnly}
                                           placeholder={covInput(r).default != null ? String(covInput(r).default) : "—"}

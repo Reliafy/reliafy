@@ -237,7 +237,9 @@ listed order, with dormancy {id: 0-1} to warm it and start_probability {id: 0-1}
 guaranteed: runs, can't fail), models {block id: {distribution_id, params}} (a life model for the phase, age \
 carried in and out), votes (k-of-n per phase) and values {covariate name: value} for every covariate its blocks' models leave open (bound and \
 saved regression blocks; block_values {block id: {key: value}} for one block); a value can be a schedule over \
-the phase ({expression} with t from the phase's start, or {table, period?}), followed exactly. Blocks age across the whole mission. analyse \
+the phase ({expression} with t from the phase's start, or {table, period?}), followed exactly. An accelerated life \
+model's temperature (unit K, temperature true) takes "40 °C", "104 °F" or kelvin; a bare number under 200 is refused \
+as probably °C. Blocks age across the whole mission. analyse \
 rbd_mission lists those covariates with the blocks each feeds, then gives the chance of completing it, per \
 phase, and the blocks driving each phase's failures (drivers, weakest first); a phase missing a value waits \
 (needs). Worked out by RePyability's PhasedMission: exact (free) without standby, or with standby when every \
