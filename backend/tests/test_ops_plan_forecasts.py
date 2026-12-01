@@ -568,3 +568,22 @@ def test_a_forecast_on_a_plan_and_a_counter_assumes_nothing(setting):
     assert out["totals"]["assumes_24h"] is False
     assert "24 h a day" not in out["answer"]
     assert not any(s["kind"] == "assumes_24h" for s in out["states"])
+
+
+def test_an_age_read_yesterday_is_carried_to_today_through_the_plan(setting):
+    """The impeller's hour meter read 2,610 h at 00:00 on Tue 1 Dec; on Wed 2 Dec its age is 2,626 h
+    (Tuesday's 06:00 to 22:00 shift, 16 h), not 2,610 h plus a day at the readings' average rate
+    (2,610 h over 274 days: 2,619.5 h)."""
+    from backend.maintenance import forecast as class_fc
+    from backend.maintenance import position_forecast as pf
+
+    m, db, fetch = setting
+    pump, imp = dredge(m, db)
+    m.today = lambda: "2026-12-02"
+    got = class_fc._use_age(m, imp, m.current_fitment(imp), "hours", age_only=True)
+    assert got["age"] == pytest.approx(2626, abs=1e-6)
+    [row] = pm.ages_now(m, fetch, imp)
+    assert row["age"] == pytest.approx(2626, abs=0.01)
+    fc = pf.position_forecast(m, pump, pump, fetch=fetch)
+    line = next(r for r in fc["lines"]["lines"] if r.get("ages"))
+    assert line["ages"] == [pytest.approx(2626, abs=0.5)]

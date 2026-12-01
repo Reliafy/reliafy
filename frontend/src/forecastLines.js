@@ -118,6 +118,14 @@ const horizon = (months) => (Number(months) > 12 && Number(months) % 12 === 0 ? 
 // Said on a failures figure that rests on running all the time (the server's own words, #1010).
 export const ASSUMES_24H = "assuming it runs 24 h a day: no duty or hours counter set";
 
+// No duty set, so the hours are the hour meter's own rate (the readings' recent use): said on the
+// figure that rests on it, so a rate worked out from readings never reads as a plan.
+export function inferredRateText(out) {
+  const rate = Number(out?.hours_rate_per_day);
+  if (out?.hours_source !== "rate" || !(rate > 0)) return "";
+  return `at about ${sig(rate, 3)} h a day, worked out from its hour-meter readings (no duty set)`;
+}
+
 export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
   const tot = out.lines?.totals || {};
@@ -133,6 +141,13 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
     return withNoFailure(out, { lead: parts.length ? `${parts.join("; ")} ${when}.` : `No spares recorded for this work ${when}.`,
       tiles: [], known: sp.known !== false, leavesOut: sp.leaves_out || [] });
   }
+  // Nothing here to forecast from (no task, no item fitted with a life): never a bare "0 h" or "$0".
+  const anything = ["hours", "cost"].some((k) => Number(tot[k]?.expected) > 0);
+  if (!(out.lines?.lines || []).length && !anything) {
+    const why = (out.lines?.not_counted || []).length ? " See Not counted for what's missing." : "";
+    return { lead: `Not enough to forecast ${when}: nothing here has a task, or an item fitted with a life model.`,
+      tiles: [], known: false, leavesOut: [], gap: `Add a task, or fit an item at a position with a life model.${why}`, empty: true };
+  }
   const key = view === "hours" ? "hours" : "cost";
   const t = tot[key] || {};
   const fmt = key === "hours" ? hoursText : money;
@@ -146,13 +161,14 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const frText = fr ? ` (${countText(fr[0])} to ${countText(fr[1])})` : "";
   // No duty and no hours counter: the failures rest on running 24 h a day, said on the figure (#1010).
   const assumes24h = failures != null && !!out.totals?.assumes_24h;
+  const inferred = failures != null ? inferredRateText(out) : "";
   // Nothing known at all is never "0 h known hours", nor the headline (#993): the answer that is known
   // leads (the failures), and that the hours or costs aren't recorded is said under it (`gap`).
   const none = !known && !(Number(t.expected) > 0);
   const what = key === "hours" ? "labour hours" : "costs";
   const lead = !none
     ? `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`
-    : failures != null ? `${countText(failures)} ${Math.abs(failures - 1) < 1e-9 ? "failure" : "failures"} expected ${when}${fr ? ` (90% two-sided: ${countText(fr[0])} to ${countText(fr[1])})` : ""}${assumes24h ? `, ${ASSUMES_24H}` : ""}.`
+    : failures != null ? `${countText(failures)} ${Math.abs(failures - 1) < 1e-9 ? "failure" : "failures"} expected ${when}${fr ? ` (90% two-sided: ${countText(fr[0])} to ${countText(fr[1])})` : ""}${assumes24h ? `, ${ASSUMES_24H}` : inferred ? `, ${inferred}` : ""}.`
       : `No ${what} recorded for this work ${when}.`;
   const gap = none ? `The ${what} aren't recorded for this work (the tasks' and the repairs'), so none are counted: see Not counted for what to add.` : null;
   const tiles = [];
@@ -165,7 +181,7 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
     // "missed by the checks" said plainly (#993), and only where there are checks to miss them.
     const checks = (out.lines?.lines || []).some((l) => l.kind === "follow_on");
     const hint = [checks ? "the ones a check doesn't catch first" : null, fr ? "range 90% two-sided" : null,
-      assumes24h ? ASSUMES_24H : null].filter(Boolean).join("; ");
+      assumes24h ? ASSUMES_24H : inferred || null].filter(Boolean).join("; ");
     tiles.push({ label: "Failures expected", value: `${countText(failures)}${frText}`, ...(hint ? { hint } : {}) });
   }
   return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [], gap });
@@ -212,7 +228,9 @@ export function metaLine(out) {
 export function hourColumns(out) {
   const rows = out?.rows || [];
   if (rows.length && rows.every((r) => r.hours != null)) {
-    return [{ key: "own", label: "Operating hours", hours: rows.map((r) => r.hours),
+    const rate = Number(out.hours_rate_per_day);
+    const label = out.hours_source === "rate" && rate > 0 ? `Operating hours (about ${sig(rate, 3)} h a day from its readings)` : "Operating hours";
+    return [{ key: "own", label, hours: rows.map((r) => r.hours),
       total: out.totals?.hours ?? rows.reduce((a, r) => a + Number(r.hours || 0), 0) }];
   }
   return (out?.hours_by_position || []).map((p) => ({ key: p.position.id, label: `${p.position.name}: hours`, hours: p.hours, total: p.total }));

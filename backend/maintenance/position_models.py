@@ -2839,6 +2839,70 @@ def mission_out_of_date(m, db, owners, hidden, graph: dict, fresh: dict | None =
                     "are from the models it was built with."}
 
 
+_PHASE_BLOCK_LISTS = ("not_needed", "standby", "guaranteed")
+_PHASE_BLOCK_MAPS = ("dormancy", "start_probability", "models", "votes")
+
+
+def _phase_block_ids(graph: dict) -> set:
+    """Every block or vote id a diagram's phases (its own and its named missions') name."""
+    out: set = set()
+    for ph in [*((graph or {}).get("phases") or []),
+               *(p for mm in (graph or {}).get("missions") or [] if isinstance(mm, dict) for p in mm.get("phases") or [])]:
+        if not isinstance(ph, dict):
+            continue
+        for k in _PHASE_BLOCK_LISTS:
+            out |= {str(x) for x in ph.get(k) or [] if isinstance(x, (str, int))}
+        for k in _PHASE_BLOCK_MAPS:
+            if isinstance(ph.get(k), dict):
+                out |= {str(x) for x in ph[k]}
+    return out
+
+
+def follow_tree_redundancy(m, db, owners, hidden, graph: dict) -> tuple[dict, list[str]] | None:
+    """A mission built from its tree before the tree said which positions are redundant (its blocks
+    put in series, ``built_in_series``) and not rewired since, once the tree says (a redundancy set
+    made on it, as Make an RBD from this structure does): its RBD wired as the tree is now, which is
+    what "Built from its positions" promises. Its blocks keep their own settings, and its phases,
+    setup and name stay. (graph, the sets in words), or None: nothing to follow (not built in
+    series, rewired by hand, the tree still says nothing), or a phase names a block the tree's
+    wiring takes away (a standby set's members become one block), where it stays as it is and says
+    to rewire."""
+    from backend.services import rbd_missions
+    from backend.services.rbd_graph import GraphError, normalize_graph
+
+    owner = rbd_missions.mission_of(graph or {}) or {}
+    if not owner.get("built_in_series") or owner.get("built_from") != "tree" or owner.get("on_link") \
+            or not rbd_missions.all_in_series(graph):
+        return None
+    sv = _sv()
+    try:
+        fresh, built, _, _, _ = _tree_graph(m, db, owners, hidden, owner["position_id"], inline=True)
+    except (sv.Invalid, sv.NotFound):
+        return None
+    if not built.get("redundancy"):
+        return None
+    fresh, _ = _mission_blocks(db, owners, hidden, fresh)
+    old = {n.get("id"): n for n in graph.get("nodes") or [] if isinstance(n, dict)}
+    now_ids = {n.get("id") for n in fresh.get("nodes") or [] if isinstance(n, dict)}
+    if not _phase_block_ids(graph) <= now_ids:
+        return None
+    # Each block the mission already had keeps its own settings (a model or status set on it), placed
+    # where the tree's wiring draws it.
+    nodes = [{**old[n["id"]], **({"position": n["position"]} if n.get("position") else {})}
+             if n.get("id") in old and old[n["id"]].get("type") == n.get("type")
+             and n.get("type") not in ("input", "output") else n for n in fresh.get("nodes") or []]
+    sets = [f"{g['name']}, {g['k']} of {g['n']} needed" + (" (standby)" if g.get("mode") == "standby" else "")
+            for g in built["redundancy"]][:8]
+    mission_of = {k: v for k, v in (graph.get("mission_of") or {}).items() if k != "built_in_series"}
+    mission_of["wired_from_tree"] = sets
+    out = {**graph, "nodes": nodes, "edges": fresh.get("edges") or [], "mission_of": mission_of}
+    try:
+        out = normalize_graph(out, resolve_saved_model=lambda mid: fetcher(db, owners, hidden)("model", mid))
+    except GraphError:
+        return None
+    return out, sets
+
+
 def refresh_mission_rbd(m, db, owners, hidden, position_id: str, rbd_id: str, owner_id: str) -> dict:
     """Refresh a mission built from a position: each block whose position's model in use changed
     takes the model it has now, keeping the mission's wiring, phases, setup and every other edit.

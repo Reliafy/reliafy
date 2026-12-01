@@ -18,3 +18,13 @@ export function onFitting(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+
+// Fit an item where the position has positions inside it: the item goes in at this position itself,
+// and a part inside (an impeller in a pump) is fitted at its own position (a pump's Fit an item was
+// taken for its impeller's). "" otherwise.
+export function fitInsideNote(position) {
+  const kids = (position?.children || []).map((c) => c?.name).filter(Boolean);
+  if (!kids.length) return "";
+  const named = kids.length > 3 ? `${kids.slice(0, 3).join(", ")} and ${kids.length - 3} more` : kids.join(", ");
+  return `This fits the item at ${position.name} itself. A part inside it (${named}) is fitted at its own position: open that position and fit it there.`;
+}

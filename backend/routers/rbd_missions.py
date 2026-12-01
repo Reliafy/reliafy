@@ -134,6 +134,39 @@ def _rbd_or_404(session, rbd_id: str, ctx: AccessCtx):
     return rbd, None
 
 
+def follow_tree(session, ctx: AccessCtx, rbd):
+    """``rbd`` with its mission wired as its tree's redundancy sets say, where it was built from the
+    tree in series before the tree said which positions are redundant and hasn't been rewired since
+    (position_models.follow_tree_redundancy): saved where the caller may edit it, else only used for
+    this answer. Unchanged otherwise, or when the check can't run."""
+    graph = rbd.graph or {}
+    owner = graph.get("mission_of")
+    if not isinstance(owner, dict) or owner.get("built_in_series") is not True:
+        return rbd
+    from backend.maintenance import position_models as pm
+    from backend.services import access as access_service
+    from backend.services import rbds as rbds_service
+
+    m = maintenance_for(ctx.user, ctx.write_owner, ctx.uid, getattr(ctx, "time_zone", None))
+    if m is None:
+        return rbd
+    try:
+        got = pm.follow_tree_redundancy(m, session, ctx.read_owners, getattr(ctx, "hidden", set()) or set(), graph)
+    except Exception:  # noqa: BLE001 - the mission still opens as it is
+        logger.exception("Couldn't wire a mission as its tree says")
+        return rbd
+    if not got:
+        return rbd
+    wired = got[0]
+    if access_service.can_write(ctx, rbd.owner_id):
+        try:
+            return rbds_service.save_rbd(session, rbd.name, wired, rbd.owner_id, rbd_id=rbd.id,
+                                         expected_updated_at=rbd.updated_at.isoformat() if rbd.updated_at else None)
+        except Exception:  # noqa: BLE001 - saved by someone else meanwhile: used for this answer only
+            logger.info("A mission's tree wiring wasn't saved (changed meanwhile)")
+    return rbd.model_copy(update={"graph": wired})
+
+
 def _results(session, rbd_id: str) -> dict:
     doc = session.rbds.find_one({"_id": rbd_id}, {"mission_results": 1}) or {}
     return doc.get("mission_results") or {}
@@ -159,6 +192,7 @@ def list_missions(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = De
     rbd, err = _rbd_or_404(session, rbd_id, ctx)
     if err:
         return err
+    rbd = follow_tree(session, ctx, rbd)
     results = _results(session, rbd_id)
     return JSONResponse(content={"rbd": _rbd_brief(rbd, ctx), "missions": [
         rbd_missions.summary(rbd.graph or {}, m, results) for m in rbd_missions.missions_of(rbd.graph or {})]})
@@ -175,6 +209,7 @@ def get_mission(rbd_id: str, mission_id: str, session=Depends(get_session),
     rbd, err = _rbd_or_404(session, rbd_id, ctx)
     if err:
         return err
+    rbd = follow_tree(session, ctx, rbd)
     graph = rbd.graph or {}
     m = maintenance_for(ctx.user, ctx.write_owner, ctx.uid, getattr(ctx, "time_zone", None)) \
         if rbd_missions.mission_of(graph) else None
@@ -359,6 +394,7 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
     rbd, err = _rbd_or_404(session, rbd_id, ctx)
     if err:
         return err
+    rbd = follow_tree(session, ctx, rbd)
     graph = rbd.graph or {}
     mission = rbd_missions.find(graph, mission_id)
     if mission is None:
@@ -453,6 +489,7 @@ def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str, from_stat
     from backend.services import billing as billing_service
     from backend.services import mission_answers, rbd_missions, rbd_standby
 
+    rbd = follow_tree(session, ctx, rbd)
     graph = rbd.graph or {}
     mission = rbd_missions.find(graph, mission_id)
     if mission is None:

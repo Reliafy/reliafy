@@ -9,6 +9,7 @@ import Section from "./ui/Section.jsx";
 import { FailureModePicker, fmtDate } from "./MaintenanceParts.jsx";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
 import { saveErrorText } from "../confirm.js";
+import { fitInsideNote } from "../fittingRequest.js";
 
 // What's fitted at a position, changed from the Explorer's Summary (#989): Replace (a renewal: the
 // old item out with how it ended, the new one in the same day), Remove, or Fit an item. Shown in the
@@ -91,6 +92,7 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
           {kind === "replace" ? "A renewal: the old item comes out with how it ended and the new one goes in the same day, so this position's tasks and its life data start again from then."
             : kind === "remove" ? "Taken out and nothing put in its place (a correction, or an item moved elsewhere). To put a new one in at once, use Replace."
               : "The item doing this job, with the date it went in: a new item counts as a renewal."}
+          {kind === "fit" && fitInsideNote(position) ? ` ${fitInsideNote(position)}` : ""}
         </p>
         {!unknown && (
           <Field label={kind === "fit" ? "Fitted on" : kind === "replace" ? "Replaced on" : "Removed on"}>

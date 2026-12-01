@@ -212,6 +212,31 @@ test("the headline's failures carry their 90% two-sided range; one rounding for 
   assert.equal(headline({ ...out, lines: { ...out.lines, lines: [] } }, "hours").lead, "No labour hours recorded for this work in the next 12 months.");
 });
 
+test("nothing to forecast from is said, never a bare 0 h (a rig with no duty and nothing fitted)", () => {
+  const out = { of: { months: 12 }, totals: { failures: null },
+    lines: { lines: [], not_counted: [{ kind: "not_forecast", text: "Hydraulic pump: nothing fitted here" }],
+      totals: { hours: { expected: 0, interval: [0, 0], known: true }, cost: { expected: 0, interval: [0, 0], known: true } } } };
+  for (const view of ["hours", "costs"]) {
+    const h = headline(out, view);
+    assert.equal(h.lead, "Not enough to forecast in the next 12 months: nothing here has a task, or an item fitted with a life model.");
+    assert.doesNotMatch(h.lead, /0 h|\$0/);
+    assert.match(h.gap, /See Not counted for what's missing\.$/);
+  }
+});
+
+test("hours worked out from the hour meter's readings are said on the number (no duty set)", () => {
+  const out = { of: { months: 12 }, hours_source: "rate", hours_rate_per_day: 23.684,
+    totals: { failures: 1.269, failures_range: [0, 3], hours: 8645 },
+    rows: [{ hours: 720 }, { hours: 7925 }],
+    lines: { lines: [{ id: "c", kind: "corrective", times: { expected: 1.269, interval: [0, 3] } }],
+      totals: { hours: { expected: 0, known: false }, cost: { expected: 11425, known: true } } } };
+  assert.equal(headline(out, "hours").lead, "1.27 failures expected in the next 12 months (90% two-sided: 0 to 3), at about 23.7 h a day, worked out from its hour-meter readings (no duty set).");
+  assert.match(headline(out, "costs").tiles.find((t) => t.label === "Failures expected").hint, /23\.7 h a day, worked out from its hour-meter readings/);
+  assert.equal(hourColumns(out)[0].label, "Operating hours (about 23.7 h a day from its readings)");
+  // A duty set: nothing to add.
+  assert.doesNotMatch(headline({ ...out, hours_source: "plan" }, "hours").lead, /readings/);
+});
+
 test("how many to hold: per part at a service level, read off its count distribution", () => {
   // The drill fleet's pumps (SUP-OPS-01): P(<=4) 0.917, P(<=5) 0.979, so hold 5 at 95% and 4 at 90%.
   const cdf = [0.0323, 0.17, 0.42, 0.68, 0.917, 0.979, 0.996, 0.99999];
