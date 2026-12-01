@@ -8123,7 +8123,7 @@ def fit_recurrent_model(
     system_column: Annotated[Optional[str], Field(description="With dataset_id: the system id column.")] = None,
     time_column: _FitTimeCol = None,
     censor_column: Annotated[Optional[str], Field(description=(
-        "With dataset_id: 0 = failure, 1 = end of observation."))] = None,
+        "With dataset_id: 0 or a failure word = failure; 1, now or censored = end of observation."))] = None,
     observed_to_column: Annotated[Optional[str], Field(description=(
         "With dataset_id: each system's end of observation."))] = None,
     cause_column: Annotated[Optional[str], Field(description="With dataset_id: each failure's cause.")] = None,
