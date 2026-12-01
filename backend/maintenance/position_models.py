@@ -2474,6 +2474,136 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
             "series_warning": rbd_missions.series_warning(rbd.graph or graph)}
 
 
+def _block_model(node: dict):
+    """A block's model as a mission compares it: the saved model it uses (by id), else its own
+    distribution and parameters, else its sub-diagram; None for no model."""
+    data = (node or {}).get("data") or {}
+    model = data.get("model") if isinstance(data.get("model"), dict) else (node or {}).get("model")
+    if isinstance(model, dict):
+        saved = model.get("modelId") or model.get("saved_model_id")
+        if saved:
+            return ("saved", str(saved), model.get("usage_rate"))
+        params = [(q.get("name"), q.get("value")) if isinstance(q, dict) else q for q in model.get("params") or []]
+        return ("own", model.get("kind"), model.get("distribution_id"), repr(params), model.get("unit"))
+    if isinstance(data.get("rbd"), dict):
+        return ("rbd", str(data["rbd"].get("id")))
+    return None
+
+
+def _block_model_name(node: dict) -> str:
+    data = (node or {}).get("data") or {}
+    model = data.get("model") if isinstance(data.get("model"), dict) else (node or {}).get("model")
+    if isinstance(model, dict):
+        return str(model.get("name") or model.get("distribution") or model.get("distribution_id") or "its own model")
+    if isinstance(data.get("rbd"), dict):
+        return str(data["rbd"].get("name") or "a sub-diagram")
+    return "no model"
+
+
+def _fresh_mission_graph(m, db, owners, hidden, graph: dict) -> dict | None:
+    """What a mission built from a position (from the tree, or one block from its model in use)
+    would be built as now, before any edit; None for one copied from an RBD or flown on a chosen
+    model row (those stay on what they were given), or where it can't be built."""
+    from backend.services import rbd_missions
+
+    owner = rbd_missions.mission_of(graph or {}) or {}
+    pid, source = owner.get("position_id"), owner.get("built_from")
+    if not pid or owner.get("on_link") or source not in ("tree", "model"):
+        return None
+    sv = _sv()
+    try:
+        p = m._get(pid, "Position")
+        if source == "tree":
+            fresh, _, _, _, _ = _tree_graph(m, db, owners, hidden, pid, inline=True)
+        else:
+            fresh, _ = _one_block_graph(m, db, owners, hidden, p)
+        fresh, _ = _mission_blocks(db, owners, hidden, fresh)
+    except (sv.Invalid, sv.NotFound):
+        return None
+    except Exception:  # noqa: BLE001 - a check that can't run never blocks the mission
+        return None
+    return fresh
+
+
+def mission_out_of_date(m, db, owners, hidden, graph: dict, fresh: dict | None = None) -> dict | None:
+    """Whether a mission built from a position's tree (or its model in use) still uses the models its
+    positions use now: a position's model in use changed since it was built (the mission's RBD is
+    a copy, made once). {blocks: [{id, label, was, now}], added: [labels], text} or None (up to
+    date, or not built from a position). Its answers then aren't called exact until it's refreshed
+    (:func:`refresh_mission_rbd`)."""
+    fresh = fresh if fresh is not None else _fresh_mission_graph(m, db, owners, hidden, graph)
+    if not fresh:
+        return None
+    now = {n.get("id"): n for n in fresh.get("nodes") or [] if n.get("type") in ("component", "subsystem")}
+    blocks = []
+    for n in (graph or {}).get("nodes") or []:
+        if not isinstance(n, dict) or n.get("type") not in ("component", "subsystem") or n.get("id") not in now:
+            continue
+        new = now[n["id"]]
+        if _block_model(new) is not None and _block_model(new) != _block_model(n):
+            label = (n.get("data") or {}).get("label") or n.get("label") or n["id"]
+            blocks.append({"id": n["id"], "label": label, "was": _block_model_name(n), "now": _block_model_name(new)})
+    have = {n.get("id") for n in (graph or {}).get("nodes") or [] if isinstance(n, dict)}
+    added = [(n.get("data") or {}).get("label") or n.get("label") or n.get("id") for nid, n in now.items() if nid not in have]
+    if not blocks:
+        return None
+    names = "; ".join(f"{b['label']} now uses {b['now']}, this mission still uses {b['was']}" for b in blocks[:4])
+    more = f" (and {len(blocks) - 4} more)" if len(blocks) > 4 else ""
+    from backend.services import rbd_missions
+
+    return {"position_id": (rbd_missions.mission_of(graph or {}) or {}).get("position_id"), "blocks": blocks,
+            "added": added[:8],
+            "text": f"Out of date: {names}{more}. Refresh to use the models in use now; until then its figures "
+                    "are from the models it was built with."}
+
+
+def refresh_mission_rbd(m, db, owners, hidden, position_id: str, rbd_id: str, owner_id: str) -> dict:
+    """Refresh a mission built from a position: each block whose position's model in use changed
+    takes the model it has now, keeping the mission's wiring, phases, setup and every other edit.
+    {rbd: {id, name}, mission: summary, refreshed: [{label, was, now}], added: [labels not drawn]}."""
+    from backend.services import rbd_missions
+    from backend.services import rbds as rbds_service
+    from backend.services.access import EditConflict
+    from backend.services.rbd_graph import GraphError, normalize_graph
+
+    sv = _sv()
+    rbd = _mission_rbd_of(m, db, owners, hidden, position_id, rbd_id, None, None)
+    graph = dict(rbd.graph or {})
+    fresh = _fresh_mission_graph(m, db, owners, hidden, graph)
+    if fresh is None:
+        raise sv.Invalid("This mission wasn't built from its position's tree or model in use (it's a copy of an "
+                         "RBD, or flown on a chosen model), so there's nothing to refresh it from.")
+    stale = mission_out_of_date(m, db, owners, hidden, graph, fresh) or {"blocks": [], "added": []}
+    by_id = {n.get("id"): n for n in fresh.get("nodes") or []}
+    changed = {b["id"] for b in stale["blocks"]}
+    nodes = []
+    for n in graph.get("nodes") or []:
+        if isinstance(n, dict) and n.get("id") in changed:
+            new = by_id[n["id"]]
+            data = {k: v for k, v in (n.get("data") or {}).items() if k not in ("model", "model_source", "models_combined", "rbd")}
+            for k in ("model", "model_source", "models_combined", "rbd"):
+                if k in (new.get("data") or {}):
+                    data[k] = new["data"][k]
+            n = {**{k: v for k, v in n.items() if k != "model"}, "type": new.get("type") or n.get("type"), "data": data}
+        nodes.append(n)
+    if changed:
+        try:
+            graph = normalize_graph({**graph, "nodes": nodes},
+                                    resolve_saved_model=lambda mid: fetcher(db, owners, hidden)("model", mid))
+            rbd = rbds_service.save_rbd(db, rbd.name, graph, owner_id, rbd_id=rbd.id,
+                                        expected_updated_at=rbd.updated_at.isoformat() if rbd.updated_at else None)
+        except EditConflict:
+            raise sv.Invalid("The mission was saved by someone else meanwhile. Nothing was changed: try again.") from None
+        except GraphError as err:
+            raise sv.Invalid(f"The mission couldn't be refreshed: {err}") from None
+    graph = rbd.graph or graph
+    mission = rbd_missions.find(graph, rbd_missions.LEGACY_ID)
+    return {"rbd": {"id": rbd.id, "name": rbd.name}, "position_id": position_id,
+            "mission": rbd_missions.summary(graph, mission),
+            "refreshed": [{k: b[k] for k in ("label", "was", "now")} for b in stale["blocks"]],
+            "added": stale["added"]}
+
+
 def _mission_rbd_of(m, db, owners, hidden, position_id: str, rbd_id: str | None, ref: str | None,
                     name: str | None):
     """A mission's own RBD on ``position_id``: by its id, its ``ref`` or its mission's name (the

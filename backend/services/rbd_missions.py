@@ -1316,7 +1316,10 @@ def position_missions(m, db, owners, hidden=frozenset(), position_ids=None) -> l
         return out
     from backend.services.access import owner_in
 
+    from backend.maintenance import position_models as pm
+
     query = {"graph.mission_of.position_id": {"$in": sorted(wanted)}, "owner_id": {"$in": owner_in(owners)}}
+    fresh: dict = {}  # what a mission built from a position would be built as now, once per position
     for doc in db.rbds.find(query).sort("created_at", 1):
         if doc["_id"] in hidden:
             continue
@@ -1324,10 +1327,31 @@ def position_missions(m, db, owners, hidden=frozenset(), position_ids=None) -> l
         if rbd is None:
             continue
         graph = rbd.graph or {}
-        out.append({"position_id": mission_of(graph)["position_id"], "link_id": None, "in_use": False,
-                    "rbd": brief(rbd, graph),
-                    "missions": [with_tree(graph, x, doc.get("mission_results") or {}) for x in missions_of(graph)]})
+        missions = [with_tree(graph, x, doc.get("mission_results") or {}) for x in missions_of(graph)]
+        owner = mission_of(graph) or {}
+        key = (owner.get("position_id"), owner.get("built_from"), owner.get("on_link"))
+        if key not in fresh:
+            fresh[key] = pm._fresh_mission_graph(m, db, owners, hidden, graph)
+        stale = pm.mission_out_of_date(m, db, owners, hidden, graph, fresh[key]) if fresh[key] else None
+        if stale:
+            for x in missions:
+                mark_out_of_date(x, stale)
+        out.append({"position_id": owner["position_id"], "link_id": None, "in_use": False,
+                    "rbd": brief(rbd, graph), "missions": missions})
     return out
+
+
+def mark_out_of_date(payload: dict, stale: dict, key: str = "result") -> dict:
+    """A mission's summary, result or answers when a position's model in use changed since it was
+    built (position_models.mission_out_of_date): ``out_of_date`` said, and no figure called exact
+    (its method reads "out_of_date") until it's refreshed."""
+    payload["out_of_date"] = stale
+    got = payload.get(key)
+    if isinstance(got, dict) and got.get("method"):
+        got["method"] = "out_of_date"
+    if key is None and payload.get("method"):
+        payload["method"] = "out_of_date"
+    return payload
 
 
 def own_missions(m, db, owners, position_id: str) -> list[dict]:

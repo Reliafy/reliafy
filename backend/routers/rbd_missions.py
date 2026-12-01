@@ -181,6 +181,11 @@ def get_mission(rbd_id: str, mission_id: str, session=Depends(get_session),
         return JSONResponse(status_code=404, content={"detail": "That mission isn't on this RBD (deleted?)."})
     out = rbd_missions.detail(session, ctx.read_owners, graph, mission)
     out["summary"] = rbd_missions.summary(graph, mission, _results(session, rbd_id))
+    if rbd_missions.mission_of(graph):
+        stale = _out_of_date(session, ctx, maintenance_for(ctx.user, ctx.write_owner, ctx.uid,
+                                                           getattr(ctx, "time_zone", None)), graph)
+        if stale:
+            rbd_missions.mark_out_of_date(out["summary"], stale)
     if out["summary"].get("simple"):
         # A plain mission's editor: the fitted item's age now, so it can offer "Its age now".
         out["age_now"] = age_now_for(ctx.user, ctx.write_owner, ctx.uid, getattr(ctx, "time_zone", None), graph,
@@ -367,6 +372,12 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
         # A plain mission's result is kept with the age it flew from (its stored start, now included).
         record = rbd_missions.result_record(graph, saved_phases, result)
         session.rbds.update_one({"_id": rbd.id}, {"$set": {f"mission_results.{mission_id}": record}})
+    if rbd_missions.mission_of(graph):
+        # Kept as worked out; said out of date (never "exact") while a position's model in use differs.
+        stale = _out_of_date(session, ctx, maintenance_for(ctx.user, ctx.write_owner, ctx.uid,
+                                                           getattr(ctx, "time_zone", None)), graph)
+        if stale:
+            rbd_missions.mark_out_of_date(result, stale, None)
     return JSONResponse(content={"mission": {"id": mission["id"], "name": mission["name"]}, **result})
 
 
@@ -411,7 +422,26 @@ def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[
     except AnalysisError as exc:
         needs = {"needs_model": exc.blocks} if getattr(exc, "blocks", None) else {}
         return 422, {"detail": client_message(exc), **needs}
+    stale = _out_of_date(session, ctx, m, graph)
+    if stale:
+        # A position's model in use changed since the mission was built: said first, never "exact".
+        rbd_missions.mark_out_of_date(out, stale, "chance")
+        out["assumed"] = [stale["text"], *(out.get("assumed") or [])]
     return 200, out
+
+
+def _out_of_date(session, ctx: AccessCtx, m, graph: dict) -> dict | None:
+    """position_models.mission_out_of_date for a mission's own RBD, or None (no Maintenance, not
+    built from a position, up to date)."""
+    from backend.maintenance import position_models as pm
+
+    if m is None or not (graph or {}).get("mission_of"):
+        return None
+    try:
+        return pm.mission_out_of_date(m, session, ctx.read_owners, getattr(ctx, "hidden", set()) or set(), graph)
+    except Exception:  # noqa: BLE001 - the check never stops the answer
+        logger.exception("Couldn't check whether a mission is out of date")
+        return None
 
 
 @router.post("/rbds/{rbd_id}/missions/{mission_id}/answers")

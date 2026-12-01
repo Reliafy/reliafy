@@ -100,6 +100,8 @@ export function MissionCell({ r, col }) {
       const text = completesText(m);
       if (!m.result) return <span className="rw-blank" title="Open it and Calculate">—</span>;
       if (m.result.reliability == null) return <Chip tone="warning" title={text}>Needs values</Chip>;
+      // A position's model in use changed since it was built: the old figure, said to be out of date.
+      if (m.out_of_date) return <Chip tone="warning" title={m.out_of_date.text}>{text} · out of date</Chip>;
       // Worked out on placeholders: the figure is shown as what it is, never alone.
       if (placeholderTone(m.result)) {
         return <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{text} · placeholders</Chip>;
@@ -167,7 +169,8 @@ export function missionPhoneRow(r, rollup) {
   const done = m.result?.reliability != null;
   return {
     line: [phasesText(m), m.phases ? missionLengthText(m) : null].filter(Boolean).join(" · "),
-    status: done && placeholderTone(m.result) ? <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{completesText(m)} · placeholders</Chip>
+    status: done && m.out_of_date ? <Chip tone="warning" title={m.out_of_date.text}>{completesText(m)} · out of date</Chip>
+      : done && placeholderTone(m.result) ? <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{completesText(m)} · placeholders</Chip>
       : done ? <Chip tone="neutral" title="The chance the mission completes">{completesText(m)}</Chip>
       : m.result ? <Chip tone="warning">Needs values</Chip> : null,
   };

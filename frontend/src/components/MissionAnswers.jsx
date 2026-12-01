@@ -16,11 +16,30 @@ import { heldSaidBeside } from "../covariateMethod.js";
 //   answers   POST …/answers' payload (null: not worked out yet)   busy   error
 //   onOpenRbd() to give the blocks their models   onUpgrade (the range is Pro)
 
-export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null }) {
+// A mission built from a position's tree is a copy: after a position's model in use changes it says so,
+// with Refresh, and its figure isn't called exact until it's refreshed (#987).
+export function OutOfDate({ stale, onRefresh = null, busy = false }) {
+  if (!stale?.blocks?.length) return null;
+  return (
+    <Card className="mission-card mission-blocked" role="note" aria-label="Out of date">
+      <CardHeader title="Out of date" level={3}
+                  subtitle="A position's model in use changed since this mission was built, so its figures are from the models it was built with." />
+      <ul className="mission-blocked-list">
+        {stale.blocks.map((b) => <li key={b.id}><b>{b.label}</b> now uses {b.now}; this mission still uses {b.was}.</li>)}
+      </ul>
+      {stale.added?.length > 0 && <p className="rim-tquiet">Added since, and not drawn in this mission: {stale.added.join(", ")}.</p>}
+      {onRefresh && <button type="button" className="secondary sm" onClick={onRefresh} disabled={busy}>{busy ? "Refreshing…" : "Refresh"}</button>}
+    </Card>
+  );
+}
+
+export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false }) {
   if (error) return <p className="field-error" role="alert">{error}</p>;
   if (!answers) return <p className="rim-tquiet mission-wait" role="status">{busy ? "Working out the answers…" : "Changed: Save to work its answers out again."}</p>;
   if (answers.blocked?.length) {
     return (
+      <>
+      <OutOfDate stale={answers.out_of_date} onRefresh={onRefresh} busy={refreshing} />
       <Card className="mission-card mission-blocked" role="note" aria-label="Blocks with no model">
         <CardHeader title="No answers yet" level={3}
                     subtitle={`${answers.blocked.length === 1 ? "This block has" : "These blocks have"} no model, or only a placeholder, so nothing is worked out on a guess.`} />
@@ -29,12 +48,14 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
         </ul>
         {onOpenRbd && <button type="button" className="secondary sm" onClick={onOpenRbd}>Open its RBD to give them models</button>}
       </Card>
+      </>
     );
   }
   const { chance, failures, unit, length } = answers;
   const lb = chance?.lower_bound;
   return (
     <div className="mission-answers" aria-busy={busy || undefined}>
+      <OutOfDate stale={answers.out_of_date} onRefresh={onRefresh} busy={refreshing} />
       <div className="mission-cards">
         <Card className="mission-card">
           <CardHeader title="Chance of completing" level={3} subtitle={chanceSentence(chance, answers.clock) || "Waiting for the values the phases need."} />
@@ -45,6 +66,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
             </p>
           )}
           {!lb && chance?.value != null && <Chip tone="neutral">No bound</Chip>}
+          {chance?.method === "out_of_date" && <Chip tone="warning" title="From the models it was built with: Refresh to use the models in use now">Out of date</Chip>}
           {/* How each block's changing covariate is applied across the phases, and what is held (the RBD
               Calculator's lines): proportional hazards and cumulative wear give different answers. */}
           {chance?.value != null && <CovariateMethod schedules={answers.covariate_schedules} as="p" className="mission-method" />}
