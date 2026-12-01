@@ -237,6 +237,29 @@ def test_repairable_diagrams_and_several_unit_blocks_refuse_joint_blocks(fitted)
         rbd_analysis.analyze(_graph(fitted), resolve_model=_resolver(fitted), current_state={"a": {"age": 10}})
 
 
+def test_age_now_runs_a_joint_block_from_its_readings_and_ages_the_rest(fitted):
+    """#998 (planning): the whole system's "Age now" with a condition-based block was a 500. The
+    block is already as of now from its unit's readings, so it is taken as working now and runs on
+    from them; the motor beside it is aged by the system's 40 days: R = pred.sf(age + t) / sf(age)
+    x e^(-t / 2,000), and the result says the block wasn't aged again."""
+    from backend.services import rbd_analysis
+
+    g = _graph(fitted)
+    g["nodes"][2]["data"]["model"] = {"distribution_id": "weibull", "unit": "Days",
+                                      "params": [{"name": "alpha", "value": 400.0}, {"name": "beta", "value": 2.0}]}
+    g["nodes"][2]["data"]["label"] = "Motor"
+    t = np.array([5.0, 15.0, 40.0])
+    for s in (1.0, 5.0, 10.0, 40.0):
+        out = rbd_analysis.analyze(g, resolve_model=_resolver(fitted), at_times=t.tolist(), conditional_age=s)
+        inp = fitted["out"]["units"][list(fitted["out"]["units"])[0]]
+        pa = joint.predict(fitted["model"], inp["covariates"], inp["markers"], inp["age"])
+        motor = np.exp(-((s + t) / 400.0) ** 2) / np.exp(-(s / 400.0) ** 2)
+        assert out["at"]["sf"] == pytest.approx((pa.sf(pa.age + t) * motor).tolist(), rel=1e-9)
+        assert any("Pump A is already as of now (judged on its unit's readings)" in w for w in out["warnings"])
+        node_a = next(n for n in out["nodes"] if n["id"] == "a")
+        assert node_a["joint_age"] == inp["age"]
+
+
 def test_no_mean_life_for_a_unit_whose_reading_falls_away(fitted):
     """A falling reading leaves a chance of never failing: no MTTF, and the
     axis runs far enough to show the curve level off."""

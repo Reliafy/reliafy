@@ -116,3 +116,46 @@ def test_a_condition_blocks_note_says_what_it_was_judged_on():
     assert "projected from its readings' trend" in stale
     none = ra.joint_reading_note("G20", {"age": 28, "markers": []}, "Months")
     assert "no readings" in none
+
+
+# ---- "Age now" (the whole system survived to an age) with a wear block (#998 planning) -------------
+
+
+def test_age_now_conditions_a_wear_block_on_lasting_to_that_age():
+    """The liner (no level measured) and the motor have both lasted 9,000 h: the next 1,000 h is
+    R(10,000) / R(9,000) for each, the liner's from its gamma first passage. 0.87630, the same as
+    giving the liner an age of 9,000 h in As of now (a series diagram). Before, a 500."""
+    g = series({"liner": gamma(0.004), "motor": MOTOR})
+    out = ra.analyze(g, at_times=[1000], conditional_age=9000)
+    hand = first_passage_sf(0.004, 4, 12, 10000) / first_passage_sf(0.004, 4, 12, 9000) * math.exp(-0.05)
+    assert out["at"]["sf"][0] == pytest.approx(hand, rel=1e-9)
+    assert out["at"]["sf"][0] == pytest.approx(0.87629652, abs=1e-8)
+    liner = next(n for n in out["nodes"] if n["id"] == "liner")
+    assert liner["sf"][0] == pytest.approx(1.0)
+    for s in (1, 5, 10, 40):  # the ages the review tried: each gives a number, never an error
+        assert 0 < ra.analyze(g, at_times=[1000], conditional_age=s)["at"]["sf"][0] <= 1
+
+
+def test_age_now_with_a_measured_wear_level_runs_the_liner_from_its_level():
+    """With its wear measured at 9.6 mm the liner's life is from that level (its age doesn't matter
+    once the level is known), so the system's 9,000 h ages only the motor: 0.93808, as As of now
+    gives, and the result says the liner wasn't aged again."""
+    g = series({"liner": gamma(0.004), "motor": MOTOR})
+    out = ra.analyze(g, at_times=[1000], conditional_age=9000, current_state={"liner": {"level": 9.6}})
+    assert out["at"]["sf"][0] == pytest.approx(first_passage_sf(0.004, 4, 2.4, 1000) * math.exp(-0.05), rel=1e-9)
+    assert any("liner is already as of now (from its measured wear)" in w for w in out["warnings"])
+
+
+def test_age_now_with_a_wear_block_in_parallel_conditions_the_whole_system():
+    """Two liners either-will-do: the system lasted 9,000 h (not each liner), so the next 1,000 h is
+    R_sys(10,000) / R_sys(9,000) with R_sys = 1 - (1 - r)^2."""
+    g = {"nodes": [{"id": "input", "type": "input", "data": {}}, {"id": "output", "type": "output", "data": {}},
+                   node("a", gamma(0.004)), node("b", gamma(0.004))],
+         "edges": [{"source": "input", "target": "a"}, {"source": "input", "target": "b"},
+                   {"source": "a", "target": "output"}, {"source": "b", "target": "output"}], "unit": "Hours"}
+    out = ra.analyze(g, at_times=[1000], conditional_age=9000)
+
+    def r_sys(t):
+        return 1 - (1 - first_passage_sf(0.004, 4, 12, t)) ** 2
+
+    assert out["at"]["sf"][0] == pytest.approx(r_sys(10000) / r_sys(9000), rel=1e-9)
