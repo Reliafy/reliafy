@@ -1010,7 +1010,7 @@ Saturday of every month, the first Tuesday of November every year.
 ## The forecast on a position
 
 `backend/maintenance/position_forecast.py`: a position and everything inside it (inside the asset
-opened), from today to the end of the last whole period. Tasks on dates are the library's
+opened), from today for exactly `periods` periods (12 months from 2 Dec ends on 1 Dec). Tasks on dates are the library's
 `Task.due` (each assumed done on its due date; an interval counts again from then, a pattern keeps
 its dates; a date set by hand comes first); work per period is `work_by_period` per position,
 summed; failures per period are `failures_by_period` for the life model in use on each position

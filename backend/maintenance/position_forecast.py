@@ -53,26 +53,15 @@ _LIB_UNITS = {"hours": "hours", "days": "days", "weeks": "weeks", "years": "year
 
 
 def horizon(today: str, period: str, periods: int) -> tuple[date, date]:
-    """From today to the end of the period ``periods`` periods on: the last date included.
-    A partial first period (today is the 16th) is counted and the last is whole."""
+    """From today for ``periods`` periods: the last date included. A window begun mid-period is
+    exactly that long (12 months from 2 Dec 2026 ends on 1 Dec 2027, 365 days), so its first and
+    last rows are part periods; begun on a period's first day, every row is whole."""
     start = date.fromisoformat(today)
     if period == "day":
         return start, start + timedelta(days=periods - 1)
     if period == "week":
-        # Monday to Sunday: a week begun counts, then ``periods`` whole weeks (none begun: just those).
-        monday = start - timedelta(days=start.weekday())
-        weeks = periods if monday == start else periods + 1
-        return start, monday + timedelta(days=7 * weeks - 1)
-    months = _MONTHS_OF[period]
-    first = start.replace(day=1)
-    if period == "quarter":
-        first = first.replace(month=(first.month - 1) // 3 * 3 + 1)
-    elif period == "year":
-        first = first.replace(month=1)
-    whole = first + relativedelta(months=months * periods)
-    if first == start:
-        return start, whole - timedelta(days=1)
-    return start, whole + relativedelta(months=months) - timedelta(days=1)
+        return start, start + timedelta(days=7 * periods - 1)
+    return start, start + relativedelta(months=_MONTHS_OF[period] * periods) - timedelta(days=1)
 
 
 def _check(period, periods) -> tuple[str, int]:

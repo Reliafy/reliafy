@@ -17,7 +17,7 @@ import pytest
 
 from backend.maintenance import position_forecast as pf
 from backend.maintenance.service import Invalid
-from backend.tests.test_forecast_counts_maintenance import _mower, setting  # noqa: F401
+from backend.tests.test_forecast_counts_maintenance import _after, _mower, setting  # noqa: F401
 from backend.tests.test_maintenance_forecast_engine import _rebuilds_the_same
 from backend.tests.test_maintenance_mcp import env  # noqa: F401
 from backend.tests.test_maintenance_rcm_api import api  # noqa: F401
@@ -289,7 +289,7 @@ def test_a_degradation_models_limit_crossings_are_the_modes_failures(setting):  
     row = next(r for r in fc["models"] if r["model_type"] == "degradation_model")
     assert row["distribution"].startswith("time to the limit (25 A/cm)")
     assert row["tasks_counted"][0]["task"]["name"] == "Change engine oil"
-    usage = DutyPlan(Rate(12, per="week")).forecast(fc["start"], "2037-01-01", readings={"hours": 0})
+    usage = DutyPlan(Rate(12, per="week")).forecast(fc["start"], _after(fc["end"]), readings={"hours": 0})
     direct = failures_by_period(NonRepairable(surv.LogNormal.from_params([mu, sigma]), unplanned_cost=250.0,
                                               planned_cost=0.0), usage, "year", age=0.0, unit="hours", every=100.0,
                                 resets=False, since_renewal=0.0)
