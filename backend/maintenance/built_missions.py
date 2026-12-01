@@ -184,12 +184,13 @@ def sync(m, db, owners, hidden=frozenset(), position_ids=None) -> dict:
     return out
 
 
-def build_item(m, db, owners, hidden, product_id, serial, rev=None, name=None, dry_run: bool = True) -> dict:
+def build_item(m, db, owners, hidden, product_id, serial, rev=None, name=None, dry_run: bool = True, on=None,
+               date_unknown: bool = False, require_date: bool = False, from_precision=None) -> dict:
     """Maintenance.build_item, then (made, not a dry run) the item's copies of its design's missions:
     ``counts.missions`` says how many; a dry run counts the design's missions it would copy."""
     from backend.services.access import owner_in
 
-    out = m.build_item(product_id, serial, rev, name, dry_run)
+    out = m.build_item(product_id, serial, rev, name, dry_run, on, date_unknown, require_date, from_precision)
     if dry_run:
         ids = [p["id"] for p in m._tree_positions(product_id)]
         out["counts"]["missions"] = db.rbds.count_documents(

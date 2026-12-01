@@ -84,7 +84,7 @@ async function seedProduct(post, put, patch) {
   await put(`${m}/failure-modes/${seizure.id}/decision`, { consequence: "operational",
     decision: { outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: "sample-model-bearings-weibull" } } });
   for (const serial of ["0007", "0008", "0009"]) {
-    const built = await post(`${m}/products/${product.id}/build`, { serial, dry_run: false }, 120000);
+    const built = await post(`${m}/products/${product.id}/build`, { serial, dry_run: false, on: "2025-06-02" }, 120000);
     if (serial !== "0007") continue;
     const motor = built.positions.find((row) => row.path.endsWith("› Drive › Motor 1"));
     for (const title of ["Smoke test: motor tripped on overload", "Smoke test: bearing running hot"]) {

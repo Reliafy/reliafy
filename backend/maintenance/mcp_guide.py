@@ -903,8 +903,9 @@ nothing is fitted to a design's positions and no failure is reported there.
 rev, a revision label). Then build its tree under it with positions.create (or apply), each with its failure \
 modes and tasks. An existing top-level tree with no items in it becomes one with products.declare (position_id, \
 part_id, rev); declare again to change the rev label. A tree with items fitted is a plant, not a design: refused.
-- Build an item: maintenance products.build (product_id, serial; rev, default the design's; name, default \
-'<product> · <serial>'). It copies the design's tree to the top level, makes the item (of the product's part, with \
+- Build an item: maintenance products.build (product_id, serial, on: the day it was built, or date_unknown true; \
+rev, default the design's; name, default '<product> · <serial>'). Ask the user for the build date: its positions \
+start and the item is fitted new on it, so ages count from it (never today by default). It copies the design's tree to the top level, makes the item (of the product's part, with \
 that serial), fits it at the new tree's top and links every copied position to the design position it implements. \
 The item also gets the design's life models, redundancy sets and missions (counts.missions; each mission starts As \
 today, on the item's ages). Sets and missions follow the design's until edited on the item (follows_design), and \
