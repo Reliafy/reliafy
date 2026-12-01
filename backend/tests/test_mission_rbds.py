@@ -885,3 +885,38 @@ def test_as_today_reads_a_two_clock_block_s_starts_counter_beside_its_hours(m, l
     age = 1200 + 20 * 150
     assert out["chance"]["value"] == pytest.approx(sf(age + 336 + 20 * 84) / sf(age), rel=1e-9)
     assert out["start_ages"][0]["count"]["value"] == 150 and out["start_ages"][0]["count"]["unit"] == "starts"
+
+
+def test_a_mission_on_a_life_in_cycles_takes_its_length_in_hours_when_it_counts_cycles(m, live_db):
+    """Planning #1001 (SYS-MIS-03): a landing-gear actuator whose lives are all in cycles. New mission,
+    45 flight hours with 60 cycles: the diagram goes on hours and the actuator wears by the 60 cycles,
+    e^-(60/800)^2. With no count, the hours are still refused in words."""
+    from backend.services import models as models_service
+    from backend.services import rbds as rbds_service
+
+    doc = models_service.import_model(live_db, ORG, "Actuator fatigue", "weibull", unit="Cycles",
+                                      params=[{"name": "alpha", "value": 800.0}, {"name": "beta", "value": 2.0}])
+    pos = m.create_position("Landing-gear actuator")["id"]
+    pm.link_saved(m, live_db, OWNERS, set(), pos, "model", doc.id)
+    with pytest.raises(Invalid, match="the Cycles box beside its length"):
+        pm.build_mission_rbd(m, live_db, OWNERS, set(), pos, ORG, "Week, no count", None, False,
+                             {"clock": "operating"}, {"value": 45, "unit": "hours"})
+    made = pm.build_mission_rbd(m, live_db, OWNERS, set(), pos, ORG, "Week", None, False,
+                                {"clock": "operating"}, {"value": 45, "unit": "hours"}, None, {"Cycles": 60})
+    graph = live_db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    assert graph["unit"] == "Hours"
+    assert graph["phases"] == [{"name": "Whole mission", "duration": 45.0, "usage": {"Cycles": 60.0}}]
+    _, resolve_model = rbds_service.resolvers(live_db, ORG)
+    out = rbd_phases.analyze_phases(graph, resolve_model=resolve_model)
+    assert out["reliability"] == pytest.approx(math.exp(-((60 / 800) ** 2)), rel=1e-9)
+
+    # The same through the API's one call (save_position_mission), the count on its phase.
+    pos2 = m.create_position("Landing-gear actuator 2")["id"]
+    pm.link_saved(m, live_db, OWNERS, set(), pos2, "model", doc.id)
+    got = pm.save_position_mission(m, live_db, OWNERS, set(), pos2, ORG, name="Season",
+                                   setup={"clock": "operating"}, length={"value": 300, "unit": "hours"},
+                                   phases=[{"name": "Season", "duration": 300, "usage": {"Cycles": 400}}])
+    graph = live_db.rbds.find_one({"_id": got["rbd"]["id"]})["graph"]
+    assert graph["unit"] == "Hours" and graph["phases"][0]["duration"] == 300
+    out = rbd_phases.analyze_phases(graph, resolve_model=resolve_model)
+    assert out["reliability"] == pytest.approx(math.exp(-((400 / 800) ** 2)), rel=1e-9)
