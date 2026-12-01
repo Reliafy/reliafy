@@ -45,13 +45,13 @@ DRY: contextvars.ContextVar = contextvars.ContextVar("maintenance_apply_dry", de
 #: Actions a batch can't carry: not tree edits, or with their own dry run, or
 #: with side effects outside the event log. They stay single calls.
 EXCLUDED = {
-    "reliability.fit_class_model", "topology.generate_rbd", "workspace.set_time_zone",
+    "reliability.fit_class_model", "topology.generate_rbd", "workspace.time_zone",
     "workspace.import_history", "parts.import_bom", "parts.build_positions", "item_classes.import",
-    "item_classes.load_starter", "item_classes.import_conditions", "manufacturers.link_by_name",
+    "item_classes.load_starter", "item_classes.import_conditions", "manufacturers.link_names",
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
-    "signals.set_storage_cap", "products.build", "models.link", "positions.add_several",
-    "fitments.fit_every_empty",
+    "signals.storage_cap", "products.build", "models.link", "positions.add_many",
+    "fitments.fit_empty",
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.
@@ -62,13 +62,13 @@ DELETES = {
     "failure_modes.remove_standard": "standard_id",
     "failure_modes.merge": "failure_mode_id", "work_orders.cancel": "work_order_id",
     "work_orders.remove_entry": "entry_id", "measurements.void": "reading_id",
-    "measurements.retire_point": "point_id", "parts.retire": "part_id", "parts.remove_from_position": "listing_id",
+    "measurements.retire_point": "point_id", "parts.retire": "part_id", "parts.remove_listing": "listing_id",
     "parts.remove_component": "component_id", "parts.unlink": "other_part_id", "topology.disconnect": "interface_id",
     "topology.retire_group": "group_id", "item_classes.retire": "item_class_id",
     "item_classes.retire_condition": "condition_id", "item_classes.remove_condition": "condition_id",
     "manufacturers.retire": "manufacturer_id", "manufacturers.merge": "manufacturer_id",
     "attachments.remove_photo": "photo_id", "attachments.unlink_photo": "photo_id",
-    "attachments.remove_document": "document_id", "attachments.clear_coordinates": "target_id",
+    "attachments.remove_document": "document_id", "attachments.clear_coords": "target_id",
     "packages.retire": "package_id", "signals.retire_channel": "channel_id", "signals.remove_band": "point_id",
     "products.clear": "product_id",
 }
@@ -100,7 +100,7 @@ RESTORES = {
     "measurements.retire_point": "measurements.restore_point", "item_classes.retire": "item_classes.restore",
     "item_classes.retire_condition": "item_classes.restore_condition", "manufacturers.retire": "manufacturers.restore",
     "topology.disconnect": "topology.reconnect", "topology.retire_group": "topology.restore_group",
-    "attachments.remove_document": "attachments.restore_document",
+    "attachments.remove_document": "attachments.restore_doc",
     "packages.retire": "packages.restore",
 }
 RETIRES = {restore: retire for retire, restore in RESTORES.items()}
@@ -119,7 +119,7 @@ def _service_undo(area: str, arg: str, a: dict, r: dict) -> dict:
     """The reverse of an out-of-service change: back to the mark it replaced, or none."""
     previous = r.get("previous")
     if not previous:
-        return {"do": f"{area}.back_in_service", "args": {arg: a.get(arg)}}
+        return {"do": f"{area}.in_service", "args": {arg: a.get(arg)}}
     return {"do": f"{area}.out_of_service", "args": _without_none(**{arg: a.get(arg)}, reason=previous.get("reason"),
                                                                     until=previous.get("until"),
                                                                     start=previous.get("from"))}
@@ -179,8 +179,8 @@ MOVES = {
     # Out of service and back: each put back by the other, with the mark it replaced.
     "positions.out_of_service": lambda a, r: _service_undo("positions", "position_id", a, r),
     "items.out_of_service": lambda a, r: _service_undo("items", "item_id", a, r),
-    "positions.back_in_service": lambda a, r: _service_undo("positions", "position_id", a, r),
-    "items.back_in_service": lambda a, r: _service_undo("items", "item_id", a, r),
+    "positions.in_service": lambda a, r: _service_undo("positions", "position_id", a, r),
+    "items.in_service": lambda a, r: _service_undo("items", "item_id", a, r),
 }
 
 #: The arranging actions the app's RCM tab sends as one batch per drop (``POST

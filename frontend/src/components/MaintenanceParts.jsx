@@ -72,12 +72,12 @@ export function RoughDateField({ label, value, onChange, max }) {
     onChange({ text: keep, precision: next });
   };
   const input = precision === "year"
-    ? <input type="number" inputMode="numeric" min="1900" max="2199" placeholder="e.g. 2022" value={text}
+    ? <input type="number" inputMode="numeric" min="1900" max="2199" placeholder="e.g. 2022" value={text} aria-label={label}
              onChange={(e) => onChange({ text: e.target.value, precision })} />
     : precision === "month"
-      ? <input type="month" placeholder="e.g. 2022-03" value={text} max={max ? max.slice(0, 7) : undefined}
+      ? <input type="month" placeholder="e.g. 2022-03" value={text} max={max ? max.slice(0, 7) : undefined} aria-label={label}
                onChange={(e) => onChange({ text: e.target.value, precision })} />
-      : <DateInput value={text} max={max} onChange={(e) => onChange({ text: e.target.value, precision })} />;
+      : <DateInput value={text} max={max} aria-label={label} onChange={(e) => onChange({ text: e.target.value, precision })} />;
   return (
     <Field label={label}>
       <div className="maint-row mt-0">

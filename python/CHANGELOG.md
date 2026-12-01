@@ -4,6 +4,14 @@
 
 Needs a server on the same release.
 
+- **Shorter maintenance action names** (the operator-only `maintenance` tool, to keep its schema within its
+  size limit): `positions.add_many` and `fitments.fit_empty` (were `add_several` and `fit_every_empty`, new in
+  this release), `positions.in_service` and `items.in_service` (were `back_in_service`),
+  `attachments.set_coords`, `clear_coords`, `update_doc` and `restore_doc` (were `set_coordinates`,
+  `clear_coordinates`, `update_document`, `restore_document`), `parts.remove_listing` (was
+  `remove_from_position`), `manufacturers.link_names` (was `link_by_name`), `reliability.class_costs`,
+  `signals.storage_cap` and `workspace.time_zone` (were `set_class_costs`, `set_storage_cap`, `set_time_zone`). No aliases.
+- **Building an item takes its date**: `maintenance products.build` takes `on` (or `date_unknown: true`) to build.
 - **More kinds from parameters**: `reliafy change model_save` (`POST /api/v1/change/model_save`) also saves a life
   on two clocks (`weibull_two_clock` and the others, params plus `k`; `second_clock_unit`, `usage_rate`), a wear
   process (`gamma_process` or `wiener_process` with `threshold`, `y0`, `measurement_unit`) and a Crow-AMSAA or

@@ -7411,7 +7411,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         listed = self._listings_of(part_id)
         if listed:
             names = ", ".join(self.s.out(self.org, x["id"], "LISTED_AT")[0]["name"] for x in listed[:3])
-            why.append(f"It is on the parts list of {names}: take it off first (remove_from_position).")
+            why.append(f"It is on the parts list of {names}: take it off first (parts.remove_listing).")
         above = [p for p in self.s.inn(self.org, part_id, "CONTAINS") if p["label"] == "Part"]
         if above:
             why.append(f"It is in the structure of {', '.join(a['part_number'] for a in above[:3])}: take it out "

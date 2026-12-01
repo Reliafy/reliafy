@@ -114,8 +114,12 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await built.getByRole("button", { name: "Build an item…" }).click();
     const dialog = page.getByRole("dialog", { name: /Build an item/ });
     await dialog.getByLabel("Serial number").fill(serial);
+    // The day it was built (#1003): no default, so its parts don't count as new today.
+    await dialog.getByRole("textbox", { name: "Built on", exact: true }).fill("02/06/2025");
+    await dialog.getByRole("textbox", { name: "Built on", exact: true }).press("Tab");
     await dialog.getByRole("button", { name: "Check" }).click();
     await expect(dialog).toContainText(/\d+ positions/);
+    await expect(dialog).toContainText("fitted new at the top on 2 Jun 2025");
     await expect(dialog.locator(".pp-paths")).toContainText(`· ${serial} › Drive › Motor 1`);
     await shot(page, `${w}-build-dry-run`);
     await dialog.getByRole("button", { name: "Build item" }).click();
@@ -125,6 +129,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     // The same serial again: refused, in plain words.
     await built.getByRole("button", { name: "Build an item…" }).click();
     await dialog.getByLabel("Serial number").fill(serial);
+    await dialog.getByRole("checkbox", { name: "Date unknown" }).check();
     await dialog.getByRole("button", { name: "Check" }).click();
     await expect(dialog).toContainText(`Serial ${serial} is already used by an item of`);
     await dialog.getByRole("button", { name: "Cancel" }).click();

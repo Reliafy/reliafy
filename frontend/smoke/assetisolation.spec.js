@@ -29,7 +29,7 @@ async function twoAssets(request, tag) {
   const elem = await post("/positions", { name: `Element ${tag}`, parent_id: hws.id });
   const bore = await post("/positions", { name: `Bore pump ${tag}`, location_id: farm.id });
   for (const [pos, name] of [[elem, `Element unit ${tag}`], [bore, `Bore unit ${tag}`]]) {
-    const fit = await post(`/positions/${pos.id}/fit`, { new_item: { name, serial: `${name.slice(0, 4)}-${tag}` } });
+    const fit = await post(`/positions/${pos.id}/fit`, { new_item: { name, serial: `${name.slice(0, 4)}-${tag}` }, on: "2025-06-02" });
     await post("/item-classes/assign", { target_id: fit.fitted.item.id, item_class_id: cls.id });
   }
   const spareA = await post("/items", { name: `House spare ${tag}`, serial: `HS-${tag}` });

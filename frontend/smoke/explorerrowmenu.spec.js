@@ -41,7 +41,7 @@ async function plant(request, tag, { small = false } = {}) {
   const valve = await post(`${M}/positions`, { name: `Menu valve ${tag}`, parent_id: circ.id });
   const heat = await post(`${M}/positions`, { name: `Menu heating ${tag}`, parent_id: pool.id });
   const skim = await post(`${M}/positions`, { name: `Menu skimmer ${tag}`, parent_id: circ.id });
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Menu unit ${tag}`, serial: `MU-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Menu unit ${tag}`, serial: `MU-${tag}` }, on: "2025-06-02" });
   await post(`${M}/work-orders`, { position_id: valve.id, title: `Menu valve check ${tag}` });
   return { site, shed, store, pool, circ, pump, valve, heat, skim };
 }

@@ -228,7 +228,7 @@ def test_a_part_retires_when_nothing_uses_it_and_a_wrong_link_unlinks(m):
     m.add_component(kit, old)
     with pytest.raises(Invalid, match="in stock \\(3 at Store\\).*parts list of Pump.*structure of KIT-1") as err:
         m.retire_part(old)
-    assert "remove_from_position" in str(err.value) and "remove_component" in str(err.value)
+    assert "remove_listing" in str(err.value) and "remove_component" in str(err.value)
     m.adjust_stock(old, store, -3)
     for entry in m.position_parts(pump)["parts_list"]:
         if entry["part"]["id"] == old:

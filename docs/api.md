@@ -111,7 +111,7 @@ id; `"@p.fitted.item.id"` a field of its result). Every operation is first run
 on a throwaway copy of the workspace, so with any failure nothing is written
 and the answer names the operation. A delete-type operation (`retire`,
 `remove_*`, `void`, `cancel`, `merge`, `disconnect`, `unlink`,
-`clear_coordinates`) needs `confirm`: the thing's name as it is now. The
+`clear_coords`) needs `confirm`: the thing's name as it is now. The
 answer has each operation's result, counts, the events written and `undo`,
 the reverse operations.
 
@@ -659,7 +659,7 @@ enter, each with a link (`no_failure_cost`, `no_pf`, `no_effect`). Nothing is sa
 
 What one failure costs lives on the failure mode (`failure_modes.update` with `failure_cost`,
 `downtime_hours`, `downtime_rate`; `clear` unsets them; `PATCH /api/maintenance/failure-modes/{id}`,
-`GET …/failure-modes/{id}/costs`), else on its position class (`reliability.set_class_costs` with
+`GET …/failure-modes/{id}/costs`), else on its position class (`reliability.class_costs` with
 `failure_cost`, `downtime_hours`, `downtime_rate`). Each figure is the mode's own, else the class's. `maintenance guide` topic
 `forecast` has the detail. The app's route: `GET /api/maintenance/positions/{id}/forecast`
 (`?root=&period=&periods=`).

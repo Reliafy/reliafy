@@ -147,13 +147,13 @@ def test_the_routes(api):  # noqa: F811
 def test_over_mcp(env):  # noqa: F811
     async def flow(client):
         made = _ok(await _do(client, "maintenance", "products.create", name="IN-8", part_number="IN-8"))
-        dry = _ok(await _do(client, "maintenance", "positions.add_several", parent_id=made["id"],
+        dry = _ok(await _do(client, "maintenance", "positions.add_many", parent_id=made["id"],
                             pattern="Leg {n}", count=4))
-        real = _ok(await _do(client, "maintenance", "positions.add_several", parent_id=made["id"],
+        real = _ok(await _do(client, "maintenance", "positions.add_many", parent_id=made["id"],
                              pattern="Leg {n}", count=4, start="1", dry_run=False))
         built = _ok(await _do(client, "maintenance", "products.build", product_id=made["id"], serial="1",
                               dry_run=False, on="2025-06-02"))
-        fit = _ok(await _do(client, "maintenance", "fitments.fit_every_empty", root_id=built["top_position_id"],
+        fit = _ok(await _do(client, "maintenance", "fitments.fit_empty", root_id=built["top_position_id"],
                             on="2025-06-02", dry_run=False))
         undo = _ok(await client.call_tool("maintenance", {"action": "apply", "dry_run": False,
                                                           "operations": fit["undo"]}))

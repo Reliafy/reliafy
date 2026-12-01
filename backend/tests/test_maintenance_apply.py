@@ -169,7 +169,7 @@ def test_deletes_need_confirm_dry_run_by_default_and_undo_restores(env):
 def test_what_a_batch_cant_carry_and_its_limits(env):
     async def flow(client):
         return (await _apply(client, [{"do": "reliability.fit_class_model", "args": {"position_class": "x"}}]),
-                await _apply(client, [{"do": "workspace.set_time_zone", "args": {"time_zone": "UTC"}}]),
+                await _apply(client, [{"do": "workspace.time_zone", "args": {"time_zone": "UTC"}}]),
                 await _apply(client, [{"do": "attachments.add_document", "args": {"upload_id": "u", "target_id": "t"}}]),
                 await _apply(client, [{"do": "positions.nope", "args": {}}]),
                 await _apply(client, [{"do": "rockets.launch", "args": {}}]),
