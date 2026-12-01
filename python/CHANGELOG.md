@@ -8,6 +8,10 @@ Needs a server on the same release.
   on two clocks (`weibull_two_clock` and the others, params plus `k`; `second_clock_unit`, `usage_rate`), a wear
   process (`gamma_process` or `wiener_process` with `threshold`, `y0`, `measurement_unit`) and a Crow-AMSAA or
   Duane model (`crow_amsaa`, `duane` with `horizon`), each working wherever its fitted twin does.
+- **Blocks marked Working**: a diagram node's `state` (`working`: it never fails, needing no model, like the
+  builder's "Never fails"; or `failed`) on `change rbd_create` and `change rbd_edit` `update_node` (`clear:
+  ["state"]` unpins it); a mission phase's `guaranteed` is documented beside it, and a phase's `usage_rates`
+  sets a two-clock block's starts per hour in that phase.
 - **Wear blocks over the API**: an RBD block takes a saved wear process as `model: {wear_model_id}`, and
   `analyse rbd` / `analyse rbd_mission` take a block's measured wear as `current_state: {id: {level}}`.
 

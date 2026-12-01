@@ -429,6 +429,13 @@ it through standby phases, a failed block stays failed, and the notes open with
 `through` says how far the mission was worked out and `needs` which blocks need
 what. Over MCP: `analyse rbd_mission` and `change rbd_mission`.
 
+Blocks marked Working, as the builder marks them: a phase's `guaranteed` (block ids that run and age but
+can't fail in that phase), and a block's own `state: "working"` (it never fails at all: structure such as a
+frame or base, which then needs no model; `"failed"` pins it failed) on `change rbd_create`'s nodes or
+`change rbd_edit` `update_node` (`clear: ["state"]` unpins it). A phase's `usage_rates`
+(`{block id: rate}`) sets a two-clock block's second clock per hour in that phase (6 starts a day is 0.25),
+instead of the block's own `usage_rate`; `usage` (`{"starts": 84}`) gives the phase's count instead.
+
 The Explorer's Missions tab adds, on `POST /api/maintenance/positions/{id}/missions`:
 `link_id` may be an RBD on a position inside this one; `tree: true` builds it
 from the positions inside even where the position has an RBD of its own;

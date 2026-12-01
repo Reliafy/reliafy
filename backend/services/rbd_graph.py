@@ -21,6 +21,7 @@ Compact node (what an assistant writes and reads)::
      # a task counted in running hours: "basis": "operating" in preventive or inspection
      "duty": 0.25,                            # repairable: runs a quarter of the time (life in operating time)
      "start_chance": 0.98,                    # repairable component: chance it starts at the window's start
+     "state": "working",                      # pinned: never fails (a frame, a base; needs no model) or "failed"
      # a per-action cost may be a range, drawn uniformly: "repair": {"min": 150, "max": 250}
      "n": 2, "k": 3, "spares": 1, "cold": true,
      "standbyModel": {...}, "startProb": 0.98,  # every spare's own model; chance a spare starts
@@ -73,6 +74,21 @@ COVARIATE_KEYS = ("covariate_values", "covariate_map")
 #: A block's capacity and the diagram's demand (#122, :mod:`.rbd_capacity`).
 CAPACITY_KEYS = ("capacity",)
 PRODUCTION_KEYS = ("production",)
+#: A block pinned working (it never fails: structure such as a frame, needing no model; the builder's
+#: "Never fails" and Status > Working) or failed, on the block types that take a model.
+STATES = ("working", "failed")
+STATE_TYPES = ("component", "series", "parallel", "standby")
+
+
+def check_state(ntype: str, data: dict, where: str) -> None:
+    """A block's pinned ``state``: working or failed, on a block that takes a model; blank drops it."""
+    if data.get("state") in (None, ""):
+        data.pop("state", None)
+        return
+    if data["state"] not in STATES:
+        raise GraphError(f"{where}: state is working (never fails) or failed.")
+    if ntype not in STATE_TYPES:
+        raise GraphError(f"{where}: only {', '.join(STATE_TYPES)} blocks take a state.")
 
 
 class GraphError(ValueError):
@@ -707,7 +723,7 @@ def normalize_node(raw, resolve_saved_model: Optional[Callable[[str], object]] =
     data = dict(raw.get("data") or {})
     for key in ("label", "model", "repair", "n", "k", "spares", "cold", "dormancy",
                 "standbyModel", "startProb", "runningModels", "spareModels", "simulate",
-                "repeat_of") + MAINTENANCE_KEYS + CAPACITY_KEYS + COVARIATE_KEYS:
+                "repeat_of", "state") + MAINTENANCE_KEYS + CAPACITY_KEYS + COVARIATE_KEYS:
         if raw.get(key) is not None and key not in data:
             data[key] = raw[key]
     if raw.get("subsystem_rbd_id") and "rbd" not in data:
@@ -767,6 +783,7 @@ def normalize_node(raw, resolve_saved_model: Optional[Callable[[str], object]] =
             data[key] = {**spec, "duration": _inline_model(spec["duration"], f"{where} {key} duration")}
     check_counts(ntype, data, where)
     _check_capacity(ntype, data, where)
+    check_state(ntype, data, where)
     if not data.get("label"):
         data["label"] = "Input" if ntype == "input" else "Output" if ntype == "output" else nid
 
@@ -945,7 +962,7 @@ def compact_graph(graph: dict) -> dict:
         for key in ("runningModels", "spareModels"):  # standby units with models of their own
             if isinstance(d.get(key), list) and any(isinstance(m, dict) for m in d[key]):
                 node[key] = [_compact_model(m) if isinstance(m, dict) else None for m in d[key]]
-        for key in ("n", "k", "spares", "cold", "dormancy", "startProb", "simulate", "repeat_of") \
+        for key in ("n", "k", "spares", "cold", "dormancy", "startProb", "simulate", "repeat_of", "state") \
                 + MAINTENANCE_KEYS + CAPACITY_KEYS:
             if d.get(key) is not None:
                 node[key] = d[key]
