@@ -40,6 +40,8 @@ A phase missing a value waits: the mission is worked out up to it and says which
 
 from __future__ import annotations
 
+import logging
+
 import hashlib
 import json
 import re
@@ -142,9 +144,15 @@ def mission_of(graph: dict) -> Optional[dict]:
     built = raw.get("built_from") if raw.get("built_from") in ("copy", "tree", "model") else None
     # ref: the caller's own key for a mission made over the API, so a re-run finds it again.
     ref = " ".join(str(raw.get("ref") or "").split())[:80]
+    # from_design: a built item's copy of its design's mission (built_missions.py): the design's
+    # mission RBD and position, and the fingerprints that say whether either changed since.
+    fd = raw.get("from_design") if isinstance(raw.get("from_design"), dict) else None
+    design = {k: str(fd[k])[:80] for k in ("rbd_id", "position_id", "design_hash", "copy_hash")
+              if fd.get(k)} if fd else {}
     return {"position_id": pid[:80], **({"built_in_series": True} if raw.get("built_in_series") is True else {}),
             **({"from_rbd": src[:80]} if src else {}), **({"on_link": on[:80]} if on else {}),
-            **({"built_from": built} if built else {}), **({"ref": ref} if ref else {})}
+            **({"built_from": built} if built else {}), **({"ref": ref} if ref else {}),
+            **({"from_design": design} if design.get("rbd_id") else {})}
 
 
 # ---- a mission on a plain life model: a length and a starting age (Derryn, 22 Nov 2026) -----------
@@ -1278,6 +1286,12 @@ def position_missions(m, db, owners, hidden=frozenset(), position_ids=None) -> l
     with no link (``link_id`` None) and that one mission."""
     from backend.services import rbds as rbds_service
 
+    from backend.maintenance import built_missions
+
+    try:  # a built item's copies of its design's missions, made or brought up to date first (#967)
+        built_missions.sync(m, db, owners, hidden, position_ids)
+    except Exception:  # noqa: BLE001 - the missions as they are still list
+        logging.getLogger(__name__).exception("Couldn't bring built items' design missions up to date")
     inputs_for = _inputs_cache(lambda b: cb.inputs_of(b, db, owners))
 
     def with_tree(graph, x, results) -> dict:

@@ -610,3 +610,11 @@ test("#986: a phase's landings, two-clock rates and one-shot demands survive eve
   assert.equal(phaseLengthText({ duration: 2 }, "hours"), "2 hours");
   assert.equal(missionLengthText({ duration: 0.1, unit: "hours", phase_usage: [{ Landings: 1 }, { Landings: 40 }] }), "0.1 hours · 41 landings");
 });
+
+test("missionHref opens a built item's mission or its design's in the Explorer (#967)", async () => {
+  const { missionHref } = await import("./explorerMissions.js");
+  assert.equal(missionHref({ top: "t1", position: "p1", rbdId: "r1" }),
+    "/asset-register/explorer?root=t1&sel=p1&arrange=positions&tab=missions&mission=r1%3Amission&on=p1");
+  assert.equal(missionHref({ position: "p1", rbdId: "r1" }).startsWith("/asset-register/explorer?root=p1&"), true);
+  assert.equal(missionHref({ position: null, rbdId: "r1" }), null);
+});

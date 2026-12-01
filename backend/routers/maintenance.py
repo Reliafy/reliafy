@@ -2303,10 +2303,15 @@ def product_items(product_id: str, m: Maintenance = Depends(maintenance)) -> JSO
 
 
 @router.post("/products/{product_id}/build")
-def build_item(product_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """Build an item from a product by serial (dry_run, the default, only says what it would make)."""
-    return _run(m.build_item, product_id, body.get("serial"), body.get("rev"), body.get("name"),
-                body.get("dry_run", True) is not False)
+def build_item(product_id: str, body: dict = Body(...), session=Depends(get_session),
+               ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Build an item from a product by serial (dry_run, the default, only says what it would make).
+    The item gets the design's life models, redundancy sets and missions (counts.missions), each
+    following the design's until it's edited on the item."""
+    from backend.maintenance import built_missions
+
+    return _run(built_missions.build_item, m, session, ctx.read_owners, ctx.hidden, product_id, body.get("serial"),
+                body.get("rev"), body.get("name"), body.get("dry_run", True) is not False)
 
 
 @router.delete("/products/{product_id}/design")
