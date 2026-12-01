@@ -352,7 +352,7 @@ def test_locations_through_the_api(api):
     assert listed["tree"][1]["all_positions"] == 2  # Elsewhere, then Site
 
     # A fitted item can't be placed; clearing the location leaves the position unset.
-    item = api.post(f"{base}/positions/{feeder}/fit", json={"new_item": {"name": "Breaker"}}).json()["fitted"]["item"]
+    item = api.post(f"{base}/positions/{feeder}/fit", json={"new_item": {"name": "Breaker"}, "date_unknown": True}).json()["fitted"]["item"]
     refused = api.post(f"{base}/items/{item['id']}/place", json={"location_id": other})
     assert refused.status_code == 422 and "position's location" in refused.json()["detail"]
     assert api.get(f"{base}/items/{item['id']}").json()["location"]["how"] == "fitted"

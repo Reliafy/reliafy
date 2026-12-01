@@ -601,7 +601,7 @@ def test_notes_and_reading_corrections_over_mcp(env):
                                reason="duplicate"))
         read = _ok(await _get(client, "measurement_point", point["id"]))
 
-        fitted = _ok(await _do(client, "maintenance", "fitments.fit", position_id=pos["id"], item_name="Pump"))
+        fitted = _ok(await _do(client, "maintenance", "fitments.fit", position_id=pos["id"], item_name="Pump", date_unknown=True))
         item_id = fitted["fitted"]["item"]["id"]
         _ok(await _do(client, "maintenance", "items.update", item_id=item_id, notes="Diagnosis: worn bearing"))
         item = _ok(await _do(client, "maintenance", "items.update", item_id=item_id, append_note="Bearing ordered"))
@@ -790,7 +790,7 @@ def test_positions_and_locations_through_mcp(env):
         assert mcc["location"]["display"] == "Site › Substation 2"
         feeder = _ok(await _do(client, "maintenance", "positions.create", name="Feeder 13", parent_id=mcc["id"]))
         assert feeder["location"]["inherited_from"]["name"] == "MCC-3"
-        pos = _ok(await _do(client, "maintenance", "fitments.fit", position_id=feeder["id"], item_name="Breaker"))
+        pos = _ok(await _do(client, "maintenance", "fitments.fit", position_id=feeder["id"], item_name="Breaker", date_unknown=True))
         iid = pos["fitted"]["item"]["id"]
         refused = await _do(client, "maintenance", "items.place", item_id=iid, location_id=site)
         assert refused.is_error and "position's location instead (its location_id)" in refused.content[0].text
@@ -945,7 +945,7 @@ def test_item_classes_and_the_nameplate_flow_over_mcp(env):
 
         pos = _ok(await _do(client, "maintenance", "positions.create", name="Fire pump 1"))
         fitted = _ok(await _do(client, "maintenance", "fitments.fit", position_id=pos["id"], item_name="Fire pump",
-                               manufacturer="K.S.B."))
+                               manufacturer="K.S.B.", date_unknown=True))
         item_id = fitted["fitted"]["item"]["id"]
         assert _ok(await _get(client, "manufacturer_match", text="K.S.B."))["match"] is None
         ksb = _ok(await _do(client, "maintenance", "manufacturers.create", name="KSB", aliases=["KSB SE & Co. KGaA"]))
@@ -1116,7 +1116,7 @@ def test_a_delete_and_its_undo_through_mcp(env):
     async def flow(client):
         top = _ok(await _do(client, "maintenance", "positions.create", name="Propulsion"))
         motor = _ok(await _do(client, "maintenance", "positions.create", name="Motor", parent_id=top["id"]))
-        _ok(await _do(client, "maintenance", "fitments.fit", position_id=motor["id"], item_name="M1"))
+        _ok(await _do(client, "maintenance", "fitments.fit", position_id=motor["id"], item_name="M1", date_unknown=True))
         preview = _ok(await _do(client, "maintenance", "positions.retire", position_id=top["id"], cascade=True,
                                 dry_run=True))
         done = _ok(await _do(client, "maintenance", "positions.retire", position_id=top["id"], cascade=True))

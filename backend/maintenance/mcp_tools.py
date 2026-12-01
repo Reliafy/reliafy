@@ -353,11 +353,12 @@ POSITIONS: Table = {
 }
 
 FITMENTS: Table = {
-    "fit": ("position_id", "item_id item_name serial part_number manufacturer model part_id on from_precision",
+    "fit": ("position_id", "item_id item_name serial part_number manufacturer model part_id on from_precision date_unknown",
             """Fit
         an item to an empty position: an existing one (item_id) or a new one (item_name with serial, part
         number, manufacturer, model; or part_id, the catalogue make and model, which fills in what isn't given). on: the
-        date it went in, rough if need be ('2022', or a day with from_precision 'estimated'). A new item renews
+        date it went in, rough if need be ('2022', or a day with from_precision 'estimated'); required, or
+        date_unknown true when nobody knows (never left to default to today). A new item renews
         the position's tasks. To replace an item, close a work order with a replace action instead."""),
     "remove": ("position_id", "on reason failure_mode_id failure_mode_text to_precision", """Take the fitted
         item out with no work order (a correction). If it failed, name how: failure_mode_id, or
@@ -1765,7 +1766,11 @@ def register() -> None:
                              failure_mode_text: Annotated[str | None, Field(description=(
                                  "How it failed, in words: the position's mode of that name, else a new "
                                  "ad-hoc one."))] = None,
-                             fitment_id: str | None = None, note: str | None = None) -> dict[str, Any]:
+                             fitment_id: str | None = None, note: str | None = None,
+                             date_unknown: Annotated[bool | None, Field(description=(
+                                 "fit: true when when it went in isn't known (instead of on): its age "
+                                 "counts from today as the least it can be, and results say so."))] = None,
+                             ) -> dict[str, Any]:
         """Fitments: an item in a position from one date to another, and how it ended. They are the
         history every non-repairable model is fitted to, so name a failure mode whenever an item failed:
         recording a failure as planned corrupts the life data. Replacing an item as part of work goes
@@ -1777,7 +1782,7 @@ def register() -> None:
             new_item = {"name": item_name, "serial": serial or "", "part_number": part_number or "",
                         "manufacturer": manufacturer or "", "model": model or "",
                         "part_id": part_id} if item_name or part_id else None
-            return run(m.fit, position_id, item_id, new_item, on, from_precision)
+            return run(m.fit, position_id, item_id, new_item, on, from_precision, bool(date_unknown), True)
         if action == "remove":
             return run(m.remove, position_id, on, reason, failure_mode_id, failure_mode_text, to_precision)
         if action == "move":

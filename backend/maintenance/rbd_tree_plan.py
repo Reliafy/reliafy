@@ -473,9 +473,13 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
     held = m.s.inn(m.org, fitment["id"], "IN")
     item = m._item_brief(held[0] if held else None)
     base = {"item": (item or {}).get("name"), "fitted_on": fitment["from"], "position": position["name"]}
+    unknown = fitment.get("from_precision") == svc.UNKNOWN
+    since = svc.fitted_words(fitment) if unknown else f"since it was fitted on {fitment['from']}"
+    if unknown:
+        base["fitted_date_unknown"] = True
     if u in svc.CALENDAR_UNITS:
         age = class_fc._calendar_age(m, position["id"], fitment) / svc._DAYS_PER[u]
-        return {**base, "age": age, "basis": "calendar", "note": f"{u} since it was fitted on {fitment['from']}"}
+        return {**base, "age": age, "basis": "calendar", "note": f"{u} {since}"}
     # The item's own counter first (it travels with the item, like an hour meter on a pump): its
     # latest reading is the item's age in that unit, wherever it has been fitted.
     own = svc._counter_on(m.s, m.org, held[0]["id"], u) if held else None
@@ -491,9 +495,11 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
         return {**base, "reason": use["reason"]}
     counter = use.get("counter")
     if counter:
-        note = f"from its {counter['name']} (read {counter['read_on']}) since it was fitted on {fitment['from']}"
+        note = f"from its {counter['name']} (read {counter['read_on']}) {since}"
     else:
-        note = use.get("note") or f"since it was fitted on {fitment['from']}"
+        note = use.get("note") or since
+        if unknown and "unknown" not in note:
+            note += f"; {since}"
     return {**base, "age": float(use["age"]), "basis": use.get("basis") or "counter", "note": note,
             **({"counter": counter} if counter else {})}
 

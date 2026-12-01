@@ -702,7 +702,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         usage = schedule.UsageForecast.calendar(start, end_excl)
         age = class_fc._calendar_age(m, pos["id"], fitment) / svc._DAYS_PER[unit]
         hours_text = "on the calendar (a life in calendar time)"
-        age_text = f"{_num(age, 3):g} {unit} since it was fitted on {_short(fitment['from'])}"
+        age_text = f"{_num(age, 3):g} {unit} {svc.fitted_words(fitment)}"
         added = (carry["days"] / svc._DAYS_PER[unit]) if carry else 0.0
     elif unit == "hours":
         if hours_map is None:
@@ -728,7 +728,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
                                                  "(a reading since the item was fitted)"}
             age = max(0.0, counter_value)
         usage, hours_text = hours_map["usage"], hours_map["basis"]["text"]
-        age_text = f"{age:,.0f} h since it was fitted on {_short(fitment['from'])}"
+        age_text = f"{age:,.0f} h {svc.fitted_words(fitment)}"
         lib_unit = "hours"
         added = float(carry["hours"]) if carry else 0.0
     else:
@@ -811,6 +811,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         **brief, "position": {"id": pos["id"], "name": pos.get("name", "")},
         "distribution": label, "unit": unit, "age": _num(age), "placeholder": placeholder,
         "age_today": _num(age_now) if carry else None,
+        "fitted_date_unknown": fitment.get("from_precision") == svc.UNKNOWN,
         "cost_per_failure": cost, "cost_basis": cost_basis,
         "failure_cost_each": consequence["failure_cost"], "downtime_hours_each": consequence["downtime_hours"],
         "downtime_rate": consequence["downtime_rate"], "response": consequence.get("response"),
@@ -1401,6 +1402,9 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     if no_hours_tasks:
         notes.append(f"{len(no_hours_tasks)} task{'s have' if len(no_hours_tasks) != 1 else ' has'} no labour in "
                      "its LSA: the labour hours leave them out.")
+    unknown_note = svc.unknown_fit_note(sorted({r["position"]["name"] for r in models if r.get("fitted_date_unknown")}))
+    if unknown_note:
+        notes.append(unknown_note)
     out = {
         "position": {"id": pos["id"], "name": pos.get("name", "")}, "root": root, "today": today,
         "period": period, "periods": periods, "start": start.isoformat(), "end": end.isoformat(),

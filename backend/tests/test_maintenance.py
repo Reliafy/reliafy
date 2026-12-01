@@ -192,7 +192,9 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
         assert client.get(f"/api/maintenance/positions/{pid}").json()["tasks"][0]["name"] == "Empty the pump basket"
 
         assert client.post(f"/api/maintenance/positions/{pid}/fit",
-                           json={"new_item": {"name": "Astral CTX"}}).status_code == 200
+                           json={"new_item": {"name": "Astral CTX"}}).status_code == 422
+        assert client.post(f"/api/maintenance/positions/{pid}/fit",
+                           json={"new_item": {"name": "Astral CTX"}, "date_unknown": True}).status_code == 200
         wo = client.post("/api/maintenance/work-orders",
                          json={"position_id": pid, "title": "Noisy", "type": "corrective"}).json()
         bad = client.post(f"/api/maintenance/work-orders/{wo['id']}/close", json={"actions": [{"kind": "explode"}]})

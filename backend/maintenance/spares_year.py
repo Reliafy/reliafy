@@ -325,7 +325,8 @@ def _units(m: Maintenance, positions: list[dict], *, root, horizon_days: float, 
             if why is None:
                 age, renewed = _renewed_age(m, pos, fitment, life_unit, per_day, age, tasks)
                 unit.update(dist=dist, age=age, per_day=per_day, model=label, unit=life_unit, rate_basis=basis,
-                            age_from=renewed)
+                            age_from=renewed,
+                            fitted_date_unknown=not renewed and fitment.get("from_precision") == svc.UNKNOWN)
             elif fail_parts or include_all:
                 not_forecast.append({"position": brief, "reason": why})
         dated, skipped = _dated_tasks(m, pos, root, start, end) if jobs_wanted else ({}, [])
@@ -597,6 +598,9 @@ def spares_year(m: Maintenance, scope: dict | None = None, *, months=12, service
         notes.append(f"No items are built from it yet: a planned fleet of {ctx['fleet_size']}, each new today.")
     if any(u.get("age_from") for u in ctx["units"]):
         notes.append("An item renewed by a fixed-interval task counts its age from its last replacement.")
+    unknown_note = svc.unknown_fit_note([u["label"] for u in ctx["units"] if u.get("fitted_date_unknown")])
+    if unknown_note:
+        notes.append(unknown_note)
     clocked = [u for u in ctx["units"] if u.get("clock")]
     if clocked:
         cont = sum(1 for u in clocked if u["clock"]["basis"] == "continuous")

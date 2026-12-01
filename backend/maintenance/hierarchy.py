@@ -83,7 +83,9 @@ COLUMNS = [
     ("item_class", "Item class", "The item's class, as a path in the class taxonomy (Rotating > Pump). Made if "
                                  "it doesn't exist."),
     ("installed_on", "Installed on", "When the item went in: a date (2024-03-15), or a month (2024-03) or year "
-                                     "(2024) when that's all that's known. Blank: today."),
+                                     "(2024) when that's all that's known, or unknown when nobody knows (its age is then counted "
+                                     "from the import, the least it can be, and results say so). Required "
+                                     "for a newly fitted item."),
 ]
 HEADINGS = [h for _, h, _ in COLUMNS]
 LOCATION_COLUMNS = [("id", "ID", "Reliafy's id for the location."),
@@ -297,7 +299,23 @@ class Register:
 def _installed(f: dict) -> str:
     day = f.get("from") or ""
     precision = f.get("from_precision")
+    if precision == svc_unknown():
+        return UNKNOWN_TEXT
     return day[:4] if precision == "year" else day[:7] if precision == "month" else day
+
+
+#: What the sheet's Installed on says for a fitted date nobody knows (any case).
+UNKNOWN_TEXT = "unknown"
+
+
+def svc_unknown() -> str:
+    from backend.maintenance.service import UNKNOWN
+
+    return UNKNOWN
+
+
+def _is_unknown(text) -> bool:
+    return str(text or "").strip().lower() in (UNKNOWN_TEXT, "date unknown", "not known")
 
 
 def export(m: Maintenance, position_id: str | None = None) -> dict:
@@ -732,7 +750,9 @@ class _Plan:
                 if given and not (r.item["item"] or r.item["item_id"]):
                     raise Invalid(f"It has {_join(given)} but no Fitted item: name the item, or clear "
                                   f"{'it' if len(given) == 1 else 'them'}.")
-                if r.item["installed_on"]:
+                if _is_unknown(r.item["installed_on"]):
+                    r.item["installed_on"] = UNKNOWN_TEXT
+                elif r.item["installed_on"]:
                     r.item["installed_on"] = _installed_text(r.item["installed_on"])
                     day, _ = dated(r.item["installed_on"], None, "Installed on date", today=m.today())
                     if day > m.latest_day():
@@ -978,14 +998,21 @@ class _Plan:
                                                  "items (move it in the app).")
                     r.bad = True
                     continue
-            day = it["installed_on"] or today
+            if not it["installed_on"]:
+                self.problem(HIERARCHY, r.n, f"Installed on is blank for {it['item'] or it['item_id']}: give the "
+                                             "date it went in (2024-03-15, or 2024-03 or 2024 if that's all that's "
+                                             "known), or write unknown. Left blank it would count as new today.")
+                r.bad = True
+                continue
+            unknown = it["installed_on"] == UNKNOWN_TEXT
+            day = today if unknown else it["installed_on"]
             last = reg.last_out.get(r.match, "") if r.match else ""
-            if last and dated(day, None, "Installed on date", today=today)[0] < last:
+            if last and not unknown and dated(day, None, "Installed on date", today=today)[0] < last:
                 self.problem(HIERARCHY, r.n, f"Installed on {day} is before the last item came out "
                                              f"({last}).")
                 r.bad = True
                 continue
-            if not it["installed_on"]:
+            if unknown:
                 it["defaulted"] = True
             it["action"] = ("fit", it["item_id"] or None, None)
 
@@ -1074,8 +1101,10 @@ class _Plan:
                                               f"{lim['now']:,}, so there's room for {lim['room']:,} and the file "
                                               f"adds {lim['adding']:,}.")
         if defaulted:
-            self.note(HIERARCHY, None, f"{defaulted} item{'s' if defaulted != 1 else ''} with no Installed on date "
-                                       f"go in as fitted today ({m.today()}).")
+            self.note(HIERARCHY, None, f"{defaulted} item{'s' if defaulted != 1 else ''} with Installed on unknown "
+                                       f"go in as fitted on or before today ({m.today()}): "
+                                       f"{'its age counts' if defaulted == 1 else 'their ages count'} from today, "
+                                       "the least it can be, and results say the date is unknown.")
         counts = {
             "rows": len(self.rows),
             "positions_created": len(created), "positions_updated": len(updated), "positions_moved": len(moved),
@@ -1206,7 +1235,10 @@ class _Plan:
             if not item_id:
                 item_id = m.create_item(it["item"], serial=it["serial"], part_number=it["part_number"],
                                         manufacturer=it["manufacturer"], model=it["model"])["id"]
-            m.fit(pid, item_id=item_id, on=it["installed_on"] or None)
+            if it["installed_on"] == UNKNOWN_TEXT:
+                m.fit(pid, item_id=item_id, date_unknown=True)
+            else:
+                m.fit(pid, item_id=item_id, on=it["installed_on"], require_date=True)
             if cid:
                 m.assign_item_class(item_id, cid)
 

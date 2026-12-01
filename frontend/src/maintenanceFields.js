@@ -20,6 +20,8 @@ export function datedText(day, precision, exact) {
   if (precision === "year") return day.slice(0, 4);
   if (precision === "month") return `${month} ${day.slice(0, 4)}`;
   if (precision === "estimated") return `~${month} ${day.slice(0, 4)}`;
+  // Fitted on or before the day it was recorded: nobody knows when.
+  if (precision === "unknown") return `Unknown (by ${Number(day.slice(8, 10))} ${month} ${day.slice(0, 4)})`;
   return exact ? exact(day) : `${Number(day.slice(8, 10))} ${month} ${day.slice(0, 4)}`;
 }
 

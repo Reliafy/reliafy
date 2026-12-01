@@ -316,7 +316,8 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
             continue
         item = m.s.inn(m.org, fitment["id"], "IN")
         row = {"id": p["id"], "name": p["name"], "position": brief, "fitted_on": fitment["from"],
-               "item": m._item_brief(item[0] if item else None)}
+               "item": m._item_brief(item[0] if item else None),
+               "fitted_date_unknown": fitment.get("from_precision") == svc.UNKNOWN}
         if calendar:
             per = svc._DAYS_PER[unit]
             row.update(age=_calendar_age(m, p["id"], fitment) / per, rate=days / per, rate_basis="calendar")
@@ -347,6 +348,9 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
     if any(s["reason"] != "nothing fitted" for s in skipped):
         notes.append("Positions without a usage rate aren't forecast (not counted as no failures): record "
                      f"readings on their {unit} counter.")
+    unknown_note = svc.unknown_fit_note([u["name"] for u in units if u.get("fitted_date_unknown")])
+    if unknown_note:
+        notes.append(unknown_note)
     clocked = [u for u in units if u.get("clock")]
     if clocked:
         on_duty = sum(1 for u in clocked if u["clock"]["basis"] == "duty")
