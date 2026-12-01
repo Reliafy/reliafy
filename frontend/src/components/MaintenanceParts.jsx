@@ -49,15 +49,18 @@ export function flatten(tree, depth = 0, out = [], path = []) {
 // a value already filled in).
 export function Field({ label, children, text, max = SHORT_TEXT, hint, help = null }) {
   const note = text === undefined ? null : lengthNote(text, max, hint);
-  return (
+  const field = (
     <label className="login-field">
       <span>{label}</span>
       {children}
       {note && <small className={note.over ? "maint-length maint-length-over" : "maint-length"}
                       role={note.over ? "alert" : undefined}>{note.text}</small>}
-      {!note && help && <small className="maint-length">{help}</small>}
     </label>
   );
+  // The help sits outside the label, so the control's name is its label alone ("Inside"), never
+  // the label run together with the help.
+  if (note || !help) return field;
+  return <div className="login-field-help">{field}<small className="maint-length">{help}</small></div>;
 }
 
 // A date that may be known only to the month or year, or estimated: its
