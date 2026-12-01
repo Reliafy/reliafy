@@ -100,3 +100,9 @@ test("#990: a position with something fitted at it or inside starts its new miss
   assert.equal(hasFitted(rows, "a"), false);
   assert.equal(hasFitted(rows, "design"), false);
 });
+
+test("a blank duration is shown blank, not as 0", () => {
+  assert.equal(phaseShown("", { label: "flight hours" }).value, null);
+  assert.equal(phaseShown(null).value, null);
+  assert.equal(phaseShown("0").value, 0);
+});

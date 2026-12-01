@@ -35,7 +35,9 @@ Missions also still show under the model each runs on, on the **Models** tab.
 
 On a position, choose **New mission on …** (in the heading, or the row's menu). The
 button names the position the mission is made on ("New mission on Pump A…"), so
-with several in the tree you can see which one you are choosing.
+with several in the tree you can see which one you are choosing. It stays
+beside a position's missions after the first, for a second one (a summer and a
+winter mission).
 A mission covers that position and what's inside it, nothing above it. **For**
 says so, and lists each position above: pick the top to cover the whole asset
 or product. The form asks for its name, then, under **Clock and length** and **What it runs on**:

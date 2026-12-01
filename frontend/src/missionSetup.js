@@ -160,7 +160,9 @@ export function chanceOf(clock) {
 // mission's calendar unit through its duty (`perDay`: the RBD's units a day). {value, unit}.
 const DAYS = { days: 1, weeks: 7, months: 365.25 / 12, years: 365.25 };
 export function phaseShown(duration, { clock = "operating", perDay = null, calUnit = "days", unit = "", label = "" } = {}) {
-  const d = Number(duration);
+  // Blank is blank, never a 0 that looks typed in (a new phase's box read "0" while its duration was
+  // still missing, so Calculate refused it and the mission was never worked out).
+  const d = duration == null || String(duration).trim() === "" ? NaN : Number(duration);
   if (clock === "calendar" && perDay > 0 && Number.isFinite(d)) return { value: d / perDay / DAYS[calUnit], unit: calUnit };
   return { value: Number.isFinite(d) ? d : null, unit: label || unit };
 }

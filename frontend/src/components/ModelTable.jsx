@@ -835,7 +835,8 @@ const assignType = (kind) => ASSIGN_KINDS.find((k) => k.value === kind)?.type ||
 // models first, then those used elsewhere (saying where), then the user's unused ones, then samples.
 function ModelPicker({ kind, onKind, value, onChange, positionId }) {
   const [list, setList] = useState(null);
-  const [where, setWhere] = useState({ uses: [], top: null });
+  // Where each model is used: null until read (assignGroups then claims nothing about it).
+  const [where, setWhere] = useState({ uses: null, top: null });
   const [q, setQ] = useState("");
   useEffect(() => {
     let live = true;
@@ -846,7 +847,8 @@ function ModelPicker({ kind, onKind, value, onChange, positionId }) {
   }, [kind]);
   useEffect(() => {
     let live = true;
-    if (positionId) getPositionModelUses(positionId).then((out) => live && setWhere(out), () => {});
+    setWhere({ uses: null, top: null });
+    if (positionId) getPositionModelUses(positionId).then((out) => live && setWhere(out), () => live && setWhere({ uses: null, top: null }));
     return () => { live = false; };
   }, [positionId]);
   const shown = useMemo(() => (list || []).filter((m) => !q.trim() || m.name.toLowerCase().includes(q.trim().toLowerCase())), [list, q]);

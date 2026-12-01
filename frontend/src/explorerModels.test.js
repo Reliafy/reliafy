@@ -6,7 +6,7 @@ import {
   MODEL_CHIPS, rangeBound, MODEL_POSITION_ITEMS, MODEL_USUAL, attachGroups, attachedFor, b10Text, boundsLabel, countsText, forText, inUseWords, fmt, graftModels, headline, isModelRow, meanText, modelKey,
   openForModels, predictionAssign, predictionWords, rollupText, rowActions, usedText, withBounds,
   isLifeModelLink, lifeModelOf, builtRbdLink,
-  opensInPane, enteredParams, enteredStart, exponentialLabel, implausibleExponential,
+  opensInPane, enteredParams, enteredStart, exponentialLabel, implausibleExponential, assignGroups,
 } from "./explorerModels.js";
 
 const DATA = {
@@ -409,4 +409,11 @@ test("Assign a saved model groups by where each model is used: this tree's first
   assert.equal(sameNamed(list, "  engine   MAKER life ")?.id, "m1");
   assert.equal(sameNamed(list, "Bearing sample"), null);
   assert.equal(sameNamed(list, ""), null);
+});
+
+test("Assign: until the uses are read, no model is said to be on no position", () => {
+  const list = [{ id: "a", name: "Pump life" }, { id: "s", name: "Sample", is_sample: true }];
+  assert.deepEqual(assignGroups(list, { uses: null }).map(([h, g]) => [h, g.map((m) => m.id)]), [["Your models", ["a"]], ["Samples", ["s"]]]);
+  const read = assignGroups(list, { uses: [{ model_id: "a", model_type: "model", position_name: "Pump A", here: true }], top: { name: "PS-2" } });
+  assert.deepEqual(read.map(([h]) => h), ["On PS-2", "Samples"]);
 });
