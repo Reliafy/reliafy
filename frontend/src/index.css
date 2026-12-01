@@ -9961,6 +9961,23 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .plot-fill.plot-dl-own > .plot-dl + .plot-fill-inner { top: 24px; }
 .plot-dl-own > .plot-dl .plot-dl-btn { height: 24px; }
 .plot-dl-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+/* Reset zoom: shown only while the chart is zoomed or panned, always visible (never on hover
+   only) in the plot area's top right corner (Plot.jsx places it from the plot's margins). A secondary
+   button: bordered, on the chart's ground, so the data under it doesn't read through. */
+.plot-reset {
+  position: absolute; z-index: var(--z-sticky);
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  height: var(--control-sm); padding: 0 var(--space-2);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--bg-surface); color: var(--text); box-shadow: var(--shadow-sm);
+  font-size: var(--fs-12); font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.plot-reset:hover { background: var(--accent-subtle); color: var(--accent-text); border-color: var(--accent); }
+.plot-reset:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+.plot-reset > svg { flex: none; }
+/* Touch or a phone: the 40px target every control gets there (control-lg). */
+@media (hover: none), (max-width: 720px) { .plot-reset { height: var(--control-lg); } }
+@media print { .plot-reset { display: none; } }
 
 /* Fit statistics in their modal: the table is the dialog's content, not a card in it. */
 .modal .gof-metrics-card { border: none; border-radius: 0; max-width: none; width: 100%; box-shadow: none; }
