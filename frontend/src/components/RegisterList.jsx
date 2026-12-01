@@ -80,7 +80,7 @@ export default function RegisterList({
             <span className="count">{query || kept.length !== all.length ? `${visible.length} of ${all.length} ${many}` : count}</span>
             <span className="grow" />
             {filter}
-            <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} />
+            <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} label={`Search ${many}`} />
           </div>
           {!(found && query.trim() && !visible.length) && <div className="lib maint-scroll">
             <table className="lib-table reg-table">

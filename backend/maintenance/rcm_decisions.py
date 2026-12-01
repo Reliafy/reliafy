@@ -346,6 +346,8 @@ _UNIT_ALIASES = {
     "mile": "miles", "mi": "miles",
     "operating hours": "hours", "op hrs": "hours",
     "fh": "hours", "flight hours": "hours", "flight hour": "hours",
+    "running hours": "hours", "running hour": "hours", "run hours": "hours", "engine hours": "hours",
+    "operating hour": "hours",
 }
 
 

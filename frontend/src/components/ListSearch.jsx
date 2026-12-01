@@ -8,7 +8,9 @@ const SearchIcon = () => (
   </svg>
 );
 
-export default function ListSearch({ value, onChange, placeholder = "Search…", autoFocus = false }) {
+// `label`: its accessible name ("Search assets"); the placeholder by default. A placeholder that's a
+// field list ("Name, tag or serial…") made "Name" match it beside a dialog's own Name field.
+export default function ListSearch({ value, onChange, placeholder = "Search…", autoFocus = false, label = null }) {
   return (
     <div className="search live">
       <SearchIcon />
@@ -17,7 +19,7 @@ export default function ListSearch({ value, onChange, placeholder = "Search…",
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        aria-label={placeholder}
+        aria-label={label || placeholder}
         autoFocus={autoFocus}
       />
     </div>

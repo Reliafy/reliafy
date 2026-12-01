@@ -34,7 +34,7 @@ import "./ModelTable.css";
 import LibraryRecordPicker, { PickedRecord } from "./LibraryRecordPicker.jsx";
 import ClassCosts from "./ClassCosts.jsx";
 import { adjustRequest } from "../modelAdjust.js";
-import { LIFE_UNITS, listedUnit } from "../lifeUnits.js";
+import { LIFE_UNITS, listedUnit, unitChoices } from "../lifeUnits.js";
 import { paramLabel } from "../paramLabels.js";
 import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.js";
 
@@ -642,7 +642,7 @@ function ParamsFields({ f }) {
           : !link && f.counterUnits.length > 1 ? `Its counters count ${f.counterUnits.join(" and ")}: pick the one its life is in.` : null}>
           <Select value={unit} onChange={(e) => f.setUnit(e.target.value)}>
             {!unit && <option value="">Pick its unit…</option>}
-            {f.units.map((x) => <option key={x} value={x}>{x}</option>)}
+            {unitChoices(f.units).map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
           </Select>
         </Field>
       </div>
