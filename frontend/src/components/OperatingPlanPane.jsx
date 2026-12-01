@@ -81,6 +81,7 @@ function RunsBox({ label, hint, value, onChange, disabled }) {
 }
 
 function KindForm({ form, set, disabled }) {
+  if (!form.kind) return null;
   if (form.kind === "continuous") return <p className="lib-date">It runs around the clock, every day.</p>;
   if (form.kind === "rate") {
     return (
@@ -157,7 +158,8 @@ function KindForm({ form, set, disabled }) {
 // How it runs: the kind ("It runs": a repeating week, a roster, a rate, runs only, all the time) and its
 // fields. The one way a plan's running is entered: Operations' plan pane and the forecast's unsaved
 // what-if (ForecastTool) both use it, with SetRunsFirst. ``form`` is operatingPlan.js's formFromPlan.
-export function PlanKind({ form, set, disabled }) {
+// ``fresh``: no plan saved yet, so a picked kind's values are a starting point, said so.
+export function PlanKind({ form, set, disabled, fresh = false }) {
   return (
     <>
       <div className="op-kinds" role="group" aria-labelledby="op-kinds-label">
@@ -165,7 +167,12 @@ export function PlanKind({ form, set, disabled }) {
         <ChoiceChips label="It runs" value={form.kind} disabled={disabled} className="op-kind-list"
                      options={PLAN_KINDS.map(([value, label, title]) => ({ value, label, title }))}
                      onChange={(k) => k && set({ kind: k })} />
-        <p className="lib-date op-hint">{PLAN_KINDS.find(([k]) => k === form.kind)?.[2]}.</p>
+        {form.kind ? (
+          <p className="lib-date op-hint">
+            {PLAN_KINDS.find(([k]) => k === form.kind)?.[2]}.
+            {fresh && form.kind !== "continuous" ? " The values below are a starting point: change them to how it runs." : ""}
+          </p>
+        ) : <p className="lib-date op-hint">Pick one to start.</p>}
       </div>
       <KindForm form={form} set={set} disabled={disabled} />
     </>
@@ -213,7 +220,8 @@ export default function OperatingPlanPane({ position, root = null, phone = false
     getOperatingPlan("position", position.id, root).then((d) => {
       if (!live) return;
       setData(d);
-      // No plan here or above: the form is open, so the first plan is a few clicks away.
+      // No plan here or above: the form is open but empty (nothing picked), so the first plan is a
+      // few clicks away and nothing looks saved before it is.
       if (!d.plan && !readOnly) setForm((f) => f || formFromPlan(null, d.today || today));
     }, (e) => live && setError(e));
     return () => { live = false; };
@@ -330,9 +338,14 @@ export default function OperatingPlanPane({ position, root = null, phone = false
         {form && (
           <form className="op-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
             <div className="op-inputs">
-              {!plan && <p className="op-answer op-text">Say how {position.name} runs. Tasks that fall due by operating hours go on dates from it.</p>}
+              {!plan && (
+                <>
+                  <p className="op-answer op-text"><strong>No operating plan here or above it.</strong></p>
+                  <p className="lib-date op-text">Say how {position.name} runs. Tasks that fall due by operating hours go on dates from it. Nothing is saved until you press Save.</p>
+                </>
+              )}
               {plan && data.inherited_from && <p className="lib-date op-text">Starting from {data.inherited_from.name}&apos;s plan: change what differs here.</p>}
-              <PlanKind form={form} set={set} disabled={saving} />
+              <PlanKind form={form} set={set} disabled={saving} fresh={!plan} />
               <div className="op-kinds op-use" role="group" aria-labelledby="op-use-label">
                 <span className="op-label" id="op-use-label">Other use <span className="field-opt">optional</span></span>
                 <p className="lib-date op-hint op-text">Distance or counts it does in a day, week, month or year, so a model in km or cycles can be read against dates.</p>
@@ -364,8 +377,9 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 <TextInput id="op-name" className="op-name" value={form.name} maxLength={200} placeholder="e.g. Day shifts" onChange={(e) => set({ name: e.target.value })} disabled={saving} />
               </div>
             </div>
-            {built?.problem ? <p className="field-error op-result" role="alert">{built.problem}</p> : (
+            {built?.empty ? null : built?.problem ? <p className="field-error op-result" role="alert">{built.problem}</p> : (
               <section className="op-preview op-result" aria-live="polite" aria-label="What it comes to">
+                {!plan && <p className="op-sub">Not saved yet: a preview of what you&apos;ve entered.</p>}
                 <ReadsAs>{planWords(preview)}</ReadsAs>
                 <p className="op-answer">
                   <strong>{week != null ? hoursWords(week)[0].toUpperCase() + hoursWords(week).slice(1) : "Runs only when listed"}</strong>

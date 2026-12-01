@@ -21,7 +21,7 @@ test("specific runs hand over to the background with no extra hours (the server 
 });
 
 test("a repeating week: 80 hours, clipped where set runs cover, overnight shifts carry over", () => {
-  const form = formFromPlan(null, "2026-11-14");
+  const form = { ...formFromPlan(null, "2026-11-14"), kind: "shifts" };
   const { plan } = planFromForm(form);
   assert.equal(typicalWeek(plan), 80);
   assert.equal(hoursWords(typicalWeek(plan)), "about 80 hours a week");
@@ -47,8 +47,8 @@ test("rosters, all the time, and runs only", () => {
 test("problems are said in words", () => {
   const base = formFromPlan(null, "2026-11-16");
   assert.match(planFromForm({ ...base, kind: "rate", rate: { amount: "30", per: "day" } }).problem, /only 24 hours/);
-  assert.match(planFromForm({ ...base, shifts: [{ days: [], start: "06:00", stop: "22:00" }] }).problem, /tick the days/);
-  assert.match(planFromForm({ ...base, shifts: [{ days: ["Monday"], start: "06:00", stop: "14:00" },
+  assert.match(planFromForm({ ...base, kind: "shifts", shifts: [{ days: [], start: "06:00", stop: "22:00" }] }).problem, /tick the days/);
+  assert.match(planFromForm({ ...base, kind: "shifts", shifts: [{ days: ["Monday"], start: "06:00", stop: "14:00" },
     { days: ["Monday"], start: "12:00", stop: "20:00" }] }).problem, /overlap/);
   assert.match(planFromForm({ ...base, kind: "runs", runs: "" }).problem, /at least one run/);
   assert.match(parseRuns("2026-11-14 10:00, 2026-11-14 09:00").problems[0], /after the on time/);
@@ -71,7 +71,7 @@ test("a plan keeps its utilisation through the form and says it", () => {
 });
 
 test("other use at a rate (400 km a day) goes with the plan and back", () => {
-  const form = { ...formFromPlan(null, "2026-11-23"), use: { amount: "400", meter: "km", per: "day" } };
+  const form = { ...formFromPlan(null, "2026-11-23"), kind: "shifts", use: { amount: "400", meter: "km", per: "day" } };
   const { plan, problem } = planFromForm(form);
   assert.equal(problem, undefined);
   assert.deepEqual(plan.meters, [{ meter: "km", amount: 400, per: "day" }]);
@@ -79,16 +79,28 @@ test("other use at a rate (400 km a day) goes with the plan and back", () => {
   assert.deepEqual(formFromPlan({ plan }, "2026-11-23").use, { amount: "400", meter: "km", per: "day" });
   assert.match(planFromForm({ ...form, use: { amount: "400", meter: "", per: "day" } }).problem, /what the other use counts/);
   assert.match(planFromForm({ ...form, use: { amount: "5", meter: "starts", per: "day" } }).problem, /come from how it runs/);
-  assert.equal(planFromForm(formFromPlan(null, "2026-11-23")).plan.meters, undefined);
+  assert.equal(planFromForm({ ...formFromPlan(null, "2026-11-23"), kind: "shifts" }).plan.meters, undefined);
 });
 
 test("the plan's words say what's entered: every day, and only real overnight times", async () => {
   const { overnightTimes, PLAN_KINDS } = await import("./operatingPlan.js");
-  const form = { ...formFromPlan(null, "2026-11-22"), shifts: [{ days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], start: "08:00", stop: "16:00" }] };
+  const form = { ...formFromPlan(null, "2026-11-22"), kind: "shifts", shifts: [{ days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], start: "08:00", stop: "16:00" }] };
   assert.equal(planWords(planFromForm(form).plan), "Every day, 08:00 to 16:00");
   assert.deepEqual(overnightTimes(form), []);
   assert.deepEqual(overnightTimes({ ...form, shifts: [{ days: ["Friday"], start: "22:00", stop: "06:00" }, { days: ["Saturday"], start: "22:00", stop: "06:00" }] }), [["22:00", "06:00"]]);
   assert.deepEqual(overnightTimes({ ...form, kind: "roster", roster: { ...form.roster, start: "19:00", stop: "07:00" } }), [["19:00", "07:00"]]);
   // No kind's description quotes clock times or amounts that could be read as the user's.
   for (const [, , hint] of PLAN_KINDS) assert.doesNotMatch(hint, /\d/);
+});
+
+test("with no plan the form opens empty: nothing picked, nothing to save, no hours to preview", () => {
+  const form = formFromPlan(null, "2026-12-01");
+  assert.equal(form.kind, "");
+  const built = planFromForm(form);
+  assert.equal(built.plan, undefined);
+  assert.equal(built.empty, true);
+  assert.equal(built.problem, "Pick how it runs.");
+  // A saved plan opens as it is.
+  const saved = { plan: { background: { kind: "rate", amount: 4000, per: "year", meter: "hours" } } };
+  assert.equal(formFromPlan(saved, "2026-12-01").kind, "rate");
 });

@@ -88,9 +88,11 @@ export const runsText = (runs = []) => runs.map(([a, b]) => `${a.replace("T", " 
 
 // ---- the form ------------------------------------------------------------------------------
 
+// With no plan (brief null) the form opens empty: no kind picked, so nothing reads as a plan until
+// one is chosen and saved. Each kind's fields hold a starting point, shown once it's picked.
 export function formFromPlan(brief, today) {
   const p = brief?.plan;
-  const bg = p?.background || { kind: "shifts", shifts: [{ days: WEEKDAYS.slice(0, 5), start: "06:00", stop: "22:00" }] };
+  const bg = p?.background || { kind: "" };
   const specific = p?.specific || [];
   return {
     kind: bg.kind,
@@ -119,6 +121,7 @@ const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 // The plan the form says, or {problem}.
 export function planFromForm(form) {
   let background;
+  if (!form.kind) return { problem: "Pick how it runs.", empty: true };
   if (form.kind === "continuous") background = { kind: "continuous" };
   else if (form.kind === "shifts") {
     if (!form.shifts.length) return { problem: "Add a shift." };
