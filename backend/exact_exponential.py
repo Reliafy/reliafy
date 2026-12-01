@@ -1,0 +1,166 @@
+"""Exact (chi-square) bounds for a constant failure rate: the Exponential life
+model and the homogeneous Poisson process (HPP).
+
+With a constant rate, r failures in a total time on test T carry all the
+information there is, and the bounds on the rate come straight from the
+chi-square distribution, exactly, at any number of failures. The Wald bounds
+used for other models lean on a large sample: with few failures they're too
+narrow (one failure in 10,000 hours gave an MTTF of at least 2,776 hours by
+Wald, against an exact 2,571).
+
+How the test ended changes the upper end of the rate (the lower end of the
+life):
+
+* **time-terminated** (units ran on past the last failure, or the record ends
+  at a set time): upper rate ``χ²(1 − α; 2r + 2) / 2T``;
+* **failure-terminated** (the test stopped at the last failure, as with
+  complete data): upper rate ``χ²(1 − α; 2r) / 2T``.
+
+The lower end of the rate is ``χ²(α; 2r) / 2T`` either way (0 with no
+failures). Life bounds are the rate bounds turned over: the MTTF ``1/λ`` and
+each B-life ``−ln(1 − p)/λ``. Two-sided intervals put α/2 in each tail;
+one-sided ones (the life bounds) put all of α in one.
+
+The exact bounds apply only to a maximum-likelihood Exponential fit to failure
+and right-censored times, with no offset, zero-inflation, limited failure
+population, hazard ratio or truncation; anything else keeps its Wald bounds.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Optional
+
+import numpy as np
+from scipy.stats import chi2
+
+TIME = "time"
+FAILURE = "failure"
+
+NOTE = {
+    TIME: ("Exact (chi-square) bounds for a constant failure rate, time-terminated: the units ran on past the last "
+           "failure, so the lower life bound uses 2r + 2 degrees of freedom (r failures)."),
+    FAILURE: ("Exact (chi-square) bounds for a constant failure rate, failure-terminated: the record stops at the "
+              "last failure, so the lower life bound uses 2r degrees of freedom (r failures)."),
+}
+
+
+def _plain_exponential(model) -> bool:
+    dist = getattr(model, "dist", None)
+    if str(getattr(dist, "name", "")) != "Exponential" or getattr(model, "method", None) != "MLE":
+        return False
+    if hasattr(model, "posterior"):  # a Bayesian update: credible intervals, not these
+        return False
+    if (getattr(model, "gamma", 0) or 0) != 0 or getattr(model, "zi", False) or getattr(model, "lfp", False):
+        return False
+    try:
+        if float(getattr(model, "hr", 1) or 1) != 1.0:
+            return False
+    except (TypeError, ValueError):
+        return False
+    return isinstance(getattr(model, "data", None), dict)
+
+
+def life_data(model) -> Optional[dict]:
+    """``{"r", "T", "terminated"}`` for an Exponential fit the exact bounds apply to, else None.
+
+    Time-terminated when some unit ran on past the last failure (its time is longer); failure-terminated
+    when nothing ran past it (complete data, or every suspension at or before the last failure)."""
+    if not _plain_exponential(model):
+        return None
+    data = model.data
+    try:
+        x = np.asarray(data["x"], dtype=float).ravel()
+        c = np.asarray(data["c"], dtype=float).ravel()
+        n = data.get("n")
+        n = np.ones(x.size) if n is None else np.asarray(n, dtype=float).ravel()
+        t = data.get("t")
+    except (KeyError, TypeError, ValueError):
+        return None
+    if x.size == 0 or x.ndim != 1 or c.size != x.size or n.size != x.size or not np.isin(c, (0, 1)).all():
+        return None
+    if t is not None:
+        t = np.asarray(t, dtype=float).reshape(-1, 2)
+        tl, tr = t[:, 0], t[:, 1]
+        if (np.isfinite(tl) & (tl > 0)).any() or np.isfinite(tr).any():
+            return None  # truncated data: Wald bounds
+    failed = c == 0
+    r = float(n[failed].sum())
+    T = float((x * n).sum())
+    if r < 1 or not (T > 0 and math.isfinite(T)):
+        return None
+    last = float(x[failed].max())
+    terminated = TIME if (x[~failed] > last).any() else FAILURE
+    return {"r": r, "T": T, "terminated": terminated}
+
+
+def process_data(r: float, rate: float, n_systems: int, last_is_failure: bool) -> Optional[dict]:
+    """``{"r", "T", "terminated"}`` for an HPP fit: ``T`` is the exposure (``r / λ̂``: the HPP's maximum
+    likelihood rate is the failures over the total time observed). Failure-terminated only for one system
+    whose record ends at its last failure; anything else is taken as time-terminated, the wider bound."""
+    try:
+        r, rate = float(r), float(rate)
+    except (TypeError, ValueError):
+        return None
+    if r < 1 or not (rate > 0 and math.isfinite(rate)):
+        return None
+    terminated = FAILURE if n_systems == 1 and last_is_failure else TIME
+    return {"r": r, "T": r / rate, "terminated": terminated}
+
+
+def _upper_df(info: dict) -> float:
+    return 2 * info["r"] + (2 if info["terminated"] == TIME else 0)
+
+
+def rate_lower(info: dict, alpha: float) -> float:
+    """The rate's lower bound with α in the lower tail (one-sided ``1 − α``)."""
+    return float(chi2.ppf(alpha, 2 * info["r"]) / (2 * info["T"])) if info["r"] > 0 else 0.0
+
+
+def rate_upper(info: dict, alpha: float) -> float:
+    """The rate's upper bound with α in the upper tail (one-sided ``1 − α``)."""
+    return float(chi2.ppf(1 - alpha, _upper_df(info)) / (2 * info["T"]))
+
+
+def rate_interval(info: dict, alpha: float) -> list:
+    """The two-sided ``1 − α`` interval on the rate."""
+    return [rate_lower(info, alpha / 2), rate_upper(info, alpha / 2)]
+
+
+def life_bounds(info: dict, probs, alpha: float, bound: str):
+    """``(lower, upper)`` arrays of the B-lives at failure fractions ``probs`` (None for a side not asked
+    for), as :func:`backend.life_bounds._quantile_bounds` returns them."""
+    k = -np.log1p(-np.asarray(probs, dtype=float))
+    a = alpha / 2 if bound == "two-sided" else alpha
+    lo = k / rate_upper(info, a) if bound in ("lower", "two-sided") else None
+    hi = None
+    if bound in ("upper", "two-sided"):
+        low_rate = rate_lower(info, a)
+        hi = k / low_rate if low_rate > 0 else np.full(k.shape, np.nan)
+    return lo, hi
+
+
+def mttf_lower(info: dict, alpha: float) -> float:
+    """The MTTF's one-sided ``1 − α`` lower bound, ``2T / χ²(1 − α; df)``."""
+    return 1.0 / rate_upper(info, alpha)
+
+
+def band(info: dict, grid, on: str, alpha: float, bound: str) -> Optional[np.ndarray]:
+    """The exact band on R(t), F(t), h(t) or H(t) over ``grid``, laid out as SurPyval's ``cb`` returns it
+    (two-sided: columns lower, upper). None for the density, which isn't monotone in the rate."""
+    if on not in ("sf", "ff", "hf", "Hf"):
+        return None
+    t = np.asarray(grid, dtype=float)
+    a = alpha / 2 if bound == "two-sided" else alpha
+
+    def at(rate):
+        return {"sf": np.exp(-rate * t), "ff": -np.expm1(-rate * t), "hf": np.full(t.shape, rate),
+                "Hf": rate * t}[on]
+
+    lo_rate, hi_rate = rate_lower(info, a), rate_upper(info, a)
+    falls = on == "sf"  # R(t) falls as the rate rises; the others rise with it
+    lower = at(hi_rate if falls else lo_rate)
+    upper = at(lo_rate if falls else hi_rate)
+    if bound == "two-sided":
+        return np.column_stack([lower, upper])
+    return lower if bound == "lower" else upper

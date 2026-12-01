@@ -86,7 +86,7 @@ from surpyval import GumbelPH, LogisticPH
 from surpyval import AFT, AH, PH, PO
 from surpyval.univariate.regression import CoxPH
 
-from backend import gof_test, levels, life_bounds, np_life, param_intervals, two_clocks
+from backend import exact_exponential, gof_test, levels, life_bounds, np_life, param_intervals, two_clocks
 from backend.units import canonical_unit, unit_in_text
 from backend.formula_check import FormulaRejected, check_formula
 from backend.model_validation import validate_regression
@@ -2573,6 +2573,16 @@ def fit(
         result["ci_note"] = param_intervals.CI_NOTE
     if result.get("kind") in ("distribution", "discrete", "regression"):
         result["ci_level"] = levels.LEVEL  # every interval 90% two-sided (param_intervals.at_level)
+    if result.get("kind") == "distribution" and not result.get("no_finite_maximum"):
+        # A constant rate: the exact chi-square interval on λ, not Wald (optimistic with few failures).
+        exact = exact_exponential.life_data(live)
+        if exact:
+            for p in (result.get("params") or [])[:1]:  # its one parameter, the failure rate λ
+                p["ci"] = exact_exponential.rate_interval(exact, 1 - levels.LEVEL)
+            result["ci_note"] = exact_exponential.NOTE[exact["terminated"]]
+            result["bounds_method"] = {"id": "chi_square", "terminated": exact["terminated"],
+                                       "failures": exact["r"], "total_time": exact["T"],
+                                       "text": exact_exponential.NOTE[exact["terminated"]]}
     if result.get("mixture_summary") and result["unit"]:
         result["mixture_summary"] = (mixture_summary(result, unit_in_text(result["unit"]))
                                      or result["mixture_summary"])
@@ -4625,7 +4635,11 @@ def confidence_bounds(
                 # A Bayesian update: the credible band (its cb refuses).
                 cb = np.asarray(model.cri(grid, on=on, alpha_ci=alpha_ci, bound=bound), dtype=float)
             else:
-                cb = _cb_off_pinned_points(model, grid, on, alpha_ci, bound)
+                # A constant rate (Exponential) to failure and suspension times: the exact chi-square band.
+                info = exact_exponential.life_data(model)
+                cb = exact_exponential.band(info, grid, on, alpha_ci, bound) if info else None
+                if cb is None:
+                    cb = _cb_off_pinned_points(model, grid, on, alpha_ci, bound)
     except Exception as exc:
         raise FitError(str(exc) or f"{type(exc).__name__}") from exc
 

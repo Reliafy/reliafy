@@ -266,6 +266,26 @@ else:
     except Exception:
         intervals = {}
 
+exact = None
+if MODEL_ID == "hpp":
+    # A constant rate: exact chi-square bounds, not Wald's (optimistic with few failures). r failures in a
+    # total time T (the HPP's rate is r / T); time-terminated (watched past the last failure) puts 2r + 2
+    # degrees of freedom on the rate's upper end, failure-terminated (one system ending at its last failure)
+    # 2r. The lower end uses 2r either way.
+    from scipy.stats import chi2
+
+    c_ = np.asarray(data.get("c", np.zeros(len(data["x"]))), dtype=int)
+    n_ = np.asarray(data.get("n", np.ones(len(data["x"]))), dtype=float)
+    r = float(n_[c_ == 0].sum())
+    T = r / values[0]
+    fails = np.asarray(data["x"], dtype=float)[c_ == 0]
+    ends_at_failure = len(set(np.asarray(data["i"]).tolist())) == 1 and fails.size and fails.max() >= END
+    df_up = 2 * r + (0 if ends_at_failure else 2)
+    a = 1 - LEVEL
+    exact = {"lo": chi2.ppf(a / 2, 2 * r) / (2 * T), "hi": chi2.ppf(1 - a / 2, df_up) / (2 * T),
+             "demonstrated_lower": 2 * T / chi2.ppf(LEVEL, df_up)}
+    intervals[names[0]] = [exact["lo"], exact["hi"]]
+
 print(f"{MODEL_ID} fitted to {len(set(data['i'].tolist()))} systems")
 for name, value in zip(names, values):
     ci = intervals.get(name)
@@ -306,8 +326,14 @@ for method in (("crow", "wald") if MODEL_ID == "crow_amsaa" else ("wald",)):
         rocof_ci = mtbf_ci = None
         continue
     demonstrated = (1.0 / point if point > 0 else None, lower if np.isfinite(lower) else None)
-    print(f"Bounds method: {method}")
+    if not exact:
+        print(f"Bounds method: {method}")
     break
+if exact:
+    rocof_ci = [exact["lo"], exact["hi"]]
+    mtbf_ci = [1 / exact["hi"], 1 / exact["lo"] if exact["lo"] > 0 else None]
+    demonstrated = (mtbf, exact["demonstrated_lower"])
+    print("Bounds method: chi_square")
 print_value("End of observation", END, UNIT)
 print_interval("ROCOF at end", rocof, *(rocof_ci if rocof_ci is not None else (None, None)))
 print_interval("MTBF at end", mtbf, *(mtbf_ci if mtbf_ci is not None else (None, None)), unit=UNIT)

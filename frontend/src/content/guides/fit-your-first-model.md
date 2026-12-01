@@ -378,6 +378,11 @@ The panel beside the probability plot has:
 
 The **Model characteristics** tab has the mean life (MTTF) and the B-lives (B1,
 B5, B10 and B50), each with its lower bound at one confidence you choose.
+An **Exponential** fit (a constant failure rate) to failure and suspension
+times gets exact chi-square bounds, which hold at any number of failures. The
+note under the B-lives says whether it assumed the test was time-terminated
+(units ran on past the last failure) or failure-terminated (the record stops
+at the last failure).
 When the model's unit is hours, days, weeks, months or years, each answer also
 shows in a friendlier unit ("9,730 days, ≈ 26.6 years"): pick it under **Also
 in**, or pick the model's own unit to hide it. The model, its inputs and its

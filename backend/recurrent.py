@@ -881,7 +881,39 @@ def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_t
         "gof_test": cramer_von_mises(para, n_events) if gof_test else None,
         "system_residuals": system_residuals(para) if n_systems > 1 else None,
     }
+    if model_id == "hpp":
+        _exact_hpp(payload, inputs, params_arr, n_events, n_systems, t_end)
     return _json_safe(payload)
+
+
+def _exact_hpp(payload: dict, inputs: dict, params, n_events: int, n_systems: int, t_end: float) -> None:
+    """A constant rate (HPP): the exact chi-square bounds on the rate, the MTBF and the demonstrated MTBF
+    (backend.exact_exponential), in place of Wald's, which are optimistic with few failures."""
+    from backend import exact_exponential as ee
+
+    x = np.asarray(inputs["x"], dtype=float)
+    c = np.asarray(inputs.get("c", np.zeros(x.size, dtype=int)), dtype=int)
+    failures = x[c == 0]
+    last_is_failure = bool(failures.size) and float(failures.max()) >= float(t_end)
+    info = ee.process_data(n_events, float(params[0]) if np.size(params) else None, n_systems, last_is_failure)
+    if info is None:
+        return
+    lo, hi = ee.rate_interval(info, 1 - CI_LEVEL)
+    for p in payload["params"]:
+        p["ci"] = [lo, hi]
+    payload["rocof_ci"] = [lo, hi]
+    payload["mtbf_ci"] = [1.0 / hi, 1.0 / lo if lo > 0 else None]
+    demonstrated = payload.get("demonstrated_mtbf") or {"at": float(t_end), "mtbf": payload.get("mtbf")}
+    payload["demonstrated_mtbf"] = {**demonstrated, "lower": ee.mttf_lower(info, 1 - DEMONSTRATED_LEVEL),
+                                    "confidence": DEMONSTRATED_LEVEL, "method": "chi_square"}
+    payload["bounds_method"] = "chi_square"
+    payload["bounds_text"] = (
+        f"Rate bounds: exact (chi-square) for a constant rate, {n_events} failure{'s' if n_events != 1 else ''} in "
+        f"{info['T']:,.6g} of total time, "
+        + ("failure-terminated (the record stops at the last failure: 2r degrees of freedom)"
+           if info["terminated"] == ee.FAILURE else
+           "time-terminated (observed past the last failure: 2r + 2 degrees of freedom on the lower MTBF bound)")
+        + ": 90% two-sided intervals, and a 90% one-sided lower bound on the MTBF.")
 
 
 def beyond_data(t: float, data_end) -> dict | None:

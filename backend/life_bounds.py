@@ -20,6 +20,7 @@ import math
 from typing import Optional
 
 import numpy as np
+from backend import exact_exponential
 from backend.errors import client_reason
 from backend.warn_capture import ignore_warnings
 
@@ -44,6 +45,7 @@ CURVE_ONLY_NOTE = ("No bounds on the B-lives: this model's confidence bounds are
 # hold the ratio fixed); said in words rather than worked out here.
 HR_MEAN_NOTE = ("No bound on the mean life: SurPyval doesn't give one for a model adjusted by a hazard ratio. "
                 "The B-lives keep their bounds.")
+EXACT_NOTES = tuple(exact_exponential.NOTE.values())  # a constant rate's exact bounds: notes, not refusals
 CREDIBLE_NOTE = ("The bounds are credible intervals from a Bayesian update: there's that chance the value lies "
                  "beyond the bound, given the baseline and the data. They aren't confidence bounds.")
 
@@ -96,6 +98,10 @@ def _no_bounds_reason(model) -> Optional[str]:
 def _quantile_bounds(model, probs: np.ndarray, alpha: float, bound: str):
     """``(lower, upper)`` arrays (None for a side not asked for) of the
     quantiles at ``probs``, by SurPyval's ``quantile_cb``."""
+    exact = exact_exponential.life_data(model)
+    if exact:
+        # A constant rate: the exact chi-square bounds (backend.exact_exponential).
+        return exact_exponential.life_bounds(exact, probs, alpha, bound)
     with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
         # An undefined bound comes back nan, and is shown as none.
         if is_bayesian(model):
@@ -246,6 +252,8 @@ def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDEN
         else:
             if is_bayesian(model):
                 note = CREDIBLE_NOTE
+            elif (exact := exact_exponential.life_data(model)):
+                note = exact_exponential.NOTE[exact["terminated"]]
     points = []
     for i, r in enumerate(rs):
         points.append({
@@ -287,6 +295,10 @@ def _mttf(model, alpha: float, with_bounds: bool, tau=None) -> dict:
         return out
     if out["value"] is None or not with_bounds or _is_nonparametric(model) or _no_bounds_reason(model):
         return out
+    exact = exact_exponential.life_data(model)
+    if exact:
+        out["lower"] = exact_exponential.mttf_lower(exact, alpha)  # 2T / χ²(1 − α; df), exactly
+        return out
     try:
         with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
             # A Bayesian update's mean has a credible bound, not a confidence bound.
@@ -320,7 +332,7 @@ def life_summary(model, confidence: float = DEFAULT_CONFIDENCE, with_bounds: boo
         "confidence": confidence,
         "bound": "lower",
         "b_lives": b_lives,
-        "mttf": _mttf(model, 1.0 - confidence, with_bounds and at["bounds_note"] in (None, CREDIBLE_NOTE), tau),
+        "mttf": _mttf(model, 1.0 - confidence, with_bounds and at["bounds_note"] in (None, CREDIBLE_NOTE, *EXACT_NOTES), tau),
         "bounds_note": at["bounds_note"],
     }
 
