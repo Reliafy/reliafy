@@ -6,6 +6,7 @@ import Section from "./ui/Section.jsx";
 import PositionClassInput from "./PositionClassInput.jsx";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { saveErrorText } from "../confirm.js";
+import { useBringIntoView } from "../useBringIntoView.js";
 import {
   fitAllDoneText, fitAllMissing, namesLine, severalDoneText, severalMissing, severalNames, undoneText,
 } from "../bulkSetup.js";
@@ -84,7 +85,9 @@ export function AddSeveral({ parent, onChanged, onClose }) {
     }
   };
   const names = severalNames(pattern, Number(count), start);
+  const shown = useBringIntoView();
   return (
+    <div ref={shown}>
     <Section title={`Add several inside ${parent.name}`}>
       {done ? (
         <Done text={severalDoneText(done.position_ids.length, parent.name)} onClose={onClose}
@@ -133,6 +136,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
         </form>
       )}
     </Section>
+    </div>
   );
 }
 
@@ -163,8 +167,10 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
       setBusy(false);
     }
   };
+  const shown = useBringIntoView();
   return (
-    <Section title="Fit every empty position">
+    <div ref={shown}>
+    <Section title={`Fit every empty position in ${root.name}`}>
       {done ? (
         <Done text={fitAllDoneText(done.fitments.length, fmtDate(done.on))} onClose={onClose}
               onUndo={async () => {
@@ -214,5 +220,6 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
         </form>
       )}
     </Section>
+    </div>
   );
 }

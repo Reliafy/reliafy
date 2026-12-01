@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TwoClockLife from "./TwoClockLife.jsx";
 import { clockWords } from "../twoClocks.js";
 import { Link, useLocation } from "react-router-dom";
@@ -45,14 +45,32 @@ export { MODEL_COLUMNS } from "../explorerModels.js";
 export { MODEL_TREE_HEAD } from "../explorerModels.js";
 
 // Every attached model, read when the tab is on (and again on `load`); `within`: one asset's only.
+// load(positionId): read every link again; given the position just changed (a model attached or
+// taken off), its own rows are read first and put in at once (the whole asset's read can take
+// seconds), and until they are, `pending` has it, so the tab says it's updating rather than "No
+// model … yet" (planning #1013). An older read that lands after a newer one is dropped.
 export function useTreeModels({ on, within = null }) {
   const [state, setState] = useState({ links: null, classModels: null, error: null });
-  const load = useCallback(() => listPositionModels(null, { within })
-    .then((d) => setState({ links: d.links || [], classModels: d.class_models || {}, error: null }))
-    .catch((e) => setState((s) => ({ ...s, error: e.message }))), [within]);
+  const [pending, setPending] = useState(() => new Set());
+  const seq = useRef(0);
+  const load = useCallback((positionId = null) => {
+    const n = ++seq.current;
+    const pid = typeof positionId === "string" && positionId ? positionId : null;
+    if (pid) {
+      setPending((s) => new Set(s).add(pid));
+      listPositionModels([pid])
+        .then((d) => setState((s) => (s.links ? {
+          ...s, links: [...s.links.filter((l) => l.position_id !== pid), ...(d.links || []).filter((l) => l.position_id === pid)],
+        } : s)), () => {})
+        .finally(() => setPending((s) => { const x = new Set(s); x.delete(pid); return x; }));
+    }
+    return listPositionModels(null, { within })
+      .then((d) => { if (n === seq.current) setState({ links: d.links || [], classModels: d.class_models || {}, error: null }); })
+      .catch((e) => { if (n === seq.current) setState((s) => ({ ...s, error: e.message })); });
+  }, [within]);
   useEffect(() => { if (on) load(); }, [on, load]);
   // classModels: {class name: {model_id, failures, failures_now}}, the classes with a fitted model.
-  return { links: state.links, classModels: state.classModels, error: state.error, load };
+  return { links: state.links, classModels: state.classModels, error: state.error, load, pending };
 }
 
 const QUALITY_TONE = { success: "success", warning: "warning", danger: "danger", neutral: "neutral" };

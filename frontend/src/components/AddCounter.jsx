@@ -6,6 +6,7 @@ import { QuantityInput } from "./ui/QuantityInput.jsx";
 import Section from "./ui/Section.jsx";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { saveErrorText } from "../confirm.js";
+import { useBringIntoView } from "../useBringIntoView.js";
 import { COUNTER_UNITS } from "../lifeUnits.js";
 import { agedBy, agesLine, counterName } from "../addCounter.js";
 
@@ -69,8 +70,10 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
       setBusy(false);
     }
   };
+  const shown = useBringIntoView();
   return (
-    <Section title="Add a counter">
+    <div ref={shown}>
+    <Section title={`Add a counter to ${position.name}`}>
       <form className="td-fit-form" onSubmit={submit} aria-label={`Add a counter at ${position.name}`}>
         <p className="td-quiet">
           Something that counts use: an hour meter, landings, starts. Parts here and below with a life in its unit are
@@ -94,5 +97,6 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
         </div>
       </form>
     </Section>
+    </div>
   );
 }
