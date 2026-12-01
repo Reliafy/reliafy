@@ -34,11 +34,12 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
   await expect(landing.getByRole("link", { name: "Read the guide" }).or(landing.getByRole("button", { name: "Read the guide" }))).toBeVisible();
   await shot(page, "missions-tab-empty-desktop");
 
-  // New mission… on the pump station: runs on its positions in series, 12 months at its own duty.
+  // New mission… on the pump station: runs on an RBD built from its positions (redundancy sets kept,
+  // the rest in series: 0b503447), 12 months at its own duty.
   await landing.getByRole("button", { name: "New mission…" }).click();
   await expect(page.getByRole("heading", { name: /New mission/ })).toBeVisible();
   await page.getByLabel("Mission name").fill(`Year of use ${tag}`);
-  await expect(page.getByText("Its positions, in series")).toBeVisible();
+  await expect(page.getByText("Built from its positions").first()).toBeVisible();
   // Its clock first: Calendar time, a length in months.
   await expect(page.getByRole("radiogroup", { name: "Clock" }).getByRole("radio", { checked: true })).toHaveText("Operating time");
   await page.getByRole("radio", { name: "Calendar time" }).click();

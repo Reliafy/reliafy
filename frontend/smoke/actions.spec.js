@@ -508,7 +508,8 @@ test("the Calculator answers for a model entered from parameters", async ({ page
   const answer = page.locator(".calc-answer");
   await expect(page.locator(".calc-note")).toContainText("entered from parameters");
   // 3,000 hours is past the 99% life the curves stop at: still answered, not "—".
-  await page.getByLabel(/^At time/).fill("3000");
+  // The time box is "Age" since Age now / Further time (#977): with no age now, it's the age asked about.
+  await page.getByRole("textbox", { name: "Age (hours)", exact: true }).fill("3000");
   await expect(answer).toContainText(/at 3,000 hours:\s*\d[\d.]*%/);
   await page.getByRole("radio", { name: "Time at reliability" }).click();
   await expect(answer).toContainText("(the B10 life)");
