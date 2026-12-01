@@ -35,6 +35,9 @@ export const RbdUnitContext = createContext("");
 // Whether the RBD is repairable — component blocks then also show/prompt for a
 // repair-time distribution.
 export const RbdRepairableContext = createContext(false);
+// The measures (normalised: "landing") the diagram's phases or missions count (rbdMission.countedUnits):
+// a block in one of them runs on that count, so it isn't asked for a usage rate (#990).
+export const RbdCountedContext = createContext(null);
 // Map of component id -> common-cause beta, so grouped blocks show a CC badge.
 export const RbdCcfContext = createContext({});
 // Inline rename (#289), provided by the builder only (the read-only view has
@@ -92,12 +95,14 @@ function NodeTitle({ nodeId, label, className, children }) {
 // and can't be converted to it (cycles in an hours diagram). A unitless model
 // (e.g. entered as parameters) assumes the RBD unit — good. A unit of the same
 // kind (days in hours) is converted by the analysis: the block says so instead.
-export function unitWarning(model, rbdUnit) {
+export function unitWarning(model, rbdUnit, counted = null) {
   if (!rbdUnit || !model) return null;
   const u = (model.unit || "").trim();
   if (!u || u === rbdUnit || normalizeUnit(u) === normalizeUnit(rbdUnit)) return null;
   if (blockConversion(model, rbdUnit)) return null;
   if (needsUsageRate(model, rbdUnit)) {
+    // Its phases count this measure (landings each phase): it runs on that, no rate needed.
+    if (counted?.has(normalizeUnit(u) || u.toLowerCase())) return null;
     const w = rateWords(u, rbdUnit);
     return `Model in ${w.from}, diagram in ${w.to}: nothing is worked out until you set its usage rate `
       + `(${w.from} per ${w.per}). Double-click the block to set it.`;
@@ -114,8 +119,8 @@ export function lineUnit(model, rbdUnit) {
 
 // The visible tag on a block whose model's unit can't be converted to the
 // diagram's ("! cycles, not hours"): the full warning is its title.
-export function mismatchChip(model, rbdUnit) {
-  const warn = unitWarning(model, rbdUnit);
+export function mismatchChip(model, rbdUnit, counted = null) {
+  const warn = unitWarning(model, rbdUnit, counted);
   if (!warn) return null;
   const text = needsUsageRate(model, rbdUnit) ? `! set ${unitInText(model.unit)} per ${rateWords(model.unit, rbdUnit).per}`
     : `! ${unitInText(model.unit)}, not ${unitInText(rbdUnit)}`;
@@ -195,10 +200,11 @@ function RepeatedNode({ id, data }) {
 
 function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false }) {
   const rbdUnit = useContext(RbdUnitContext);
+  const counted = useContext(RbdCountedContext);
   const repairable = useContext(RbdRepairableContext);
   const ccf = useContext(RbdCcfContext);
   const beta = ccf[id];
-  const warn = unitWarning(data.model, rbdUnit);
+  const warn = unitWarning(data.model, rbdUnit, counted);
   const converted = blockConversion(data.model, rbdUnit);
   const placeholder = !!data.model?.placeholder;
   const repeatTitle = `Repeated block — the same component as “${data.label}”, drawn again. ` +
@@ -256,9 +262,10 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
 // group (⧉) and a common-cause group (⚭ β 5%); and a model converted to the
 // diagram's unit ("Fitted in days, shown in hours").
 function BlockChips({ data, unit, beta, maintenance, converted = null }) {
+  const counted = useContext(RbdCountedContext);
   const chips = maintenance ? maintenanceChips(data, unit) : [];
   if (converted) chips.unshift(conversionChip(converted));
-  const mismatch = mismatchChip(data.model, unit);
+  const mismatch = mismatchChip(data.model, unit, counted);
   if (mismatch) chips.unshift(mismatch);
   if (beta != null) {
     chips.push({ key: "ccf", text: `⚭ β ${formatPercent(beta)}`, title: `Common-cause group — β = ${formatPercent(beta)}` });
@@ -348,11 +355,12 @@ export function StructureNode({ id, data: nodeData, type }) {
   const data = nodeData.kind ? nodeData : { ...nodeData, kind: type };
   const meta = BLOCK_TYPES[data.kind] || {};
   const rbdUnit = useContext(RbdUnitContext);
+  const counted = useContext(RbdCountedContext);
   const repairable = useContext(RbdRepairableContext) && data.kind === "standby";
   // Series/parallel/standby carry a non-repairable model whose unit can be checked.
-  const warn = unitWarning(data.model, rbdUnit);
+  const warn = unitWarning(data.model, rbdUnit, counted);
   const converted = BLOCK_HAS_MODEL(data.kind) || data.kind === "standby" ? blockConversion(data.model, rbdUnit) : null;
-  const mismatch = mismatchChip(data.model, rbdUnit);
+  const mismatch = mismatchChip(data.model, rbdUnit, counted);
 
   let body;
   if (BLOCK_HAS_MODEL(data.kind)) {

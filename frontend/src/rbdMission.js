@@ -37,6 +37,20 @@ export function missionFields(graph) {
   return out;
 }
 
+// The measures besides time (landings, starts) the diagram's own phases or any of its missions count,
+// normalised ("landing"): a block whose model is in one runs on that count, so it needs no usage rate
+// (the analysis's _mission_counted_units). A Set.
+export function countedUnits(graph, normalize = (u) => String(u || "").trim().toLowerCase()) {
+  const out = new Set();
+  const lists = [graph?.phases, ...((graph?.missions || []).map((m) => m?.phases))];
+  for (const phases of lists) {
+    for (const p of Array.isArray(phases) ? phases : []) {
+      for (const [u, v] of Object.entries(p?.usage || {})) if (v != null && v !== "") out.add(normalize(u) || String(u).trim().toLowerCase());
+    }
+  }
+  return out;
+}
+
 export const isNetwork = (graph) => !!(graph?.network && typeof graph.network === "object");
 
 // The network's terminals, Input and Output by default.

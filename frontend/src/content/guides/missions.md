@@ -53,7 +53,11 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
   that count in hours needs a rate, and is refused with a message until it has
   one.
 - **Starting state:** **New**, or **As today**, each block at its item's age
-  now. A block with no age to read starts new, and the answers say which.
+  now. A block with no age to read starts new, and the answers say which. A
+  new mission on an asset with items fitted starts As today; a product's
+  design (no items) starts New. Switching between them works the answers
+  out again at once, without saving; **Save** keeps the choice. As today on
+  a design has no age to read, and the answers say it's the from-new figure.
 - **Runs on:** a saved RBD on this position or one below it (the RBD made
   from a product's structure included), or **Built from its positions**.
   Built from its positions keeps the redundancy sets marked in the tree

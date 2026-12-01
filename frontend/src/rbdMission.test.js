@@ -177,3 +177,12 @@ test("a phase sets a two-clock block's rate; other blocks are left out", async (
   assert.deepEqual(errors, []);
   assert.deepEqual(phases[0].usage_rates, { A: 0.25 });
 });
+
+test("#990: the measures its phases or missions count, normalised, so blocks in them need no rate", async () => {
+  const { countedUnits } = await import("./rbdMission.js");
+  const { normalizeUnit } = await import("./unitConvert.js");
+  const g = { phases: [{ name: "A", duration: 0, usage: { Landings: 40 } }],
+    missions: [{ id: "m", phases: [{ name: "B", duration: 1, usage: { Starts: 2, Cycles: "" } }] }] };
+  assert.deepEqual([...countedUnits(g, normalizeUnit)].sort(), [normalizeUnit("Landings"), normalizeUnit("Starts")].sort());
+  assert.equal(countedUnits({}).size, 0);
+});

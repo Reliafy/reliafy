@@ -113,10 +113,10 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     setError(null);
   }, (e) => setError(e));
   // The two answers, for the mission as saved (the Missions tab).
-  const loadAnswers = () => {
+  const loadAnswers = (from = null) => {
     if (!answersMode) return Promise.resolve();
     setAns((a) => ({ ...a, busy: true, error: null }));
-    return missionAnswers(rbdId, missionId).then((data) => setAns({ data, busy: false, error: null }),
+    return missionAnswers(rbdId, missionId, from ? { from } : null).then((data) => setAns({ data, busy: false, error: null }),
       (e) => setAns({ data: null, busy: false, error: e.message }));
   };
   useEffect(() => { load(); }, [rbdId, missionId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -156,6 +156,13 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   const setupChanged = setupOn && !sameSetup(setup, savedSetup);
   const setupBad = setupOn && Object.keys(setupErrors(setup)).length > 0;
   const editSetup = (next) => {
+    // Only the starting state changed (New / As today): the answers are worked out from it at once,
+    // nothing saved, as Calculate works out unsaved phases (#990). Anything else waits for Save.
+    if (!dirty && sameSetup({ ...next, from: savedSetup.from }, savedSetup)) {
+      setSetup(next);
+      loadAnswers(next.from === savedSetup.from ? null : next.from);
+      return;
+    }
     setSetup(next);
     setDirty(true);
     onDirty?.(true);
@@ -479,7 +486,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                 {calc.busy ? "Working it out…" : "Calculate"}
               </button>
               {!readOnly && (
-                <button type="button" onClick={save} disabled={!dirty || saving} aria-busy={saving || undefined}>
+                <button type="button" onClick={save} disabled={!(dirty || setupChanged) || saving} aria-busy={saving || undefined}>
                   {saving ? "Saving…" : "Save"}
                 </button>
               )}
@@ -698,7 +705,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                 {calc.busy ? "Working it out…" : "Calculate"}
               </button>
               {!readOnly && (
-                <button type="button" onClick={save} disabled={!dirty || saving} aria-busy={saving || undefined}>
+                <button type="button" onClick={save} disabled={!(dirty || setupChanged) || saving} aria-busy={saving || undefined}>
                   {saving ? "Saving…" : "Save"}
                 </button>
               )}
@@ -716,7 +723,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
 // never fills with "Mission 1"s. `taken`: the position's mission names (a clash is said as typed).
 //   position {id, name}   onCreate(name) a promise (a refusal's message shows here)   onClose()
 // `on`: the model it's flown on, when added from a model row's menu (that RBD's name, or the model in use).
-export function NewMissionPane({ position, taken = [], on = null, phone = false, headingRef = null, onCreate, onClose, runsOn = null }) {
+export function NewMissionPane({ position, taken = [], on = null, phone = false, headingRef = null, onCreate, onClose, runsOn = null, fitted = false }) {
   // `runsOn` (the Missions tab): what it can run on (missionSetup.js runsOnOptions); with it, the
   // form asks for the setup too: start, length (its first phase), calendar and starting state.
   const full = Array.isArray(runsOn);
@@ -725,7 +732,8 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const [failed, setFailed] = useState(null);
   const [tried, setTried] = useState(false);
   const [pick, setPick] = useState(() => (full && runsOn.length ? runsOn[0].value : ""));
-  const [setup, setSetup] = useState(() => ({ ...DEFAULT_SETUP, length: { ...NEW_LENGTH } }));
+  // An asset with items fitted starts "As today" (each block at its item's age); a design, new.
+  const [setup, setSetup] = useState(() => ({ ...DEFAULT_SETUP, ...(fitted ? { from: "today" } : {}), length: { ...NEW_LENGTH } }));
   const clean = name.trim().replace(/\s+/g, " ");
   const clash = clean && taken.some((t) => String(t || "").trim().toLowerCase() === clean.toLowerCase());
   const setupBad = full && Object.keys(setupErrors(setup, { withLength: true })).length > 0;

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import ReactFlow, { Background, Controls, ReactFlowProvider, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
-import { RBD_NODE_TYPES, RbdCcfContext, RbdRepairableContext, RbdUnitContext } from "./RbdNodes.jsx";
+import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdUnitContext } from "./RbdNodes.jsx";
 import { normalizeRbdGraph } from "../rbdGraph.js";
-import { isNetwork, undirectedEdges } from "../rbdMission.js";
+import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
+import { normalizeUnit } from "../unitConvert.js";
 
 // A diagram drawn read-only (pan and zoom, no dragging, connecting or picking) with the builder's
 // own node components: a shared RBD page (PublicRbd.jsx) and a mission's "Show the RBD"
@@ -65,6 +66,8 @@ export function RbdDiagramCanvas({ graph, full = false, dim = null }) {
 
 // The canvas with the contexts the nodes read, from the graph itself.
 export default function RbdDiagramView({ graph, full = false, dim = null, label = "The RBD", className = "" }) {
+  // Blocks whose measure (landings) its phases count need no usage rate: no "! set …" on them.
+  const counted = useMemo(() => countedUnits(graph, normalizeUnit), [graph]);
   const ccfById = useMemo(() => {
     const out = {};
     for (const g of graph?.ccf_groups || []) for (const m of g.members || []) out[m] = g.beta;
@@ -72,6 +75,7 @@ export default function RbdDiagramView({ graph, full = false, dim = null, label 
   }, [graph?.ccf_groups]);
   return (
     <RbdUnitContext.Provider value={graph?.unit || ""}>
+      <RbdCountedContext.Provider value={counted}>
       <RbdRepairableContext.Provider value={!!graph?.repairable}>
         <RbdCcfContext.Provider value={ccfById}>
           <div className={"rbd-canvas rbd-diagram-view" + (className ? ` ${className}` : "")} role="img" aria-label={label}>
@@ -79,6 +83,7 @@ export default function RbdDiagramView({ graph, full = false, dim = null, label 
           </div>
         </RbdCcfContext.Provider>
       </RbdRepairableContext.Provider>
+      </RbdCountedContext.Provider>
     </RbdUnitContext.Provider>
   );
 }

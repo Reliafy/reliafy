@@ -303,7 +303,7 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
         ) : (
           <div className="card empty mp-empty">
             {readable
-              ? <>No readings yet. <button type="button" className="crumb-link" onClick={() => setModal("read")}>Add the first one.</button></>
+              ? <><p className="mt-0">No readings yet.</p><button type="button" className="sm" onClick={() => setModal("read")}>Add a reading</button></>
               : point.source === "automated" ? `No readings yet: they arrive from its feed${point.tag ? ` (${point.tag})` : ""}.`
                 : "No readings yet."}
           </div>

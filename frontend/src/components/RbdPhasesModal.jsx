@@ -7,6 +7,7 @@ import { BLOCK_STATES, STATE_SHORT, blockState, covValueText, isSchedule, withBl
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./RbdMission.css";
 import { Select } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The phased-mission editor (#160), from the builder's ⋯ menu: the mission's
 // phases in order, each with a name and a duration, and — folded under each
@@ -176,15 +177,40 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                       <div className="rbd-phase-states">
                         {blocks.map((b) => {
                           const state = blockState(row, b.id);
+                          const where = `${b.label} in ${row.name || `phase ${i + 1}`}`;
+                          // A standby block: the chance it starts when called on, and how fast it ages idle
+                          // (its dormancy), as the Explorer's mission sets them (#990). Kept as fractions.
+                          const asPct = (f, fallback) => (f == null || f === "" ? fallback : String(Math.round(Number(f) * 10000) / 100));
+                          const setPct = (key, text) => {
+                            const all = { ...(row[key] || {}) };
+                            const x = Number(text);
+                            if (String(text).trim() === "" || !Number.isFinite(x)) delete all[b.id];
+                            else all[b.id] = Math.min(Math.max(x, 0), 100) / 100;
+                            update(row.key, { [key]: all });
+                          };
                           return (
-                            <label key={b.id} className={`rbd-phase-state is-${state}`}>
-                              <span title={b.label}>{b.label}</span>
-                              <Select value={state} aria-label={`${b.label} in ${row.name || `phase ${i + 1}`}`}
-                                      title={BLOCK_STATES.find((x) => x.id === state)?.title}
-                                      onChange={(e) => update(row.key, withBlockState(row, b.id, e.target.value))}>
-                                {BLOCK_STATES.map((x) => <option key={x.id} value={x.id}>{STATE_SHORT[x.id]}</option>)}
-                              </Select>
-                            </label>
+                            <div key={b.id} className={`rbd-phase-state rbd-phase-block is-${state}`}>
+                              <label className="rbd-phase-state-row">
+                                <span title={b.label}>{b.label}</span>
+                                <Select value={state} aria-label={where}
+                                        title={BLOCK_STATES.find((x) => x.id === state)?.title}
+                                        onChange={(e) => update(row.key, withBlockState(row, b.id, e.target.value))}>
+                                  {BLOCK_STATES.map((x) => <option key={x.id} value={x.id}>{STATE_SHORT[x.id]}</option>)}
+                                </Select>
+                              </label>
+                              {state === "standby" && (
+                                <div className="rbd-phase-standby">
+                                  <QuantityInput label={`${where}: chance it starts`} suffix="% starts" chars={4} min="0" max="100"
+                                                 placeholder="100" value={asPct(row.start_probability?.[b.id], "")}
+                                                 title="The chance it starts when called on (blank: it always starts)"
+                                                 onChange={(x) => setPct("start_probability", x)} />
+                                  <QuantityInput label={`${where}: dormancy`} suffix="% ageing idle" chars={4} min="0" max="100"
+                                                 placeholder="0" value={asPct(row.dormancy?.[b.id], "")}
+                                                 title="How fast it ages while idle, as a share of running: 0 cold standby, 100 hot"
+                                                 onChange={(x) => setPct("dormancy", x)} />
+                                </div>
+                              )}
+                            </div>
                           );
                         })}
                       </div>
