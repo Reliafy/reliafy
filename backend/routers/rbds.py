@@ -395,6 +395,11 @@ def exact_payload(session, graph: dict, t_max, state, doc, writable: bool, resol
 #: Routes a simulation would add nothing to when they're all exact or
 #: numerical; ``availability`` is the simulation's own route (always simulated).
 _SIMULATION_ROUTE = "availability"
+# Figures the simulation has always given and the exact route gives only for some diagrams: the chance of
+# no stoppage over the window (RePyability's first_failure_sf, exact for a series structure or exponential
+# lives). Where it is refused, it stays a simulation figure, like P(no outage) before it, and doesn't by
+# itself make the MCP's default run a simulation (#262).
+_SIMULATION_ONLY_WHEN_REFUSED = {"first_failure_sf"}
 
 
 def exact_complete(payload: dict) -> bool:
@@ -412,7 +417,8 @@ def exact_complete(payload: dict) -> bool:
     if method is not None and method not in ("exact", "numerical"):
         return False
     return all((r or {}).get("route") in ("exact", "numerical")
-               for key, r in routes.items() if key != _SIMULATION_ROUTE)
+               for key, r in routes.items()
+               if key != _SIMULATION_ROUTE and key not in _SIMULATION_ONLY_WHEN_REFUSED)
 
 
 def _has_figures(payload: dict) -> bool:

@@ -148,7 +148,11 @@ def test_simulated_answer_is_compact_and_in_reliafys_words(env):
     assert "availability()" not in text and "cost()" not in text
     assert "5 components" not in text and "5 repair jobs" in text
     exact = out["exact"]
-    (refused,) = exact["refused"]
+    # Grouped by reason: the chance of no stoppage (first_failure_sf, Dec 2026) is refused for its own reason.
+    by_route = {k: g for g in exact["refused"] for k in g["routes"]}
+    assert set(by_route) >= {"mean_availability", "first_failure_sf"}
+    refused = by_route["mean_availability"]
+    assert by_route["first_failure_sf"]["routes"] == ["first_failure_sf"]
     assert set(refused["routes"]) == {"mean_availability", "point_availability", "mission_availability",
                                       "expected_failures", "expected_events"}
     assert text.count(refused["reason"]) == 1

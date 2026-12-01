@@ -84,7 +84,13 @@ def test_a_fit_saved_at_95_is_read_at_90_parameters_and_band(dist, monkeypatch):
                    results=old).results
     assert old == stored  # nothing written back
     assert served["ci_level"] == 0.90
+    bounds = param_intervals.distribution_bounds(dist)
     for got, want in zip(served["params"], fresh["params"]):
+        if dist == "exponential":
+            # A fresh Exponential fit's rate interval is the exact chi-square one; a fit saved at 95% is
+            # read at 90% from its stored standard error (Wald), as it was fitted then.
+            want = {"ci": param_intervals.wald_interval(want["value"], want["se"],
+                                                        *(bounds.get(want["name"]) or (None, None))[:2])}
         assert got["ci"] == pytest.approx(want["ci"], rel=1e-9)
     assert served["plot"]["bounds"]["level"] == 0.90
     assert served["plot"]["bounds"]["lower"] == pytest.approx(fresh["plot"]["bounds"]["lower"], abs=1e-9)
