@@ -201,8 +201,8 @@ years, month, weekday + nth or day). Show the user the next dates before saving.
     "forecast": ("A position's forecast: tasks on dates, work, failures and cost per month, and what each rests on.", """\
 The forecast for a position and everything inside it.
 - maintenance get.forecast (id: a position; root: the asset opened, nothing above it is used; period: month | \
-quarter | year, default month; periods: default 12). It runs from today to the end of the last whole period \
-(today's period counts from today). Nothing is saved; nothing is written as a reading.
+quarter | year, default month; periods: default 12). It runs from today for exactly that long \
+(12 months from 2 Dec ends 1 Dec; the first and last rows can be part periods). Nothing is saved; nothing is written as a reading.
 - answer: the whole forecast in a line; say it first. rows: per period, hours (the position's own operating \
 hours), tasks, labour_hours (from each task's LSA labour), planned_cost (each task's cost each time), failures \
 and failure_cost (expected), with failures_range / cost_range when one model is forecast, and due: the tasks \

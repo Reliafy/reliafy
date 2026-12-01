@@ -127,6 +127,26 @@ def test_hours_by_month_for_a_fleet_each_rig_on_its_own_plan(setting):
     assert all(len(v["hours"]) == 12 for v in got.values())
 
 
+
+def test_a_12_month_forecast_begun_mid_month_is_12_months_long(setting):
+    """Rig 1 runs all the time: 12 months from 2 Dec 2026 is 365 days, 8,760 h, by every route
+    (the forecast by period that get.forecast and the REST forecast use, and the Explorer's)."""
+    from backend.maintenance import position_forecast as pf
+
+    m, db, fetch = setting
+    _fleet, rigs = drill_fleet(m, db)
+    m.today = lambda: "2026-12-02"
+    rig1 = rigs["Rig 1"]
+    fc = pf.position_forecast(m, rig1, rig1, fetch=fetch)
+    assert (fc["start"], fc["end"]) == ("2026-12-02", "2027-12-01") and len(fc["rows"]) == 13
+    assert fc["rows"][0]["hours"] == pytest.approx(30 * 24) and fc["rows"][-1]["hours"] == pytest.approx(24)
+    assert fc["totals"]["hours"] == pytest.approx(8760)
+    assert pf.horizon("2026-12-02", "quarter", 4)[1].isoformat() == "2027-12-01"
+    assert pf.horizon("2026-12-02", "week", 2)[1].isoformat() == "2026-12-15"
+    assert pf.horizon("2026-12-01", "month", 12)[1].isoformat() == "2027-11-30"
+    out = fl.node_forecast(m, fetch, "position", rig1, rig1, 12)
+    assert out["totals"]["hours"] == pytest.approx(8760)
+
 def _weibull_through(a0, a1, alpha=6000.0, beta=2.5):
     """R(a1) / R(a0): the chance of no failure from age a0 to a1 (the closed form)."""
     import math

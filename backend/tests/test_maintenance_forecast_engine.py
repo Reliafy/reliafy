@@ -208,7 +208,12 @@ def test_example_a_end_to_end_through_the_api(api, monkeypatch):  # noqa: F811
         "2027-04-08", "2027-04-08T18:00", "2027-04-08T22:00")
     assert limit["basis"]["kind"] == "plan" and "12,340 h on 16 Nov 2026" in limit["basis"]["text"]
 
+    # The default: 12 months from today exactly (16 Nov 2026 to 15 Nov 2027), part months at each end.
     r = api.get(f"{M}/positions/{pump}/forecast")
+    assert r.status_code == 200, r.text
+    assert (r.json()["start"], r.json()["end"], len(r.json()["rows"])) == ("2026-11-16", "2027-11-15", 13)
+    # Example A runs to the end of November 2027.
+    r = api.get(f"{M}/positions/{pump}/forecast", params={"end": "2027-11-30"})
     assert r.status_code == 200, r.text
     fc = r.json()
     usage, ring_fc = _library_example_a()
@@ -262,7 +267,7 @@ def test_example_a_over_mcp(env, monkeypatch):  # noqa: F811
 
     fc, quarters, dates, hours = _session(env["token"], flow)
     assert fc["period"] == "month" and fc["hours_source"] == "plan" and fc["totals"]["tasks"] == 0
-    assert quarters["period"] == "quarter" and quarters["end"] == "2027-12-31"
+    assert quarters["period"] == "quarter" and quarters["end"] == "2027-11-15"
     assert dates["dates"] == ["2026-12-05", "2027-01-02", "2027-02-06", "2027-03-06"]
     assert dates["words"] == "the first Saturday of every month" and dates["saved"] is False
     # Example D: 14 h 56 min; 486.2 h -> 501.13 h; 500 h crossed at 02:19 on Sunday, the stop at 03:27.

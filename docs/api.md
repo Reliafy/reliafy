@@ -646,8 +646,8 @@ none rising), it runs all the time, 24 h a day from the latest reading. `limits[
 which (`kind` `plan`, `rate`, `continuous` or `readings`, with `text`).
 
 `get forecast` (`id` a position; `root` the asset opened; `period` `month`, `quarter` or `year`;
-`periods`, default 12) is the forecast for the position and everything inside it, from today to
-the end of the last whole period: `answer` (the whole forecast in a line), `rows` per period
+`periods`, default 12) is the forecast for the position and everything inside it, from today for
+exactly `periods` periods (12 months from 2 Dec ends on 1 Dec): `answer` (the whole forecast in a line), `rows` per period
 (the position's operating `hours`, `tasks`, `labour_hours`, `planned_cost` split into
 `labour_cost`, `materials_cost` and `other_planned_cost`, expected `failures`, `unplanned_cost`
 (also `failure_cost`), `downtime_hours`, `downtime_cost` and `total_cost`, and the tasks `due`),
