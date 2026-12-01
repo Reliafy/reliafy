@@ -2749,7 +2749,7 @@ def register() -> None:
             raise ToolError(f"The fit didn't work: {err}") from None
 
     MISSION_KEYS = ("name", "ref", "rbd_id", "link_id", "tree", "clock", "label", "length", "length_unit", "start",
-                    "calendar", "starting_state", "phases")
+                    "calendar", "starting_state", "phases", "refresh")
 
     def position_mission(ctx, m, reader, position_id, spec):
         """models.link with mission: the Missions tab's New mission… and phase table in one call."""
@@ -2761,6 +2761,11 @@ def register() -> None:
         if extra:
             raise ToolError(f"mission doesn't take {', '.join(extra)}: it takes {', '.join(MISSION_KEYS)}.")
         name, ref, rbd_id, link_id = (spec.get(k) for k in ("name", "ref", "rbd_id", "link_id"))
+        if spec.get("refresh") is True:
+            # A mission built from the tree or a model, after a position's model in use changed.
+            if not rbd_id or set(spec) - {"rbd_id", "refresh"}:
+                raise ToolError("refresh takes the mission's rbd_id only: mission {rbd_id, refresh: true}.")
+            return run(pm.refresh_mission_rbd, m, _db(), reader.read_owners, reader.hidden, position_id, rbd_id, m.org)
         clock, label, start, calendar = (spec.get(k) for k in ("clock", "label", "start", "calendar"))
         length, length_unit, phases = spec.get("length"), spec.get("length_unit"), spec.get("phases")
         starting_state, tree = spec.get("starting_state"), spec.get("tree") is True
@@ -2848,7 +2853,8 @@ def register() -> None:
                                "hours'), length?, length_unit? (hours, cycles, km, days, weeks, months, years), start? "
                                "('now' | date), calendar? ({linked: true} | {hours_per_day, days_per_week}), "
                                "starting_state? new|today, phases? [{name, duration (length_unit), not_needed?, "
-                               "values?, ...}] as change rbd_mission's, adding up to the length}."))] = None,
+                               "values?, ...}] as change rbd_mission's, adding up to the length}; {rbd_id, refresh: true} gives an "
+                               "out-of-date mission's blocks the models in use now."))] = None,
                            ) -> dict[str, Any]:
         """The life models on a position (a functional location, or a position of a product's design): attach a
         saved model, the class's model or a new fit from its history; take one off. The guide's modelling topic

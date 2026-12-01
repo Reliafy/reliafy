@@ -623,7 +623,9 @@ the app. It compares designs early; it never says how the item will fail in serv
 hours') or calendar, length, length_unit, phases [{name, duration}] adding up to the length}. It gets an \
 RBD of its own (a copy of the position's, a repairable one without its repairs; or its tree, or its model). The \
 same ref, or with no ref the same name, changes that mission rather than making another. get.position with \
-missions true lists them; analyse rbd_mission (rbd_id, mission_id 'mission', answers true) answers the chance of completing it.
+missions true lists them; analyse rbd_mission (rbd_id, mission_id 'mission', answers true) answers the chance of completing it. \
+A mission from the tree or a model is a copy: after a position's model in use changes, its answers say out_of_date \
+(method out_of_date, never exact) until mission {rbd_id, refresh: true} gives each block the model in use now.
 - An RBD: every position can have a life model, an RBD or a prediction. models.link with build_rbd true makes \
 a new RBD whose blocks are the positions one level inside, each taking its model in use (a saved model, or its \
 own RBD as a sub-system); one with none gets a placeholder flagged placeholder=true (never invented data: say \

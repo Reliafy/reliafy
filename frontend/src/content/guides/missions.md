@@ -60,7 +60,11 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
   (k of n, standby) and puts the positions in no set in series; the mission
   says so when everything ended up in series, until you rewire its RBD.
   Either way the mission gets an RBD of its own (a copy), so changing it never
-  changes the original.
+  changes the original. A mission built from its positions (or from a
+  position's model) is a copy of their models too: when a position's model in
+  use changes, the mission says **Out of date**, names the blocks, and its
+  figure isn't called exact until you press **Refresh**, which gives each of
+  those blocks the model in use now and keeps the phases.
 
 **A position with more than one life model** (fatigue by landings and seal
 leaks by flight hours, say) counts every one: each is its own block, in

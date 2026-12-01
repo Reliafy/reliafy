@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { calculateMission, getMission, getRbd, missionAnswers, updateMission } from "../api.js";
+import { calculateMission, getMission, getRbd, missionAnswers, refreshPositionMission, updateMission } from "../api.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers from "./MissionAnswers.jsx";
 import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameSetup, setupBody, setupErrors, setupForm } from "../missionSetup.js";
@@ -227,6 +227,27 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     }
   };
 
+  // A position's model in use changed since the mission was built: each such block takes the model
+  // in use now (the phases kept), then it's read and worked out again.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    const pid = ans.data?.out_of_date?.position_id || detail?.summary?.out_of_date?.position_id;
+    if (!pid) return;
+    setRefreshing(true);
+    setSaveError(null);
+    try {
+      const got = await refreshPositionMission(pid, rbdId);
+      await load();
+      await calculateMission(rbdId, missionId).then((r) => setResult(r), () => {});
+      await loadAnswers();
+      onSaved?.(`Refreshed: ${(got.refreshed || []).map((b) => `${b.label} now uses ${b.now}`).join("; ") || "already up to date"}.`);
+    } catch (e) {
+      setSaveError(saveErrorText(e, { offline: navigator.onLine === false }));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const showRbd = async (key) => {
     if (shown === key) return setShown(null);
     setShown(key);
@@ -317,7 +338,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
                               onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
         ) : (
-          <MissionAnswers answers={dirty ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd} />
+          <MissionAnswers answers={dirty ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
+                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} />
         )}
       </section>
       <section className="mission-sec" aria-labelledby="mission-phases-h">
@@ -799,7 +821,7 @@ function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, sim
                      risky && (result.phases || []).length > 1 ? { label: "Riskiest phase", value: risky.name } : null,
                    ]}>
       {waiting && result.needs?.length ? result.needs.map((n) => `${n.phase}: ${n.lines.join("; ")}`).join(" · ") : null}
-      {!waiting ? `${result.method === "exact" ? "Worked out exactly." : (result.method_reason || "Simulated.")} ${result.bound_note ? `${result.bound_note} ` : ""}${(result.notes || []).filter((n) => n !== result.series_warning).join(" ")}` : null}
+      {!waiting ? `${result.method === "exact" ? "Worked out exactly." : result.method === "out_of_date" ? "Out of date: from the models it was built with, not the ones its positions use now." : (result.method_reason || "Simulated.")} ${result.bound_note ? `${result.bound_note} ` : ""}${(result.notes || []).filter((n) => n !== result.series_warning).join(" ")}` : null}
     </ResultSummary>
     {!waiting && <MissionCurve result={result} unit={unit} name={name} />}
     </>

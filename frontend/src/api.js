@@ -4232,6 +4232,12 @@ export function createPositionMission(positionId, { name = null, linkId = null, 
     asJson("POST", { ...(name ? { name } : {}), ...(linkId ? { link_id: linkId } : {}), ...(tree ? { tree: true } : {}),
       ...(setup ? { setup } : {}), ...(length ? { length } : {}) }));
 }
+// A mission built from a position's tree (or its model in use) after a position's model in use changed:
+// each such block takes the model in use now, the phases kept. {rbd, mission, refreshed: [{label, was, now}], added}.
+export function refreshPositionMission(positionId, rbdId) {
+  return request(`/api/maintenance/positions/${encodeURIComponent(positionId)}/missions/${encodeURIComponent(rbdId)}/refresh`,
+    { method: "POST" });
+}
 // A mission's two answers over its whole phased length (the chance of completing it, the failures
 // to expect), its calendar, starting state, plan and what it assumed (mission_answers.py).
 export function missionAnswers(rbdId, missionId) {

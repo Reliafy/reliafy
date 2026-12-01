@@ -1575,6 +1575,19 @@ def add_position_mission(position_id: str, body: dict = Body(default={}), sessio
                 link_id, body.get("tree") is True, setup, length)
 
 
+@router.post("/positions/{position_id}/missions/{rbd_id}/refresh")
+def refresh_position_mission(position_id: str, rbd_id: str, session=Depends(get_session),
+                             ctx: AccessCtx = Depends(get_access),
+                             m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Refresh a mission built from a position's tree or model in use after a position's model in use
+    changed: each such block takes the model in use now, keeping the mission's wiring, phases and
+    setup (position_models.refresh_mission_rbd). The MCP twin: models.link with mission {rbd_id,
+    refresh: true}."""
+    from backend.maintenance import position_models as pm
+
+    return _run(pm.refresh_mission_rbd, m, session, ctx.read_owners, ctx.hidden, position_id, rbd_id, ctx.write_owner)
+
+
 @router.post("/rbd-tree-plan")
 def rbd_tree_plan(body: dict = Body(...), session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
                   m: Maintenance = Depends(maintenance)) -> JSONResponse:

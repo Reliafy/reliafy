@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { calculateMission, getMission, updateMission } from "../api.js";
+import { calculateMission, getMission, refreshPositionMission, updateMission } from "../api.js";
+import { OutOfDate } from "./MissionAnswers.jsx";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
@@ -76,6 +77,21 @@ export default function MissionSide({ r, phone, expanded, onExpand, onCollapse, 
     }
   };
   const atPhase = (i, fn) => (rows) => rows.map((p, j) => (j === i ? { ...p, ...fn(p) } : p));
+  // An out-of-date mission (a position's model in use changed since it was built): each such block
+  // takes the model in use now, then it's worked out again.
+  const refreshMission = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const got = await refreshPositionMission(m.out_of_date.position_id, rbd.id);
+      await calculateMission(rbd.id, m.id).catch(() => null);
+      if (live.current) onChanged?.(`Refreshed ${m.name}: ${(got.refreshed || []).map((b) => `${b.label} now uses ${b.now}`).join("; ") || "already up to date"}.`);
+    } catch (e) {
+      if (live.current) setError(e.status ? saveErrorText(e, { offline: navigator.onLine === false }) : e.message);
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  };
 
   const kind = isCovRow(r) ? `Covariate · ${cap(r.ref.cov.role || "use")}` : isRuleRow(r) ? "Node status rule"
     : isPhaseRow(r) ? phaseOfText(r.ref.phase) : "Mission";
@@ -83,7 +99,7 @@ export default function MissionSide({ r, phone, expanded, onExpand, onCollapse, 
     : plainMission(m) ? (m.phases ? `${lengthText(m.duration, m.unit)} · ${startText(m).toLowerCase()}` : "No length yet")
       : m.phases ? `${m.phases} phase${m.phases === 1 ? "" : "s"} · ${missionLengthText(m)}` : "No phases yet";
 
-  const props = { r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction, onSelect };
+  const props = { r, m, rbd, busy, viewOnly, savePhases, refreshMission, atPhase, onAction, onSelect };
   return (
     <aside className={"rw-panel mt-panel msd-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
            onKeyDown={(e) => {
@@ -125,7 +141,7 @@ const cap = (t) => String(t || "").charAt(0).toUpperCase() + String(t || "").sli
 
 // ---- a mission ---------------------------------------------------------------------------------
 
-function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, onAction, onSelect }) {
+function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission: refresh, onAction, onSelect }) {
   const [name, setName] = useState(m.name);
   useEffect(() => setName(m.name), [m.name]);
   const res = m.result;
@@ -148,8 +164,9 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, onAction, onSel
               </p>
             )}
         {res?.reliability != null && lb && <p>At least <b>{pct(lb.lower)}</b> ({Math.round(lb.confidence * 100)}% one-sided lower bound).</p>}
-        {res?.reliability != null && <p className="rim-tquiet">{res.method === "simulated" ? "Simulated" : "Worked out exactly"} {plain ? `${startText(m).toLowerCase()}, ` : "from each block's model at its point values, "}over {lengthText(m.duration, m.unit)}.</p>}
+        {res?.reliability != null && !m.out_of_date && <p className="rim-tquiet">{res.method === "simulated" ? "Simulated" : "Worked out exactly"} {plain ? `${startText(m).toLowerCase()}, ` : "from each block's model at its point values, "}over {lengthText(m.duration, m.unit)}.</p>}
       </section>
+      {m.out_of_date && <OutOfDate stale={m.out_of_date} busy={busy} onRefresh={viewOnly ? null : () => refresh()} />}
 
       {!plain && (
       <section aria-labelledby={`msd-ph-${r.key}`}>
