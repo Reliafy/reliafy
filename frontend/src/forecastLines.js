@@ -57,7 +57,12 @@ export function failuresRange(out) {
 }
 
 const KIND_LABEL = { follow_on: "Follow-on: found at an inspection", corrective: "Corrective: after a failure" };
-const NUMBER_WORDS = { certain: "Certain", "worked out": "Worked out", simulated: "Simulated" };
+// How each line's figure is counted, in plain words (#993: not "Certain" / "Worked out").
+const NUMBER_WORDS = { certain: "From the schedule", "worked out": "From the life model", simulated: "Simulated from the life model" };
+
+// The one line under every forecast on what its ranges mean (#993: "0.0465 (0 to 0)" read as no range).
+export const RANGE_NOTE = "Ranges are 90% two-sided. On a count of failures they're whole numbers, so \u201c0 to 0\u201d "
+  + "means even one failure is unlikely (under a 5% chance) and \u201c0 to 1\u201d that one is possible.";
 
 // The table's rows in order: tasks (and visits) first, then each failure mode with its two lines
 // under it. [{id, depth, owner, meta, times, hours, cost, spares, number, gaps}]
@@ -130,26 +135,33 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const known = t.known !== false;
   const word = key === "hours" ? "known hours" : "known costs";
   const range = t.interval ? `${fmt(t.interval[0])} to ${fmt(t.interval[1])}` : null;
-  // Nothing known at all reads as not known, never as "0 h known hours".
+  // The one failures figure (the run-sheet's "≈ 0.002 per plan"): the corrective lines added up.
+  const failures = failuresExpected(out.lines);
+  // With its 90% two-sided range (the bounds rule), as the table shows it.
+  const fr = failures != null ? failuresRange(out) : null;
+  const frText = fr ? ` (${countText(fr[0])} to ${countText(fr[1])})` : "";
+  // Nothing known at all is never "0 h known hours", nor the headline (#993): the answer that is known
+  // leads (the failures), and that the hours or costs aren't recorded is said under it (`gap`).
   const none = !known && !(Number(t.expected) > 0);
-  const lead = none
-    ? `${key === "hours" ? "Hours" : "Costs"} not known ${when}: nothing here has them recorded (see Not counted for what to add).`
-    : `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`;
+  const what = key === "hours" ? "labour hours" : "costs";
+  const lead = !none
+    ? `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`
+    : failures != null ? `${countText(failures)} ${Math.abs(failures - 1) < 1e-9 ? "failure" : "failures"} expected ${when}${fr ? ` (90% two-sided: ${countText(fr[0])} to ${countText(fr[1])})` : ""}.`
+      : `No ${what} recorded for this work ${when}.`;
+  const gap = none ? `The ${what} aren't recorded for this work (the tasks' and the repairs'), so none are counted: see Not counted for what to add.` : null;
   const tiles = [];
   if (key === "cost" && t.by_kind) {
     tiles.push({ label: "Planned", value: money(t.by_kind.planned || 0) });
     if (out.lines.lines.some((l) => l.kind === "follow_on")) tiles.push({ label: "Follow-on", value: t.by_kind.follow_on ? money(t.by_kind.follow_on) : "not known" });
     if (out.lines.lines.some((l) => l.kind === "corrective")) tiles.push({ label: "Corrective", value: money(t.by_kind.corrective || 0) });
   }
-  // The one failures figure (the run-sheet's "≈ 0.002 per plan"): the corrective lines added up.
-  const failures = failuresExpected(out.lines);
-  // With its 90% two-sided range (the bounds rule), as the table shows it.
-  const fr = failures != null ? failuresRange(out) : null;
   if (failures != null) {
-    tiles.push({ label: "Failures expected", value: `${countText(failures)}${fr ? ` (${countText(fr[0])} to ${countText(fr[1])})` : ""}`,
-      hint: fr ? "missed by the checks; range 90% two-sided" : "missed by the checks" });
+    // "missed by the checks" said plainly (#993), and only where there are checks to miss them.
+    const checks = (out.lines?.lines || []).some((l) => l.kind === "follow_on");
+    const hint = [checks ? "the ones a check doesn't catch first" : null, fr ? "range 90% two-sided" : null].filter(Boolean).join("; ");
+    tiles.push({ label: "Failures expected", value: `${countText(failures)}${frText}`, ...(hint ? { hint } : {}) });
   }
-  return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [] });
+  return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [], gap });
 }
 
 // A chance as people read it: "90.5%", "3.23%"; "under 0.1%" and "over 99.9%" at the ends.
@@ -242,6 +254,19 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
     { key: "planned", label: "Planned cost", now: money(now.planned_cost || 0), alt: money(alt.planned_cost || 0), change: diff(now.planned_cost || 0, alt.planned_cost || 0, money) },
     { key: "cost", label: "Cost in all", now: money(now.cost || 0), alt: money(alt.cost || 0), change: diff(now.cost || 0, alt.cost || 0, money) },
   ];
+  // Services added or dropped whose cost isn't recorded (#993): the planned cost can't show them, so the
+  // change says so ("+1 service, cost unknown"), never "$0 → $0, no change".
+  const unpriced = (alt.services || []).concat((now.services || []).filter((t) => !(alt.services || []).some((x) => x.id === t.id)))
+    .filter((t) => t.cost_known === false)
+    .reduce((a, t) => {
+      const times = (x) => (x ? (x.moments?.length ? x.moments : x.dates || []).length : 0);
+      return a + times((alt.services || []).find((x) => x.id === t.id)) - times((now.services || []).find((x) => x.id === t.id));
+    }, 0);
+  if (unpriced) {
+    const plan = rows.find((r) => r.key === "planned");
+    const said = `${unpriced > 0 ? "+" : MINUS}${Math.abs(unpriced)} ${Math.abs(unpriced) === 1 ? "service" : "services"}, cost unknown`;
+    plan.change = plan.change === "no change" ? said : `${plan.change}; ${said}`;
+  }
   const when = (t) => (t.moments?.length ? t.moments.map((m) => formatDateTime(`${m}:00`)) : (t.dates || []).map((d) => formatDate(d)));
   for (const t of now.services || []) {
     const other = (alt.services || []).find((x) => x.id === t.id) || { dates: [], moments: [] };

@@ -540,7 +540,7 @@ function OperatingPlanLine({ r }) {
         {meter && (
           <Row title={meter.reading != null ? `Hours meter: ${meter.reading.toLocaleString("en-AU", { maximumFractionDigits: 1 })} h` : "Hours meter: no reading yet"}
                meta={[meter.read_on ? `read ${fmtDate(meter.read_on)}` : null, meter.on ? `on ${meter.on.name}` : null,
-                 "the age its forecasts start from"].filter(Boolean).join(" · ")} />
+                 "forecasts count its age on from this reading"].filter(Boolean).join(" · ")} />
         )}
       </ul>
     </Section>

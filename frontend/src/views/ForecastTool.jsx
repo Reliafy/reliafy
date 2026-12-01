@@ -29,7 +29,7 @@ import {
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
-import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, windowProblem } from "../forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -58,8 +58,8 @@ function Lines({ out, view, money }) {
   return (
     <div className="maint-scroll">
       <table className="lib-table ft-table ft-lines">
-        <caption className="sr-only">The forecast by owner</caption>
-        <thead><tr><th scope="col">Owner</th><th scope="col" className="num">Times</th><th scope="col" className="num">{head}</th><th scope="col">Kind of number</th></tr></thead>
+        <caption className="sr-only">The forecast by task and failure</caption>
+        <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">{head}</th><th scope="col">How it&apos;s counted</th></tr></thead>
         <tbody>{out.lines.map((l) => {
           const c = lineCells(l, view, money);
           return (
@@ -144,7 +144,7 @@ function Answer({ out, view, money }) {
   const notes = [];
   // The part's name on the line below, only when the user gave it (a saved model's name; typed: "The part").
   if (fail && fail.owner && fail.owner !== "The part") notes.push(`${fail.owner}.`);
-  if (work?.number === "certain" && !fail) notes.push("Certain: a schedule, no chance involved.");
+  if (work?.number === "certain" && !fail) notes.push("From the schedule: no chance involved.");
   if (work?.number === "certain") notes.push("Assumes it was just done.");
   const bound = boundText(out);
   if (bound) notes.push(bound);
@@ -322,8 +322,8 @@ function FromRecords({ view, from, root }) {
           <p className="ft-window-note" role="status">{windowNote(span, out, refused)}</p>
           {refused ? <LoadFailed what="Can't forecast this window." error={refused} /> : <>
           <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>
-            {h.chance ? `${h.chance} ` : ""}Ranges are 90% two-sided. Each task is counted from its schedule (certain); failures are worked out
-            from each life model, as the plan leaves them. Nothing here is written back.
+            {h.gap ? `${h.gap} ` : ""}{h.chance ? `${h.chance} ` : ""}{RANGE_NOTE} Each task is counted from its schedule; failures from
+            each life model, as the plan leaves them. Nothing here is written back.
             {out.of?.starts_later ? ` From ${out.of.span_text}: each item is aged to the window's start by the hours its position runs (its plan) and taken to be working then, so a chance of no failure is the chance of getting through the window given it starts working.` : ""}
           </ResultSummary>
           {(out.lines.worth || []).length > 0 && (
@@ -331,10 +331,10 @@ function FromRecords({ view, from, root }) {
           )}
           <div className="maint-scroll">
             <table className="lib-table ft-table ft-lines">
-              <caption className="sr-only">The forecast by owner</caption>
-              <thead><tr><th scope="col">Owner</th><th scope="col" className="num">Times</th><th scope="col" className="num">Hours</th>
+              <caption className="sr-only">The forecast by task and failure</caption>
+              <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">Hours</th>
                 <th scope="col" className="num">Cost</th>{alt && <th scope="col" className="num">With your changes</th>}
-                <th scope="col">Spares</th><th scope="col">Kind of number</th></tr></thead>
+                <th scope="col">Spares</th><th scope="col">How it&apos;s counted</th></tr></thead>
               <tbody>{rows.map((r) => {
                 const c = cells(r.line, money);
                 const amount = (a) => (a.text != null ? a.text : <span className="ft-gap" title={a.gap || ""}>{a.gap ? "not known" : "—"}</span>);

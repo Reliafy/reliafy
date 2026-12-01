@@ -160,7 +160,7 @@ def test_a_window_that_starts_later_the_campaign_alone(setting):
     # window's last day is 21 Dec.
     hrs = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 280, "unit": "hours"},
                            start="2026-12-07")
-    assert hrs["end"] == "2026-12-21" and "by 21 Dec 2026" in hrs["of"]["window"]["conversion"]
+    assert hrs["end"] == "2026-12-21" and "to the end of Mon 21 Dec 2026" in hrs["of"]["window"]["conversion"]
     # From today the window is as before; a start in the past, or later than 10 years, is refused.
     from backend.maintenance.service import Invalid
 

@@ -18,7 +18,7 @@
 // [kind, label, what it means]. The words say what each kind is, never an example that could
 // be read as the user's own times (the form's "Reads as" line says those, from what's entered).
 export const PLAN_KINDS = [
-  ["shifts", "Repeating week", "The same clock times every week, on the days you tick"],
+  ["shifts", "Every week", "The same clock times every week, on the days you tick"],
   ["roster", "Roster", "A run of days on, then days off, over and over"],
   ["rate", "Rate", "A rough amount of running, spread over each day"],
   ["runs", "Runs", "Only the runs you list, each an on and an off time"],

@@ -155,9 +155,9 @@ export function requestOf(f, model, unit, start = null) {
 const sig = (v, n = 3) => Number(v).toLocaleString("en-GB", { maximumSignificantDigits: n });
 const rangeOf = (b, fmt) => (b?.interval ? `${fmt(b.interval[0])} to ${fmt(b.interval[1])}` : null);
 const KIND_WORDS = {
-  certain: "Certain: a schedule, no chance involved",
-  "worked out": "Worked out exactly, not simulated",
-  simulated: "Simulated",
+  certain: "From the schedule: no chance involved",
+  "worked out": "From the life model, exactly (not simulated)",
+  simulated: "Simulated from the life model",
 };
 export const kindWords = (line) => line.method || KIND_WORDS[line.number] || line.number;
 

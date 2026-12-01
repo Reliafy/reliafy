@@ -30,7 +30,7 @@ export const MODEL_COLUMNS = [
   { id: "numbers", label: "Headline", width: 260, title: "The model's main numbers in its unit, with 90% bounds where it has them" },
   { id: "mean", label: "Mean life", width: 150, num: true, title: "The mean life, with its 90% lower bound" },
   { id: "b10", label: "B10 life", width: 150, num: true, usual: false, title: "The age by which 10% have failed, with its 90% lower bound" },
-  { id: "quality", label: "Confidence", width: 150, title: "How much data is behind it, in a word" },
+  { id: "quality", label: "Data behind it", width: 150, title: "Assumed: typed in, not fitted to data. Rough, Fair or Good: how many failures it was fitted to. Check: the fit came with a warning" },
   { id: "used", label: "Used by", width: 150, title: "RCM decisions that link it as evidence, and RBD blocks on it" },
 ];
 export const MODEL_USUAL = MODEL_COLUMNS.filter((c) => c.usual !== false).map((c) => c.id);
