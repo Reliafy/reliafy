@@ -27,7 +27,7 @@ test("a position on the Summary tab: general, the tree's adds and its own (the r
   const items = [...withAssetMoves(summaryActions(POS, { mode: "positions" }), POS, { root: "p0" }), ...focus, ...pin];
   const m = check("summary", explorerRowMenu(POS, items, { tree }));
   assert.deepEqual(labels(m), [...GENERAL, "———", "New position inside", "Add failure report…", "More", "———", "Delete…"]);
-  assert.deepEqual(labels(m.find((it) => it.id === "more").items), ["Log an event…", "Make this its own asset…", "Export this branch…"]);
+  assert.deepEqual(labels(m.find((it) => it.id === "more").items), ["Log an event…", "Fit an item…", "Make this its own asset…", "Export this branch…"]);
   assert.deepEqual(labels(m.find((it) => it.id === "focus").items), ["What", "Focus tasks", "———", "Depth", "1 level", "2 levels", "3 levels"]);
 });
 
