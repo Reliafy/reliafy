@@ -1179,6 +1179,13 @@ def counted_measures(graph: dict, mission: Optional[dict] = None) -> list[str]:
         if not isinstance(node, dict) or node.get("type") not in ("component", "series", "parallel"):
             continue
         model = (node.get("data") or {}).get("model")
+        if node.get("type") == "component" and isinstance(model, dict) and model.get("kind") == "per_demand" \
+                and model.get("demands_per"):
+            # A one-shot block called on once per landing: each phase counts its landings.
+            per = str(model["demands_per"]).strip()
+            if per and normalize_unit(per) != normalize_unit(diagram):
+                seen.setdefault(normalize_unit(per) or per.lower(), per[:1].upper() + per[1:])
+            continue
         if node.get("type") == "component" and isinstance(model, dict) and model.get("kind") == "two_clock":
             # A life on two clocks (hours and starts): each phase counts its second clock.
             second = str(((model.get("clocks") or {}).get("second_word")) or "starts").strip()

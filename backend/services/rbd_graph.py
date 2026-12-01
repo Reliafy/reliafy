@@ -587,7 +587,7 @@ def _model(model, where: str, resolve_saved_model) -> dict:
         if out.get("kind") == rbd_one_shot.KIND:  # a saved per-demand fit: its demands are the block's
             try:
                 return rbd_one_shot.normalise({**out, **{k: model[k] for k in (
-                    "demands", "demand_rate", "demand_rate_unit") if model.get(k) not in (None, "")}}, where)
+                    "demands", "demand_rate", "demand_rate_unit", "demands_per") if model.get(k) not in (None, "")}}, where)
             except rbd_one_shot.OneShotError as exc:
                 raise GraphError(str(exc)) from None
         if out.get("kind") == "joint":
@@ -934,7 +934,7 @@ def _compact_model(m: dict) -> dict:
         if str(m.get("modelId") or "").startswith("degradation:"):
             cm["wear_model_id"] = m["modelId"].split(":", 1)[1]
     if m.get("kind") == "per_demand":  # a one-shot block: its chance per demand and its demands
-        cm = {k: m[k] for k in ("kind", "reliability", "demands", "demand_rate", "demand_rate_unit", "bound")
+        cm = {k: m[k] for k in ("kind", "reliability", "demands", "demand_rate", "demand_rate_unit", "demands_per", "bound")
               if m.get(k) is not None}
         if m.get("modelId"):
             cm["saved_model_id"] = m["modelId"]

@@ -157,8 +157,14 @@ export function usageUnits(nodes) {
       if (second && !TIME_WORDS.test(second) && !seen.has(second.toLowerCase())) seen.set(second.toLowerCase(), capFirst(second));
       continue;
     }
+    if (m?.kind === "per_demand") {
+      // A one-shot block called on once per landing: each phase counts its landings.
+      const per = String(m.demands_per || "").trim();
+      if (n.type === "component" && per && !TIME_WORDS.test(per) && !seen.has(per.toLowerCase())) seen.set(per.toLowerCase(), capFirst(per));
+      continue;
+    }
     const u = String(m?.unit || "").trim();
-    if (!u || TIME_WORDS.test(u) || m?.kind === "per_demand") continue;
+    if (!u || TIME_WORDS.test(u)) continue;
     if (!seen.has(u.toLowerCase())) seen.set(u.toLowerCase(), u);
   }
   return [...seen.values()];

@@ -153,3 +153,74 @@ def test_check_lets_a_counting_mission_through_and_the_calculator_says_what_it_n
 def test_phase_usage_is_checked(usage, words):
     with pytest.raises(rp.PhaseError, match=words):
         rp.parse_phases([{"name": "x", "duration": 0, "usage": usage}])
+
+
+def generator_set(starts, hours, start_how=None):
+    """Generator set G-3 (planning SYS-MIS-12): engine Weibull 6,000 h, 1.6; alternator Weibull
+    20,000 h, 1.2; fuel pump mean 8,000 h; starter Weibull 1,500 starts, 2.5; and the start itself,
+    98% a start, called on once per start the phase counts (planning #1000)."""
+    start = {"kind": "per_demand", "reliability": 0.98, **(start_how or {"demands_per": "Starts"})}
+    nodes = [node("engine", weib(6000, 1.6)), node("alt", weib(20000, 1.2)), node("pump", expo(8000)),
+             node("starter", weib(1500, 2.5, "Starts")), node("start", start)]
+    chain = ["input", "start", "starter", "engine", "alt", "pump", "output"]
+    return graph(nodes, list(zip(chain, chain[1:])), [{"name": "Run", "duration": hours, "usage": {"Starts": starts}}])
+
+
+G3_TODAY = {"engine": {"age": 4200}, "alt": {"age": 4200}, "pump": {"age": 1300}, "starter": {"age": 900}}
+
+
+@pytest.mark.parametrize("starts, hours, state, expected", [
+    (1, 24, G3_TODAY, 0.97024),   # the next run from each part's age (SYS-MIS-12)
+    (1, 24, None, 0.97662),       # all new
+    (7, 168, G3_TODAY, 0.80906),  # a week from today
+])
+def test_one_shot_once_per_start_takes_the_phase_count(starts, hours, state, expected):
+    out = rp.analyze_phases(generator_set(starts, hours), current_state=state)
+    assert out["reliability"] == pytest.approx(expected, abs=5e-5)
+    assert any("once per start" in n for n in out["notes"])
+
+
+def test_hand_check_of_the_generator_run():
+    def cond(a, b, age, use):
+        return math.exp((age / a) ** b - ((age + use) / a) ** b)
+    hand = 0.98 * cond(6000, 1.6, 4200, 24) * cond(20000, 1.2, 4200, 24) * math.exp(-24 / 8000) \
+        * cond(1500, 2.5, 900, 1)
+    out = rp.analyze_phases(generator_set(1, 24), current_state=G3_TODAY)
+    assert out["reliability"] == pytest.approx(hand, abs=1e-9)
+
+
+def test_a_phase_s_own_demands_come_before_its_count():
+    g = generator_set(7, 168)
+    g["phases"][0]["demands"] = {"start": 1}
+    week_one_start = rp.analyze_phases(g, current_state=G3_TODAY)["reliability"]
+    assert week_one_start == pytest.approx(0.80906 / 0.98 ** 6, abs=5e-5)
+
+
+def test_once_per_start_is_once_where_nothing_counts_starts():
+    g = generator_set(1, 24)
+    g["phases"][0].pop("usage")
+    g["nodes"] = [n for n in g["nodes"] if n["id"] != "starter"]
+    g["edges"] = [e for e in g["edges"] if "starter" not in (e["source"], e["target"])] + [
+        {"source": "start", "target": "engine"}]
+    out = rp.analyze_phases(g)
+    assert out["reliability"] == pytest.approx(0.98 * math.exp(-(24 / 6000) ** 1.6 - (24 / 20000) ** 1.2 - 24 / 8000),
+                                               abs=1e-9)
+
+
+def test_once_per_measure_is_kept_and_checked():
+    from backend.services import rbd_one_shot as os_
+
+    kept = os_.normalise({"kind": "per_demand", "reliability": 0.98, "demands_per": "landings"}, "Start")
+    assert kept["demands_per"] == "landings" and "once per landing" in os_.words(kept)
+    with pytest.raises(os_.OneShotError, match="rate through time"):
+        os_.normalise({"kind": "per_demand", "reliability": 0.98, "demands_per": "Hours"}, "Start")
+    with pytest.raises(os_.OneShotError, match="not both"):
+        os_.normalise({"kind": "per_demand", "reliability": 0.98, "demands_per": "Starts", "demand_rate": 2}, "Start")
+
+
+def test_a_one_shot_called_once_per_landing_gives_each_phase_a_landings_box():
+    from backend.services import rbd_missions
+
+    g = graph([node("brake", {"kind": "per_demand", "reliability": 0.999, "demands_per": "Landings"}),
+               node("eng", expo(3000))], [("input", "brake"), ("brake", "eng"), ("eng", "output")], [])
+    assert rbd_missions.counted_measures(g) == ["Landings"]

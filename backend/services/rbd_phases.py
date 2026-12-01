@@ -1169,6 +1169,12 @@ def analyze_phases(
     counted = rbd_mission_clock.counted_units(phases)
     if counted:
         out["notes"].append(rbd_mission_clock.usage_note(counted))
+        from backend.units import normalize_unit
+
+        per = sorted({rbd_one_shot.per_word(rbd_one_shot.demands_per(b["model"])) for b in rbd_one_shot.blocks(graph)
+                      if normalize_unit(rbd_one_shot.demands_per(b["model"]) or "") in counted})
+        if per:
+            out["notes"].append(rbd_mission_clock.PER_MEASURE_NOTE.format(words=" or ".join(per)))
     elif rbd_one_shot.blocks(graph):
         out["notes"].append(ONE_SHOT_NOTE)
     if interval is not None:

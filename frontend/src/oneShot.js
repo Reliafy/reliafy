@@ -8,6 +8,9 @@ export const ONE_SHOT = "per_demand";
 
 export const isOneShot = (model) => model?.kind === ONE_SHOT;
 
+// The measures a phase counts that a one-shot block can be called on once per ("once per landing").
+export const PER_MEASURES = ["Landings", "Starts", "Cycles"];
+
 // The units a demand rate can be per, as the app's unit picker spells them.
 export const RATE_UNITS = ["Hours", "Days", "Weeks", "Months", "Years", "Cycles", "Landings", "Starts"];
 
@@ -36,8 +39,9 @@ export function parseCount(text) {
   return Number.isInteger(v) && v >= 0 && v <= 10_000_000 ? v : null;
 }
 
-// The model for typed settings, or null when they aren't complete. ``how``: "once" | "count" | "rate".
-export function oneShotModel({ chance, how, count, rate, rateUnit, saved = null }) {
+// The model for typed settings, or null when they aren't complete. ``how``: "once" | "count" | "rate" |
+// "per" (once per landing, start or cycle a mission's phase counts: ``per``).
+export function oneShotModel({ chance, how, count, rate, rateUnit, per, saved = null }) {
   const r = saved ? saved.reliability : parseChance(chance);
   if (r == null) return null;
   const base = saved
@@ -48,6 +52,7 @@ export function oneShotModel({ chance, how, count, rate, rateUnit, saved = null 
     const n = parseCount(count);
     return n == null ? null : { ...base, demands: n };
   }
+  if (how === "per") return per ? { ...base, demands_per: per } : null;
   if (how === "rate") {
     const d = Number(String(rate ?? "").trim());
     if (String(rate ?? "").trim() === "" || !Number.isFinite(d) || d < 0) return null;
@@ -56,8 +61,9 @@ export function oneShotModel({ chance, how, count, rate, rateUnit, saved = null 
   return base;
 }
 
-// How a model is called on: "once" | "count" | "rate".
+// How a model is called on: "once" | "count" | "rate" | "per".
 export function demandsHow(model) {
+  if (model?.demands_per) return "per";
   if (model?.demand_rate != null && model.demand_rate !== "") return "rate";
   if (model?.demands != null && Number(model.demands) !== 1) return "count";
   return "once";
@@ -71,6 +77,7 @@ export function oneShotLine(model) {
   const parts = ["One-shot", chanceText(model.reliability)];
   if (how === "count") parts.push(`${formatNumber(Number(model.demands))} demands`);
   if (how === "rate") parts.push(`${formatNumber(Number(model.demand_rate))} per ${singular(model.demand_rate_unit) || "unit"}`);
+  if (how === "per") parts.push(`once per ${singular(model.demands_per)}`);
   return parts.join(" · ");
 }
 
@@ -80,6 +87,10 @@ export function oneShotEcho(model) {
   if (!model || model.reliability == null) return null;
   const r = model.reliability;
   const how = demandsHow(model);
+  if (how === "per") {
+    return `Works when called on: ${chanceText(r)}. Called on once per ${singular(model.demands_per)}: in a mission, each `
+      + `phase's ${String(model.demands_per).toLowerCase()} are its demands (once where nothing counts them).`;
+  }
   const n = how === "count" ? Number(model.demands) : how === "rate" ? Number(model.demand_rate) : 1;
   if (n === 1) return `Works when called on: ${chanceText(r)}; fails ${chanceText(1 - r)} of the time.`;
   const all = r ** n;

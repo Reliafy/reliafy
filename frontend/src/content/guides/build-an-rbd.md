@@ -187,7 +187,12 @@ Then say how often it's **Called on**:
 - **Once** over the mission (the default);
 - **A number of times**: it must work every time, so its chance is raised to that
   power (99.98% at each of 42 landings is 99.16%);
-- **At a rate**: 40 a day, say, so over *t* its chance is 0.9995^(40 t / 24 h).
+- **At a rate**: 40 a day, say, so over *t* its chance is 0.9995^(40 t / 24 h);
+- **Once per…** landing, start or cycle: in a phased mission, each phase's count
+  of it is the block's demands there. A generator's start (98% a start) called on
+  once per start takes the 7 starts a week's phase counts: 0.98⁷ = 86.8%. A phase
+  can still set its own demands for the block, and with nothing counting starts
+  it is called on once.
 
 A one-shot block's chance doesn't change with the mission's length, so it is
 never turned into a failure rate. A block in series with a one-shot never fails
