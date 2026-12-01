@@ -83,6 +83,12 @@ MPa, or type your own) and, if you know it, the **use stress** in that unit:
 the saved model opens at it. Reliafy picks the stress columns from their names
 to start with. Then fit.
 
+A temperature given in °C or °F is fitted in kelvin for **every** relationship
+(an inverse power law on a temperature too), so a fit on its own and its row
+in Best fit give the same answer. If a stress column's name reads like a
+temperature (`oven_C`, `temp`) and its unit is blank, the fit asks for the unit
+rather than guessing: 45 °C and 45 K give very different lives.
+
 ![Choosing a life distribution and a life-stress relationship](/guides/img/alt-01-new.png)
 
 ### Not sure which? Let Best fit choose

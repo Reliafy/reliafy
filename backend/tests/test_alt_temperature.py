@@ -53,14 +53,66 @@ def test_celsius_without_a_unit_is_refused(life_model):
 
 
 def test_kelvin_without_a_unit_still_fits_as_kelvin():
+    # A column whose name doesn't say it is a temperature, at 200 or above: taken as kelvin, as before.
+    df = _capacitors().rename(columns={"temp_K": "t_abs"})
+    spec = alt.with_kelvin(_spec("t_abs"), df)
+    assert "kelvin_from" not in spec
+
+
+def test_a_column_named_as_kelvin_at_200_or_above_is_read_as_kelvin():
+    assert "kelvin_from" not in alt.with_kelvin(_spec("temp_K", life_model="inverse_power"), _capacitors())
+
+
+@pytest.mark.parametrize("col", ["temp_C", "oven_C", "Temperature (°F)", "temp"])
+@pytest.mark.parametrize("life_model", ["inverse_power", "arrhenius", "exponential"])
+def test_a_temperature_named_stress_with_no_unit_is_asked_for_its_unit(col, life_model):
+    df = _capacitors().rename(columns={"temp_C": col}) if col != "temp_C" else _capacitors()
+    with pytest.raises(FitError, match="Say which unit") as err:
+        alt.with_kelvin(_spec(col, life_model=life_model), df)
+    assert col in str(err.value)
+    # A non-temperature unit says it isn't one, and fits as typed.
+    assert "kelvin_from" not in alt.with_kelvin(_spec(col, "V", life_model=life_model)
+                                                if life_model == "inverse_power" else _spec(col, "K", life_model),
+                                                df)
+
+
+@pytest.mark.parametrize("name,like", [("oven_C", True), ("temp", True), ("degF", True), ("T (°C)", True),
+                                       ("voltage", False), ("kV", False), ("load_kN", False), ("C", False)])
+def test_what_reads_like_a_temperature(name, like):
+    assert alt.temperature_like(name) is like
+
+
+def _ipl_k_by_hand(df):
+    """The inverse power law · Weibull fitted by SurPyval directly to the stress in kelvin."""
+    from surpyval import AcceleratedLife, Weibull
+    from surpyval.univariate.regression import accelerated_life
+
+    return AcceleratedLife(Weibull, accelerated_life.InversePower).fit(
+        x=df["hours"].to_numpy(float), c=df["censored"].to_numpy(int),
+        Z=(df["temp_C"].to_numpy(float) + 273.15).reshape(-1, 1))
+
+
+def test_a_single_inverse_power_fit_in_celsius_is_fitted_in_kelvin():
+    """One row, one answer: a single inverse-power-law fit with a °C unit is fitted in kelvin, as its row in
+    Best fit is (it used to be fitted on the raw Celsius numbers, a B10 about 4 times longer)."""
     df = _capacitors()
-    spec = alt.with_kelvin(_spec("temp_K"), df)
-    assert "kelvin_from" not in spec
+    spec, got, _ = _fit(df, _spec("temp_C", "°C", life_model="inverse_power"))
+    assert spec["kelvin_from"] == ["°C"]
+    want = _ipl_k_by_hand(df)
+    aic = next(g["value"] for g in got["gof"] if g["id"] == "aic")
+    assert aic == pytest.approx(float(want.aic()), rel=1e-6)
+    assert got["stresses"][0]["unit"] == "K" and got["stresses"][0]["entered_unit"] == "°C"
+    # Its Best fit row: the same AIC.
+    best_spec = {**_spec("temp_C", "°C", life_model="best"), "distribution_id": "weibull"}
+    payload, _, _ = alt.fit_best(df, best_spec)
+    row = next(c for c in payload["selection"]["candidates"] if c["id"] == "inverse_power-weibull")
+    assert row["aic"] == pytest.approx(aic, rel=1e-9)
 
 
-def test_non_thermal_model_is_left_alone():
-    spec = alt.with_kelvin(_spec("temp_C", life_model="inverse_power"), _capacitors())
-    assert "kelvin_from" not in spec
+def test_best_fit_with_a_temperature_named_stress_and_no_unit_asks_for_it():
+    df = _capacitors()
+    with pytest.raises(FitError, match="Say which unit “temp_C”"):
+        alt.fit_best(df, {**_spec("temp_C", life_model="best"), "distribution_id": "weibull"})
 
 
 @pytest.mark.parametrize("col,unit", [("temp_C", "°C"), ("temp_C", "C"), ("temp_C", "celsius"), ("temp_F", "°F")])

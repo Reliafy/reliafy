@@ -100,7 +100,7 @@ PREVIEWS = [
      {"i": "unit", "x": "t", "y": "y", "threshold": "5"}, _degradation_csv),
     ("/api/recurrent/fit", "/api/recurrent/models",
      {"i": "system", "x": "time", "t": "obs_end", "model": "crow_amsaa"}, _recurrent_csv),
-    ("/api/alt/fit", "/api/alt/models", {"x": "t", "s1": "temp"}, _alt_csv),
+    ("/api/alt/fit", "/api/alt/models", {"x": "t", "s1": "temp", "s1_unit": "K"}, _alt_csv),
 ]
 
 
