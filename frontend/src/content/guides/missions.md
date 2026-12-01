@@ -59,7 +59,9 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
   says why. A counter with no reading at the fitting date counts from 0 at
   the fitting when it's on the position itself and the item went in new;
   otherwise record its reading at fitting. A life in landings reads a
-  landings counter, never a cycles one. A
+  landings counter, never a cycles one. A life on hours and starts reads
+  both: its run-hour counter and its start counter (with no start counter
+  and no usage rate on the block, the answer asks for one). A
   new mission on an asset with items fitted starts As today; a product's
   design (no items) starts New. Switching between them works the answers
   out again at once, without saving; **Save** keeps the choice. As today on
