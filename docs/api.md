@@ -964,6 +964,32 @@ DATASET_ID`; in Python, `rf.add_measurements(dataset_id, "readings.csv")`.
 
 `list/models` with `model_type: "degradation"` lists degradation models and `get/model` reads one.
 
+### Models typed in from parameters
+
+`POST /api/v1/change/model_save` saves a model from its parameters (no data), wherever they came from: a
+SurPyval fit on your machine, a supplier's figures, a handbook. Besides a single distribution (`weibull`,
+`exponential`, …) it takes three kinds the app also makes, each saved as the app saves its fitted twin, so it
+works in missions, RBD blocks, positions and forecasts the same way. None has confidence bounds (no data).
+
+| `distribution` | `params` | Also | Saved as |
+|---|---|---|---|
+| `weibull_two_clock`, `lognormal_two_clock`, `exponential_two_clock` | the distribution's, plus `k`: one unit of the second clock is worth `k` of the first (age = hours + k × starts) | `second_clock_unit` (default `starts`), `usage_rate` (typical second clock per first, optional) | a non-repairable model on two clocks |
+| `gamma_process` (`alpha` shape per unit time, `beta` rate per unit wear), `wiener_process` (`mu`, `sigma`) | as named | `threshold` (the wear limit, required), `y0` (a new part's wear, default 0; a limit below it is a falling signal), `measurement_unit` | a degradation (wear-process) model |
+| `crow_amsaa`, `duane` | `alpha` (scale), `beta` (shape) | `horizon` (required: the time its curve runs to) | a repairable model |
+
+An RBD block takes a saved wear process with `model: {wear_model_id: …}`; `analyse rbd` then starts it from
+its measured wear with `current_state: {<block id>: {level: 9.6}}`. A two-clock block takes
+`{saved_model_id, usage_rate}`, and a mission phase's `usage` (`{"starts": 84}`) counts its starts there.
+
+```bash
+reliafy change model_save --name "Engine" --distribution weibull_two_clock --unit hours \
+    --params '[{"name":"alpha","value":8000},{"name":"beta","value":1.8},{"name":"k","value":3}]'
+reliafy change model_save --name "Liner wear" --distribution gamma_process --unit hours \
+    --params '[{"name":"alpha","value":0.004},{"name":"beta","value":4}]' --threshold 12 --measurement-unit mm
+reliafy change model_save --name "Compressor K-2" --distribution crow_amsaa --unit hours \
+    --params '[{"name":"alpha","value":502.1},{"name":"beta","value":1.272}]' --horizon 4000
+```
+
 ---
 
 ## Python client and command line

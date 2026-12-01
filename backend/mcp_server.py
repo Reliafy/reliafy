@@ -2370,34 +2370,7 @@ def _save_per_demand(ctx: Context, name: str, batches: list, confidence: float) 
 _EXTRA_PARAMS = ("gamma", "p", "f0")  # offset, limited failure population, zero-inflation
 
 
-def save_model(
-    ctx: Context,
-    name: Annotated[str, Field(min_length=1, description="Name for the saved model.")],
-    distribution: Annotated[str, Field(description=(
-        "Distribution id: weibull, exponential, normal, lognormal, gamma, loglogistic, expo_weibull, "
-        "gumbel, gumbel_lev, logistic, rayleigh (SurPyval class names such as 'Weibull' work too)."))],
-    params: Annotated[list[Param], Field(min_length=1, description=(
-        "Every fitted parameter by SurPyval name: weibull [alpha (scale), beta (shape)], exponential "
-        "[failure_rate], normal/lognormal [mu, sigma], gamma [alpha, beta], expo_weibull [alpha, beta, mu]. "
-        "Optional extras from a SurPyval fit: gamma (offset / failure-free life), p (limited failure "
-        "population), f0 (zero-inflation)."))],
-    unit: _FitUnit = None,
-    dataset_id: Annotated[Optional[str], Field(description=(
-        "Optional: the saved dataset (list kind datasets / change dataset_upload) the parameters were fitted to, "
-        "kept on the model as a reference."))] = None,
-    notes: Annotated[Optional[str], Field(max_length=2000, description=(
-        "Optional notes kept with the model, e.g. how it was fitted (method, censoring, SurPyval "
-        "version)."))] = None,
-) -> dict[str, Any]:
-    """Save a non-repairable model from a distribution and parameters fitted elsewhere (e.g. locally with
-    SurPyval: surpyval.Weibull.fit(x=times, c=censored), then its params), by SurPyval names, in the unit they
-    were fitted in. It works wherever a fitted model does, but without its data it has no confidence bounds."""
-    user, db = _caller(ctx), _db()
-    uid = user["uid"]
-    dist_id = fitting.resolve_distribution_id(distribution)  # FitError -> tool error listing the options
-    entry = fitting.DISTRIBUTIONS[dist_id]
-    names = list(getattr(entry["dist"], "parameter_names", []) or [])
-
+def _given_params(params) -> dict:
     given: dict[str, float] = {}
     for p in params:
         key = p.name.strip()
@@ -2406,6 +2379,127 @@ def save_model(
         if not np.isfinite(p.value):
             raise ToolError(f"Parameter '{key}' must be a finite number.")
         given[key] = float(p.value)
+    return given
+
+
+def _save_special(user, db, name, distribution, params, unit, dataset_id, notes, second_clock_unit, usage_rate,
+                  threshold, y0, measurement_unit, horizon) -> Optional[dict]:
+    """model_save for the kinds that aren't one distribution: on two clocks, a wear process and a
+    repairable growth model, each saved as the app saves its fitted twin. None for a plain one."""
+    from backend.services import degradation as degradation_service
+
+    uid = user["uid"]
+    proc = degradation_fit.PROCESS_PATHS.get(distribution)
+    kind = ("two_clock" if two_clocks.is_two_clock(distribution) else "process" if proc
+            else "recurrent" if distribution in recurrent_fit.FROM_PARAMS_MODELS else None)
+    if kind is None:
+        return None
+    allowed = {"two_clock": {"second_clock_unit", "usage_rate"}, "process": {"threshold", "y0", "measurement_unit"},
+               "recurrent": {"horizon"}}[kind]
+    stray = [k for k, v in (("second_clock_unit", second_clock_unit), ("usage_rate", usage_rate),
+                            ("threshold", threshold), ("y0", y0), ("measurement_unit", measurement_unit),
+                            ("horizon", horizon)) if v not in (None, "") and k not in allowed]
+    if stray:
+        raise ToolError(f"{distribution} doesn't take {', '.join(stray)}.")
+    if dataset_id and kind != "two_clock":
+        raise ToolError("dataset_id is kept on a non-repairable or two-clock model only.")
+    if dataset_id and datasets_service.get_dataset(db, dataset_id, uid) is None:
+        raise ToolError("Dataset not found.")
+    given = _given_params(params)
+    try:
+        if kind == "two_clock":
+            _cap(db, user, "models", "models")
+            m = models_service.save_two_clock_from_params(db, uid, name, distribution, given, unit,
+                                                          second_clock_unit, usage_rate, notes)
+            if dataset_id:
+                db.models.update_one({"_id": m.id}, {"$set": {"spec.source_dataset_id": dataset_id}})
+            access_service.stamp_editor(db, "models", m.id, _reader(user))
+            r = m.results or {}
+            return {"saved": True, "model_id": m.id, "name": m.name, "kind": "two_clock",
+                    "distribution_id": distribution, "params": {p["name"]: p["value"] for p in r.get("params") or []},
+                    "unit": r.get("unit", ""), "second_clock_unit": r.get("second_unit"),
+                    "usage_rate": r.get("default_rate"), "answer": r.get("headline"),
+                    "url": _url(f"/models/m/{m.id}")}
+        if kind == "process":
+            if threshold is None:
+                raise ToolError(f"{distribution} needs threshold: the wear limit.")
+            _cap(db, user, "degradation_models", "degradation models")
+            doc = degradation_service.save_process_from_params(db, name, proc, given, threshold, uid, y0=y0,
+                                                               unit=unit or "", measurement_unit=measurement_unit or "",
+                                                               notes=notes)
+            access_service.stamp_editor(db, "degradation_models", doc.id, _reader(user))
+            return {"saved": True, "model_id": doc.id, **_degradation_brief(doc),
+                    **_degradation_report(doc.results or {})}
+        if horizon is None:
+            raise ToolError(f"{distribution} needs horizon: the time its curve runs to.")
+        if set(given) != {"alpha", "beta"}:
+            raise ToolError(f"{distribution} takes alpha (scale) and beta (shape).")
+        _cap(db, user, "models", "models")
+        doc = recurrent_service.save_from_params(db, name, distribution,
+                                                 [{"name": n, "value": given[n]} for n in ("alpha", "beta")],
+                                                 horizon, unit or "", uid)
+        access_service.stamp_editor(db, "recurrent_models", doc.id, _reader(user))
+        r = doc.results or {}
+        return {"saved": True, "model_id": doc.id, **_recurrent_brief(doc), "params": r.get("params"),
+                "rocof": r.get("rocof"), "mtbf": r.get("mtbf"), "horizon": r.get("horizon")}
+    except FitError as exc:
+        raise ToolError(str(exc)) from None
+
+
+def save_model(
+    ctx: Context,
+    name: Annotated[str, Field(min_length=1, description="Name for the saved model.")],
+    distribution: Annotated[str, Field(description=(
+        "Distribution id: weibull, exponential, normal, lognormal, gamma, loglogistic, expo_weibull, "
+        "gumbel, gumbel_lev, logistic, rayleigh (SurPyval class names such as 'Weibull' work too). Also: "
+        "weibull_two_clock / lognormal_two_clock / exponential_two_clock (life on two clocks), gamma_process / "
+        "wiener_process (wear to a limit; needs threshold), crow_amsaa / duane (repairable; needs horizon)."))],
+    params: Annotated[list[Param], Field(min_length=1, description=(
+        "Every fitted parameter by SurPyval name: weibull [alpha (scale), beta (shape)], exponential "
+        "[failure_rate], normal/lognormal [mu, sigma], gamma [alpha, beta], expo_weibull [alpha, beta, mu]. "
+        "Optional extras from a SurPyval fit: gamma (offset / failure-free life), p (limited failure "
+        "population), f0 (zero-inflation). *_two_clock: the distribution's plus k (one second-clock unit is "
+        "worth k first-clock units: age = hours + k x starts). gamma_process [alpha (shape per unit time), "
+        "beta (rate per unit wear)], wiener_process [mu, sigma]. crow_amsaa/duane [alpha (scale), beta (shape)]."))],
+    unit: _FitUnit = None,
+    dataset_id: Annotated[Optional[str], Field(description=(
+        "Optional: the saved dataset (list kind datasets / change dataset_upload) the parameters were fitted to, "
+        "kept on the model as a reference."))] = None,
+    notes: Annotated[Optional[str], Field(max_length=2000, description=(
+        "Optional notes kept with the model, e.g. how it was fitted (method, censoring, SurPyval "
+        "version)."))] = None,
+    second_clock_unit: Annotated[Optional[str], Field(max_length=40, description=(
+        "*_two_clock: the second clock's unit (starts, cycles, landings); default starts."))] = None,
+    usage_rate: Annotated[Optional[float], Field(ge=0, description=(
+        "*_two_clock, optional: the typical second clock per first (0.125 = 1 start every 8 hours)."))] = None,
+    threshold: Annotated[Optional[float], Field(description=(
+        "*_process: the wear limit (fails on reaching it); below y0 = a falling signal (thickness)."))] = None,
+    y0: Annotated[Optional[float], Field(description="*_process: a new part's wear (default 0).")] = None,
+    measurement_unit: Annotated[Optional[str], Field(max_length=40, description=(
+        "*_process: the wear reading's unit, e.g. mm."))] = None,
+    horizon: Annotated[Optional[float], Field(gt=0, description=(
+        "crow_amsaa/duane: the time its curve runs to and its rates are given at."))] = None,
+) -> dict[str, Any]:
+    """Save a model from parameters fitted elsewhere (e.g. locally with SurPyval: surpyval.Weibull.fit(x=times,
+    c=censored), then its params), by SurPyval names, in the unit they were fitted in: non-repairable, on two
+    clocks, a wear process or a repairable (Crow-AMSAA). It works wherever a fitted model does (missions, RBD
+    blocks, positions, forecasts), but without its data it has no confidence bounds."""
+    user, db = _caller(ctx), _db()
+    uid = user["uid"]
+    special = _save_special(user, db, name.strip(), distribution.strip().lower(), params, unit, dataset_id, notes,
+                            second_clock_unit, usage_rate, threshold, y0, measurement_unit, horizon)
+    if special is not None:
+        return special
+    stray = [k for k, v in (("second_clock_unit", second_clock_unit), ("usage_rate", usage_rate),
+                            ("threshold", threshold), ("y0", y0), ("measurement_unit", measurement_unit),
+                            ("horizon", horizon)) if v not in (None, "")]
+    if stray:
+        raise ToolError(f"{', '.join(stray)} apply to a two-clock, wear-process or repairable distribution only.")
+    dist_id = fitting.resolve_distribution_id(distribution)  # FitError -> tool error listing the options
+    entry = fitting.DISTRIBUTIONS[dist_id]
+    names = list(getattr(entry["dist"], "parameter_names", []) or [])
+
+    given = _given_params(params)
     extras = {k: given.pop(k) for k in _EXTRA_PARAMS if k in given and k not in names}
     unknown, missing = sorted(set(given) - set(names)), [n for n in names if n not in given]
     if unknown or missing:
@@ -4179,6 +4273,9 @@ class BlockModel(BaseModel):
         "cox_lewis}."))
     usage_rate: Optional[float] = Field(None, ge=0, description=(
         "With a saved two_clock model: <second clock> per <first clock unit> (starts per hour, say)."))
+    wear_model_id: Optional[str] = Field(None, description=(
+        "A saved wear-process model id (list kind models, model_type degradation): the block wears to its limit; "
+        "analyse rbd current_state {level} starts it from measured wear."))
     placeholder: bool = Field(False, description="True ONLY for a guessed starting-point value the user must replace.")
     joint_unit: Optional["JointUnit"] = Field(None, description=(
         "With a saved condition-based (joint) model: the unit this block is (non-repairable diagrams)."))
@@ -5350,6 +5447,7 @@ class BlockState(BaseModel):
         "With down: how long it has been down so far (diagram unit; 0 = just failed)."))
     age: Optional[float] = Field(None, ge=0, description=(
         "A running block: time since it was new or last renewed (diagram unit)."))
+    level: Optional[float] = Field(None, description="A wear block: its measured wear now (its reading's unit).")
 
 
 def _await_job(db, job_id: str, wait_s: float) -> Optional[dict]:

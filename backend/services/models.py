@@ -217,6 +217,47 @@ def import_model(
     return model
 
 
+def save_two_clock_from_params(db, uid: str, name: str, distribution: str, params: dict, unit: str | None = None,
+                               second_unit: str | None = None, usage_rate=None, notes: str | None = None) -> Model:
+    """Save a model on two clocks typed in from its parameters (``params``: the distribution's by
+    SurPyval name plus ``k``). Saved like a fitted one (kind two_clock, its live model serialised),
+    so missions, RBD blocks, the Explorer and forecasts take it the same way. Raises FitError."""
+    from backend import two_clocks
+
+    try:
+        live = two_clocks.from_params(distribution, params, canonical_unit(unit), second_unit or "")
+        result = two_clocks.params_result(live, distribution, canonical_unit(unit), usage_rate)
+    except two_clocks.TwoClockError as exc:
+        raise fitting.FitError(str(exc)) from None
+    grid = (result.get("at_rate") or {}).get("curves", {}).get("x") or [0.0, 1.0]
+    cache_id = fitting.store_live(live, grid)
+    fitting.stamp_unit(live, unit)
+    result["unit"] = fitting.model_unit(live, unit)
+    result["options"] = {two_clocks.UNIT_KEY: result["second_unit"]}
+    result["functions"] = {"model_id": cache_id}
+    result = fitting._json_safe(result)
+    spec = {"distribution_id": distribution, "unit": canonical_unit(unit), "params_only": True,
+            "options": result["options"]}
+    if (notes or "").strip():
+        spec["notes"] = notes.strip()
+    model = Model(
+        id=uuid.uuid4().hex,
+        name=name,
+        owner_id=uid,
+        dataset_id="",
+        kind=two_clocks.KIND,
+        distribution_id=distribution,
+        spec=spec,
+        results=result,
+        serialized=fitting.serialize_live(cache_id),
+        surpyval_version=getattr(surpyval, "__version__", None),
+        status="ready",
+    )
+    db.models.insert_one(to_doc(model))
+    keep_live(model.id, cache_id, updated_at=model.updated_at)
+    return model
+
+
 def update_params(db, model_id: str, owner_id: str, distribution: str, params: list, unit: str | None = None) -> Model:
     """Change a parameters-only model's numbers in place (same id: everything using it sees them):
     a figure typed in wrong (an MTBF typed as a rate) is put right without unlinking and entering it

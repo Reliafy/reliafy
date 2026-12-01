@@ -256,5 +256,35 @@ def export_python(db, model, owners) -> tuple[str, str]:
     """``(filename, source)`` for a saved degradation model. ``owners`` is
     kept for the shared export signature (the data is read in the model's
     own scope, as its refit does)."""
+    spec = model.spec or {}
+    if spec.get("params_only"):
+        return px.filename(model.name, "degradation_model"), params_script(model.name, spec)
     frame = readings(db, model)
-    return px.filename(model.name, "degradation_model"), python_script(model.name, model.spec or {}, frame)
+    return px.filename(model.name, "degradation_model"), python_script(model.name, spec, frame)
+
+
+def params_script(name: str, spec: dict) -> str:
+    """The script for a wear process typed in from its parameters: the same SurPyval model built
+    from them (a falling signal counted as wear lost), then its time to the limit."""
+    process = degradation_fit.PROCESS_PATHS[spec.get("path")]
+    cls = "GammaProcessModel" if process == "gamma" else "WienerProcessModel"
+    p = {q["name"]: float(q["value"]) for q in spec.get("params") or []}
+    a, b = (p["alpha"], p["beta"]) if process == "gamma" else (p["mu"], p["sigma"])
+    limit, start = float(spec.get("threshold")), float(spec.get("y0") or 0.0)
+    sign = 1 if limit > start else -1
+    unit = unit_in_text(spec.get("unit")) or "time"
+    lines = [
+        f'"""{name or "Wear process model"}: a {process} wear process typed in from its parameters.',
+        "",
+        "Needs: pip install surpyval",
+        '"""',
+        f"from surpyval.degradation import {cls}",
+        "",
+        f"SIGN = {sign}  # -1: a falling signal, counted as wear lost",
+        f"model = {cls}({a!r}, {b!r}, SIGN * {limit!r}, y0=SIGN * {start!r})",
+        "",
+        f'print("Mean time to the limit ({unit}):", model.mean())',
+        "for p in (0.5, 0.1, 0.01):",
+        f'    print(f"B{{p * 100:g}} ({unit}):", float(model.qf([p])[0]))',
+    ]
+    return "\n".join(lines) + "\n"

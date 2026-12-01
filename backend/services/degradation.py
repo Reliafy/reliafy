@@ -88,6 +88,36 @@ def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> Degradation
     return doc
 
 
+def save_process_from_params(db, name: str, process: str, params: dict, threshold, owner_id: str, y0=None,
+                             unit: str = "", measurement_unit: str = "", notes: str | None = None) -> DegradationModelDoc:
+    """Save a wear process (gamma or Wiener) typed in from its parameters: no dataset. Saved like a
+    fitted one (its live model serialised, its RBD wear block in the results), so a diagram's wear
+    block, a mission and a position take it the same way. Raises ``FitError``."""
+    from backend import wear_process
+
+    payload, live = wear_process.from_params(process, params, threshold, y0, unit, measurement_unit)
+    spec = {"path": f"{process}_process", "mapping": {}, "threshold": payload["threshold"],
+            "y0": payload["y0"], "unit": payload["unit"], "measurement_unit": payload["measurement_unit"],
+            "params_only": True, "params": [{"name": p["name"], "value": p["value"]} for p in payload["params"]]}
+    if (notes or "").strip():
+        spec["notes"] = notes.strip()
+    cache_id = degradation_fit.store_live(live)
+    doc = DegradationModelDoc(
+        id=uuid.uuid4().hex,
+        name=name,
+        owner_id=owner_id,
+        dataset_id="",
+        spec=spec,
+        results=payload,
+        serialized=degradation_fit.serialize_live(cache_id),
+        surpyval_version=getattr(surpyval, "__version__", None),
+        status="ready",
+    )
+    db.degradation_models.insert_one(to_doc(doc))
+    _remember_live(doc.id, cache_id)
+    return doc
+
+
 def list_models(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset()) -> list[DegradationModelDoc]:
     return [
         from_doc(DegradationModelDoc, d)

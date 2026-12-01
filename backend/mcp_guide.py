@@ -23,7 +23,8 @@ and fix it with change dataset_update. get kind dataset returns it.
 - Fit and report: analyse fit (inline data, or dataset_id: with no time_column it fits from the dataset's \
 reading; time_column / censor_column override it). Keep it: \
 change model_fit (same arguments plus name; inline data is saved as a dataset too). Fitted elsewhere (e.g. locally \
-with SurPyval, the way when fitting isn't on the plan): change model_save with the distribution and params.
+with SurPyval, the way when fitting isn't on the plan): change model_save with the distribution and params \
+(also *_two_clock with k, gamma_process / wiener_process with threshold, crow_amsaa / duane with horizon).
 - distribution: weibull by default; 'best' fits every plain distribution (Beta 0-1 too on data in [0, 1]; \
 selection.left_out says what sat out and why; 'best_discrete' every count model) and keeps the lowest AIC \
 (criterion: aic_c, bic or neg_ll to rank by another score; selection gives each candidate's parameters, score \
