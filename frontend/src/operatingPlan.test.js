@@ -104,3 +104,15 @@ test("with no plan the form opens empty: nothing picked, nothing to save, no hou
   const saved = { plan: { background: { kind: "rate", amount: 4000, per: "year", meter: "hours" } } };
   assert.equal(formFromPlan(saved, "2026-12-01").kind, "rate");
 });
+
+import { bookedRuns } from "./operatingPlan.js";
+
+test("booked runs: how many, first and last day, hours added up", () => {
+  const plan = { background: { kind: "continuous" }, specific: [
+    { kind: "runs", runs: [["2027-01-05T06:00", "2027-01-05T22:00"], ["2027-01-04T06:00", "2027-01-04T22:00"]], covers: ["2027-01-04T00:00", "2027-01-05T22:00"] },
+    { kind: "runs", runs: [["2027-01-17T20:00", "2027-01-18T02:30"]], covers: ["2027-01-17T00:00", "2027-01-18T02:30"] },
+  ] };
+  assert.deepEqual(bookedRuns(plan), { count: 3, from: "2027-01-04", to: "2027-01-18", hours: 38.5 });
+  assert.equal(bookedRuns({ background: { kind: "continuous" } }), null);
+  assert.equal(bookedRuns(null), null);
+});

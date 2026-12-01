@@ -58,3 +58,12 @@ export function taskDueText(t, fmt, note = null) {
   }
   return note || "No due date";
 }
+
+// What a task's next date rests on, in words, for beside the date (the server's next.basis:
+// "From its running-hours readings, about 3.66 h a day (no duty set)", "1 year after it was last
+// done"), first letter lowered to follow "Next due 31 Aug 2027 · ". Null with no date or basis.
+export function dueBasisText(t) {
+  const b = t?.next?.on ? t.next.basis : null;
+  if (!b || typeof b !== "string") return null;
+  return b[0].toLowerCase() + b.slice(1);
+}

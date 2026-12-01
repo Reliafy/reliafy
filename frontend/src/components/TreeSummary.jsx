@@ -9,7 +9,7 @@ import OperatingContextCard from "./OperatingContextCard.jsx";
 import ForecastLinks from "./ForecastLinks.jsx";
 import { byName, insideWords, summaryStatus } from "../assetTree.js";
 import { safeHref } from "../maintenanceFields.js";
-import { taskDueText } from "../taskTrigger.js";
+import { dueBasisText, taskDueText } from "../taskTrigger.js";
 import { annualLsa, annualText, nextVisit } from "../lsaTab.js";
 import { explorerHere } from "../products.js";
 import { tabPlace, tabsFor } from "../explorerTabs.js";
@@ -17,8 +17,9 @@ import { rollupChips } from "../summaryRollup.js";
 import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRollup } from "../api.js";
 import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
-import { hoursWords, planWords } from "../operatingPlan.js";
+import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
 import Loading from "./ui/Loading.jsx";
+import { formatNumber } from "../format.js";
 import { Select } from "./ui/Controls.jsx";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
@@ -344,7 +345,7 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
                   const note = (t.limits || []).map((l) => l.note).find(Boolean);
                   return (
                     <Row key={`${t.onItem ? "i" : "p"}${t.id}`} title={t.name}
-                         meta={workOrders ? taskDueText(t, fmtDate, note) : planText(t, fmtDate, note)}
+                         meta={[workOrders ? taskDueText(t, fmtDate, note) : planText(t, fmtDate, note), dueBasisText(t)].filter(Boolean).join(" · ")}
                          chips={((t.overdue && workOrders) || t.onItem || t.on_event) ? <>
                            {t.overdue && workOrders && <Chip tone="danger">Overdue</Chip>}
                            {t.on_event && <Chip>On event</Chip>}
@@ -506,14 +507,29 @@ function OperatingPlanLine({ r }) {
   q.set("sel", r.key);
   if (kind === "position") q.set("plan", r.key);
   const words = plan ? `${planWords(plan.plan)}${plan.hours_per_week != null ? ` · ${hoursWords(plan.hours_per_week)}` : ""}` : null;
+  const meter = data.meter;
+  // No duty, but readings with a rate: dates by use come from that rate, so say it (a duty-less
+  // position isn't treated as running all day when its readings say otherwise).
+  const rate = !plan && meter?.rate_per_day ? `${formatNumber(meter.rate_per_day)} h a day` : null;
+  const booked = plan ? bookedRuns(plan.plan) : null;
   return (
     <Section title="Operations">
       <ul className="td-rows">
-        <Row title={words || quiet("All the time (no duty set)")}
+        <Row title={words || (rate ? `No duty set: about ${rate} from its hours readings` : quiet("All the time (no duty set)"))}
              meta={kind === "item" ? (plan ? `Runs as the position it's fitted to${data.inherited_from ? ` (from ${data.inherited_from.name})` : ""}` : data.note)
                : plan ? (data.inherited_from ? `From ${data.inherited_from.name}` : "Its own duty")
+               : rate ? "Dates by use and forecasts run at that rate. Set a duty in Operations to use one instead"
                : "Set its duty, shutdowns and time zone in Operations"}
              chips={<Link to={`${pathname}?${q}`} className="td-more">Open in Operations</Link>} />
+        {booked && (
+          <Row title={`${booked.count.toLocaleString("en-AU")} booked run${booked.count === 1 ? "" : "s"}, ${booked.from === booked.to ? fmtDate(booked.from) : `${fmtDate(booked.from)} to ${fmtDate(booked.to)}`}`}
+               meta={`${booked.hours.toLocaleString("en-AU", { maximumFractionDigits: 1 })} h in all · set times that replace the duty on those days`} />
+        )}
+        {meter && (
+          <Row title={meter.reading != null ? `Hours meter: ${meter.reading.toLocaleString("en-AU", { maximumFractionDigits: 1 })} h` : "Hours meter: no reading yet"}
+               meta={[meter.read_on ? `read ${fmtDate(meter.read_on)}` : null, meter.on ? `on ${meter.on.name}` : null,
+                 "the age its forecasts start from"].filter(Boolean).join(" · ")} />
+        )}
       </ul>
     </Section>
   );

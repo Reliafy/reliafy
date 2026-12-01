@@ -439,3 +439,25 @@ def test_the_states_the_screen_shows(monkeypatch):
     assert "plan_ended" in {s["kind"] for s in ended["states"]} and ended["rows"][1]["hours"] == 0
     # Nothing is written as a reading.
     assert len(m.s.inn(m.org, meter, "OF")) == 2
+
+
+# ---- the meter a position's ages count on, with its latest reading ------------------------------
+
+def test_operating_plan_gives_the_hours_meter_and_its_latest_reading(monkeypatch):
+    """A summary shows the age a forecast starts from: the hours counter (its own or the nearest
+    above it), its latest reading and date, and the readings' rate (what a date by use rests on
+    with no duty)."""
+    _clock(monkeypatch, "2026-12-01")
+    m = _m()
+    m.today = lambda: "2026-12-01"
+    pump = m.create_position("Booster pump BP-2")["id"]
+    seal = m.create_position("Seal", parent_id=pump)["id"]
+    hours = m.add_point(pump, "BP-2 hours", kind="counter", unit="hours")["id"]
+    m.record_reading(hours, 1000, on="2026-10-02")
+    m.record_reading(hours, 1220, on="2026-12-01")
+    own = m.operating_plan(pump)["meter"]
+    assert own["name"] == "BP-2 hours" and own["reading"] == 1220 and own["read_on"] == "2026-12-01"
+    assert own["on"] is None and own["rate_per_day"] == pytest.approx(220 / 60, abs=1e-3)
+    above = m.operating_plan(seal)["meter"]
+    assert above["reading"] == 1220 and above["on"] == {"id": pump, "name": "Booster pump BP-2"}
+    assert m.operating_plan(m.create_position("Spare stand")["id"])["meter"] is None

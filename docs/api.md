@@ -612,7 +612,9 @@ background's hours in an ordinary week and the next 14 days. `maintenance guide`
 schedule module, in the plan's time zone (real hours across daylight saving). `get operating_plan`
 also gives `against_actual`: over the last 90 days, the hours the position's hours counter ran as a
 share of the plan, with a `proposal` of that share as the plan's `utilisation` (`plan.utilisation`,
-0.01 to 1) when they differ. It is only offered; nothing changes until it is saved.
+0.01 to 1) when they differ. It is only offered; nothing changes until it is saved. `meter` is the hours counter its
+ages and dates by use count on (its own, else the nearest above it, `meter.on`), with its latest
+`reading`, `read_on` and the readings' `rate_per_day`; null without one.
 
 `get operations` (`root` the asset opened, or `id` one position) is the Explorer's Operations tab in
 one read: each position's duty (`duty.source` `own`, `inherited` with `duty.from`, or `none`: it
