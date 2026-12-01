@@ -298,6 +298,8 @@ export function rowActions(r, { viewOnly = null } = {}) {
     link.model_type === "model" && link.model?.adjustable ? { id: "model-adjust", label: "Adjust for conditions…", ...off } : null,
     // A life model (not an RBD or a prediction) can be snapshotted into one of the user's data libraries.
     isLifeModelLink(link) ? { id: "model-to-library", label: "Add to library…", pro: true, ...off } : null,
+    // One saved life on many like positions (eight motors, #1011): the same model attached to each.
+    isLifeModelLink(link) ? { id: "model-use-on", label: "Use on several positions…", ...off } : null,
     // Typed-in parameters (Assumed): changed in place, without unlinking and entering them again.
     link.model?.entered ? { id: "model-params-edit", label: "Edit parameters…", ...off } : null,
     strategy,

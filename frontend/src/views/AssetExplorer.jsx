@@ -68,6 +68,8 @@ import { mergeSourceKind, separateChange, separateConfirm } from "../assetMerge.
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import TreePane from "../components/TreePane.jsx";
 import { requestFitting } from "../fittingRequest.js";
+import UseOnSeveralPane from "../components/UseOnSeveralPane.jsx";
+import { placesFor } from "../useOnSeveral.js";
 import TreeDetail, { HeaderTabs, SlimHeader, fullPagePath, forgetPositions, prefetchPosition, rememberChange, usePosition } from "../components/TreeDetail.jsx";
 import DecisionModal from "../components/DecisionModal.jsx";
 import LinkFailurePicker from "../components/FailureLinks.jsx";
@@ -1868,6 +1870,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     else if (id === "model-bind") openBind(position, bindingOf(link), { link, name: link.model?.name || link.name });
     else if (id === "model-adjust") leavePane().then((ok) => ok && openPane("adjust", position, { link, rbd: link.id }));
     else if (id === "model-to-library") setModelModal({ kind: "to-library", position, link });
+    else if (id === "model-use-on") leavePane().then((ok) => ok && openPane("useon", position, { link, rbd: link.id }));
     else if (id === "model-rebuild") askRebuild(position, link);
     else if (id === "model-use") {
       linkPositionModel(position.id, { use_link_id: link.id }).then(() => {
@@ -3692,6 +3695,16 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                          link={seed?.link || (pmodels.links || []).find((l) => l.id === paneAt.adjust)} {...paneProps} />
       </div>
     ) : null
+  ) : paneKind === "useon" ? (
+    // Waits for the models, so a reload finds the row's link.
+    (seed?.link || (pmodels.links || []).find((l) => l.id === paneAt.useon)) ? (
+      <div className="rw tt-side">
+        <UseOnSeveralPane key={`${paneAt.useon}:${seed?.n || 0}`}
+                          link={seed?.link || (pmodels.links || []).find((l) => l.id === paneAt.useon)}
+                          places={placesFor(base.rows, base.roots, seed?.link || (pmodels.links || []).find((l) => l.id === paneAt.useon), pmodels.links)}
+                          {...paneProps} />
+      </div>
+    ) : null
   ) : paneKind === "predict" ? (
     // Waits for the models, so a reload knows whether it refreshes one.
     seed || pmodels.links ? (
@@ -3775,8 +3788,19 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       parent = top;
       label = `New ${kind} inside ${r.ref.name || "(no name)"}`;
     }
+    // Add several… beside it (#1011): like positions at once inside the same parent (a product's
+    // eight motors), its form under the parent's Summary, as the row's own Add several… opens it.
+    const several = kind === "position" && parent !== TOP ? {
+      label: "Add several…",
+      onAdd: () => {
+        setSelected((s) => ({ ...s, [mode]: parent }));
+        setPanel(true);
+        if (tab !== "summary") setTab("summary");
+        requestFitting(parent, "several");
+      },
+    } : null;
     return {
-      label, disabled: !!viewOnly, reason: viewOnly,
+      label, disabled: !!viewOnly, reason: viewOnly, several,
       onAdd: () => { setNewParent(parent); setModal(kind); },
     };
   })();

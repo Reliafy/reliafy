@@ -67,7 +67,8 @@ inside another is wherever that one is, unless you give it a place of its own.
 Eight motors or four legs alike? **Add several…**, under **Directly inside**
 on a position's Summary, makes them from a name and a count: `Motor {n}` × 8
 makes Motor 1 to Motor 8. **Check** shows the names first, a name already there
-is skipped, and **Undo** takes them back.
+is skipped, and **Undo** takes them back. The tree's last row has it too,
+beside **New position inside** (a product's eight motors, before any exist).
 
 In the Explorer arranged by **Locations**, a place's menu has **New position
 here** too: the new position is at that place.

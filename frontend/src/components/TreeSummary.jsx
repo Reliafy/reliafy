@@ -704,21 +704,26 @@ export default function TreeSummary({
   const [counting, setCounting] = useState(null); // the row key whose Add a counter form is open
   const rest = actions.filter((a) => !["tree-new", "event-log", "pos-here", "fit-change", "fit-done", "counter-add", "life-add", "life-open"].includes(a.id));
   const [fitting, setFitting] = useState(null); // {key, kind}
+  // Many parts at once (#1007): Add several… (a position's, a product's) and Fit every empty
+  // position… (an asset's or a built item's), their forms under Directly inside.
+  const [bulk, setBulk] = useState(null); // {key, kind: "several" | "fit"}
   useEffect(() => {
+    // "several": the tree's Add several… beside New position inside (#1011) asks for that form.
+    const take = (id, kind) => {
+      if (kind === "several") setBulk({ key: id, kind: "several" });
+      else if (kind) setFitting({ key: id, kind });
+    };
     const ask = takeFitting(row.key);
-    setFitting(ask ? { key: row.key, kind: ask } : null);
+    if (ask === "several") take(row.key, ask);
+    else setFitting(ask ? { key: row.key, kind: ask } : null);
     return onFitting((id) => {
       if (id !== row.key) return;
-      const kind = takeFitting(id);
-      if (kind) setFitting({ key: id, kind });
+      take(id, takeFitting(id));
     });
   }, [row.key]);
   const fitData = row.type === "pos" && !design ? position?.data : null;
   const fitKinds = fitData && canFit && !canFit.disabled ? fittedActions(fitData) : [];
   const fitKind = fitting?.key === row.key && fitKinds.some((a) => a.kind === fitting.kind) ? fitting.kind : null;
-  // Many parts at once (#1007): Add several… (a position's, a product's) and Fit every empty
-  // position… (an asset's or a built item's), their forms under Directly inside.
-  const [bulk, setBulk] = useState(null); // {key, kind: "several" | "fit"}
   const bulkKind = bulk?.key === row.key ? bulk.kind : null;
   const blocked = add?.disabled ? { disabled: true, reason: add.reason } : {};
   const more = [

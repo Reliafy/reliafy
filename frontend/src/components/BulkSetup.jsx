@@ -3,6 +3,7 @@ import { addSeveralPositions, fitEveryEmpty, undoAddSeveral, undoFitEveryEmpty }
 import Field from "./ui/Field.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Section from "./ui/Section.jsx";
+import PositionClassInput from "./PositionClassInput.jsx";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { saveErrorText } from "../confirm.js";
 import {
@@ -109,7 +110,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
             <TextInput value={tags} maxLength={120} onChange={edit(setTags)} disabled={busy} />
           </Field>
           <Field label="Class" optional help="Like positions to compare and pool, e.g. Motor">
-            <TextInput value={cls} maxLength={120} onChange={edit(setCls)} disabled={busy} />
+            <PositionClassInput value={cls} onChange={(v) => { setCls(v); setPreview(null); }} disabled={busy} placeholder="" />
           </Field>
           {preview && (
             <div className="td-bulk-preview">

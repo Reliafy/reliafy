@@ -473,3 +473,72 @@ test("Add a counter… on an asset's Summary says which parts it ages and saves 
     }
   }
 });
+
+// Setup on many parts (#1011, persona runs SYS-BLD-01/03, PLN-BLD-02): one saved life on several
+// positions at once, picked by a name like "Motor *", in the table area, never a dialog.
+test("Use on several positions…: one life model on every motor, matched by name", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const post = async (path, data) => {
+    const res = await request.post(path, { data });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return res.json();
+  };
+  const drone = await post(`${M}/positions`, { name: `Drone ${tag}` });
+  const motors = [];
+  for (const n of [1, 2, 3]) motors.push(await post(`${M}/positions`, { name: `Motor ${n}`, parent_id: drone.id }));
+  await post(`${M}/positions`, { name: "Spray pump", parent_id: drone.id });
+  const model = await post("/api/models/from-params", { name: `Motor life ${tag}`, distribution: "exponential", unit: "hours",
+    params: [{ name: "failure_rate", value: 0.0002 }] });
+  await post(`${M}/positions/${motors[0].id}/models`, { model_id: model.id, model_type: "model" });
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${drone.id}&sel=${motors[0].id}&tab=models`);
+    const row = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Motor life ${tag}` }) });
+    await row.locator(".tp-nm").click({ button: "right" });
+    const menu = page.getByRole("menu").last();
+    const item = menu.getByRole("menuitem", { name: "Use on several positions…" });
+    if (!(await item.count())) await menu.getByRole("menuitem", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Use on several positions…" }).click();
+    const pane = page.getByRole("region", { name: "Use on several positions" });
+    await expect(pane).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // Motor 1 has it already: shown, ticked and greyed.
+    await expect(pane.getByRole("checkbox", { name: /^Motor 1/ })).toBeDisabled();
+    await pane.getByLabel("Names like").fill("Motor *");
+    await expect(pane.getByRole("checkbox", { name: /Spray pump/ })).toHaveCount(0);
+    await pane.getByRole("checkbox", { name: "Every position matching (2)" }).check();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width > 720) {
+      await pane.getByRole("button", { name: "Attach to 2 positions" }).click();
+      await expect(pane).toContainText(`Attached Motor life ${tag} to 2 positions.`);
+      await pane.getByRole("button", { name: "Done" }).click();
+      await expect(pane).toHaveCount(0);
+      const res = await request.get(`${M}/position-models?within=${drone.id}`);
+      const links = (await res.json()).links.filter((l) => l.model_id === model.id);
+      expect(links.map((l) => l.position_id).sort()).toEqual(motors.map((m) => m.id).sort());
+      await expectHealthy(page, problems, { label: "Use on several positions" });
+    } else {
+      await pane.getByRole("button", { name: /Back|Cancel/ }).first().click();
+    }
+  }
+});
+
+// The tree's last row offers Add several… beside New position inside (a product's eight motors),
+// and a position with no class gets one where its costs are, then the costs (#1011).
+test("Add several… from the tree's last row, and a class set where the costs are", async ({ page, request, problems }) => {
+  const tag = `a${Date.now()}`;
+  const res = await request.post(`${M}/positions`, { data: { name: `Dredge ${tag}` } });
+  const dredge = await res.json();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${dredge.id}`);
+  await page.locator(".tp-addrow-several").click();
+  await expect(page.getByRole("form", { name: `Add several positions inside Dredge ${tag}` })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  // No class yet: the costs fold asks for one, in place.
+  const costs = page.locator(".class-costs");
+  await costs.getByRole("button", { name: /Failure and replacement costs/ }).click();
+  await costs.getByRole("combobox", { name: "Class" }).fill(`Dredge impeller ${tag}`);
+  await costs.getByRole("button", { name: "Set the class" }).click();
+  await expect(costs.getByRole("form", { name: `Costs of a Dredge impeller ${tag}` })).toBeVisible();
+  await expectHealthy(page, problems, { label: "Class from the costs fold" });
+});

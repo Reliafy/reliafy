@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { getMaintenancePosition, getPositionClass, setClassCosts } from "../api.js";
+import { getMaintenancePosition, getPositionClass, setClassCosts, updateMaintenancePosition } from "../api.js";
+import PositionClassInput, { classesChanged } from "./PositionClassInput.jsx";
 import Fold from "./ui/Fold.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -27,6 +27,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState(null);
+  const [newClass, setNewClass] = useState("");
   useEffect(() => { setRead(position); }, [position]);
   useEffect(() => {
     if (position || !positionId) return undefined;
@@ -45,6 +46,23 @@ export default function ClassCosts({ position = null, positionId = null, designR
     return () => { live = false; };
   }, [key]);
   if (!read && !designRowId) return null;
+  // No class yet (#1011): pick or make one here, then the costs.
+  const giveClass = async (e) => {
+    e.preventDefault();
+    const name = newClass.trim();
+    if (!name || busy || !read?.id) return;
+    setBusy(true);
+    setSaid(null);
+    try {
+      setRead(await updateMaintenancePosition(read.id, { position_class: name }));
+      classesChanged();
+      setNewClass("");
+    } catch (err) {
+      setSaid({ text: saveErrorText(err, { offline: navigator.onLine === false }), error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
   const label = cls?.position_class || key;
   const problem = costsProblem(form);
   const save = async (e) => {
@@ -72,11 +90,24 @@ export default function ClassCosts({ position = null, positionId = null, designR
   return (
     <Fold title="Failure and replacement costs" summary={cls && !cls.error ? costsSummary(cls.costs) : ""}
           open={open} onToggle={setOpen} className="class-costs">
-      {!key ? (
+      {!key && read?.id ? (
+        <form className="td-fit-form" onSubmit={giveClass} aria-label={`A class for ${name || read?.name || "this position"}`}>
+          <p className="td-quiet">
+            Costs are kept per class, so like positions share them. Give {name || read?.name || "this position"} a class first:
+            what kind of part goes in it. A failure mode's own costs go on the RCM tab.
+          </p>
+          <Field label="Class" help="Pick one the workspace has, or type a new one.">
+            <PositionClassInput value={newClass} onChange={setNewClass} disabled={busy} />
+          </Field>
+          {said?.error && <p className="field-error" role="alert">{said.text}</p>}
+          <div className="td-fit-btns">
+            <button type="submit" className="secondary sm" disabled={busy || !newClass.trim()}>{busy ? "Saving…" : "Set the class"}</button>
+          </div>
+        </form>
+      ) : !key ? (
         <p className="td-quiet">
           Costs are kept per class, so like positions share them. Give {name || read?.name || "this position"} a class
-          first{read?.id ? <> on <Link to={`/asset-register/positions/${read.id}`}>its page</Link></> : null}; a failure
-          mode's own costs go on the RCM tab.
+          first; a failure mode's own costs go on the RCM tab.
         </p>
       ) : cls?.error ? (
         <p className="field-error" role="alert">Couldn't read the costs of {key}: {cls.error.message}</p>
