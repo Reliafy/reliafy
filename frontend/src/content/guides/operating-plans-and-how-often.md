@@ -105,7 +105,11 @@ the planned hours counted. It is never saved unasked.
 ## How hours become dates
 
 For a task every 2,000 operating hours, Reliafy works out when the position
-reaches the next multiple:
+reaches the next multiple. The hours counter it uses is the position's own,
+else the nearest one on a position above it, the same counter the item's age
+comes from: a seal with no meter of its own counts its pump's hours. When the
+counter is on a position above, the line says so (*counted on BP-2 hours (on
+Booster pump BP-2)*).
 
 1. If the position has an hours counter with a reading, it starts from the
    latest reading and goes forward through the plan.

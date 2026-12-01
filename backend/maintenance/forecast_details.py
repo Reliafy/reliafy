@@ -184,7 +184,7 @@ def _map_for(m: Maintenance, node: dict, root, today: date, far: date, reading):
             if hm["basis"].get("reading") is None:  # a duty, no reading: count from 0 h today
                 hm = {**hm, "basis": {**hm["basis"], "reading": {"value": 0.0, "on": today.isoformat()}}}
             return hm, duty is not None
-    counter = svc._counter_on(m.s, m.org, node["id"], "hours")
+    counter = m._use_counter(node["id"], "hours")  # its own, else the nearest above (as ages)
     readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
     value = float(reading or 0.0)
     rate = svc._rate(readings) if len(readings) >= 2 else None
