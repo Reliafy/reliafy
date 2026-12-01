@@ -344,15 +344,23 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           const facts = columnFacts(cols);
           const { mapping: map, unit: guessedUnit } = fitFromReading(
             datasetReading(full, { ...cols, facts }).reading, facts, cols.n_rows);
+          // No failures at all: nothing to fit, so the Model step opens on the zero-failure bound.
+          const st = map.x ? statusSummary(map, facts, cols.n_rows) : null;
+          const noFailures = !!st && st.failed === 0 && st.running > 0 && st.left === 0 && st.interval === 0;
           // Only with its unit known: otherwise the Model step asks for it first.
-          if (map.x && unitSettled(guessedUnit)) {
-            const res = await fitModel("weibull", null, map, { datasetId: initialDatasetId, unit: guessedUnit });
-            setDetail(full);
-            setSplit(null);
-            setResult(res);
-            setName(defaultFitName(res.distribution, { sourceName: full.name }));
-            setStep(4);
-            return;
+          if (map.x && unitSettled(guessedUnit) && !noFailures) {
+            try {
+              const res = await fitModel("weibull", null, map, { datasetId: initialDatasetId, unit: guessedUnit });
+              setDetail(full);
+              setSplit(null);
+              setResult(res);
+              setName(defaultFitName(res.distribution, { sourceName: full.name }));
+              setStep(4);
+              return;
+            } catch (err) {
+              // The dataset is fine; the quick fit isn't: the Model step says why, with the data kept.
+              setError(err.message);
+            }
           }
         }
         setDetail(full);

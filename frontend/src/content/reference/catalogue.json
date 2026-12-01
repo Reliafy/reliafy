@@ -442,7 +442,7 @@
         },
         {
           "id": "discretized_lognormal",
-          "name": "Discretized lognormal",
+          "name": "Discretised lognormal",
           "params": [
             {
               "name": "mu",
@@ -464,7 +464,7 @@
         },
         {
           "id": "discretized_gamma",
-          "name": "Discretized gamma",
+          "name": "Discretised gamma",
           "params": [
             {
               "name": "alpha",
@@ -486,7 +486,7 @@
         },
         {
           "id": "discretized_loglogistic",
-          "name": "Discretized log-logistic",
+          "name": "Discretised log-logistic",
           "params": [
             {
               "name": "alpha",

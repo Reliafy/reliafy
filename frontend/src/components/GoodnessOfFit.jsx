@@ -8,6 +8,14 @@ import { gofTestLive, gofTestModel } from "../api.js";
 // what Best fit does.
 const fmt = (v) => formatNumber(v, { sig: 5 });
 
+// An Anderson-Darling statistic, always to three decimals, so a column of them
+// lines up and reads alike (0.640 next to 0.638, never 0.64).
+export function formatAd(v) {
+  const n = Number(v);
+  if (v == null || v === "" || !Number.isFinite(n)) return "\u2014";
+  return n.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+}
+
 // ``note`` qualifies the numbers, e.g. a Cox model's AIC is on its partial
 // likelihood and compares only with other Cox models (SurPyval 0.23, #604).
 // ``bestFit`` (the fit chose among distributions) drops the pointer to it.
@@ -58,7 +66,7 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
       {!bare && <div className="gofh">Goodness-of-fit test <span className="gof-sub">{test.test}</span></div>}
       <div className="gofr">
         <span className="gk">Statistic</span>
-        <span className="gv">{test.statistic != null ? fmt(test.statistic) : "\u2014"}</span>
+        <span className="gv">{formatAd(test.statistic)}</span>
       </div>
       <div className="gofr">
         <span className="gk">p-value{test.n_boot ? <span className="gof-sub"> · {test.n_boot} refits</span> : null}</span>

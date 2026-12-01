@@ -237,6 +237,10 @@ def test_link_read_and_unlink_over_rest(client):
     link = r.json()
     listed = client.get("/api/maintenance/position-models", params={"position_ids": pump}).json()["links"]
     assert [x["id"] for x in listed] == [link["id"]] and listed[0]["model"]["kind"] == "Weibull"
+    # A model's own page asks only for the links to it (model_id): quick, and nothing else described.
+    mine = client.get("/api/maintenance/position-models", params={"model_id": SAMPLE}).json()["links"]
+    assert [x["id"] for x in mine] == [link["id"]]
+    assert client.get("/api/maintenance/position-models", params={"model_id": "not-linked"}).json()["links"] == []
     full = client.get(f"/api/maintenance/position-models/{link['id']}").json()
     assert full["curves"]["sf"] and full["source_text"].startswith("Assigned")
     bad = client.post(f"/api/maintenance/positions/{pump}/models", json={"fit": True})

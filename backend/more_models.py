@@ -61,9 +61,9 @@ BOUNDED = {
 # Discretize(Weibull) is the discrete Weibull already listed, and
 # Discretize(Exponential) the geometric, so neither is repeated.
 DISCRETIZED = {
-    "discretized_lognormal": {"name": "Discretized lognormal", "dist": Discretize(LogNormal), "more": True},
-    "discretized_gamma": {"name": "Discretized gamma", "dist": Discretize(Gamma), "more": True},
-    "discretized_loglogistic": {"name": "Discretized log-logistic", "dist": Discretize(LogLogistic),
+    "discretized_lognormal": {"name": "Discretised lognormal", "dist": Discretize(LogNormal), "more": True},
+    "discretized_gamma": {"name": "Discretised gamma", "dist": Discretize(Gamma), "more": True},
+    "discretized_loglogistic": {"name": "Discretised log-logistic", "dist": Discretize(LogLogistic),
                                 "more": True},
 }
 

@@ -1120,8 +1120,10 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
         "params": rows,
         "hazard_ratios": hazard_ratios(rows, marker, unit=unit, marker_unit=marker_unit, link=link),
         "path": {"sample": _sample_paths(items), **new_path},
+        # The band is two-sided at 1 - alpha_ci (90%), said with the curve so the chart names its level.
         "survival_new": {"x": new_dict["x"], "sf": new_dict["sf"], "sf_lower": new_dict["sf_lower"],
-                         "sf_upper": new_dict["sf_upper"], "remaining_life": new_dict["remaining_life"]},
+                         "sf_upper": new_dict["sf_upper"], "remaining_life": new_dict["remaining_life"],
+                         "alpha_ci": ALPHA_CI},
         "horizons": h,
         "risk": risk,
         "notes": all_notes,

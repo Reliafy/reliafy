@@ -168,6 +168,11 @@
 .mf-check-plot { flex: 1 1 auto; min-height: 140px; display: flex; flex-direction: column; }
 .mf-check-plot .plot-fill { min-height: 130px; }
 .mf-check-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: var(--fs-13); }
+/* In the side column the checks keep their own height and the column scrolls:
+   shrunk to share it, a card's body (the goodness-of-fit test's button) went
+   to nothing on a laptop screen. */
+.mf-l3-side > .mf-check { flex: none; }
+.mf-l3-side > .mf-check > .mf-check-body { flex: none; }
 .mf-check-foot { flex: none; padding-top: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
 .mf-check-foot .muted-line { margin: 0; }
 .mf-check .mini-table { width: 100%; }
@@ -244,6 +249,10 @@
 .mf-body .calc-main { min-height: 0; display: flex; flex-direction: column; }
 .mf-body .calc-main > .calc-table { flex: none; }
 .mf-body .calc-side-rail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-self: stretch; }
+/* Side cards keep their own height and the rail scrolls, so no card is cut
+   off mid-line on a laptop screen. */
+.mf-body .calc-side-rail > *,
+.detail-panel .aside.mf-side > * { flex: none; }
 .mf-body .tvc-calc .tvc-plot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
 /* The covariates as one compact row above the chart (regressions). */
@@ -325,6 +334,7 @@
   .mf-check-plot { flex: none; }
   .mf-check-plot .plot-fill { height: 260px; min-height: 260px; }
   .mf-check-body { max-height: 50vh; }
+  .mf-l3-side .mf-check-body { max-height: none; }
   .mf-l3-side, .mf-l5-side { overflow: visible; }
   .detail-panel.mf-l6 { display: flex; flex-direction: column; overflow: visible; }
   .gof-card.mf-scroll-card { flex: none; }

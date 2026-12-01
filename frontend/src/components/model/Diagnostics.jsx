@@ -12,7 +12,7 @@ import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
 import { getModelValidation, getResiduals } from "../../api.js";
-import { FitTest, PValueButton, useGofPValue } from "../GoodnessOfFit.jsx";
+import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
 import { formatNumber } from "../../format.js";
 import { bestFitSentence, compareRows, criterionLabel } from "../../lifeResults.js";
 import { COLORWAY, DATA_INK, dataPoints, fitLine, referenceShape, legendBg } from "../../plotTheme.js";
@@ -158,7 +158,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
                   </td>
-                  {hasAd && <td>{adOf[r.id] != null ? formatNumber(adOf[r.id], { sig: 3 }) : "—"}</td>}
+                  {hasAd && <td>{formatAd(adOf[r.id])}</td>}
                 </tr>
               );
             })}

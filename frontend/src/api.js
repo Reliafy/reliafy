@@ -4126,8 +4126,11 @@ export function getPositionModelUses(positionId) {
   return request(`/api/maintenance/positions/${encodeURIComponent(positionId)}/model-uses`);
 }
 
-export function listPositionModels(positionIds, { within = null } = {}) {
-  return request(`/api/maintenance/position-models${positionsQuery(positionIds, within)}`);
+// ``modelId``: only the links to that saved model (a model's own page asks whether positions use it).
+export function listPositionModels(positionIds, { within = null, modelId = null } = {}) {
+  const q = positionsQuery(positionIds, within);
+  const m = modelId ? `model_id=${encodeURIComponent(modelId)}` : "";
+  return request(`/api/maintenance/position-models${m ? (q ? `${q}&${m}` : `?${m}`) : q}`);
 }
 // One attached model in full (the panel): parameters, plot lines, data, what uses it.
 export function getPositionModel(linkId, { age } = {}) {
