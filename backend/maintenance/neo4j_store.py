@@ -350,6 +350,9 @@ class Neo4jGraphStore:
     their results are those of ``store.GraphStore``; with no log given, the log
     (and the time series) live in an in-memory SQLite database (for tests)."""
 
+    # Every query is a round trip: whole-register reads go in bulk (Maintenance._read_in_bulk).
+    bulk_reads = True
+
     def __init__(self, conn: Neo4jConnection, projectors: dict[str, Projector], log=None, series=None,
                  version: int = 1, namespace: str = "", snapshots=None):
         self.conn = conn

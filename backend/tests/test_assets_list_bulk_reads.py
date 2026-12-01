@@ -14,9 +14,16 @@ ORG = "org-bulk"
 READS = ("node", "nodes", "out", "inn", "pairs", "edge", "edges_written")
 
 
+def _maintenance():
+    """A Maintenance whose store reads in bulk (as Neo4j's does; SQLite's reads row by row)."""
+    m = Maintenance(GraphStore(":memory:", PROJECTORS), ORG, "tester", as_of="2026-12-01")
+    m.s.bulk_reads = True
+    return m
+
+
 @pytest.fixture()
 def m():
-    return Maintenance(GraphStore(":memory:", PROJECTORS), ORG, "tester", as_of="2026-12-01")
+    return _maintenance()
 
 
 def _site(m, k: int) -> None:
@@ -58,8 +65,9 @@ def _register(m, sites: int) -> None:
         m.build_item(product, f"W{k}", dry_run=False)
 
 
-def _row_by_row(monkeypatch):
+def _row_by_row(m, monkeypatch):
     monkeypatch.setattr(Maintenance, "_read_in_bulk", lambda self, *a: contextlib.nullcontext())
+    m.s.read_cache.clear()  # worked out again, not the kept answer
 
 
 def _count_reads(m) -> list:
@@ -80,7 +88,7 @@ def _count_reads(m) -> list:
 def test_the_same_answers_as_row_by_row(m, monkeypatch):
     _register(m, 2)
     bulk = (m.places(), m.product_items_list())
-    _row_by_row(monkeypatch)
+    _row_by_row(m, monkeypatch)
     assert (m.places(), m.product_items_list()) == bulk
     # Real numbers, not blanks from a read that missed something.
     places, items = bulk
@@ -98,7 +106,7 @@ def test_store_queries_dont_grow_with_the_register(m):
     m.product_items_list()
     small_items = n[0] - small
 
-    big = Maintenance(GraphStore(":memory:", PROJECTORS), ORG, "tester", as_of="2026-12-01")
+    big = _maintenance()
     _register(big, 4)
     n = _count_reads(big)
     big.places()
@@ -127,3 +135,19 @@ def test_bulk_view_gives_the_stores_ends_in_its_order(m):
     # A copy each time: changing one answer doesn't change the next.
     view.node(ORG, pump)["name"] = "changed"
     assert view.node(ORG, pump)["name"] == "Plant 0 pump"
+
+
+def test_the_list_is_kept_until_the_graph_changes(m):
+    """A second load in the same day is the kept answer, asking the store nothing; any
+    change works it out again."""
+    _register(m, 1)
+    first = m.places()
+    n = _count_reads(m)
+    assert m.places() == first
+    assert n[0] <= 2  # the read token only
+    m.create_location("Site new")
+    assert "Site new" in [p["name"] for p in m.places()["places"]]
+    # Another day: worked out again for that day.
+    now = {p["name"]: p["overdue"] for p in m.places()["places"]}
+    later = {p["name"]: p["overdue"] for p in Maintenance(m.s, ORG, "tester", as_of="2027-06-01").places()["places"]}
+    assert later["Site 0"] > now["Site 0"]

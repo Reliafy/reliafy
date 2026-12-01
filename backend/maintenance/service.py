@@ -3357,11 +3357,14 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
     def _read_in_bulk(self, labels=BULK_LABELS, types=BULK_TYPES):
         """Within it, the store's node, out and inn answer from one bulk read of these
         labels and edge types (bulk_view.py): the same answers, in a fixed number of
-        store queries instead of several per row. For reads only."""
+        store queries instead of several per row. For reads only. Only on a store whose
+        every query is a round trip (bulk_reads: Neo4j); on SQLite in the process a
+        query costs microseconds, and reading row by row is quicker than reading it all
+        (measured on tst, Dec 2026)."""
         from backend.maintenance.bulk_view import BulkView
 
         real = self.s
-        if isinstance(real, BulkView) or not hasattr(real, "edges_written"):
+        if isinstance(real, BulkView) or not getattr(real, "bulk_reads", False):
             yield
             return
         self.s = BulkView(real, self.org, labels, types)
@@ -14466,9 +14469,17 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         return [build(loc) for loc in sorted(children.get(None, []), key=lambda c: c["name"].lower())]
 
     def places(self, horizon_days: int = 30) -> dict:
-        """The Assets list (_places), read in bulk: a fixed number of store queries."""
-        with self._read_in_bulk():
-            return self._places(horizon_days)
+        """The Assets list (_places), read in bulk: a fixed number of store queries, and
+        kept until the graph changes (read_cache.py; the day, the time zone and work
+        management are in the key; automated readings are checked on each use)."""
+        from backend.maintenance.read_cache import cached
+
+        def compute() -> dict:
+            with self._read_in_bulk():
+                return self._places(horizon_days)
+
+        key = ("places", self.org, horizon_days, self.today(), str(self.tz), work_management_on())
+        return cached(self.s, key, compute, series=True)
 
     def _places(self, horizon_days: int = 30) -> dict:
         """The assets: each top-level location (a place with nothing above it: a house,
