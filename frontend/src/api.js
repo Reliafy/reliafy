@@ -3644,6 +3644,10 @@ export function updateMaintenancePart(partId, body) {
 export function addMeasurementPoint(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/points`, body);
 }
+// A counter on a location (an asset such as a generator set): it ages every position there.
+export function addLocationMeasurementPoint(locationId, body) {
+  return postJson(`/api/maintenance/locations/${encodeURIComponent(locationId)}/points`, body);
+}
 // A measurement point on an item: it travels with the item.
 export function addItemMeasurementPoint(itemId, body) {
   return postJson(`/api/maintenance/items/${itemId}/points`, body);
@@ -3651,14 +3655,15 @@ export function addItemMeasurementPoint(itemId, body) {
 // The measurement points on several positions and items at once (the
 // Explorer's Measurements tab: a branch of the tree): {points, more}. Asked in
 // batches so a big branch doesn't make one very long address.
-export async function listMeasurementPoints({ positionIds = [], itemIds = [] } = {}) {
+export async function listMeasurementPoints({ positionIds = [], itemIds = [], locationIds = [] } = {}) {
   const BATCH = 80;
   const asks = [];
-  for (let i = 0; i < Math.max(positionIds.length, itemIds.length); i += BATCH) {
+  for (let i = 0; i < Math.max(positionIds.length, itemIds.length, locationIds.length); i += BATCH) {
     const q = new URLSearchParams();
-    const ps = positionIds.slice(i, i + BATCH), is = itemIds.slice(i, i + BATCH);
+    const ps = positionIds.slice(i, i + BATCH), is = itemIds.slice(i, i + BATCH), ls = locationIds.slice(i, i + BATCH);
     if (ps.length) q.set("position_ids", ps.join(","));
     if (is.length) q.set("item_ids", is.join(","));
+    if (ls.length) q.set("location_ids", ls.join(","));
     asks.push(request(`/api/maintenance/points?${q}`));
   }
   const got = await Promise.all(asks);

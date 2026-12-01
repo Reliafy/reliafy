@@ -8,6 +8,7 @@
 // These are the page's pure parts, tested in quickForecast.test.js; drawn by views/ForecastTool.jsx.
 
 import { parseAges } from "./sparesForecast.js";
+import { typedNumber } from "./typedNumber.js";
 
 export const RUNNING = [
   { value: "all", label: "all the time" },
@@ -54,7 +55,7 @@ export const BLANK = {
 // The units a typed life (and its age) can be in; hours by default. A saved model brings its own.
 export const PART_UNITS = ["hours", "days", "weeks", "months", "years", "cycles", "starts", "km", "miles", "operations"];
 
-const num = (v) => (String(v ?? "").trim() === "" ? null : Number(String(v).replace(/,/g, "")));
+const num = (v) => typedNumber(v);
 const HOURS = new Set(["h", "hr", "hrs", "hour", "hours", "operating hours", "running hours"]);
 const CALENDAR = new Set(["day", "days", "week", "weeks", "month", "months", "year", "years"]);
 export const isHours = (unit) => HOURS.has(String(unit || "").trim().toLowerCase());
@@ -175,7 +176,7 @@ export const windowWords = (out) => out?.window?.text || horizonWords(out?.month
 export function formWindowWords(f) {
   const hu = f.horizonUnit || "months";
   if (hu === "months") return horizonWords(f.horizon);
-  const v = Number(String(f.horizon).replace(/,/g, ""));
+  const v = typedNumber(f.horizon);
   const one = v === 1 && hu.endsWith("s") ? hu.slice(0, -1) : hu;
   return `the next ${Number.isFinite(v) ? v.toLocaleString("en-GB") : f.horizon} ${one}`;
 }

@@ -641,9 +641,9 @@ PACKAGES: Table = {
 }
 
 MEASUREMENTS: Table = {
-    "add_point": ("", "position_id item_id name kind unit source tag alarm_above alarm_below range_min range_max",
-                  """Something measured on a position (position_id) or an item (item_id: a meter it carries; its
-        tasks by use go by it). kind counter (default condition): use, only goes up (run hours, cycles, km);
+    "add_point": ("", "position_id item_id location_id name kind unit source tag alarm_above alarm_below range_min "
+                  "range_max", """Something measured on a position (position_id), an item (item_id: a meter it
+        carries; its tasks by use go by it) or a location (location_id: a counter only, for every position there). kind counter (default condition): use, only goes up (run hours, cycles, km);
         condition: vibration, temperature, wear, with alarm limits (a reading past one opens an inspection);
         setting: a value someone sets (output %, hours a day, a setpoint), held until the next change, never
         alarmed or due; range_min / range_max refuse values outside them (a sanity check). source manual (default:
@@ -2472,7 +2472,7 @@ def register() -> None:
     @tool("maintenance_measurements", _WRITE, "Measurement points and readings", MEASUREMENTS)
     def maintenance_measurements(action: _choice(MEASUREMENTS), ctx: Context, point_id: str | None = None,
                                  position_id: str | None = None, item_id: str | None = None,
-                                 name: str | None = None,
+                                 location_id: str | None = None, name: str | None = None,
                                  kind: Literal["counter", "condition", "setting"] | None = None,
                                  range_min: Annotated[float | None, Field(description=(
                                      "The lowest value allowed (a setting's sanity check, not an alarm)."))] = None,
@@ -2505,9 +2505,9 @@ def register() -> None:
         open inspections. Reading ids are in maintenance get.measurement_point."""
         m = m_for(ctx)
         if action == "add_point":
-            return run(m.add_point, position_id, name or "", _d(kind, "condition"), unit or "",
+            return run(m.add_point, position_id, name or "", _d(kind, "counter" if location_id else "condition"), unit or "",
                        _d(source, "manual"), tag or "", alarm_above, alarm_below, item_id=item_id,
-                       range_min=range_min, range_max=range_max)
+                       range_min=range_min, range_max=range_max, location_id=location_id)
         if action == "update_point":
             kwargs = {}
             if name is not None:

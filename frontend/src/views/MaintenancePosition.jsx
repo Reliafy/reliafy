@@ -66,6 +66,7 @@ import { DateInput, TimeInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import { COUNTER_UNITS } from "../lifeUnits.js";
+import { typedNumber } from "../typedNumber.js";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -907,9 +908,9 @@ export function PointReadingModal({ point, onClose, onDone }) {
   const zone = workspaceZoneName();
   const setting = point.kind === "setting";
   return (
-    <FormModal title={`${setting ? "New setting" : "Reading"}: ${point.name}`} submitLabel="Save" canSubmit={value !== ""} onClose={onClose}
-               onSubmit={async () => onDone(await recordMeasurementReading(point.id, Number(value), on, time ? workspaceMoment(on, time) : undefined))}>
-      <Field label={`${setting ? "Set to" : "Reading"}${point.unit ? ` (${point.unit})` : ""}`}><input type="number" step="any" autoFocus value={value}
+    <FormModal title={`${setting ? "New setting" : "Reading"}: ${point.name}`} submitLabel="Save" canSubmit={Number.isFinite(typedNumber(value))} onClose={onClose}
+               onSubmit={async () => onDone(await recordMeasurementReading(point.id, typedNumber(value), on, time ? workspaceMoment(on, time) : undefined))}>
+      <Field label={`${setting ? "Set to" : "Reading"}${point.unit ? ` (${point.unit})` : ""}`}><input type="text" inputMode="decimal" autoFocus value={value}
              placeholder={point.reading != null ? `${setting ? "now" : "last"}: ${point.reading}` : ""} onChange={(e) => setValue(e.target.value)} /></Field>
       <Field label={setting ? "Changed on" : "Read on"}><DateInput value={on} max={today()} onChange={(e) => setOn(e.target.value)} /></Field>
       <Field label={`At, ${zone} time (clear it if not known)`}><TimeInput value={time} onChange={(e) => setTime(e.target.value)} /></Field>

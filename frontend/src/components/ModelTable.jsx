@@ -632,7 +632,7 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
       <p className="rw-fhelp">
         {link
           ? `${name || "This model"}'s parameters were typed in. Change them here: every position, RBD block and calculation that uses it takes the new numbers.`
-          : `A life model from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to Models (with no data behind it, so its row says Assumed) and attached to ${position.name}.`}
+          : `A life model from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to Models (with no data behind it, so its row says where the numbers came from) and attached to ${position.name}.`}
       </p>
       <ParamsFields f={f} />
     </Modal>
@@ -650,7 +650,7 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
       <h3>Add a life model to {position.name}</h3>
       <p>
         How it fails over time, from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to
-        Models (its row says Assumed: no data behind it) and attached here.
+        Models (its row says where the numbers came from: no data behind it) and attached here.
         {onFit && <> Have its failure history? <button type="button" className="link" onClick={onFit}>Fit one from it instead</button>.</>}
       </p>
       <div className="ml-add-life-form">

@@ -6,6 +6,7 @@
 import { formatNumber, formatPercent, singularUnit } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { calendarUnit, convertTime } from "./friendlyTime.js";
+import { ungroup } from "./typedNumber.js";
 
 // ΔAIC below 2: the data can't tell the two apart (Burnham and Anderson).
 export const ABOUT_AS_GOOD = 2;
@@ -198,7 +199,7 @@ const sameWord = (a, b) => singularUnit(String(a ?? "").trim().toLowerCase())
 // cycles" on a model in cycles is 500. A calendar unit on a model whose unit
 // isn't calendar time (or has none) can't be converted, and says so.
 export function checkTime(text, { optional = false, example = null, unit = null } = {}) {
-  const raw = String(text ?? "").trim().replace(/,/g, "");
+  const raw = ungroup(String(text ?? "").trim());
   const eg = example != null && Number.isFinite(Number(example)) && Number(example) > 0
     ? `, e.g. ${Number(example).toLocaleString("en-US", { maximumFractionDigits: 6 })}` : "";
   if (raw === "") {

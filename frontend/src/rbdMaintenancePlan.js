@@ -15,6 +15,7 @@
 // time", so running hours are calendar hours. Blocks saved before the basis kept a replacement's
 // running hours in operating_interval: withTaskBasis reads them as a running-hours task.
 import { hoursPerUnit, unitAbbr } from "./components/rbdModelText.js";
+import { ungroup } from "./typedNumber.js";
 
 // What the installed library takes, when the server doesn't say (a tree plan carries its own
 // `supports`, found by capability). Restoration and shutdowns saved in the tree before the library
@@ -132,7 +133,7 @@ export function calendarNote(value, data = {}, u = "") {
 // Costs: a number or a min–max range ("300–700"), drawn uniformly at each action
 // ---------------------------------------------------------------------------------------------
 export function parseCost(text) {
-  const t = String(text ?? "").trim().replace(/,/g, "");
+  const t = ungroup(String(text ?? "").trim());
   if (!t) return { value: null, error: null };
   const m = t.match(/^(\d*\.?\d+(?:e[+-]?\d+)?)\s*(?:-|–|—|to)\s*(\d*\.?\d+(?:e[+-]?\d+)?)$/i);
   if (m) {
@@ -165,7 +166,7 @@ export function parsePercent(text) {
 export const percentText = (v) => (finite(v) ? String(Number((Number(v) * 100).toPrecision(6))) : "");
 
 export function parseNumber(text, { positive = false, max = null } = {}) {
-  const t = String(text ?? "").trim();
+  const t = ungroup(String(text ?? "").trim());
   if (!t) return { value: null, error: null };
   const x = Number(t);
   if (!Number.isFinite(x) || x < 0 || (positive && x === 0) || (max != null && x > max)) {

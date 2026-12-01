@@ -34,6 +34,7 @@ import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
+import { typedNumber } from "../typedNumber.js";
 
 // Decisions › Forecasts › Spares, Hours and Cost forecast: one quick forecast tool (forecast plan step 1,
 // Nov 2026; quickForecast.js says what each part does). One inputs card on a grid: units, running and the
@@ -567,7 +568,7 @@ function ByPeriodRecords({ out, money }) {
 function recordsWindow(span) {
   const wrong = windowProblem(span);
   if (wrong) return { invalid: wrong };
-  const v = Number(String(span.value).replace(/,/g, ""));
+  const v = typedNumber(span.value);
   if (span.unit === "months" && [12, 24, 36, 60].includes(v)) return { months: v };
   return { window: v, windowUnit: span.unit === HOURS_WINDOW ? "hours" : span.unit };
 }

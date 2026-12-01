@@ -461,12 +461,30 @@ test("Add a counter… on an asset's Summary says which parts it ages and saves 
     await expect(form).toContainText(`It ages Starter ${tag}: its life is in starts.`);
     if (process.env.SMOKE_SHOTS_DIR) await form.screenshot({ path: `${process.env.SMOKE_SHOTS_DIR}/add-counter-${width}.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // The first reading starts blank (a 0 there once took "2900" as 29,000): Add counter waits for it.
+    const first = form.getByRole("textbox", { name: "First reading" });
+    await expect(first).toHaveValue("");
+    await expect(form.getByRole("button", { name: "Add counter" })).toBeDisabled();
     if (width > 720) {
+      await first.click();
+      await page.keyboard.type("2,900");
+      await expect(form.getByRole("textbox", { name: "First reading" })).toHaveValue("2,900");
       await form.getByLabel("Read on").fill("02/06/2025");
       await form.getByLabel("Read on").press("Tab");
       await form.getByRole("button", { name: "Add counter" }).click();
       await expect(form).toHaveCount(0);
-      await expect(page.getByRole("region", { name: "Measurements", exact: true })).toContainText("Starts counter");
+      // Listed at once, with its reading; Readings… adds a backdated one under it, with the history.
+      const listed = page.getByRole("region", { name: "Measurements", exact: true });
+      await expect(listed).toContainText("2,900 starts");
+      await listed.getByRole("button", { name: /^Add a reading to Starts counter/ }).click();
+      const add = page.getByRole("form", { name: "Add a reading to Starts counter" });
+      await add.getByRole("textbox", { name: "Reading" }).fill("3 100");
+      await add.getByLabel("Read on").fill("01/09/2025");
+      await add.getByLabel("Read on").press("Tab");
+      await add.getByRole("button", { name: "Add reading" }).click();
+      await expect(listed).toContainText("3,100");
+      await expect(listed).toContainText("read 1 Sep 2025");
+      await expect(listed).toContainText("2 Jun 2025");
       await expectHealthy(page, problems, { label: "Add a counter" });
     } else {
       await form.getByRole("button", { name: "Cancel" }).click();

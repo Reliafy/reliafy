@@ -34,3 +34,16 @@ test("nothing in the unit yet says so; names and keys", () => {
   assert.equal(counterName("flight hours"), "Flight hours counter");
   assert.equal(unitKey("Start"), "starts");
 });
+
+test("a counter on an asset that's a location ages the positions there", () => {
+  const set = new Map([
+    ["g3", { type: "loc", kids: ["eng", "st"], ref: { name: "G-3" } }],
+    ["eng", { type: "pos", kids: ["inj"], ref: { name: "Engine" } }],
+    ["inj", { type: "pos", kids: [], ref: { name: "Injector" } }],
+    ["st", { type: "pos", kids: [], ref: { name: "Starter motor" } }],
+  ]);
+  const models = [{ position_id: "eng", unit: "hours" }, { position_id: "inj", unit: "hours" }, { position_id: "st", unit: "starts" }];
+  assert.deepEqual(agedBy({ rootKey: "g3", unit: "hours", rows: set, models }).ages.map((x) => x.name), ["Engine", "Injector"]);
+  const own = agedBy({ rootKey: "g3", unit: "starts", rows: set, models, counters: [{ position_id: "st", unit: "starts" }] });
+  assert.deepEqual(own.own.map((x) => x.name), ["Starter motor"]);
+});

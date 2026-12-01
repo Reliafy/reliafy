@@ -42,7 +42,8 @@ missions of different lengths sit side by side under it. Each model row shows:
   worse.
 - **Mean life** (or **B10 life**, from **Columns…**).
 - **Data behind it**: how much data is behind it, in one word (Rough, Fair, Good;
-  Assumed for typed-in numbers; Stale when failures have been recorded since
+  for typed-in numbers, where they came from: Supplier's figure, Handbook or
+  Our estimate, or Assumed when no source was given; Stale when failures have been recorded since
   it was fitted).
 - **Used by**: the RCM decisions that link it as evidence, and RBD blocks on it.
 

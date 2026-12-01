@@ -146,7 +146,8 @@ list; critical spares with min_on_hand).
 create_group for positions that back each other up (duty and standby, 'either one is enough': k = 1; \
 mode standby with standby cold/warm/hot, start_probability, dormancy for warm). One set per position. \
 generate_rbd, build_rbd, missions and impact rely on it.
-7. Meters and condition: maintenance measurements.add_point (counter: run hours, cycles; condition: vibration, \
+7. Meters and condition: maintenance measurements.add_point (counter: run hours, cycles, on a position, or on a \
+location with location_id to count every position there; condition: vibration, \
 temperature, with alarm limits; setting: a value someone sets, such as a chlorinator's output % or a pump \
 timer's hours a day, held until the next change, never alarmed or due, range_min / range_max as a sanity check), \
 then record readings. An existing point becomes a setting with measurements.update_point kind setting. One on the \

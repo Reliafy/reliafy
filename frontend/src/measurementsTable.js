@@ -17,6 +17,7 @@ import {
   STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReadingOn, placeOf, pointChip,
   pointState, readingDue, recentValues, withUnit,
 } from "./measurementsTab.js";
+import { typedNumber } from "./typedNumber.js";
 
 export { nextSort, sortParam };
 
@@ -185,10 +186,9 @@ export function sortRows(rows, keys = []) {
 // A value typed in the Record box: a number, or the reason it isn't one (or is
 // outside a setting's allowed range).
 export function checkValue(text, point) {
-  const t = String(text ?? "").trim().replace(",", ".");
-  if (t === "") return { error: "Type a value" };
-  const v = Number(t);
-  if (!Number.isFinite(v)) return { error: "Not a number" };
+  const v = typedNumber(text);
+  if (v === null) return { error: "Type a value" };
+  if (!Number.isFinite(v)) return { error: "Not a number: write 2,900 or 2900; a decimal takes a point" };
   if (point.uses !== undefined && point.position) return v > 0 ? { value: v } : { error: "The quantity must be more than 0" };
   if (isSetting(point)) {
     if (point.range_min != null && v < point.range_min) return { error: `Lowest allowed is ${withUnit(point.range_min, point.unit || "")}` };

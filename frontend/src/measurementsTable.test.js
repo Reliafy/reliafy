@@ -72,9 +72,12 @@ test("search over every column, sort worst first by default or by a column, blan
 });
 
 test("a value typed in place: a number, inside a setting's range, a counter only up", () => {
-  assert.deepEqual(checkValue("12,5", pt()), { value: 12.5 });
+  assert.deepEqual(checkValue("12.5", pt()), { value: 12.5 });
+  // A comma groups thousands (2,900 was once read as 2.9); one anywhere else isn't a number.
+  for (const t of ["2,900", "2900", "2 900"]) assert.deepEqual(checkValue(t, pt()), { value: 2900 });
+  assert.match(checkValue("12,5", pt()).error, /^Not a number/);
   assert.equal(checkValue("", pt()).error, "Type a value");
-  assert.equal(checkValue("abc", pt()).error, "Not a number");
+  assert.match(checkValue("abc", pt()).error, /^Not a number/);
   const heater = pt({ kind: "setting", unit: "°C", range_min: 10, range_max: 40 });
   assert.equal(checkValue("45", heater).error, "Highest allowed is 40 °C");
   assert.equal(checkValue("5", heater).error, "Lowest allowed is 10 °C");

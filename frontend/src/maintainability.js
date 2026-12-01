@@ -3,6 +3,8 @@
 // computes from. Pure functions; the pages draw them. The maths is the
 // server's (backend/services/maintainability.py).
 
+import { ungroup } from "./typedNumber.js";
+
 export const MAINTAINABILITY_PATH = "/maintainability";
 export const MAINTAINABILITY_GUIDE = "maintainability-prediction";
 
@@ -40,7 +42,7 @@ export function emptyForm() {
 }
 
 const num = (s) => {
-  const t = String(s ?? "").trim().replace(/,/g, "");
+  const t = ungroup(String(s ?? "").trim());
   if (!t) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : NaN;
