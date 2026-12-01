@@ -102,6 +102,14 @@ its position, into every empty position inside it, all on one date. **Check**
 lists them first; **Undo** takes them back while nothing has changed. Then fit
 any part that went in on another date (a replacement) on its own.
 
+Parts whose life is counted in use (hours run, landings, starts) take their
+age from a counter. On the asset's (or a position's) **Summary**, under
+**Measurements**, **Add a counter…** asks what it counts (hours, flight hours,
+landings, starts, cycles, km and so on) and its first reading: the value on a
+day, 0 on the day a new unit went in. It says which parts it ages: every part
+here and below with a life model in that unit, unless one has a nearer counter
+in the same unit. Record later readings on the Monitoring tab.
+
 When the item is changed, press **Replace…** beside it (or in the position's
 **⋯** menu). Say when, why the old one came out (it failed, with how, or it
 was still working) and the new item's serial: a replacement is a renewal, so
