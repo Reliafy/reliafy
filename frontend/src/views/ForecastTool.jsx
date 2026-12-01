@@ -29,7 +29,7 @@ import {
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
-import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote } from "../forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, windowProblem } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -272,8 +272,9 @@ function FromRecords({ view, from, root }) {
     return () => { live = false; clearTimeout(t); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const out = got.out;
-  const busy = got.key !== key;
-  const refused = !busy && got.error && out ? got.error : null;
+  // A window typed wrong is refused where it's typed; the last answer isn't left standing in for it.
+  const busy = !ask.invalid && got.key !== key;
+  const refused = ask.invalid || (!busy && got.error && out ? got.error : null);
   const h = out ? headline(out, view.value, money) : null;
   const rows = out ? tableRows(out.lines) : [];
   const total = out?.lines?.totals;
@@ -306,7 +307,7 @@ function FromRecords({ view, from, root }) {
                           <DateInput aria-label="The window's first day" value={firstDay} min={today()}
                                      onChange={(e) => setFirstDay(e.target.value || today())} />
                           <span className="ft-window-word">for</span>
-                          <QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={ask.invalid}
+                          <QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={!!ask.invalid}
                                          units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
                                          onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
                                          onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
@@ -562,10 +563,11 @@ function ByPeriodRecords({ out, money }) {
 }
 
 // The Explorer forecast's window as the server takes it: {months} for 12, 24, 36 or 60 months, else
-// {window, windowUnit}; {invalid} for a value that isn't a number above 0 (nothing is asked).
+// {window, windowUnit}; {invalid: what's wrong} for one that can't be asked (nothing is asked).
 function recordsWindow(span) {
+  const wrong = windowProblem(span);
+  if (wrong) return { invalid: wrong };
   const v = Number(String(span.value).replace(/,/g, ""));
-  if (!(v > 0)) return { invalid: true };
   if (span.unit === "months" && [12, 24, 36, 60].includes(v)) return { months: v };
   return { window: v, windowUnit: span.unit === HOURS_WINDOW ? "hours" : span.unit };
 }

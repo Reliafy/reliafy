@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, spanToDay, tableRows, windowLastDay, windowNote } from "./forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -230,4 +230,18 @@ test("the line under the window: offers operating hours, says an hours window's 
   assert.equal(windowNote({ value: "2000", unit: "operating hours" }, { of: { window: { conversion: conv } } }, null), conv);
   assert.match(windowNote({ value: "2000", unit: "operating hours" }, null, null), /operating plan/);
   assert.equal(windowNote({ value: "2000", unit: "operating hours" }, {}, "BP-2 has no duty and no hours readings"), "");
+});
+
+// #992: a date typed into the window's length is refused as you type, with what to do instead.
+test("the window as typed: a date, a word, nothing or a part month is said; a number is fine", () => {
+  assert.match(windowProblem({ value: "29 Dec", unit: "months" }), /"29 Dec" is a date, not a length.*"to"/);
+  assert.match(windowProblem({ value: "29/12", unit: "days" }), /is a date/);
+  assert.match(windowProblem({ value: "soon", unit: "days" }), /isn't a number/);
+  assert.match(windowProblem({ value: "", unit: "days" }), /Type how long/);
+  assert.match(windowProblem({ value: "0", unit: "days" }), /more than 0/);
+  assert.match(windowProblem({ value: "1.5", unit: "months" }), /whole number/);
+  assert.match(windowProblem({ value: "200", unit: "months" }), /at most 10 years/);
+  for (const ok of [{ value: "12", unit: "months" }, { value: "16", unit: "days" }, { value: "2,000", unit: "operating hours" }]) {
+    assert.equal(windowProblem(ok), null);
+  }
 });
