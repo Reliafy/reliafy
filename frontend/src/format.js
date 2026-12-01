@@ -42,6 +42,21 @@ export function formatReadable(v, { sig = 3 } = {}) {
   return `${m[1]} × 10${m[2].split("").map((ch) => SUPERSCRIPT[ch] ?? ch).join("")}`;
 }
 
+// A chance as a percentage that keeps `sig` significant figures of its smaller side, so a
+// reliability near 100% never rounds up to it: 0.9995 → "99.95%", 0.99973 → "99.973%",
+// 0.0005 → "0.05%", 0.98 → "98%", 0.64612 → "64.6%". Trailing zeros are dropped.
+export function formatChanceSig(fraction, { sig = 3 } = {}) {
+  if (fraction == null || fraction === "") return MISSING;
+  const v = Number(fraction);
+  if (!Number.isFinite(v)) return MISSING;
+  if (v <= 0) return "0%";
+  if (v >= 1) return "100%";
+  const small = Math.min(v, 1 - v) * 100;
+  const decimals = Math.min(12, Math.max(0, sig - 1 - Math.floor(Math.log10(small))));
+  const text = (v * 100).toFixed(decimals);
+  return `${decimals ? text.replace(/\.?0+$/, "") : text}%`;
+}
+
 // A fraction as a percentage: 0.5714 → "57%", 0.0532 → "5.3%", 0.00123 → "0.12%".
 export function formatPercent(fraction, { sig = 2 } = {}) {
   if (fraction == null || fraction === "") return MISSING;
