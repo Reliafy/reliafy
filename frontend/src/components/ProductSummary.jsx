@@ -25,6 +25,13 @@ import {
 import "../views/MaintenanceProducts.css";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
+import Button from "./ui/Button.jsx";
+import { TimedOut, withTimeout } from "../timeout.js";
+
+// How long Make an RBD waits before it gives up and offers Try again.
+const MAKE_WAIT_MS = 60000;
+const MAKE_LATE = "Making the RBD took more than a minute, so it stopped waiting. The server may be busy. "
+  + "Try again: it checks first, so if the RBD was made after all, it offers that one rather than a second copy.";
 
 const quiet = (text) => <span className="td-quiet">{text}</span>;
 
@@ -152,8 +159,17 @@ function Analyses({ product }) {
   useEffect(() => {
     listRbds().then((d) => setRbds(productRbds(product, d.rbds || []))).catch((e) => setError(e.message));
   }, [product]);
-  const fail = (e) => { setError(`The RBD wasn't made: ${e.message}`); setBusy(false); };
-  const make = (arrangements = [], existing = mode) => generatePositionRbd(product.id, {
+  // `timedOut`: the last try gave up waiting, so the error offers Try again.
+  const [timedOut, setTimedOut] = useState(false);
+  const fail = (e) => {
+    const late = e instanceof TimedOut;
+    setTimedOut(late);
+    setError(late ? e.message : `The RBD wasn't made: ${e.message}`);
+    setBusy(false);
+  };
+  // Every call gives up after MAKE_WAIT_MS, so "Making…" never stays for good (a build takes about a second).
+  const ask = (body) => withTimeout((signal) => generatePositionRbd(product.id, body, { signal }), MAKE_WAIT_MS, MAKE_LATE);
+  const make = (arrangements = [], existing = mode) => ask({
     ...(arrangements.length ? { arrangements } : {}), ...(existing ? { existing } : {}),
   }).then((r) => navigate(`/systems/b/${r.rbd_id}`)).catch(fail);
   const unanswered = sets ? askProblem(sets, answers) : null;
@@ -178,6 +194,7 @@ function Analyses({ product }) {
   };
   const derive = () => {
     setError(null);
+    setTimedOut(false);
     if (sets?.length) {
       setTried(true);
       if (unanswered) return;
@@ -186,9 +203,24 @@ function Analyses({ product }) {
       return;
     }
     setBusy(true);
-    generatePositionRbd(product.id, { check: true }).then((r) => {
+    ask({ check: true }).then((r) => {
       setBusy(false);
       if (r.existing) { setFound({ ...r.existing, ask: r.ask || [] }); return; }
+      if (r.ask?.length) { setSets(r.ask); return; }
+      setBusy(true);
+      make();
+    }).catch(fail);
+  };
+  // After a timeout: check first (the build may have finished after all), then carry on
+  // from where it stopped, with the look-alikes' answers kept.
+  const retry = () => {
+    setError(null);
+    setTimedOut(false);
+    setBusy(true);
+    ask({ check: true }).then((r) => {
+      setBusy(false);
+      if (r.existing && !mode) { setSets(null); setFound({ ...r.existing, ask: r.ask || [] }); return; }
+      if (sets?.length) { derive(); return; }
       if (r.ask?.length) { setSets(r.ask); return; }
       setBusy(true);
       make();
@@ -197,6 +229,9 @@ function Analyses({ product }) {
   return (
     <Section title="Analyses of this design" count={rbds?.length || null} id="design-analysis">
       {error && <p className="field-error" role="alert">{error}</p>}
+      {timedOut && !busy && (
+        <div className="maint-row"><Button variant="secondary" size="sm" onClick={retry}>Try again</Button></div>
+      )}
       {rbds === null ? (!error && <Loading inline as="p" />) : rbds.length === 0 ? (
         <p className="td-quiet">No RBD of this product yet.</p>
       ) : (

@@ -63,7 +63,7 @@ test("entries filter by kind, tag and words", () => {
 
 test("a model's headline, and where it came from: fitted on a dataset in the library, or its basis in words", () => {
   // The model page's rounding and words, whatever the stored sentence says.
-  assert.equal(modelHeadline(FITTED.model), "B10 1,230 hours (≥ 979 at 90%)");
+  assert.equal(modelHeadline(FITTED.model), "B10 1,230 hours (≥ 979 at 90%, one-sided)");
   assert.equal(modelHeadline({ headline: { label: "B10", value: 6322, lower: null, confidence: 0.9, unit: "hours" } }),
     "B10 6,320 hours (no confidence bound: not fitted to data)");
   assert.equal(modelHeadline({ headline: { text: "B10 5 days (no confidence bound)" } }), "B10 5 days (no confidence bound)");

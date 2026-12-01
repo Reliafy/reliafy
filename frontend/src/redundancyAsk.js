@@ -27,10 +27,18 @@ export function arrangementsFrom(sets, answers) {
   });
 }
 
-// Why the build can't go ahead yet (a set not answered), or null.
+// Whether a set's answer still needs "how many": fewer than all, or duty and standby, among three
+// or more (of two, 1 is the only answer).
+export function needsK(set, answer) {
+  return !!answer?.how && answer.how !== "series" && (set.position_ids || []).length > 2;
+}
+
+// Why the build can't go ahead yet (a set not answered, or how many not chosen), or null.
 export function askProblem(sets, answers) {
   const open = (sets || []).filter((s) => !answers?.[key(s)]?.how);
-  return open.length ? `Say how ${setNames(open[0])} work together.` : null;
+  if (open.length) return `Say how ${setNames(open[0])} work together.`;
+  const count = (sets || []).filter((s) => needsK(s, answers[key(s)]) && !answers[key(s)].k);
+  return count.length ? `Say how many of ${setNames(count[0])} ${answers[key(count[0])].how === "standby" ? "run at once" : "are needed"}.` : null;
 }
 
 export const setKey = key;

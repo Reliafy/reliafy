@@ -83,7 +83,7 @@ test("the arrow keys move between tabs and wrap round", () => {
 
 test("the answer line gives the pattern, the shape, B10 with its bound, the mean and the data", () => {
   assert.deepEqual(answerParts(weibull, { saved: "saved 3 min ago" }), [
-    "Wear-out", "β 2.50 (95% 1.88–3.32)", "B10 582 hours (≥ 467 at 90%)", "mean 1,270 hours", "30 failed",
+    "Wear-out", "β 2.50 (95% 1.88–3.32)", "B10 582 hours (≥ 467 at 90%, one-sided)", "mean 1,270 hours", "30 failed",
     "saved 3 min ago",
   ]);
 });
@@ -228,7 +228,7 @@ test("a Bayesian update: credible intervals at its level, Model characteristics,
   assert.ok(labels(modelTabs({ ...bayes, life: undefined })).includes("Model characteristics"));
   const parts = answerParts(bayes);
   assert.ok(parts.includes("β 3.03 (90% credible 2.33–3.93)"), parts.join(" | "));
-  assert.ok(parts.some((p) => /B10 .* at 90% credible\)/.test(p)), parts.join(" | "));
+  assert.ok(parts.some((p) => /B10 .* at 90% credible, one-sided\)/.test(p)), parts.join(" | "));
 });
 
 test("the model list's n: none for a model made from parameters, data plus prior for an update", () => {

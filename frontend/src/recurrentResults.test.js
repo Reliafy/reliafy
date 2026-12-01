@@ -228,6 +228,12 @@ test("terminationText: says how the record ends", () => {
   assert.equal(terminationText({ ...one, end_of_observation: 940, warnings: [{ id: "no_record_end" }] }),
     "failure-terminated: ended at the last failure (940 hours)");
   assert.equal(terminationText(one), null);
+  // Never rounded to before the last event: 215,270 stays 215,270, not "215,000".
+  assert.equal(terminationText({ ...one, termination: { kind: "failure", end: 215270 } }),
+    "failure-terminated: ended at the last failure (215,270 hours)");
+  assert.equal(terminationText({ ...one, termination: { kind: "time", end: 216000.5 } }), "time-terminated at 216,000.5 hours");
+  assert.equal(terminationText({ ...one, unit: "hours", n_systems: 2, termination: { kind: "time", end: 1234567, ends: [{ end: 1234567, systems: ["A", "B"] }] } }),
+    "time-terminated: every system to 1,234,567 hours");
   // Each system's own end of record, so a record cut short is seen.
   const ends = [{ end: 1096, systems: ["CV-01", "CV-02", "CV-04", "CV-05", "CV-06", "CV-08"] }, { end: 995, systems: ["CV-03"] }];
   assert.equal(terminationText({ ...one, unit: "days", n_systems: 7, termination: { kind: "time", end: 1096, ends } }),

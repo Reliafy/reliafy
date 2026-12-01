@@ -4,7 +4,9 @@
 // first guess), for the user to check before saving.
 //
 //   const up = useUploadReading(source);
-//   source: { file, noHeader, excel } | { text, noHeader } | null
+//   source: { file, noHeader, excel } | { text, noHeader } | null, plus ``keep``: a
+//   reading to keep in place of a fresh guess (the same columns, read again after
+//   rows were left out)
 //   up.cols, up.facts, up.nRows, up.reading, up.setReading, up.loading, up.error
 import { useEffect, useMemo, useState } from "react";
 import { previewDataset, previewPastedDataset } from "./api.js";
@@ -37,7 +39,8 @@ export function useUploadReading(source) {
         const facts = columnFacts(out);
         const nRows = out.n_rows - (out.blank_rows || 0);
         setCols({ ...out, n_rows: nRows });
-        setReading(guessReading(out.columns || [], facts, nRows));
+        const kept = source.keep && (source.keep.x ? (out.columns || []).includes(source.keep.x) : true);
+        setReading(kept ? source.keep : guessReading(out.columns || [], facts, nRows));
       }, (err) => live && (setError(err), setCols(null), setReading(null)))
         .finally(() => live && setLoading(false));
     }, source.text != null ? 400 : 0);

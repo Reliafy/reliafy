@@ -11,7 +11,7 @@ import {
 import NotationEntry, { useNotationReading } from "./NotationEntry.jsx";
 import { unitSettled } from "../lifeData.js";
 import { useDatasetSplit } from "./DatasetSplit.jsx";
-import { sourceStem } from "../datasetSplit.js";
+import { sourceStem, withoutBlankRows } from "../datasetSplit.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } from "./DatasetPartInput.jsx";
 import { dtypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
@@ -188,11 +188,13 @@ export default function NewDatasetModal({
   });
   // How the columns are read (useUploadReading): the file's or the paste's
   // columns as they will be stored, guessed first, checked by the user.
+  // ``keep``: the reading to keep when the same columns are read again after rows were left out.
+  const [keep, setKeep] = useState(null);
   const readingSource = useMemo(() => {
-    if (step === "upload" && picked) return { file: picked.file, noHeader: picked.excel ? null : noHeader, excel: picked.excel || null };
-    if (step === "enter" && enterMode === "paste" && text.trim()) return { text, noHeader };
+    if (step === "upload" && picked) return { file: picked.file, noHeader: picked.excel ? null : noHeader, excel: picked.excel || null, keep };
+    if (step === "enter" && enterMode === "paste" && text.trim()) return { text, noHeader, keep };
     return null;
-  }, [step, picked, noHeader, enterMode, text]);
+  }, [step, picked, noHeader, enterMode, text, keep]);
   const up = useUploadReading(readingSource);
   // The split column has no role: it's left out of every dataset.
   const splitCol = split.active ? split.column : "";
@@ -205,6 +207,27 @@ export default function NewDatasetModal({
   }, [splitCol]); // eslint-disable-line react-hooks/exhaustive-deps
   const readingCols = (up.cols?.columns || []).filter((c) => c !== splitCol);
   const reading = up.reading;
+  // Rows with no value in x, left out on the user's word: the file (an Excel
+  // sheet as its CSV) or the paste is read again without them, the reading
+  // kept, and the dialog says how many went.
+  const [leftOut, setLeftOut] = useState(null); // { n, col }
+  const leaveOutBlank = async (col) => {
+    setError(null);
+    try {
+      const pasted = step === "enter";
+      const source = pasted ? text
+        : picked.excel ? (sheetCsv?.text ?? await (await excelToCsvFile(picked.file, picked.excel.sheet, picked.excel.headerRow)).text())
+          : picked.text;
+      if (source == null) throw new Error("This file can't be changed here. Delete the rows with no value in the file, then choose it again.");
+      const out = withoutBlankRows(source, col, pasted || !picked.excel ? noHeader : false);
+      if (!out.left) throw new Error(`No rows with a blank “${col}” could be found to leave out. Delete them in the file, then choose it again.`);
+      setKeep(reading);
+      setHeaderChoice(false);
+      if (pasted) setText(out.text);
+      else setPicked({ file: new File([out.text], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: out.text });
+      setLeftOut((cur) => ({ col, n: out.left + (cur?.col === col ? cur.n : 0) }));
+    } catch (e) { setError(e); }
+  };
   const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (readingSource || up.reading) && (
@@ -217,7 +240,13 @@ export default function NewDatasetModal({
       <ErrorNotice error={up.error} />
       {reading && (
         <ReadingEditor columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
-                       onChange={up.setReading} disabled={busy || split.saving} readings={readings} />
+                       onChange={up.setReading} disabled={busy || split.saving} readings={readings}
+                       onLeaveOut={readings ? null : leaveOutBlank} />
+      )}
+      {leftOut && (
+        <p className="muted-line" role="status">
+          ✓ Left out {leftOut.n === 1 ? "1 row" : `${leftOut.n.toLocaleString("en-US")} rows`} with no value in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
+        </p>
       )}
     </section>
   );
@@ -242,6 +271,8 @@ export default function NewDatasetModal({
   const onFile = async (file) => {
     if (!file) return;
     setError(null);
+    setKeep(null);
+    setLeftOut(null);
     let next = { file };
     if (isSpreadsheetFile(file)) {
       // An Excel workbook: pick the sheet and header row; the server converts
@@ -465,12 +496,12 @@ export default function NewDatasetModal({
                   <button className="link" disabled={busy || split.saving}
                           onClick={async () => {
                             const excel = await chooseSheet(picked.file);
-                            if (excel) { setError(null); setPicked({ file: picked.file, excel }); }
+                            if (excel) { setError(null); setKeep(null); setLeftOut(null); setPicked({ file: picked.file, excel }); }
                           }}>
                     Change sheet
                   </button>
                 )}
-                <button className="link" onClick={() => { setPicked(null); setHeaderChoice(null); setError(null); }}
+                <button className="link" onClick={() => { setPicked(null); setHeaderChoice(null); setError(null); setKeep(null); setLeftOut(null); }}
                         disabled={busy || split.saving}>
                   Choose another file
                 </button>
@@ -530,7 +561,7 @@ export default function NewDatasetModal({
                 <span>Data</span>
                 <textarea className="paste-area" value={text} spellCheck={false}
                           placeholder={"hours,failed\n1240,1\n980,1\n1500,0"}
-                          onChange={(e) => setText(e.target.value)} />
+                          onChange={(e) => { setText(e.target.value); setKeep(null); setLeftOut(null); }} />
               </label>
               {preview ? (
                 <div>

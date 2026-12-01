@@ -258,9 +258,9 @@ test("a non-repairable RBD's headline is its mean life, never an MTBF; B10 says 
 });
 
 // 12 Nov review: a fit with a prior gave the B10 as "3,506–6,994" (90% two-sided)
-// while the saved page said "≥ 3,810 at 90% credible". B-lives are one-sided now.
+// while the saved page said "≥ 3,810 at 90% credible, one-sided". B-lives are one-sided now.
 test("a fitted B-life with a prior reads as a one-sided credible bound", () => {
-  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 at 90% credible");
+  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 at 90% credible, one-sided");
   assert.equal(rangeBound({ point: 582.37, lower: 467.25, upper: null, bound: "lower" }), "≥ 467");
   assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,240–25,000");
   assert.equal(rangeBound({ median: 1 }), null);

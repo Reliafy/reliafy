@@ -101,3 +101,19 @@ export function splitRoom(billing, n) {
 
 // The file name a split's names add when a value's name is taken: its stem.
 export const sourceStem = (name) => String(name || "").replace(/\.(csv|tsv|txt|xlsx|xlsm|xls)$/i, "").trim();
+
+// The file's text without the rows that have no value in ``column`` (the Data
+// step's "Leave out the rows with no value"): { text, left } where ``left`` is
+// how many rows went. The header is kept (with ``noHeader``, the columns are
+// written as the server names them, "col 1", …, so the reading still matches);
+// every other cell is written back as it was.
+export function withoutBlankRows(text, column, noHeader = false) {
+  const sheet = readSheet(text, noHeader);
+  const at = sheet.header.indexOf(column);
+  if (at < 0) return { text, left: 0 };
+  const kept = sheet.rows.filter((r) => String(r[at] ?? "").trim() !== "");
+  // Quoted only where a cell needs it; never the export's formula guard, which would turn "-5" into "'-5".
+  const cell = (v) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+  const out = [sheet.header, ...kept].map((r) => r.map((v) => cell(String(v ?? ""))).join(",")).join("\n");
+  return { text: out, left: sheet.rows.length - kept.length };
+}

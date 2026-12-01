@@ -171,7 +171,8 @@ const PATTERNS = {
   infant_mortality: "Early-life failures",
 };
 
-// The usual B-life of a fit, with its stored lower bound: "B10 582 hours (≥ 467 at 90%)".
+// The usual B-life of a fit, with its stored lower bound: "B10 582 hours (≥ 467 at 90%, one-sided)".
+// Every B-life says its bound is one-sided (the house rule: life bounds are 90% one-sided).
 function bLifeWords(result, label = "B10") {
   const life = result?.life;
   const b = (life?.b_lives || []).find((x) => x.label === label);
@@ -181,7 +182,7 @@ function bLifeWords(result, label = "B10") {
   // No bound (a fit method without one): said, so its absence isn't read as certainty.
   if (b.lower == null && life.bounds_note) return `${label} ${withUnit(b.value, result.unit)} (no bound with this fit)`;
   const bound = b.lower != null && Number.isFinite(Number(b.lower)) && life.confidence
-    ? ` (≥ ${formatNumber(b.lower)} at ${Math.round(life.confidence * 100)}%${intervalLevel(result).credible ? " credible" : ""})` : "";
+    ? ` (≥ ${formatNumber(b.lower)} at ${Math.round(life.confidence * 100)}%${intervalLevel(result).credible ? " credible" : ""}, one-sided)` : "";
   return `${label} ${withUnit(b.value, result.unit)}${bound}`;
 }
 

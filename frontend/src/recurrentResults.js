@@ -247,8 +247,7 @@ export function dataText(r) {
 // different ends: their range. Null when the fit doesn't say.
 export function recordEndsText(ends, r) {
   if (!Array.isArray(ends) || !ends.length) return null;
-  const u = unitWord(r) ? ` ${unitWord(r)}` : "";
-  const at = (v) => `${formatNumber(v, { sig: 6 })}${u}`;
+  const at = (v) => endWords(v, r);
   if (ends.length === 1) {
     return ends[0].systems.length === 1 ? `${ends[0].systems[0]} to ${at(ends[0].end)}` : `every system to ${at(ends[0].end)}`;
   }
@@ -268,6 +267,11 @@ export function fitSystemsHref(modelId, systems = []) {
   return `/models/recurrent/new?${q}`;
 }
 
+// An end of record in full ("215,270 hours", never "215,000"): rounded, it can
+// fall before the last failure, which reads as an error in the data.
+export const endNumber = (v) => formatNumber(v, { sig: 10 });
+export const endWords = (v, r) => `${endNumber(v)}${unitWord(r) ? ` ${unitWord(r)}` : ""}`;
+
 // How the record ends, said on every fit to data: "time-terminated at 1,000
 // hours" (an end of test or end of record was given) or "failure-terminated:
 // ended at the last failure (940 hours)". A fit saved before this was said
@@ -277,7 +281,7 @@ export function terminationText(r) {
   const term = r.termination
     || ((r.warnings || []).some((w) => w.id === "no_record_end") ? { kind: "failure", end: r.end_of_observation } : null);
   if (!term) return null;
-  const at = term.end != null && Number.isFinite(term.end) ? withUnitR(term.end, r) : null;
+  const at = term.end != null && Number.isFinite(term.end) ? endWords(term.end, r) : null;
   const one = r.n_systems === 1;
   if (term.kind === "time") {
     const ends = recordEndsText(term.ends, r);

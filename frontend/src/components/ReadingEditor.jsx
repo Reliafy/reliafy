@@ -26,8 +26,13 @@ import { recordEndIssue } from "../recurrentMapping.js";
 // a table of readings needs none): readingIssues says why beside the selector.
 // ``readings``: a table of readings (Measurements: degradation, condition): i, x and m first,
 // no failure status needed (c is optional, under More columns) and no "every row failed" tick.
-export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false }) {
-  const issues = readingIssues(reading, facts, nRows, { readings });
+// ``onLeaveOut(col)``: leave out the rows with no value in x (the new-dataset
+// dialog reads its file again without them); offered beside that note.
+export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null }) {
+  const issues = readingIssues(reading, facts, nRows, { readings }).map((i) => (
+    i.kind === "blank-x" && onLeaveOut && !disabled
+      ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${i.n.toLocaleString("en-US")} rows`}`, onClick: () => onLeaveOut(i.col) } }
+      : i));
   // A 0 in x, named (a failure there can't be fitted). Readings (m) start at 0 as a matter of course.
   const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading)];
   const update = (fn) => onChange((cur) => fn(cur || reading));

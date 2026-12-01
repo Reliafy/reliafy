@@ -95,7 +95,7 @@ export function filterEntries(entries = [], { kind = "", tag = "", q = "" } = {}
 }
 
 // A model entry's headline: its B-life with its bound, rounded and worded as the model's own page
-// says it ("B10 5,980 hours (≥ 4,830 at 90%)"), so a shared copy reads the same as its original;
+// says it ("B10 5,980 hours (≥ 4,830 at 90%, one-sided)"), so a shared copy reads the same as its original;
 // else the server's sentence; else its distribution and unit.
 export function modelHeadline(model) {
   if (!model) return "";
@@ -104,7 +104,7 @@ export function modelHeadline(model) {
     const u = h.unit && h.unit !== "units" ? ` ${String(h.unit).toLowerCase()}` : "";
     const level = Math.round(Number(h.confidence || 0.9) * 100);
     const bound = h.lower != null && Number.isFinite(Number(h.lower))
-      ? ` (≥ ${formatNumber(h.lower)} at ${level}%)`
+      ? ` (≥ ${formatNumber(h.lower)} at ${level}%, one-sided)`
       : " (no confidence bound: not fitted to data)";
     return `${h.label} ${formatNumber(h.value)}${u}${bound}`;
   }

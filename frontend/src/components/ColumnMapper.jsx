@@ -8,6 +8,7 @@ import {
 } from "../lifeData.js";
 import { TVC_STATUS } from "./TvcColumns.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
+import Button from "./ui/Button.jsx";
 
 // The Data step's selectors, one per SurPyval input, each with its label (i,
 // x, xl, xr, c, n, tl, tr, m) and a few plain words, for every flow that maps
@@ -33,8 +34,8 @@ import { Checkbox } from "./ui/Controls.jsx";
 // ``words``: a flow's own plain words for a row; ``none``: its "— none —".
 // x and the range are read per row: x filled is an exact value, x blank its
 // range (only a range, with no x, is inspection data). ``issues`` / ``notes``:
-// [{ col, text, row? }], each shown by the row it concerns (``row``, or
-// lifeData.issueRow). ``asides``: { row: [node] }, a question to answer
+// [{ col, text, row?, action? }], each shown by the row it concerns (``row``, or
+// lifeData.issueRow); ``action`` ({ label, onClick }) is a small button after it. ``asides``: { row: [node] }, a question to answer
 // there; ``warning``: a node shown loud on the x row. ``facts`` (column →
 // dtype, values…) lets c show its codes and how words were read
 // (``meanings``: false where the fit takes 0/1 codes only; ``invertible``:
@@ -113,7 +114,12 @@ export default function ColumnMapper({
   const below = (row) => {
     const out = [];
     for (const i of issues.filter((x) => rowOf(x) === row)) {
-      out.push(<p key={`i${i.text}`} className="xcn-issue" role="status">{i.text}</p>);
+      out.push(
+        <p key={`i${i.text}`} className="xcn-issue" role="status">
+          {i.text}
+          {i.action && <Button variant="secondary" size="sm" className="xcn-issue-action" onClick={i.action.onClick}>{i.action.label}</Button>}
+        </p>
+      );
     }
     for (const n of notes.filter((x) => rowOf(x) === row)) {
       out.push(<p key={`n${n.text}`} className="xcn-issue xcn-note" role="status">{n.text}</p>);

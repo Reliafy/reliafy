@@ -144,12 +144,12 @@ export function lifeBoundLevel(curves) {
   return oneSidedLevel(bandLevel(curves));
 }
 
-// A life's lower bound as the other model pages say it: "≥ 3,210 at 90%".
+// A life's lower bound as the other model pages say it: "≥ 3,210 at 90%, one-sided".
 // ``level`` is the one-sided level (%).
 export function lowerBoundWords(life, level) {
   if (life?.lower == null) return "";
   // A no-break space keeps "≥" with its number when the line wraps.
-  return `≥\u00a0${formatNumber(life.lower)} at ${formatNumber(level)}%`;
+  return `≥\u00a0${formatNumber(life.lower)} at ${formatNumber(level)}%, one-sided`;
 }
 
 // The life model's mean in the shape the shared mean-life words take.
