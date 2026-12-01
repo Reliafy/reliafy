@@ -197,11 +197,14 @@ really is, else its hours rate, else all the time) and taken to be working
 then, so the chance of no failure is the chance of getting through the window
 given it starts working. The line under each life says the age it starts the
 window at ("2,610 h … 64 h more by the window's start on 7 Dec 2026, so
-2,674 h then"). Operating hours go on dates through
-the position's own duty, else the rate of its hours readings, and the answer
-says when they're reached ("Haul truck 7 runs 500 operating hours by 18 Dec
-2026, 25 days"). A position with neither is refused for a window in hours
-rather than assumed to run all day. The running hours come from the position's duty, else the rate of its hours
+2,674 h then"). For a window in **operating hours** ("the next 2,000 running
+hours"), pick *operating hours* in the unit list beside the number. They go on
+dates through the position's own duty, else the rate of its hours readings,
+and the line under the window gives the sum ("2,000 h ≈ 547 days at 3.66 h a
+day, so the window runs to the end of Tue 30 May 2028"). Like "12 months to
+30 Nov", the window ends on its last whole day. A position with neither a duty
+nor hours readings is refused for a window in hours, with the reason, rather
+than assumed to run all day; set its duty or pick days, weeks or months. The running hours come from the position's duty, else the rate of its hours
 readings, else 24 hours a day, and the line under the title says which. **By
 month** (by week for a window under about four months) gives the tasks, labour hours, planned cost, failures and unplanned cost
 for each month, with a total row. Beside them are the **operating hours** each

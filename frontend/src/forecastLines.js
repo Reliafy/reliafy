@@ -313,3 +313,13 @@ export function spanToDay(first, last) {
   if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return null;
   return { value: String(Math.round((b - a) / 86400000) + 1), unit: "days" };
 }
+
+// The line under the Explorer forecast's window: an hours window's sum ("2,000 h ≈ 547 days at 3.66 h a
+// day, ..."), said where the window is set; otherwise that the window can be in operating hours, so it's
+// found without opening the unit list. Nothing while a refusal says why instead.
+export function windowNote(span, out, refused) {
+  if (refused) return "";
+  const conv = out?.of?.window?.conversion;
+  if (span.unit === "operating hours") return conv || "Operating hours go on dates by this position's operating plan, else its hours readings' rate.";
+  return "The window can also be in operating hours: pick it beside the number.";
+}

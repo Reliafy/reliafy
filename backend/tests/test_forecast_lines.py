@@ -336,8 +336,9 @@ def test_a_window_in_operating_hours_goes_on_dates_by_the_duty(setting):
     out = fl.node_forecast(m, fetch, "position", truck, truck, window={"value": 500, "unit": "hours"})
     w = out["of"]["window"]
     assert w["unit"] == "operating hours" and w["days"] == 25 and out["end"] == "2026-12-18"
-    assert w["conversion"] == ("Haul truck 7 runs 500 operating hours by 18 Dec 2026, 25 days. Hours from the operating "
-                               "plan (About 20 hours a day), anchored on the reading of 9,000 h on 24 Nov 2026.")
+    assert w["conversion"] == ("500 h ≈ 25 days at 20 h a day, so the window runs to the end of Fri 18 Dec 2026: Haul "
+                               "truck 7's next 500 operating hours. Hours from the operating plan (About 20 hours a "
+                               "day), anchored on the reading of 9,000 h on 24 Nov 2026.")
     assert w["text"] == "the next 500 operating hours (25 days)"
     assert out["of"]["months"] is None and out["of"]["period"] == "week"
     once = 1 - math.exp(-((9500 / 14000) ** 2.2 - (9000 / 14000) ** 2.2))
@@ -345,6 +346,56 @@ def test_a_window_in_operating_hours_goes_on_dates_by_the_duty(setting):
     # A window in days needs no rate.
     days = fl.node_forecast(m, fetch, "position", truck, truck, window={"value": 60, "unit": "days"})
     assert days["end"] == "2027-01-22" and days["of"]["window"]["conversion"] is None
+
+
+@pytest.fixture
+def first_of_december(monkeypatch):
+    from backend.services import time_zones
+
+    monkeypatch.setattr(time_zones, "_now", lambda: datetime(2026, 12, 1, 8, tzinfo=timezone.utc))
+    m = _m(ORG)
+    m.today = lambda: "2026-12-01"
+    db = mongomock.MongoClient()["forecast_lines_dec"]
+    return m, db, pm.fetcher(db, [ORG])
+
+
+def _booster(m, db):
+    """ANA-OPS-02's station: BP-1 runs about 4,000 h a year (a plan on the pump, its meter on the seal);
+    BP-2 has no plan, its meter on the pump read 0 h on 2 Jun 2025 and 2,000 h today (3.66 h a day)."""
+    _life(db, "seal", "Seal life", 8000, 1.4)
+    ids = {}
+    for k in ("1", "2"):
+        pump = m.create_position(f"Booster pump BP-{k}")["id"]
+        seal = m.create_position("Mechanical seal", parent_id=pump)["id"]
+        m.fit(seal, new_item={"name": f"Seal BP-{k}"}, on="2025-06-02")
+        meter = m.add_point(seal if k == "1" else pump, f"BP-{k} hours", kind="counter", unit="hours")["id"]
+        m.record_reading(meter, 0, on="2025-06-02")
+        m.record_reading(meter, 2000, on="2026-12-01")
+        worn = m.add_failure_mode(seal, "Seal leaks")["id"]
+        pm.link_saved(m, db, [ORG], set(), seal, "model", "seal", [worn])
+        ids[f"bp{k}"], ids[f"s{k}"] = pump, seal
+    m.set_operating_plan(ids["bp1"], {"background": {"kind": "rate", "amount": 4000, "per": "year"}}, from_="2026-12-01")
+    return ids
+
+
+def test_ana_ops_02_a_window_of_2000_operating_hours_on_the_readings_rate(first_of_december):
+    """2,000 h at BP-2's readings' rate (2,000 h in the 547 days since 2 Jun 2025) is 547 days: the 2,000th
+    hour comes at the end of 30 May 2028 (00:00 on 31 May), so the window's last day is 30 May, as 12 months
+    from 1 Dec ends on 30 Nov. Said as the sum; never assumed at 24 h a day (83 days). Opened from the seal,
+    the pump's meter gives the same. BP-1 at 4,000 h a year (10.96 h a day in 2027) ends on 1 Jun 2027."""
+    m, db, fetch = first_of_december
+    ids = _booster(m, db)
+    for where in ("bp2", "s2"):
+        out = fl.node_forecast(m, fetch, "position", ids[where], ids["bp2"], window={"value": 2000, "unit": "hours"})
+        w = out["of"]["window"]
+        assert (out["of"]["start"], out["of"]["end"], w["days"]) == ("2026-12-01", "2028-05-30", 547), where
+        assert w["conversion"].startswith("2,000 h ≈ 547 days at 3.66 h a day, so the window runs to the end of "
+                                          "Tue 30 May 2028")
+        assert w["rate_per_day"] == pytest.approx(2000 / 547)
+        assert "readings" in w["conversion"]
+    one = fl.node_forecast(m, fetch, "position", ids["bp1"], ids["bp1"], window={"value": 2000, "unit": "hours"})
+    assert one["of"]["end"] == "2027-06-01" and one["of"]["window"]["days"] == 183
+    assert one["of"]["window"]["conversion"].startswith("2,000 h ≈ 183 days at 10.9 h a day")
 
 
 def test_a_window_in_hours_with_no_duty_or_readings_is_refused(setting):
