@@ -31,7 +31,8 @@ export function howWords(r) {
   }
   if (r.mcf?.fitted?.simulated) out.push("Its curve of expected failures is simulated (a fixed seed), so the calculator reads it within the fitted range.");
   if (r.bounds_method) {
-    out.push(r.bounds_method === "crow"
+    out.push(r.bounds_method === "chi_square" ? r.bounds_text
+      : r.bounds_method === "crow"
       ? "Rate bounds: Crow's exact bounds (MIL-HDBK-189C), as the test design allows: 90% two-sided intervals, and a 90% one-sided lower bound on the MTBF now."
       : "Rate bounds: Wald (delta method): 90% two-sided intervals, and a 90% one-sided lower bound on the MTBF now.");
   }

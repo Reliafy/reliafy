@@ -208,7 +208,7 @@ def standard_errors(model, n_params):
 B_LIVES = "B_LIVES = [(0.01, \"B1\"), (0.05, \"B5\"), (0.10, \"B10\"), (0.50, \"B50\")]"
 
 
-def _print_params_lines(dist_var: str, with_intervals: bool) -> list[str]:
+def _print_params_lines(dist_var: str, with_intervals: bool, exact: bool = False) -> list[str]:
     lines = [
         "",
         "# The parameters, each with its 90% two-sided interval.",
@@ -223,12 +223,40 @@ def _print_params_lines(dist_var: str, with_intervals: bool) -> list[str]:
     lines += [
         "for name, value, se, (low_limit, high_limit) in zip(names, values, errors, limits):",
         "    low, high = interval(value, se, low_limit, high_limit)",
+        *(["    low, high = rate_lower(0.05), rate_upper(0.05)  # the failure rate's exact interval (above)"]
+          if exact else []),
         "    print_interval(name, value, low, high)",
     ]
     return lines
 
 
-def _life_lines(unit: str, *, bounds: bool, how: str = "parametric") -> list[str]:
+_EXACT_LINES = '''
+# A constant failure rate fitted to failure and suspension times has exact bounds, from the
+# chi-square distribution, as the app gives them (Wald's are optimistic with few failures).
+# r failures in a total time on test T. Time-terminated (a unit ran on past the last failure)
+# puts 2r + 2 degrees of freedom on the rate's upper end (the life's lower bound);
+# failure-terminated (nothing ran past it) 2r. The rate's lower end uses 2r either way.
+from scipy.stats import chi2
+
+x_ = np.asarray(model.data["x"], dtype=float)
+c_ = np.asarray(model.data["c"], dtype=int)
+n_ = np.asarray(model.data.get("n") if model.data.get("n") is not None else np.ones(x_.size), dtype=float)
+r_ = float(n_[c_ == 0].sum())
+T_ = float((x_ * n_).sum())
+df_up = 2 * r_ + (2 if (x_[c_ == 1] > x_[c_ == 0].max()).any() else 0)
+print("Bounds: exact (chi-square),", "time-terminated" if df_up > 2 * r_ else "failure-terminated")
+
+
+def rate_lower(a):
+    return chi2.ppf(a, 2 * r_) / (2 * T_)
+
+
+def rate_upper(a):
+    return chi2.ppf(1 - a, df_up) / (2 * T_)
+'''.strip("\n").splitlines()
+
+
+def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool = False) -> list[str]:
     """Print B1, B5, B10, B50 and the mean life with their 90% one-sided
     lower bounds. ``how``: parametric, nonparametric, bayes or mixture."""
     u = repr(unit)
@@ -291,6 +319,8 @@ def _life_lines(unit: str, *, bounds: bool, how: str = "parametric") -> list[str
             "    except Exception:",
             "        lower = None",
         ]
+        if exact:
+            lines.append("    lower = -np.log1p(-p) / rate_upper(0.10)  # exact (chi-square), 90% one-sided")
     else:
         lines.append("    lower = None  # no bound: see the note at the top")
     lines += [
@@ -306,6 +336,8 @@ def _life_lines(unit: str, *, bounds: bool, how: str = "parametric") -> list[str
             "except Exception:",
             "    mean_lower = None",
         ]
+        if exact:
+            lines.append("mean_lower = 1 / rate_upper(0.10)  # 2T / chi2(0.90; df), exactly")
     else:
         lines.append("mean_lower = None")
     lines.append(f"print_bound(\"Mean life\", mean, mean_lower, unit={u})")
@@ -407,6 +439,8 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
     how = options.get("how") or "MLE"
     no_max = bool(results.get("no_finite_maximum"))
     bounds = how == "MLE" and not no_max
+    # A constant rate to failure and suspension times: exact chi-square bounds, as on the page.
+    exact = bounds and (results.get("bounds_method") or {}).get("id") == "chi_square"
     unit = _unit_words(model)
     what = f"a {entry['name']} fitted by " + {
         "MLE": "maximum likelihood", "MPP": "probability plotting", "MPS": "maximum spacings",
@@ -440,9 +474,10 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
         *_hazard_ratio_lines(results),
         "print(model)",
         "print()",
-        *_print_params_lines(name, with_intervals=not no_max),
+        *(_EXACT_LINES if exact else []),
+        *_print_params_lines(name, with_intervals=not no_max, exact=exact),
         *([""] + ["# The extra fitted quantities from the fit options."] + extras if extras else []),
-        *_life_lines(unit, bounds=bounds),
+        *_life_lines(unit, bounds=bounds, exact=exact),
         *_gof_test_lines(results),
     ]
     return px.assemble(

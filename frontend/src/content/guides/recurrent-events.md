@@ -170,7 +170,8 @@ occurrence of failures) and the instantaneous **MTBF** at the end of
 observation — the honest MTBF for a repairable system, which is a *current*
 rate rather than a lifetime average. For a growth test it also gives the
 **demonstrated MTBF** as a 90% lower bound ("MTBF ≥ X at 90%"), using Crow's
-exact bounds from MIL-HDBK-189C when the test design allows. Below them, the
+exact bounds from MIL-HDBK-189C when the test design allows (a constant-rate HPP
+uses exact chi-square bounds). Below them, the
 evidence in words, with what β means.
 
 When the data names each failure's cause, the switch under the chart changes

@@ -169,13 +169,18 @@ def test_unequal_windows_fall_back_to_wald_bounds():
         float(ref.mtbf_cb(END, alpha_ci=0.10, bound="lower")), rel=1e-9)
 
 
-def test_hpp_gets_wald_bounds_and_no_growth_verdict():
+def test_hpp_gets_exact_chi_square_bounds_and_no_growth_verdict():
+    # A constant rate's bounds are exact (backend.exact_exponential; hand values in test_exact_exponential.py).
+    from scipy.stats import chi2
+
     r, _ = _fit("hpp")
     ref = _ref(HPP)
     assert r["growth"] is None and r["beta"] is None
     assert r["mtbf"] == pytest.approx(float(ref.mtbf(END)), rel=1e-12)
-    assert r["mtbf_ci"] == pytest.approx(ref.mtbf_cb(END, alpha_ci=0.10), rel=1e-9)
-    assert r["bounds_method"] == "wald"
+    n, T = r["n_events"], r["n_events"] * r["mtbf"]  # every system watched to END: time-terminated
+    assert r["mtbf_ci"] == pytest.approx([2 * T / chi2.ppf(0.95, 2 * n + 2), 2 * T / chi2.ppf(0.05, 2 * n)],
+                                         rel=1e-9)
+    assert r["bounds_method"] == "chi_square"
 
 
 # ---- Trend tests ------------------------------------------------------------------
