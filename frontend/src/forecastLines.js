@@ -140,3 +140,26 @@ export function metaLine(out) {
   if (out.hours_basis) bits.push(out.hours_basis);
   return bits.join(" · ");
 }
+
+// The operating hours beside By month: the opened position's own (its plan or its hours counter),
+// else one column for each position below it with hours of its own (a fleet of rigs, each on its
+// own plan). [{key, label, hours [per period], total}]; [] when nothing here has hours.
+export function hourColumns(out) {
+  const rows = out?.rows || [];
+  if (rows.length && rows.every((r) => r.hours != null)) {
+    return [{ key: "own", label: "Operating hours", hours: rows.map((r) => r.hours),
+      total: out.totals?.hours ?? rows.reduce((a, r) => a + Number(r.hours || 0), 0) }];
+  }
+  return (out?.hours_by_position || []).map((p) => ({ key: p.position.id, label: `${p.position.name}: hours`, hours: p.hours, total: p.total }));
+}
+
+// By month (or week) as a CSV: each period's dates, operating hours, tasks, labour, planned cost,
+// failures and unplanned cost, every hour column included (the screen shows at most four).
+export function byPeriodCsv(out) {
+  const cols = hourColumns(out);
+  const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(Number(v).toPrecision(4)));
+  const head = ["from", "to", ...cols.map((c) => (c.key === "own" ? "operating_hours" : c.label)), "tasks", "labour_hours",
+    "planned_cost", "failures", "unplanned_cost"];
+  return [head, ...(out?.rows || []).map((r, k) => [r.start, r.end, ...cols.map((c) => n4(c.hours[k])), r.tasks,
+    n4(r.labour_hours), n4(r.planned_cost), n4(r.failures), n4(r.unplanned_cost)])];
+}

@@ -27,7 +27,8 @@ import {
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
-import { cells, countText, headline, hoursText, metaLine, tableRows, tidyMoney } from "../forecastLines.js";
+import { formatDate, formatMonth } from "../dates.js";
+import { byPeriodCsv, cells, countText, headline, hourColumns, hoursText, metaLine, tableRows, tidyMoney } from "../forecastLines.js";
 import "./ForecastTool.css";
 
 // Decisions › Forecasts › Spares, Hours and Cost forecast: one quick forecast tool (forecast plan step 1,
@@ -333,23 +334,52 @@ function FromRecords({ view, from, root }) {
               <p className="rs-note">A total with a gap is the known total: it leaves these out rather than guess them.</p>
             </section>
           )}
-          <ResultDetails summary={out.of?.period === "week" ? "By week" : "By month"}>
-            <div className="maint-scroll">
-              <table className="lib-table ft-table">
-                <caption className="sr-only">{out.of?.period === "week" ? "By week" : "By month"}</caption>
-                <thead><tr><th scope="col">From</th><th scope="col" className="num">Tasks</th><th scope="col" className="num">Labour hours</th>
-                  <th scope="col" className="num">Planned</th><th scope="col" className="num">Failures</th><th scope="col" className="num">Unplanned</th></tr></thead>
-                <tbody>{(out.rows || []).map((r) => (
-                  <tr key={r.start}><td>{r.start}</td><td className="num">{sig3(r.tasks)}</td><td className="num">{sig3(r.labour_hours || 0)} h</td>
-                    <td className="num">{money(r.planned_cost || 0)}</td><td className="num">{r.failures == null ? "—" : countText(r.failures)}</td>
-                    <td className="num">{r.unplanned_cost == null ? "—" : money(r.unplanned_cost)}</td></tr>
-                ))}</tbody>
-              </table>
-            </div>
-          </ResultDetails>
+          <ByPeriodRecords out={out} money={money} />
         </Card>
       )}
     </div>
+  );
+}
+
+// By month (by week for a short window): each period's operating hours beside its work and failures, so
+// the map from dates to hours can be checked month by month; the hours are the opened position's own
+// (its plan, or its hours counter), else each position's below it that has its own (at most four shown,
+// all in the CSV). A total row, and Export CSV.
+function ByPeriodRecords({ out, money }) {
+  const word = out.of?.period === "week" ? "week" : "month";
+  const all = hourColumns(out);
+  const cols = all.slice(0, 4);
+  const rows = out.rows || [];
+  const sum = (key) => rows.reduce((a, r) => a + Number(r[key] || 0), 0);
+  const failures = rows.some((r) => r.failures != null);
+  const unplanned = rows.some((r) => r.unplanned_cost != null);
+  // A whole month reads "Dec 2026"; a part month or a week its first day ("7 Dec 2026").
+  const dayText = (d) => (word === "month" && d.endsWith("-01") ? formatMonth(d) : formatDate(d));
+  return (
+    <ResultDetails summary={`By ${word}`}>
+      <div className="ft-period-actions">
+        {all.length > 0 && <span className="rs-note">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
+        <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
+      </div>
+      <div className="maint-scroll">
+        <table className="lib-table ft-table">
+          <caption className="sr-only">By {word}</caption>
+          <thead><tr><th scope="col">From</th>{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
+            <th scope="col" className="num">Tasks</th><th scope="col" className="num">Labour hours</th>
+            <th scope="col" className="num">Planned</th><th scope="col" className="num">Failures</th><th scope="col" className="num">Unplanned</th></tr></thead>
+          <tbody>{rows.map((r, k) => (
+            <tr key={r.start}><td>{dayText(r.start)}</td>{cols.map((c) => <td key={c.key} className="num">{c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`}</td>)}
+              <td className="num">{sig3(r.tasks)}</td><td className="num">{sig3(r.labour_hours || 0)} h</td>
+              <td className="num">{money(r.planned_cost || 0)}</td><td className="num">{r.failures == null ? "—" : countText(r.failures)}</td>
+              <td className="num">{r.unplanned_cost == null ? "—" : money(r.unplanned_cost)}</td></tr>
+          ))}</tbody>
+          <tfoot><tr><th scope="row">Total</th>{cols.map((c) => <td key={c.key} className="num">{c.total == null ? "—" : `${formatNumber(c.total, { sig: 5 })} h`}</td>)}
+            <td className="num">{sig3(sum("tasks"))}</td><td className="num">{sig3(sum("labour_hours"))} h</td>
+            <td className="num">{money(sum("planned_cost"))}</td><td className="num">{failures ? countText(sum("failures")) : "—"}</td>
+            <td className="num">{unplanned ? money(sum("unplanned_cost")) : "—"}</td></tr></tfoot>
+        </table>
+      </div>
+    </ResultDetails>
   );
 }
 

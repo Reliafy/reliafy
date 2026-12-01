@@ -177,7 +177,16 @@ says when they're reached ("Haul truck 7 runs 500 operating hours by 18 Dec
 rather than assumed to run all day. The running hours come from the position's duty, else the rate of its hours
 readings, else 24 hours a day, and the line under the title says which. **By
 month** (by week for a window under about four months) gives the tasks, labour hours, planned cost, failures and unplanned cost
-for each month. Nothing is written back to the Explorer.
+for each month, with a total row. Beside them are the **operating hours** each
+month: the position's own, from its operating plan as it really is (its set
+runs first, then the general pattern) or its hours counter, so you can check
+the map from dates to hours before trusting anything built on it. A dredge pump
+on weekday shifts with a fortnight's campaign of 20-hour runs reads 488 h in
+December (64 h of shifts, 280 h of campaign, 144 h of shifts) and 336 h in
+January. Opened on something with no plan of its own, such as a fleet whose
+rigs each have their own, it shows each position's hours instead (up to four
+columns on screen). **Export CSV** saves the table with every column. Nothing
+is written back to the Explorer.
 
 **Open in › Optimise** opens [Optimal replacement](/strategy/replacement) with
 the task's model and costs filled in, to try other intervals. To change a
