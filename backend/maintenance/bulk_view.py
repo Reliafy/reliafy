@@ -11,8 +11,9 @@ whatever the size), then serves ``node``, ``out`` and ``inn`` from that, each
 answer exactly what the store would give: the same nodes, in the order the
 store gives them (the order the edges were written). Anything it can't answer
 in full from what it read (another organisation, an edge type or a node label
-it didn't read) goes to the store itself, as does everything else (``nodes``,
-``pairs``, the time series, the read cache).
+it didn't read) goes to the store itself, as does everything else (``pairs``,
+the time series, the read cache). ``nodes`` of a label it read comes from
+memory too, in the store's order.
 
 It is for reads only, inside one request: it never sees a change made after it
 was built.
@@ -20,7 +21,16 @@ was built.
 
 from __future__ import annotations
 
-import copy
+
+
+def _copy(value):
+    """A copy of a node read from the store (JSON: dicts, lists, text, numbers), as a
+    fresh read gives: several times faster than copy.deepcopy."""
+    if isinstance(value, dict):
+        return {k: _copy(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_copy(v) for v in value]
+    return value
 
 
 class BulkView:
@@ -29,8 +39,10 @@ class BulkView:
         self._org = org
         self._types = frozenset(types)
         self._nodes: dict[str, dict] = {}
+        self._labels: dict[str, list[dict]] = {}  # each label's nodes, in the store's order
         for label in labels:
-            for n in store.nodes(org, label):
+            self._labels[label] = store.nodes(org, label)
+            for n in self._labels[label]:
                 self._nodes[n["id"]] = n
         self._out: dict[tuple[str, str], list[str]] = {}
         self._inn: dict[tuple[str, str], list[str]] = {}
@@ -48,7 +60,12 @@ class BulkView:
             return self._store.node(org, id, label)
         if label and found["label"] != label:
             return None
-        return copy.deepcopy(found)
+        return _copy(found)
+
+    def nodes(self, org: str, label: str) -> list[dict]:
+        if org != self._org or label not in self._labels:
+            return self._store.nodes(org, label)
+        return _copy(self._labels[label])
 
     def _ends(self, org: str, at: str, type: str, index: dict, ask) -> list[dict]:
         if org != self._org or type not in self._types or not isinstance(at, str):
@@ -57,7 +74,7 @@ class BulkView:
         ends = [self._nodes.get(i) for i in ids]
         if any(n is None for n in ends):
             return ask(org, at, type)  # an end of a label not read here
-        return copy.deepcopy(ends)
+        return _copy(ends)
 
     def out(self, org: str, src: str, type: str) -> list[dict]:
         return self._ends(org, src, type, self._out, self._store.out)

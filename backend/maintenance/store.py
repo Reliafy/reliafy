@@ -332,6 +332,9 @@ class GraphStore:
     copy rebuilt from a shared log, or for tests). With no log given, the log
     lives in the same SQLite file."""
 
+    # Reads row by row: each query is in the process (Maintenance._read_in_bulk).
+    bulk_reads = False
+
     def __init__(self, path: str, projectors: dict[str, Projector], log=None, series=None, version: int = 1,
                  snapshots=None):
         self._conn = open_sqlite(path)
