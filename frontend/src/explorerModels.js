@@ -97,8 +97,10 @@ export function headline(model) {
   if (shape) parts.push(`shape ${withBounds(shape, lv)}`);
   const mtbf = byId(model, "mtbf");
   const rate = byId(model, "rate");
-  if (rate) parts.push(`Rate ${withBounds(rate)}`);
-  else if (mtbf) parts.push(`MTBF ${withBounds(mtbf)}`);
+  // A repairable model's rate is at the position's age ("at 3,200 hours (its age now)"), or says
+  // where it's taken when no age can be read (the end of its record, the model's horizon).
+  if (rate) parts.push(`Rate ${withBounds(rate)}${rate.at ? ` ${rate.at}` : ""}`);
+  else if (mtbf) parts.push(`MTBF ${withBounds(mtbf)}${mtbf.at ? ` ${mtbf.at}` : ""}`);
   if (model.trend) parts.push(model.trend);
   for (const id of ["threshold", "marker", "reference"]) {
     const n = byId(model, id);

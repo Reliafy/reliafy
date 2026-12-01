@@ -743,6 +743,8 @@ def describe(m, db, owners, hidden, links: list[dict], age: float | None = None)
             model = rbd_summary(db, owners, doc, age) if doc is not None else None
         else:
             model = summary(link["model_type"], doc) if doc is not None else None
+        if link["model_type"] == "recurrent_model" and model is not None:
+            model = repairable_rate_now(m, link, doc, model)
         text = (model or {}).get("bayes_source") or source_text(link)
         if (link.get("source") or {}).get("binding_words"):  # covariates fixed here (covariate_positions.py)
             text = f"{text} ({link['source']['binding_words']})"
@@ -774,6 +776,62 @@ def describe(m, db, owners, hidden, links: list[dict], age: float | None = None)
                     "used_by": {"decisions": used, "rbds": rbds.get(link["model_id"], []),
                                 "tasks": sets.get(link["model_id"], [])}})
     return out
+
+
+def _age_words(x: float) -> str:
+    return f"{x:,.0f}" if abs(x) >= 100 else f"{x:.3g}"
+
+
+def repairable_rate_now(m, link: dict, doc, model: dict) -> dict:
+    """A repairable model's row: its failure rate and MTBF "now" at the position's age (its item's
+    counter, else its duty since fitted: the age missions read, rbd_tree_plan.block_age), from the
+    model's own intensity. Where no age can be read, or the model can't be evaluated at one, the
+    stored figures stay, labelled with where they're taken (the end of its record, or the horizon of
+    a model typed in), never "now"."""
+    from backend import recurrent as recurrent_fit
+    from backend.maintenance import rbd_tree_plan
+    from backend.units import unit_in_text
+
+    r = getattr(doc, "results", None) or {}
+    unit = r.get("unit") or ""
+    nums = model.get("numbers") or []
+    if not any(n.get("id") in ("rate", "mtbf") for n in nums):
+        return model
+    age, rate = None, None
+    position = m.s.node(m.org, link.get("position_id")) if link.get("position_id") else None
+    if position is not None and unit:
+        try:
+            age = _num(rbd_tree_plan.block_age(m, position, unit).get("age"))
+        except Exception:  # noqa: BLE001 - no age: the stored figures, said where they're from
+            age = None
+    if age is not None and age > 0 and (r.get("model") or {}).get("id") and r.get("params"):
+        try:
+            live = recurrent_fit._as_cif_model({"model_id": r["model"]["id"], "params": r["params"]})
+            rate, _ = recurrent_fit._rates_at(live, age)
+        except Exception:  # noqa: BLE001 - a family with no closed-form intensity
+            rate = None
+    words = unit_in_text(unit) or unit.lower()
+    if rate is not None and rate > 0:
+        at = f"at {_age_words(age)} {words} (its age now)"
+        out = []
+        for n in nums:
+            if n.get("id") == "rate":
+                n = {**_number("rate", "Failure rate now", rate, None, None, n.get("unit")), "at": at}
+            elif n.get("id") == "mtbf":
+                n = {**_number("mtbf", "MTBF now", 1.0 / rate, None, None, n.get("unit")), "at": at}
+            out.append(n)
+        return {**model, "numbers": out, "rate_age": age}
+    ref = _num(r.get("horizon")) if r.get("from_params") else _num(r.get("end_of_observation"))
+    where = "the model's horizon" if r.get("from_params") else "the end of its record"
+    at = f"at {_age_words(ref)} {words} ({where})" if ref else f"at {where}"
+    out = []
+    for n in nums:
+        if n.get("id") == "rate":
+            n = {**n, "label": "Failure rate", "at": at}
+        elif n.get("id") == "mtbf":
+            n = {**n, "label": "MTBF", "at": at}
+        out.append(n)
+    return {**model, "numbers": out}
 
 
 def is_prediction(link: dict) -> bool:
