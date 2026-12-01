@@ -404,7 +404,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                footer={<div className="row m-0 ml-auto">
                  <button onClick={() => setStatsOpen(false)}>Done</button></div>}>
           <GoodnessOfFit gof={result.gof} n={result.n} note={result.gof_note} bestFit={bestFit || !!compare}
-                         test={result.gof_test} />
+                         test={result.gof_test} modelId={modelId}
+                         testPath={result.functions?.gof_test_path || null} />
           {result.kind === "distribution" && (
             <CompareDistributions result={result} compare={compare}
                                   onPick={onPick && ((id) => { setStatsOpen(false); onPick(id); })} />

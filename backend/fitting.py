@@ -3109,7 +3109,7 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
                            "reason": f"no finite {criterion.upper()}"})
             continue
         # The Anderson-Darling statistic beside the AIC: how far the data sit from this candidate's curve
-        # (its p-value comes with the fit itself: the bootstrap is too slow for every candidate).
+        # (the statistic only: its p-value is asked for separately, never inside a fit).
         ad = gof_test.statistic(model)
         ranking.append({"id": dist_id, "name": entry["name"], "k": _param_count(model, kwargs), **scores,
                         **({"ad": ad} if ad is not None else {})})
@@ -3676,8 +3676,9 @@ def _fit_distribution(
                              "regression": options.get("rr") or DEFAULT_MPP_DIRECTION, "words": mpp_words(options)}
     result["maximum"] = getattr(model, "maximum", None)
     if not no_max:
-        # Does the distribution describe the data at all? (AIC only ranks.) Anderson-Darling with its p-value.
-        gt = gof_test.test(model)
+        # Does the distribution describe the data at all? (AIC only ranks.) The Anderson-Darling statistic only:
+        # its p-value refits the model up to 200 times, so it is asked for separately, never inside a fit.
+        gt = gof_test.at_fit(model)
         if gt is not None:
             result["gof_test"] = gt
     if no_max:

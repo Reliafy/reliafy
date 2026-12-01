@@ -1582,7 +1582,8 @@ def gof_test_model(
     model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
 ) -> JSONResponse:
     """The Anderson-Darling goodness-of-fit test (backend.gof_test) of a saved non-repairable model on its
-    own data, for a model saved before fits carried it. Saves nothing."""
+    own data, with its bootstrap p-value: asked for on its own, never inside a fit (it refits the model, capped
+    by time, and says how many refits it used). Saves nothing."""
     from backend import gof_test
 
     model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)

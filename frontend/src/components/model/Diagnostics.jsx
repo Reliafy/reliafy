@@ -11,8 +11,8 @@ import Chip from "../ui/Chip.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
-import { getModelValidation, getResiduals, gofTestModel } from "../../api.js";
-import { FitTest } from "../GoodnessOfFit.jsx";
+import { getModelValidation, getResiduals } from "../../api.js";
+import { FitTest, PValueButton, useGofPValue } from "../GoodnessOfFit.jsx";
 import { formatNumber } from "../../format.js";
 import { bestFitSentence, compareRows, criterionLabel } from "../../lifeResults.js";
 import { COLORWAY, DATA_INK, dataPoints, fitLine, referenceShape, legendBg } from "../../plotTheme.js";
@@ -249,31 +249,22 @@ function PPCheck({ result, name }) {
   );
 }
 
-// "Does the distribution fit the data at all?": the Anderson-Darling test with its bootstrap p-value.
-// AIC only ranks; this is the check that the best of them describes the data. Shown as the numbers and
-// what they mean, never a verdict. A model saved before fits carried it runs it once, on asking.
+// "Does the distribution fit the data at all?": the Anderson-Darling statistic, and its bootstrap p-value
+// on asking (never inside the fit: it refits the model). AIC only ranks; this is the check that the best of
+// them describes the data. Shown as the numbers and what they mean, never a verdict.
 function GofTestCheck({ result, modelId }) {
-  const [state, setState] = useState(null);
-  const test = result.gof_test || state?.data || null;
+  const gof = useGofPValue(result.gof_test || null, modelId, result.functions?.gof_test_path || null);
   if (result.distribution_id === "mixture" || result.no_finite_maximum) return null;
-  const run = () => {
-    setState({ busy: true });
-    gofTestModel(modelId).then((data) => setState({ data })).catch((err) => setState({ error: err.message }));
-  };
+  const test = gof.test;
   const p = test?.p_value;
+  // A model saved before fits carried the statistic: the button still works it out.
+  const legacy = !test && modelId ? { ...gof, canRun: true } : null;
   return (
     <CheckCard question="Does the distribution fit the data at all?" term="Anderson-Darling test"
                verdict={p != null ? `p-value ${p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })}: data drawn from this model sit this far off ${p < 0.01 ? "1 time in 100 or less" : `about ${Math.round(p * 100)} times in 100`}.` : null}>
-      {test ? <FitTest test={test} bare />
-        : modelId ? (
-          <>
-            <p className="muted-line">Not stored with this model. It takes a second or two.</p>
-            <button type="button" className="secondary" onClick={run} disabled={state?.busy}>
-              {state?.busy ? "Testing…" : "Run the test"}
-            </button>
-            {state?.error && <p className="error mt-2">{state.error}</p>}
-          </>
-        ) : <p className="muted-line">No test for this fit.</p>}
+      {test ? <FitTest test={test} bare gof={gof} />
+        : legacy ? <PValueButton gof={legacy} />
+        : <p className="muted-line">No test for this fit.</p>}
     </CheckCard>
   );
 }

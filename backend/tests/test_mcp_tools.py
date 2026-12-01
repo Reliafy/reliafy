@@ -94,6 +94,8 @@ NEW_ACTIONS = {
     ("analyse", "rbd_mission"), ("change", "rbd_mission"),
     # Download as Python for every model kind, as the RBD's (Nov 2026).
     ("analyse", "model_export_python"),
+    # The Anderson-Darling p-value on asking, never inside a fit (Dec 2026).
+    ("analyse", "model_gof_test"),
     # Things the app does that agents couldn't (Nov 2026): fit and save a degradation model, add an RCM worksheet
     # or task plan from CSV, save an optimal-replacement analysis.
     ("change", "model_fit_degradation"), ("change", "import_rcm"), ("change", "optimal_replacement_save"),
@@ -265,7 +267,8 @@ def test_the_listed_tools_are_small(env):
     list search, after shortening the get and list intros; 7,988 with change model_fit_degradation, import_rcm
     and optimal_replacement_save, after shortening the get, list, change and report_problem intros and three
     required lines; 7,987 with change model_adjust; 7,987 with analyse forecast, after shortening four one-of
-    lines to "model_id|params"); 7,996 with analyse zero_failure, after shortening three one-of lines) and
+    lines to "model_id|params"); 7,996 with analyse zero_failure, after shortening three one-of lines; 7,990
+    with analyse model_gof_test, after writing every one-of line's "or" as "|") and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 

@@ -10,6 +10,13 @@ model would look at least that far off. SurPyval computes both
 truncated data (Koziol and Green's form) and the p-value from ``n_boot``
 refits to data simulated from the fit, censored as the data were.
 
+The statistic is cheap and comes with every fit (:func:`at_fit`). The p-value
+refits the model up to 200 times, which takes seconds for a quick
+distribution and minutes for a slow one, so it is never worked out inside a
+fit: it is asked for separately (:func:`test`, behind "Work out the p-value"
+in the app and the ``model_gof_test`` tool), capped by time, and the result
+says how many refits it used.
+
 No verdict is given: the result is the statistic, the p-value and what they
 mean, in words. Left- and interval-censored data have no such test (a
 resample would need the inspection times), and the result says so.
@@ -18,19 +25,27 @@ resample would need the inspection times), and the result says so.
 from __future__ import annotations
 
 import math
+import time
 from typing import Optional
 
 import numpy as np
 
 from backend.warn_capture import ignore_warnings
 
-# Refits for the p-value, by the number of units: the bootstrap refits the
-# model this many times, so it is kept to about a second for most data.
+# Refits for the p-value, by the number of units, and the time it may take: a few refits are timed first,
+# and the full count is cut down to what fits in TIME_BUDGET seconds (never below MIN_BOOT, or no p-value).
 N_BOOT = 200
 N_BOOT_LARGE = 100
 LARGE = 1000
 NO_P_ABOVE = 20000
+PILOT = 5
+MIN_BOOT = 40
+TIME_BUDGET = 10.0
+_clock = time.perf_counter  # (tests stand in a slow clock)
 SEED = 20261201  # fixed, so the same fit always gives the same p-value
+# Distributions whose ends are fitted to the smallest and largest values: their refits are slow (Beta4
+# can run for minutes) and the usual bootstrap doesn't apply, so they get the statistic only.
+NO_P_DISTS = ("Beta4", "Uniform")
 
 TEST = "Anderson-Darling"
 MEANING = ("The Anderson-Darling statistic measures how far the data sit from the fitted curve, with extra "
@@ -42,6 +57,14 @@ NOT_TESTABLE = ("No goodness-of-fit test for inspection (interval- or left-censo
                 "new data censored as these were, which needs each unit's inspection times.")
 TOO_MANY = ("No p-value: with more than {n:,} units the bootstrap would take too long. The statistic is still "
             "shown; with this much data almost any small departure gives a small p-value anyway.")
+ON_ASKING = ("The p-value isn't worked out with the fit: it refits the model up to {n} times. Ask for it with "
+             "\"Work out the p-value\".")
+ENDS_FITTED = ("No p-value for a distribution whose ends are fitted to the smallest and largest values: its refits "
+               "are slow and the usual bootstrap doesn't apply. The statistic is shown on its own.")
+TOO_SLOW = ("No p-value here: each refit takes about {each:.1f} s, so even {least} of them would take longer than "
+            "{budget:.0f} s. Download as Python works it out on your own computer.")
+CAPPED = ("From {n} refits, not the usual {full}: each refit is slow, so the work was capped at about "
+          "{budget:.0f} s. The p-value is rougher for it (to about \u00b1{pm:.2f}).")
 
 
 def _plain(model) -> bool:
@@ -79,28 +102,60 @@ def statistic(model) -> Optional[float]:
     return float(ad) if math.isfinite(ad) else None
 
 
-def test(model) -> Optional[dict]:
-    """The test on a plain fit: ``{"test", "statistic", "p_value", "n_boot", "ks", "cvm", "meaning",
-    "note"}``; None for a model it doesn't apply to (regression, mixture, non-parametric). Never raises."""
+def _dist_name(model) -> str:
+    dist = getattr(model, "dist", None)
+    return str(getattr(dist, "name", "") or type(dist).__name__)
+
+
+def _full_boot(model) -> int:
+    return N_BOOT if _units(model) <= LARGE else N_BOOT_LARGE
+
+
+def at_fit(model) -> Optional[dict]:
+    """What a fit carries: the statistic alone (no refits), with ``p_available`` saying whether the
+    p-value can be asked for. None for a model the test doesn't apply to. Never raises."""
     if not _plain(model):
         return None
-    out = {"test": TEST, "statistic": None, "p_value": None, "n_boot": None, "meaning": MEANING, "note": None}
+    out = {"test": TEST, "statistic": None, "p_value": None, "n_boot": None, "meaning": MEANING,
+           "note": None, "p_available": False}
     if _interval(model):
         out["note"] = NOT_TESTABLE
         return out
-    units = _units(model)
-    if units > NO_P_ABOVE:
-        out["statistic"] = statistic(model)
+    out["statistic"] = statistic(model)
+    if _dist_name(model) in NO_P_DISTS:
+        out["note"] = ENDS_FITTED
+    elif _units(model) > NO_P_ABOVE:
         out["note"] = TOO_MANY.format(n=NO_P_ABOVE)
+    else:
+        out["p_available"] = True
+        out["note"] = ON_ASKING.format(n=_full_boot(model))
+    return out
+
+
+def test(model, budget: float = TIME_BUDGET) -> Optional[dict]:
+    """The test with its p-value, on asking: ``{"test", "statistic", "p_value", "n_boot", "ks", "cvm",
+    "meaning", "note"}``; None for a model it doesn't apply to (regression, mixture, non-parametric).
+
+    A few refits are timed first; the full count is then cut to what fits in ``budget`` seconds, and the
+    result says how many it used. Never raises."""
+    out = at_fit(model)
+    if out is None or not out.pop("p_available"):
         return out
+    out["note"] = None
     from surpyval.diagnostics.univariate import bootstrap
 
-    n_boot = N_BOOT if units <= LARGE else N_BOOT_LARGE
+    full = _full_boot(model)
     try:
         with np.errstate(all="ignore"), ignore_warnings():
+            start = _clock()
+            bootstrap(model, PILOT, random_state=SEED)
+            each = (_clock() - start) / PILOT
+            n_boot = full if each * full <= budget else int(budget / max(each, 1e-9))
+            if n_boot < MIN_BOOT:
+                out["note"] = TOO_SLOW.format(each=each, least=MIN_BOOT, budget=budget)
+                return out
             boot = bootstrap(model, n_boot, random_state=SEED)
     except Exception:  # noqa: BLE001 - the statistic alone
-        out["statistic"] = statistic(model)
         out["note"] = "No p-value: the refits for it failed on this data."
         return out
     obs = boot["observed"]
@@ -114,4 +169,7 @@ def test(model) -> Optional[dict]:
     })
     if out["p_value"] is None:
         out["note"] = "No p-value: fewer than half the refits for it could be fitted."
+    elif n_boot < full:
+        pm = 1.645 * math.sqrt(max(out["p_value"] * (1 - out["p_value"]), 0.25 / n_boot) / n_boot)
+        out["note"] = CAPPED.format(n=n_boot, full=full, budget=budget, pm=pm)
     return out

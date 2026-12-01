@@ -876,19 +876,19 @@ LISTED_SCHEMAS: dict[str, dict] = {}
 ACTION_SCHEMAS: dict[tuple[str, str], dict] = {}
 #: Actions whose arguments are "one of these" rather than required, said in the tool's line.
 ONE_OF = {
-    ("analyse", "fit"): "data or dataset_id", ("analyse", "fit_per_demand"): "batches or dataset_id",
-    ("analyse", "compare_groups"): "data+group or dataset_id", ("analyse", "fit_joint"): "dataset_id ...",
-    ("analyse", "growth_projection"): "model_id or x", ("change", "model_fit_recurrent"): "times or dataset_id",
-    ("change", "import_rbd"): "upload_id or content", ("change", "model_fit"): "name, data or dataset_id",
-    ("change", "model_fit_alt"): "name, data+stresses or dataset_id",
+    ("analyse", "fit"): "data|dataset_id", ("analyse", "fit_per_demand"): "batches|dataset_id",
+    ("analyse", "compare_groups"): "data+group|dataset_id", ("analyse", "fit_joint"): "dataset_id ...",
+    ("analyse", "growth_projection"): "model_id|x", ("change", "model_fit_recurrent"): "times|dataset_id",
+    ("change", "import_rbd"): "upload_id|content", ("change", "model_fit"): "name, data|dataset_id",
+    ("change", "model_fit_alt"): "name, data+stresses|dataset_id",
     ("analyse", "optimal_replacement"): "model_id|params, planned_cost, unplanned_cost",
     ("analyse", "failure_finding_interval"): "model_id|params, target_availability",
     ("analyse", "calendar_replacement"): "model_id|params, shuts, failure_cost",
     ("analyse", "next_replacement"): "model_id|params, age, shuts, failure_cost",
-    ("analyse", "prediction"): "lines or product_id", ("analyse", "schedule"): "rule or plan",
-    ("change", "prediction_save"): "name, lines or product_id",
-    ("change", "library_add"): "library_id, dataset_id or model_id",
-    ("change", "model_fit_degradation"): "name, dataset_id ...", ("change", "import_rcm"): "position_id, upload_id or csv",
+    ("analyse", "prediction"): "lines|product_id", ("analyse", "schedule"): "rule|plan",
+    ("change", "prediction_save"): "name, lines|product_id",
+    ("change", "library_add"): "library_id, dataset_id|model_id",
+    ("change", "model_fit_degradation"): "name, dataset_id ...", ("change", "import_rcm"): "position_id, upload_id|csv",
     ("change", "optimal_replacement_save"): "name, model_id|params ...",
     ("change", "upload_send_part"): "upload_id ...", ("analyse", "plan_accelerated_test"): "life_params ...",
 }
@@ -5976,6 +5976,32 @@ def export_rbd_python(
     return {"filename": filename, "script": source, "run": rbd_export.run_command(filename)}
 
 
+def model_gof_test(
+    ctx: Context,
+    model_id: Annotated[str, Field(description="A saved single-distribution model id from list kind models.")],
+) -> dict[str, Any]:
+    """The Anderson-Darling goodness-of-fit test of a saved non-repairable model on its own data, with its
+    parametric-bootstrap p-value (capped at about 10 s; n_boot says how many refits it used). A small p-value is
+    evidence the distribution doesn't fit; a large one is no proof that it does. Saves nothing. Free."""
+    from backend import gof_test
+
+    user, db = _caller(ctx), _db()
+    owners = _owners(user["uid"])
+    m = models_service.get_model(db, model_id, owners)
+    if m is None:
+        raise ToolError("Model not found.")
+    if m.kind != "distribution" or (m.results or {}).get("no_finite_maximum"):
+        raise ToolError("The goodness-of-fit test is for a single distribution fitted with a finite maximum.")
+    try:
+        entry = models_service.get_live_model(db, m.id, [*owners, m.owner_id]) or {}
+    except (models_service.ModelNotFound, FitError):
+        entry = {}
+    out = gof_test.test(entry.get("model"))
+    if out is None:
+        raise ToolError("This model can't be tested: it needs its data, and a single fitted distribution.")
+    return {k: (_sig(v) if isinstance(v, float) else v) for k, v in out.items() if k != "meaning"}
+
+
 def export_model_python(
     ctx: Context,
     model_id: Annotated[str, Field(description="A model id from list kind models: any kind.")],
@@ -10884,6 +10910,7 @@ _A = {  # new tool -> {action: the function it runs}
         "rbd_allocate_targets": _act(allocate_targets),
         "rbd_system_history": _act(system_history),
         "model_export_python": _act(export_model_python),
+        "model_gof_test": _act(model_gof_test),
         "rbd_export_python": _act(export_rbd_python),
         "rbd_export_json": _act(export_rbd_json),
         "rbd_mission": _act(analyse_rbd_mission),
@@ -10956,7 +10983,7 @@ _action_tool("list", _READ, "List items", "kind",
 _action_tool("analyse", _READ, "Analyse", "action",
              "Every calculation; saves nothing.", _A["analyse"], docs={
     "model_id": ("A saved model id (list kind models): non-repairable for reliability_at, check_life_requirement, "
-                 "optimal_replacement and failure_finding_interval; ALT for alt_use_level; joint for "
+                 "optimal_replacement, failure_finding_interval and model_gof_test; ALT for alt_use_level; joint for "
                  "predict_joint; recurrent for next_failure, growth_projection, optimal_overhaul and optimal_overhaul_replace; any for "
                  "model_export_python."),
     "dataset_id": "A saved dataset (list kind datasets) instead of inline data (fit_per_demand: a row per batch).",

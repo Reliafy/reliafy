@@ -414,9 +414,14 @@ export function compareModel(id) {
   return request(`/api/models/${id}/compare`, { method: "POST" });
 }
 
-// The Anderson-Darling goodness-of-fit test of a saved model saved before fits carried it.
+// The Anderson-Darling test of a saved model with its bootstrap p-value (on asking: never inside a fit).
 export function gofTestModel(id) {
   return request(`/api/models/${id}/gof-test`, { method: "POST" });
+}
+
+// The same for an unsaved fit, at its ``functions.gof_test_path``.
+export function gofTestLive(path) {
+  return request(path, { method: "POST" });
 }
 
 export function listModels() {
