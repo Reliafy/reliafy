@@ -115,7 +115,7 @@ def test_both_over_rest(client):  # noqa: F811
     post = lambda path, body: client.post(f"/api/maintenance{path}", json=body).json()  # noqa: E731
     top = post("/positions", {"name": "Plant"})["id"]
     kid = post("/positions", {"name": "Pump", "parent_id": top})["id"]
-    post(f"/positions/{kid}/fit", {"new_item": {"name": "Unit"}})
+    post(f"/positions/{kid}/fit", {"new_item": {"name": "Unit"}, "on": "2026-01-05"})
     post(f"/positions/{kid}/points", {"name": "Vibration", "kind": "condition", "unit": "mm/s"})
     r = client.get(f"/api/maintenance/condition-below/{top}")
     assert r.status_code == 200, r.text
