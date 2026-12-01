@@ -663,8 +663,12 @@ def summary(graph: dict, mission: dict, results: Optional[dict] = None) -> dict:
         out["simple"] = True
         out["start"] = start_of(graph) or {"new": True}
     got = (results or {}).get(mission["id"])
-    if isinstance(got, dict) and got.get("signature") == signature(graph, phases):
+    changed = models_changed(graph, phases, got) if isinstance(got, dict) else None
+    if isinstance(got, dict) and (got.get("signature") == signature(graph, phases) or changed):
         out["result"] = {k: got.get(k) for k in ("reliability", "method", "complete", "at", "through")}
+        if changed:
+            # Worked out on a saved model since edited: kept, and said, until it's worked out again.
+            out["result"]["models_changed"] = changed
         for k in ("lower_bound", "start"):
             if got.get(k):
                 out["result"][k] = got[k]
@@ -678,9 +682,52 @@ def summary(graph: dict, mission: dict, results: Optional[dict] = None) -> dict:
     return out
 
 
+def _saved_models(graph: dict) -> dict:
+    """{saved model id: {name, numbers}} of the blocks on a saved model: what a kept result was
+    worked out on, so an edit to one since (a new version) can be said."""
+    out = {}
+    for n in (graph or {}).get("nodes") or []:
+        data = (n or {}).get("data") or {}
+        model = data.get("model") if isinstance(data.get("model"), dict) else (n or {}).get("model")
+        mid = isinstance(model, dict) and (model.get("modelId") or model.get("saved_model_id"))
+        if mid:
+            body = {k: model.get(k) for k in ("distribution_id", "params", "unit", "extras")}
+            out[str(mid)] = {"name": model.get("name") or "", "numbers": hashlib.sha1(
+                json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()[:12]}
+    return out
+
+
+def _without_saved_numbers(graph: dict) -> dict:
+    """The diagram with each saved-model block's numbers left out (only which model it is)."""
+    nodes = []
+    for n in (graph or {}).get("nodes") or []:
+        data = dict((n or {}).get("data") or {})
+        model = data.get("model")
+        if isinstance(model, dict) and (model.get("modelId") or model.get("saved_model_id")):
+            data["model"] = {"modelId": model.get("modelId") or model.get("saved_model_id")}
+        nodes.append({**(n or {}), "data": data})
+    return {**(graph or {}), "nodes": nodes}
+
+
+def models_changed(graph: dict, phases: list, got: dict) -> list | None:
+    """A kept result whose only difference from the diagram now is a saved model's numbers (edited
+    since: a new version): the names of those models, else None (it still holds, or something
+    else changed too, when it's dropped as before)."""
+    if not isinstance(got, dict) or not got.get("base") or got.get("signature") == signature(graph, phases):
+        return None
+    if got["base"] != signature(_without_saved_numbers(graph), phases):
+        return None
+    was, now = got.get("models") or {}, _saved_models(graph)
+    names = [now[k]["name"] or was[k].get("name") or "a saved model" for k in now
+             if k in was and was[k].get("numbers") != now[k]["numbers"]]
+    return list(dict.fromkeys(names)) or None
+
+
 def result_record(graph: dict, phases: list, result: dict) -> dict:
-    """What's kept of a calculation on the RBD (``mission_results.<id>``) for the lists."""
-    out = {"signature": signature(graph, phases), "reliability": result.get("reliability"),
+    """What's kept of a calculation on the RBD (``mission_results.<id>``) for the lists; with what it
+    rests on besides (``base``, ``models``), so a saved model edited since is said, not hidden."""
+    out = {"signature": signature(graph, phases), "base": signature(_without_saved_numbers(graph), phases),
+           "models": _saved_models(graph), "reliability": result.get("reliability"),
            "method": result.get("method"), "complete": not result.get("needs"),
            "through": result.get("through"), "at": datetime.now(timezone.utc).isoformat()}
     for k in ("lower_bound", "start"):

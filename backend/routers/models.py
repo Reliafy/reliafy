@@ -1408,7 +1408,8 @@ def update_model_params(
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    """Change a model saved from parameters in place (same id): a typed-in figure put right."""
+    """Change a model saved from parameters as a new version (same id): a typed-in figure or unit put
+    right; the version it replaces is kept (spec.versions, spec.version counts up)."""
     existing, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
     if existing is None:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})

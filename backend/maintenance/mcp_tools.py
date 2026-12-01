@@ -158,7 +158,7 @@ GET_KINDS: Table = {
         work orders, item_tasks (the fitted item's own), documents, parts_list (replacement part first, with
         stock, supersession, alternatives, critical minimums, notes), connections, life_data (one row per item
         fitted: days in service, c = 0 failed / 1 censored / 2 within xl..xr), ages (each life's item age now in
-        the life's unit, from its counter: its own, above it or on its asset) and location (display, inherited,
+        the life's unit, from its counter: its own, above it or on its asset; unit_check: no counter there counts it) and location (display, inherited,
         inherited_from; null when none is set on it or above it), models (the life models attached: maintenance
         models.link). missions true: its missions instead."""),
     "item": ("id", "", """A serial-numbered thing: details, nameplate, notes with note_history, purchase /
@@ -1757,7 +1757,9 @@ def register() -> None:
                 if never_fails is not None:
                     if changes:
                         m.update_position(position_id, **changes)
-                    return m.set_never_fails(position_id, never_fails)
+                    from backend.maintenance import position_models as pm
+
+                    return pm.set_never_fails(m, _db(), position_id, never_fails)
                 if operating_plan is not None or end_operating_plan:
                     if changes:
                         m.update_position(position_id, **changes)

@@ -143,3 +143,59 @@ def test_the_mission_routes_save_the_followed_wiring(m, db, monkeypatch):
     saved = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
     assert saved["mission_of"]["wired_from_tree"] == ["Pumps, either will do, 1 of 2 needed"]
     assert any(n["type"] == "knode" for n in saved["nodes"])
+
+
+def test_a_frame_marked_never_failing_after_the_mission_is_working_in_its_answers(m, db, monkeypatch):
+    """The skid's base frame marked Doesn't fail (always works) after the summer mission was added:
+    the answers come out (the frame is Working, saved on the mission), not "Base frame needs a life
+    model", the skid's 0.74136 over 2,160 h with either pump, as without a frame."""
+    from backend.routers import rbd_missions as router
+    from backend.schema import Rbd
+    from backend.services import rbds as rbds_service
+    from backend.services.access import AccessCtx
+
+    top, ids = _skid(m, db)
+    frame = m.create_position("Base frame", parent_id=top)["id"]
+    m.create_group("Pumps, either will do", [ids["Pump A"], ids["Pump B"]], k=1)
+    made, _ = _summer(m, db, top)
+    monkeypatch.setattr(router, "maintenance_for", lambda *a, **k: m)
+    ctx = AccessCtx(user={"uid": ORG}, uid=ORG, workspace="personal", write_owner=ORG, read_owners=OWNERS,
+                    list_owners=ORG, share_fallback=False)
+    rbd = rbds_service.from_doc(Rbd, db.rbds.find_one({"_id": made["rbd"]["id"]}))
+    status, out = router.mission_answers_for(db, ctx, rbd, rm.LEGACY_ID)
+    assert status == 200 and (out.get("chance") or {}).get("value") is None, out
+    assert "Base frame" in str(out)
+    pm.set_never_fails(m, db, frame, True)
+    rbd = rbds_service.from_doc(Rbd, db.rbds.find_one({"_id": made["rbd"]["id"]}))
+    status, out = router.mission_answers_for(db, ctx, rbd, rm.LEGACY_ID)
+    assert status == 200
+    assert out["chance"]["value"] == pytest.approx(0.74136, abs=5e-5)
+    saved = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    fb = next(n for n in saved["nodes"] if (n.get("data") or {}).get("label") == "Base frame")
+    assert fb["data"]["state"] == "working"
+
+
+def test_a_saved_model_edited_after_the_mission_was_worked_out_is_said_not_hidden(m, db):
+    """The pump's supplier figure edited (a new version) after the summer mission was worked out: the
+    mission keeps its figure, marked as from the earlier version, until it's worked out again. Any
+    other change (a phase's length) drops it, as before."""
+    from backend.services import rbds as rbds_service
+
+    top, ids = _skid(m, db)
+    m.create_group("Pumps, either will do", [ids["Pump A"], ids["Pump B"]], k=1)
+    made, graph = _summer(m, db, top)
+    rid = made["rbd"]["id"]
+    graph = rbds_service.get_rbd(db, rid, OWNERS).graph
+    mission = rm.find(graph, rm.LEGACY_ID)
+    result = rm.analyze(db, OWNERS, graph, mission["phases"])
+    results = {rm.LEGACY_ID: rm.result_record(graph, mission["phases"], result)}
+    assert rm.summary(graph, mission, results)["result"].get("models_changed") is None
+
+    pump = next(n for n in graph["nodes"] if (n.get("data") or {}).get("label") == "Pump A")["data"]["model"]["modelId"]
+    models_service.update_params(db, pump, ORG, "exponential", [{"name": "failure_rate", "value": 1 / 5000}], "hours")
+    graph = rbds_service.get_rbd(db, rid, OWNERS).graph
+    got = rm.summary(graph, rm.find(graph, rm.LEGACY_ID), results)["result"]
+    assert got["models_changed"] == ["Pump"] and got["reliability"] == pytest.approx(result["reliability"])
+    # A phase changed as well: the old figure no longer stands for this mission at all.
+    longer = [{**p, "duration": p["duration"] * 2} for p in mission["phases"]]
+    assert "result" not in rm.summary(graph, {**mission, "phases": longer}, results)

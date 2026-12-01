@@ -432,3 +432,23 @@ def test_data_tools_count_against_the_free_allowance(plans, monkeypatch):
     _ok(_call(token, "change", {"action": "dataset_update", "dataset_id": ds["id"], "name": "Renamed"}))
     assert _calls_used(plans.db, FREE) == 3
     assert "this month's 3 free Reliafy tool calls" in _err(_call(token, "get", {"kind": "dataset", "id": ds["id"]}))
+
+
+def test_update_model_edits_a_typed_in_models_unit_and_numbers_as_a_new_version(env):
+    """The REST twin of PUT /api/models/{id}/params: a model saved from parameters gets new numbers and
+    unit as version 2; one fitted to data is refused, as in the app."""
+    from backend.services import models as models_service
+
+    typed = models_service.import_model(env.db, A, "Engine (maker)", "weibull", unit="hours",
+                                        params=[{"name": "alpha", "value": 3000}, {"name": "beta", "value": 1.4}])
+    out = _ok(_call(env.token[A], "change", {"action": "model_update", "model_id": typed.id, "distribution": "weibull",
+                                             "unit": "flight hours",
+                                             "params": [{"name": "alpha", "value": 3000}, {"name": "beta", "value": 1.4}]}))
+    assert out["updated"] == ["params"] and out["version"] == 2 and out["unit"].lower() == "flight hours"
+    assert env.db.models.find_one({"_id": typed.id})["spec"]["versions"][0]["unit"].lower() == "hours"
+    fitted = _saved_weibull(env)["model_id"]
+    assert "parameters" in _err(_call(env.token[A], "change", {"action": "model_update", "model_id": fitted,
+                                                               "distribution": "weibull",
+                                                               "params": [{"name": "alpha", "value": 1}, {"name": "beta", "value": 2}]}))
+    assert "with distribution" in _err(_call(env.token[A], "change", {"action": "model_update", "model_id": typed.id,
+                                                                      "unit": "hours"}))

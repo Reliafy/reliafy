@@ -288,11 +288,14 @@ test("an exponential is entered as an MTBF or a rate; an MTBF typed as a rate is
   assert.deepEqual(enteredStart({ distribution: "weibull", params: { alpha: 60000, beta: 1.5 } }), { alpha: "60000", beta: "1.5" });
 });
 
-test("a typed-in model's row offers Edit parameters…", () => {
+test("a typed-in model's row offers Edit unit and parameters…, near the top", () => {
   const r = (model) => ({ ref: { link: { id: "l", model_type: "model", role: "assigned", in_use: true, model } } });
   const ids = (x) => rowActions(x).map((a) => a.id);
   assert.ok(ids(r({ kind: "Exponential", entered: { distribution: "exponential", params: {} } })).includes("model-params-edit"));
   assert.ok(!ids(r({ kind: "Weibull" })).includes("model-params-edit"));
+  // Right after Open in Models, so the menu's More doesn't fold it away.
+  const got = ids(r({ kind: "Weibull", path: "/models/m/x", entered: { distribution: "weibull", params: {} } }));
+  assert.deepEqual(got.slice(0, 3), ["model-open", "model-page", "model-params-edit"]);
 });
 
 test("classModelHint: a position with no model whose class has one says so, and how many failures since", async () => {

@@ -816,6 +816,10 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     except Exception:  # noqa: BLE001 - a life with no finite mean says nothing here
         mean_life = None
     quality = "typed in, not fitted from data" if placeholder else "fitted from data"
+    # A model edited since it was saved says so (its version, when, what it was): never silently new numbers.
+    from backend.maintenance.position_models import edited_words
+
+    edited = edited_words(getattr(doc, "spec", None) or {}) if doc is not None else None
     total = fc.total
     tasks_words = "; ".join(f"{c['task']['name']}: {c['effect']}" for c in effects["credited"])
     row = {
@@ -835,7 +839,9 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         "failures_range": [total.get("failures_low"), total.get("failures_high")],
         "expected_cost": _money(total.get("expected_cost")),
         "cost_range": [_money(total.get("cost_low")), _money(total.get("cost_high"))],
-        "rests_on": f"{label} life ({quality}), {age_text}; {hours_text[0].lower() + hours_text[1:]}"
+        "model_edited": edited,
+        "rests_on": f"{label} life ({quality}{'; ' + edited['text'].lower() if edited else ''}), {age_text}; "
+                    f"{hours_text[0].lower() + hours_text[1:]}"
                     + (f"; each failure costs {cost_basis}" if cost is not None else f"; {cost_basis}")
                     + (f"; with the maintenance: {tasks_words}" if tasks_words else "; run to failure")
                     + "".join(f"; not counted: {x['task']['name']} ({x['reason']})" for x in effects["not_credited"]),

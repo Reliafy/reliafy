@@ -5,7 +5,7 @@ import {
   BLOCK_STATES, MAX_PHASES, covKey, ruleKey, isCovRow, isRuleRow, covStatus, ruleText, ruleState, phaseSettingsText, answerText, leaveOut, placeholderTitle, placeholderTone, placeholderWarning, blockState, fadedIn, withBlockState, changedPhases, cleanPhases, completesText, editablePhase, feedsText, graftMissions, isMissionRow,
   isPhaseRow, latestOnly, lengthText, missionKey, missionParam, missionRowActions, movePhase, newPhase, parseMissionParam, phaseCompletes,
   phaseCovariates, phaseKey, phaseLengthText, phaseLine, phaseNeeds, phaseOfText, phasesText, positionMissionActions, rollupText, startText, typed,
-  withBlockValue, withNewPhase, withoutPhase, withValue,
+  withBlockValue, withNewPhase, withoutPhase, withValue, modelsChangedText,
 } from "./explorerMissions.js";
 
 const DATA = {
@@ -631,4 +631,11 @@ test("a phase that only counts landings takes no time; a blank duration shows bl
   assert.deepEqual(errors, []);
   assert.deepEqual(phases[1], { name: "Landings", duration: 0, usage: { Landings: 50 } });
   assert.deepEqual(cleanPhases([{ name: "Hot", duration: "" }]).errors, ["“Hot” needs a duration of 0 or more."]);
+});
+
+test("a result worked out before a saved model was edited says so", () => {
+  assert.equal(modelsChangedText({}), "");
+  assert.equal(modelsChangedText({ models_changed: ["Engine life"] }),
+    "Worked out before Engine life was edited: this figure is from the earlier version. Calculate it again for the new one.");
+  assert.match(modelsChangedText({ models_changed: ["A", "B", "C"] }), /^Worked out before A, B and 1 more were edited/);
 });

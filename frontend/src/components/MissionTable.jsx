@@ -3,7 +3,7 @@ import { listPositionMissions } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import TabLanding from "./TabLanding.jsx";
 import {
-  canAddMission, noMissionWhy, completesText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
+  canAddMission, noMissionWhy, completesText, modelsChangedText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
   placeholderTitle, placeholderTone, ruleText, newMissionLabel,
 } from "../explorerMissions.js";
 
@@ -186,6 +186,7 @@ export function missionPhoneRow(r, rollup, unsaved = null) {
   return {
     line: [phasesText(m), m.phases ? missionLengthText(m) : null].filter(Boolean).join(" · "),
     status: done && m.out_of_date ? <Chip tone="warning" title={m.out_of_date.text}>{completesText(m)} · out of date</Chip>
+      : done && m.result.models_changed ? <Chip tone="warning" title={modelsChangedText(m.result)}>{completesText(m)} · model edited</Chip>
       : done && placeholderTone(m.result) ? <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{completesText(m)} · placeholders</Chip>
       : done ? <Chip tone="neutral" title="The chance the mission completes">{completesText(m)}</Chip>
       : m.result ? <Chip tone="warning">Needs values</Chip> : null,

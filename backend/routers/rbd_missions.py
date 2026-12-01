@@ -141,7 +141,7 @@ def follow_tree(session, ctx: AccessCtx, rbd):
     this answer. Unchanged otherwise, or when the check can't run."""
     graph = rbd.graph or {}
     owner = graph.get("mission_of")
-    if not isinstance(owner, dict) or owner.get("built_in_series") is not True:
+    if not isinstance(owner, dict) or not owner.get("position_id"):
         return rbd
     from backend.maintenance import position_models as pm
     from backend.services import access as access_service
@@ -150,14 +150,19 @@ def follow_tree(session, ctx: AccessCtx, rbd):
     m = maintenance_for(ctx.user, ctx.write_owner, ctx.uid, getattr(ctx, "time_zone", None))
     if m is None:
         return rbd
+    wired = None
     try:
-        got = pm.follow_tree_redundancy(m, session, ctx.read_owners, getattr(ctx, "hidden", set()) or set(), graph)
+        if owner.get("built_in_series") is True:
+            got = pm.follow_tree_redundancy(m, session, ctx.read_owners, getattr(ctx, "hidden", set()) or set(), graph)
+            wired = got[0] if got else None
+        # A position marked as never failing after the mission was built: its placeholder block is Working.
+        got = pm.follow_never_fails(m, wired or graph)
+        wired = got[0] if got else wired
     except Exception:  # noqa: BLE001 - the mission still opens as it is
         logger.exception("Couldn't wire a mission as its tree says")
         return rbd
-    if not got:
+    if not wired:
         return rbd
-    wired = got[0]
     if access_service.can_write(ctx, rbd.owner_id):
         try:
             return rbds_service.save_rbd(session, rbd.name, wired, rbd.owner_id, rbd_id=rbd.id,

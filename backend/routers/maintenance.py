@@ -406,10 +406,14 @@ def update_position(position_id: str, body: dict = Body(...),
 
 
 @router.post("/positions/{position_id}/never-fails")
-def set_never_fails(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def set_never_fails(position_id: str, body: dict = Body(...), session=Depends(get_session),
+                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """{never_fails: true}: the position never fails (a frame: it always works), so it wants no life
-    model and its RBD block is Working; false: it can fail again."""
-    return _run(m.set_never_fails, position_id, body.get("never_fails", True))
+    model and its RBD block is Working (in the RBD made from its parent's structure and its missions
+    too, where the block has no model); false: it can fail again."""
+    from backend.maintenance import position_models as pm
+
+    return _run(pm.set_never_fails, m, session, position_id, body.get("never_fails", True))
 
 
 @router.post("/positions/{position_id}/fit")

@@ -106,6 +106,15 @@ export function pct(v) {
 }
 
 // A mission's "Completes" cell: its chance, once worked out ("—" before), or how far it got.
+// A kept result worked out before a saved model it uses was edited (a new version): said, so the
+// figure isn't taken for the new numbers' ("Worked out before Engine life was edited: …").
+export function modelsChangedText(result) {
+  const names = result?.models_changed || [];
+  if (!names.length) return "";
+  const list = names.length > 2 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(" and ");
+  return `Worked out before ${list} ${names.length === 1 ? "was" : "were"} edited: this figure is from the earlier version. Calculate it again for the new one.`;
+}
+
 export function completesText(m) {
   const r = m?.result;
   if (!r) return "—";
