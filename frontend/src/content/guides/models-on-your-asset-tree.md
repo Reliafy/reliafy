@@ -87,7 +87,10 @@ items. Under **Life model**:
   a cost a year through each position's operating plan, or its counter's
   recent rate.
 - **Enter parameters…** saves a model from numbers you have (a data sheet, a
-  handbook) and attaches it. An exponential takes an MTBF (what handbooks
+  handbook) and attaches it. Its unit is a measure of use (hours, flight
+  hours, landings, starts, cycles, km) or calendar time (days to years); a
+  life in a measure of use is aged on a counter in the same unit, so the
+  counters offer the same list. An exponential takes an MTBF (what handbooks
   give) or a failure rate, in the unit you pick; a figure that can't be what
   you meant (more than one failure an hour, an MTBF under an hour) says so. A
   model entered this way has **Edit parameters…** on its row's **⋯**, which
