@@ -583,7 +583,14 @@ function whereWords(uses, withTop) {
 // assets or products (saying where), then the user's models on no position yet, then the samples.
 // `uses` and `top` come from getPositionModelUses; `type` is the store the list's kind links as.
 // Each model gets `where` (its line under the name). Groups with nothing are left out.
+// `uses` null: not read yet, so nothing is said to be on no position (a model just attached to Pump A
+// was listed under "Not on any position yet" while the uses were still coming): one plain group.
 export function assignGroups(list, { uses = [], top = null, type = "model" } = {}) {
+  if (uses == null) {
+    const mine = (list || []).filter((m) => !m.is_sample).map((m) => ({ ...m, where: "" }));
+    const samples = (list || []).filter((m) => m.is_sample).map((m) => ({ ...m, where: "" }));
+    return [["Your models", mine], ["Samples", samples]].filter(([, g]) => g.length);
+  }
   const byModel = new Map();
   for (const u of uses || []) {
     if ((u.model_type || "model") !== type) continue;

@@ -364,15 +364,17 @@ export function noMissionWhy(r, short = false) {
     : `Give it a life model in ${tabPlace("models")}, or add positions inside it: a mission's RBD is built from them`;
 }
 
-// A position row's roll-up: its own ("2 missions", or "No missions yet · Add a mission" wherever
-// one can be added); closed, everything inside it too ("5 missions here and inside").
+// A position row's roll-up: its own ("2 missions · Add a mission", or "No missions yet · Add a
+// mission" wherever one can be added); closed, everything inside it too ("5 missions here and inside").
 export function rollupText(r, open = false) {
   if (!r?.msum) return "";
   const own = r.msum;
   const none = canAddMission(r) ? "No missions yet · Add a mission" : `No missions yet · ${noMissionWhy(r, true)}`;
-  if (open) return own.missions ? count(own.missions, "mission") : none;
+  // Another can always be added where one can (a summer and a winter mission on the same skid).
+  const more = canAddMission(r) ? " · Add a mission" : "";
+  if (open) return own.missions ? `${count(own.missions, "mission")}${more}` : none;
   const all = r.mall || own;
-  if (all.missions) return own.missions === all.missions ? count(all.missions, "mission") : `${count(all.missions, "mission")} here and inside`;
+  if (all.missions) return `${own.missions === all.missions ? count(all.missions, "mission") : `${count(all.missions, "mission")} here and inside`}${more}`;
   return none;
 }
 
@@ -392,7 +394,7 @@ export function headRollupText(r) {
     parts.push(`${below.toLocaleString("en-AU")} on ${count(on, "position")} below`);
   }
   parts.push(`${all.done.toLocaleString("en-AU")} of ${all.missions.toLocaleString("en-AU")} worked out`);
-  if (!own.missions && canAddMission(r)) parts.push("Add a mission");
+  if (canAddMission(r)) parts.push("Add a mission");
   return parts.join(" · ");
 }
 
@@ -616,8 +618,11 @@ export function cleanPhases(rows, { blocks = [], votes = [] } = {}) {
     if (!name) errors.push(`${where} needs a name.`);
     else if (seen.has(name.toLowerCase())) errors.push(`Two phases are named “${name}”.`);
     seen.add(name.toLowerCase());
-    const duration = Number(r.duration);
-    if (String(r.duration ?? "").trim() === "" || !Number.isFinite(duration) || duration < 0) errors.push(`${where} needs a duration of 0 or more.`);
+    // A phase that only counts a measure (50 landings) and has no duration typed takes none: 0.
+    const counts = Object.values(r.usage || {}).some((x) => String(x ?? "").trim() !== "" && Number(x) > 0);
+    const blank = String(r.duration ?? "").trim() === "";
+    const duration = blank && counts ? 0 : Number(r.duration);
+    if ((blank && !counts) || !Number.isFinite(duration) || duration < 0) errors.push(`${where} needs a duration of 0 or more.`);
     const out = { name, duration };
     const nn = (r.not_needed || []).filter((id) => ids.has(id));
     if (nn.length) out.not_needed = [...new Set(nn)];

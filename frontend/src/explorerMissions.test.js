@@ -34,7 +34,7 @@ test("missions hang under their own position, never a parent's", () => {
   assert.deepEqual(drone.kids.slice(0, 2), [missionKey("r1", "m1"), missionKey("r1", "m2")]);
   assert.ok(isMissionRow(d.rows.get(missionKey("r1", "m1"))));
   assert.equal(d.rows.get(missionKey("r1", "m1")).ref.position_id, "drone");
-  assert.equal(rollupText(drone, true), "2 missions");
+  assert.equal(rollupText(drone, true), "2 missions · Add a mission");
   assert.equal(rollupText(d.rows.get("gimbal"), true), "No missions yet · Add a mission");
   assert.equal(rollupText(d.rows.get("battery"), true), "No missions yet · needs a life model or positions inside");
   assert.equal(rollupText(d.rows.get("arm"), true), "No missions yet · Add a mission");
@@ -98,7 +98,7 @@ test("a mission's own RBD hangs its one mission under the position, and isn't of
   const d = graftMissions(buildDisplay(DATA, "positions"), [...LINKS, own]);
   const arm = d.rows.get("arm");
   assert.equal(arm.kids[0], missionKey("r9", "mission"));
-  assert.equal(rollupText(arm, true), "1 mission");
+  assert.equal(rollupText(arm, true), "1 mission · Add a mission");
   assert.deepEqual(positionMissionActions(arm).map((a) => a.id), ["mission-new", "mission-build-rbd", "mission-redundancy"]);
   const acts = missionRowActions(d.rows.get(missionKey("r9", "mission")));
   assert.equal(acts.find((a) => a.id === "mission-rbd").label, "Open its RBD");
@@ -268,7 +268,7 @@ test("a mission's phases hang under it in the tree, in order", () => {
   assert.equal(phaseLengthText(old.rows.get(phaseKey("r1", "m1", 0)).ref.phase, "Hours"), "");
   assert.deepEqual(d.rows.get(missionKey("r1", "m2")).kids, []); // no phases yet
   // The position's counts are its missions', not their phases.
-  assert.equal(rollupText(d.rows.get("drone"), true), "2 missions");
+  assert.equal(rollupText(d.rows.get("drone"), true), "2 missions · Add a mission");
 });
 
 test("menus: a mission's starts with Add a phase; a phase's opens, moves and deletes it", () => {
@@ -441,11 +441,11 @@ test("the roll-up over the tab counts the missions below at every depth, and how
   ];
   const d = graftMissions(buildDisplay(DATA, "positions"), links);
   // Its own two kept as they are; the motor's, two levels down, counted below it.
-  assert.equal(headRollupText(d.rows.get("drone")), "2 missions here · 1 on 1 position below · 2 of 3 worked out");
+  assert.equal(headRollupText(d.rows.get("drone")), "2 missions here · 1 on 1 position below · 2 of 3 worked out · Add a mission");
   assert.deepEqual(d.rows.get("drone").mall, { rbds: 3, missions: 3, done: 2, with: 2 });
   // None of its own, one below: says so, and offers to add one.
   assert.equal(headRollupText(d.rows.get("arm")), "No missions here · 1 on 1 position below · 1 of 1 worked out · Add a mission");
-  assert.equal(headRollupText(d.rows.get("arm-motor")), "1 mission here · 1 of 1 worked out");
+  assert.equal(headRollupText(d.rows.get("arm-motor")), "1 mission here · 1 of 1 worked out · Add a mission");
   // Nothing here or below: the row's own words.
   assert.equal(headRollupText(d.rows.get("battery")), "No missions yet · needs a life model or positions inside");
 });
@@ -624,4 +624,11 @@ test("New mission says which position it makes the mission on", async () => {
   assert.equal(newMissionLabel("Pump A"), "New mission on Pump A…");
   assert.equal(newMissionLabel(""), "New mission…");
   assert.equal(newMissionLabel("A very long position name that keeps on going"), "New mission on A very long position name that k…");
+});
+
+test("a phase that only counts landings takes no time; a blank duration shows blank", () => {
+  const { phases, errors } = cleanPhases([{ name: "Patrol", duration: "10" }, { name: "Landings", duration: "", usage: { Landings: "50" } }]);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(phases[1], { name: "Landings", duration: 0, usage: { Landings: 50 } });
+  assert.deepEqual(cleanPhases([{ name: "Hot", duration: "" }]).errors, ["“Hot” needs a duration of 0 or more."]);
 });

@@ -209,6 +209,9 @@ Each mission's phases are rows under it in the tree, in order, each with its
 place (**Phase 2 of 3**) and its own length. A mission's row
 menu (right-click it, or press its **⋯**) starts with **Add a phase**: it adds
 one at the end and opens the mission on it, ready for its name and duration. A
+phase that only counts landings (or starts) can leave its duration blank: it
+takes no time. Changes aren't kept until you press **Save**; going to another
+tab or page first asks whether to discard them. A
 phase's row menu has **Add node status rule…**, **Open in the mission
 editor…** (on that phase), **Move earlier**, **Move later** and **Delete…**.
 

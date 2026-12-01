@@ -1,4 +1,5 @@
 import { useUnsavedRef } from "../useUnsavedSignal.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { madeTask } from "../taskStart.js";
 import { VIEW_PARAMS } from "../measurementsTab.js";
@@ -464,6 +465,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // (leaving it for another row asks first only then).
   const [paneSeed, setPaneSeed] = useState(null);
   const paneDirty = useUnsavedRef("explorer-pane"); // also the update bar's unsaved signal
+  const paneKindRef = useRef(null); // the pane open now, for the leave guard (set where it's worked out)
   // The mission open in the pane with unsaved changes (its id), so its tree rows don't show the old
   // figure as if it were final.
   const [unsavedMission, setUnsavedMission] = useState(null);
@@ -563,6 +565,14 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // The RCM tab: the RCM read into the tree, and what's being worked on.
   const askText = useAskText();
   const confirm = useConfirm();
+  // Leaving the Explorer (the menu, a link to another page, closing the tab) with the pane's changes
+  // unsaved asks first, as picking another row does (persona runs, Dec 2026: a phase of 50 landings
+  // was lost on the way to another page, with no warning).
+  useLeaveGuard(() => paneDirty.current && !!TABLE_PANES[paneKindRef.current]?.discard, async () => {
+    const ok = await confirm(TABLE_PANES[paneKindRef.current].discard);
+    if (ok) paneDirty.current = false;
+    return ok;
+  });
   // Read a moment after the tree is in, on the Summary tab too, so the first
   // switch to the RCM tab draws its rows at once.
   const { rcm, error: rcmError, ops, load: loadRcm } = useTreeRcm({ on: rcmOn, prefetch: !!data, onTreeChanged: load, askText, within: root });
@@ -1063,7 +1073,16 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
 
   // `view`: the ?mview= of a panel tab's inner view (explorerTabs.js PANEL_TABS: Maintenance's
   // Packages and Forecast); null or left out, none. The same tab with another view changes only that.
-  const setTab = (t, { view = null } = {}) => {
+  // Another tab closes the pane open beside the table (a mission with a phase being added): it asks
+  // first when something in the pane isn't saved.
+  const setTab = async (t, opts = {}) => {
+    if (t !== tab && paneDirty.current && TABLE_PANES[paneKind]?.discard) {
+      if (!(await confirm(TABLE_PANES[paneKind].discard))) return;
+      paneDirty.current = false;
+    }
+    setTabNow(t, opts);
+  };
+  const setTabNow = (t, { view = null } = {}) => {
     if (t === tab) {
       if (EXPLORER_PANEL_TABS && (params.get("mview") || null) !== view) {
         setQuery_((q) => {
@@ -1275,6 +1294,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const panePosition = paneRow?.type === "pos"
     ? { id: paneRow.key, name: paneRow.ref.name || "(no name)", type: paneRow.type, ...classFields(paneRow.ref) } : null;
   const paneKind = panePosition ? paneAt.kind : null;
+  paneKindRef.current = paneKind;
   // Another mission opened, or the pane shut: no mission row is marked unsaved any more.
   const openMissionParam = paneKind === "mission" ? paneAt.mission : null;
   useEffect(() => { setUnsavedMission(null); }, [openMissionParam]);
