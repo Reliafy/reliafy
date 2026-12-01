@@ -1784,6 +1784,11 @@ def _rate_per(link: dict | None, diagram_unit: str):
     return float(raw) * hours if hours else None
 
 
+#: Model rows that are a life of another kind (not combined in series with the life models): named
+#: on the mission when they're left out.
+OTHER_LIFE_TYPES = {"alt_model": "an accelerated-life model", "degradation_model": "a degradation model",
+                    "recurrent_model": "a repairable model"}
+
 #: Saved-model kinds a position's life models are combined from (one block each).
 COMBINED_KINDS = ("distribution", "regression", "two_clock")
 
@@ -1817,9 +1822,14 @@ def combined_rows(m, fetch, position_id: str, in_use: dict, in_use_doc) -> tuple
             or getattr(in_use_doc, "kind", None) not in COMBINED_KINDS \
             or covariate_positions.block_model(in_use) is not None:
         return [(in_use, in_use_doc)], []
-    rows = [x for x in m.position_models(position_id) if x.get("model_type") == "model"
+    every = m.position_models(position_id)
+    rows = [x for x in every if x.get("model_type") == "model"
             and x.get("role") != "prediction" and x["id"] != in_use["id"]]
     counted, left = [(in_use, in_use_doc)], []
+    for x in every:  # other kinds of life model on the position: never left out without a word
+        if x.get("model_type") in OTHER_LIFE_TYPES:
+            left.append(f"{x.get('name') or 'a model'} ({OTHER_LIFE_TYPES[x['model_type']]}: make it the model "
+                        "in use to fly it)")
     for x in reversed(rows):
         name = x.get("name") or "a model"
         d = fetch("model", x["model_id"])
@@ -1915,7 +1925,7 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
     fetch = fetcher(db, owners, hidden)
     children = [c for c in m.s.inn(m.org, position_id, "PART_OF") if c["label"] == "Position" and not c.get("retired")]
     in_use = {c["id"]: m.in_use_link(c["id"]) for c in [*children, *([p] if with_self else [])]}
-    if with_self and (in_use.get(p["id"]) or {}).get("model_type") not in (None, "model"):
+    if with_self and (in_use.get(p["id"]) or {}).get("model_type") not in (None, "model", "alt_model"):
         # The position's own block takes its life model (the latest), never one of its own RBDs.
         own = [x for x in m.position_models(p["id"]) if x.get("model_type") == "model" and x.get("role") != "prediction"]
         in_use[p["id"]] = own[-1] if own else None
@@ -2039,6 +2049,13 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
             return bound, None
         if x["model_type"] == "rbd":
             return {"data": {"rbd": {"id": d.id, "name": d.name}, "model_source": f"Its RBD in use ({d.name})"}}, None
+        if x["model_type"] == "alt_model":
+            # An accelerated-life model linked as it is: every stress left open, so the block takes each
+            # phase's stress (or the block's or diagram's value), and the mission says which it needs.
+            return ({"model": {"kind": "bound", "binding": {"source": "alt", "ref": d.id, "fixed": {}, "roles": {}},
+                               "name": x.get("name") or d.name},
+                     "data": {"model_source": f"Its accelerated-life model ({d.name}), at each phase's stress"}},
+                    None)
         if x["model_type"] == "model" and d.kind == "two_clock":
             # Two clocks: the block runs at the position's usage rate (its own, else its plan's or the fleet's).
             rate = usage_rate_for(m, x, d) or {}
