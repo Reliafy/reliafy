@@ -1,6 +1,7 @@
 // Pieces Maintenance's pages share: the time-zone line, what a row is on, and
 // the New position and Import from a spreadsheet forms. (Maintenance's own page
 // is now its sub-pages: Orders, MaintenanceOrders.jsx, and Packages.)
+import PositionClassInput from "../components/PositionClassInput.jsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { createMaintenancePosition, importMaintenanceSheet, setTeamTimeZone } from "../api.js";
@@ -112,8 +113,8 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
       <Field label="Tag (optional)" help="Its code on drawings, such as =HOUSE.HWS or P-201.">
         <input value={tag} onChange={(e) => setTag(e.target.value)} />
       </Field>
-      <Field label="Class (optional, to compare like positions)" help="Such as Electric storage water heater.">
-        <input value={positionClass} onChange={(e) => setPositionClass(e.target.value)} />
+      <Field label="Class (optional, to compare like positions)" help="Pick one or type a new one, such as Electric storage water heater. Like positions share its costs.">
+        <PositionClassInput value={positionClass} onChange={setPositionClass} placeholder="" />
       </Field>
     </FormModal>
   );

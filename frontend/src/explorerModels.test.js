@@ -87,9 +87,11 @@ test("the cells: headline with bounds, mean, B10, counts, used by", () => {
 test("the row's actions: Refit only for a fitted model, Open in Models only when it's there", () => {
   const g = graftModels(buildDisplay(DATA, "positions"), LINKS);
   assert.deepEqual(rowActions(g.rows.get(modelKey("a"))).map((a) => a.id),
-    ["model-open", "model-page", "model-bayes", "model-to-library", "model-strategy-add", "model-replace", "model-unlink"]);
+    ["model-open", "model-page", "model-bayes", "model-to-library", "model-use-on", "model-strategy-add", "model-replace", "model-unlink"]);
   assert.deepEqual(rowActions(g.rows.get(modelKey("b"))).map((a) => a.id),
-    ["model-open", "model-page", "model-use", "model-refit", "model-bayes", "model-to-library", "model-strategy-add", "model-replace", "model-unlink"]);
+    ["model-open", "model-page", "model-use", "model-refit", "model-bayes", "model-to-library", "model-use-on", "model-strategy-add", "model-replace", "model-unlink"]);
+  // One saved life on many like positions (#1011): offered on a life model's row, never on a missing one.
+  assert.equal(rowActions(g.rows.get(modelKey("a"))).find((a) => a.id === "model-use-on").label, "Use on several positions…");
   const bayes = graftModels(buildDisplay(DATA, "positions"), [link("q", "pump", { role: "bayesian", model: { ...WEIBULL, kind: "Weibull (Bayesian)" } })]);
   assert.equal(rowActions(bayes.rows.get(modelKey("q"))).find((a) => a.id === "model-bayes").label, "Update with new failures…");
   assert.deepEqual(rowActions(g.rows.get(modelKey("c"))).map((a) => a.id), ["model-open", "model-replace", "model-unlink"]);

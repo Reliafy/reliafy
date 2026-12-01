@@ -138,7 +138,7 @@
   box-sizing: border-box;
   border-bottom: 1px solid var(--border-subtle);
 }
-.tp button.tp-addrow {
+.tp button:is(.tp-addrow, .tp-addrow-several) {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -156,11 +156,13 @@
   text-align: left;
   white-space: nowrap;
 }
-.tp button.tp-addrow:hover:not(:disabled) { background: var(--accent-wash); color: var(--accent-text); }
-.tp button.tp-addrow:focus-visible { outline-offset: -2px; }
-.tp button.tp-addrow:disabled { opacity: 0.55; cursor: default; }
+.tp button:is(.tp-addrow, .tp-addrow-several):hover:not(:disabled) { background: var(--accent-wash); color: var(--accent-text); }
+.tp button:is(.tp-addrow, .tp-addrow-several):focus-visible { outline-offset: -2px; }
+.tp button:is(.tp-addrow, .tp-addrow-several):disabled { opacity: 0.55; cursor: default; }
 .tp-addrow-plus { flex: none; width: 14px; text-align: center; font-size: var(--fs-14); line-height: 1; }
 .tp-addrow-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Add several… beside it (#1011): as quiet, sized to its words, a hairline between the two. */
+.tp button.tp-addrow-several { flex: none; padding: 0 var(--space-3); border-left: 1px solid var(--border-subtle); }
 
 .tp .ovm-trigger {
   min-height: 30px;
@@ -1170,7 +1172,8 @@ button.rw-cklink {
   .tx.phone .tp-arrange { height: auto; }
   .tx.phone .tp .tp-arrange button.tp-arrange-btn { height: 44px; min-width: 44px; padding: 0 var(--space-3); font-size: var(--fs-14); }
   .tx.phone .tp-filter input { padding: var(--space-3) 0; }
-  .tx.phone .tp button.tp-addrow { font-size: var(--fs-14); padding-left: 40px; }
+  .tx.phone .tp button:is(.tp-addrow, .tp-addrow-several) { font-size: var(--fs-14); padding-left: 40px; }
+  .tx.phone .tp button.tp-addrow-several { padding: 0 var(--space-3); }
 }
 
 /* ---- a pinned branch ------------------------------------------------------- */

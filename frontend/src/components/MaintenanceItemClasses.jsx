@@ -23,13 +23,16 @@ import { Select } from "./ui/Controls.jsx";
 // ---- pickers ---------------------------------------------------------------------------
 
 // A class from the flat list (getItemClasses().classes: each with its display path).
-export function ClassPicker({ classes, value, onChange, emptyLabel = "None", exclude }) {
+// `onNew`: the list ends with "New item class…", which calls it (to name one there and then).
+export const NEW_CLASS = "__new_class";
+export function ClassPicker({ classes, value, onChange, emptyLabel = "None", exclude, onNew = null }) {
   return (
-    <Select value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
+    <Select value={value || ""} onChange={(e) => (e.target.value === NEW_CLASS ? onNew?.() : onChange(e.target.value || null))}>
       <option value="">{emptyLabel}</option>
       {(classes || []).filter((c) => !exclude?.has(c.id)).map((c) => (
         <option key={c.id} value={c.id}>{c.display}</option>
       ))}
+      {onNew && <option value={NEW_CLASS}>New item class…</option>}
     </Select>
   );
 }
@@ -85,8 +88,7 @@ export function useKinds() {
 
 export function ItemKindCard({ item, kinds, onChanged }) {
   const [modal, setModal] = useState(null);
-  const used = kinds.classes?.length || kinds.makers?.length || item.item_class || item.part || item.manufacturer_entry;
-  if (!used) return null;
+  // Always shown (#1011): an item's class can be made here, with no Classes page visit first.
   const other = Object.entries(item.other_attributes || {});
   return (
     <section className="card">
@@ -130,6 +132,23 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
   const [f, setF] = useState({ itemClassId: ownClass, partId: item.part?.id || null, makerId: ownMaker });
   const [parts, setParts] = useState(null);
   const [match, setMatch] = useState(null);
+  // New item class… (#1011): named here, made at the top of the tree, then picked.
+  const [making, setMaking] = useState(null); // the name being typed, or null
+  const [made, setMade] = useState([]); // classes made here, until the page reads them again
+  const [makeError, setMakeError] = useState(null);
+  const makeClass = async () => {
+    const name = (making || "").trim();
+    if (!name) return;
+    setMakeError(null);
+    try {
+      const c = await createItemClass({ name });
+      setMade((m) => [...m, { id: c.id, display: c.display || c.path || c.name || name }]);
+      setF((x) => ({ ...x, itemClassId: c.id }));
+      setMaking(null);
+    } catch (e) {
+      setMakeError(e.message);
+    }
+  };
   useEffect(() => {
     listMaintenanceParts().then((d) => setParts(d.parts)).catch(() => setParts([]));
     if (item.manufacturer && !ownMaker) matchManufacturer(item.manufacturer).then(setMatch).catch(() => {});
@@ -150,8 +169,22 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
         </Select>
       </Field>
       <Field label="Its own item class (leave as None to take its part's)">
-        <ClassPicker classes={kinds.classes} value={f.itemClassId} onChange={(v) => setF({ ...f, itemClassId: v })} />
+        <ClassPicker classes={[...(kinds.classes || []), ...made]} value={f.itemClassId}
+                     onChange={(v) => setF({ ...f, itemClassId: v })} onNew={() => setMaking("")} />
       </Field>
+      {making !== null && (
+        <div className="maint-row">
+          <Field label="New item class">
+            <input autoFocus value={making} maxLength={120} placeholder="e.g. Dredge impeller"
+                   onChange={(e) => setMaking(e.target.value)}
+                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); makeClass(); } }} />
+          </Field>
+          <button type="button" className="secondary" onClick={makeClass} disabled={!making.trim()}>Make it</button>
+          <button type="button" className="secondary" onClick={() => setMaking(null)}>Cancel</button>
+          {makeError && <p className="field-error" role="alert">{makeError}</p>}
+        </div>
+      )}
+      <p className="lib-date">Failure and replacement costs are kept on its position&apos;s class: set them on the position, in the Explorer&apos;s Summary.</p>
       <Field label="Its own manufacturer link (None: its part's)">
         <MakerPicker makers={kinds.makers} value={f.makerId} onChange={(v) => setF({ ...f, makerId: v })} />
       </Field>

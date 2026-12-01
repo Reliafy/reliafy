@@ -54,6 +54,16 @@ export const TABLE_PANES = {
       confirmLabel: "Discard it", cancelLabel: "Keep adjusting",
     },
   },
+  // Use on several positions… on a life model's row (?useon=<model row's link id>&on=<position id>): the
+  // same saved model attached to the positions picked or matched by name (UseOnSeveralPane.jsx).
+  useon: {
+    param: "useon",
+    on: "on",
+    discard: {
+      title: "Leave without attaching?", body: "The positions you've picked aren't attached.",
+      confirmLabel: "Leave it", cancelLabel: "Keep picking",
+    },
+  },
   // How a position runs (?plan=<position id>; the Operations tab, where one opened from the Summary or Measurements moves): its operating plan.
   plan: {
     param: "plan",

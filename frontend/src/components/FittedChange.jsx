@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { fitMaintenanceItem, removeMaintenanceItem, replaceMaintenanceItem } from "../api.js";
+import { fitMaintenanceItem, removeMaintenanceItem, replaceMaintenanceItem, updateMaintenancePosition } from "../api.js";
+import PositionClassInput, { classesChanged } from "./PositionClassInput.jsx";
+import { costsClassKey } from "../classCosts.js";
 import Field from "./ui/Field.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -40,6 +42,10 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
   const [mode, setMode] = useState(null);
   const [name, setName] = useState("");
   const [serial, setSerial] = useState("");
+  // A position with no class can be given one here (#1011): what kind of part goes in, so its
+  // costs (kept per class) can be set next.
+  const classless = kind !== "remove" && !!position?.id && !costsClassKey(position);
+  const [cls, setCls] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   useEffect(() => { setError(null); }, [kind]);
@@ -57,14 +63,20 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
       const item = { name: name.trim(), serial: serial.trim() };
       if (kind === "replace") {
         await replaceMaintenanceItem(position.id, { on, reason: why, ...ends, new_item: item });
+        if (classless && cls.trim()) { await updateMaintenancePosition(position.id, { position_class: cls.trim() }); classesChanged(); }
         onDone?.(`Replaced ${old?.name || "the item"} at ${position.name}${item.serial ? ` with serial ${item.serial}` : ""}: its tasks count from ${fmtDate(on)}.`);
       } else if (kind === "remove") {
         await removeMaintenanceItem(position.id, { on, reason: why, ...ends });
         onDone?.(`Removed ${old?.name || "the item"} from ${position.name}.`);
       } else {
         await fitMaintenanceItem(position.id, { new_item: item, ...(unknown ? { date_unknown: true } : { on }) });
-        onDone?.(`Fitted ${item.name} at ${position.name}.`);
       }
+      const classed = kind === "fit" && classless && cls.trim();
+      if (classed) {
+        await updateMaintenancePosition(position.id, { position_class: classed });
+        classesChanged();
+      }
+      if (kind === "fit") onDone?.(`Fitted ${item.name} at ${position.name}${classed ? `, a ${classed}` : ""}.`);
     } catch (err) {
       setError(saveErrorText(err, { offline: navigator.onLine === false }));
     } finally {
@@ -106,6 +118,12 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
             <Field label="Serial" optional>
               <TextInput value={serial} maxLength={120} onChange={(e) => setSerial(e.target.value)} disabled={busy} />
             </Field>
+            {classless && (
+              <Field label="Class" optional
+                     help={`What kind of part goes in ${position.name}: pick one or type a new one. Like positions share its costs and a class life model.`}>
+                <PositionClassInput value={cls} onChange={setCls} disabled={busy} />
+              </Field>
+            )}
           </>
         )}
         {error && <p className="field-error" role="alert">{error}</p>}

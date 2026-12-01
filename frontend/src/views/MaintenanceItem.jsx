@@ -117,6 +117,12 @@ export default function MaintenanceItem() {
         <dl className="maint-plate">
           <dt>Fitted to</dt>
           <dd>{item.fitted_to ? <Link to={`/asset-register/positions/${item.fitted_to.id}`}>{item.fitted_to.name}</Link> : "Not fitted"}</dd>
+          {/* #1011: a life model is the position's (the job it does), not the item's: said where people look. */}
+          <dt>Life model and costs</dt>
+          <dd>{item.fitted_to ? <>
+            On its position, {item.fitted_to.name}, so whatever is fitted there takes them.{" "}
+            <Link to={explorerPath("positions", { sel: item.fitted_to.id, tab: "models" })}>Open its life model</Link>
+          </> : <span className="lib-date">Kept on a position: fitted, it takes that position&apos;s life model and its class&apos;s costs.</span>}</dd>
           <dt>Location</dt>
           <dd>
             {where.locationId ? <Link to={`/asset-register/locations/${where.locationId}`}>{where.label}</Link> : where.label || "—"}

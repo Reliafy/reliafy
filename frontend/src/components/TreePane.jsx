@@ -1181,6 +1181,12 @@ export default function TreePane({
                 <span className="tp-addrow-plus" aria-hidden="true">+</span>
                 <span className="tp-addrow-nm">{addRow.label}</span>
               </button>
+              {addRow.several && (
+                <button type="button" className="tp-addrow-several" onClick={addRow.several.onAdd}
+                        disabled={!!addRow.disabled} title={addRow.disabled ? addRow.reason : undefined}>
+                  <span className="tp-addrow-nm">{addRow.several.label}</span>
+                </button>
+              )}
             </div>
           )}
           {!list.length && <div className="tp-empty" style={wide && !table ? { width } : undefined}>{empty}</div>}
