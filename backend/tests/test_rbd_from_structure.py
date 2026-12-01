@@ -159,3 +159,24 @@ def test_different_classes_or_no_unit_suffix_are_not_asked_about(m):
     m.create_position("Motor", parent_id=top)
     m.create_position("Gearbox", parent_id=top)
     assert rbd_derive.ask(m, top) == []
+
+
+def test_the_rbd_made_from_the_structure_is_a_row_a_mission_can_run_on(m, db):
+    """The RBD made from the structure is one of the position's model rows (once), so a mission's
+    Runs on offers it, and a mission run on it keeps its 1-of-2 pump sets."""
+    from backend.services import rbd_missions
+
+    ids = _skid(m, db)
+    out = rbd_derive.save(m, db, ids["top"], OWNERS, arrangements=[
+        {"position_ids": [ids["Pump set 1"], ids["Pump set 2"]], "how": "parallel"}])
+    rows = [x for x in m.position_models(ids["top"]) if x["model_type"] == "rbd"]
+    assert [x["model_id"] for x in rows] == [out["rbd_id"]]
+    # Opened again, or rebuilt: still the one row.
+    rbd_derive.save(m, db, ids["top"], OWNERS)
+    rbd_derive.save(m, db, ids["top"], OWNERS, existing="rebuild")
+    assert len([x for x in m.position_models(ids["top"]) if x["model_type"] == "rbd"]) == 1
+    links = rbd_missions.position_missions(m, db, OWNERS, position_ids=[ids["top"]])
+    assert any((x.get("rbd") or {}).get("id") == out["rbd_id"] for x in links)
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), ids["top"], ORG, "Shift", link_id=rows[0]["id"])
+    graph = rbds_service.get_rbd(db, made["rbd"]["id"], ORG).graph
+    assert any(n["type"] == "knode" for n in graph["nodes"]) and made["built_from"] == "copy"

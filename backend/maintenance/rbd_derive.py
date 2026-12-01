@@ -368,6 +368,17 @@ def _existing_rbd(m: Maintenance, db, scope_id: str):
     return db.rbds.find_one({"_id": rid, "owner_id": m.org}) if rid else None
 
 
+def _link_as_row(m: Maintenance, scope_id: str, rbd_id: str, name: str) -> None:
+    """The RBD made from this structure as one of the position's model rows (an RBD row), once:
+    so a mission's Runs on, the Models tab and a parent's diagram can all find it."""
+    if any(x.get("model_type") == "rbd" and x.get("model_id") == rbd_id for x in m.position_models(scope_id)):
+        return
+    try:
+        m.link_position_model(scope_id, "rbd", rbd_id, "rbd", None, name, "", {"made_from": "structure"})
+    except Invalid:
+        pass  # a position already carrying its most models: the RBD is saved, just not a row
+
+
 def save(m: Maintenance, db, scope_id: str, owners=None, hidden=frozenset(), arrangements=None,
          check: bool = False, existing: str | None = None) -> dict:
     """Build the RBD and save it to the workspace. Each block takes what Build from what's inside
@@ -393,6 +404,7 @@ def save(m: Maintenance, db, scope_id: str, owners=None, hidden=frozenset(), arr
     if check:
         return {"ask": ask(m, scope_id), **({"existing": found} if found else {})}
     if found and existing in (None, "open"):
+        _link_as_row(m, scope_id, found["rbd_id"], found["name"])
         return {**found, "existing": True, "notes": [], "placeholders": [], "ask": []}
     said = apply_arrangements(m, scope_id, arrangements)
     owners = list(owners or [m.org])
@@ -413,6 +425,8 @@ def save(m: Maintenance, db, scope_id: str, owners=None, hidden=frozenset(), arr
         raise Invalid(f"The diagram couldn't be made: {err}") from None
     if not copy and rbd.id != scope.get("rbd_id"):
         m._emit("position.rbd_linked", {"id": scope_id, "changes": {"rbd_id": rbd.id}})
+    if not copy:
+        _link_as_row(m, scope_id, rbd.id, rbd.name)
     return {"rbd_id": rbd.id, "name": rbd.name, "notes": built["notes"],
             "placeholders": built["placeholders"] + nested, "ask": built["ask"], "unit": unit,
             "blocks": sum(1 for n in built["graph"]["nodes"] if n["type"] in ("component", "subsystem", "standby"))}

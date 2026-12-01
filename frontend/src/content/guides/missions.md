@@ -54,11 +54,13 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
   one.
 - **Starting state:** **New**, or **As today**, each block at its item's age
   now. A block with no age to read starts new, and the answers say which.
-- **Runs on:** a saved RBD on this position or one below it, or this
-  position's own positions in series. The tree doesn't say which positions back
-  each other up, so the series version says so until you rewire its RBD. Either
-  way the mission gets an RBD of its own (a copy), so changing it never changes
-  the original.
+- **Runs on:** a saved RBD on this position or one below it (the RBD made
+  from a product's structure included), or **Built from its positions**.
+  Built from its positions keeps the redundancy sets marked in the tree
+  (k of n, standby) and puts the positions in no set in series; the mission
+  says so when everything ended up in series, until you rewire its RBD.
+  Either way the mission gets an RBD of its own (a copy), so changing it never
+  changes the original.
 
 **A position with more than one life model** (fatigue by landings and seal
 leaks by flight hours, say) counts every one: each is its own block, in
