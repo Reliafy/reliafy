@@ -52,7 +52,7 @@ test("a rate's echo says the demands once", () => {
     "In one day (40 demands), works on all of them: 98.02% (at least one miss 1.981%, 0.02 expected).");
 });
 
-test("once per landing: the model, its line and its echo (planning #1000)", () => {
+test("once per landing: the model, its line and its echo", () => {
   const m = oneShotModel({ chance: "98", how: "per", per: "Starts" });
   assert.deepEqual(m, { kind: "per_demand", source: "params", reliability: 0.98, demands_per: "Starts" });
   assert.equal(demandsHow(m), "per");

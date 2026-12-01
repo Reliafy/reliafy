@@ -21,7 +21,7 @@ import { paramLabel } from "../paramLabels.js";
 // fitDialog.js's (initialFit, bodyOf, problem); the arithmetic is the server's (fit_life.py).
 
 export const PARAM_NAMES = { weibull: ["alpha", "beta"], exponential: ["failure_rate"], lognormal: ["mu", "sigma"] };
-// Their labels (planning #1012): a Weibull's alpha is its scale (η), beta its shape (β).
+// Their labels: a Weibull's alpha is its scale (η), beta its shape (β).
 export const PARAM_WORDS = { alpha: paramLabel("weibull", "alpha"), beta: paramLabel("weibull", "beta"),
   failure_rate: paramLabel("exponential", "failure_rate"), mu: paramLabel("lognormal", "mu"), sigma: paramLabel("lognormal", "sigma") };
 const UNITS = ["hours", "days", "weeks", "months", "years"];

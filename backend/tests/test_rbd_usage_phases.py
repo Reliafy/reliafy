@@ -158,7 +158,7 @@ def test_phase_usage_is_checked(usage, words):
 def generator_set(starts, hours, start_how=None):
     """Generator set G-3 (planning SYS-MIS-12): engine Weibull 6,000 h, 1.6; alternator Weibull
     20,000 h, 1.2; fuel pump mean 8,000 h; starter Weibull 1,500 starts, 2.5; and the start itself,
-    98% a start, called on once per start the phase counts (planning #1000)."""
+    98% a start, called on once per start the phase counts."""
     start = {"kind": "per_demand", "reliability": 0.98, **(start_how or {"demands_per": "Starts"})}
     nodes = [node("engine", weib(6000, 1.6)), node("alt", weib(20000, 1.2)), node("pump", expo(8000)),
              node("starter", weib(1500, 2.5, "Starts")), node("start", start)]

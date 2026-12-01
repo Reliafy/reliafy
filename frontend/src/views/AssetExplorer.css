@@ -621,7 +621,7 @@ button.rw-cklink {
 /* A tree pane under 420 px (its default is 320): the Positions / Locations /
    Classes switch keeps its words, smaller and tighter, on the title's line (the
    title gives way first, cut short with its tooltip), so every choice is named
-   on screen and the tree keeps its rows (planning #1012: icons alone hid
+   on screen and the tree keeps its rows (icons alone hid
    "Classes", and a second line cost the RCM tab a row at 1280x720). */
 .tt-cell { container: ttcell / inline-size; }
 @container ttcell (max-width: 420px) {

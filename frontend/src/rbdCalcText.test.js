@@ -96,7 +96,7 @@ test("every result states its bounds, or why it has none", async () => {
   assert.match(on.text, /90% one-sided lower bound/);
   assert.match(on.text, /90% two-sided interval/);
   assert.match(boundsStatement({ band: { level: 0.9, uncertain: [] }, asked: true }).text, /^No bounds: every block's model was entered by hand/);
-  // A saved, fitted AFT block isn't hand-entered (planning #997, ANA-CVR-03).
+  // A saved, fitted AFT block isn't hand-entered.
   const aft = boundsStatement({ band: { level: 0.9, uncertain: [], fixed: [{ id: "b", label: "Seal", reason: "regression (covariate) model — kept at its fitted curve" }] }, asked: true });
   assert.equal(aft.text, "No bounds: regression (covariate) blocks are kept at their fitted curve, so no band yet.");
   assert.doesNotMatch(aft.text, /by hand/);

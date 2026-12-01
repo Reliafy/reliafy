@@ -10,7 +10,7 @@ import { useBringIntoView } from "../useBringIntoView.js";
 import { COUNTER_UNITS } from "../lifeUnits.js";
 import { agedBy, agesLine, counterName } from "../addCounter.js";
 
-// Add a counter… on an asset's or a position's Summary (planning #1006), in the panel under its
+// Add a counter… on an asset's or a position's Summary, in the panel under its
 // Measurements, never a dialog: the unit it counts, its first reading (a value on a day: 0 on the day
 // a new unit went in) and a line saying which parts it ages (those below with a life in its unit and
 // no nearer counter of their own). Saved as a measuring point (kind counter) and its first reading,

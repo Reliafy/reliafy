@@ -185,7 +185,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   const setupChanged = setupOn && !sameSetup(setup, savedSetup);
   const setupBad = setupOn && Object.keys(setupErrors(setup)).length > 0;
   // The starting state shown (New or As today): the Phases table and curve are worked out from it,
-  // as the headline is, saved or not (planning #997).
+  // as the headline is, saved or not.
   const fromShown = setupOn && !simple && setup.from === "today" ? "today" : null;
   const editSetup = (next) => {
     // Only the starting state changed (New / As today): the answers are worked out from it at once,
@@ -311,7 +311,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   // The phase view's phase (null: the mission's view, or a phase that's gone).
   const atRow = answersMode && at != null ? rows[at] || null : null;
   // A new phase opens for its name and duration, and what it still needs is said only at the next
-  // Save or Calculate, not the moment it's added (planning #1001: a blank row with a red error).
+  // Save or Calculate, not the moment it's added (a blank row with a red error).
   const addPhase = () => {
     setTried(false);
     if (answersMode) setAt(rows.length);

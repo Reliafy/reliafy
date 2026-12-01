@@ -199,7 +199,7 @@ def get_mission(rbd_id: str, mission_id: str, session=Depends(get_session),
         return JSONResponse(status_code=404, content={"detail": "That mission isn't on this RBD (deleted?)."})
     out = rbd_missions.detail(session, ctx.read_owners, graph, mission)
     out["summary"] = rbd_missions.summary(graph, mission, _results(session, rbd_id))
-    # design / follows_design (a built item's copy) or built_copies (a design's mission): planning #967, #994.
+    # design / follows_design (a built item's copy) or built_copies (a design's mission).
     out |= links
     if rbd_missions.mission_of(graph):
         stale = _out_of_date(session, ctx, m, graph)
@@ -414,7 +414,7 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
 
 
 def as_today_state(user, org: str, actor: str, time_zone, graph: dict, phases) -> tuple[dict | None, list, list]:
-    """(current_state, notes, start_ages) for a mission flown "as today" (planning #997): each block's
+    """(current_state, notes, start_ages) for a mission flown "as today": each block's
     item at its age now, read as the answers read it (mission_answers.today_state), for Calculate, its
     MCP twin and anything else that shows a phase or the curve. A plain life model's mission (no
     phases' blocks) goes by its own age now instead: (None, [], [])."""

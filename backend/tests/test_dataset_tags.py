@@ -1,4 +1,4 @@
-"""Dataset tags (planning #261): what a dataset holds, detected from its columns."""
+"""Dataset tags: what a dataset holds, detected from its columns."""
 
 import pandas as pd
 

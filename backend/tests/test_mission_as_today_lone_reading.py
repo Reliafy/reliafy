@@ -1,4 +1,4 @@
-"""As today with a counter whose only reading came after the item was fitted (planning #996).
+"""As today with a counter whose only reading came after the item was fitted.
 
 SYS-MIS-08: the AG-8 spray drone, serial 0031, fitted new on 2 Jun 2025. Today its positions' own
 counters read: spray pump 310 flight hours; legs 1-3 2,100 landings, leg 4 450 landings; battery latch

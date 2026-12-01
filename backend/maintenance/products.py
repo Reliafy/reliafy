@@ -17,8 +17,8 @@ as "design node gone", never silently unlinked.
 Design-level answers are reads that group the built positions by the design
 position they implement: the roll-up (items, what's fitted, pooled life data,
 failure reports across items). A change to the design's tree never reaches a built
-item by itself; applying one is a later, explicit step. Two things do follow the design
-(Dec 2026, planning #967): its redundancy sets (copied at the build, each change reaching
+item by itself; applying one is a later, explicit step. Two things do follow the design:
+its redundancy sets (copied at the build, each change reaching
 every copy not edited on the item) and its missions (built_missions.py, the same rule).
 
 Events (new types only; older logs replay unchanged):
@@ -644,7 +644,7 @@ class ProductOps:
                          "part": self._part_view(part and part["id"])}}
         return out
 
-    # -- a design's redundancy sets on the items built from it (Dec 2026, planning #967)
+    # -- a design's redundancy sets on the items built from it
     #
     # A built item carries a copy of each of its design's redundancy sets (7 of 8 motors, a standby
     # pump), its members the item's own positions. A copy follows the design's set: a change to the

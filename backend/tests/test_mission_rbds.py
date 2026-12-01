@@ -853,7 +853,7 @@ def test_the_explorer_lists_a_missions_one_shot_blocks_and_their_demands_by_phas
 
 
 def test_as_today_reads_a_two_clock_block_s_starts_counter_beside_its_hours(m, live_db):
-    """Planning #1000: a pump on hours + 20 x starts with its run-hour counter at 1,200 h and its start
+    """A pump on hours + 20 x starts with its run-hour counter at 1,200 h and its start
     counter at 150 starts flies As today from 1,200 + 20 x 150 = 4,200 on its combined clock, with no usage
     rate on the block. Peak: 336 h and 84 starts. With no start counter it says so in the assumed list."""
     doc = _typed_two_clock(live_db)
@@ -888,7 +888,7 @@ def test_as_today_reads_a_two_clock_block_s_starts_counter_beside_its_hours(m, l
 
 
 def test_a_mission_on_a_life_in_cycles_takes_its_length_in_hours_when_it_counts_cycles(m, live_db):
-    """Planning #1001 (SYS-MIS-03): a landing-gear actuator whose lives are all in cycles. New mission,
+    """A landing-gear actuator whose lives are all in cycles. New mission,
     45 flight hours with 60 cycles: the diagram goes on hours and the actuator wears by the 60 cycles,
     e^-(60/800)^2. With no count, the hours are still refused in words."""
     from backend.services import models as models_service

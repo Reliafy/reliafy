@@ -60,7 +60,7 @@ export function MissionsLanding({ row, onAdd = null }) {
   );
 }
 
-// A mission open in the pane with changes not yet saved or calculated (planning #1012): its row and
+// A mission open in the pane with changes not yet saved or calculated: its row and
 // its phases' rows say so, rather than showing the figure worked out before the changes, which
 // reads as final (a one-phase 74.1% with three phases being set up).
 export const UNSAVED_TITLE = "Changed in the mission and not saved: Save (or Calculate) there to work it out with your phases.";

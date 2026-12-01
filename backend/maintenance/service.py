@@ -1038,7 +1038,7 @@ def _position_created(s: GraphStore, org: str, p: dict) -> None:
 
 def _position_never_fails_set(s: GraphStore, org: str, p: dict) -> None:
     """A position marked as never failing (a frame, a bracket: it always works) or back to one
-    that can fail. Dec 2026, planning #1008."""
+    that can fail."""
     s.patch_node(org, p["id"], {"never_fails": bool(p.get("never_fails"))})
 
 
@@ -2652,7 +2652,7 @@ def _interface_added(s: GraphStore, org: str, p: dict) -> None:
 def _group_created(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["id"], "RedundancyGroup", {k: p.get(k) for k in ("name", "k", "mode", "standby")}
                | {"duty": None, "created": p["on"]}
-               # A built item's copy of its design's set (Dec 2026, planning #967): it follows the
+               # A built item's copy of its design's set: it follows the
                # design's until it's edited on the item (``overridden``, set by group.updated).
                | ({"design_group_id": p["design_group_id"]} if p.get("design_group_id") else {}))
 

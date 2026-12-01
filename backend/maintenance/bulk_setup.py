@@ -1,4 +1,4 @@
-"""Setting an asset up many parts at once (planning #1007).
+"""Setting an asset up many parts at once.
 
 Two shortcuts for the first build of a tree, each only the existing actions run
 many times, so the event log reads exactly as if each had been done by hand:
