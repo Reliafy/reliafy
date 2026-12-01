@@ -339,10 +339,14 @@ def age_now_for(user, org: str, actor: str, time_zone, graph: dict, any_start: b
 def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(default=None, embed=True),
                       current_state: dict | None = Body(default=None, embed=True),
                       start: Any = Body(default="unset", embed=True),
+                      from_state: str | None = Body(default=None, embed=True, alias="from"),
                       session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The chance of completing the mission, each phase's failure probability and reliability at
     its end, and each phase's weakest block. ``phases``: work out these (unsaved edits) instead of
     the saved ones; ``start``: a plain mission's starting age, unsaved (as PUT takes it: {"age": t}, "now" or "new").
+    ``from``: "today" flies it from each block's item's age now, as ``…/answers`` does (the Missions
+    tab's starting state, saved or not), so the phases and curve agree with the headline; "new" or
+    omitted: from new (or ``current_state``).
     ``current_state``: the blocks' states now (``{node_id: {"failed": true} |
     {"age": t}}``, as ``POST /api/rbds/phases`` takes them), so the mission flies from their ages
     ("As of now" in the notes). A phase still missing a value waits; the result says which blocks
@@ -366,11 +370,20 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
             graph, _ = rbd_missions.save(graph, mission_id, start=start)
         except rbd_missions.MissionError as exc:
             return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    if from_state not in (None, "new", "today"):
+        return JSONResponse(status_code=422, content={"detail": "from is new or today (the starting state to work it out from)."})
+    today_notes, start_ages = [], None
+    if from_state == "today" and not current_state and not rbd_missions.is_simple(graph, mission):
+        current_state, today_notes, start_ages = as_today_state(ctx.user, ctx.write_owner, ctx.uid,
+                                                                getattr(ctx, "time_zone", None), graph, use)
     age_now = _age_now(ctx, graph) if not current_state else None
     try:
         with _simulation(session, ctx):
             result = rbd_missions.analyze(session, ctx.read_owners, graph, use, current_state=current_state or None,
                                           age_now=age_now)
+            if start_ages is not None:
+                result["start_ages"] = start_ages
+                result["notes"] = [*today_notes, *(result.get("notes") or [])]
     except rbd_standby.SimulationNeedsPro as exc:
         return JSONResponse(status_code=402, content=_pro_payload(exc))
     except AnalysisError as exc:
@@ -386,7 +399,7 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
         same = rbd_phases.parse_phases(use) == saved_phases
     except rbd_phases.PhaseError:
         same = False
-    same = same and rbd_missions.start_of(graph) == saved_start
+    same = same and rbd_missions.start_of(graph) == saved_start and from_state != "today"
     if same and not current_state and access_service.can_write(ctx, rbd.owner_id):
         # A plain mission's result is kept with the age it flew from (its stored start, now included).
         record = rbd_missions.result_record(graph, saved_phases, result)
@@ -398,6 +411,23 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
         if stale:
             rbd_missions.mark_out_of_date(result, stale, None)
     return JSONResponse(content={"mission": {"id": mission["id"], "name": mission["name"]}, **result})
+
+
+def as_today_state(user, org: str, actor: str, time_zone, graph: dict, phases) -> tuple[dict | None, list, list]:
+    """(current_state, notes, start_ages) for a mission flown "as today" (planning #997): each block's
+    item at its age now, read as the answers read it (mission_answers.today_state), for Calculate, its
+    MCP twin and anything else that shows a phase or the curve. A plain life model's mission (no
+    phases' blocks) goes by its own age now instead: (None, [], [])."""
+    from backend.services import mission_answers, rbd_missions
+
+    owner = rbd_missions.mission_of(graph) or {}
+    position_id = owner.get("position_id")
+    if not position_id:
+        return None, ["As today needs a mission built from a position, so every block starts new."], []
+    m = maintenance_for(user, org, actor, time_zone)
+    ages: list = []
+    state, notes = mission_answers.today_state(m, position_id, graph, phases, ages=ages)
+    return state, notes, ages
 
 
 def maintenance_for(user, org: str, actor: str, time_zone):

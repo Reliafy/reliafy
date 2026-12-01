@@ -147,6 +147,20 @@ export function boundsStatement({ band, asked, reason = null }) {
     };
   }
   if (asked && band) {
+    // Say why from the blocks the band kept fixed (planning #997): a fitted regression (AFT, PH)
+    // block isn't hand-entered, it's kept at its fitted curve.
+    const why = (band.fixed || []).map((f) => String(f.reason || ""));
+    const has = (word) => why.some((r) => r.startsWith(word));
+    if (why.length && !why.every((r) => r.startsWith("hand-entered"))) {
+      const parts = [];
+      if (has("regression")) parts.push("regression (covariate) blocks are kept at their fitted curve, so no band yet");
+      if (has("condition-based")) parts.push("condition-based blocks are kept at their unit's prediction");
+      if (has("non-parametric")) parts.push("non-parametric blocks have no parameters to draw");
+      if (has("load-sharing")) parts.push("load-sharing groups are kept at their fitted load-life model");
+      if (has("hand-entered")) parts.push("the others' models were entered by hand");
+      if (!parts.length) parts.push(`no block has a fit's uncertainty to draw from (${why[0]})`);
+      return { bounds: false, text: `No bounds: ${parts.join("; ")}.` };
+    }
     return { bounds: false, text: "No bounds: every block's model was entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for the blocks to get them." };
   }
   if (asked) {

@@ -5949,6 +5949,9 @@ def analyse_rbd_mission(
         "With mission_id: add the Missions tab's two answers and summary {chance, clock, length} (chance of completing with its 90% one-sided "
         "lower bound; part failures to expect, failed blocks replaced like new, with a 90% two-sided range: "
         "simulated, Pro), its calendar, starting state and plan, from its saved setup."))] = False,
+    from_state: Annotated[Optional[Literal["new", "today"]], Field(description=(
+        "With mission_id: 'today' flies it from each block's item's age now (the Missions tab's As today), "
+        "with start_ages saying where each age came from."))] = None,
 ) -> dict[str, Any]:
     """A mission's chance of completing: each phase's failure probability, reliability at its end and
     weakest block, plus the Use / Environment covariates its phases can set (the blocks each feeds). A
@@ -5994,6 +5997,12 @@ def analyse_rbd_mission(
     from backend.services import time_zones
 
     # A mission on a life model with no covariates, started "now": the fitted item's age now.
+    start_ages = None
+    if from_state == "today" and not state and not rbd_missions.is_simple(graph, mission):
+        from backend.routers.rbd_missions import as_today_state
+
+        state, today_notes, start_ages = as_today_state(user, user["uid"], user["uid"],
+                                                        time_zones.of_owner(db, user["uid"]), graph, mission["phases"])
     age_now = None if state else age_now_for(user, user["uid"], user["uid"], time_zones.of_owner(db, user["uid"]), graph)
     try:
         with rbd_standby.simulation("run" if entitled else None):
@@ -6009,6 +6018,8 @@ def analyse_rbd_mission(
                                 for p in detail["phases"]}} for r in detail["covariates"]]
     out = {"rbd_id": rbd.id, "mission_id": mission["id"], "name": mission["name"], "unit": graph.get("unit") or "",
            "phases": mission["phases"], "covariates": covariates, "result": result}
+    if start_ages is not None:
+        out["start_ages"], out["start_notes"] = start_ages, today_notes
     if answers:
         from backend.routers.rbd_missions import mission_answers_for
         from backend.services.access import AccessCtx
@@ -6016,7 +6027,7 @@ def analyse_rbd_mission(
         actx = AccessCtx(user=user, uid=user["uid"], workspace="personal", write_owner=user["uid"],
                          read_owners=owners, list_owners=user["uid"], share_fallback=False,
                          time_zone=time_zones.of_owner(db, user["uid"]))
-        status, got = mission_answers_for(db, actx, rbd, mission["id"])
+        status, got = mission_answers_for(db, actx, rbd, mission["id"], from_state=from_state)
         out["answers"] = got if status == 200 else {"available": False, "message": got.get("detail")}
     return out
 
