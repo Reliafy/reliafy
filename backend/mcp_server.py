@@ -5966,6 +5966,15 @@ def analyse_rbd_mission(
     user, db = _caller(ctx), _db()
     owners = _owners(user["uid"])
     rbd = _get_rbd(db, user["uid"], rbd_id)
+    if isinstance((rbd.graph or {}).get("mission_of"), dict):
+        # Built in series before its tree said what's redundant: wired as the tree says now, as the app does.
+        from backend.routers.rbd_missions import follow_tree
+        from backend.services import time_zones
+        from backend.services.access import AccessCtx
+
+        rbd = follow_tree(db, AccessCtx(user=user, uid=user["uid"], workspace="personal", write_owner=user["uid"],
+                                        read_owners=owners, list_owners=user["uid"], share_fallback=False,
+                                        time_zone=time_zones.of_owner(db, user["uid"])), rbd)
     graph = rbd.graph or {}
     every = rbd_missions.missions_of(graph)
     state = ({nid: v.model_dump(exclude_none=True) for nid, v in current_state.items()}

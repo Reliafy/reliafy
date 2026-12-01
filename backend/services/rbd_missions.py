@@ -149,7 +149,12 @@ def mission_of(graph: dict) -> Optional[dict]:
     fd = raw.get("from_design") if isinstance(raw.get("from_design"), dict) else None
     design = {k: str(fd[k])[:80] for k in ("rbd_id", "position_id", "design_hash", "copy_hash")
               if fd.get(k)} if fd else {}
+    # wired_from_tree: the redundancy sets a mission built in series took from the tree once the tree
+    # said them (position_models.follow_tree_redundancy), in words, so its answers say so.
+    wired = [" ".join(str(x).split())[:160] for x in raw.get("wired_from_tree") or [] if str(x).strip()][:8] \
+        if isinstance(raw.get("wired_from_tree"), list) else []
     return {"position_id": pid[:80], **({"built_in_series": True} if raw.get("built_in_series") is True else {}),
+            **({"wired_from_tree": wired} if wired else {}),
             **({"from_rbd": src[:80]} if src else {}), **({"on_link": on[:80]} if on else {}),
             **({"built_from": built} if built else {}), **({"ref": ref} if ref else {}),
             **({"from_design": design} if design.get("rbd_id") else {})}
@@ -444,6 +449,16 @@ def series_warning(graph: dict) -> Optional[str]:
     return ("Its blocks were placed in series when the mission was added: the tree doesn't say which positions "
             "are redundant (duty and standby sets, parallel trains). This figure counts every block as needed. "
             "If any are redundant, wire them so in the mission's RBD (open it) and calculate again.")
+
+
+def tree_wiring_note(graph: dict) -> Optional[str]:
+    """What a mission first built in series says once it has been wired as its tree's redundancy
+    sets say (position_models.follow_tree_redundancy), or None."""
+    sets = (mission_of(graph) or {}).get("wired_from_tree")
+    if not sets:
+        return None
+    return ("Wired as the tree says: " + "; ".join(sets) + ". Its blocks were in series when the mission was "
+            "added, before the tree said which positions are redundant.")
 
 
 def missions_of(graph: dict) -> list[dict]:
@@ -1155,6 +1170,9 @@ def _analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = Non
     if warn:
         out["series_warning"] = warn
         out["notes"] = [warn, *(out.get("notes") or [])]
+    wired = tree_wiring_note(graph)
+    if wired:
+        out["notes"] = [wired, *(out.get("notes") or [])]
     return out
 
 

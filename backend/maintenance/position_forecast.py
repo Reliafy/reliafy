@@ -1403,7 +1403,10 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                            "text": f"{counted} failure mode{'s' if counted != 1 else ''} forecast here "
                                    f"{'have' if counted != 1 else 'has'} no failure cost: the unplanned cost leaves "
                                    "their failures out. Enter what a failure costs (listed under What to enter)."})
-    answer = _answer(end, totals, len(not_on_dates), start if later else None)
+    answer = _answer(end, totals, len(not_on_dates), start if later else None,
+                     inferred=(own_map["basis"].get("rate_per_day")
+                               if own_map and own_map["basis"].get("kind") == "rate" else None),
+                     nothing=not tasks_out and not model_rows)
     words = (f"{len(tree)} position{'s' if len(tree) != 1 else ''} ({pos.get('name', '')} and everything inside "
              "it)" if len(tree) > 1 else pos.get("name", ""))
     notes = ["Each task is assumed done on its due date: an interval counts again from then; a pattern keeps its "
@@ -1447,22 +1450,32 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     return out
 
 
-def _answer(end: date, t: dict, left_out: int = 0, start: date | None = None) -> str:
+def _answer(end: date, t: dict, left_out: int = 0, start: date | None = None, inferred: float | None = None,
+            nothing: bool = False) -> str:
     """The answer first: "To 30 Nov 2027: 58 tasks, about 46 labour hours, $2,800 planned;
     0.62 failures expected (0 to 1), about $2,990." (a window that starts later: "From 7 Dec
-    2026 to 20 Dec 2026: …")."""
+    2026 to 20 Dec 2026: …"). ``inferred``: the hours a day worked out from the hour meter's
+    readings (no duty set), said on the failures that rest on it. ``nothing``: no task and no
+    item fitted with a life here, said as not enough to forecast, never "0 tasks"."""
+    when = f"From {_short(start)} to {_short(end)}: " if start else f"To {_short(end)}: "
+    if nothing and not t["tasks"] and t["failures"] is None:
+        return (when + "not enough to forecast: nothing here has a task, or an item fitted with a life model"
+                + (f". {left_out} task{'s' if left_out != 1 else ''} can't be put on dates yet (see Left out)"
+                   if left_out else "") + ".")
     parts = [f"{t['tasks']} task{'s' if t['tasks'] != 1 else ''}"]
     if t["labour_hours"]:
         parts.append(f"about {t['labour_hours']:,.0f} labour hours")
     if t["planned_cost"]:
         parts.append(f"${t['planned_cost']:,.0f} planned")
-    text = (f"From {_short(start)} to {_short(end)}: " if start else f"To {_short(end)}: ") + ", ".join(parts)
+    text = when + ", ".join(parts)
     if t["failures"] is not None:
         lo, hi = t["failures_range"] or (None, None)
         rng = f" ({lo:g} to {hi:g}, 90% range)" if lo is not None and hi is not None else ""
         text += f"; {t['failures']:.2g} failures expected{rng}"
         if t.get("assumes_24h"):
             text += f" ({ASSUMES_24H})"
+        elif inferred:
+            text += f" (at about {inferred:,.3g} h a day, worked out from its hour-meter readings: no duty set)"
         if t["failure_cost"] is not None:
             text += f", about ${t['failure_cost']:,.0f}"
     if t.get("failure_cost") is not None:

@@ -56,6 +56,7 @@ import "./Maintenance.css";
 import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { productPath } from "../products.js";
+import { fitInsideNote } from "../fittingRequest.js";
 import { DeleteTreeModal } from "../components/DeleteTree.jsx";
 import { explorerPath } from "../assetTree.js";
 import { ASSETS_LIST_PATH } from "../maintenanceAssets.js";
@@ -286,7 +287,7 @@ export default function MaintenancePosition() {
                                         onDone={() => { setModal(null); refresh(); }} />}
       {modal === "past" && <PastFitmentModal p={p} onClose={() => setModal(null)} onDone={(d) => { setP(d); setModal(null); }} />}
       {modal?.fix && <FixModal row={modal.fix} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
-      {modal === "fit" && <FitModal positionId={id} onClose={() => setModal(null)} onDone={(d) => { setP(d); setModal(null); }} />}
+      {modal === "fit" && <FitModal positionId={id} position={p} onClose={() => setModal(null)} onDone={(d) => { setP(d); setModal(null); }} />}
       {modal === "remove" && <RemoveModal position={p} onClose={() => setModal(null)} onDone={(d) => { setP(d); setModal(null); }} />}
       {modal === "wo" && (
         <NewWorkOrderModal positionId={id} onClose={() => setModal(null)}
@@ -300,7 +301,7 @@ export default function MaintenancePosition() {
   );
 }
 
-function FitModal({ positionId, onClose, onDone }) {
+function FitModal({ positionId, position = null, onClose, onDone }) {
   const [name, setName] = useState("");
   const [serial, setSerial] = useState("");
   const [partNumber, setPartNumber] = useState("");
@@ -310,11 +311,13 @@ function FitModal({ positionId, onClose, onDone }) {
   const [unknown, setUnknown] = useState(false);
   const onText = roughDateValue(on.text, on.precision);
   return (
-    <FormModal title="Fit an item" submitLabel="Fit" canSubmit={!!name.trim() && (unknown || !!onText)} onClose={onClose}
+    <FormModal title={`Fit an item at ${position?.name || "this position"}`} submitLabel="Fit" canSubmit={!!name.trim() && (unknown || !!onText)} onClose={onClose}
                onSubmit={async () => onDone(await fitMaintenanceItem(positionId, {
                  new_item: { name, serial, part_number: partNumber, manufacturer },
                  ...(unknown ? { date_unknown: true } : { on: onText, from_precision: on.precision }),
                }))}>
+      {/* The target named (a pump's Fit an item was taken for its impeller's): a part inside goes in at its own position. */}
+      {fitInsideNote(position) && <p className="lib-date">{fitInsideNote(position)}</p>}
       {/* Item vs serial (a serial typed into Item became the item's name, with no serial). */}
       <Field label="Item name" help="What the item is, as you'd call it: its make and model or part name. Its serial goes in the next box.">
         <input autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />

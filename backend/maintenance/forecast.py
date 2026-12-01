@@ -90,8 +90,11 @@ def _calendar_age(m: Maintenance, position_id: str, fitment: dict) -> float:
 
 def _counter_rate(readings: list[dict]) -> tuple[float | None, int]:
     """Use per day from a counter's readings over the last year: the fleet
-    ingest's EWMA estimate, fed the readings in order. ``(None, 0)`` when there
-    aren't two readings at least a day apart."""
+    ingest's EWMA estimate, fed the readings in order. With fewer than two in the
+    last year, the latest two however far apart (as the forecast's hours and a
+    task's next due read them, service._rate), so a counter read once a year or
+    less still gives its parts an age. ``(None, 0)`` when there aren't two
+    readings at least a day apart."""
     from backend.services import ingest
 
     if not readings:
@@ -104,7 +107,14 @@ def _counter_rate(readings: list[dict]) -> tuple[float | None, int]:
             ingest.apply_reading(scratch, float(r["value"]), at, 1.0)
     n = int(scratch.get("estimated_rate_n") or 0)
     rate = scratch.get("estimated_rate")
-    return (max(0.0, float(rate)), n) if n and rate is not None else (None, 0)
+    if n and rate is not None:
+        return max(0.0, float(rate)), n
+    if len(readings) >= 2:
+        # One reading in the last year: the rate since the one before it, however long ago.
+        back = svc._rate(readings)
+        if back is not None:
+            return max(0.0, float(back)), 1
+    return None, 0
 
 
 def _plan_rate(m: Maintenance, position_id: str, counter: dict, readings: list[dict], horizon_days: float):
@@ -163,8 +173,7 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
         per_day, basis = planned[0], "plan"
     read_today = bool(readings) and readings[-1]["on"] >= m.today()
     if per_day is None and not (age_only and read_today):
-        return {"reason": f"its {unit} counter needs two readings at least a day apart in the last year "
-                          "for a usage rate"}
+        return {"reason": f"its {unit} counter needs two readings at least a day apart for a usage rate"}
     start = svc._reading_at(readings, fitment["from"])
     zero = None
     if start is None:
@@ -176,11 +185,33 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
             return got
         start, zero = got["start"], got["zero"]
     last = readings[-1]
-    # Read some days ago: what it has added since, at its rate.
-    ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
+    # Read some days ago: what it has added since, through its operating plan where it has one (from the
+    # reading's moment to the start of today, the hours the plan runs in between), else at its rate.
+    ahead = _since_reading(m, position_id, counter, readings)
+    if ahead is None:
+        ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
     return {"age": max(0.0, float(last["value"]) - float(start) + ahead), "per_day": per_day, "basis": basis,
             "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]},
             **({"zero": zero} if zero else {})}
+
+
+def _since_reading(m: Maintenance, position_id: str, counter: dict, readings: list[dict]) -> float | None:
+    """The use a counter has added between its latest reading and the start of today through the
+    position's operating plan (its own or the nearest above), the same map the forecast's hours are
+    anchored on: a reading of 2,610 h at 00:00 on a Tuesday with 06:00 to 22:00 shifts is 2,626 h at
+    the start of Wednesday, not 2,610 h plus a day at the year's average rate. None with no plan
+    driving this counter, or nothing to add (read today)."""
+    today = m.today()
+    if not readings or readings[-1]["on"][:10] >= today:
+        return None
+    mapped = m._usage_map(position_id, counter, readings, start=readings[-1]["on"][:10],
+                          end=(date.fromisoformat(today) + timedelta(days=1)).isoformat())
+    if mapped is None:
+        return None
+    try:
+        return max(0.0, float(mapped["usage"].at(today)[mapped["meter"]]) - float(readings[-1]["value"]))
+    except Exception:  # noqa: BLE001 - a plan that can't be read here falls back to the rate
+        return None
 
 
 def _fitted_new(m: Maintenance, fitment: dict) -> bool:

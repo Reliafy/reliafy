@@ -297,7 +297,7 @@ def use_per_year(m: Maintenance, positions: list[dict], unit: str) -> tuple[dict
             per_day, basis = forecast._counter_rate(readings)[0], "counter"
         if per_day is None:
             missing.append({"position": brief, "reason": f"its {unit} counter needs two readings at least a day "
-                                                         "apart in the last year for a usage rate"})
+                                                         "apart for a usage rate"})
             continue
         rates[p["id"]] = {"per_year": per_day * 365.25, "basis": basis,
                           "counter": {"id": counter["id"], "name": counter["name"]}}
