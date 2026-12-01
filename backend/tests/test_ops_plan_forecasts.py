@@ -251,3 +251,100 @@ def test_no_failure_with_a_check_counted_is_from_the_count_s_distribution():
 
     assert pf._none_of(pf._Credited(Fc(), 0.2)) == pytest.approx(0.568)
     assert pf._none_of(Fc()) == pytest.approx(0.5)
+
+
+# ---- Missions and Optimise on the plan's real timeline, not its yearly average (Dec 2026) ---------------
+
+def test_the_clock_carries_the_plan_and_reads_its_timeline(setting):
+    from datetime import datetime as dt
+
+    from backend.services import running_clock as rc
+
+    m, db, _fetch = setting
+    pump, _imp = dredge(m, db)
+    clock = rc.for_position(m, pump)
+    assert not clock.steady and rc.has_timeline(clock)
+    # The yearly average: 4,296 h over 365 days, 11.77 h a day.
+    assert clock.hours_per_day == pytest.approx(4296 / 365, rel=1e-6)
+    # December as it runs: 64 h of shifts, 280 h of campaign, 144 h of shifts = 488 h (the average: 365 h).
+    assert rc.hours_between(clock, "2026-12-01", "2027-01-01") == pytest.approx(488, abs=1e-6)
+    assert rc.hours_between(clock, "2026-12-07", dt(2026, 12, 21, 2)) == pytest.approx(280, abs=1e-6)
+    # 1,390 h from today (the impeller's 4,000 h change): 344 h to 02:00 21 Dec, then 65 shifts and 6 h,
+    # so 12:00 on Mon 22 Mar 2027 = 111.5 days (the average would give 118.1 days).
+    assert rc.reached(clock, 1390) == dt(2027, 3, 22, 12, 0)
+    days, words = rc.timeline_days(clock, 1390)
+    assert days == pytest.approx(111.5, abs=1e-6)
+    assert "from 1 Dec 2026 to 22 Mar 2027 12:00" in words and "yearly average" in words
+    # Saved with an analysis and read back: the same timeline from the same day.
+    again = rc.Clock.from_dict(clock.to_dict())
+    assert again.start == TODAY and rc.reached(again, 1390) == dt(2027, 3, 22, 12, 0)
+
+
+def test_a_mission_in_calendar_time_counts_the_plan_as_it_runs(setting):
+    from datetime import date as d
+
+    from backend.services import mission_answers as ma
+    from backend.services import running_clock as rc
+
+    m, db, _fetch = setting
+    pump, _imp = dredge(m, db)
+    clock = rc.for_position(m, pump)
+    first = d(2026, 12, 1)
+    # A one-month mission from 1 Dec: 488 operating hours (at the average it was 30.4 days × 11.77 = 358 h).
+    assert ma.running_length({"value": 1, "unit": "months"}, "hours", clock, first) == pytest.approx(488)
+    assert ma.running_length({"value": 1, "unit": "months"}, "hours", clock) == pytest.approx(365.25 / 12 * 4296 / 365)
+    # The campaign fortnight as one mission from 7 Dec: 14 days = 278 h (the last run's 2 h after 21 Dec 00:00).
+    assert ma.running_length({"value": 14, "unit": "days"}, "hours", clock, d(2026, 12, 7)) == pytest.approx(278)
+    # Phases one after another: December then January, each its own month's hours.
+    assert ma.phases_on_timeline([{"duration": 1}, {"duration": 1}], "months", "hours", clock, first) \
+        == pytest.approx([488, 336])
+    # When the mission's hours are reached: 344 h from 1 Dec is the campaign's last stop, 02:00 21 Dec.
+    span = ma.calendar_span(344, "hours", clock, "2026-12-01", TODAY)
+    assert span["end"] == "2026-12-21" and span["end_at"] == "2026-12-21T02:00" and span["timeline"]
+    words = ma.clock_words("calendar", 488, "hours", None, {"length": {"value": 1, "unit": "months"}}, clock, first)
+    assert words["words"].startswith("1 months from 1 Dec 2026 ≈ 488 operating hours on this position's operating plan")
+    assert words["timeline"] and words["calendar_length"] == {"value": 1, "unit": "months"}
+
+
+def test_optimise_puts_a_replacement_age_on_the_calendar_through_the_plan(setting):
+    from backend.maintenance import task_optimise as to
+    from backend.services import running_clock as rc
+    from backend.services import strategy_store
+
+    m, db, _fetch = setting
+    pump, _imp = dredge(m, db)
+    clock = rc.for_position(m, pump)
+    # A task by the calendar: 1,390 operating hours from today is 111.5 days on the plan (not 118.1).
+    value, how = to._to_task_unit(1390.0, "hours", "days", clock)
+    assert value == pytest.approx(111.5) and "on this position's operating plan as it runs" in how
+    weeks, _ = to._to_task_unit(1390.0, "hours", "weeks", clock)
+    assert weeks == pytest.approx(111.5 / 7)
+    # Optimal replacement run from the position (Open in › Optimise): its calendar figure on the timeline.
+    inputs = {"distribution_id": "weibull", "params": [{"name": "alpha", "value": 6000.0}, {"name": "beta", "value": 2.5}],
+              "planned_cost": 3000, "unplanned_cost": 14000, "unit": "hours"}
+    out = strategy_store.compute("optimal_replacement", {**inputs, "hours_per_day": clock.hours_per_day,
+                                                          "clock": clock.to_dict()})
+    t = out["optimal_time"]
+    assert out["calendar"]["timeline"]
+    assert out["calendar"]["value"] == pytest.approx(rc.timeline_days(clock, t)[0])
+    assert rc.reached(clock, t) is not None
+    # A plan the same every day converts at its rate, as before.
+    flat = m.create_position("Flat pump")["id"]
+    m.set_operating_plan(flat, {"background": {"kind": "continuous"}}, from_=TODAY)
+    assert not rc.has_timeline(rc.for_position(m, flat))
+
+
+def test_a_saved_mission_s_phases_are_the_plan_s_hours(setting):
+    """A mission on the impeller with calendar phases (December, then January) is stored as the hours the
+    plan gives each month: 488 h and 336 h, not two equal shares of the yearly average."""
+    from backend.maintenance import position_models as pmod
+
+    m, db, _fetch = setting
+    pump, imp = dredge(m, db)
+    got = pmod.save_position_mission(m, db, [ORG], set(), imp, ORG, name="Dec and Jan",
+                                     setup={"start": "now", "calendar": {"linked": True}, "from": "new"},
+                                     length={"value": 2, "unit": "months"},
+                                     phases=[{"name": "December", "duration": 1}, {"name": "January", "duration": 1}])
+    rbd = db.rbds.find_one({"_id": got["rbd"]["id"]})
+    durations = [p["duration"] for p in rbd["graph"]["phases"]]
+    assert durations == pytest.approx([488, 336], abs=1e-6)

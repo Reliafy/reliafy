@@ -2204,7 +2204,8 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
 
         try:
             run = mission_answers.running_length(clean_setup["length"], graph.get("unit") or "",
-                                                 mission_answers.clock_for(m, position_id, clean_setup))
+                                                 mission_answers.clock_for(m, position_id, clean_setup),
+                                                 mission_answers.mission_start(clean_setup, m.today()))
         except AnalysisError as exc:
             raise sv.Invalid(str(exc)) from None
         graph["phases"] = [{"name": "Whole mission", "duration": round(run, 6)}]
@@ -2265,9 +2266,11 @@ def _mission_rbd_of(m, db, owners, hidden, position_id: str, rbd_id: str | None,
     return rbds_service.get_rbd(db, by_name[0], owners)
 
 
-def _mission_phases(phases, length_unit: str, rbd_unit: str, clock) -> list[dict]:
+def _mission_phases(phases, length_unit: str, rbd_unit: str, clock, first=None) -> list[dict]:
     """Phases given in the mission's length unit, each duration turned into the RBD's unit as the
-    length is (mission_answers.running_length)."""
+    length is (mission_answers.running_length): with ``first`` (the mission's first day) and a clock
+    carrying its operating plan, calendar phases one after another, each the hours the plan really
+    gives over its own days (mission_answers.phases_on_timeline)."""
     from backend.services import mission_answers
     from backend.services.rbd_analysis import AnalysisError
 
@@ -2286,8 +2289,11 @@ def _mission_phases(phases, length_unit: str, rbd_unit: str, clock) -> list[dict
             d = float(p.get("duration"))
         except (TypeError, ValueError):
             raise sv.Invalid(f"Phase “{p.get('name') or len(out) + 1}” needs a duration: a number of 0 or more.") from None
-        out.append({**p, "duration": round(d * factor, 9)})
-    return out
+        out.append({**p, "duration": d})
+    hours = mission_answers.phases_on_timeline(out, length_unit, rbd_unit, clock, first) if first else None
+    if hours is not None:
+        return [{**p, "duration": round(h, 9)} for p, h in zip(out, hours)]
+    return [{**p, "duration": round(p["duration"] * factor, 9)} for p in out]
 
 
 def _mission_changes(m, db, owners, hidden, position_id, owner_id, rbd, created, name, setup, length, phases,
@@ -2311,16 +2317,18 @@ def _mission_changes(m, db, owners, hidden, position_id, owner_id, rbd, created,
     if phases is not None:
         # Durations in the length's unit (given, else stored, else the RBD's), turned into the RBD's.
         unit_of = (length or {}).get("unit") or (stored.get("length") or {}).get("unit") or unit or "hours"
-        phases = _mission_phases(phases, unit_of, unit, clock)
+        first = mission_answers.mission_start(eff, m.today() if m is not None else None)
+        given = phases
+        phases = _mission_phases(phases, unit_of, unit, clock, first)  # checked: each duration a number
         if not length and (eff or {}).get("length"):
             # The length as entered follows the phases (they always add up to it).
-            factor = mission_answers.running_length({"value": 1.0, "unit": unit_of}, unit, clock)
-            total = sum(float(p.get("duration") or 0) for p in phases) / factor
+            total = sum(float(p["duration"]) for p in given)
             after = {**(after or stored), "length": {"value": round(total, 9), "unit": unit_of}}
     elif not created and length:
         # A new length with no phases: one phase of that length, as a new mission starts.
         try:
-            run = mission_answers.running_length(eff["length"], unit, clock)
+            run = mission_answers.running_length(eff["length"], unit, clock,
+                                                 mission_answers.mission_start(eff, m.today() if m is not None else None))
         except AnalysisError as exc:
             raise sv.Invalid(str(exc)) from None
         phases = [{"name": "Whole mission", "duration": round(run, 6)}]

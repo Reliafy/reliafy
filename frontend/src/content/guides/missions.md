@@ -43,7 +43,12 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
     position's duty (its own, or the one from above; all the time with none),
     or give it its own duty, hours a day and days a week. The answers say how
     it converts: "12 months ≈ 2,087 operating hours at 8 h a day, 5 days a
-    week". Its phases show in the same calendar unit.
+    week". Linked to an operating plan that varies (weekends off, a
+    campaign, set runs), it counts the hours the plan really gives over the
+    mission's own days from its start, not the year's average: "1 months
+    from 1 Dec 2026 ≈ 488 operating hours on this position's operating plan
+    as it runs", and each phase gets the hours of its own stretch. Its phases
+    show in the same calendar unit.
 - **Length:** in the clock's units. A length in cycles or km against models
   that count in hours needs a rate, and is refused with a message until it has
   one.

@@ -187,6 +187,12 @@ its dates over the year, whatever the type.
 **Optimise…** on a task with a calendar rule gives its answer in the task's
 unit, and offers two ways to use it: the plain interval, or the nearest rule
 like the one it has (*every 8 weeks on Monday* in place of *every Monday*).
+When the life is in operating hours and the task goes by the calendar, the
+best age is put on the calendar through the position's operating plan as it
+runs from today, not its yearly average: 1,390 h on weekday shifts with a
+fortnight's campaign first is 111.5 days (to 12:00 on 22 Mar 2027), and the
+answer says what the average would have given. Optimal replacement opened
+from a position (**Open in › Optimise**) does the same.
 
 "The last working day of each quarter" can't be said yet: use the last day,
 or the last Friday, of every 3 months.

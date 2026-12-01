@@ -292,6 +292,13 @@ def _to_task_unit(value: float, model_unit, task_unit, clock) -> tuple[Optional[
     why = running_clock.refusal(model_unit, task_unit, clock)
     if why:
         return None, why
+    if running_clock.is_running_hours(model_unit) and running_clock.is_calendar(task_unit) \
+            and running_clock.has_timeline(clock):
+        # The plan as it runs from today (a campaign counts as it runs), not its yearly average (Dec 2026).
+        days, words = running_clock.timeline_days(clock, value)
+        if days is None:
+            return None, words
+        return days / running_clock.days_in(task_unit), words
     conv = running_clock.conversion(model_unit, task_unit, clock)
     if not conv:
         return None, (f"The model is in {_unit_words(model_unit)} and the task in {_unit_words(task_unit)}: "

@@ -27,10 +27,11 @@ RePyability computes every number; this module gathers the mission and labels th
 from __future__ import annotations
 
 import copy
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 import numpy as np
+from dateutil.relativedelta import relativedelta
 
 from backend.services import rbd_missions
 from backend.services.rbd_analysis import AnalysisError
@@ -67,9 +68,29 @@ def clock_for(m, position_id: Optional[str], setup: Optional[dict]):
     return running_clock.for_position(m, position_id)
 
 
-def running_length(length: dict, unit: str, clock) -> float:
+def _calendar_end(first: date, value: float, unit: str) -> datetime:
+    """The end of a calendar span from ``first``: whole months and years by the calendar (12 months
+    from 1 Dec 2026 is 1 Dec 2027), anything else by its days."""
+    start = datetime.combine(first, datetime.min.time())
+    months = {"months": 1, "years": 12}.get(unit)
+    if months and abs(value * months - round(value * months)) < 1e-9:
+        return start + relativedelta(months=int(round(value * months)))
+    days = value * {"days": 1.0, "weeks": 7.0, "months": 365.25 / 12, "years": 365.25}[unit]
+    return start + timedelta(days=days)
+
+
+def mission_start(setup: Optional[dict], today: Optional[str] = None) -> date:
+    """The day a mission starts: its setup's date, else today."""
+    start = (setup or {}).get("start") or "now"
+    return date.fromisoformat(today or date.today().isoformat()) if start == "now" else date.fromisoformat(start)
+
+
+def running_length(length: dict, unit: str, clock, first: Optional[date] = None) -> float:
     """A length as entered (hours of running; days, months or years on the calendar) in the RBD's
-    unit, through ``clock``. Raises AnalysisError where they don't meet (a diagram in cycles)."""
+    unit, through ``clock``. With ``first`` (the day the span starts) and a clock carrying its
+    operating plan, a calendar length in operating hours is the hours the plan really gives over
+    those days (RePyability; a campaign counts as it runs), not the year's average. Raises
+    AnalysisError where they don't meet (a diagram in cycles)."""
     from backend.services import running_clock
 
     v, u = float(length["value"]), length["unit"]
@@ -77,6 +98,11 @@ def running_length(length: dict, unit: str, clock) -> float:
             u == "hours" and running_clock.is_running_hours(unit or "hours")):
         return v
     calendar = u in ("days", "weeks", "months", "years")
+    if calendar and first is not None and running_clock.is_running_hours(unit or "hours") \
+            and running_clock.has_timeline(clock):
+        got = running_clock.hours_between(clock, first, _calendar_end(first, v, u))
+        if got is not None:
+            return got
     src = u[:-1] if calendar else u
     conv = running_clock.conversion(src, unit or "hours", clock if (calendar or u != "hours") else None)
     if conv is None:
@@ -96,7 +122,26 @@ def per_day(unit: str, clock) -> Optional[float]:
     return (1.0 / days) if days else None
 
 
-def clock_words(kind: str, total: float, unit: str, label: Optional[str], setup: dict, clock) -> dict:
+def phases_on_timeline(phases: list, length_unit: str, rbd_unit: str, clock, first: date) -> Optional[list]:
+    """Phases given in a calendar unit (each ``duration`` so many days, weeks, months or years, one
+    after another from ``first``), each in operating hours as the plan really runs over its own
+    days; None when the clock has no plan or the units don't meet that way."""
+    from backend.services import running_clock
+
+    if length_unit not in ("days", "weeks", "months", "years") or not running_clock.is_running_hours(rbd_unit or "hours") \
+            or not running_clock.has_timeline(clock):
+        return None
+    out, at, used = [], datetime.combine(first, datetime.min.time()), 0.0
+    for p in phases:
+        used += float(p["duration"])
+        end = _calendar_end(first, used, length_unit)
+        out.append(running_clock.hours_between(clock, at, end))
+        at = end
+    return out if all(h is not None for h in out) else None
+
+
+def clock_words(kind: str, total: float, unit: str, label: Optional[str], setup: dict, clock,
+                first: Optional[date] = None) -> dict:
     """The mission's clock for the answers: {kind, label, length, unit, words, per_day}. Calendar time
     states its conversion ("12 months ≈ 2,087 operating hours at its own duty: 8 h a day, 5 days a
     week"); operating time its length ("10 flight hours")."""
@@ -106,6 +151,17 @@ def clock_words(kind: str, total: float, unit: str, label: Optional[str], setup:
     ops = f"{_fmt(total)} {word}"
     pd = per_day(unit, clock)
     out = {"kind": kind, "label": word, "length": total, "unit": unit, "per_day": pd, "words": ops}
+    from backend.services import running_clock
+
+    entered_len = setup.get("length") or {}
+    if kind == "calendar" and pd and first is not None and running_clock.has_timeline(clock) \
+            and entered_len.get("unit") in ("days", "weeks", "months", "years"):
+        # The plan as it runs over those days (Dec 2026), not its yearly average.
+        v, u = float(entered_len["value"]), entered_len["unit"]
+        out["calendar_length"] = {"value": v, "unit": u}
+        out["timeline"] = True
+        out["words"] = (f"{_fmt(v)} {u} from {first.day} {first:%b %Y} ≈ {ops}{running_clock.timeline_words(clock)}")
+        return out
     if kind == "calendar" and pd:
         days = total / pd
         entered = (setup.get("length") or {}).get("unit")
@@ -128,6 +184,15 @@ def calendar_span(total: float, unit: str, clock, start: str, today: str) -> dic
     out = {"start": first.isoformat(), "end": None, "days": None, "clock": clock.to_dict()}
     if per is None:
         return out
+    if running_clock.is_running_hours(unit or "hours") and running_clock.has_timeline(clock):
+        # When the plan as it runs has given the mission's hours (Dec 2026), not the yearly average.
+        end = running_clock.reached(clock, total, first)
+        if end is not None:
+            out["days"] = (end - datetime.combine(first, datetime.min.time())).total_seconds() / 86_400
+            out["end"] = end.date().isoformat()
+            out["end_at"] = end.strftime("%Y-%m-%dT%H:%M")
+            out["timeline"] = True
+            return out
     days = total * per
     out["days"] = days
     out["end"] = (first + timedelta(days=days)).isoformat()
@@ -309,7 +374,8 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         kind = rbd_missions.clock_of(setup)
         return {"mission": {"id": mission["id"], "name": mission["name"]}, "unit": unit, "setup": {**setup, "clock": kind},
                 "blocked": blocked, "length": length, "phases": len(phases),
-                "clock": clock_words(kind, length, unit, setup.get("label"), setup, clock_for(m, position_id, setup))}
+                "clock": clock_words(kind, length, unit, setup.get("label"), setup, clock_for(m, position_id, setup),
+                             mission_start(setup, today))}
     notes: list[str] = []
     state = None
     simple = rbd_missions.is_simple(graph, mission)
@@ -356,7 +422,7 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         if kind == "calendar" or setup.get("start", "now") != "now" else None
     if span is not None and not (setup.get("calendar") or {}).get("linked"):
         span["clock"]["text"] = clock.plan  # "its own duty: 8 h a day, 5 days a week"
-    words = clock_words(kind, total, unit, setup.get("label"), setup, clock)
+    words = clock_words(kind, total, unit, setup.get("label"), setup, clock, mission_start(setup, today))
     return {
         "mission": {"id": mission["id"], "name": mission["name"]},
         "unit": unit, "length": total, "phases": len(got["phases"]), "setup": {**setup, "clock": kind}, "calendar": span,
