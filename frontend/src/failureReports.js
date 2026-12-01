@@ -291,7 +291,7 @@ export function historyRows(history) {
 // A history line's time, for the page: "1 Nov 2026, 14:05" in the viewer's time zone.
 export function fmtWhen(iso) {
   if (!iso) return "";
-  return formatDateTime(new Date(iso)) || iso;
+  return formatDateTime(iso) || iso;
 }
 
 // Where a report opens from elsewhere (a work order that's its corrective action): its

@@ -8,6 +8,7 @@ import {
   combine, connectionsOf, designModel, formatCount, liveModel, liveProblem, PROBLEM_TEXT, searchModel, stateText,
   tableRows, toArrows, VIEWS, WARN,
 } from "../dataModel.js";
+import { formatDay } from "../dates.js";
 import "./DataModelPage.css";
 import Loading from "../components/ui/Loading.jsx";
 
@@ -199,7 +200,7 @@ function DataModel({ header, live, design }) {
         <p className="dm-note">The graph is still catching up with your latest changes, so some numbers may be a little behind.</p>
       )}
       {hasDesign && view !== "built" && design.updated && (
-        <p className="muted dm-updated">Design last updated {String(design.updated).slice(0, 10)}.</p>
+        <p className="muted dm-updated">Design last updated {formatDay(design.updated)}.</p>
       )}
 
       {empty ? (

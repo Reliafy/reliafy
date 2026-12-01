@@ -19,7 +19,7 @@ export function daysText(d) {
 
 export function dateText(iso) {
   if (!iso) return "";
-  return formatDate(new Date(iso));
+  return formatDate(iso);
 }
 
 export function percent(p) {

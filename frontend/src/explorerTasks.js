@@ -15,7 +15,7 @@
 import { counted } from "./menuStandard.js";
 import { cellText, costWhere, fromRcm, kindText, money } from "./lsaTab.js";
 import { sig } from "./positionForecast.js";
-import { formatDate } from "./dates.js";
+import { formatDate, formatDay } from "./dates.js";
 import { packageExtras, taskExtras } from "./taskExtras.js";
 
 export const TASK_TYPE = "mtask";
@@ -593,7 +593,7 @@ export function packageNext(p) {
 }
 
 // "5 Dec 2026", the one date format (dates.js): a day as written, whatever the browser's language.
-export const dayWords = (iso) => (iso ? formatDate(String(iso).slice(0, 10)) : "");
+export const dayWords = (iso) => (iso ? formatDay(iso) : "");
 const UNIT_SHORT = { hours: "h", hour: "h", h: "h" };
 // "at 1,250 h" (a reading's unit as the counter says it).
 export const readingWords = (n) => (n?.at_reading == null ? ""

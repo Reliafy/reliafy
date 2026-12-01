@@ -5,10 +5,20 @@
 // (exports, file names, `datetime` attributes, feeds) stay ISO and don't come
 // through here.
 //
-// A day on its own ("2026-11-01") is shown as written, so it never moves with
-// the viewer's time zone. Anything else (a timestamp, a Date) is an instant,
-// shown in the viewer's zone, or in UTC with `utc`. A value that isn't a date
-// gives "": the caller chooses what stands in for it.
+// A day on its own ("2026-11-01"), or a clock time with no zone
+// ("2026-11-01T14:05"), is shown as written, so it never moves with the
+// viewer's time zone. Anything else (a timestamp, a Date) is an instant,
+// shown on the workspace's clock (its time zone, from Settings or Team
+// settings; UTC when it has none, as the server works out days), or in UTC
+// with `utc`. Never the viewer's device zone: a reading taken at 00:00 on
+// 1 Dec in Brisbane is 1 Dec, wherever it's looked at from (#969). A value
+// that isn't a date gives "": the caller chooses what stands in for it.
+//
+// Don't cut a timestamp to its first ten characters to get its day: that's
+// the UTC day. dayOf() gives the day on the workspace's clock, and
+// formatDay() shows it.
+
+import { partsIn, workspaceTimeZone } from "./workspaceDate.js";
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
@@ -16,21 +26,25 @@ const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "Ju
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+// A clock time with no zone ("2026-12-01T09:30", "2026-12-01 09:30:00"): a
+// time on a clock already chosen (a reading's `when`, a plan's moments), shown
+// as written.
+const WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/;
 const pad = (n) => String(n).padStart(2, "0");
 
 function parts(value, utc) {
   if (value == null || value === "") return null;
-  const day = typeof value === "string" ? DAY_ONLY.exec(value.trim()) : null;
-  const d = day ? new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])))
+  const text = typeof value === "string" ? value.trim() : null;
+  const day = text != null ? DAY_ONLY.exec(text) || WALL_CLOCK.exec(text) : null;
+  const d = day ? new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]), Number(day[4] || 0), Number(day[5] || 0)))
     : value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   // "2026-02-31" isn't a day (the Date would roll it into March).
-  if (day && d.getUTCMonth() !== Number(day[2]) - 1) return null;
+  if (day && (d.getUTCMonth() !== Number(day[2]) - 1 || d.getUTCHours() !== Number(day[4] || 0))) return null;
   return utc || day
     ? { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: d.getUTCDate(), weekday: d.getUTCDay(),
         hour: d.getUTCHours(), minute: d.getUTCMinutes() }
-    : { year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), weekday: d.getDay(),
-        hour: d.getHours(), minute: d.getMinutes() };
+    : partsIn(workspaceTimeZone(), d);
 }
 
 const dayWords = (p, { weekday = false, year = true, long = false } = {}) =>
@@ -54,4 +68,27 @@ export function formatDateTime(value, { utc = false, ...how } = {}) {
 export function formatMonth(value, { utc = false } = {}) {
   const p = parts(value, utc);
   return p ? `${MONTHS[p.month]} ${p.year}` : "";
+}
+
+// The calendar day ("2026-12-01") a value falls on. A day is itself. A
+// timestamp written without a zone ("2026-12-01 10:14", as the server gives a
+// reading's `when`) is already on the workspace's clock: its own day. An
+// instant (ends in Z or an offset; a Date; epoch ms) is its day on the
+// workspace's clock (`utc`: in UTC). "" for what isn't a date.
+const HAS_ZONE = /([zZ]|[+-]\d{2}:?\d{2})$/;
+const LEADING_DAY = /^(\d{4}-\d{2}-\d{2})(?:[T ]|$)/;
+export function dayOf(value, { utc = false } = {}) {
+  if (value == null || value === "") return "";
+  if (typeof value === "string" && !HAS_ZONE.test(value.trim())) {
+    const m = LEADING_DAY.exec(value.trim());
+    return m && parts(m[1], true) ? m[1] : "";
+  }
+  const p = parts(value, utc);
+  return p ? `${p.year}-${pad(p.month + 1)}-${pad(p.day)}` : "";
+}
+
+// The day a value falls on (dayOf), shown: "1 Dec 2026" (formatDate's options).
+export function formatDay(value, how = {}) {
+  const day = dayOf(value, how);
+  return day ? formatDate(day, how) : "";
 }

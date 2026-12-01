@@ -2,6 +2,8 @@
 // (backend/maintenance/rcm_evidence.py): searched and filtered here as the user types, and grouped
 // by where each comes from (this failure mode, this position, its class, the library).
 
+import { formatDay } from "./dates.js";
+
 export const SCOPE_ORDER = ["mode", "position", "class", "library"];
 
 // The candidates that hold every word typed (label or meta, any order and case) and are of `kind`
@@ -32,11 +34,7 @@ export function kindOptions(kinds) {
     ...(kinds || []).map((k) => ({ value: k.id, label: `${k.label} (${k.count})` }))];
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const day = (iso) => {
-  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
-  return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : String(iso);
-};
+const day = (iso) => formatDay(iso) || String(iso);
 
 // A window {since?, until?, lives?, failures?} in words, as the server says it:
 // "52 lives fitted since 1 Jan 2022 (2 failed)"; "" with none.

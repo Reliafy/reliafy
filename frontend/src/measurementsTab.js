@@ -11,7 +11,9 @@
 // its usual spacing (the middle gap between its recent readings). Points fed
 // automatically are never "due": the feed sends them.
 
+import { dayOf, formatDay } from "./dates.js";
 import { liveReadings } from "./maintenanceReadings.js";
+import { workspaceToday } from "./workspaceDate.js";
 import { toCsv } from "./csv.js";
 import { EXPLORER_PATH } from "./navigation.js";
 
@@ -59,7 +61,7 @@ export function rangeText(point) {
 }
 
 // The point's state against its limits: one of STATES.
-export function pointState(point, today = new Date().toISOString().slice(0, 10)) {
+export function pointState(point, today = workspaceToday()) {
   if (!point || point.reading == null) return STATES.none;
   if (point.status === "high" || point.status === "low") return STATES.past;
   if (!hasLimits(point)) return STATES.nolimit;
@@ -119,7 +121,7 @@ function allowedGap(point) {
 }
 
 // Is a hand-read point due a reading?
-export function readingDue(point, today = new Date().toISOString().slice(0, 10)) {
+export function readingDue(point, today = workspaceToday()) {
   if (!point || point.source !== "manual" || point.derived || isSetting(point)) return false;
   if (point.reading == null) return true;
   const gap = allowedGap(point);
@@ -131,7 +133,7 @@ export function readingDue(point, today = new Date().toISOString().slice(0, 10))
 export function nextReadingOn(point) {
   const gap = allowedGap(point);
   if (!gap) return null;
-  const t = dayMs(gap.last.slice(0, 10)) + Math.ceil(gap.days) * DAY;
+  const t = dayMs(dayOf(gap.last)) + Math.ceil(gap.days) * DAY;
   return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
 }
 
@@ -162,14 +164,14 @@ export function latestNote(point) {
 // themselves, how long since the last reading.
 export function pointChip(point, today) {
   if (isSetting(point)) {
-    const since = point.read_at ? ` since ${String(point.read_at).slice(0, 10)}` : "";
+    const since = point.read_at ? ` since ${formatDay(point.read_at)}` : "";
     return { key: "setting", label: "Setting", tone: "accent",
       title: point.reading != null ? `Set to ${withUnit(point.reading, point.unit)}${since}. ${limitsText(point)}` : "Not set yet: record its value" };
   }
   const s = pointState(point, today);
   const due = readingDue(point, today);
   const limits = point.kind === "counter" && !hasLimits(point) ? "" : limitsText(point);
-  const since = point.read_at ? Math.floor(daysBetween(point.read_at.slice(0, 10), today)) : null;
+  const since = point.read_at ? Math.floor(daysBetween(dayOf(point.read_at), today)) : null;
   const sinceText = since != null && since >= 0 ? `Last read ${since === 0 ? "today" : since === 1 ? "yesterday" : `${since} days ago`}` : "";
   const wo = point.alarm_work_order ? `Work order #${point.alarm_work_order.number} open` : "";
   const title = (...parts) => parts.filter(Boolean).join(". ");
@@ -405,14 +407,14 @@ export function pointsCsv(points, today, fittedAt = new Map(), channels = []) {
   const num = (v) => (v == null ? "" : v);
   const rows = (points || []).map((p) => [
     p.name || "", placeOf(p, fittedAt), kindWord(p), p.unit || "",
-    num(p.reading), p.read_at ? String(p.read_at).slice(0, 10) : "",
+    num(p.reading), p.read_at ? dayOf(p.read_at) : "",
     p.read_at ? (p.derived ? "signal" : p.source === "manual" ? "by hand" : "feed") : "",
     num(p.alarm_below), num(p.alarm_above), pointChip(p, today).label,
   ]);
   // A channel: its latest level, from its sensor; its limits are its bands'.
   const chRows = (channels || []).map((c) => [
     c.name || "", channelPlace(c, fittedAt), "sensor", c.unit || "", num(c.latest?.value),
-    c.latest?.t ? String(c.latest.t).slice(0, 10) : "", c.latest ? "sensor" : "", "", "", channelChip(c).label,
+    c.latest?.t ? dayOf(c.latest.t) : "", c.latest ? "sensor" : "", "", "", channelChip(c).label,
   ]);
   return toCsv([head, ...rows, ...chRows]);
 }

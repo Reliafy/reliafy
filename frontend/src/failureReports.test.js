@@ -161,7 +161,7 @@ test("the positions a report can be filed at from a row", () => {
 });
 
 test("a history line's time reads day first on a 24-hour clock", () => {
-  // No zone on the timestamp: the viewer's own, so the same on any machine.
+  // No zone on the timestamp: it's shown as written, so the same on any machine.
   assert.equal(fmtWhen("2026-11-01T14:05:00"), "1 Nov 2026, 14:05");
   assert.equal(fmtWhen("2026-11-01T08:04:00"), "1 Nov 2026, 08:04");
   assert.equal(fmtWhen(""), "");

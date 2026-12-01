@@ -6,7 +6,8 @@
 // readings (a hand-read point's newest first, struck-out ones included and
 // marked; a feed's oldest first, values only).
 
-import { formatDate, formatMonth } from "./dates.js";
+import { dayOf, formatDateTime, formatDay, formatMonth } from "./dates.js";
+import { formatNumber } from "./format.js";
 import { isStruck, liveReadings, readingStatusText } from "./maintenanceReadings.js";
 import { isSetting, needsAttention, nextReadingOn, pointChip, pointState, rangeText, STATES, withUnit } from "./measurementsTab.js";
 
@@ -14,15 +15,16 @@ import { isSetting, needsAttention, nextReadingOn, pointChip, pointState, rangeT
 export const READINGS_INTRO =
   "The latest readings. A voided reading stays listed and struck out, and is left out of rates, due dates and alarms.";
 
-// "2026-10-18" → "18 Oct 2026" (the day as written: no time zone shift).
+// "2026-10-18" → "18 Oct 2026": a day (or a local "2026-10-18 10:14") as
+// written; an instant on the workspace's clock (dates.js dayOf).
 export function dayText(iso) {
-  return formatDate(String(iso || "").slice(0, 10));
+  return formatDay(iso);
 }
 
 // When a reading was taken, on one line, to the precision it's known:
 // "18 Oct 2026", "18 Oct 2026, 10:14", "Oct 2026", "2026". The server's
 // `when` is the reading's local time ("2026-10-18 10:14"); a feed's reading
-// has only `at` (an instant, shown as its day and time in UTC).
+// has only `at` (an instant, shown as its day and time on the workspace's clock).
 export function readingDate(r) {
   if (!r) return "";
   const when = r.when || "";
@@ -33,21 +35,22 @@ export function readingDate(r) {
   }
   const clock = (text) => (/[ T](\d{2}:\d{2})/.exec(text) || [])[1];
   if (when.length > 10) return `${dayText(when)}, ${clock(when)}`;
-  const day = r.on || (r.at || "").slice(0, 10);
+  const day = r.on || dayOf(r.at);
   const at = r.at || "";
   if (!r.on && !r.when && at.length > 10) {
-    const t = clock(at);
-    return t && t !== "00:00" ? `${dayText(day)}, ${t}` : dayText(day);
+    const text = formatDateTime(at);
+    return text && !text.endsWith(", 00:00") ? text : dayText(day);
   }
   return dayText(day);
 }
 
-// A value to four significant figures at most ("7.123", "1250", "0.0042").
+// A value to four significant figures at most, in the shared number format
+// ("7.123", "1,250", "3,088", "0.0042").
 export function numberText(v) {
   if (v == null || v === "") return "—";
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
-  return String(Number(n.toPrecision(4)));
+  return formatNumber(n, { sig: 4 });
 }
 
 // The readings table's header for the value column: the unit lives here only.

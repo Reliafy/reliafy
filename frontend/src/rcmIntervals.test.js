@@ -4,7 +4,7 @@ import {
   analysisName, appendNotes, calculatorFor, linksEvidence, money, pct, rationale, roundDown, taskUnit, withUnit,
 } from "./rcmIntervals.js";
 
-const DAY = new Date(2026, 10, 9);
+const DAY = new Date(Date.UTC(2026, 10, 9, 12)); // midday UTC: 9 Nov on any workspace clock from UTC−11 to UTC+11
 
 test("each scheduled kind opens its calculator; the others none", () => {
   assert.equal(calculatorFor("on_condition").key, "pf");

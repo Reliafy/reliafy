@@ -2,6 +2,8 @@
 // were struck out or corrected, each with a status: "ok", "correction" (it
 // replaces another), "voided" or "replaced" (by a correction).
 
+import { dayOf } from "./dates.js";
+
 const STRUCK = new Set(["voided", "replaced"]);
 
 // The readings that count (for charts): struck-out ones left out.
@@ -33,7 +35,7 @@ export function readingStatusText(r, fmt = (d) => d) {
 export function readingWhen(r, fmt = (d) => d) {
   if (r.when && r.when.length > 10) return r.when;
   if (r.precision === "year" || r.precision === "month") return r.when;
-  return fmt(r.on || (r.at || "").slice(0, 10));
+  return fmt(r.on || dayOf(r.at));
 }
 
 // "10:14" from a reading known to the minute or finer, for a time input.

@@ -6,7 +6,7 @@
 
 import { formatDate } from "../dates.js";
 
-const fmtDate = (iso) => (iso && formatDate(new Date(iso), { long: true })) || null;
+const fmtDate = (iso) => (iso && formatDate(iso, { long: true })) || null;
 
 export function Paragraphs({ text, className }) {
   const parts = String(text || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);

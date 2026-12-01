@@ -42,7 +42,7 @@ const LockIcon = () => (
   </svg>
 );
 
-const fmtDate = (iso) => formatDate(new Date(iso));
+const fmtDate = (iso) => formatDate(iso);
 
 async function copyText(text) {
   try {

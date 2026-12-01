@@ -346,8 +346,8 @@ export function fmtMB(bytes) {
 }
 
 export function fmtWhen(iso, { time = true } = {}) {
-  const d = new Date(iso);
-  return time ? formatDateTime(d) : formatDate(d);
+  // Straight to dates.js: a time with no zone shows as written, an instant on the workspace's clock.
+  return time ? formatDateTime(iso) : formatDate(iso);
 }
 
 // Which snapshots to offer in the picker when there are many: all of them are

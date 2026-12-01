@@ -33,7 +33,7 @@ export default function RbdTaskUses({ taskIds, version = 0 }) {
             <Link to={`/systems/b/${encodeURIComponent(u.rbd.id)}`}>{u.rbd.name}</Link>
             <span className="lib-date">
               {" "}· block {u.block.label} · “{u.task.name}” {u.used ? "is its plan" : "isn't modelled (a block takes one task)"}
-              {u.last?.availability != null && <> · availability {formatPercent(u.last.availability)}{u.last.at ? ` (calculated ${fmtDate(u.last.at.slice(0, 10))})` : ""}</>}
+              {u.last?.availability != null && <> · availability {formatPercent(u.last.availability)}{u.last.at ? ` (calculated ${fmtDate(u.last.at)})` : ""}</>}
             </span>
             {u.outdated && <span className="rtu-old"> · out of date: calculated before this task changed</span>}
           </li>
