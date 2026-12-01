@@ -345,7 +345,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                      onChange={(e) => { setName(e.target.value); setDirty(true); onDirty?.(true); }} />
         </Field>
         <p className="rim-tquiet mission-on">
-          Lives on <b>{position.name}</b>. Runs on <b>{detail.rbd.name}</b>
+          Covers <b>{position.name}</b> and what&apos;s inside it, nothing above it. Runs on <b>{detail.rbd.name}</b>
           {onOpenRbd ? <> (<button type="button" className="link" onClick={onOpenRbd}>open it</button>)</> : null}
           : {rows.length} phase{rows.length === 1 ? "" : "s"}, {shownLength(total)} in all
           {conv.clock === "calendar" && conv.perDay ? ` (${fmt(total)} ${ansClock?.label || u})` : ""}.{" "}
@@ -758,7 +758,9 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
 // never fills with "Mission 1"s. `taken`: the position's mission names (a clash is said as typed).
 //   position {id, name}   onCreate(name) a promise (a refusal's message shows here)   onClose()
 // `on`: the model it's flown on, when added from a model row's menu (that RBD's name, or the model in use).
-export function NewMissionPane({ position, taken = [], on = null, phone = false, headingRef = null, onCreate, onClose, runsOn = null, fitted = false }) {
+//   scopes [{id, name}]: the position and each one above it, top first; onScope(id) opens the form there.
+export function NewMissionPane({ position, taken = [], on = null, phone = false, headingRef = null, onCreate, onClose, runsOn = null, fitted = false,
+  scopes = null, onScope = null }) {
   // `runsOn` (the Missions tab): what it can run on (missionSetup.js runsOnOptions); with it, the
   // form asks for the setup too: start, length (its first phase), calendar and starting state.
   const full = Array.isArray(runsOn);
@@ -810,6 +812,19 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
             <TextInput value={name} maxLength={80} autoFocus disabled={busy} placeholder="e.g. Summer peak, Survey run"
                        onChange={(e) => setName(e.target.value)} />
           </Field>
+          {full && (
+            // What it covers, said before it's made: a mission covers the position it's added on and
+            // what's inside it, so one added with a part picked in the tree covers that part alone.
+            <Field label="For" help={scopes && scopes.length > 1 && scopes[0].id !== position.id
+              ? `Only ${position.name} and what's inside it. Pick ${scopes[0].name} to cover all of it.`
+              : `${position.name} and everything inside it.`}>
+              {scopes && scopes.length > 1 && onScope ? (
+                <Select value={position.id} disabled={busy} onChange={(e) => onScope(e.target.value)}>
+                  {scopes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </Select>
+              ) : <TextInput value={position.name} readOnly disabled />}
+            </Field>
+          )}
           {full ? (
             <>
               <MissionSetup value={setup} onChange={setSetup} withLength tried={tried} disabled={busy} sections

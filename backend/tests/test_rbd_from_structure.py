@@ -77,6 +77,8 @@ def test_linked_models_are_used_not_placeholders(m, db):
     assert out["placeholders"] == [] and out["unit"] == "Hours" and out["ask"] == []
     sf, graph = _sf(db, out["rbd_id"])
     assert graph["unit"] == "Hours"
+    # Named for what it's built from, the same on a design and an asset.
+    assert out["name"].endswith(" (from its structure)")
     assert not any((n.get("model") or {}).get("placeholder") for n in graph["nodes"])
     # Said to be all needed: series, and no note saying they look redundant.
     assert sf == pytest.approx(math.exp(-(2 * LAM + MU) * T), rel=1e-6)  # 0.28650

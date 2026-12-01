@@ -6,7 +6,7 @@ import {
   createModelFromParams, createWearProcessFromParams, getMaintenancePosition, getPositionModel, getPositionModelUses, linkPositionModel,
   listAltModels, listDegradationModels, listJointModels, listModels,
   setPositionModelUsageRate,
-  listPositionModels, listRbds, listRecurrentModels, unlinkPositionModel, updateModelParams,
+  listMeasurementPoints, listPositionModels, listRbds, listRecurrentModels, unlinkPositionModel, updateModelParams,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
@@ -532,8 +532,27 @@ function useParamsForm(position, link, onDone) {
   const [values, setValues] = useState(() => (entered ? enteredStart(entered) : {}));
   // A saved unit the list doesn't have (typed over the API) stays offered, never silently hours.
   const saved = String(entered?.unit || "").trim();
-  const [unit, setUnit] = useState(() => listedUnit(saved) || saved || "hours");
-  const units = LIFE_UNITS.includes(unit) || !saved || listedUnit(saved) ? LIFE_UNITS : [...LIFE_UNITS, saved];
+  const [unit, setUnitRaw] = useState(() => listedUnit(saved) || saved || "hours");
+  const units = LIFE_UNITS.includes(unit) || !unit || !saved || listedUnit(saved) ? LIFE_UNITS : [...LIFE_UNITS, saved];
+  // A new life on a position: its unit from the counters that age it (on it or above it, `position.above`),
+  // never a silent "hours". One counter unit (landings): that; several (hours and landings): no default,
+  // a choice asked for; none: hours. A unit picked by hand stays.
+  const picked = useRef(false);
+  const setUnit = (u) => { picked.current = true; setUnitRaw(u); };
+  const [counterUnits, setCounterUnits] = useState([]);
+  const aboveKey = (position?.above || []).map((x) => `${x.type}:${x.id}`).join(",");
+  useEffect(() => {
+    if (link || !position?.above?.length) return undefined;
+    let live = true;
+    const ids = (t) => position.above.filter((x) => x.type === t).map((x) => x.id);
+    listMeasurementPoints({ positionIds: ids("pos"), locationIds: ids("loc") }).then((p) => {
+      if (!live) return;
+      const found = [...new Set((p.points || []).filter((x) => x.kind === "counter").map((x) => listedUnit(x.unit)).filter(Boolean))];
+      setCounterUnits(found);
+      if (!picked.current && found.length) setUnitRaw(found.length === 1 ? found[0] : "");
+    }, () => {});
+    return () => { live = false; };
+  }, [link, aboveKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // An exponential's figure: an MTBF (what handbooks give) or a failure rate.
   const [expAs, setExpAs] = useState("mtbf");
   // Named for what it is, the part it's for ("Motor 5"), never "Motor 5 (entered)":
@@ -559,7 +578,8 @@ function useParamsForm(position, link, onDone) {
   const existing = link ? null : sameNamed(savedModels, name);
   // Why Save is off, said under it: the figures missing, then the name.
   const missing = (isWear ? (wear ? "" : "Fill in how it wears and its wear limit.")
-    : paramsMissing(distribution, names, values, expAs, unit)) || (!link && !name.trim() ? "Give the model a name." : "");
+    : !unit ? `Pick the unit its life is counted in: ${position?.name || "it"} is counted in ${counterUnits.join(" and ")}.`
+      : paramsMissing(distribution, names, values, expAs, unit)) || (!link && !name.trim() ? "Give the model a name." : "");
   const ok = !missing;
   const useExisting = async () => {
     if (!existing) return;
@@ -601,7 +621,7 @@ function useParamsForm(position, link, onDone) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
     }
   };
-  return { position, link, distribution, setDistribution, values, setValues, unit, setUnit, units, expAs, setExpAs,
+  return { position, link, distribution, setDistribution, values, setValues, unit, setUnit, units, expAs, setExpAs, counterUnits,
     name, setName, busy, failed, names, ok, missing, save, source, setSource, sourceRef, setSourceRef,
     isWear, wear, setWear, existing, useExisting };
 }
@@ -618,8 +638,10 @@ function ParamsFields({ f }) {
             {!link && <option value="wear">Wear process (wears to a limit)</option>}
           </Select>
         </Field>
-        <Field label="Unit">
+        <Field label="Unit" help={!link && f.counterUnits.length === 1 && unit === f.counterUnits[0] ? `From its ${unit} counter.`
+          : !link && f.counterUnits.length > 1 ? `Its counters count ${f.counterUnits.join(" and ")}: pick the one its life is in.` : null}>
           <Select value={unit} onChange={(e) => f.setUnit(e.target.value)}>
+            {!unit && <option value="">Pick its unit…</option>}
             {f.units.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
         </Field>

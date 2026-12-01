@@ -257,6 +257,30 @@ const RESPONSE_KINDS = ["failure", "found"];
 // leaves the products' designs and items' trees out (products.js). `tabKey`:
 // the address's name for its tabs (?view= on a product's page). `heading`: the
 // picked row's heading level (1 where the tree is the page, as a product's is).
+// A row and every row above it ({id, type: "pos" | "loc"}): where the counters that age it can be.
+function aboveOf(rows, key) {
+  const out = [];
+  for (let k = key, n = 0; k != null && n < 50; n += 1) {
+    const r = rows.get(k);
+    if (!r || (r.type !== "pos" && r.type !== "loc")) break;
+    out.push({ id: r.key, type: r.type });
+    k = r.parent;
+  }
+  return out;
+}
+
+// A position and each position above it, top first: what a new mission can cover.
+function scopesOf(rows, key) {
+  const out = [];
+  for (let k = key, n = 0; k != null && n < 50; n += 1) {
+    const r = rows.get(k);
+    if (!r || r.type !== "pos") break;
+    out.unshift({ id: r.key, name: r.ref?.name || "(no name)" });
+    k = r.parent;
+  }
+  return out;
+}
+
 export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", title: titleProp = null, heading: headingProp = null }) {
   // Work management off (workManagement.js): an event logged raises nothing.
   const workOrders = useWorkManagementOn();
@@ -3522,6 +3546,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const posSums = posRow?.type === "pos" ? display.rows.get(posRow.key) : null;
   const modelsLanding = modelsOn && !phone && !panePosition && !!pmodels.links && !!posSums
     && !pmodels.pending.has(posRow.key) && (posSums.lsum?.n || 0) === 0 && ((posSums.lall?.n || 0) === 0 || (posRow.depth || 0) > 0);
+  // Its models still loading (a slow read can take seconds): say so beside the table, where the empty
+  // state and its Add a life model… will be, rather than an empty table that reads as "nothing to do here".
+  const modelsLoading = modelsOn && !phone && !panePosition && posRow?.type === "pos" && !lifeAdd
+    && (!pmodels.links || pmodels.pending.has(posRow.key));
   const lifeAddRow = modelsOn && !panePosition && lifeAdd && posRow?.type === "pos" && posRow.key === lifeAdd ? posRow : null;
   // Marked as never failing (a frame: it always works), or marked back, from the landing.
   const markNeverFails = (key, on) => setNeverFails(key, on).then(() => {
@@ -3540,13 +3568,17 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const modelLandingSide = lifeAddRow ? (
     <div className="rw tt-side">
       {phone && <div className="rw-scrim" onClick={() => setLifeAdd(null)} aria-hidden="true" />}
-      <ParamsPanel key={lifeAddRow.key} position={{ id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position" }}
+      <ParamsPanel key={lifeAddRow.key} position={{ id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position", above: aboveOf(whole.rows, lifeAddRow.key) }}
                    onCancel={() => setLifeAdd(null)}
                    onFit={() => { setLifeAdd(null); attachAt(lifeAddRow.key, "model-attach-fit-life"); }}
                    onDone={(made, text) => {
                      const position = { id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position" };
                      setLifeAdd(null); savedLife(made, text, position); pmodels.load(lifeAddRow.key);
                    }} />
+    </div>
+  ) : modelsLoading ? (
+    <div className="rw tt-side">
+      <Loading card label={`Loading the models on ${posRow.ref.name || "this position"}…`} />
     </div>
   ) : modelsLanding ? (
     <div className="rw tt-side">
@@ -3684,6 +3716,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                       onClose={() => closePane()}
                       runsOn={missionTabOn ? runsOnOptions(display.rows, panePosition.id) : null}
                       fitted={hasFitted(display.rows, panePosition.id)}
+                      scopes={missionTabOn ? scopesOf(whole.rows, panePosition.id) : null}
+                      onScope={(id) => addMission(id)}
                       onCreate={(name, form) => createMission(panePosition.id, panePosition.name, name, seed?.link || null, form || null)} />
     </div>
   ) : paneKind === "mission" && parseMissionParam(paneAt.mission) ? (
@@ -4010,7 +4044,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                             onClose={() => setModelModal(null)} />
       )}
       {modelModal?.kind === "params" && (
-        <ParamsModal position={modelModal.position} link={modelModal.link || null} onClose={() => setModelModal(null)}
+        <ParamsModal position={{ ...modelModal.position, above: aboveOf(whole.rows, modelModal.position.id) }} link={modelModal.link || null} onClose={() => setModelModal(null)}
                      onDone={(made, text) => {
                        const position = modelModal.position;
                        setModelModal(null); savedLife(made, text, position); pmodels.load(made?.position_id || position.id);
