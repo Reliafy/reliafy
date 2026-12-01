@@ -83,10 +83,15 @@ Two optional parts:
 - **Other use** is for use that isn't time: *About 400 km a day*, or cycles,
   or landings. A model counted in km or cycles meets the calendar through it.
   Hours and starts come from how it runs, so they are not entered here.
-- **Set runs first (optional)** takes the runs you already know about, such as
-  today's and tomorrow's. From the start of the first run's day to the end of
-  the last, they are all the running there is. Then the plan you picked takes
-  over with no gap, and no hours appear or vanish at the handover.
+- **Add runs on top (optional)** takes the runs you already know about, such
+  as a campaign or today's and tomorrow's runs. From the start of the first
+  run's day to the end of the last, they are all the running there is. Before
+  and after them the plan you picked runs as usual, with no gap, and no hours
+  appear or vanish at the handover. For example, a pump on day shifts (Every
+  week, Monday to Friday 06:00 to 22:00) with a dredging campaign from 06:00
+  to 02:00 every day from 7 to 20 December: pick **Every week** for the day
+  shifts, then list the 14 campaign runs here, one a line. **Runs** on its own
+  is for a position that runs only when you list it.
 
 Set **From** (the date the plan starts) and, if you like, a **Name** (*Day
 shifts*), then press **Save**. A new plan from a date ends the one before it

@@ -179,13 +179,14 @@ export function PlanKind({ form, set, disabled, fresh = false }) {
   );
 }
 
-// Set runs first (optional): runs known about, laid over the plan above for their span.
+// Add runs on top (optional): runs known about (a campaign, a restart), laid over the plan above for
+// their span; the plan runs before and after them.
 export function SetRunsFirst({ form, set, disabled }) {
   if (form.kind === "runs") return null;
   return (
-    <ResultDetails summary="Set runs first (optional)" open={!!form.specific.trim()}>
-      <RunsBox label="Runs you know about" value={form.specific} onChange={(v) => set({ specific: v })} disabled={disabled}
-               hint="Today's and tomorrow's runs, say. From the start of the first run's day to the end of the last, they're all the running there is; then the plan you picked above takes over, with no gap." />
+    <ResultDetails summary="Add runs on top (optional): a campaign or runs you know about" open={!!form.specific.trim()}>
+      <RunsBox label="Runs on top of the plan" value={form.specific} onChange={(v) => set({ specific: v })} disabled={disabled}
+               hint="A two-week campaign over day shifts, say: one run a line. From the start of the first run's day to the end of the last, they're all the running there is; before and after, the plan you picked above runs as usual, with no gap." />
     </ResultDetails>
   );
 }

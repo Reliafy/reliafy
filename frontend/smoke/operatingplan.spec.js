@@ -21,7 +21,9 @@ test("operating plan: set in the pane, inherited below, kept inside the asset", 
   await open(page, `${base}&sel=${top.id}&plan=${top.id}`);
   const pane = page.getByRole("region", { name: "Operations" });
   await expect(pane.getByText(`Say how Plan station ${tag} runs`)).toBeVisible();
-  // The "Reads as" line says what's entered, live; the date reads day first whatever the browser's language.
+  // Nothing is picked until asked; Every week starts from day shifts. The "Reads as" line says what's
+  // entered, live; the date reads day first whatever the browser's language.
+  await pane.getByRole("radio", { name: "Every week" }).click();
   await expect(pane.getByText("Monday to Friday, 06:00 to 22:00", { exact: true })).toBeVisible();
   await pane.getByRole("checkbox", { name: "Sat" }).check();
   await pane.getByRole("checkbox", { name: "Sun" }).check();

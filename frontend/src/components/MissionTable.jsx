@@ -4,7 +4,7 @@ import Chip from "./ui/Chip.jsx";
 import TabLanding from "./TabLanding.jsx";
 import {
   canAddMission, noMissionWhy, completesText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
-  placeholderTitle, placeholderTone, ruleText,
+  placeholderTitle, placeholderTone, ruleText, newMissionLabel,
 } from "../explorerMissions.js";
 
 // The Explorer's Models tab has each position's missions in its tree, as rows under the model each
@@ -53,7 +53,7 @@ export function MissionsLanding({ row, onAdd = null }) {
   const can = canAddMission(row);
   return (
     <TabLanding title="No missions here" guide="missions" className="missions-landing"
-                actions={can && onAdd ? [{ id: "mission-new", label: "New mission…", primary: true, onSelect: onAdd }] : []}
+                actions={can && onAdd ? [{ id: "mission-new", label: newMissionLabel(row?.ref?.name), primary: true, onSelect: onAdd }] : []}
                 none={!can ? `None can be added here yet: ${noMissionWhy(row, true)}.` : null}>
       A mission is a saved what-if: this system run through phases over a stretch of time (a 10-hour sortie, a year of use), for the chance it completes and the failures to expect.
     </TabLanding>

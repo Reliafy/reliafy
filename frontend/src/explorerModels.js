@@ -559,3 +559,62 @@ export function enteredOfModel(model) {
   const params = Object.fromEntries((model.results?.params || []).map((p) => [String(p.name), p.value]));
   return { distribution: dist, unit: spec.unit || model.results?.unit || "", params };
 }
+
+// "Assign a saved model…": the kinds of saved model it lists. `type` is the store a link names
+// (a condition-and-life model is saved with the non-repairable ones, so it links as "model").
+export const ASSIGN_KINDS = [
+  { value: "model", type: "model", label: "Non-repairable" },
+  { value: "recurrent_model", type: "recurrent_model", label: "Repairable" },
+  { value: "degradation_model", type: "degradation_model", label: "Degradation" },
+  { value: "alt_model", type: "alt_model", label: "Accelerated life" },
+  { value: "joint", type: "model", label: "Condition and life" },
+];
+
+// Where a model is used, in words: "on Motor 1 and Motor 2", "on Pump 3 (Dredge 2) and 2 more".
+function whereWords(uses, withTop) {
+  const names = [...new Set(uses.map((u) => (withTop && u.top_name && u.top_name !== u.position_name
+    ? `${u.position_name} (${u.top_name})` : u.position_name)).filter(Boolean))];
+  if (!names.length) return "";
+  if (names.length <= 2) return `on ${names.join(" and ")}`;
+  return `on ${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
+// The Assign list's groups: this tree's models first ("On Drone X"), then those used on other
+// assets or products (saying where), then the user's models on no position yet, then the samples.
+// `uses` and `top` come from getPositionModelUses; `type` is the store the list's kind links as.
+// Each model gets `where` (its line under the name). Groups with nothing are left out.
+export function assignGroups(list, { uses = [], top = null, type = "model" } = {}) {
+  const byModel = new Map();
+  for (const u of uses || []) {
+    if ((u.model_type || "model") !== type) continue;
+    const at = byModel.get(u.model_id) || [];
+    at.push(u);
+    byModel.set(u.model_id, at);
+  }
+  const here = [];
+  const elsewhere = [];
+  const unused = [];
+  const samples = [];
+  for (const m of list || []) {
+    const at = byModel.get(m.id) || [];
+    const mine = at.filter((u) => u.here);
+    if (mine.length) here.push({ ...m, where: whereWords(mine, false) });
+    else if (at.length) elsewhere.push({ ...m, where: whereWords(at, true) });
+    else if (m.is_sample) samples.push({ ...m, where: "" });
+    else unused.push({ ...m, where: m.shared_by ? `shared by ${m.shared_by}` : "" });
+  }
+  return [
+    [top?.name ? `On ${top.name}` : "On this asset", here],
+    ["Used elsewhere", elsewhere],
+    ["Not on any position yet", unused],
+    ["Samples", samples],
+  ].filter(([, g]) => g.length);
+}
+
+// A saved model with the same name as one about to be saved (case and spaces ignored), or null:
+// the Add a life model panel offers it rather than saving a second one silently.
+export function sameNamed(list, name) {
+  const key = String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
+  if (!key) return null;
+  return (list || []).find((m) => !m.is_sample && String(m.name || "").trim().replace(/\s+/g, " ").toLowerCase() === key) || null;
+}

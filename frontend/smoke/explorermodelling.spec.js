@@ -11,6 +11,8 @@ import { choose, optionLabels } from "./select.js";
 
 const M = "/api/maintenance";
 const SAMPLE = "Bearing life — Weibull";
+// The sample's radio: its name, kind and unit, then where it is used, if anywhere ("· on Motor 1").
+const sampleRadio = new RegExp(`^${SAMPLE} Weibull · Hours( · on .+)?$`);
 const row = (page, key) => page.locator(`.tp-row[data-key="${key}"]`);
 const side = (page) => page.locator(".ml-panel");
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -85,9 +87,9 @@ test("attach a sample model to a position, see its row and its details, then unl
     "Assign a saved model…", "From the class…", "Enter parameters…"]);
   await page.getByRole("menu", { name: "Life model" }).getByRole("menuitem", { name: "Assign a saved model…" }).click();
   const dialog = page.getByRole("dialog", { name: "Assign a saved model" });
-  // The radio's accessible name is the model's name, then its kind and unit. Matched exactly (no
-  // regex to escape), because saved updates of it (other tests, repeats) carry its name inside theirs.
-  await dialog.getByRole("radio", { name: `${SAMPLE} Weibull · Hours`, exact: true }).check();
+  // The radio's accessible name is the model's name, then its kind and unit, then where it's used.
+  // Anchored at the start, because saved updates of it (other tests, repeats) carry its name inside theirs.
+  await dialog.getByRole("radio", { name: sampleRadio }).check();
   await dialog.getByRole("button", { name: "Attach" }).click();
   await expect(dialog).toHaveCount(0);
 

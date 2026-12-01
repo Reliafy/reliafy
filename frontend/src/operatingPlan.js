@@ -21,7 +21,7 @@ export const PLAN_KINDS = [
   ["shifts", "Every week", "The same clock times every week, on the days you tick"],
   ["roster", "Roster", "A run of days on, then days off, over and over"],
   ["rate", "Rate", "A rough amount of running, spread over each day"],
-  ["runs", "Runs", "Only the runs you list, each an on and an off time"],
+  ["runs", "Runs", "Only the runs you list, each an on and an off time, and off between them. For a campaign on top of a weekly plan, pick Every week and use Add runs on top below it"],
   ["continuous", "All the time", "Around the clock, every day"],
 ];
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

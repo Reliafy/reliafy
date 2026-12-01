@@ -12,7 +12,9 @@ import { linkedWearId, wearEcho, wearFromSaved, wearModel } from "../wear.js";
 // Calculator's As of now. Emits the block model (wear.js) or null while it's incomplete.
 // "From a saved model" fills it from a wear process fitted on the Degradation page and links the
 // block to it (the diagram then follows the model when it is refitted); typing a value unlinks it.
-export default function WearFields({ value, onChange, unit = "" }) {
+// `onPosition`: on a position's Add a life model panel, where a saved model is assigned from the
+// Assign list and there is no Calculator: the saved-model picker and the As of now line are left out.
+export default function WearFields({ value, onChange, unit = "", onPosition = false }) {
   const init = value?.kind === "wear" ? value : null;
   const [process, setProcess] = useState(init?.process || "gamma");
   const [a, setA] = useState(init ? String(init.process === "wiener" ? init.mu : init.alpha) : "");
@@ -26,11 +28,14 @@ export default function WearFields({ value, onChange, unit = "" }) {
   const [pickError, setPickError] = useState(null);
   useEffect(() => {
     let live = true;
+    if (onPosition) return undefined;
     listDegradationModels()
       .then((d) => live && setSaved((d.models || d || []).filter((m) => m.process)))
       .catch(() => {});
     return () => { live = false; };
-  }, []);
+  }, [onPosition]);
+
+  useEffect(() => { if (onPosition) setTimeUnit(unit); }, [onPosition, unit]); // the panel's Unit is its clock
 
   const emit = (next) => {
     setLinked(null); // a typed value: the block's own numbers from now on
@@ -105,10 +110,12 @@ export default function WearFields({ value, onChange, unit = "" }) {
       </div>
       {model?.error && <p className="rbd-dlg-echo is-error" role="alert">{model.error}</p>}
       {model && !model.error && <p className="rbd-dlg-echo">{wearEcho(model)}</p>}
-      <p className="muted-line">
-        Its wear measured today goes in the Calculator’s As of now (Measured): its life is then from that
-        reading, not its age.
-      </p>
+      {!onPosition && (
+        <p className="muted-line">
+          Its wear measured today goes in the Calculator’s As of now (Measured): its life is then from that
+          reading, not its age.
+        </p>
+      )}
     </div>
   );
 }

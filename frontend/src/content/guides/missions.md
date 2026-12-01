@@ -33,7 +33,9 @@ Missions also still show under the model each runs on, on the **Models** tab.
 
 ## Make one
 
-On a position, choose **New mission…** (in the heading, or the row's menu).
+On a position, choose **New mission on …** (in the heading, or the row's menu). The
+button names the position the mission is made on ("New mission on Pump A…"), so
+with several in the tree you can see which one you are choosing.
 The form asks for its name, then, under **Clock and length** and **What it runs on**:
 
 - **Clock:** **Operating time** or **Calendar time**.

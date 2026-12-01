@@ -981,3 +981,11 @@ export function missionHref({ top, position, rbdId }) {
     mission: `${rbdId}:mission`, on: position });
   return `/asset-register/explorer?${q.toString()}`;
 }
+
+// The New mission button's words, saying which position it makes the mission on ("New mission on
+// Pump A…"): a tree shows one beside every position that can take one. Long names are cut.
+export function newMissionLabel(name) {
+  const n = String(name || "").trim();
+  if (!n) return "New mission…";
+  return `New mission on ${n.length > 32 ? n.slice(0, 32).trimEnd() : n}…`;
+}
