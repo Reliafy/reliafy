@@ -259,7 +259,8 @@ that counts none (with no rate, such a phase is refused: type 0 if it has none),
 {age: hours, count: starts}. Exact (RePyability's PhasedMission, one unit a phase).
 - One-shot block (works or fails each time it is called on: an igniter, a squib, a relay; non-repairable \
 diagrams only): model = {kind: per_demand, reliability: 0.9995 (chance it works per demand), demands: N (over \
-the mission, default 1) or demand_rate + demand_rate_unit (40 per Days)}, or {saved_model_id: <per-demand fit>} \
+the mission, default 1) or demand_rate + demand_rate_unit (40 per Days) or demands_per (Landings: once per landing \
+each mission phase counts)}, or {saved_model_id: <per-demand fit>} \
 which keeps its 90% one-sided bound (analyse rbd gives one_shot_bound). N demands: r^N, however long; a rate: \
 r^(d t). In a mission it is called on in the first phase that needs it, or a phase's demands {id: n} counts \
 it by phase. A changeover switch belongs in a standby group's start chance, not in series.

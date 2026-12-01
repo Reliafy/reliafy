@@ -196,3 +196,11 @@ test("#990: the measures its phases or missions count, normalised, so blocks in 
   assert.deepEqual([...countedUnits(g, normalizeUnit)].sort(), [normalizeUnit("Landings"), normalizeUnit("Starts")].sort());
   assert.equal(countedUnits({}).size, 0);
 });
+
+test("#1000: a one-shot block called on once per start gives each phase a starts box", async () => {
+  const { usageUnits } = await import("./rbdMission.js");
+  const shot = (id, per) => ({ id, type: "component", data: { label: id, model: { kind: "per_demand", reliability: 0.98,
+    ...(per ? { demands_per: per } : {}) } } });
+  assert.deepEqual(usageUnits([shot("start", "Starts"), shot("relay")]), ["Starts"]);
+  assert.deepEqual(usageUnits([shot("relay")]), []);
+});

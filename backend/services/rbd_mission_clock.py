@@ -182,6 +182,10 @@ def exposure(model, phases: list[dict]) -> list[float]:
     return time_exposure(phases)
 
 
+PER_MEASURE_NOTE = ("One-shot blocks called on once per {words} take each phase's count of it as their demands "
+                    "(a phase's own demands for the block come first).")
+
+
 def usage_note(counted: dict) -> str:
     from backend.units import unit_in_text
 
@@ -192,11 +196,21 @@ def usage_note(counted: dict) -> str:
 
 
 def one_shot_exposure(nid: str, model: dict, phases: list[dict]) -> list[float]:
-    """A one-shot block's demands in each phase: as the phases say, or, where none says, its own
-    count in the first phase that needs it."""
+    """A one-shot block's demands in each phase: as the phases say; for a block called on once per a
+    measure the phases count (``demands_per``: landings), each phase's count of it where the phase
+    sets no demands of its own (none where it counts none); or, where nothing says, its own count in
+    the first phase that needs it."""
     from backend.services import rbd_one_shot
+    from backend.units import normalize_unit
 
-    given = [p.get("demands", {}).get(nid) for p in phases]
+    given = [(p.get("demands") or {}).get(nid) for p in phases]
+    per = rbd_one_shot.demands_per(model)
+    if per is not None:
+        unit = normalize_unit(per)
+        counts = [next((v for k, v in (p.get("usage") or {}).items() if normalize_unit(k) == unit), None)
+                  for p in phases]
+        if any(c is not None for c in counts):
+            return [float(g) if g is not None else float(c or 0) for g, c in zip(given, counts)]
     if any(g is not None for g in given):
         return [float(g or 0) for g in given]
     n = rbd_one_shot.demand_count(model) or 0.0

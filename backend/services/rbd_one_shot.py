@@ -9,6 +9,8 @@ life in time. A block's model holds it as::
      "demands": 40,                         # demands over the mission (default 1)
      # or, demanded at a steady rate through time instead of a count:
      "demand_rate": 40, "demand_rate_unit": "Days",
+     # or, called on once per landing (start, cycle) a mission's phase counts:
+     "demands_per": "Landings",
      # a saved per-demand fit keeps its one-sided bound (from its test counts):
      "modelId": "...", "name": "...",
      "bound": {"reliability_lower": 0.98675, "confidence": 0.9, "demands": 400, "failures": 2}}
@@ -20,7 +22,10 @@ What it is to RePyability (which takes it as it is: "RePyability computes; Relia
 * demanded at ``d`` per unit of time: ``r^(d·t)``, which is an exponential life of rate
   ``-d·ln r`` per unit of time (exact at every whole number of demands);
 * in a phased mission whose phases say how many demands each makes (``demands`` on a phase,
-  :mod:`.rbd_mission_clock`): an exponential of rate ``-ln r`` per demand, on its demands.
+  :mod:`.rbd_mission_clock`): an exponential of rate ``-ln r`` per demand, on its demands;
+* called on once per a measure the phases count (``demands_per``: "Landings"): each phase's count
+  of it is the phase's demands, where the phase doesn't set them itself. Outside a mission that
+  counts it, once (its default count).
 
 A one-shot block has no place in an availability (repairable) diagram: a demand that fails there
 is a standby group's start chance. It is refused in plain words rather than turned into a rate.
@@ -93,6 +98,20 @@ def _check_r(r: float, where: str) -> float:
     return r
 
 
+_TIME = ("second", "minute", "hour", "day", "week", "month", "year")
+
+
+def per_word(unit) -> str:
+    """"landing" for "Landings": the measure a one-shot block is called on once per, in words."""
+    return singular_unit(str(unit_in_text(canonical_unit(unit))).lower())
+
+
+def demands_per(model) -> Optional[str]:
+    """The measure a one-shot block is called on once per (``"Landings"``), or None."""
+    per = model.get("demands_per") if isinstance(model, dict) else None
+    return str(per).strip() or None if per not in (None, "") else None
+
+
 def demand_count(model: dict, where: str = "The block") -> Optional[float]:
     """Its demands over the mission (a whole number, default 1), or None when it is demanded at a
     rate through time instead."""
@@ -163,7 +182,16 @@ def normalise(model: dict, where: str) -> dict:
     :class:`OneShotError`."""
     out: dict = {"kind": KIND, "source": model.get("source") if model.get("source") in ("params", "saved", "library")
                  else "params", "reliability": reliability(model, where)}
-    if model.get("demand_rate") not in (None, ""):
+    per = demands_per(model)
+    if per is not None and model.get("demand_rate") not in (None, ""):
+        raise OneShotError(f"{where}: it is called on either once per {per_word(per)} or at a rate through time, "
+                           "not both.")
+    if per is not None:
+        if normalize_unit(per) in _TIME:
+            raise OneShotError(f"{where}: once per {per_word(per)} is a rate through time: give it as demands per "
+                               "unit of time instead.")
+        out["demands_per"] = canonical_unit(per)[:40]
+    elif model.get("demand_rate") not in (None, ""):
         d = _number(model.get("demand_rate"), "the demands per unit of time", where)
         if d < 0:
             raise OneShotError(f"{where}: the demands per unit of time can't be negative.")
@@ -203,7 +231,7 @@ def refreshed(model: dict, saved) -> dict:
     """``model`` (a block linked to a saved per-demand fit) on the fit as it is now, keeping its
     demands."""
     fresh = from_saved(saved)
-    keep = {k: model[k] for k in ("demands", "demand_rate", "demand_rate_unit") if k in model}
+    keep = {k: model[k] for k in ("demands", "demand_rate", "demand_rate_unit", "demands_per") if k in model}
     return {**fresh, **keep}
 
 
@@ -214,6 +242,8 @@ def words(model: dict, diagram_unit=None) -> str:
     except OneShotError:
         return "a chance per demand"
     text = f"works {_pct(r)} of demands"
+    if demands_per(model):
+        return f"{text}, once per {per_word(demands_per(model))}"
     if model.get("demand_rate") not in (None, ""):
         per = model.get("demand_rate_unit") or diagram_unit
         unit = singular_unit(unit_in_text(canonical_unit(per))) if per else "unit of time"
