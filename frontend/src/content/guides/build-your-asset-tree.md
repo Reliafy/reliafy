@@ -34,6 +34,12 @@ that asset alone: its tree, search, tabs and pickers show nothing from any
 other asset. The **Explorer** always shows one asset. To look at another, go
 back to **Assets** and choose it there.
 
+Equipment you added without a place (a position with no location and nothing
+above it) is listed on **Assets** too, as its own row marked "Not at a place
+yet", beside the places. Choose it to open its tree in the **Explorer**; use
+**Type** to show only places or only equipment with no place. To give it a
+place, choose **Set a place…** from its row's ⋯ menu.
+
 To find something without knowing which asset it's in, type in the search box
 on **Assets**: an asset's name, a position's name or tag (P-101), or an item's
 name or serial. Under the assets that match, it lists the positions and items

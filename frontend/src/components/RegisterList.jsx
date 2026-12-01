@@ -42,14 +42,18 @@ import Loading from "./ui/Loading.jsx";
 // `found(query, shown)`: what else the query finds, drawn under the list while
 // there's a query (Assets: the positions and items inside the assets); it then
 // says "nothing matches" itself, with `shown` the rows the list kept.
+// `filter`: a type filter beside the search (the section pages' "All types"
+// Select), with `keep(row)` the rows it keeps.
 export default function RegisterList({
   title, purpose, help, primary, actions = null, menu, error, rows, noun, count, search, placeholder, columns, name, after = null, empty,
   className = "", onDelete = null, pane = null, rowMenu = null, loadError = null, onRetry = null, found = null,
+  filter = null, keep = null,
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const all = rows || [];
-  const visible = all.filter((r) => matches(query, ...search(r)));
+  const kept = keep ? all.filter(keep) : all;
+  const visible = kept.filter((r) => matches(query, ...search(r)));
   const [one, many] = noun;
   return (
     <div className={"app reg-page" + (className ? ` ${className}` : "")}>
@@ -73,8 +77,9 @@ export default function RegisterList({
       ) : (
         <>
           <div className="tablebar section-tablebar">
-            <span className="count">{query ? `${visible.length} of ${all.length} ${many}` : count}</span>
+            <span className="count">{query || kept.length !== all.length ? `${visible.length} of ${all.length} ${many}` : count}</span>
             <span className="grow" />
+            {filter}
             <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} />
           </div>
           {!(found && query.trim() && !visible.length) && <div className="lib maint-scroll">
@@ -115,7 +120,7 @@ export default function RegisterList({
                 {!query && after}
               </tbody>
             </table>
-            {!visible.length && query && !found && <p className="section-nomatch">No {one} matches.</p>}
+            {!visible.length && (query || kept.length !== all.length) && !found && <p className="section-nomatch">No {one} matches.</p>}
           </div>}
           {query.trim() && found && found(query.trim(), visible.length)}
         </>

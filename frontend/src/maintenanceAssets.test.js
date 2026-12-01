@@ -44,6 +44,39 @@ test("the list's summary line", () => {
     "1 asset · 37 positions · 13 not at a place yet");
   assert.equal(assetsSummary({ places: [{ positions: 2 }, { positions: 1 }], not_placed: { positions: 0 } }),
     "2 assets · 3 positions");
+  // Equipment at no place counts as an asset; the last part counts it, not its positions.
+  assert.equal(assetsSummary({ places: [{ positions: 24 }],
+    not_placed: { positions: 13, roots: [{ positions: 9 }, { positions: 3 }] } }),
+  "3 assets · 37 positions · 2 not at a place yet");
+});
+
+test("each piece of equipment at no place is its own row beside the places", async () => {
+  const { assetRows, assetNameText, strayPositions, ASSET_TYPES } = await import("./maintenanceAssets.js");
+  const view = {
+    places: [{ id: "l1", name: "Riverside", positions: 4, locations: 2 }, { id: "l2", name: "Annex", positions: 1, locations: 0 }],
+    not_placed: { positions: 7, roots: [{ id: "p1", name: "Booster station", tag: "BS-1", positions: 5 },
+      { id: "p2", name: "Pump 10", tag: "", positions: 1 }] },
+  };
+  const rows = assetRows(view);
+  assert.deepEqual(rows.map((r) => [r.id, r.kind]),
+    [["l2", "place"], ["p1", "unplaced"], ["p2", "unplaced"], ["l1", "place"]]);
+  assert.equal(assetRows(null), null);
+  assert.deepEqual(assetRows({ places: [], not_placed: { positions: 0 } }), []);
+  // The name line: tag and name, and that it has no place yet; a place keeps what's inside.
+  assert.deepEqual(assetNameText(rows[1]), { label: "BS-1 · Booster station", sub: "Not at a place yet" });
+  assert.deepEqual(assetNameText({ ...rows[2], description: "Spare skid" }), { label: "Pump 10", sub: "Not at a place yet · Spare skid" });
+  assert.deepEqual(assetNameText(rows[3]), { label: "Riverside", sub: "2 places inside" });
+  // The pooled row at the end counts only the positions no listed equipment holds.
+  assert.equal(strayPositions(view), 1);
+  assert.equal(strayPositions({ not_placed: { positions: 6, roots: [{ positions: 6 }] } }), 0);
+  assert.equal(strayPositions(null), 0);
+  assert.deepEqual(ASSET_TYPES.map((t) => t.value), ["place", "unplaced"]);
+});
+
+test("equipment at no place opens on its own tree, arranged by positions", () => {
+  assert.equal(assetPath("p1", "unplaced"), "/asset-register/explorer?arrange=positions&root=p1&sel=p1");
+  assert.equal(assetOpenPath("p1", "tab=rcm", "unplaced"), "/asset-register/explorer?arrange=positions&root=p1&sel=p1&tab=rcm");
+  assert.equal(assetOpenPath("l1", ""), "/asset-register/explorer?arrange=locations&root=l1&sel=l1");
 });
 
 test("locationChoices: every place depth first, A to Z, labelled with its path", async () => {
