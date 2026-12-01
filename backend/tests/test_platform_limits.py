@@ -503,7 +503,7 @@ def test_unexpected_alt_fit_errors_return_a_generic_message(client, monkeypatch)
     monkeypatch.setattr(alt_fit, "fit", boom)
     client.act_as(A)
     df = pd.DataFrame({"t": [10.0, 20, 30, 40, 50, 60], "temp": [300, 300, 350, 350, 400, 400]})
-    r = client.post("/api/alt/fit", data={"x": "t", "s1": "temp"},
+    r = client.post("/api/alt/fit", data={"x": "t", "s1": "temp", "s1_unit": "K"},
                     files={"file": ("a.csv", df.to_csv(index=False).encode(), "text/csv")})
     assert r.status_code == 500
     assert "internal detail" not in r.text

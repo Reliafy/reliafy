@@ -477,22 +477,22 @@ def best_candidates(distribution_id: str, life_model_id: str, n_stress: int) -> 
 
 def best_kelvin(spec: dict, df: pd.DataFrame) -> tuple[dict, bool]:
     """Best fit's spec, ready to fit, and whether the thermal relationships
-    can take part. Every candidate sees the same stresses: a temperature in
-    °C or °F is fitted in kelvin for all of them (so the forms compare on
-    one scale), and one whose unit isn't a temperature (a voltage, or blank
-    below 200) leaves the thermal relationships out, as their own fit
-    would refuse it."""
-    n = len(spec.get("stress_cols") or [])
-    lm = spec.get("life_model_id")
+    can take part. Every candidate sees the same stresses, converted as a
+    single fit converts them (:func:`with_kelvin`): a temperature in °C or
+    °F is fitted in kelvin for all of them, and a temperature-named stress
+    with no unit is refused with a request for it. One whose unit isn't a
+    temperature (a voltage, or blank below 200) leaves the thermal
+    relationships out, as their own fit would refuse it."""
+    out = _kelvin_spec(spec, df)
+    n = len(out.get("stress_cols") or [])
+    lm = out.get("life_model_id")
     probe = _THERMAL_FOR.get(n) if lm == BEST_ID else lm
     if probe is None or not is_thermal(probe):
-        return {k: v for k, v in spec.items() if k != "kelvin_from"}, True
-    try:
-        return with_kelvin({**spec, "life_model_id": probe}, df) | {"life_model_id": lm}, True
-    except FitError:
-        if lm != BEST_ID:
-            raise
-        return {k: v for k, v in spec.items() if k != "kelvin_from"}, False
+        return out, True
+    refusal = _thermal_refusal({**out, "life_model_id": probe}, df)
+    if refusal and lm != BEST_ID:
+        raise FitError(refusal)
+    return out, refusal is None
 
 
 def _sig4(v: float) -> str:
@@ -753,34 +753,91 @@ def is_thermal(life_model_id: str) -> bool:
     return life_model_id in _THERMAL_FIRST_STRESS
 
 
-def with_kelvin(spec: dict, df: pd.DataFrame) -> dict:
-    """A new fit's spec, ready to fit: a thermal model's temperature (its
-    first stress) in °C or °F gets ``kelvin_from`` so it is fitted in kelvin.
-    A temperature whose unit isn't given (or isn't one) is refused when any
-    value is below 200, as kelvin that cold is almost surely a Celsius column
-    (105 °C read as 105 K extrapolates to lives a thousand times too long);
-    at 200 or above it is taken as kelvin, as before."""
+_TEMP_WORDS = {"temp", "temperature", "degc", "degf", "degk", "celsius", "fahrenheit", "kelvin"}
+_TEMP_SUFFIX = {"c", "f", "k"}
+
+
+def temperature_like(name) -> bool:
+    """Whether a stress column's name says it is a temperature ("oven_C", "temp", "Temperature (°F)")."""
+    raw = str(name or "")
+    if "°" in raw or "℃" in raw or "℉" in raw:
+        return True
+    words = [w for w in re.split(r"[^0-9a-z]+", raw.lower()) if w]
+    return any(w in _TEMP_WORDS or w.startswith("temp") for w in words) or (
+        len(words) >= 2 and words[-1] in _TEMP_SUFFIX)
+
+
+def _says_kelvin(name) -> bool:
+    """A column named as kelvin ("temp_K", "tempK", "T kelvin")."""
+    words = [w for w in re.split(r"[^0-9a-z]+", str(name or "").lower()) if w]
+    return any(w in ("kelvin", "degk", "tempk", "temperaturek") for w in words) or (
+        len(words) >= 2 and words[-1] == "k")
+
+
+def _plainly_kelvin(col, df: pd.DataFrame) -> bool:
+    """A column named as kelvin whose values are all 200 or above: kelvin by its name and its numbers."""
+    if not _says_kelvin(col) or col not in df.columns:
+        return False
+    values = pd.to_numeric(df[col], errors="coerce").to_numpy(float)
+    values = values[np.isfinite(values)]
+    return bool(values.size) and float(values.min()) >= _KELVIN_FLOOR
+
+
+def _kelvin_spec(spec: dict, df: pd.DataFrame) -> dict:
+    """The spec with ``kelvin_from`` for every stress typed in °C or °F, whatever the relationship, so a
+    single fit and its row in Best fit see the same numbers. A stress whose name says it is a temperature
+    but whose unit is blank is refused with a request for the unit, rather than guessed; the one exception
+    is a column named as kelvin whose values are all 200 or above, which is read as kelvin (as before)."""
     spec = {k: v for k, v in (spec or {}).items() if k != "kelvin_from"}
+    cols = list(spec.get("stress_cols") or [])
+    units = (list(spec.get("stress_units") or []) + [""] * len(cols))[:len(cols)]
+    kelvin = []
+    for col, given in zip(cols, units):
+        unit = temperature_unit(given)
+        if not str(given or "").strip() and temperature_like(col) and not _plainly_kelvin(col, df):
+            raise FitError(
+                f"Say which unit “{col}” is in: °C, K or °F (or another unit if it isn't a temperature). Its "
+                "name reads like a temperature, and the answer depends on it: a temperature is fitted in "
+                "kelvin, so 45 °C and 45 K give very different lives. The app converts °C and °F for you.")
+        kelvin.append(unit if unit in ("°C", "°F") else "")
+    if any(kelvin):
+        spec["kelvin_from"] = kelvin
+    return spec
+
+
+def _thermal_refusal(spec: dict, df: pd.DataFrame) -> Optional[str]:
+    """Why a thermal relationship can't take the first stress as it stands (no temperature unit and values
+    below 200, almost surely °C), or None."""
     life_model_id = spec.get("life_model_id", "arrhenius")
     cols = list(spec.get("stress_cols") or [])
     if not is_thermal(life_model_id) or not cols or cols[0] not in df.columns:
-        return spec
+        return None
     units = list(spec.get("stress_units") or []) + [""] * len(cols)
-    unit = temperature_unit(units[0])
-    if unit in ("°C", "°F"):
-        return {**spec, "kelvin_from": [unit] + [""] * (len(cols) - 1)}
-    if unit == "K":
-        return spec
+    if temperature_unit(units[0]):
+        return None
     values = pd.to_numeric(df[cols[0]], errors="coerce").to_numpy(float)
     values = values[np.isfinite(values)]
     if values.size and float(values.min()) < _KELVIN_FLOOR:
         name = LIFE_MODELS[life_model_id]["name"]
         given = f" (“{units[0]}” isn't a temperature unit)" if str(units[0]).strip() else ""
-        raise FitError(
-            f"Say which unit “{cols[0]}” is in: °C, K or °F{given}. The {name} model needs absolute "
-            f"temperature, and {_num(float(values.min()))}–{_num(float(values.max()))} read as kelvin is "
-            f"colder than −73 °C, so it is probably °C. The app converts °C and °F to kelvin for you.")
-    return spec
+        return (f"Say which unit “{cols[0]}” is in: °C, K or °F{given}. The {name} model needs absolute "
+                f"temperature, and {_num(float(values.min()))}–{_num(float(values.max()))} read as kelvin is "
+                f"colder than −73 °C, so it is probably °C. The app converts °C and °F to kelvin for you.")
+    return None
+
+
+def with_kelvin(spec: dict, df: pd.DataFrame) -> dict:
+    """A new fit's spec, ready to fit: every stress typed in °C or °F gets ``kelvin_from`` so it is fitted
+    in kelvin, for every relationship (an inverse power law on a temperature too, so it matches its Best fit
+    row). A stress named like a temperature with no unit is refused with a request for the unit. A thermal
+    model's temperature with no temperature unit is refused when any value is below 200, as kelvin that cold
+    is almost surely a Celsius column (105 °C read as 105 K extrapolates to lives a thousand times too long);
+    at 200 or above it is taken as kelvin, as before."""
+    out = _kelvin_spec(spec, df)
+    refusal = _thermal_refusal(out, df)
+    if refusal:
+        raise FitError(refusal)
+    return out
 
 
 def refit(inputs: dict, distribution_id: str, life_model_id: str):
