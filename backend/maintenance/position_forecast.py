@@ -954,7 +954,8 @@ def _no_failure(model_rows: list[dict], start: date, end: date) -> dict | None:
     where = names[0] if len(names) == 1 else f"{len(names)} positions"
     words = (f"{_pct(p)} chance of no failure at all {span}" + (f" across the {n} lives here ({where})" if n > 1 else "")
              + (", assuming they fail independently (each life's chance of none, multiplied)" if n > 1 else ""))
-    return {"probability": _num(p, 4), "lives": n, "positions": len(names), "independent": n > 1,
+    # "percent": the one rounding of this chance, for every place that shows it (the sentence and the tile).
+    return {"probability": _num(p, 4), "percent": _pct(p), "lives": n, "positions": len(names), "independent": n > 1,
             "text": words[0].upper() + words[1:] + "."}
 
 

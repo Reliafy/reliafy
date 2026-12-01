@@ -340,7 +340,8 @@ function FromRecords({ view, from, root }) {
                 );
               })}</tbody>
               <tfoot><tr><th scope="row">{total.cost.known && total.hours.known ? "Total" : "Total (known)"}</th><td />
-                <td className="num">{`${sig3(total.hours.expected || 0)} h`}</td><td className="num">{money(total.cost.expected || 0)}</td>
+                <td className="num">{total.hours.known === false && !(Number(total.hours.expected) > 0) ? "not known" : `${sig3(total.hours.expected || 0)} h`}</td>
+                <td className="num">{total.cost.known === false && !(Number(total.cost.expected) > 0) ? "not known" : money(total.cost.expected || 0)}</td>
                 {alt && <td className="num ft-alt">{altTotal == null ? "" : altFmt(altTotal)}</td>}<td /><td /></tr></tfoot>
             </table>
           </div>
