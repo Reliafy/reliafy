@@ -1748,6 +1748,106 @@ def _factor(model_unit: str, diagram_unit: str) -> float | None:
     return None
 
 
+_TIME_WORDS = ("second", "minute", "hour", "day", "week", "month", "year")
+
+
+def _measure(unit) -> str:
+    """What a model's life is counted in: "time" for any time unit, else the count (landings)."""
+    from backend.units import normalize_unit
+
+    key = normalize_unit(unit) or "hour"
+    return "time" if key in _TIME_WORDS or key.endswith(" hours") or key.endswith(" hour") else key
+
+
+def _count_measure(unit) -> bool:
+    return bool(unit) and _measure(unit) != "time"
+
+
+def _one(unit) -> str:
+    from backend.units import singular_unit, unit_in_text
+
+    return (singular_unit(unit_in_text(unit or "hours")) or unit or "hour").lower()
+
+
+def _rate_per(link: dict | None, diagram_unit: str):
+    """A row's usage rate (its count per running hour) per unit of the diagram's time, or None."""
+    raw = (link or {}).get("usage_rate")
+    if raw in (None, ""):
+        return None
+    hours = _factor(diagram_unit, "Hours")
+    return float(raw) * hours if hours else None
+
+
+#: Saved-model kinds a position's life models are combined from (one block each).
+COMBINED_KINDS = ("distribution", "regression", "two_clock")
+
+
+def _modes(x: dict) -> set:
+    return {f["id"] for f in x.get("failure_modes") or [] if not f.get("gone")}
+
+
+def _alternative(a: dict, ad, b: dict, bd) -> str | None:
+    """Why two life-model rows describe the same failures (so only one counts), or None when they
+    are different ways of failing that compete: for failure modes that don't overlap, or for every
+    failure but on different measures (flight hours and landings)."""
+    ma, mb = _modes(a), _modes(b)
+    if ma and mb:
+        return None if not ma & mb else "both are for the same failure mode"
+    if _measure((ad.results or {}).get("unit")) == _measure((bd.results or {}).get("unit")):
+        return ("both cover every failure of the position on the same measure" if not ma and not mb else
+                "one covers every failure of the position, on the same measure")
+    return None
+
+
+def combined_rows(m, fetch, position_id: str, in_use: dict, in_use_doc) -> tuple[list, list]:
+    """The life models a position's block is made of: ([(row, model)] counted, [why each other
+    row isn't]). The row in use first, then each other life model (latest first) that is a
+    different way of failing (:func:`_alternative`); rows describing the same failures as one
+    counted are alternatives (the one in use wins). Only when the row in use is itself a plain
+    life model; an RBD, a parts count or a model with covariates left open stays one block."""
+    from backend.maintenance import covariate_positions
+
+    if in_use.get("model_type") != "model" or in_use.get("role") == "prediction" \
+            or getattr(in_use_doc, "kind", None) not in COMBINED_KINDS \
+            or covariate_positions.block_model(in_use) is not None:
+        return [(in_use, in_use_doc)], []
+    rows = [x for x in m.position_models(position_id) if x.get("model_type") == "model"
+            and x.get("role") != "prediction" and x["id"] != in_use["id"]]
+    counted, left = [(in_use, in_use_doc)], []
+    for x in reversed(rows):
+        name = x.get("name") or "a model"
+        d = fetch("model", x["model_id"])
+        if d is None:
+            left.append(f"{name} (its saved model is gone or not shared)")
+            continue
+        if d.kind not in COMBINED_KINDS or covariate_positions.block_model(x) is not None:
+            left.append(f"{name} (a {d.kind} model, not one life a block can take)")
+            continue
+        clash = next(((c, why) for c, cd in counted if (why := _alternative(x, d, c, cd))), None)
+        if clash:
+            left.append(f"{name} (an alternative to {clash[0].get('name') or 'the model in use'}: {clash[1]})")
+            continue
+        counted.append((x, d))
+    return counted, left
+
+
+def combined_words(position: str, counted: list, left: list) -> str:
+    """What a mission says about a position's life models: which were combined, and which weren't."""
+    def one(x, d):
+        return f"{x.get('name') or d.name} ({((d.results or {}).get('unit') or 'hours').lower()})"
+
+    out = ""
+    if len(counted) > 1:
+        out = (f"{position} has {len(counted)} life models, combined in series (either way of failing ends it), "
+               f"each on its own measure: {', '.join(one(x, d) for x, d in counted)}.")
+    else:
+        out = f"{position}'s model in use, {one(*counted[0])}, is counted."
+    if left:
+        out += (f" Not counted: {'; '.join(left)}. Give each model its failure mode on the Models tab to "
+                "combine them.")
+    return out
+
+
 #: How deep Build from what's inside goes for a position inside with no model of its own.
 MAX_NEST = 6
 
@@ -1824,11 +1924,23 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
         unit = units.most_common(1)[0][0] if units else "Hours"
     nested_placeholders: list[str] = []
 
-    def life(child, d, source: str):
+    def life(child, d, source: str, link: dict | None = None):
         r = d.results or {}
         f = _factor(r.get("unit") or unit, unit)
         if f == 1.0:
             return {"model": {"saved_model_id": d.id}, "data": {"model_source": source}}, None
+        if f is None and d.kind == "distribution" and _count_measure(r.get("unit")):
+            # A life in a count (landings, cycles): the block keeps it in its own measure. Its row's
+            # usage rate (per running hour) puts it on the diagram's clock; without one a mission whose
+            # phases count that measure runs it on their counts, and anything else refuses it in words.
+            rate = _rate_per(link, unit)
+            what = (r.get("unit") or "").lower()
+            if rate is not None:
+                return ({"model": {"saved_model_id": d.id, "usage_rate": rate},
+                         "data": {"model_source": f"{source}, in {what} at {rate:.4g} per {_one(unit)}"}}, None)
+            return ({"model": {"saved_model_id": d.id}, "data": {"model_source": f"{source}, in {what}"}},
+                    f"{child['name']}'s model ({d.name}) is in {what}: give each phase its {what}, or set the "
+                    f"block's {what} per {_one(unit)}, before it's worked out.")
         conv = _convert(r.get("distribution_id") or d.distribution_id, r.get("params") or [], f) if f and \
             d.kind == "distribution" else None
         if conv is None:
@@ -1840,6 +1952,42 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
 
     def block(child):
         x, d = in_use.get(child["id"]), docs.get(child["id"])
+        if x is not None and d is not None and not (use_link is not None and child["id"] == p["id"]):
+            counted, left = combined_rows(m, fetch, child["id"], x, d)
+            if len(counted) > 1 or left:
+                return _combined_block(child, counted, left)
+        return single(child, x, d)
+
+    def _combined_block(child, counted, left):
+        """A position with more than one life model: one block per model, in series (each way of
+        failing competes, each on its own measure), or a refusal in words, never one left out quietly."""
+        if len(counted) == 1:
+            fields, note = single(child, *counted[0])
+            if fields is not None:
+                fields.setdefault("data", {})["models_combined"] = combined_words(child["name"], counted, left)
+            return fields, note
+        standby = [g for g in m.groups_of(child["id"]) if g.get("mode") == "standby"]
+        if standby:
+            return None, (f"{child['name']} has {len(counted)} life models, and a standby unit runs on one: "
+                          "it has no model in this diagram yet. Take the set off standby, or keep one model "
+                          "on the position.")
+        parts, notes = [], []
+        for x, d in counted:
+            fields, note = single(child, x, d)
+            if note:
+                notes.append(note)
+            if fields is None or (fields.get("data") or {}).get("rbd"):
+                return None, (f"{child['name']} has {len(counted)} life models, and {x.get('name') or d.name} "
+                              f"can't be a block: {note or 'not a life distribution'}. Nothing is left out quietly, "
+                              "so it has no model in this diagram yet.")
+            fields = {**fields, "label": f"{child['name']}: {x.get('name') or d.name}"}
+            parts.append(fields)
+        words = combined_words(child["name"], counted, left)
+        first = {**parts[0], "data": {**(parts[0].get("data") or {}), "models_combined": words}}
+        first["chain"] = parts[1:]
+        return first, " ".join([words, *notes])
+
+    def single(child, x, d):
         if x is None or d is None:
             cm = m.class_model_of(child["id"])
             cd = fetch("model", cm["model_id"]) if cm else None
@@ -1897,8 +2045,9 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
             return None, (f"{child['name']}'s model in use ({d.name}) isn't a life distribution an RBD block can take: "
                           "a placeholder stands in.")
         if x.get("role") == "prediction":
-            return life(child, d, f"From the parts count ({d.name})")
-        return life(child, d, f"Its model in use ({d.name})")
+            return life(child, d, f"From the parts count ({d.name})", x)
+        return life(child, d, f"Its model in use ({d.name})" if (in_use.get(child["id"]) or {}).get("id") == x.get("id")
+                    else f"Its model {x.get('name') or d.name}", x)
 
     return p, fetch, children, unit, block, nested_placeholders
 
@@ -2450,9 +2599,14 @@ def _one_block_graph(m, db, owners, hidden, p: dict, link: dict | None = None) -
         raise sv.Invalid(note or f"{p['name']} has nothing inside and no model in use to build the mission's RBD "
                                  "from. Give it a life model on its Models tab, or add the positions inside it.")
     bid = rbd_derive._bid(p["id"])
-    graph = {"unit": unit, "nodes": [{"id": "in", "type": "input"}, {"id": "out", "type": "output"},
-                                     {"id": bid, "type": "component", "label": p["name"], **fields}],
-             "edges": [{"source": "in", "target": bid}, {"source": bid, "target": "out"}]}
+    fields = dict(fields)
+    chain = fields.pop("chain", None) or []
+    # A position with several life models: one block each, in series (each way of failing competes).
+    blocks = [{"id": bid, "type": "component", "label": fields.pop("label", None) or p["name"], **fields}]
+    blocks += [{"id": f"{bid}-{i + 2}", "type": "component", **f} for i, f in enumerate(chain)]
+    ids = ["in", *(b["id"] for b in blocks), "out"]
+    graph = {"unit": unit, "nodes": [{"id": "in", "type": "input"}, {"id": "out", "type": "output"}, *blocks],
+             "edges": [{"source": a, "target": b} for a, b in zip(ids, ids[1:])]}
     try:
         from backend.services.rbd_graph import normalize_graph
 

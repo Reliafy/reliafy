@@ -376,7 +376,9 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
                 "blocked": blocked, "length": length, "phases": len(phases),
                 "clock": clock_words(kind, length, unit, setup.get("label"), setup, clock_for(m, position_id, setup),
                              mission_start(setup, today))}
-    notes: list[str] = []
+    # Which of a position's life models the mission combined (and any it didn't count): said every time.
+    notes: list[str] = [str(n["data"]["models_combined"]) for n in graph.get("nodes") or []
+                        if isinstance(n, dict) and (n.get("data") or {}).get("models_combined")]
     state = None
     simple = rbd_missions.is_simple(graph, mission)
     if setup["from"] == "today" and not simple and position_id:

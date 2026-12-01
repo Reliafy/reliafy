@@ -124,9 +124,16 @@ def build(m: Maintenance, scope_id: str, block_model=None, unit: str = "days", s
     ids = {c["id"] for c in children}
     notes, placeholders = [], []
     nodes = [{"id": "in", "type": "input"}, {"id": "out", "type": "output"}]
+    chains: dict[str, list[dict]] = {}  # a position with several life models: its other blocks, in series
     for c in children:
         if block_model is not None:
             fields, note = block_model(c)
+            if fields is not None and fields.get("chain"):
+                fields = dict(fields)
+                chains[_bid(c["id"])] = [{"id": f"{_bid(c['id'])}-{i + 2}", "type": "component", **f}
+                                         for i, f in enumerate(fields.pop("chain"))]
+            elif fields is not None:
+                fields = {k: v for k, v in fields.items() if k != "chain"}
             if note:
                 notes.append(note)
             if fields is None:
@@ -228,10 +235,28 @@ def build(m: Maintenance, scope_id: str, block_model=None, unit: str = "days", s
         notes.append(f"{', '.join(names[:-1])} and {names[-1]} look like units of one job, but nothing says how they "
                      "work together, so they're drawn in series (every one needed). If fewer will do, mark them as a "
                      "set (Redundancy inside…, or answer when you build) and rebuild.")
+    edges = _chain_in_series(nodes, edges, chains, notes)
     graph = {"nodes": nodes, "unit": unit,
              "edges": [{"source": s, "target": t} for (s, t) in sorted(edges)]}
     return {"graph": graph, "notes": notes, "placeholders": placeholders, "scope": scope, "redundancy": used,
             "ask": alike}
+
+
+def _chain_in_series(nodes: list[dict], edges: set, chains: dict, notes: list[str]) -> set:
+    """Each position's extra life-model blocks (``chains``: its block id → the others) put in series
+    after its first block: what led out of the first now leads out of the last. A first block that
+    went (folded into a standby block) can't carry them, so it is said, never dropped quietly."""
+    present = {n["id"] for n in nodes}
+    for bid, extra in chains.items():
+        if bid not in present:
+            notes.append(f"{', '.join(e.get('label') or e['id'] for e in extra)} couldn't be drawn: the block "
+                         "they follow is part of a standby set.")
+            continue
+        ids = [bid] + [e["id"] for e in extra]
+        nodes.extend(extra)
+        edges = {(ids[-1] if s == bid else s, t) for (s, t) in edges}
+        edges |= {(a, b) for a, b in zip(ids, ids[1:])}
+    return edges
 
 
 _WAIT = {"cold": 0.0, "hot": 1.0}
