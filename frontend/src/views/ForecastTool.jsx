@@ -407,7 +407,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
           <PlanKind form={form} set={set} />
           <SetRunsFirst form={form} set={set} />
           <div className="ft-plan-from">
-            <Field label="From" help="The what-if takes over that day; before it, the plan as recorded.">
+            <Field label="What-if from" help="The what-if takes over that day; before it, the plan as recorded. Not the forecast window's From.">
               <DateInput value={from} min={today()} onChange={(e) => setFrom(e.target.value || today())} />
             </Field>
             <div className="ft-plan-actions">
@@ -422,6 +422,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
       {side && (
         <section className="ft-plan-compare" aria-label="As planned against the what-if plan">
           <p className="ft-lead-line"><b>{side.words}.</b> {side.ended.length ? `It takes over from ${side.ended.map((p) => p.text).join("; ")} that day. ` : ""}{side.left_out.length ? `A later plan of its own is left out: ${side.left_out.map((p) => p.text).join("; ")}. ` : ""}{side.note}</p>
+          {side.unchanged && <p className="field-warning" role="status">{side.unchanged}</p>}
           <div className="maint-scroll">
             <table className="lib-table ft-table">
               <caption className="sr-only">As planned against what if</caption>
