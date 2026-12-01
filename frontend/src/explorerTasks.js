@@ -692,6 +692,19 @@ export function openInItem(r, opts = {}) {
     items: OPEN_IN.map(({ id, label, title }) => ({ id, label, title })) }];
 }
 
+// The visible Forecast › links on a position's Summary and Operations tabs: the same Open in
+// addresses as the row menu's, Cost first (the question most asked), then Spares and Hours. The
+// tool stays in the left menu; this only makes the way there visible. [] for anything but a
+// position on an asset (a design's rows have no forecasts).
+const FORECAST_ORDER = ["open-in-costs", "open-in-spares", "open-in-hours"];
+export function forecastLinks(r, root = null, opts = {}) {
+  if (r?.type !== "pos" || !openInSource(r, opts)) return [];
+  return FORECAST_ORDER.map((id) => {
+    const it = OPEN_IN.find((x) => x.id === id);
+    return { id, label: it.label.replace(" forecast", ""), title: it.title, to: openInLink(r, id, root, opts) };
+  });
+}
+
 // Where an Open in item goes: the tool's address, filled in from the row (`root`: the asset opened).
 export function openInLink(r, id, root = null, opts = {}) {
   const src = openInSource(r, opts);

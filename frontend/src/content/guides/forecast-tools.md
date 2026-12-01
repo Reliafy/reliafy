@@ -126,9 +126,11 @@ part multiply. Nothing is saved.
 
 ## Start from the Explorer
 
-On the Explorer's **Maintenance** tab, a position, a task or a work package has
-**Open in ›** in its menu: **Optimise**, **Spares forecast**, **Hours forecast**
-and **Cost forecast**. Each opens the tool on that row and everything below it,
+A position's **Summary** tab in the Explorer has **Forecast ›** with **Cost**,
+**Spares** and **Hours** (the **Operations** tab has it in the heading). On the
+**Maintenance** tab, a position, a task or a work package has **Open in ›** in
+its menu: **Optimise**, **Spares forecast**, **Hours forecast** and **Cost
+forecast**. Each opens the tool on that row and everything below it,
 with a line naming where it came from and a link back. There is no form: the
 records are the inputs, and the answer is set out **by owner**:
 

@@ -200,7 +200,7 @@ function ClassesTab({ row, display }) {
 // the tree sits inside a page with its own h1 (a product's).
 export function SlimHeader({
   display, row, onSelect, onCrumb = onSelect, above = null, fullScreenButton, headingRef, meta, menu = [], popover = null, message,
-  heading = 1,
+  heading = 1, actions = null,
 }) {
   const crumbs = ancestorsOf(display, row.key).map((k) => ({ key: k, label: display.rows.get(k).ref.name, above: !!above?.(k) }));
   const p = row.ref;
@@ -231,6 +231,8 @@ export function SlimHeader({
         </div>
       </div>
       <div className="tt-actions">
+        {/* A tab's own visible actions (Operations: Forecast ›), before the "…". */}
+        {actions}
         <HeaderMenu items={withFullPage(menu, fullPagePath(row))} />
         {fullScreenButton}
         {popover}
