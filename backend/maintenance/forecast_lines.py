@@ -668,7 +668,29 @@ def _side(fc: dict) -> dict:
                           "moments": x["moments"]} for x in fc.get("tasks") or []]}
 
 
-def plan_whatif_side(m, out: dict, run, position_id: str, raw) -> dict:
+def _unchanged_why(out: dict, said: dict, as_is: dict, alt: dict) -> str | None:
+    """Why a what-if plan changes nothing in the forecast (None when it changes something): a
+    what-if that changes nothing says so, and why, rather than reading as "no effect"."""
+    from backend.maintenance.position_forecast import _short
+
+    same = (as_is.get("hours") == alt.get("hours") and as_is.get("failures") == alt.get("failures")
+            and as_is.get("cost") == alt.get("cost")
+            and [x["moments"] for x in as_is["services"]] == [x["moments"] for x in alt["services"]])
+    if not same:
+        return None
+    name = said["position"]["name"]
+    end = (out.get("of") or {}).get("end")
+    if end and said["from"] > end:
+        return (f"Nothing changes: the what-if starts on {_short(said['from'])}, after the window ends on "
+                f"{_short(end)}. Give a longer window, or an earlier From date.")
+    if as_is.get("hours") is None:
+        return (f"Nothing changes: no life or task here counts {name}'s operating hours (they're in calendar "
+                "time, or have no hours to go on), so its plan doesn't move them.")
+    return (f"Nothing changes: the what-if gives {name} the same operating hours in the window as the plan "
+            "as it is, or no life or task here counts them.")
+
+
+def plan_whatif_side(m, out: dict, run, position_id: str, raw, root: str | None = None) -> dict:
     """The forecast with a position on an unsaved operating plan (``raw`` {plan, from?, position_id?}:
     the plan as Operations takes it, from a date, today or later; default the position opened), set
     beside the forecast on the plans as they are: {position, from, text, as_is, whatif (the same
@@ -683,13 +705,17 @@ def plan_whatif_side(m, out: dict, run, position_id: str, raw) -> dict:
     scope = {x["position"]["id"] for x in out.get("by_position") or []}
     if target not in scope:
         raise Invalid("A what-if plan goes on the position opened or one inside it.")
-    with m.plan_whatif(target, raw["plan"], raw.get("from"), raw.get("time_zone")) as said:
+    with m.plan_whatif(target, raw["plan"], raw.get("from"), raw.get("time_zone"), root=root) as said:
         changed = run()
     from backend.maintenance.position_forecast import _short
 
     words = f"What if {said['position']['name']} ran {said['text']}, from {_short(said['from'])}"
+    if said.get("inherited_from"):
+        words += f" (until then, as {said['inherited_from']['name']} runs)"
+    as_is, alt = _side(out), _side(changed)
     return {"position": said["position"], "from": said["from"], "plan": said["plan"], "text": said["text"],
-            "words": words, "as_is": _side(out), "whatif": _side(changed), "rows": changed["rows"],
+            "words": words, "as_is": as_is, "whatif": alt, "rows": changed["rows"],
+            "unchanged": _unchanged_why(out, said, as_is, alt), "inherited_from": said.get("inherited_from"),
             "lines": changed["lines"], "hours_basis": changed.get("hours_basis"),
             "ended": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["ended"]],
             "left_out": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["left_out"]],
@@ -812,7 +838,7 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
         out["whatif"] = {"plan": whatif, "lines": changed["lines"], "rows": changed["rows"],
                          "ratios": ratios, "approximate": any(r["approximate"] for r in ratios)}
     if plan_whatif not in (None, "", {}):
-        out["plan_whatif"] = plan_whatif_side(m, out, run, position_id, plan_whatif)
+        out["plan_whatif"] = plan_whatif_side(m, out, run, position_id, plan_whatif, root)
     from backend.maintenance.forecast_start import _explorer_link as link_to
     from backend.maintenance.forecast_start import _path
 

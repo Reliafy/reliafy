@@ -12023,11 +12023,14 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                       key=lambda p: (p["from"], p.get("created") or "", p["id"]))
 
     @contextmanager
-    def plan_whatif(self, position_id: str, plan, from_=None, time_zone=None):
+    def plan_whatif(self, position_id: str, plan, from_=None, time_zone=None, root=None):
         """Read the records as if ``position_id`` ran to ``plan`` from ``from_`` (default today), as
         :meth:`set_operating_plan` would save it (the plan in force there ends that day; a plan of its
-        own that starts later is left out), without saving anything: an unsaved what-if. Yields
-        {position {id, name}, from, plan (checked), text, ended [the own plans it cuts short]}."""
+        own that starts later is left out), without saving anything: an unsaved what-if. A position
+        with no plan of its own runs to the one above it (inside ``root``) until that day, and to the
+        what-if from it: the inherited plans are copied onto it up to that day, so the days before
+        the what-if stay as they are. Yields {position {id, name}, from, plan (checked), text, ended
+        [the plans it cuts short, own or inherited], inherited_from {id, name} or None}."""
         from backend.maintenance import operating_plan as op
 
         node = self._any(position_id)
@@ -12044,6 +12047,17 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         if time_zone not in (None, "") and zone is None:
             raise Invalid(f"{str(time_zone)[:60]!r} isn't a time zone: give one like Australia/Brisbane.")
         own = self._plans_on(position_id)
+        inherited = None
+        if not any(not (p.get("until") and p["until"] <= p["from"]) for p in own):
+            # No plan of its own: it runs as the position above it does until the what-if starts
+            # (without this the what-if would sit unread behind the inherited plan in force today).
+            for day in (self.today(), start):
+                _holder, found, source = self._plan_source(position_id, root, day)
+                if found is not None and source is not None:
+                    inherited = source
+                    break
+            if inherited is not None:
+                own = [{**p, "name": p.get("name") or inherited["name"]} for p in self._plans_on(inherited["id"])]
         kept, cut, dropped = [], [], []
         for p in own:
             if p["from"] > start and not (p.get("until") and p["until"] <= p["from"]):
@@ -12061,7 +12075,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         self._memo.clear()
         try:
             yield {"position": {"id": node["id"], "name": node.get("name", "")}, "from": start, "plan": checked,
-                   "text": op.describe(checked), "ended": cut, "left_out": dropped}
+                   "text": op.describe(checked), "ended": cut, "left_out": dropped, "inherited_from": inherited}
         finally:
             self._plan_whatif = before
             self._memo.clear()

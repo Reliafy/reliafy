@@ -208,7 +208,9 @@ is written back to the Explorer.
 changing the real plan: pick the position (the one opened, or one inside it),
 set how it would run with the same **It runs** fields as Operations (a
 repeating week, a roster, a rate, runs only, all the time, with set runs
-first if you like) and **From** when it would take over, then **Compare**.
+first if you like) and **What-if from** when it would take over, then **Compare**.
+A position with no plan of its own (a gearbox that runs as its conveyor) runs
+as the position above it until that day, then to the what-if.
 The forecast with that plan sits beside the plan as recorded, with the
 change: operating hours, failures expected, the chance of no failure at all,
 the costs, and each task's dates (a service by operating hours moves with the
@@ -216,7 +218,8 @@ hours). For example, a conveyor gearbox on one day shift: 2,088 h, 0.205
 failures and $4,516 a year, services on 7 May and 29 Oct; with two shifts
 from 1 March, 3,664 h, 0.386 failures and $8,500, and three services from
 2 Apr. **By month: as planned and what if** shows both month by month.
-Nothing is saved, and the plan as recorded is unchanged.
+Nothing is saved, and the plan as recorded is unchanged. A what-if that
+changes nothing says why, for example that it starts after the window ends.
 
 **Open in › Optimise** opens [Optimal replacement](/strategy/replacement) with
 the task's model and costs filled in, to try other intervals. To change a
