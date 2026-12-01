@@ -50,7 +50,8 @@ being deliberate about, because everything downstream is expressed relative to i
 
 Go to **Modelling → Models → Degradation → New model** and pick your dataset under **Saved
 data** (datasets of readings come first; the rest are greyed out, with the reason), or upload a
-file (it's saved as a dataset first, through **New dataset**). There is no
+file (it's saved as a dataset first: the dialog asks for **i**, **x** and **m**
+first, and needs no failure status). There is no
 column step: the dataset's reading gives the three a degradation fit reads,
 shown in one line with **Change**: **i** (*which item each reading belongs
 to*), **x** (*when the reading was taken*) with its unit, and **m** (*the

@@ -98,9 +98,12 @@ function ListField({ f, v, onChange, disabled, placeholder, broadcast, bad }) {
 // read for modelling (ReadingEditor: x with its range, c, n, tl, tr, i, m,
 // the failure mode, and Z), and keeps that reading with the dataset (or every
 // dataset of a split), so building a model from it asks nothing about columns.
+// ``readings``: the file is a table of readings (Measurements), read as which item, when and the
+// value, with no failure status needed (Degradation's "Save the readings as a dataset").
 export default function NewDatasetModal({
   onClose, onCreated, onSplit = null, withMeasurements = true, measurementsOpen = false,
   initialFile = null, initialName = "", title = "New dataset", libraryChoice = false, libraryId: presetLibrary = null,
+  readings = false,
 }) {
   // Opens on the dropzone; "paste or type" switches to entering data.
   const [step, setStep] = useState("upload"); // upload | enter
@@ -202,7 +205,7 @@ export default function NewDatasetModal({
   }, [splitCol]); // eslint-disable-line react-hooks/exhaustive-deps
   const readingCols = (up.cols?.columns || []).filter((c) => c !== splitCol);
   const reading = up.reading;
-  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows)
+  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
@@ -214,7 +217,7 @@ export default function NewDatasetModal({
       <ErrorNotice error={up.error} />
       {reading && (
         <ReadingEditor columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
-                       onChange={up.setReading} disabled={busy || split.saving} />
+                       onChange={up.setReading} disabled={busy || split.saving} readings={readings} />
       )}
     </section>
   );
