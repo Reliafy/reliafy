@@ -33,6 +33,7 @@ import { unlinkModel } from "./ModelTable.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { offersFitAll } from "../bulkSetup.js";
 import { likeParts, likePartsText } from "../likeParts.js";
+import { ageText, countedFrom } from "../ageNow.js";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
 // column, a readable width at most. Status chips and the description first,
@@ -546,7 +547,9 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
 // Models tab. A position with several shows the one in use.
 //   `onChanged(text)`: after Unlink… (#1013: a model attached to the wrong position comes off from
 //   here too, as the Models tab's row menu does it; the model stays in Models).
-function LifeModel({ r, add, open, version, onChanged = null }) {
+// `ages`: the position's ages now (get position's ages), so the life's age shows with it, read on the
+// counter that counts it (its own, one above it, or the asset's).
+function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
   const confirm = useConfirm();
   const [links, setLinks] = useState(null);
   const [n, setN] = useState(0);
@@ -562,6 +565,7 @@ function LifeModel({ r, add, open, version, onChanged = null }) {
   const unlink = () => unlinkModel(confirm, link, (text) => { setN((x) => x + 1); onChanged?.(text); });
   const name = link ? (link.model?.name || link.name || "a model that's gone") : "";
   const numbers = link?.model ? headline(link.model) : "";
+  const age = link ? ageText((ages || []).find((a) => a.link_id === link.id), r.key) : "";
   return (
     <Section title="Life model" tip="How this position fails over time: what its forecasts, missions and RBDs use."
              action={!link && add ? { label: "Add a life model…", onClick: add.onSelect, disabled: add.disabled } : null}>
@@ -572,9 +576,11 @@ function LifeModel({ r, add, open, version, onChanged = null }) {
           {open && <> · <button type="button" className="link" onClick={open}>Open in Models</button></>}
           {add && !add.disabled && <> · <button type="button" className="link" onClick={unlink}>Unlink…</button></>}
         </p>
-      ) : (
+      ) : null}
+      {link && age ? <p className="td-quiet">Age now: {age}</p> : null}
+      {!link ? (
         <p className="td-quiet">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
-      )}
+      ) : null}
     </Section>
   );
 }
@@ -649,7 +655,8 @@ const ALARM = { low: "Below its alarm limit", high: "Above its alarm limit" };
 // here, shown at once while the page reads them again (so the list never says "Nothing measured"
 // after the add said it was done). A hand-read counter's Readings… opens Add a reading and its
 // history under its row. `place`: an asset that's a location (its counters age every part on it).
-function Measurements({ data, fullPage, onAddCounter = null, added = [], place = false, onChanged = null }) {
+// `here`: the position's id; counters elsewhere that count its use (the asset's) are named when it has none.
+function Measurements({ data, fullPage, onAddCounter = null, added = [], place = false, onChanged = null, here = null }) {
   const [open, setOpen] = useState(null); // the counter whose readings are open
   const [fresh, setFresh] = useState({}); // a counter as read again after a reading here
   const listed = data?.measurements || [];
@@ -669,7 +676,9 @@ function Measurements({ data, fullPage, onAddCounter = null, added = [], place =
              action={onAddCounter ? { label: "Add a counter…", onClick: onAddCounter } : null}>
       {!points.length && (place
         ? <p className="td-quiet">No counter on this asset yet. One counter here (run hours, landings, starts) ages every part on it with a life in its unit: no need for one on each part.</p>
-        : <p className="td-quiet">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>)}
+        : countedFrom(data?.ages, here).length
+          ? <p className="td-quiet">Nothing measured here. Its use is counted on {countedFrom(data?.ages, here).map((c) => `${c.name} (on ${c.on.name})`).join(" and ")}, which gives it its age.</p>
+          : <p className="td-quiet">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>)}
       <ul className="td-rows">
         {sorted.slice(0, SHOWN_POINTS).map((m) => (
           <Row key={m.id} title={m.name}
@@ -843,7 +852,7 @@ export default function TreeSummary({
         </>
       )}
       {children}
-      {row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version}
+      {row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version} ages={position?.data?.ages}
                                                                        onChanged={(text) => fitDone?.onSelect?.(text)} />}
       {row.type === "pos" && design && <BuiltAs state={position} />}
       {row.type === "loc" && <LocationClass r={row} design={design} />}
@@ -864,7 +873,7 @@ export default function TreeSummary({
                        onChanged={bulkChanged} onClose={bulkClose} />
       )}
       {row.type === "pos" && !design && (
-        <Measurements data={position.data} fullPage={fullPage} added={justAdded[row.key] || []}
+        <Measurements data={position.data} fullPage={fullPage} added={justAdded[row.key] || []} here={row.key}
                       onAddCounter={canCount && counting !== row.key ? () => setCounting(row.key) : null} />
       )}
       {row.type === "pos" && !design && canCount && counting === row.key && counterForm("pos")}

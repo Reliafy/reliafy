@@ -380,8 +380,17 @@ def create_position(body: dict = Body(...), m: Maintenance = Depends(maintenance
 
 
 @router.get("/positions/{position_id}")
-def get_position(position_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
-    return _run(m.position, position_id)
+def get_position(position_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+                 m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """A position, with ``ages``: each attached life's fitted item's age now in its own unit (from the
+    nearest counter in that unit, the asset's included; position_models.ages_now)."""
+    from backend.maintenance import position_models as pm
+
+    def go():
+        out = m.position(position_id)
+        out["ages"] = pm.ages_now(m, pm.fetcher(session, ctx.read_owners, ctx.hidden), position_id)
+        return out
+    return _run(go)
 
 
 @router.patch("/positions/{position_id}")

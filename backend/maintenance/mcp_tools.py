@@ -157,7 +157,8 @@ GET_KINDS: Table = {
         class_failure_modes (seen at other positions of its class), tasks with last-done / next-due and trade,
         work orders, item_tasks (the fitted item's own), documents, parts_list (replacement part first, with
         stock, supersession, alternatives, critical minimums, notes), connections, life_data (one row per item
-        fitted: days in service, c = 0 failed / 1 censored / 2 within xl..xr) and location (display, inherited,
+        fitted: days in service, c = 0 failed / 1 censored / 2 within xl..xr), ages (each life's item age now in
+        the life's unit, from its counter: its own, above it or on its asset) and location (display, inherited,
         inherited_from; null when none is set on it or above it), models (the life models attached: maintenance
         models.link). missions true: its missions instead."""),
     "item": ("id", "", """A serial-numbered thing: details, nameplate, notes with note_history, purchase /
@@ -1452,6 +1453,13 @@ def register() -> None:
             run(m._get, rid, "Position")
             return {"position_id": rid, "links": run(rbd_missions.position_missions, m, _db(), reader.read_owners,
                                                       reader.hidden, [rid])}
+        if kind == "position":
+            from backend.maintenance import position_models as pm
+
+            reader = _reader(_caller(ctx))
+            out = run(m.position, rid)
+            out["ages"] = run(pm.ages_now, m, pm.fetcher(_db(), reader.read_owners, reader.hidden), rid)
+            return out
         if kind == "operating_plan":
             return run(m.operating_plan, rid, root)
         if kind == "operations":
