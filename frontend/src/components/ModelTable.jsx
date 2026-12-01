@@ -12,6 +12,7 @@ import Field from "./ui/Field.jsx";
 import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Modal from "./Modal.jsx";
+import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import Plot from "./Plot.jsx";
 import PredictionResult from "./PredictionResult.jsx";
 import { predictionPath } from "../predictions.js";
@@ -21,8 +22,8 @@ import { saveErrorText } from "../confirm.js";
 import { optimisePath, setsLine } from "../taskOptimise.js";
 import { explorerHere } from "../products.js";
 import {
-  MODEL_COLUMNS, b10Text, boundsLabel, countsText, enteredParams, enteredStart, exponentialLabel, fmt, forText, headline,
-  exponentialOther, implausibleExponential, meanText, rowActions, unitOne, unitWord, usedText, withBounds,
+  MODEL_COLUMNS, b10Text, boundsLabel, countsText, enteredParams, enteredStart, fmt, forText, headline,
+  meanText, rowActions, unitWord, usedText, withBounds,
 } from "../explorerModels.js";
 import { strategyHeadline } from "../positionStrategy.js";
 import "./MeasurementTable.css";
@@ -544,8 +545,6 @@ function useParamsForm(position, link, onDone) {
 
 function ParamsFields({ f }) {
   const { link, distribution, values, unit, expAs, names } = f;
-  const odd = distribution === "exponential" ? implausibleExponential(expAs, values.failure_rate, unit) : null;
-  const other = distribution === "exponential" ? exponentialOther(expAs, values.failure_rate, unit) : "";
   return (
     <>
       <div className="ml-row">
@@ -561,27 +560,19 @@ function ParamsFields({ f }) {
           </Select>
         </Field>
       </div>
-      {distribution === "exponential" && (
-        <Field label="Give it as" as="fieldset">
-          <div className="ml-modes">
-            <Radio className="ml-mode" name="exp-as" checked={expAs === "mtbf"}
-                   onChange={() => { f.setExpAs("mtbf"); f.setValues({}); }}
-                   label={<>MTBF ({unit} between failures)</>} />
-            <Radio className="ml-mode" name="exp-as" checked={expAs === "rate"}
-                   onChange={() => { f.setExpAs("rate"); f.setValues({}); }}
-                   label={<>Failure rate (failures per {unitOne(unit)})</>} />
-          </div>
-        </Field>
+      {distribution === "exponential" ? (
+        // MTBF first, the failure rate it means under it, an MTBF under about an hour warned (#1010).
+        <ExponentialLifeField value={values.failure_rate || ""} as={expAs} unit={unit}
+                              onChange={({ value, as }) => { f.setExpAs(as); f.setValues({ failure_rate: value }); }} />
+      ) : (
+        <div className="ml-row">
+          {names.map(([k, label]) => (
+            <Field key={k} label={label}>
+              <TextInput inputMode="decimal" value={values[k] || ""} onChange={(e) => f.setValues((v) => ({ ...v, [k]: e.target.value }))} />
+            </Field>
+          ))}
+        </div>
       )}
-      <div className="ml-row">
-        {names.map(([k, label]) => (
-          <Field key={k} label={distribution === "exponential" ? exponentialLabel(expAs, unit) : label}
-                 help={k === "failure_rate" && other ? other : null}>
-            <TextInput inputMode="decimal" value={values[k] || ""} onChange={(e) => f.setValues((v) => ({ ...v, [k]: e.target.value }))} />
-          </Field>
-        ))}
-      </div>
-      {odd && <p className="field-warning" role="status">{odd}</p>}
       {!link && <Field label="Name"><TextInput value={f.name} onChange={(e) => f.setName(e.target.value)} /></Field>}
       {f.failed && <p className="field-error" role="alert">{f.failed}</p>}
     </>

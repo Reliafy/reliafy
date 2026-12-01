@@ -522,3 +522,29 @@ def test_a_campaign_window_by_its_dates(setting):
     assert out["of"]["start"] == "2026-12-14" and out["of"]["end"] == "2026-12-24"
     assert out["of"]["period"] == "week" and out["of"]["window"]["days"] == 11
     assert out["of"]["span_text"] == "14 Dec 2026 to 24 Dec 2026"
+
+
+def test_a_forecast_with_no_duty_and_no_counter_says_it_assumes_24_h_a_day(setting):
+    """#1010 (PLN-BLD-02): the pump with no plan and no hours counter forecast 1.94 failures with nothing
+    on the number saying it rests on running all the time. The answer, the totals and a state say so."""
+    m, db, fetch = setting
+    _life(db, "impeller", 6000, 2.5)
+    pump = m.create_position("Dredge pump P-201")["id"]
+    m.fit(pump, new_item={"name": "Impeller SN1"}, on="2026-03-02")
+    pm.link_saved(m, db, [ORG], set(), pump, "model", "impeller", [])
+    out = fl.node_forecast(m, fetch, "position", pump, pump, 12)
+    assert out["totals"]["failures"] > 1  # aged 24 h a day since March: far more than the planned 0.803
+    assert out["totals"]["assumes_24h"] is True
+    assert out["models"][0]["assumes_24h"] is True
+    assert "failures expected" in out["answer"] and "assuming it runs 24 h a day" in out["answer"]
+    state = next(s for s in out["states"] if s["kind"] == "assumes_24h")
+    assert state["text"].startswith("Dredge pump P-201: no duty and no hours counter")
+
+
+def test_a_forecast_on_a_plan_and_a_counter_assumes_nothing(setting):
+    m, db, fetch = setting
+    pump, _imp = dredge(m, db)
+    out = fl.node_forecast(m, fetch, "position", pump, pump, 12)
+    assert out["totals"]["assumes_24h"] is False
+    assert "24 h a day" not in out["answer"]
+    assert not any(s["kind"] == "assumes_24h" for s in out["states"])

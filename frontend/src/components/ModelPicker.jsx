@@ -13,6 +13,8 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
+import ExponentialLifeField from "./ExponentialLifeField.jsx";
+import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
 import { clockWords, parseRate, rateHint, rateLabel, rateText } from "../twoClocks.js";
 
@@ -104,6 +106,13 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
       (value?.source === "params" ? value.params || [] : []).map((p) => [p.name, p.value])
     )
   );
+  // An exponential typed in where there's no Mean choice (#1010): MTBF first, kept as typed; the
+  // model takes the failure rate it means.
+  const [expEntry, setExpEntry] = useState(() => {
+    const r = value?.source === "params" && value.distribution_id === "exponential"
+      ? Number((value.params || []).find((p) => p.name === "failure_rate")?.value) : NaN;
+    return { value: r > 0 ? String(Number((1 / r).toPrecision(6))) : "", as: "mtbf" };
+  });
   const [savedId, setSavedId] = useState(
     value?.source === "saved" ? (value.kind === "repairable" ? REP : "") + value.modelId : initialSavedId || ""
   );
@@ -416,9 +425,18 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           {distSelect(dists, distId, (id) => {
             setDistId(id);
             setPvals({});
+            setExpEntry({ value: "", as: "mtbf" });
             onChange(null);
           })}
-          {grid ? (dist?.params || []).map((p) => (
+          {distId === "exponential" && !meanEntry ? (
+            <ExponentialLifeField value={expEntry.value} as={expEntry.as} unit={unit} onChange={(e) => {
+              setExpEntry(e);
+              const rate = exponentialRate(e.as, e.value);
+              const next = { failure_rate: Number.isFinite(rate) ? rate : "" };
+              setPvals(next);
+              emitParams("exponential", next);
+            }} />
+          ) : grid ? (dist?.params || []).map((p) => (
             <Field key={p} label={paramLabel(distId, p, unit)}>
               <TextInput inputMode="decimal" value={pvals[p] ?? ""} onChange={(e) => {
                 const next = { ...pvals, [p]: e.target.value };
@@ -443,7 +461,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               </label>
             ))}
           </div>}
-          {(dist?.params || []).map((p) => {
+          {!(distId === "exponential" && !meanEntry) && (dist?.params || []).map((p) => {
             // An MTBF typed into the rate box (4,000 for 0.00025 per hour): asked, never changed for the user.
             const looks = rateLooksLikeMean(distId, p, pvals[p], unit);
             if (!looks) return null;

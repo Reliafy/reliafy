@@ -40,6 +40,8 @@ from backend.maintenance.service import Invalid, Maintenance
 PERIODS = ("day", "week", "month", "quarter", "year")
 MAX_MONTHS = 120
 CONTINUOUS_NOTE = svc.CONTINUOUS_TEXT
+# Said on a failures figure that rests on running all the time (#1010: 1.94 read as the answer).
+ASSUMES_24H = "assuming it runs 24 h a day: no duty or hours counter set"
 MAX_ROWS = 400  # periods in one read (a year by day; ten years by week is too many)
 MAX_POSITIONS = 500  # positions under the one opened, forecast in one read
 MAX_TASKS = 2000
@@ -708,6 +710,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
             except StrategyError as exc:
                 return None, {**brief, "reason": f"the model can't take the supporting task's impact: {exc}"}
     placeholder = not getattr(doc, "dataset_id", "")
+    assumes_24h = False
     lib_unit = _LIB_UNITS.get(unit)
     if unit in svc.CALENDAR_UNITS and lib_unit:
         usage = schedule.UsageForecast.calendar(start, end_excl)
@@ -739,6 +742,8 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
                                                  "(a reading since the item was fitted)"}
             age = max(0.0, counter_value)
         usage, hours_text = hours_map["usage"], hours_map["basis"]["text"]
+        # No duty and no hours counter: its hours ahead, and its age since fitted, are 24 h a day (#1010).
+        assumes_24h = hours_map["basis"].get("kind") == "continuous" or use.get("basis") == "continuous"
         age_text = f"{age:,.0f} h {svc.fitted_words(fitment)}"
         lib_unit = "hours"
         added = float(carry["hours"]) if carry else 0.0
@@ -821,6 +826,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     row = {
         **brief, "position": {"id": pos["id"], "name": pos.get("name", "")},
         "distribution": label, "unit": unit, "age": _num(age), "placeholder": placeholder,
+        "assumes_24h": assumes_24h,
         "age_today": _num(age_now) if carry else None,
         "fitted_date_unknown": fitment.get("from_precision") == svc.UNKNOWN,
         "cost_per_failure": cost, "cost_basis": cost_basis,
@@ -1363,7 +1369,9 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
               "total_complete": not unpriced,
               "hours": _num(sum(hours)) if hours is not None else None,
               "probability": _num(prob_any, 3),
-              "no_failure": no_failure}
+              "no_failure": no_failure,
+              # Some failures counted assume running 24 h a day (no duty, no hours counter): said on the number.
+              "assumes_24h": any(r["row"].get("assumes_24h") for r in model_rows)}
     cost_basis = _cost_basis_words(totals, unpriced)
 
     # States (plan 4.3): what's missing, said plainly with what to do.
@@ -1379,6 +1387,13 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
         if x["reason"].startswith(("this life is in", "This model is in")):
             states.append({"kind": "unit_not_measured",
                            "text": f"{x['position']['name']}: {x['reason'].rstrip('.')}."})
+    assumed_at = [r["position"]["name"] for r in models if r.get("assumes_24h")]
+    if assumed_at:
+        names = ", ".join(assumed_at[:3]) + (f" and {len(assumed_at) - 3} more" if len(assumed_at) > 3 else "")
+        states.append({"kind": "assumes_24h",
+                       "text": f"{names}: no duty and no hours counter, so its failures assume it runs 24 h a day, "
+                               "since it was fitted and through the forecast. Set its duty in Operations, or record "
+                               "an hours reading."})
     for r in models:
         if r["placeholder"]:
             states.append({"kind": "placeholder",
@@ -1451,6 +1466,8 @@ def _answer(end: date, t: dict, left_out: int = 0, start: date | None = None) ->
         lo, hi = t["failures_range"] or (None, None)
         rng = f" ({lo:g} to {hi:g}, 90% range)" if lo is not None and hi is not None else ""
         text += f"; {t['failures']:.2g} failures expected{rng}"
+        if t.get("assumes_24h"):
+            text += f" ({ASSUMES_24H})"
         if t["failure_cost"] is not None:
             text += f", about ${t['failure_cost']:,.0f}"
     if t.get("failure_cost") is not None:

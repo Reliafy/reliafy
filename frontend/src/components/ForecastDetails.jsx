@@ -9,6 +9,7 @@ import {
 } from "../forecastDetails.js";
 import { costRangeText, dayText, failuresText, hoursText, moneyText, sig } from "../positionForecast.js";
 import { saveText } from "../sparesPlan.js";
+import { ASSUMES_24H } from "../forecastLines.js";
 import { tabPlace } from "../explorerTabs.js";
 import { ShowMe } from "./SectionPage.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -256,6 +257,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
                   <div>{failuresText(m.expected_failures, m.failures_range)} failures expected
                     {m.expected_cost != null ? `, ${costRangeText(m.expected_cost, m.cost_range)}` : ""}
                     {m.probability != null ? ` · ${formatChance(m.probability)} chance of at least one` : ""}
+                    {m.assumes_24h ? ` · ${ASSUMES_24H}` : ""}
                   </div>
                   <div className="lib-date">{m.rests_on}</div>
                 </li>

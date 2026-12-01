@@ -100,9 +100,11 @@ items. Under **Life model**:
   handbook) and attaches it. Its unit is a measure of use (hours, flight
   hours, landings, starts, cycles, km) or calendar time (days to years); a
   life in a measure of use is aged on a counter in the same unit, so the
-  counters offer the same list. An exponential takes an MTBF (what handbooks
-  give) or a failure rate, in the unit you pick; a figure that can't be what
-  you meant (more than one failure an hour, an MTBF under an hour) says so. A
+  counters offer the same list. An exponential takes its MTBF first (what
+  handbooks give), with the failure rate it means shown under it, or a failure
+  rate if you choose; a figure that means an MTBF under about an hour says so,
+  with one click to take it the other way. The same form is on Models › New
+  model › Enter parameters, and wherever a tool takes typed parameters. A
   model entered this way has **Edit parameters…** on its row's **⋯**, which
   changes its numbers wherever it's used.
 - **From the data library…** attaches a published record (Models ›
