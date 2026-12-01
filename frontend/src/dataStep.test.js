@@ -268,3 +268,10 @@ test("tl and tr: the observation window is sent as the earlier screens sent it, 
   assert.equal(issues.length, 1);
   assert.equal(issueRow(issues[0], bad), "tr");
 });
+
+test("a text column where numbers go that looks like the item column says to give it i", () => {
+  const s = start("window");
+  const m = setMappingField(s.mapping, "tr", "Pump", s.facts);
+  const [issue] = dataStepIssues(m, s.facts, s.csv.n_rows, "Hours");
+  assert.match(issue.text, /holds text.*It looks like the item column: give it i/);
+});

@@ -816,3 +816,19 @@ test("withNewRow puts a just-created position or place into the tree read at onc
   const design = withNewRow({ ...data, scope: { kind: "design", id: "top" } }, "position", { id: "d1", name: "Arm" }, { parentId: "top" });
   assert.equal(design.positions.at(-1).in_design, true);
 });
+
+test("rows with the same name say which row they sit in", async () => {
+  const { markTwins } = await import("./assetTree.js");
+  const rows = new Map([
+    ["r1", { key: "r1", type: "pos", ref: { name: "Rig 1" }, parent: null }],
+    ["r2", { key: "r2", type: "pos", ref: { name: "Rig 2" }, parent: null }],
+    ["h1", { key: "h1", type: "pos", ref: { name: "Hydraulic pump" }, parent: "r1" }],
+    ["h2", { key: "h2", type: "pos", ref: { name: "hydraulic pump " }, parent: "r2" }],
+    ["m1", { key: "m1", type: "pos", ref: { name: "Mast" }, parent: "r1" }],
+  ]);
+  markTwins(rows);
+  assert.equal(rows.get("h1").where, "Rig 1");
+  assert.equal(rows.get("h2").where, "Rig 2");
+  assert.equal(rows.get("m1").where, undefined);
+  assert.equal(rows.get("r1").where, undefined);
+});

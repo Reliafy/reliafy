@@ -553,6 +553,9 @@ export function dataStepNotes(mapping, facts) {
   }];
 }
 
+// Column names that say which item a row is about (a tag, a serial, a gearbox).
+const ITEM_LIKE = /\b(id|tag|serial|sn|asset|equipment|unit|item|pump|motor|gearbox|machine|vehicle|truck|engine|compressor|component|system|specimen|sample)\b/i;
+
 // The same, each with the column it comes from (``col``; null when it is
 // about no one column, such as a missing x), so the Data step can show it
 // beside the selector it concerns (issueRow): [{ col, text }]. The words
@@ -565,8 +568,15 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
   const f = (col) => facts[col] || {};
   const rows = (n) => plural(n, "row has", "rows have");
   const sample = (col) => (f(col).sample != null ? ` (e.g. “${f(col).sample}”)` : "");
+  // A text column put where numbers go: say what it most likely is (the item column, by its name
+  // or its repeated values), so the fix is named, not only the mistake (persona runs, Dec 2026).
+  const itemLike = (col) => ITEM_LIKE.test(String(col).replace(/[_\-.]+/g, " "))
+    || (f(col).n_unique != null && nRows > 0 && f(col).n_unique < nRows);
   const numericCol = (col, what) => {
-    if (col && !isNumeric(f(col).dtype)) add(col, `“${col}” holds text${sample(col)}, not ${what}. Pick another column.`);
+    if (col && !isNumeric(f(col).dtype)) {
+      add(col, `“${col}” holds text${sample(col)}, not ${what}. ${itemLike(col) && col !== mapping.i
+        ? "It looks like the item column: give it i (which item each row is) instead." : "Pick another column."}`);
+    }
   };
   // x and a range (xl to xr) are read per row: x where it is filled, the
   // range where x is blank. Either alone works too.

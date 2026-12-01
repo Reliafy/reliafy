@@ -126,6 +126,10 @@ def build(m: Maintenance, scope_id: str, block_model=None, unit: str = "days", s
     nodes = [{"id": "in", "type": "input"}, {"id": "out", "type": "output"}]
     chains: dict[str, list[dict]] = {}  # a position with several life models: its other blocks, in series
     for c in children:
+        if c.get("never_fails"):
+            # Marked as never failing on its position: a Working block, never a placeholder.
+            nodes.append({"id": _bid(c["id"]), "type": "component", "label": c["name"], "data": {"state": "working"}})
+            continue
         if block_model is not None:
             fields, note = block_model(c)
             if fields is not None and fields.get("chain"):

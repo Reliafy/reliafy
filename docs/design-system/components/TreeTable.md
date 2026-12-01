@@ -7,6 +7,7 @@ The tree pane and a tab's table are the same tree, not two: what's open, the row
 ## Rows
 
 - Each position (or place) has the tab's own rows under it: its functions and failure modes, its tasks, its measuring points, its models, its missions. Each level rolls up what's at and below it.
+- A position, place or item whose name another row of its kind has too (a "Hydraulic pump" in each of four rigs) says the row it sits in after its name, quietly: "in Rig 2" (`markTwins`, `assetTree.js`). A name used once says nothing more.
 - A click picks a row and opens its details beside the table; a double-click (or Enter) opens them across the table, with "Back to table" and Esc to return (`expanded`, `onExpand`, `onCollapse`). Which rows do is one rule, `opensWide` (`explorerRcm.js`): see `TablePane`.
 - A task's extras (Maintenance) are rows under it, only when set: "Labour · 1.5 h mechanic", "Part · Spindle kit × 1", "Cost · $40 each time" (`taskExtras.js`), each with a quiet dot. They aren't tasks: no roll-up counts them, they take no pick or filter, and a click opens the task's details at that fold-out (`?msec=`). A work package has its tasks' extras together under it the same way ("Labour · 3 h fitter", "Cost · $120 a visit"); a click opens the package.
 - A work package's row (Maintenance) has no tasks under it (only its tasks' extras): its tasks show under their own positions only (their Packaged cell names it), and its details list them, each name picking the task in the tree.

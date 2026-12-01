@@ -12,7 +12,6 @@ import {
   setClassCosts,
   setClassReplacementCost,
   getMaintenanceLocation,
-  getMaintenanceOverview,
   getPositionClasses,
   adjustMaintenanceStock,
   countMaintenanceStock,
@@ -28,12 +27,12 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
 import {
-  DocumentsCard, Field, FormModal, LifeTable, Proposals, flatten, fmtDate, today as workspaceToday,
+  DocumentsCard, Field, FormModal, LifeTable, Proposals, fmtDate, today as workspaceToday,
 } from "../components/MaintenanceParts.jsx";
 import { NewPositionModal } from "./MaintenanceHome.jsx";
 import { costText, costValue } from "../maintenanceFields.js";
 import { roleLabel } from "../maintenanceSpares.js";
-import { countsText, inheritedText } from "../maintenanceLocations.js";
+import { countsText, inheritedText, placePositions } from "../maintenanceLocations.js";
 import { ASSETS_LIST_PATH, openWorkPath } from "../maintenanceAssets.js";
 import { subjectBadge } from "../maintenanceSubjects.js";
 import { TasksCard, WorkOrdersCard } from "../components/MaintenanceTasks.jsx";
@@ -54,7 +53,7 @@ import {
   FORECAST_PERIODS, horizonText, money, moneyRange, periodLabels, rangeText, spareCover,
 } from "../maintenanceForecast.js";
 import "./Maintenance.css";
-import { tooLong } from "../maintenanceText.js";
+import { nameMissing, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { isNotFound } from "../components/loadFailed.js";
@@ -116,7 +115,7 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
   const top = (!asset && parent) || null;
   return (
     <FormModal title={asset ? "New asset" : "New location"} submitLabel="Create" pendingLabel="Adding…"
-               canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
+               canSubmit={!nameMissing(name)} missing={nameMissing(name, asset ? "the asset" : "the location")} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenanceLocation({
                  name, parent_id: top, ...(designOf && !top ? { design_of: designOf } : {}),
                }), { parentId: top })}>
@@ -128,9 +127,9 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
         <p className="lib-date">An asset is a place you look after: a house, a site, a plant. Add the rooms or
           areas inside it from its page, then say where each position is.</p>
       )}
-      <Field label="Name" text={name}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
-               placeholder={asset ? "e.g. 12 Smith Street, North mine site" : designOf ? "e.g. Forward left arm, Battery bay" : "e.g. Laundry, Garage, Store A"} />
+      <Field label="Name" text={name}
+             help={asset ? "Such as 12 Smith Street or North mine site." : designOf ? "Such as Forward left arm or Battery bay." : "Such as Laundry, Garage or Store A."}>
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       {!asset && (
         <Field label="Inside">
@@ -345,16 +344,15 @@ function LocationPositions({ loc, onAdd = null }) {
   );
 }
 
-// New position at a place: the shared form, its Location filled with this place.
+// New position at a place: the shared form, its Location filled with this place. Inside offers
+// the positions at this place (the pump an impeller goes in), read with the page, so they're
+// there at once; none means straight at the place.
 function NewPositionFromPlace({ loc, locations, onClose, onCreated }) {
-  const [positions, setPositions] = useState([]);
-  useEffect(() => {
-    getMaintenanceOverview().then((d) => setPositions(flatten(d.tree))).catch(() => {});
-  }, []);
+  const positions = placePositions(loc);
   // The place itself is always a choice, even before its layout's list has come back.
   const places = locations.some((l) => l.id === loc.id) ? locations : [...locations, { id: loc.id, name: loc.name }];
   return (
-    <NewPositionModal positions={positions} locations={places} locationId={loc.id}
+    <NewPositionModal positions={positions} locations={places} locationId={loc.id} emptyLabel={`None: straight at ${loc.name}`}
                       onClose={onClose} onCreated={onCreated} />
   );
 }

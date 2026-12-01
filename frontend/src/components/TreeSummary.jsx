@@ -23,6 +23,8 @@ import { formatNumber } from "../format.js";
 import { Select } from "./ui/Controls.jsx";
 import FittedChange, { fittedActions } from "./FittedChange.jsx";
 import { onFitting, takeFitting } from "../fittingRequest.js";
+import ClassCosts from "./ClassCosts.jsx";
+import { pastFitments } from "../fittedHistory.js";
 import { AddSeveral, FitEveryEmpty } from "./BulkSetup.jsx";
 import { offersFitAll } from "../bulkSetup.js";
 
@@ -133,7 +135,7 @@ function Rollup({ r, design }) {
   );
 }
 
-function Facts({ r, display, fittedFrom, design = false, onFitting: openFitting = null, fitting = null }) {
+function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitting: openFitting = null, fitting = null }) {
   const p = r.ref;
   const rows = [];
   if (r.type === "pos" && design) {
@@ -163,6 +165,23 @@ function Facts({ r, display, fittedFrom, design = false, onFitting: openFitting 
         )}
       </>
     ) : quiet(p.position_class ? "Nothing fitted (an empty slot)" : "Nothing fitted")]);
+    // What was here before (a replacement's swap: the part that came out, and how it ended).
+    const before = pastFitments(fitments);
+    if (before.rows.length) {
+      rows.push([before.rows.length === 1 && !before.more ? "Before it" : "Before", (
+        <ul className="td-before">
+          {before.rows.map((f) => (
+            <li key={f.id}>
+              {f.item_id ? <Link to={`/asset-register/items/${f.item_id}`}>{f.item}</Link> : f.item}
+              <span className="td-quiet td-sub">
+                {[f.serial && `Serial ${f.serial}`, `${fmtDated(f.from, f.from_precision)} to ${fmtDated(f.to, f.to_precision)}`, f.ended].filter(Boolean).join(" · ")}
+              </span>
+            </li>
+          ))}
+          {before.more > 0 && <li className="td-quiet">and {before.more.toLocaleString("en-AU")} earlier (History tab)</li>}
+        </ul>
+      )]);
+    }
     // Replace… and Remove… (or Fit an item…), each opening its form under Facts (#989).
     if (openFitting && fitting?.length) {
       rows.push(["", (
@@ -196,6 +215,8 @@ function Facts({ r, display, fittedFrom, design = false, onFitting: openFitting 
         : quiet("Not fitted and not placed anywhere")]);
     }
   }
+  // Marked as never failing (the Models tab): no life model is wanted.
+  if (r.type === "pos" && p.never_fails) rows.push(["Life", "Doesn't fail (always works)"]);
   if (r.type === "group" && p.note) rows.push(["What", p.note]);
   if (r.kids.length) rows.push(["Inside", insideWords(r) || quiet("No positions")]);
   if (!rows.length) return null;
@@ -669,11 +690,15 @@ export default function TreeSummary({
         <ClampLines className="td-desc" text={position.data.description} what="the description" />
       )}
       {facts || <Facts r={row} display={display} design={design} fittedFrom={row.type === "pos" ? position.data?.fitted : null}
+                       fitments={row.type === "pos" && !design ? position.data?.fitments : null}
                        fitting={fitKind ? [] : fitKinds} onFitting={(kind) => setFitting({ key: row.key, kind })} />}
       {fitKind && (
         <FittedChange key={`${row.key}:${fitKind}`} kind={fitKind} position={fitData} today={today}
                       onCancel={() => setFitting(null)}
                       onDone={(text) => { setFitting(null); fitDone?.onSelect?.(text); }} />
+      )}
+      {row.type === "pos" && !facts && position?.data && (
+        <ClassCosts key={row.key} position={design ? null : position.data} designRowId={design ? row.key : null} name={row.ref.name} />
       )}
       <Rollup r={row} design={design} />
       {children}

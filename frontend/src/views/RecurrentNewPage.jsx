@@ -492,7 +492,7 @@ export default function RecurrentNewPage() {
                             note={codedStatusNote(derived?.status)}
                             onChange={rd.editing ? null : () => rd.setDraft(reading)}
                             onConfirm={() => rd.keep(reading)} confirming={rd.saving} readOnly={rd.readOnly} />
-            <ReadingChange name={sourceName} rd={rd} />
+            <ReadingChange name={sourceName} rd={rd} need={["i"]} />
             {!rd.editing && <ErrorNotice error={rd.error} />}
             {missing ? (
               <div className="xcn-below" role="status">

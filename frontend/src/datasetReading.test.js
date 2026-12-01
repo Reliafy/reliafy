@@ -317,3 +317,16 @@ test("readings (Measurements): no failure status needed, the value is", () => {
   assert.deepEqual(READINGS_MAIN, ["i", "x", "m"]);
   assert.equal(READINGS_MORE.includes("c"), true);
 });
+
+test("a fit that needs i says so beside i, and a folded row's note says where it is", async () => {
+  const { readingIssues: issuesOf, readingWaiting: waitingOf } = await import("./datasetReading.js");
+  const r = { ...emptyReading(), x: "age", c: "status" };
+  const facts = { age: { dtype: "float64" }, status: { dtype: "int64", values: [{ label: "0", rows: 2 }, { label: "1", rows: 2 }] },
+    gearbox: { dtype: "object", sample: "G01", n_unique: 2 } };
+  assert.equal(issuesOf(r, facts, 4).some((i) => i.row === "i"), false);
+  const need = issuesOf(r, facts, 4, { need: ["i"] });
+  assert.equal(need[0].row, "i");
+  assert.match(waitingOf(r, facts, 4, { need: ["i"] }), /^Pick i: .* \(beside i\)\.$/);
+  // Folded under More columns: said to be there.
+  assert.match(waitingOf({ ...r, tr: "gearbox" }, facts, 4), /give it i .*\(at tr, under More columns\)\.$/);
+});

@@ -53,3 +53,20 @@ export function countsText(counts) {
     counts.open_work_orders ? plural(counts.open_work_orders, "open work order") : null,
   ].filter(Boolean).join(" · ");
 }
+
+// The positions at a place, for a new position's Inside there (the pump an impeller goes in):
+// from the place's own read (its systems), each with the way down to it, so they're offered at
+// once and no other asset's positions are (an asset opened is isolated).
+export function placePositions(loc) {
+  const out = [];
+  const seen = new Set();
+  for (const g of loc?.systems || []) {
+    for (const p of g.positions || []) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      const path = String(p.path || p.name || "").split(" › ");
+      out.push({ id: p.id, name: p.name, tag: p.tag || "", depth: path.length - 1, path: path.slice(0, -1) });
+    }
+  }
+  return out;
+}

@@ -108,7 +108,12 @@ was still working) and the new item's serial: a replacement is a renewal, so
 the position's tasks and its life data start again from that day. With work
 management on, it's recorded as a work order closed with a replace action.
 **Remove…** takes the item out with nothing put in its place (a correction,
-or an item moved elsewhere).
+or an item moved elsewhere). The Summary's facts then list what was there
+**Before**: the item that came out, its dates and how it ended.
+
+Two positions with the same name (a hydraulic pump in each of four rigs) show
+the row they sit in after the name in the tree ("in Rig 2"), so you pick the
+right one.
 
 ## Import or export your tree
 

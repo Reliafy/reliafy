@@ -60,9 +60,9 @@ export default function ReadingSummary({
 // were fitted with). ``rd``: useDatasetReading. A sample or view-only share
 // can't keep one: the change is used for this fit only, and says so.
 // ``fit``: false on the dataset's own page (no fit to use it for only).
-export function ReadingChange({ name, rd, onDone, fit = true }) {
+export function ReadingChange({ name, rd, onDone, fit = true, need = [] }) {
   if (!rd.editing) return null;
-  const waiting = readingWaiting(rd.draft, rd.facts, rd.nRows);
+  const waiting = readingWaiting(rd.draft, rd.facts, rd.nRows, { need });
   const save = async () => {
     if (await rd.keep(rd.draft)) onDone?.();
   };
@@ -75,7 +75,7 @@ export function ReadingChange({ name, rd, onDone, fit = true }) {
           : `Save keeps it with the dataset: later models use it (models already made keep the reading they were fitted with). The rows themselves never change.${fit ? " Use for this fit only leaves the dataset as it is." : ""}`}
       </p>
       <ReadingEditor columns={rd.cols.columns} facts={rd.facts} nRows={rd.nRows} reading={rd.draft}
-                     onChange={rd.setDraft} disabled={rd.saving} />
+                     onChange={rd.setDraft} disabled={rd.saving} need={need} />
       <ErrorNotice error={rd.error} />
       <div className="row reading-change-foot m-0">
         <button type="button" className="secondary" onClick={rd.cancelChange} disabled={rd.saving}>Cancel</button>

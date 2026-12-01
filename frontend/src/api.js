@@ -2773,6 +2773,11 @@ export function undoFitEveryEmpty(fitments) {
   return postJson("/api/maintenance/setup/fit-every-empty/undo", { fitments });
 }
 
+// A position that never fails (a frame: it always works), or (false) one that can fail again.
+export function setNeverFails(positionId, neverFails = true) {
+  return postJson(`/api/maintenance/positions/${positionId}/never-fails`, { never_fails: neverFails });
+}
+
 export function removeMaintenanceItem(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/remove`, body);
 }

@@ -61,6 +61,7 @@ import {
   hasFmeaExcel, linkPositionModel, restoreRcm, restoreTree, updateMaintenanceLocation, updateMaintenancePosition,
   listStrategyAnalyses,
   changePackage, removePackageTask, retireMaintenanceTask,
+  setNeverFails,
 } from "../api.js";
 import MergeAssetPane from "../components/MergeAssetPane.jsx";
 import { mergeSourceKind, separateChange, separateConfirm } from "../assetMerge.js";
@@ -147,6 +148,9 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { classFields, classKey } from "../positionClass.js";
 import Loading from "../components/ui/Loading.jsx";
 import { workspaceToday } from "../workspaceDate.js";
+
+// A part marked as never failing (a frame, a bracket): said instead of "No model yet".
+const NEVER_FAILS = "Doesn't fail (always works)";
 
 // The new-position (or new-location) dialog opened from the tree's last row:
 // at the top level, whatever row is picked.
@@ -3250,7 +3254,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
                 meta={pmodels.links ? (
                   <span className="tt-rollup mt-rollup">
-                    {modelRollup(posRow, false) || classModelHint(display.rows.get(posRow.key) || posRow, pmodels.classModels) || "No models here yet"}
+                    {modelRollup(posRow, false) || classModelHint(display.rows.get(posRow.key) || posRow, pmodels.classModels)
+                      || (posRow.ref.never_fails ? NEVER_FAILS : "No models here yet")}
                     {/* The missions here and below, and how many are worked out (none: nothing said). */}
                     {pmissions.links && (display.rows.get(posRow.key)?.mall?.missions || 0) > 0 && (
                       <>{" · "}<MissionRollup text={missionHeadRollup(display.rows.get(posRow.key))}
@@ -3449,14 +3454,31 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const landingItems = modelsLanding
     ? modelGroups(posRow.key, classKey(posRow.ref)).flatMap((g) => g.items)
       .filter((it) => it.id === "model-attach-fit-life" || it.id === "model-attach-params") : [];
+  // Marked as never failing (a frame: it always works), or marked back, from the landing.
+  const markNeverFails = (key, on) => setNeverFails(key, on).then(() => {
+    load();
+    say(on ? "Marked as never failing: it needs no life model." : "It can fail again: give it a life model.", "ok", { fade: true });
+  }, (e) => say(e.message, "error"));
+  const neverFailsHere = modelsLanding && !!posRow.ref.never_fails;
   const modelLandingSide = modelsLanding ? (
     <div className="rw tt-side">
-      <TabLanding title={`No model on ${posRow.ref.name || "this position"} yet`} guide="models-on-your-asset-tree" className="models-landing"
-                  actions={landingItems.map((it) => ({ ...it, primary: it.id === "model-attach-fit-life", onSelect: () => attachAt(posRow.key, it.id) }))}>
-        A life model says how this position fails over time. Fit one from its failure history, or type in parameters you
-        already have (from a data sheet or handbook). The row's ⋯ menu has the other ways: a saved model, the data
-        library, its class, an RBD or a parts-count prediction.
-      </TabLanding>
+      {neverFailsHere ? (
+        <TabLanding title={`${posRow.ref.name || "This position"}: ${NEVER_FAILS.toLowerCase()}`} guide="models-on-your-asset-tree" className="models-landing"
+                    actions={[{ id: "can-fail", label: "It can fail", onSelect: () => markNeverFails(posRow.key, false),
+                      ...(viewOnly ? { disabled: true, reason: viewOnly } : {}) }]}>
+          Marked as never failing, so it needs no life model. An RBD built from what it sits in draws it as a block
+          that is always working.
+        </TabLanding>
+      ) : (
+        <TabLanding title={`No model on ${posRow.ref.name || "this position"} yet`} guide="models-on-your-asset-tree" className="models-landing"
+                    actions={[...landingItems.map((it) => ({ ...it, primary: it.id === "model-attach-fit-life", onSelect: () => attachAt(posRow.key, it.id) })),
+                      { id: "never-fails", label: NEVER_FAILS, onSelect: () => markNeverFails(posRow.key, true),
+                        ...(viewOnly ? { disabled: true, reason: viewOnly } : {}) }]}>
+          A life model says how this position fails over time. Fit one from its failure history, or type in parameters you
+          already have (from a data sheet or handbook). A part that never fails (a frame) needs none: mark it so. The row's
+          ⋯ menu has the other ways: a saved model, the data library, its class, an RBD or a parts-count prediction.
+        </TabLanding>
+      )}
     </div>
   ) : null;
   const missionSide = missionRow ? (
