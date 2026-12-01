@@ -70,3 +70,15 @@ def test_over_mcp(env):  # noqa: F811
         return _ok(await _do(client, "maintenance", "positions.update", position_id=p["id"], never_fails=True))
 
     assert _session(env["token"], flow)["never_fails"] is True
+
+
+def test_an_unbuilt_design_class_has_costs(m):
+    """A design position's costs fold reads its class before any item is built from it."""
+    product = m.create_product("PS-2 skid", part_number="PS-2")["id"]
+    pump = m.create_position("Pump A", parent_id=product)["id"]
+    got = m.position_class(f"design:{pump}")
+    assert got["class_key"] == f"design:{pump}" and got["positions"] == 0
+    m.set_class_costs(f"design:{pump}", planned_cost=3000, failure_cost=14000)
+    assert m.position_class(f"design:{pump}")["costs"]["failure_cost"] == 14000
+    with pytest.raises(NotFound):
+        m.position_class("design:nope")

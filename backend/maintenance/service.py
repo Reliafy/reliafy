@@ -14678,15 +14678,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             name = "" if p["id"] in designs else self._class_key(p)
             if not name or p.get("retired"):
                 continue
-            entry = classes.setdefault(name, {**self._class_view(name), "positions": 0, "fitments": 0,
-                                              "failures": 0})
-            if "costs" not in entry:
-                node = self.s.node(self.org, class_id(self.org, name)) or {}
-                entry["costs"] = {k: node.get(k) for k in ("planned_cost", "failure_cost", "availability_target",
-                                                           "downtime_hours", "downtime_rate")}
-                entry["model"] = node.get("model")
-                entry["replacement_cost"] = node.get("replacement_cost")
-                entry["documents"] = self.documents_of(class_id(self.org, name))
+            if name not in classes:
+                classes[name] = self._class_entry(name)
+            entry = classes[name]
             entry["positions"] += 1
             for f in self._fitments_at(p["id"]):
                 entry["fitments"] += 1
@@ -14742,9 +14736,22 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                                      "changes": {"replacement_cost": cost}})
         return self.position_class(name)
 
+    def _class_entry(self, name: str) -> dict:
+        """A class's view with nothing counted yet: its names, costs, model, replacement cost, documents."""
+        node = self.s.node(self.org, class_id(self.org, name)) or {}
+        return {**self._class_view(name), "positions": 0, "fitments": 0, "failures": 0,
+                "costs": {k: node.get(k) for k in ("planned_cost", "failure_cost", "availability_target",
+                                                   "downtime_hours", "downtime_rate")},
+                "model": node.get("model"), "replacement_cost": node.get("replacement_cost"),
+                "documents": self.documents_of(class_id(self.org, name))}
+
     def position_class(self, position_class: str) -> dict:
         key = self._resolve_class(position_class)
         found = key is not None and next((c for c in self.position_classes() if c["class_key"] == key), None)
+        if not found and key and key.startswith("design:"):
+            # A design position before any item is built from it: a class with no members yet, whose
+            # costs can be set on the product's design (they reach the positions built from it).
+            found = self._class_entry(key)
         if not found:
             raise NotFound(position_class)
         return {**found, "proposals": [p for p in self.proposals("pending")
