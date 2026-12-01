@@ -134,6 +134,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
 
   const blocks = detail?.blocks || [];
   const votes = detail?.votes || [];
+  // The measures besides time (landings, starts) its blocks count: each phase has a box for each.
+  const measures = detail?.measures || [];
   const unit = detail?.unit || "";
   const readOnly = !!detail?.rbd?.read_only;
   // A mission on a life model with no covariates is its length from a starting age: with one phase
@@ -377,6 +379,12 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             <PhaseDuration key={`${atRow.key}:${conv.clock}:${conv.perDay}`} duration={atRow.duration} conv={conv} disabled={readOnly}
                            onChange={(d) => patch(atRow.key, { duration: d })} />
           </Field>
+          {measures.map((ms) => (
+            <Field key={ms} label={ms} help={`Blocks with a life in ${ms.toLowerCase()} wear by this count, not the duration.`}>
+              <QuantityInput label={`${ms} in ${atRow.name || "this phase"}`} suffix={ms.toLowerCase()} min="0" disabled={readOnly} placeholder="0"
+                             value={atRow.usage?.[ms] ?? ""} onChange={(x) => patch(atRow.key, { usage: { ...(atRow.usage || {}), [ms]: x } })} />
+            </Field>
+          ))}
         </div>
         <p className="mission-phase-line">{phaseLine(atRow, { blocks, votes })}</p>
         <MissionBlockGrid blocks={blocks} phases={[atRow]} readOnly={readOnly} onChange={patch} title="What runs in this phase" />
@@ -568,6 +576,15 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                                onChange={(e) => patch(row.key, { duration: e.target.value })} />
                         {u && <span className="cov-unit">{u}</span>}
                       </label>
+                      {measures.map((ms) => (
+                        <label key={ms} className="mission-phase-duration">
+                          <span className="sr-only">{ms} in phase {i + 1}</span>
+                          <input type="number" inputMode="decimal" min="0" step="any" value={row.usage?.[ms] ?? ""} placeholder="0" disabled={readOnly}
+                                 aria-label={`${ms} in ${row.name || `phase ${i + 1}`}`}
+                                 onChange={(e) => patch(row.key, { usage: { ...(row.usage || {}), [ms]: e.target.value } })} />
+                          <span className="cov-unit">{ms.toLowerCase()}</span>
+                        </label>
+                      ))}
                       <span className="mission-phase-result">
                         {res?.waiting || (needs.length && !res) ? (
                           <Chip tone="warning" title={`Needs a value: ${needs.join(", ")}`}>Needs values</Chip>

@@ -76,7 +76,10 @@ alone.
 The mission starts with one phase covering its whole length. Add phases, give
 each its covariates (a constant value, or a schedule over the phase) and say
 which blocks each needs, just as in
-the Missions and phases guide. The phases rule: the
+the Missions and phases guide. When a block's model counts landings, starts or
+cycles, each phase has a box for that count beside its duration (on the
+phase's details and in the mission editor): a phase of landings only can last
+no time and reads "40 landings" in the table. The phases rule: the
 mission's length is always their sum.
 
 ## The two answers

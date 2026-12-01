@@ -412,3 +412,24 @@ def test_a_named_mission_flies_from_the_blocks_ages_now_over_rest(client):
     listed = _ok(client.get(f"/api/rbds/{rbd}/missions"))["missions"]
     assert listed[0]["result"]["reliability"] == pytest.approx(new["reliability"])
     assert client.post(url, json={"current_state": {"nope": {"age": 1}}}).status_code == 422
+
+
+def test_986_a_mission_says_which_measures_its_phases_count_and_keeps_them_through_a_save(db):
+    """The Explorer's phase editor gets a box per measure besides time (landings) its blocks count,
+    and a save with the phases read back keeps each phase's landings, rates and demands."""
+    gear = {**_weibull(5000, 2), "unit": "landings"}
+    graph = {**_two_motors(), "nodes": [*_two_motors()["nodes"], _node("g", "Gear", gear)]}
+    phases = [{"name": "Take-off", "duration": 0.1, "usage": {"Landings": 1}},
+              {"name": "Survey landings", "duration": 0, "usage": {"Landings": 40}}]
+    g, m = rm.save(graph, name="Survey", phases=phases)
+    s = rm.summary(g, m)
+    assert s["measures"] == ["landings"]
+    assert s["phase_usage"] == [{"Landings": 1}, {"Landings": 40}]
+    d = rm.detail(db, OWNERS, g, rm.find(g, m["id"]))
+    assert d["measures"] == ["landings"]
+    # Saved again with the phases as read (what the Explorer sends): the counts are still there.
+    g2, m2 = rm.save(g, m["id"], None, rm.find(g, m["id"])["phases"])
+    assert [p.get("usage") for p in rm.find(g2, m2["id"])["phases"]] == [{"Landings": 1}, {"Landings": 40}]
+    # A diagram on hours alone counts nothing else: no measures, no phase_usage.
+    g3, m3 = rm.save(_two_motors(), name="Plain", phases=[{"name": "Run", "duration": 5}])
+    assert "measures" not in rm.summary(g3, m3) and "phase_usage" not in rm.summary(g3, m3)

@@ -48,7 +48,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from backend.services import covariate_binding as cb
-from backend.services import rbd_phases, rbd_tvc
+from backend.services import model_units, rbd_phases, rbd_tvc
 from backend.services.rbd_analysis import AnalysisError
 from backend.errors import client_message
 
@@ -622,6 +622,13 @@ def summary(graph: dict, mission: dict, results: Optional[dict] = None) -> dict:
            "phases": len(phases), "phase_names": [p["name"] for p in phases],
            "phase_durations": [float(p.get("duration") or 0) for p in phases],
            "duration": duration(phases), "unit": (graph or {}).get("unit") or ""}
+    measures = counted_measures(graph or {}, mission)
+    if measures:  # the measures besides time a phase can count (a box each in the phase editor)
+        out["measures"] = measures
+    if any(isinstance(p.get("usage"), dict) and p["usage"] for p in phases):
+        # What each phase counts besides time ({Landings: 40}), so a phase of landings only doesn't
+        # read "0 flight hours".
+        out["phase_usage"] = [dict(p.get("usage") or {}) for p in phases]
     if mission.get("own") and setup_of(graph):
         out["setup"] = setup_of(graph)
     if is_simple(graph, mission):
@@ -1144,6 +1151,32 @@ def _waiting(phase: dict, start: float) -> dict:
             "end": start + float(phase["duration"]), "waiting": True}
 
 
+def counted_measures(graph: dict, mission: Optional[dict] = None) -> list[str]:
+    """The measures besides time (landings, starts) a phase of this mission can count, as written:
+    each block's model in a unit of another kind from the diagram's (a one-shot or two-clock model
+    reads its own count), then any measure the mission's phases already count. The Explorer's
+    phase editor shows a box for each, as the builder's does."""
+    from backend.services import rbd_mission_clock
+    from backend.services.rbd_analysis import _operating_base
+    from backend.units import normalize_unit
+
+    diagram = (graph or {}).get("unit")
+    seen: dict[str, str] = {}
+    for node in (graph or {}).get("nodes") or []:
+        if not isinstance(node, dict) or node.get("type") not in ("component", "series", "parallel"):
+            continue
+        model = (node.get("data") or {}).get("model")
+        if not model_units.convertible_kind(model) or model.get("kind") in ("per_demand", "two_clock"):
+            continue
+        unit = str(model.get("unit") or "").strip()
+        if not model_units.other_kind(unit, diagram) or _operating_base(unit) == normalize_unit(diagram):
+            continue
+        seen.setdefault(normalize_unit(unit), unit)
+    for key, unit in rbd_mission_clock.counted_units((mission or {}).get("phases") or []).items():
+        seen.setdefault(key, unit)
+    return list(seen.values())
+
+
 # ---- a mission in full, for its pane and the tools --------------------------------------------
 
 def detail(db, owner_id, graph: dict, mission: dict, inputs_for: Optional[Callable] = None) -> dict:
@@ -1175,6 +1208,7 @@ def detail(db, owner_id, graph: dict, mission: dict, inputs_for: Optional[Callab
         phases.append({"name": p["name"], "covariates": rows,
                        "needs": sorted({b for r in rows for b in r["missing"]})})
     return {"mission": mission, "unit": (graph or {}).get("unit") or "", "blocks": blocks, "votes": votes,
+            "measures": counted_measures(graph or {}, mission),
             "covariates": got["rows"], "problems": got["problems"], "phases": phases,
             "series_warning": series_warning(graph or {})}
 

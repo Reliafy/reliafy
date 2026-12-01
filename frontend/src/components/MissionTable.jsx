@@ -3,7 +3,7 @@ import { listPositionMissions } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import TabLanding from "./TabLanding.jsx";
 import {
-  canAddMission, noMissionWhy, completesText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, lengthText, pct, phaseLengthText, phaseOfText, phasesText,
+  canAddMission, noMissionWhy, completesText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
   placeholderTitle, placeholderTone, ruleText,
 } from "../explorerMissions.js";
 
@@ -95,7 +95,7 @@ export function MissionCell({ r, col }) {
     case "phases":
       return <span className="ml-src" title={phasesText(m)}>{phasesText(m)}</span>;
     case "duration":
-      return m.phases ? <span className="ml-num">{lengthText(m.duration, m.unit)}</span> : <span className="rw-blank">—</span>;
+      return m.phases ? <span className="ml-num">{missionLengthText(m)}</span> : <span className="rw-blank">—</span>;
     case "reliability": {
       const text = completesText(m);
       if (!m.result) return <span className="rw-blank" title="Open it and Calculate">—</span>;
@@ -140,7 +140,7 @@ export function MissionModelCell({ r, col }) {
     const worked = isPhaseRow(r) ? r.ref.result?.waiting || r.ref.result?.completes != null : !!r.ref.mission.result;
     const chance = worked ? MissionCell({ r, col: { id: "reliability" } }) : null;
     const length = isPhaseRow(r) ? phaseLengthText(r.ref.phase, r.ref.mission.unit)
-      : r.ref.mission.phases ? lengthText(r.ref.mission.duration, r.ref.mission.unit) : "";
+      : r.ref.mission.phases ? missionLengthText(r.ref.mission) : "";
     if (!chance && !length) return <span className="rw-blank" title="Open it and Calculate">—</span>;
     return <span className="ml-num">{chance}{chance && length ? " · " : null}{length}</span>;
   }
@@ -166,7 +166,7 @@ export function missionPhoneRow(r, rollup) {
   const m = r.ref.mission;
   const done = m.result?.reliability != null;
   return {
-    line: [phasesText(m), m.phases ? lengthText(m.duration, m.unit) : null].filter(Boolean).join(" · "),
+    line: [phasesText(m), m.phases ? missionLengthText(m) : null].filter(Boolean).join(" · "),
     status: done && placeholderTone(m.result) ? <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{completesText(m)} · placeholders</Chip>
       : done ? <Chip tone="neutral" title="The chance the mission completes">{completesText(m)}</Chip>
       : m.result ? <Chip tone="warning">Needs values</Chip> : null,

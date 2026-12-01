@@ -579,3 +579,34 @@ test("a plain life model's mission is a length from a starting age: no phase row
   assert.equal(phasesText(d.rows.get(missionKey("r9", "mission")).ref.mission), "From its age now");
   assert.equal(startText({ start: { new: true } }), "From new");
 });
+
+test("#986: a phase's landings, two-clock rates and one-shot demands survive every Explorer save", async () => {
+  const { changedPhases, cleanPhases, editablePhase, movePhase, withNewPhase, phaseLengthText, missionLengthText } = await import("./explorerMissions.js");
+  const stored = [
+    { name: "Take-off", duration: 0.1, usage: { Landings: 1 }, demands: { gear: 1 }, usage_rates: { pump: 0.5 } },
+    { name: "Survey landings", duration: 0, usage: { Landings: 40 }, demands: { gear: 40 } },
+  ];
+  const detail = { mission: { phases: stored }, blocks: [{ id: "gear" }, { id: "pump" }], votes: [] };
+  // A save that only renames (the pane always sends its phases) gives back the same counts.
+  const renamed = changedPhases(detail, (rows) => rows.map((r, i) => (i === 0 ? { ...r, name: "Departure" } : r)));
+  assert.deepEqual(renamed.errors, []);
+  assert.deepEqual(renamed.phases[0], { ...stored[0], name: "Departure" });
+  assert.deepEqual(renamed.phases[1], stored[1]);
+  // Reload (read the saved phases back into the pane) and save again: still the same.
+  const again = cleanPhases(renamed.phases.map(editablePhase), { blocks: detail.blocks });
+  assert.deepEqual(again.phases, renamed.phases);
+  // Moving and adding keep them too; a block no longer in the RBD drops its own entries.
+  assert.deepEqual(changedPhases(detail, (rows) => movePhase(rows, 1, -1)).phases[0].usage, { Landings: 40 });
+  assert.deepEqual(changedPhases(detail, withNewPhase).phases[1].demands, { gear: 40 });
+  assert.equal(changedPhases({ ...detail, blocks: [{ id: "gear" }] }, (r) => r).phases[0].usage_rates, undefined);
+  // A count typed in the pane is saved as a number; a negative one is refused in words.
+  const typed = cleanPhases([editablePhase({ name: "A", duration: 0, usage: { Landings: "12", Starts: "" } })]);
+  assert.deepEqual(typed.phases[0].usage, { Landings: 12 });
+  assert.deepEqual(cleanPhases([editablePhase({ name: "A", duration: 0, usage: { Landings: "-1" } })]).errors,
+    ["“A”: its landings must be a number of 0 or more."]);
+  // A phase of landings only reads as its landings, not "0 flight hours".
+  assert.equal(phaseLengthText({ duration: 0, usage: { Landings: 40 } }, "flight hours"), "40 landings");
+  assert.equal(phaseLengthText({ duration: 0.5, usage: { Landings: 1 } }, "hours"), "0.5 hours · 1 landing");
+  assert.equal(phaseLengthText({ duration: 2 }, "hours"), "2 hours");
+  assert.equal(missionLengthText({ duration: 0.1, unit: "hours", phase_usage: [{ Landings: 1 }, { Landings: 40 }] }), "0.1 hours · 41 landings");
+});
