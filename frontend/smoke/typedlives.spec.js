@@ -76,20 +76,20 @@ test("New model › Enter parameters: an exponential takes its MTBF first and wa
     await page.getByLabel("Model name").fill(`Avionics MTBF ${width} ${Date.now()}`);
     await choose(page.getByRole("combobox", { name: "Distribution" }), "exponential");
     await page.getByRole("combobox", { name: "Unit of the times" }).fill("flight hours");
-    // MTBF is chosen first; the rate it means shows under it.
-    await expect(page.getByRole("radio", { name: /^MTBF/ })).toBeChecked();
+    // One box, the MTBF (#1013: no radios); the rate it means shows under it.
+    await expect(page.getByRole("radio", { name: /^MTBF/ })).toHaveCount(0);
     const mtbf = page.getByRole("textbox", { name: /^MTBF \(mean flight hours between failures\)/ });
     await mtbf.fill("2500");
     await expect(page.getByText("Failure rate 0.0004 per flight hour")).toBeVisible();
     await expect(page.getByTestId("exp-life-odd")).toHaveCount(0);
     // The persona's slip: 2,500 given as a failure rate. Warned, and one click puts it right.
-    await page.getByRole("radio", { name: /^Failure rate/ }).check();
+    await page.getByRole("button", { name: "Give a failure rate instead" }).click();
     await page.getByRole("textbox", { name: /^Failure rate \(failures per flight hour\)/ }).fill("2500");
     const odd = page.getByTestId("exp-life-odd");
     await expect(odd).toContainText("2,500 failures every flight hour is an MTBF of 0.0004 flight hours");
     expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
     await odd.getByRole("button", { name: "Use 2500 as the MTBF" }).click();
-    await expect(page.getByRole("radio", { name: /^MTBF/ })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Give a failure rate instead" })).toBeVisible();
     await expect(mtbf).toHaveValue("2500");
     await expect(odd).toHaveCount(0);
     if (width > 720) {

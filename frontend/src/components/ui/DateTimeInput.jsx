@@ -49,6 +49,8 @@ export const DateInput = forwardRef(function DateInput({
   const picker = useRef(null);
   const year = (value || "").slice(0, 4) || String(new Date().getFullYear());
   const { text, type, leave, bad } = useTyped(value, dayText, (t, loose) => parseDayText(t, { loose, year }), onChange);
+  // Text that isn't a day, once left: what it takes, said under it (#1013: a red box with no hint).
+  const [left, setLeft] = useState(false);
   const w = wire(field, props);
   const invalid = w["aria-invalid"] || (bad || outOfRange(value, min, max) ? "true" : undefined);
   const open = () => {
@@ -57,11 +59,12 @@ export const DateInput = forwardRef(function DateInput({
     try { el.showPicker(); } catch { el.focus(); el.click(); }
   };
   return (
+    <>
     <span className={"ctl-group dti" + (disabled ? " is-disabled" : "")}>
       <input ref={ref} type="text" inputMode="text" autoComplete="off" spellCheck={false} placeholder="dd/mm/yyyy"
              {...props} {...w} aria-invalid={invalid} className={"ctl dti-text" + (className ? ` ${className}` : "")}
              value={text} disabled={disabled} readOnly={readOnly}
-             onChange={(e) => type(e.target.value)} onBlur={(e) => { leave(); onBlur?.(e); }} />
+             onChange={(e) => { setLeft(false); type(e.target.value); }} onBlur={(e) => { leave(); setLeft(true); onBlur?.(e); }} />
       {withPicker && <>
       <button type="button" className="ghost sm dti-btn" tabIndex={-1} disabled={disabled || readOnly} onClick={open}
               aria-label="Pick from a calendar" title="Pick from a calendar">
@@ -75,6 +78,8 @@ export const DateInput = forwardRef(function DateInput({
              disabled={disabled || readOnly} onChange={(e) => onChange?.(event(e.target.value))} />
       </>}
     </span>
+    {bad && left && <span className="dti-bad" role="status">Type a day: 02/03/2026, 2-3-2026, 02032026 or 2 Mar 2026.</span>}
+    </>
   );
 });
 

@@ -2342,6 +2342,8 @@ select.ctl { padding-right: var(--space-8); }
 .ctl-group > .ctl-unit { flex: 0 1 4.5rem; background-color: var(--bg-subtle); color: var(--text); }
 /* DateTimeInput.jsx: a date as "22 Nov 2026" and a time as "16:00", whatever the browser's language. */
 .ctl-group.dti { display: inline-flex; width: fit-content; position: relative; }
+/* Text left in a date field that isn't a day (#1013): what it takes, under it. */
+.dti-bad { display: block; margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--fs-13); }
 .ctl-group.dti > .ctl.dti-text { flex: 0 1 auto; width: 9.5em; }
 .ctl-group.dti > button.dti-btn { flex: none; min-height: 0; padding: 0 var(--space-2); border: 0; border-left: 1px solid var(--border);
   border-radius: 0 var(--radius-md) var(--radius-md) 0; color: var(--text-secondary); background: var(--bg-subtle); }

@@ -746,6 +746,12 @@ def describe(m, db, owners, hidden, links: list[dict], age: float | None = None)
         if link["model_type"] == "recurrent_model" and model is not None:
             model = repairable_rate_now(m, link, doc, model)
         text = (model or {}).get("bayes_source") or source_text(link)
+        if link.get("role") == "assigned" and doc is not None and link["model_type"] == "model" \
+                and not (link.get("source") or {}).get("adjusted"):
+            # A model typed in with where its numbers come from (#1013): "Supplier's figure: DS-200".
+            said = entered_source(doc)
+            if said:
+                text = said
         if (link.get("source") or {}).get("binding_words"):  # covariates fixed here (covariate_positions.py)
             text = f"{text} ({link['source']['binding_words']})"
         elif link.get("role") == "library" and doc is not None and link["model_type"] == "model":
@@ -1119,6 +1125,16 @@ def origin_text(link: dict, doc) -> str:
     if link.get("model_type") == "recurrent_model":
         return f"The system's age{f' in {unit}' if unit else ''}: failures and repairs counted from the start of records."
     return f"Age since new{f', in {unit}' if unit else ''}, as in the saved model."
+
+
+def entered_source(doc) -> str:
+    """Where a typed-in model's numbers come from, as saved with it (its notes' first line), or ""
+    for a fitted model or one saved without."""
+    spec = getattr(doc, "spec", None) or {}
+    if not spec.get("params_only"):
+        return ""
+    first = str(spec.get("notes") or "").strip().splitlines()
+    return first[0][:160] if first else ""
 
 
 def source_text(link: dict, position_name: str = "") -> str:

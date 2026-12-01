@@ -8,7 +8,7 @@ The one way to type in an exponential life (a constant failure rate). Use it in 
 
 ## Look
 
-"Give it as" (two radios, **MTBF** first and chosen by default, then **Failure rate**), then the one figure in a shared `Field` labelled with its unit ("MTBF (mean flight hours between failures)"). The other figure sits under it as the field's help ("Failure rate 0.0004 per flight hour"). A figure that means an MTBF under about an hour (in the unit's hours; under one of a unit of use) shows a `field-warning` line under it with a link button that takes the same number the other way. Radios wrap at phone width.
+One figure in a shared `Field`, the **MTBF** by default, labelled with its unit ("MTBF (mean flight hours between failures)"). The other figure sits under it as the field's help ("Failure rate 0.0004 per flight hour"). Under the field, a quiet link button switches to the other figure ("Give a failure rate instead" / "Give the MTBF instead"), clearing the box. No radio group: a supplier's MTBF is the common case and one box is all a first-timer sees (#1013: the radios and the field read as three near-identical MTBF choices). A figure that means an MTBF under about an hour (in the unit's hours; under one of a unit of use) shows a `field-warning` line under it with a link button that takes the same number the other way.
 
 ## Props
 
