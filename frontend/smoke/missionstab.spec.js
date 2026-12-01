@@ -234,3 +234,16 @@ test("new mission: its scope is said and can be widened to the whole asset", asy
   await expect(page).toHaveURL(new RegExp(`[?&]sel=${top.id}`));
   await expectHealthy(page, problems, { root: ".tx" });
 });
+
+test("missions tab at 400 px with no missions: the tree is the screen, nothing scrolls sideways", async ({ page, request, problems }) => {
+  const tag = `mtp${Date.now()}`;
+  const site = await postOk(request, `${M}/positions`, { name: `Camp generator with a long name ${tag}` });
+  await postOk(request, `${M}/positions`, { name: `Engine ${tag}`, parent_id: site.id });
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${site.id}&sel=${site.id}&tab=missions`);
+  await expect(nameRow(page, `Engine ${tag}`)).toBeVisible();
+  // No landing card squeezing the tree: the row's ⋯ menu has New mission… on a phone.
+  await expect(page.locator(".missions-landing")).toHaveCount(0);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await expectHealthy(page, problems, { label: "missions tab empty 400 px" });
+});

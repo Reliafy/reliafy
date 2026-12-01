@@ -3,8 +3,8 @@ below it, at any depth (the Explorer aggregates downwards, Derryn 22 Nov 2026).
 
 One read for the node, never one per position: the positions below it, the items
 fitted to them, the tasks on those positions and items (and on the places, for a
-location), the failure modes and the models linked to them, and the failure
-reports filed at them. Each count is split into ``here`` (the node's own: a
+location), the measurement points (counters and readings) on them, the failure
+modes and the models linked to them, and the failure reports filed at them. Each count is split into ``here`` (the node's own: a
 position and the item fitted there, or a place itself) and ``inside`` (everything
 below it). "Below" is the Explorer's own (``Maintenance.subtree_ids``), cut to the
 asset opened (``within``: the Explorer's ``?root=``), so another asset's records
@@ -16,7 +16,8 @@ shared between them, so adding it up per position would count it more than once.
 
 from __future__ import annotations
 
-KEYS = ("positions", "items", "tasks", "failure_modes", "models", "failure_reports", "open_reports")
+KEYS = ("positions", "items", "tasks", "points", "failure_modes", "models", "failure_reports", "open_reports")
+POINTS_BELOW = 6  # the points below a node its Summary lists, each with where it lives
 
 
 def _blank() -> dict:
@@ -24,9 +25,13 @@ def _blank() -> dict:
 
 
 def rollup(m, node_id: str, within: str | None = None) -> dict:
-    """{node: {id, kind, name}, here: {...}, inside: {...}}, each with the counts in KEYS.
-    positions and items are what's inside (a position's own fitted item is a fact about it,
-    on its Summary); ``here.items`` is 1 when an item is fitted to the node itself."""
+    """{node: {id, kind, name}, here: {...}, inside: {...}, points_below: [...]}, each with the
+    counts in KEYS. positions and items are what's inside (a position's own fitted item is a fact
+    about it, on its Summary); ``here.items`` is 1 when an item is fitted to the node itself.
+    ``points_below``: the first POINTS_BELOW measurement points below the node (on positions
+    inside it or the items fitted there), nearest first, each as ``Maintenance.point`` gives it
+    with ``subject`` {id, name, within}: the position it lives on, so the Summary can list a
+    counter on a part below and say where it is."""
     from backend.maintenance import service as sv
 
     # One read of the tree's shape (what's where and fitted), never what's on each position.
@@ -56,6 +61,29 @@ def rollup(m, node_id: str, within: str | None = None) -> dict:
         bucket = None if t.get("retired") else side(on.get(t["id"]))
         if bucket is not None:
             bucket["tasks"] += 1
+
+    below: list[tuple[int, str, str, str, str]] = []  # (depth, position's name, name, point id, position id)
+    depth: dict[str, int] = {}  # how deep each position holding a point sits (nearest first)
+    for mp in m.s.nodes(m.org, "MeasurementPoint"):
+        held = on.get(mp["id"])
+        bucket = None if mp.get("retired") else side(held)
+        if bucket is None:
+            continue
+        bucket["points"] += 1
+        pid = fitted.get(held, held)
+        if bucket is inside and pid in positions:
+            if pid not in depth:
+                depth[pid] = len(m._position_path(pid))
+            below.append((depth[pid], (rows[pid].get("name") or "").lower(), (mp.get("name") or "").lower(),
+                          mp["id"], pid))
+    points_below = []
+    for *_order, point_id, pid in sorted(below)[:POINTS_BELOW]:
+        row = m.point(point_id)
+        row.pop("readings", None)
+        row.pop("changes", None)
+        row["subject"] = {"id": pid, "name": rows[pid].get("name") or m.s.node(m.org, pid).get("name") or "",
+                          "within": m._within(pid)}
+        points_below.append(row)
 
     modes = {fm["id"] for fm in m.s.nodes(m.org, "FailureMode") if not fm.get("retired") and not fm.get("merged_into")}
     counted: set[str] = set()
@@ -87,4 +115,4 @@ def rollup(m, node_id: str, within: str | None = None) -> dict:
                 bucket["open_reports"] += r.get("status") in sv.OPEN_REPORT_STATUSES
 
     return {"node": {"id": node["id"], "kind": node["label"].lower(), "name": node.get("name") or ""},
-            "design": bool(design), "here": here, "inside": inside}
+            "design": bool(design), "here": here, "inside": inside, "points_below": points_below}

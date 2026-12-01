@@ -504,7 +504,7 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
         if unknown and "unknown" not in note:
             note += f"; {since}"
     return {**base, "age": float(use["age"]), "basis": use.get("basis") or "counter", "note": note,
-            **({"counter": counter} if counter else {})}
+            **({"counter": counter} if counter else {}), **({"projected": use["projected"]} if use.get("projected") else {})}
 
 
 COUNT_MEASURES = ("landings", "cycles", "starts")

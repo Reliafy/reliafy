@@ -138,3 +138,22 @@ def test_a_position_shown_above_the_place_opened_counts_what_is_inside_it(m, db)
     # A position with nothing inside the asset opened is still refused.
     with pytest.raises(Invalid):
         rollup.rollup(m, t["other"], within=t["site"])
+
+
+def test_rollup_counts_points_below_and_lists_them_with_where_they_live(m, db):
+    """A counter on a part below a position (BP-1's seal): counted below, and listed with where it
+    lives, so the position's Summary never says "Nothing measured" while one sits below it."""
+    t = _tree(m, db)
+    hours = m.add_point(t["station"], "Station hours", kind="counter", unit="hours")["id"]
+    m.record_reading(hours, 120, on=_day(m, 1))
+    out = rollup.rollup(m, t["station"])
+    # Its own counter here; the vibration points on A1, B1 and B2 below.
+    assert (out["here"]["points"], out["inside"]["points"]) == (1, 3)
+    below = out["points_below"]
+    assert [p["name"] for p in below] == ["Vibration"] * 3
+    assert [p["subject"]["name"] for p in below] == ["Pump A1", "Pump B1", "Pump B2"]
+    assert below[0]["subject"]["within"] == "Station › Train A" and below[0]["reading"] is not None
+    assert "readings" not in below[0] and all(p["id"] != hours for p in below)
+    # A train: only its own branch's.
+    assert [p["subject"]["name"] for p in rollup.rollup(m, t["b"])["points_below"]] == ["Pump B1", "Pump B2"]
+    assert rollup.rollup(m, t["Pump B1"])["points_below"] == []

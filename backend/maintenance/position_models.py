@@ -937,7 +937,11 @@ def ages_now(m, fetch, position_id: str) -> list[dict]:
             held = m.s.out(m.org, counter["id"], "ON")
             row["counter"] = {"id": counter["id"], "name": counter.get("name") or "",
                               "on": held and {"id": held[0]["id"], "name": held[0].get("name") or "",
-                                              "kind": held[0]["label"].lower()} or None}
+                                              "kind": held[0]["label"].lower()} or None,
+                              "reading": counter.get("reading"), "read_on": counter.get("read_on")}
+            # Read some days ago: the age is the reading plus what its plan (or rate) adds since.
+            if got.get("projected"):
+                row["projected"] = {"added": round(float(got["projected"]["added"]), 2), "by": got["projected"]["by"]}
         out.append(row)
     return out
 

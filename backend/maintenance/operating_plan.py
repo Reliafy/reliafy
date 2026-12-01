@@ -373,5 +373,16 @@ def describe(plan: dict) -> str:
     runs = sum(len(s["runs"]) for s in plan.get("specific") or [])
     if runs:
         end = max(s["covers"][1] for s in plan["specific"])
-        text += f"; {runs} set run{'s' if runs != 1 else ''} first, to {end.replace('T', ' ')}"
+        text += f"; {runs} set run{'s' if runs != 1 else ''} first, to {moment_words(end)}"
     return text
+
+
+def moment_words(moment: str) -> str:
+    """A plan's moment as the app writes dates: "21 Dec 2026, 02:00"; "21 Dec 2026" at midnight."""
+    text = str(moment).replace(" ", "T")
+    try:
+        when = datetime.fromisoformat(text)
+    except ValueError:
+        return str(moment)
+    day = f"{when.day} {when.strftime('%b')} {when.year}"
+    return day if (when.hour, when.minute) == (0, 0) else f"{day}, {when:%H:%M}"
