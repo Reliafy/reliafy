@@ -472,7 +472,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false }) {
   );
 }
 
-// Forecast ›: the left menu's forecast tool filled in from this position and everything below it.
+// Forecast: the left menu's forecast tool filled in from this position and everything below it.
 // Visible here (the persona runs, Dec 2026: the row menu's Open in › on the Maintenance tab went
 // unfound), the tool itself stays in the left menu.
 function Forecast({ r }) {
@@ -480,7 +480,7 @@ function Forecast({ r }) {
   const root = new URLSearchParams(search).get("root");
   return (
     <Section title="Forecast" tip="Failures, spares, labour hours and costs to expect, from the models, ages, operating plan and costs recorded here and below. Opens the forecast tool filled in; nothing here changes.">
-      <ForecastLinks row={r} root={root} />
+      <ForecastLinks row={r} root={root} lead={false} />
     </Section>
   );
 }

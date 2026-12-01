@@ -126,8 +126,8 @@ part multiply. Nothing is saved.
 
 ## Start from the Explorer
 
-A position's **Summary** tab in the Explorer has **Forecast ›** with **Cost**,
-**Spares** and **Hours** (the **Operations** tab has it in the heading). On the
+A position's **Summary** tab in the Explorer has a **Forecast** section with **Cost**,
+**Spares** and **Hours** buttons (the **Operations** tab has it in the heading). On the
 **Maintenance** tab, a position, a task or a work package has **Open in ›** in
 its menu: **Optimise**, **Spares forecast**, **Hours forecast** and **Cost
 forecast**. Each opens the tool on that row and everything below it,

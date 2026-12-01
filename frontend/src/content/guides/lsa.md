@@ -61,7 +61,8 @@ A task's labour, parts and a typed cost also show as rows under it in the tree
 only when they're set; open the task's arrow to see them. Click one to open the
 task at that part. They aren't tasks: no count includes them.
 
-**Add task…** on a row's **More actions (…)** adds one to that position.
+**Add task…** in the heading (or on a row's **More actions (…)**) adds one to
+the position picked: a replacement every 4,000 hours, say.
 **Trade rates…** in the heading's **…** prices every task's labour.
 
 ### Import the plan you have
