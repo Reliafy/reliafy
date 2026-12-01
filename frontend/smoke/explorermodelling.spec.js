@@ -94,7 +94,9 @@ test("attach a sample model to a position, see its row and its details, then unl
   await expect(dialog).toHaveCount(0);
 
   const pos = row(page, pump.id);
-  await expect(pos.locator(".tt-rollup-t")).toHaveText("1 model");
+  // Picked, its row offers a second one (another failure mode) after its count.
+  await expect(pos.locator(".tt-rollup-t")).toHaveText("1 model · Add another life model…");
+  await expect(pos.getByRole("button", { name: "Add another life model…" })).toBeVisible();
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: SAMPLE }) });
   await expect(model.locator(".mt-c-kind")).toHaveText("Weibull");
   await expect(model.locator(".mt-c-source")).toContainText(`Assigned: ${SAMPLE}`);
@@ -198,7 +200,7 @@ test("an ALT model attached as fitted, and a prediction row from the parts list"
   await expect(pred.locator(".mt-c-kind")).toHaveText("Prediction (parts count)");
   await expect(pred.locator(".mt-c-source")).toContainText("Predicted from its parts list (parts count");
   await expect(pred.locator(".mt-c-numbers")).toContainText(/MTBF [\d,]+ hours/);
-  await expect(row(page, ctl.id).locator(".tt-rollup-t")).toHaveText("1 model");
+  await expect(row(page, ctl.id).locator(".tt-rollup-t")).toHaveText(/^1 model( · Add another life model…)?$/);
   await pred.locator(".tp-nm").click();
   await expect(side(page).getByRole("link", { name: "Open in Predictions" })).toBeVisible();
   await expect(side(page)).toContainText(`Bypass capacitor ${tag}`);

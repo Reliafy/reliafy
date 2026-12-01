@@ -43,8 +43,9 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
   // Its clock first: Calendar time, a length in months.
   await expect(page.getByRole("radiogroup", { name: "Clock" }).getByRole("radio", { checked: true })).toHaveText("Operating time");
   await page.getByRole("radio", { name: "Calendar time" }).click();
-  // Its visible label finds the one box (the unit beside it has a name of its own).
-  await page.getByLabel("Length").fill("12");
+  // Its visible label finds the one box (the unit beside it has a name of its own: "Measured in").
+  await page.getByLabel("Length", { exact: true }).fill("12");
+  await expect(page.getByLabel("Measured in")).toHaveCount(1);
   await choose(page.getByRole("combobox", { name: "Measured in" }), "months");
   await page.getByRole("radio", { name: "Its own duty" }).click();
   // Exactly one calendar is chosen (a segmented control).
