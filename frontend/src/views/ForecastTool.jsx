@@ -28,7 +28,8 @@ import {
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
-import { formatDate, formatMonth } from "../dates.js";
+import { formatDate } from "../dates.js";
+import { periodLabel } from "../positionForecast.js";
 import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
@@ -371,7 +372,7 @@ function FromRecords({ view, from, root }) {
           </>}
           {/* Kept on a refusal: an unsaved plan that was refused is changed or cleared here. */}
           <PlanWhatIf out={out} root={root} money={money} asked={planAsk} onAsk={setPlanAsk} busy={busy} />
-          {!refused && <ByPeriodRecords out={out} money={money} />}
+          {!refused && <ByPeriodRecords out={out} money={money} hoursView={view.value === "hours"} />}
         </Card>
       )}
     </div>
@@ -524,8 +525,9 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
 // By month (by week for a short window): each period's operating hours beside its work and failures, so
 // the map from dates to hours can be checked month by month; the hours are the opened position's own
 // (its plan, or its hours counter), else each position's below it that has its own (at most four shown,
-// all in the CSV). A total row, and Export CSV.
-function ByPeriodRecords({ out, money }) {
+// all in the CSV). A total row, and Export CSV. On the Hours forecast with no labour hours recorded,
+// open: the operating hours are then the hours there are to read (`hoursView`).
+function ByPeriodRecords({ out, money, hoursView = false }) {
   const word = out.of?.period === "week" ? "week" : "month";
   const all = hourColumns(out);
   const cols = all.slice(0, 4);
@@ -533,10 +535,13 @@ function ByPeriodRecords({ out, money }) {
   const sum = (key) => rows.reduce((a, r) => a + Number(r[key] || 0), 0);
   const failures = rows.some((r) => r.failures != null);
   const unplanned = rows.some((r) => r.unplanned_cost != null);
-  // A whole month reads "Dec 2026"; a part month or a week its first day ("7 Dec 2026").
-  const dayText = (d) => (word === "month" && d.endsWith("-01") ? formatMonth(d) : formatDate(d));
+  // A month reads "Dec 2026", the first one "Dec 2026 (from 2 Dec)" when the window starts part way
+  // through it; a week "Week of 7 Dec 2026".
+  const label = (r, k) => periodLabel(r, word, k === 0);
+  const noLabour = rows.every((r) => !(Number(r.labour_hours) > 0));
+  const open = hoursView && noLabour && all.length > 0;
   return (
-    <ResultDetails summary={`By ${word}`}>
+    <ResultDetails summary={open ? `By ${word}: operating hours` : `By ${word}`} open={open}>
       <div className="ft-period-actions">
         {all.length > 0 && <span className="rs-note">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
         <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
@@ -544,11 +549,11 @@ function ByPeriodRecords({ out, money }) {
       <div className="maint-scroll">
         <table className="lib-table ft-table">
           <caption className="sr-only">By {word}</caption>
-          <thead><tr><th scope="col">From</th>{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
+          <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
             <th scope="col" className="num">Tasks</th><th scope="col" className="num">Labour hours</th>
             <th scope="col" className="num">Planned</th><th scope="col" className="num">Failures</th><th scope="col" className="num">Unplanned</th></tr></thead>
           <tbody>{rows.map((r, k) => (
-            <tr key={r.start}><td>{dayText(r.start)}</td>{cols.map((c) => <td key={c.key} className="num">{c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`}</td>)}
+            <tr key={r.start}><td>{label(r, k)}</td>{cols.map((c) => <td key={c.key} className="num">{c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`}</td>)}
               <td className="num">{sig3(r.tasks)}</td><td className="num">{sig3(r.labour_hours || 0)} h</td>
               <td className="num">{money(r.planned_cost || 0)}</td><td className="num">{r.failures == null ? "—" : countText(r.failures)}</td>
               <td className="num">{r.unplanned_cost == null ? "—" : money(r.unplanned_cost)}</td></tr>

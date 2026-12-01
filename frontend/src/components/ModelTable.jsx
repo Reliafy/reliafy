@@ -26,7 +26,7 @@ import { optimisePath, setsLine } from "../taskOptimise.js";
 import { explorerHere } from "../products.js";
 import {
   MODEL_COLUMNS, b10Text, boundsLabel, countsText, enteredParams, enteredStart, fmt, forText, headline,
-  meanText, rowActions, unitWord, usedText, withBounds, ASSIGN_KINDS, assignGroups, sameNamed,
+  isLifeModelLink, meanText, rowActions, unitWord, usedText, withBounds, ASSIGN_KINDS, assignGroups, sameNamed,
 } from "../explorerModels.js";
 import { strategyHeadline } from "../positionStrategy.js";
 import "./MeasurementTable.css";
@@ -193,7 +193,7 @@ function ModelPlot({ curves, unit, name }) {
 // The details beside the table for a model row picked: what it says, where it came
 // from, the plot, its parameters with bounds, the data behind it, what uses it and
 // notes. Its actions go in the heading's "…" (onMenu).
-export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, headingRef, onMenu, onAction }) {
+export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, headingRef, onMenu, onAction, canEdit = true }) {
   const link = r.ref.link;
   const location = useLocation();
   const [state, setState] = useState({ id: null, data: null, error: null });
@@ -254,6 +254,13 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
             {link.stale && <p className="ml-stale" role="note">{link.stale}.</p>}
             {link.unit_check && <p className="ml-stale" role="note">{link.unit_check}</p>}
             {model.edited && <p className="rim-tquiet">{model.edited.text}.</p>}
+            {canEdit && isLifeModelLink(link) && (
+              // Kept on the model's panel (the offer after saving goes with the message): the same
+              // model on the other motors, legs or pumps, one model kept once.
+              <p className="rim-tquiet">
+                <button type="button" className="link sm" onClick={() => onAction(r, "model-use-on")}>Use it on other positions too…</button>
+              </p>
+            )}
             <p className="rim-tquiet">{link.source_text}. For: {forText(link)}.{" "}
               {link.model_type === "rbd" ? (
                 // The diagram in the RBD builder: in the table area, or on its own page.

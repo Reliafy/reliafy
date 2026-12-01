@@ -3,7 +3,7 @@ import { endOperatingPlan, getOperatingPlan, setOperatingPlan } from "../api.js"
 import { saveErrorText } from "../confirm.js";
 import { formatDate } from "../dates.js";
 import {
-  PLAN_KINDS, RATE_PER, WEEKDAYS, formFromPlan, hoursByDay, hoursShort, hoursWords, overnightTimes, parseRuns, planFromForm, planWords,
+  PLAN_KINDS, RATE_PER, WEEKDAYS, dailyRuns, formFromPlan, hoursByDay, hoursShort, hoursWords, overnightTimes, parseRuns, planFromForm, planWords,
   typicalWeek,
 } from "../operatingPlan.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
@@ -183,11 +183,43 @@ export function PlanKind({ form, set, disabled, fresh = false }) {
 // their span; the plan runs before and after them.
 export function SetRunsFirst({ form, set, disabled }) {
   if (form.kind === "runs") return null;
+  const add = (lines) => set({ specific: [form.specific.trim(), ...lines].filter(Boolean).join("\n") });
   return (
     <ResultDetails summary="Add runs on top (optional): a campaign or runs you know about" open={!!form.specific.trim()}>
+      <EveryDay onAdd={add} disabled={disabled} />
       <RunsBox label="Runs on top of the plan" value={form.specific} onChange={(v) => set({ specific: v })} disabled={disabled}
                hint="A two-week campaign over day shifts, say: one run a line. From the start of the first run's day to the end of the last, they're all the running there is; before and after, the plan you picked above runs as usual, with no gap." />
     </ResultDetails>
+  );
+}
+
+// The same run every day of a campaign ("Every day from 7 Dec to 20 Dec, 06:00 to 02:00"), added to the
+// runs box as one line a day, so 14 runs aren't typed out one by one.
+function EveryDay({ onAdd, disabled }) {
+  const [v, setV] = useState({ from: "", to: "", start: "", stop: "" });
+  const put = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
+  const got = dailyRuns(v);
+  const ready = !!got.lines;
+  const started = Object.values(v).some(Boolean);
+  return (
+    <div className="op-everyday" role="group" aria-label="The same run every day">
+      <div className="op-row">
+        <span>Every day from</span>
+        <DateInput value={v.from} onChange={put("from")} disabled={disabled} aria-label="First day" />
+        <span>to</span>
+        <DateInput value={v.to} min={v.from || undefined} onChange={put("to")} disabled={disabled} aria-label="Last day" />
+        <span>running</span>
+        <TimeInput value={v.start} onChange={put("start")} disabled={disabled} aria-label="Each day's start" />
+        <span>to</span>
+        <TimeInput value={v.stop} onChange={put("stop")} disabled={disabled} aria-label="Each day's stop" />
+        <button type="button" className="secondary sm" disabled={disabled || !ready}
+                onClick={() => { onAdd(got.lines); setV({ from: "", to: "", start: "", stop: "" }); }}>
+          {ready ? `Add ${got.n.toLocaleString("en-AU")} run${got.n === 1 ? "" : "s"}` : "Add the runs"}
+        </button>
+      </div>
+      {started && !ready && <p className="lib-date op-hint">{got.problem}</p>}
+      {ready && v.stop < v.start && <p className="lib-date op-hint">Each run ends at {v.stop} the next morning.</p>}
+    </div>
   );
 }
 

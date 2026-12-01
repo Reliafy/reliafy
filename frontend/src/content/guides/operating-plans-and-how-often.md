@@ -90,7 +90,10 @@ Two optional parts:
   appear or vanish at the handover. For example, a pump on day shifts (Every
   week, Monday to Friday 06:00 to 22:00) with a dredging campaign from 06:00
   to 02:00 every day from 7 to 20 December: pick **Every week** for the day
-  shifts, then list the 14 campaign runs here, one a line. **Runs** on its own
+  shifts, then fill in **Every day from** 7 Dec **to** 20 Dec **running**
+  06:00 **to** 02:00 and press **Add 14 runs**: the 14 campaign runs go in
+  the box, one a line, each ending at 02:00 the next morning. You can also
+  type, paste or import runs there. **Runs** on its own
   is for a position that runs only when you list it.
 
 Set **From** (the date the plan starts) and, if you like, a **Name** (*Day

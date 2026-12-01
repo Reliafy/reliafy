@@ -89,7 +89,7 @@ export default function MissionSetup({ value, onChange, withLength = false, with
         <Field label="Length" error={tried ? errs.length : null} help={lengthHelp}>
           <QuantityInput label="Length" placeholder={calendar ? "e.g. 12" : "e.g. 10"} disabled={disabled}
                          value={v.length?.value} onChange={(x) => set({ length: { ...(v.length || {}), value: x } })}
-                         units={unitsFor(v.clock).map((u) => ({ value: u, label: u === "hours" ? opWord : u }))} unitLabel="Length unit"
+                         units={unitsFor(v.clock).map((u) => ({ value: u, label: u === "hours" ? opWord : u }))} unitLabel="Measured in"
                          unit={lengthUnit} onUnitChange={(u) => set({ length: { ...(v.length || {}), unit: u } })} />
         </Field>
       )}

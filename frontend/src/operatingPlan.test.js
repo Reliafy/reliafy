@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek } from "./operatingPlan.js";
+import { dailyRuns, dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek } from "./operatingPlan.js";
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
@@ -115,4 +115,22 @@ test("booked runs: how many, first and last day, hours added up", () => {
   assert.deepEqual(bookedRuns(plan), { count: 3, from: "2027-01-04", to: "2027-01-18", hours: 38.5 });
   assert.equal(bookedRuns({ background: { kind: "continuous" } }), null);
   assert.equal(bookedRuns(null), null);
+});
+
+test("a campaign of the same run every day fills the runs box, one line a day", () => {
+  // The dredge's 14 runs, 7 to 20 Dec, 06:00 to 02:00 the next morning: 20 h each, 280 h in all.
+  const got = dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "02:00" });
+  assert.equal(got.n, 14);
+  assert.equal(got.lines[0], "2026-12-07 06:00, 2026-12-08 02:00");
+  assert.equal(got.lines[13], "2026-12-20 06:00, 2026-12-21 02:00");
+  const { runs, problems } = parseRuns(got.lines.join("\n"));
+  assert.deepEqual(problems, []);
+  assert.equal(runs.length, 14);
+  const hours = runs.reduce((t, [a, b]) => t + (Date.parse(`${b}Z`) - Date.parse(`${a}Z`)) / 3600000, 0);
+  assert.equal(hours, 280);
+  // A day shift stays on its day; mistakes are said.
+  assert.equal(dailyRuns({ from: "2026-12-07", to: "2026-12-07", start: "07:00", stop: "15:30" }).lines[0], "2026-12-07 07:00, 2026-12-07 15:30");
+  assert.match(dailyRuns({ from: "2026-12-08", to: "2026-12-07", start: "06:00", stop: "02:00" }).problem, /before the first/);
+  assert.match(dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "06:00" }).problem, /length/);
+  assert.match(dailyRuns({ from: "", to: "2026-12-20", start: "06:00", stop: "02:00" }).problem, /first and last days/);
 });
