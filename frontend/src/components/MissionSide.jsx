@@ -7,7 +7,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
 import { saveErrorText } from "../confirm.js";
 import {
-  BLOCK_STATES, MAX_PHASES, changedPhases, startText, completesText, covStatus, covValueText, isCovRow, isPhaseRow, isRuleRow, lengthText,
+  BLOCK_STATES, MAX_PHASES, changedPhases, startText, completesText, covStatus, covValueText, isCovRow, isPhaseRow, isRuleRow, lengthText, missionLengthText,
   pct, phaseKey, phaseOfText, phaseResult, phaseSettingsText, placeholderTitle, placeholderTone, ruleKey, ruleState, ruleText, covKey,
   withBlockState, withValue, isSchedule,
 } from "../explorerMissions.js";
@@ -81,7 +81,7 @@ export default function MissionSide({ r, phone, expanded, onExpand, onCollapse, 
     : isPhaseRow(r) ? phaseOfText(r.ref.phase) : "Mission";
   const where = isPhaseRow(r) ? `In ${m.name}` : isCovRow(r) || isRuleRow(r) ? `${r.ref.phase.name} · ${m.name}`
     : plainMission(m) ? (m.phases ? `${lengthText(m.duration, m.unit)} · ${startText(m).toLowerCase()}` : "No length yet")
-      : m.phases ? `${m.phases} phase${m.phases === 1 ? "" : "s"} · ${lengthText(m.duration, m.unit)}` : "No phases yet";
+      : m.phases ? `${m.phases} phase${m.phases === 1 ? "" : "s"} · ${missionLengthText(m)}` : "No phases yet";
 
   const props = { r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction, onSelect };
   return (
@@ -217,12 +217,20 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
   const [name, setName] = useState(r.ref.phase.name);
   const [len, setLen] = useState(r.ref.phase.duration ?? "");
   const [adding, setAdding] = useState(addRule);
+  // What the phase counts besides time (landings, starts): a box for each measure its blocks count.
+  const measures = m.measures || [];
+  const usedText = (u) => Object.fromEntries(measures.map((k) => [k, u?.[k] ?? ""]));
+  const [use, setUse] = useState(() => usedText(r.ref.phase.usage));
+  const useKey = JSON.stringify(r.ref.phase.usage || {});
   useEffect(() => { setName(r.ref.phase.name); setLen(r.ref.phase.duration ?? ""); }, [r.key, r.ref.phase.name, r.ref.phase.duration]);
+  useEffect(() => { setUse(usedText(r.ref.phase.usage)); }, [r.key, useKey, measures.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (addRule) setAdding(true); }, [addRule, r.key]);
   const unit = String(m.unit || "").toLowerCase();
   const n = Number(len);
   const lenOk = String(len).trim() !== "" && Number.isFinite(n) && n >= 0;
-  const changed = name.trim() !== r.ref.phase.name || (lenOk && n !== Number(r.ref.phase.duration));
+  const useOk = measures.every((k) => String(use[k] ?? "").trim() === "" || (Number.isFinite(Number(use[k])) && Number(use[k]) >= 0));
+  const useChanged = measures.some((k) => String(use[k] ?? "").trim() !== String(r.ref.phase.usage?.[k] ?? ""));
+  const changed = name.trim() !== r.ref.phase.name || (lenOk && n !== Number(r.ref.phase.duration)) || (useOk && useChanged);
   const ruled = new Set((settings.rules || []).map((x) => x.block));
   const free = (m.blocks || []).filter((b) => !ruled.has(b.id));
   return (
@@ -239,8 +247,8 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
 
       <form className="msd-form" onSubmit={(e) => {
         e.preventDefault();
-        if (!changed || !name.trim() || !lenOk) return;
-        savePhases(atPhase(index, () => ({ name: name.trim(), duration: n })), `Saved ${name.trim()}.`);
+        if (!changed || !name.trim() || !lenOk || !useOk) return;
+        savePhases(atPhase(index, (p) => ({ name: name.trim(), duration: n, ...(measures.length ? { usage: { ...(p.usage || {}), ...use } } : {}) })), `Saved ${name.trim()}.`);
       }}>
         <Field label="Name">
           <TextInput value={name} maxLength={80} disabled={!!viewOnly || busy} onChange={(e) => setName(e.target.value)} />
@@ -248,7 +256,14 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
         <Field label="Duration" error={lenOk ? null : "A duration of 0 or more."}>
           <QuantityInput label={`Duration${unit ? ` (${unit})` : ""}`} suffix={unit} min="0" value={len} disabled={!!viewOnly || busy} onChange={setLen} />
         </Field>
-        <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !changed || !name.trim() || !lenOk}>Save</button>
+        {measures.map((k) => (
+          <Field key={k} label={k} error={useOk || String(use[k] ?? "").trim() === "" || (Number.isFinite(Number(use[k])) && Number(use[k]) >= 0) ? null : "A count of 0 or more."}
+                 help={`Blocks with a life in ${k.toLowerCase()} wear by this count, not the duration.`}>
+            <QuantityInput label={`${k} in ${r.ref.phase.name}`} suffix={k.toLowerCase()} min="0" placeholder="0" value={use[k] ?? ""}
+                           disabled={!!viewOnly || busy} onChange={(x) => setUse((u) => ({ ...u, [k]: x }))} />
+          </Field>
+        ))}
+        <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !changed || !name.trim() || !lenOk || !useOk}>Save</button>
       </form>
 
       <section aria-labelledby={`msd-cov-${r.key}`}>

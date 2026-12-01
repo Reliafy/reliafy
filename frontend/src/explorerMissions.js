@@ -169,7 +169,7 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
           const set = (m.phase_settings || [])[i] || { covariates: [], rules: [] };
           const covs = (m.covariates || []).map((c) => ({ ...c, ...((set.covariates || []).find((x) => x.name === c.name) || {}) }));
           const under = [];
-          const phaseRef = { index: i, name, of: names.length, duration: lengths[i] ?? null };
+          const phaseRef = { index: i, name, of: names.length, duration: lengths[i] ?? null, usage: (m.phase_usage || [])[i] || null };
           for (const c of covs) {
             const ck = covKey(link.rbd.id, m.id, i, c.name);
             under.push(ck);
@@ -416,7 +416,24 @@ export function phasesText(m) {
 // A phase row's cells and phone line: "Phase 2 of 3".
 export const phaseOfText = (p) => `Phase ${p.index + 1} of ${p.of}`;
 // A phase row's own length, in its mission's unit: "0.25 hours" ("" when the read has none).
-export const phaseLengthText = (p, unit) => (p?.duration == null ? "" : lengthText(p.duration, unit));
+// A phase that counts landings or starts adds them ("40 landings"; "0.5 hours · 40 landings"), and
+// one of landings only (no time) reads as its landings, not "0 flight hours".
+export function phaseLengthText(p, unit) {
+  const counts = Object.entries(p?.usage || {}).filter(([, v]) => v != null && v !== "" && Number.isFinite(Number(v)))
+    .map(([u, v]) => lengthText(Number(v), u));
+  if (p?.duration == null) return counts.join(" · ");
+  if (counts.length && !Number(p.duration)) return counts.join(" · ");
+  return [lengthText(p.duration, unit), ...counts].join(" · ");
+}
+
+// A mission's length: its phases' time added up, with what they count besides ("2 hours · 42 landings").
+export function missionLengthText(m) {
+  const total = {};
+  for (const u of m?.phase_usage || []) {
+    for (const [k, v] of Object.entries(u || {})) if (Number.isFinite(Number(v))) total[k] = (total[k] || 0) + Number(v);
+  }
+  return phaseLengthText({ duration: m?.duration ?? 0, usage: total }, m?.unit);
+}
 
 // A mission row's ⋯ (Add a phase, then Open, Show the RBD, Delete…), a phase row's (Open…, Move
 // earlier, Move later, Delete…) and a position's (Add a mission, Open the RBD, Build…).
@@ -518,6 +535,11 @@ export function editablePhase(p = {}) {
     votes: { ...(p.votes || {}) },
     values: { ...(p.values || {}) },
     block_values: Object.fromEntries(Object.entries(p.block_values || {}).map(([k, v]) => [k, { ...v }])),
+    // What the phase counts besides time ({Landings: 40}), a two-clock block's rate in it and a
+    // one-shot block's demands: kept through every save, whether or not this pane edits them.
+    usage: { ...(p.usage || {}) },
+    usage_rates: { ...(p.usage_rates || {}) },
+    demands: { ...(p.demands || {}) },
   };
 }
 // A new phase, named "Phase <n>" from the count (i), skipping a name the phases given already have.
@@ -643,6 +665,26 @@ export function cleanPhases(rows, { blocks = [], votes = [] } = {}) {
       if (Object.keys(one).length) bv[id] = one;
     }
     if (Object.keys(bv).length) out.block_values = bv;
+    // How much of a measure besides time the phase uses ({Landings: 40}): numbers of 0 or more.
+    const use = {};
+    for (const [u, x] of Object.entries(r.usage || {})) {
+      if (String(x ?? "").trim() === "") continue;
+      const num = Number(x);
+      if (!Number.isFinite(num) || num < 0) errors.push(`${where}: its ${String(u).toLowerCase()} must be a number of 0 or more.`);
+      else use[u] = num;
+    }
+    if (Object.keys(use).length) out.usage = use;
+    // A two-clock block's rate in the phase and a one-shot block's demands (set in the builder or
+    // through the API) ride along for blocks still in the RBD.
+    for (const key of ["usage_rates", "demands"]) {
+      const kept = {};
+      for (const [id, x] of Object.entries(r[key] || {})) {
+        if (!ids.has(id) || String(x ?? "").trim() === "") continue;
+        const num = Number(x);
+        if (Number.isFinite(num) && num >= 0) kept[id] = num;
+      }
+      if (Object.keys(kept).length) out[key] = kept;
+    }
     return out;
   });
   return { phases, errors };
