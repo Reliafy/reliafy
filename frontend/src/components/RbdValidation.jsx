@@ -129,8 +129,8 @@ export function NeedsRates({ blocks, onOpenBlock = null }) {
   );
 }
 
-// Renders the outcome of a validate call: a green pass, an amber pass that
-// carries warnings (never green, #305), or a red panel that explains what
+// Renders the outcome of a validate call: a green pass, a neutral pass that
+// carries amber warnings (never green), or a red panel that explains what
 // makes the RBD invalid, and notes which nodes are simulated.
 // ``stale`` means the diagram has changed since this result was produced.
 export default function ValidationPanel({ validation, stale, onOpenBlock = null, onFixVote = null, onMakeRepeat = null }) {
@@ -173,7 +173,9 @@ export default function ValidationPanel({ validation, stale, onOpenBlock = null,
   const nonAnalyticList = Object.entries(nonAnalytic || {});
   const hasWarnings = !!warnings && warnings.length > 0;
   const okClass = "rbd-check " + (hasWarnings ? "rbd-check-caveat" : "rbd-check-ok");
-  const okIcon = hasWarnings ? "!" : "✓";
+  // The pass is a ✓ either way; with warnings the box is neutral and the
+  // warnings below it are amber, so a success never reads as a warning.
+  const okIcon = "✓";
 
   // "exact", "numerical (no simulation)" or "simulated": a route in words (#313:
 // the method is said in a sentence, not a badge per figure).

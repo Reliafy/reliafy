@@ -8,7 +8,7 @@ const DATA = {
   sentence: "In the last 30 days: 1 fleet alert fired, 1 refit moved its answer and 1 item was added.",
   counts: { items: 4, new: 1, changed: 0, refits: 2, refits_moved: 1, forecasts_moved: 0, alerts: 1,
     rcm_evidence: 0, runs: 0, runs_moved: 0 },
-  new: [{ collection: "rbds", type: "Block diagram", id: "d", name: "Skid", url: "/systems/b/d", at: "2026-10-09T00:00:00+00:00" }],
+  new: [{ collection: "rbds", type: "RBD", id: "d", name: "Skid", url: "/systems/b/d", at: "2026-10-09T00:00:00+00:00" }],
   changed: [],
   refits: [
     { id: "m1", name: "Pump life", url: "/models/m/m1", at: "2026-10-08T00:00:00+00:00", unit: "Hours", comparable: true,
@@ -26,7 +26,7 @@ const DATA = {
 
 test("rows put alerts and moved answers before new items, and held refits last", () => {
   const rows = changeRows(DATA);
-  assert.deepEqual(rows.map((r) => r.kind), ["Fleet alert", "Refit moved", "New block diagram", "Refitted"]);
+  assert.deepEqual(rows.map((r) => r.kind), ["Fleet alert", "Refit moved", "New RBD", "Refitted"]);
   assert.equal(rows[0].tone, "warning");
   assert.equal(rows[1].url, "/models/m/m1");
 });

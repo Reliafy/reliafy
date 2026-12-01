@@ -294,6 +294,25 @@ def list_items(db, model_id: str, owner_id: str | list[str], hidden=frozenset(),
     ]
 
 
+def items_by_model(db, models, read_owners, hidden=frozenset()) -> dict[str, list[TrackedItem]]:
+    """``{model_id: items}`` for every model in one query: each model's items as
+    :func:`list_items` reads them (the reader's owners plus the model's owner,
+    newest first, minus hidden ones), only the fields a list needs (no readings)."""
+    owners_of = {m.id: set(access.owner_in([*read_owners, m.owner_id])) for m in models}
+    out: dict[str, list[TrackedItem]] = {m.id: [] for m in models}
+    if not models:
+        return out
+    every = sorted(set().union(*owners_of.values()))
+    for d in db.tracked_items.find(
+        {"model_id": {"$in": list(out)}, "owner_id": {"$in": every}},
+        {"measurements": 0},
+    ).sort("created_at", -1):
+        if d["_id"] in hidden or d.get("owner_id") not in owners_of.get(d.get("model_id"), ()):
+            continue
+        out[d["model_id"]].append(from_doc(TrackedItem, d))
+    return out
+
+
 def get_item(db, model_id: str, item_id: str, owner_id: str) -> TrackedItem | None:
     return from_doc(
         TrackedItem,

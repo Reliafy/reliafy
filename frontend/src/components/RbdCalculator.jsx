@@ -6,6 +6,7 @@ import Plot from "./Plot.jsx";
 import { COLORWAY, DATA_INK, MUTED, bandPair, fitLine, pointMarker, referenceShape } from "../plotTheme.js";
 import { analyzeRbd, cancelRbdJob, getActiveRbdJob, getRbdJob, validateRbd } from "../api.js";
 import { hasSubsystems, placeholderNote } from "../rbdPlaceholders.js";
+import { missionOnly } from "../rbdMission.js";
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
 import ValidationPanel from "./RbdValidation.jsx";
 import { graphSignature, resultIsStale } from "../rbdSignature.js";
@@ -40,7 +41,7 @@ import { AT_TIME_NOTE, atTimeLead } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
-import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundText, timeInWords } from "../rbdCalcText.js";
+import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundText, timeInWords, upDownSplit } from "../rbdCalcText.js";
 import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { importanceRows } from "../rbdImportance.js";
@@ -1193,7 +1194,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           label: `Downtime ${over}`,
           value: (
             <>
-              <b>{formatNumber(exact.downtime, { sig: 3 })}{u}</b> down, <b>{formatNumber(Math.max(0, exact.window - exact.downtime), { sig: 3 })}{u}</b> up
+              <b>{upDownSplit(exact.window, exact.downtime).down}{u}</b> down, <b>{upDownSplit(exact.window, exact.downtime).up}{u}</b> up
             </>
           ),
         },
@@ -1678,10 +1679,13 @@ export default function RbdCalculator({
   const [customWindow, setCustomWindow] = useState(false); // "Custom" chosen: its number input shows
   const [top, setTop] = useState({ pending: true }); // What to improve's top lever, for the answer card
 
-  const unitLabel = graph.unit ? ` (${graph.unit})` : "";
+  const unitLabel = graph.unit ? ` (${unitInText(graph.unit)})` : "";
   // Calculate validates first when the diagram hasn't been checked (#300), so
   // it's only held back by a check that failed.
   const blocked = !!validation && !checkStale && !validation.can_calculate;
+  // Blocks counted only on the phases of a mission (landings): the answers over time have nothing to
+  // count them by, so Calculate asks for none; the phased mission below is the answer.
+  const countedOnly = !!validation && !checkStale ? missionOnly(validation) : "";
   const hpu = hoursPerUnit(graph.unit);
 
   // Blocks whose non-repairable model is a guessed starting point (the assistant marks
@@ -2012,6 +2016,10 @@ export default function RbdCalculator({
       }
     }
     if (!v?.can_calculate) return;
+    if (missionOnly(v)) {
+      setError(null);
+      return;
+    }
     setTop({ pending: true });
     runCalculation(force, opts);
   };
@@ -2137,8 +2145,10 @@ export default function RbdCalculator({
         // own action (a simulation, say) is the primary one.
         className={result && !stale && !dirty ? "secondary" : ""}
         onClick={() => calculate(false)}
-        disabled={blocked || checking || phase === "calculating"}
-        title={blocked ? "Fix the diagram's problems first (below)" : "Check the diagram and calculate"}
+        disabled={blocked || !!countedOnly || checking || phase === "calculating"}
+        title={blocked ? "Fix the diagram's problems first (below)"
+          : countedOnly ? `Some blocks count ${countedOnly}, which only the phased mission below counts: its answer is this diagram's.`
+          : "Check the diagram and calculate"}
       >
         {checking
           ? "Checking…"

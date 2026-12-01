@@ -207,3 +207,17 @@ export function blockCounts(resultNodes, graphNodes) {
   if (!more) return { blocks, text: "" };
   return { blocks, text: `${units.toLocaleString("en-US")} units${subs ? `, plus ${subs} sub-system${subs === 1 ? "" : "s"}` : ""}` };
 }
+
+// "4.73" down and "8,755" up over a year of 8,760 hours: the two add up to the
+// window as shown. Down keeps three significant figures; up is the window less
+// down, kept to at least four figures and never rounded coarser than a whole
+// unit (three figures turned 8,755.27 into "8,760", the whole window).
+export function upDownSplit(window, downtime) {
+  const w = Number(window);
+  const d = Number(downtime);
+  if (!Number.isFinite(w) || !Number.isFinite(d)) return { down: MISSING, up: MISSING };
+  const down = Math.min(Math.max(0, d), w);
+  const up = w - down;
+  const whole = up >= 1 ? Math.floor(Math.log10(up)) + 1 : 1;
+  return { down: formatNumber(down, { sig: 3 }), up: formatNumber(up, { sig: Math.max(4, whole) }) };
+}

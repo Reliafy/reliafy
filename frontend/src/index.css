@@ -3844,12 +3844,15 @@ h1 .chip,
   color: var(--success-text);
 }
 
-/* Valid, with warnings (#305): a box holding a caveat is never green. */
+/* Valid, with warnings: a box holding a caveat is never green, but the pass
+   itself isn't a warning either. A neutral box with a ✓ for the pass; the
+   caveats below it carry the amber (.rbd-check-warn). */
 .rbd-check-caveat {
-  border-color: var(--warning-border);
-  background: var(--warning-bg);
-  color: var(--warning-text);
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
 }
+.rbd-check-caveat > .rbd-check-icon { color: var(--success-text); }
 
 .rbd-check-bad {
   border-color: var(--danger-border);

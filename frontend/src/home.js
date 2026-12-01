@@ -5,8 +5,12 @@
 import { rcmDetail } from "./changes.js";
 import { formatDate, formatDay } from "./dates.js";
 import { datasetPath } from "./navigation.js";
+
 import { partsPath } from "./redirects.js";
 import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
+
+// A saved diagram in the Recent list, named as the menu names them ("RBDs").
+const RBD_KIND = "RBD";
 
 // Most rows each list shows (the counts above them are complete).
 export const ATTENTION_ROWS = 6;
@@ -167,7 +171,7 @@ export function recentRows({
       detail: m.detail, at: m.created_at })),
     ...own(datasets).map((d) => ({ key: `ds-${d.id}`, kind: "Dataset", name: d.name, url: datasetPath(d.id),
       detail: d.n_rows != null ? plural(d.n_rows, "row") : null, at: when(d) })),
-    ...own(rbds).map((r) => ({ key: `rbd-${r.id}`, kind: "Block diagram", name: r.name, url: `/systems/b/${r.id}`,
+    ...own(rbds).map((r) => ({ key: `rbd-${r.id}`, kind: RBD_KIND, name: r.name, url: `/systems/b/${r.id}`,
       detail: r.n_nodes != null ? plural(r.n_nodes, "block") : null, at: when(r) })),
     ...own(forecasts).map((f) => ({ key: `fleet-${f.id}`, kind: "Failure forecast", name: f.name,
       url: `/forecasts/${f.id}`, detail: f.n_items != null ? plural(f.n_items, "item") : null, at: when(f) })),

@@ -283,10 +283,8 @@ def save_process_from_params(
 def list_models(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
     shared_by = shares_service.shared_by_map(session, ctx.uid, "degradation_models") if ctx.is_personal else {}
     models = degradation_service.list_models(session, ctx.list_owners, ctx.hidden, shared=set(shared_by))
-    items_by_model = {
-        m.id: degradation_service.list_items(session, m.id, [*ctx.read_owners, m.owner_id], ctx.hidden)
-        for m in models
-    }
+    # Every model's items in one query, without their readings (a count and the health rollup).
+    items_by_model = degradation_service.items_by_model(session, models, ctx.read_owners, ctx.hidden)
     return {"models": [
         {**_model_summary(m, ctx, len(items_by_model[m.id])),
          "tracking": degradation_service.tracking_rollup(items_by_model[m.id]),
