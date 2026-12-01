@@ -53,7 +53,13 @@ The form asks for its name, then, under **Clock and length** and **What it runs 
   that count in hours needs a rate, and is refused with a message until it has
   one.
 - **Starting state:** **New**, or **As today**, each block at its item's age
-  now. A block with no age to read starts new, and the answers say which. A
+  now. **Starting ages** under the answers lists each block's age and where
+  it came from: its counter, the days since it was fitted, or 24 h a day when
+  it has no counter and no duty. A block with no age to read starts new, and
+  says why. A counter with no reading at the fitting date counts from 0 at
+  the fitting when it's on the position itself and the item went in new;
+  otherwise record its reading at fitting. A life in landings reads a
+  landings counter, never a cycles one. A
   new mission on an asset with items fitted starts As today; a product's
   design (no items) starts New. Switching between them works the answers
   out again at once, without saving; **Save** keeps the choice. As today on

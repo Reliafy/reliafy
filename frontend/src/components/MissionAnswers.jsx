@@ -33,6 +33,26 @@ export function OutOfDate({ stale, onRefresh = null, busy = false }) {
   );
 }
 
+// As today: each block's age and where it came from (its counter, its fitting date, 24 h a day with no
+// counter), or why it starts new (planning #996). Open when a block starts new, so the reason is seen.
+export function StartingAges({ answers }) {
+  const rows = answers?.setup?.from === "today" ? answers.start_ages || [] : [];
+  if (!rows.length) return null;
+  const fresh = rows.filter((r) => r.age == null).length;
+  return (
+    <details className="mission-plan" open={fresh > 0 || undefined}>
+      <summary>Starting ages ({rows.length} block{rows.length === 1 ? "" : "s"}{fresh ? `, ${fresh} with no age to read` : ""})</summary>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.block}>
+            <b>{r.label}</b>: {r.age == null ? <>starts new, because {r.reason}.</> : <>{fmt(r.age)} {r.unit}{r.note ? `, ${r.note}` : ""}.</>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null }) {
   if (error) return <p className="field-error" role="alert">{error}</p>;
   if (!answers) return <p className="rim-tquiet mission-wait" role="status">{busy ? "Working out the answers…" : "Changed: Save to work its answers out again."}</p>;
@@ -109,6 +129,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
             : "Blocks start at their items' ages today."}</li>
         {(answers.assumed || []).filter((a) => !heldSaidBeside(a, answers.covariate_schedules)).map((a) => <li key={a}>{a}</li>)}
       </ul>
+      <StartingAges answers={answers} />
       {answers.plan?.length > 0 && (
         <details className="mission-plan">
           <summary>The current maintenance plan on its positions ({answers.plan.length}, read only)</summary>

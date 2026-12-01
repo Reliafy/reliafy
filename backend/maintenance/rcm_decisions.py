@@ -341,7 +341,7 @@ _UNIT_ALIASES = {
     "wk": "weeks", "wks": "weeks", "week": "weeks",
     "mo": "months", "month": "months",
     "y": "years", "yr": "years", "yrs": "years", "year": "years",
-    "cycle": "cycles", "cyc": "cycles",
+    "cycle": "cycles", "cyc": "cycles", "landing": "landings", "ldg": "landings", "start": "starts",
     "kilometre": "km", "kilometres": "km", "kilometer": "km", "kilometers": "km",
     "mile": "miles", "mi": "miles",
     "operating hours": "hours", "op hrs": "hours",

@@ -492,9 +492,12 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
                     "note": f"its own {own['name']}, read {last['on']}"}
     use = class_fc._use_age(m, position["id"], fitment, u, age_only=True)
     if "reason" in use:
-        return {**base, "reason": use["reason"]}
+        return {**base, "reason": use["reason"] + _other_measure(m, position["id"], u)}
     counter = use.get("counter")
-    if counter:
+    if counter and use.get("zero"):
+        note = f"from its {counter['name']} (read {counter['read_on']}), {use['zero']['note']}"
+        base["zero"] = use["zero"]["how"]
+    elif counter:
         note = f"from its {counter['name']} (read {counter['read_on']}) {since}"
     else:
         note = use.get("note") or since
@@ -502,6 +505,23 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
             note += f"; {since}"
     return {**base, "age": float(use["age"]), "basis": use.get("basis") or "counter", "note": note,
             **({"counter": counter} if counter else {})}
+
+
+COUNT_MEASURES = ("landings", "cycles", "starts")
+
+
+def _other_measure(m: Maintenance, position_id: str, unit: str) -> str:
+    """A model's life is in one count (landings) and the position counts another (cycles): said, never
+    matched silently, since a cycle isn't always a landing (planning #996)."""
+    from backend.maintenance import service as svc
+
+    if unit not in COUNT_MEASURES:
+        return ""
+    for other in COUNT_MEASURES:
+        if other != unit and svc._use_counter_at(m.s, m.org, position_id, other) is not None:
+            return (f" (it has a {other} counter; its model's life is in {unit}, so that counter isn't read: "
+                    f"if each {other[:-1]} is a {unit[:-1]} here, add a {unit} counter)")
+    return ""
 
 
 def ages_for_graph(m: Maintenance, rbd_id: str, graph: dict) -> dict:

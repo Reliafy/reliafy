@@ -166,16 +166,65 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
         return {"reason": f"its {unit} counter needs two readings at least a day apart in the last year "
                           "for a usage rate"}
     start = svc._reading_at(readings, fitment["from"])
+    zero = None
     if start is None:
         since = [r for r in readings if r["on"] >= fitment["from"]]
         if not since:
             return {"reason": f"no {unit} reading since the item was fitted"}
-        start = since[0]["value"]
+        got = _zero_at_fitting(m, position_id, fitment, counter, since[0], per_day, unit)
+        if "reason" in got:
+            return got
+        start, zero = got["start"], got["zero"]
     last = readings[-1]
     # Read some days ago: what it has added since, at its rate.
     ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
     return {"age": max(0.0, float(last["value"]) - float(start) + ahead), "per_day": per_day, "basis": basis,
-            "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]}}
+            "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]},
+            **({"zero": zero} if zero else {})}
+
+
+def _fitted_new(m: Maintenance, fitment: dict) -> bool:
+    """Whether the fitment put the item in new: its date is known and the item was never fitted
+    anywhere before it."""
+    if fitment.get("from_precision") == svc.UNKNOWN:
+        return False
+    held = m.s.inn(m.org, fitment["id"], "IN")
+    if not held:
+        return False
+    return not any(f["id"] != fitment["id"] and f["from"] <= fitment["from"] for f in m._fitments_of(held[0]["id"]))
+
+
+def _zero_at_fitting(m: Maintenance, position_id: str, fitment: dict, counter: dict, first: dict,
+                     per_day: float | None, unit: str) -> dict:
+    """The counter's value when the item was fitted, for a counter whose readings all came after the
+    fitting (planning #996): never its first reading, which would make the use before that reading
+    vanish (a lone reading of 310 h read as age 0).
+
+    The rule: the position's own counter, with the item fitted new, counted from 0 at the fitting
+    (its readings are the item's use since it went in). Otherwise (a counter above the position,
+    or an item fitted used or on an unknown date) its first reading carried back to the fitting at
+    the counter's rate. With no rate either, the age before the first reading is unknown: refused in
+    words, saying which reading to add. {start, zero: {how, note}} or {reason}."""
+    on, value = fitment["from"], float(first["value"])
+    word = unit
+    own = svc._counter_on(m.s, m.org, position_id, unit)
+    if own is not None and own["id"] == counter["id"] and _fitted_new(m, fitment):
+        return {"start": 0.0, "zero": {"how": "fitted_new", "note": (
+            f"counted from 0 on {on}, when the item went in new (no reading at fitting; first reading "
+            f"{_num(value)} {word} on {first['on']})")}}
+    if per_day:
+        days = max(0, (date.fromisoformat(first["on"]) - date.fromisoformat(on)).days)
+        start = max(0.0, value - per_day * days)
+        return {"start": start, "zero": {"how": "projected", "note": (
+            f"carried back to {on} at its rate ({_num(per_day)} {word} a day): no reading at fitting; first reading "
+            f"{_num(value)} {word} on {first['on']}")}}
+    return {"reason": (f"its {counter['name']} starts at {_num(value)} {word} on {first['on']}, after the item was "
+                       f"fitted ({on}), so its age before then is unknown: add the counter's reading at fitting "
+                       "(0 if it went in new)")}
+
+
+def _num(x: float) -> str:
+    return f"{x:,.0f}" if abs(x) >= 100 else f"{x:,.3g}"
 
 
 def _planned(m: Maintenance, positions: list[dict], starts: list[str], end: str,

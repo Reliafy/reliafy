@@ -853,10 +853,13 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
       </Field>
       <Field label="Name" text={f.name}><input value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
       {counter ? (
-        <Field label="Counts"><Select value={f.unit} onChange={set("unit")}>
-          <option value="">Choose…</option>
-          {["hours", "cycles", "km", "starts", "tonnes", "litres"].map((u) => <option key={u} value={u}>{u}</option>)}
-        </Select></Field>
+        <>
+          <Field label="Counts"><Select value={f.unit} onChange={set("unit")}>
+            <option value="">Choose…</option>
+            {["hours", "cycles", "landings", "km", "starts", "tonnes", "litres"].map((u) => <option key={u} value={u}>{u}</option>)}
+          </Select></Field>
+          <p className="lib-date">A life model reads the counter in its own unit: a model in landings reads a landings counter, never a cycles one. Record its reading when the item is fitted (0 if it went in new).</p>
+        </>
       ) : setting ? (
         <>
           <p className="lib-date">A value someone sets. It holds until the next change: no alarm, never due.{workOrders ? " A work order can record each change." : ""}</p>
