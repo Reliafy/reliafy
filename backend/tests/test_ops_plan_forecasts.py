@@ -125,3 +125,56 @@ def test_hours_by_month_for_a_fleet_each_rig_on_its_own_plan(setting):
         {"Rig 1": 8760, "Rig 2": 2196, "Rig 3": 3276, "Rig 4": 4000}, abs=0.01)
     assert sum(got["Rig 3"]["hours"]) == pytest.approx(3276, abs=0.01)
     assert all(len(v["hours"]) == 12 for v in got.values())
+
+
+def _weibull_through(a0, a1, alpha=6000.0, beta=2.5):
+    """R(a1) / R(a0): the chance of no failure from age a0 to a1 (the closed form)."""
+    import math
+
+    return math.exp(-((a1 / alpha) ** beta - (a0 / alpha) ** beta))
+
+
+def test_a_window_that_starts_later_the_campaign_alone(setting):
+    m, db, fetch = setting
+    pump, _imp = dredge(m, db)
+    # From today to the end of 20 Dec (counter 2,952 h): 95.6% no failure (planning values).
+    to_20 = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 20, "unit": "days"})
+    assert 1 - to_20["totals"]["probability"] == pytest.approx(0.95601, abs=5e-4)
+    # The campaign alone: from 7 Dec (2,674 h: four day shifts on) for 14 days, to the end of 20 Dec (2,952 h),
+    # given it's working at the start: R(2,952) / R(2,674) = 0.9635 (from 06:00 to 02:00 exactly: 0.9632).
+    camp = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 14, "unit": "days"},
+                            start="2026-12-07")
+    assert (camp["start"], camp["end"]) == ("2026-12-07", "2026-12-20")
+    assert camp["of"]["starts_later"] and camp["of"]["span_text"] == "7 Dec 2026 to 20 Dec 2026"
+    assert 1 - camp["totals"]["probability"] == pytest.approx(_weibull_through(2674, 2952), abs=5e-4)
+    assert 1 - camp["totals"]["probability"] == pytest.approx(0.9632, abs=0.002)
+    # By week from Monday 7 Dec: 7 runs less the 2 h of Sunday's run past midnight, then 7 runs with those 2 h
+    # less the last run's 2 h past the window's end (2,952 − 2,674 = 278 h).
+    assert [r["hours"] for r in camp["rows"]] == pytest.approx([138, 140], abs=1e-6)
+    row = camp["models"][0]
+    assert row["age"] == pytest.approx(2674) and row["age_today"] == pytest.approx(2610)
+    assert "64 h more by the window's start on 7 Dec 2026" in row["rests_on"]
+    assert camp["answer"].startswith("From 7 Dec 2026 to 20 Dec 2026:")
+    assert any("given it starts working" in n for n in camp["notes"])
+    # A window in operating hours from a later start: 280 h from 7 Dec ends at 02:00 on 21 Dec, so the
+    # window's last day is 21 Dec.
+    hrs = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 280, "unit": "hours"},
+                           start="2026-12-07")
+    assert hrs["end"] == "2026-12-21" and "by 21 Dec 2026" in hrs["of"]["window"]["conversion"]
+    # From today the window is as before; a start in the past, or later than 10 years, is refused.
+    from backend.maintenance.service import Invalid
+
+    with pytest.raises(Invalid, match="today or later"):
+        fl.node_forecast(m, fetch, "position", pump, pump, start="2026-11-30")
+    same = fl.node_forecast(m, fetch, "position", pump, pump, 12, start=TODAY)
+    assert not same["of"]["starts_later"] and same["totals"]["failures"] == pytest.approx(0.803, abs=0.002)
+
+
+def test_a_later_window_a_year_from_march(setting):
+    m, db, fetch = setting
+    pump, _imp = dredge(m, db)
+    # 12 months from 1 Mar 2027: the impeller is aged by Dec–Feb's hours (488 + 336 + 320 = 1,144 h) to 3,754 h.
+    out = fl.node_forecast(m, fetch, "position", pump, pump, 12, start="2027-03-01")
+    assert (out["start"], out["end"]) == ("2027-03-01", "2028-02-29")
+    assert out["models"][0]["age"] == pytest.approx(2610 + 1144)
+    assert out["rows"][0]["hours"] == pytest.approx(368)

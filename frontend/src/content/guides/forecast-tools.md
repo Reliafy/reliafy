@@ -170,7 +170,15 @@ a follow-on there). A total
 with a gap says it's the **known** total; nothing is guessed.
 
 The window is from today: 12 months unless you set another number of days,
-weeks or months, or **operating hours**. Operating hours go on dates through
+weeks or months, or **operating hours**. **From** sets a later first day, to
+ask about a window in the future on its own: the chance of getting through a
+two-week campaign that starts next Monday, say. Each item in place today is
+aged to that day by the hours its position runs (its operating plan as it
+really is, else its hours rate, else all the time) and taken to be working
+then, so the chance of no failure is the chance of getting through the window
+given it starts working. The line under each life says the age it starts the
+window at ("2,610 h … 64 h more by the window's start on 7 Dec 2026, so
+2,674 h then"). Operating hours go on dates through
 the position's own duty, else the rate of its hours readings, and the answer
 says when they're reached ("Haul truck 7 runs 500 operating hours by 18 Dec
 2026, 25 days"). A position with neither is refused for a window in hours

@@ -653,12 +653,13 @@ def window_end(m, position_id: str, root, start, window) -> tuple:
 
 
 def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None,
-                  window=None) -> dict:
+                  window=None, start=None) -> dict:
     """The forecast with its lines for an Explorer node (Open in ›): a position and everything
     below it, one task (the position it's on, that task and the failures of the modes it serves),
-    or a work package (its tasks, from where they meet). From today for ``months`` whole months, or
-    for ``window`` {value, unit}: days, weeks, months or the opened position's operating hours
-    (:func:`window_end`)."""
+    or a work package (its tasks, from where they meet). From today (or ``start``, an ISO date
+    today or later: a window that starts in the future, each item aged to it through its plan and
+    taken to be working then) for ``months`` whole months, or for ``window`` {value, unit}: days,
+    weeks, months or the opened position's operating hours (:func:`window_end`)."""
     from datetime import date
 
     from dateutil.relativedelta import relativedelta
@@ -719,7 +720,8 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
             position_id = chains[0][-1]
     else:
         raise Invalid("Forecast a position, a task or a package.")
-    start = date.fromisoformat(m.today())
+    start = pf.window_start(m.today(), start)
+    later = start > date.fromisoformat(m.today())
     said = None
     if window in (None, "", {}):
         end = start + relativedelta(months=months) - relativedelta(days=1)
@@ -731,11 +733,13 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
 
     def run(plan=None):
         return pf.position_forecast(m, position_id, root, period, None, fetch=fetch, end=end.isoformat(),
-                                    task_ids=task_ids, whatif=plan)
+                                    task_ids=task_ids, whatif=plan, start=start.isoformat())
 
     out = run()
+    span = (f"{start.day} {start:%b %Y} to {end.day} {end:%b %Y}" if later else None)
     out["of"] = {"kind": kind, "id": str(node_id), "name": name, "months": months, "window": said,
-                 "period": period, "end": end.isoformat()}
+                 "period": period, "start": start.isoformat(), "end": end.isoformat(), "starts_later": later,
+                 "span_text": span}
     # Supporting tasks: each one's worth (dropped against as planned), and the what-if asked for.
     from backend.maintenance import support_whatif
 

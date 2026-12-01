@@ -88,6 +88,36 @@ def _check(period, periods) -> tuple[str, int]:
     return period, periods
 
 
+def window_start(today: str, start) -> date:
+    """A window's first day (``start``, an ISO date; default today): today or later, at most 10
+    years on. The window runs from 00:00 that day in the site's time."""
+    first = date.fromisoformat(today)
+    if start in (None, ""):
+        return first
+    try:
+        day = date.fromisoformat(str(start)[:10])
+    except ValueError:
+        raise Invalid("start is a date, such as 2026-12-07.") from None
+    if day < first:
+        raise Invalid(f"A forecast window starts today or later: from {_short(first)} on.")
+    if day > first + relativedelta(months=MAX_MONTHS):
+        raise Invalid("A forecast window starts at most 10 years ahead.")
+    return day
+
+
+def _carry(m: Maintenance, node: dict, root, today: date, start: date, strict: bool) -> dict:
+    """The hours a position runs from today to a later window's start (its map: plan, else hours
+    rate, else all the time, as the forecast counts them) and the days: {hours, days, start}."""
+    days = (start - today).days
+    pre = _hours_map(m, node, root, today, start, strict=strict)
+    if pre is None:
+        hours = 24.0 * days  # no duty and no rate: it runs all the time (running_clock)
+    else:
+        moment = datetime.combine(start, datetime.min.time())
+        hours = float(np.atleast_1d(pre["usage"].model_time([moment], unit="hours"))[0])
+    return {"hours": max(0.0, hours), "days": float(days), "start": start.isoformat()}
+
+
 def _until(start: date, end) -> date:
     """A horizon's last day, given (``end``, an ISO date): from today, at most 10 years on."""
     try:
@@ -586,12 +616,15 @@ class _Credited:
 
 
 def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, end_excl: date, period: str,
-                    link: dict | None = ..., mode_ids=None, windows=None, supporting=None, whatif=None):
+                    link: dict | None = ..., mode_ids=None, windows=None, supporting=None, whatif=None,
+                    carry: dict | None = None):
     """A life on the position (``link``; by default the model in use), forecast by period with
     the tasks of the failure modes it's for (``mode_ids``; None: all the position's) counted:
     (found, None) or (None, reason). ``windows(life_unit, usage)``: forecast in these windows
     instead of calendar periods (the forecast details by operating hours): their ends in the
-    life's unit from now, or a reason they can't be had."""
+    life's unit from now, or a reason they can't be had. ``carry`` (a window that starts after
+    today: {hours, days, start}): the item in place today is aged by the hours its plan gives (or the
+    days) until the window starts, and taken to be working then."""
     from repyability import NonRepairable
 
     from backend.maintenance import forecast as class_fc
@@ -663,6 +696,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         age = class_fc._calendar_age(m, pos["id"], fitment) / svc._DAYS_PER[unit]
         hours_text = "on the calendar (a life in calendar time)"
         age_text = f"{_num(age, 3):g} {unit} since it was fitted on {_short(fitment['from'])}"
+        added = (carry["days"] / svc._DAYS_PER[unit]) if carry else 0.0
     elif unit == "hours":
         if hours_map is None:
             # No plan and no counter rate: it runs all the time, 24 h a day (running_clock; Derryn, 21 Nov 2026).
@@ -689,6 +723,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         usage, hours_text = hours_map["usage"], hours_map["basis"]["text"]
         age_text = f"{age:,.0f} h since it was fitted on {_short(fitment['from'])}"
         lib_unit = "hours"
+        added = float(carry["hours"]) if carry else 0.0
     else:
         from backend.services import running_clock
 
@@ -708,6 +743,19 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     cost, cost_basis, consequence = _cost_per_failure(m, pos, mode_ids)
     end = end_excl - timedelta(days=1)
     effects = _task_effects(m, fetch, pos, mode_ids, unit, usage, hours_map, start, end)
+    age_now = float(age)
+    if carry:
+        # A window that starts later: today's item aged to the window's start, given it hasn't failed by
+        # then; a planned replacement due before the start renews it (age replacement counts from it).
+        age = age_now + added
+        if effects["every"] is not None:
+            if effects["resets"]:
+                age = age % effects["every"]
+            elif effects["since_renewal"] is not None and effects["since_renewal"] < added:
+                age = min(age, effects["since_renewal"])
+        word = "h" if lib_unit == "hours" else lib_unit
+        age_text += (f"; {_num(added, 6):,g} {word} more by the window's start on {_short(carry['start'])}, so "
+                     f"{_num(age, 6):,g} {word} then, given it's still working (no failure before the start)")
     policy = {}
     if effects["every"] is not None:
         # A planned replacement's own cost is the task's, counted with the tasks: none here.
@@ -755,6 +803,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     row = {
         **brief, "position": {"id": pos["id"], "name": pos.get("name", "")},
         "distribution": label, "unit": unit, "age": _num(age), "placeholder": placeholder,
+        "age_today": _num(age_now) if carry else None,
         "cost_per_failure": cost, "cost_basis": cost_basis,
         "failure_cost_each": consequence["failure_cost"], "downtime_hours_each": consequence["downtime_hours"],
         "downtime_rate": consequence["downtime_rate"], "response": consequence.get("response"),
@@ -1036,12 +1085,16 @@ def served_modes(m: Maintenance, task_ids) -> set:
 
 
 def position_forecast(m: Maintenance, position_id: str, root: str | None = None, period="month", periods=12,
-                      fetch=None, end=None, task_ids=None, strict: bool = False, whatif: dict | None = None) -> dict:
+                      fetch=None, end=None, task_ids=None, strict: bool = False, whatif: dict | None = None,
+                      start=None) -> dict:
     """The forecast for a position and everything under it: see the module docstring.
     ``fetch(model_type, model_id)`` opens a saved model (position_models.fetcher); without
     it, no failures are forecast. ``end`` (an ISO date): the horizon's last day instead of
     ``periods``. ``task_ids``: only these tasks, and the failures of the modes they serve (a
-    task's or a package's forecast). ``strict``: hours by a duty only (``_hours_map``)."""
+    task's or a package's forecast). ``strict``: hours by a duty only (``_hours_map``).
+    ``start`` (an ISO date, today or later; with ``end``): a window that starts in the future
+    (a campaign on its own). Each item in place today is aged to it through its position's
+    hours (its plan, else its hours rate, else all the time) and taken to be working then."""
     from backend.maintenance import schedule
 
     period, periods = _check(period, periods)
@@ -1050,12 +1103,16 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     pos = m._get(position_id, "Position")
     within = m.forecast_within(pos["id"], root)
     today = m.today()
+    first = window_start(today, start)
     if end not in (None, ""):
-        start = date.fromisoformat(today)
+        start = first
         end = _until(start, end)
         periods = None
+    elif first > date.fromisoformat(today):
+        raise Invalid("A window that starts later needs its end (or a window) too.")
     else:
         start, end = horizon(today, period, periods)
+    later = start > date.fromisoformat(today)
     end_excl = end + timedelta(days=1)
     calendar = schedule.UsageForecast.calendar(start, end_excl).by_period(period)
     starts = [d.date() if isinstance(d, datetime) else d for d in calendar.starts]
@@ -1143,14 +1200,17 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                     "next_due": view.get("next_due"), "rests_on": basis, "notes": list(due.notes)})
         if fetch is not None:
             here = {"id": node["id"], "name": node.get("name", "")}
+            carry = None
             lives, left_out = _lives_on(m, node)
             not_forecast.extend({**x, "position": here} for x in left_out)
             if served is not None:
                 lives = _lives_served(m, node, lives, served)
             for link, mode_ids in lives:
                 # A life in hours with no duty runs all the time (running_clock), strict or not.
+                if later and carry is None:
+                    carry = _carry(m, node, root, date.fromisoformat(today), start, strict)
                 found, why = _model_forecast(m, fetch, node, hours_map, start, end_excl, period, link, mode_ids,
-                                             supporting=supporting, whatif=whatif)
+                                             supporting=supporting, whatif=whatif, carry=carry)
                 if why:
                     not_forecast.append({**why, "position": here})
                 if found:
@@ -1266,11 +1326,15 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                            "text": f"{counted} failure mode{'s' if counted != 1 else ''} forecast here "
                                    f"{'have' if counted != 1 else 'has'} no failure cost: the unplanned cost leaves "
                                    "their failures out. Enter what a failure costs (listed under What to enter)."})
-    answer = _answer(end, totals, len(not_on_dates))
+    answer = _answer(end, totals, len(not_on_dates), start if later else None)
     words = (f"{len(tree)} position{'s' if len(tree) != 1 else ''} ({pos.get('name', '')} and everything inside "
              "it)" if len(tree) > 1 else pos.get("name", ""))
     notes = ["Each task is assumed done on its due date: an interval counts again from then; a pattern keeps its "
              "own dates.",
+             *([f"The window starts on {_short(start)}: each item in place today is aged to then by the hours its "
+                "position runs (its operating plan, else its hours rate, else all the time) and taken to be working "
+                "then, so a chance of no failure is the chance of getting through the window given it starts "
+                "working."] if later else []),
              "A failed item is assumed replaced at once with a like one.",
              "Expected failures count the maintenance on the failure modes each life is for: a replacement at "
              "its interval, and an on-condition check against its P-F interval (the warnings it misses fail)."]
@@ -1286,6 +1350,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     out = {
         "position": {"id": pos["id"], "name": pos.get("name", "")}, "root": root, "today": today,
         "period": period, "periods": periods, "start": start.isoformat(), "end": end.isoformat(),
+        "starts_later": later,
         "covers": words, "answer": answer, "range": RANGE_WORDS, "range_level": RANGE_LEVEL,
         "hours_basis": own_map["basis"]["text"] if own_map else None,
         "hours_source": own_map["basis"]["kind"] if own_map else None,
@@ -1302,15 +1367,16 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     return out
 
 
-def _answer(end: date, t: dict, left_out: int = 0) -> str:
+def _answer(end: date, t: dict, left_out: int = 0, start: date | None = None) -> str:
     """The answer first: "To 30 Nov 2027: 58 tasks, about 46 labour hours, $2,800 planned;
-    0.62 failures expected (0 to 1), about $2,990." """
+    0.62 failures expected (0 to 1), about $2,990." (a window that starts later: "From 7 Dec
+    2026 to 20 Dec 2026: …")."""
     parts = [f"{t['tasks']} task{'s' if t['tasks'] != 1 else ''}"]
     if t["labour_hours"]:
         parts.append(f"about {t['labour_hours']:,.0f} labour hours")
     if t["planned_cost"]:
         parts.append(f"${t['planned_cost']:,.0f} planned")
-    text = f"To {_short(end)}: " + ", ".join(parts)
+    text = (f"From {_short(start)} to {_short(end)}: " if start else f"To {_short(end)}: ") + ", ".join(parts)
     if t["failures"] is not None:
         lo, hi = t["failures_range"] or (None, None)
         rng = f" ({lo:g} to {hi:g}, 90% range)" if lo is not None and hi is not None else ""

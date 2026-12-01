@@ -129,3 +129,11 @@ test("hours by month for a fleet with no plan of its own: one column per positio
   assert.deepEqual(byPeriodCsv(out)[0].slice(2, 4), ["Rig 1: hours", "Rig 2: hours"]);
   assert.deepEqual(hourColumns({ rows: [{ hours: null }] }), []);
 });
+
+test("the headline for a window that starts later says from when to when", () => {
+  const out = { of: { starts_later: true, span_text: "7 Dec 2026 to 20 Dec 2026" },
+    lines: { lines: [], totals: { cost: { expected: 616, interval: [0, 14000], known: true, by_kind: { planned: 0 } } } } };
+  assert.match(headline(out, "costs").lead, /expected from 7 Dec 2026 to 20 Dec 2026 \(90% two-sided/);
+  const now = { of: { months: 12 }, lines: { lines: [], totals: { cost: { expected: 10, known: true } } } };
+  assert.match(headline(now, "costs").lead, /expected in the next 12 months/);
+});

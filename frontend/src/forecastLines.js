@@ -97,7 +97,8 @@ const horizon = (months) => (Number(months) > 12 && Number(months) % 12 === 0 ? 
 export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
   const tot = out.lines?.totals || {};
-  const when = out.of?.window?.text || horizon(out.of?.months || 12);
+  // "in the next 12 months"; a window that starts later, "from 7 Dec 2026 to 20 Dec 2026".
+  const when = out.of?.starts_later ? `from ${out.of.span_text}` : `in ${out.of?.window?.text || horizon(out.of?.months || 12)}`;
   if (view === "spares") {
     const sp = tot.spares || {};
     const likes = sp.like_items;
@@ -105,7 +106,7 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
     const parts = [];
     if (likes) parts.push(`${countText(likes.expected)} like items to replace failures (${countText(likes.interval[0])} to ${countText(likes.interval[1])}, 90% two-sided)`);
     for (const c of certain) parts.push(`${countText(c.expected)} × ${c.name}`);
-    return { lead: parts.length ? `${parts.join("; ")} in ${when}.` : `No spares recorded for this work in ${when}.`,
+    return { lead: parts.length ? `${parts.join("; ")} ${when}.` : `No spares recorded for this work ${when}.`,
       tiles: [], known: sp.known !== false, leavesOut: sp.leaves_out || [] };
   }
   const key = view === "hours" ? "hours" : "cost";
@@ -114,7 +115,7 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const known = t.known !== false;
   const word = key === "hours" ? "known hours" : "known costs";
   const range = t.interval ? `${fmt(t.interval[0])} to ${fmt(t.interval[1])}` : null;
-  const lead = `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected in ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`;
+  const lead = `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`;
   const tiles = [];
   if (key === "cost" && t.by_kind) {
     tiles.push({ label: "Planned", value: money(t.by_kind.planned || 0) });
