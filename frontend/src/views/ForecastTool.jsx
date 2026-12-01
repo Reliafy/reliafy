@@ -29,7 +29,7 @@ import {
 } from "../quickForecast.js";
 import { formatNumber } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
-import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay } from "../forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -265,12 +265,15 @@ function FromRecords({ view, from, root }) {
     const t = setTimeout(() => {
       getForecastLines({ kind: from.kind, id: from.id, root, ...ask, whatif })
         .then((out) => live && setGot({ key, out, error: null }))
-        .catch((e) => live && setGot({ key, out: null, error: e.message }));
+        // A refusal (an hours window with no rate to put it on dates) keeps the last answer's frame, so
+        // the window can be changed back from where it was set.
+        .catch((e) => live && setGot((g) => ({ key, out: g.out, error: e.message })));
     }, Object.keys(whatif).length || !ask.months ? 350 : 0);
     return () => { live = false; clearTimeout(t); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const out = got.out;
   const busy = got.key !== key;
+  const refused = !busy && got.error && out ? got.error : null;
   const h = out ? headline(out, view.value, money) : null;
   const rows = out ? tableRows(out.lines) : [];
   const total = out?.lines?.totals;
@@ -288,12 +291,12 @@ function FromRecords({ view, from, root }) {
     <div className="app ft">
       <ToolHeader view={view} />
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
-      {!got.error && <p className="ft-from" role="note">
+      {(!got.error || refused) && <p className="ft-from" role="note">
         {!out ? "Reading the records…"
             : <>From: <Link to={out.from.link} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
               {out.from.kind === "task" ? ` · ${out.from.name}` : out.from.kind === "package" ? ` · ${out.from.name} (package)` : " and everything below it"}</>}
       </p>}
-      {got.error && <LoadFailed what="Couldn't forecast it from the Explorer." error={got.error} />}
+      {got.error && !out && <LoadFailed what="Couldn't forecast it from the Explorer." error={got.error} />}
       {out && (
         <Card className={"ft-result" + (busy ? " is-busy" : "")} aria-busy={busy || undefined}>
           <CardHeader title={view.title} subtitle={metaLine(out)}
@@ -315,10 +318,11 @@ function FromRecords({ view, from, root }) {
                                      onChange={(e) => { const got = e.target.value && spanToDay(firstDay, e.target.value); if (got) setSpan(got); }} />
                         </div>
                       )} />
+          <p className="ft-window-note" role="status">{windowNote(span, out, refused)}</p>
+          {refused ? <LoadFailed what="Can't forecast this window." error={refused} /> : <>
           <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>
             {h.chance ? `${h.chance} ` : ""}Ranges are 90% two-sided. Each task is counted from its schedule (certain); failures are worked out
             from each life model, as the plan leaves them. Nothing here is written back.
-            {out.of?.window?.conversion ? ` The window: ${out.of.window.conversion}` : ""}
             {out.of?.starts_later ? ` From ${out.of.span_text}: each item is aged to the window's start by the hours its position runs (its plan) and taken to be working then, so a chance of no failure is the chance of getting through the window given it starts working.` : ""}
           </ResultSummary>
           {(out.lines.worth || []).length > 0 && (
@@ -362,8 +366,10 @@ function FromRecords({ view, from, root }) {
             </section>
           )}
           {view.value === "spares" && <RecordsHold out={out} />}
-          <PlanWhatIf out={out} root={root} money={money} asked={planAsk} onAsk={setPlanAsk} busy={busy} error={got.error} />
-          <ByPeriodRecords out={out} money={money} />
+          </>}
+          {/* Kept on a refusal: an unsaved plan that was refused is changed or cleared here. */}
+          <PlanWhatIf out={out} root={root} money={money} asked={planAsk} onAsk={setPlanAsk} busy={busy} />
+          {!refused && <ByPeriodRecords out={out} money={money} />}
         </Card>
       )}
     </div>

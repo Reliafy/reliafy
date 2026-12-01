@@ -68,6 +68,7 @@
 .ft-period-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .ft-table tfoot th, .ft-table tfoot td { font-weight: 600; }
 .ft-window { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ft-window-note { margin: 0 0 var(--space-3); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
 .ft-window-word { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
 .ft-plan-form { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-3) 0; }
 .ft-plan-from { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }

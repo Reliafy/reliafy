@@ -633,6 +633,11 @@ HOURS_WORDS = {"h", "hr", "hrs", "hour", "hours", "operating hours", "running ho
 MAX_WINDOW_DAYS = 3653
 
 
+def _sig3(x: float) -> str:
+    """3 significant figures, whole numbers from 100 up: 3.66, 20, 10.9, 1,234."""
+    return f"{round(x):,}" if abs(x) >= 100 else f"{float(f'{x:.3g}'):,.6g}"
+
+
 def _plural(value: float, unit: str) -> str:
     word = unit[:-1] if abs(value - 1) < 1e-12 and unit.endswith("s") else unit
     return f"{value:,.6g} {word}"
@@ -694,8 +699,13 @@ def window_end(m, position_id: str, root, start, window) -> tuple:
         end = max(start, day)
         out["unit"] = "operating hours"
         out["basis"] = hours["basis"]["text"]
-        out["conversion"] = (f"{name} runs {_plural(value, 'operating hours')} by {end.day} {end:%b %Y}, "
-                             f"{_plural((end - start).days + 1, 'days')}. {hours['basis']['text']}.")
+        days = (end - start).days + 1
+        # Said as the sum it is: "2,000 h ≈ 547 days at 3.66 h a day", then the window's last day (a
+        # window ends on its last whole day, as "12 months to 30 Nov" does: the hours run out at its end).
+        out["rate_per_day"] = value / days
+        out["conversion"] = (f"{value:,.6g} h ≈ {_plural(days, 'days')} at {_sig3(value / days)} h a day, so the "
+                             f"window runs to the end of {end:%a} {end.day} {end:%b %Y}: {name}'s next "
+                             f"{_plural(value, 'operating hours')}. {hours['basis']['text']}.")
     else:
         raise Invalid("The window is in days, weeks, months or operating hours.")
     days = (end - start).days + 1

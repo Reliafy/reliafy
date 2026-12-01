@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, spanToDay, tableRows, windowLastDay } from "./forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, spanToDay, tableRows, windowLastDay, windowNote } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -220,4 +220,14 @@ test("the window's last day, and a window to a last day (a campaign of 14 to 24 
   assert.deepEqual(spanToDay("2026-12-14", "2026-12-24"), { value: "11", unit: "days" });
   assert.deepEqual(spanToDay("2026-12-14", "2026-12-14"), { value: "1", unit: "days" });
   assert.equal(spanToDay("2026-12-14", "2026-12-01"), null);
+});
+
+// #991: a window in operating hours is found without opening the unit list, and its sum is said where the
+// window is set; a refusal says why instead, in its own box.
+test("the line under the window: offers operating hours, says an hours window's sum, quiet on a refusal", () => {
+  assert.match(windowNote({ value: "12", unit: "months" }, {}, null), /operating hours/);
+  const conv = "2,000 h ≈ 547 days at 3.66 h a day, so the window runs to the end of Tue 30 May 2028";
+  assert.equal(windowNote({ value: "2000", unit: "operating hours" }, { of: { window: { conversion: conv } } }, null), conv);
+  assert.match(windowNote({ value: "2000", unit: "operating hours" }, null, null), /operating plan/);
+  assert.equal(windowNote({ value: "2000", unit: "operating hours" }, {}, "BP-2 has no duty and no hours readings"), "");
 });
