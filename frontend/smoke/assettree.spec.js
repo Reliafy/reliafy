@@ -464,6 +464,8 @@ test("Add a counter… on an asset's Summary says which parts it ages and saves 
     // The first reading starts blank (a 0 there once took "2900" as 29,000): Add counter waits for it.
     const first = form.getByRole("textbox", { name: "First reading" });
     await expect(first).toHaveValue("");
+    // Read on starts at today, written as every date on the page is ("2 Dec 2026"), never a blank dd/mm/yyyy.
+    await expect(form.getByLabel("Read on")).toHaveValue(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
     await expect(form.getByRole("button", { name: "Add counter" })).toBeDisabled();
     if (width > 720) {
       await first.click();
@@ -490,6 +492,30 @@ test("Add a counter… on an asset's Summary says which parts it ages and saves 
       await form.getByRole("button", { name: "Cancel" }).click();
     }
   }
+});
+
+// The Explorer aggregates downwards: a counter on a part below shows on the position's Summary,
+// under Measurements with where it lives, and Here and below counts it.
+test("a counter on a part below shows on the Summary with where it lives", async ({ page, request, problems }) => {
+  const tag = `cb${Date.now()}`;
+  const post = async (path, data) => {
+    const res = await request.post(path, { data });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return res.json();
+  };
+  const pump = await post(`${M}/positions`, { name: `Booster pump ${tag}` });
+  const seal = await post(`${M}/positions`, { name: `Seal ${tag}`, parent_id: pump.id });
+  const meter = await post(`${M}/positions/${seal.id}/points`, { name: `Seal hours ${tag}`, kind: "counter", unit: "hours" });
+  await post(`${M}/points/${meter.id}/readings`, { value: 2010 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}`);
+  const meas = page.getByRole("region", { name: "Measurements", exact: true });
+  await expect(meas).toContainText(`Seal hours ${tag}`);
+  await expect(meas).toContainText("2,010 hours");
+  await expect(meas.locator(".where-lives-name")).toHaveText(`Seal ${tag}`);
+  await expect(meas).not.toContainText("Nothing measured here yet");
+  await expect(page.getByRole("region", { name: "Here and below" })).toContainText("1 measurement point");
+  await expectHealthy(page, problems, { label: "counter below on Summary" });
 });
 
 // Setup on many parts (#1011, persona runs SYS-BLD-01/03, PLN-BLD-02): one saved life on several
