@@ -10,6 +10,9 @@ the position and every position inside it (inside the asset opened, ``root``):
   counter's latest reading, else the counter's recent rate. Each says which.
 * **work per period:** how many tasks, their labour hours (the LSA's labour) and
   their planned cost (each task's cost each time).
+* **operating hours per period:** the position's own (its plan as it really is, set
+  runs first, or its hours counter's rate), and each position inside it with hours of
+  its own (``hours_by_position``), so the map from dates to hours can be checked.
 * **expected failures and their cost per period, with a 90% range** (the 5th to
   95th percentile of outcomes), from the life model in use on each position with
   an item fitted. A life in operating hours is laid on the calendar through the
@@ -179,6 +182,28 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
                 "basis": {"kind": "continuous", "reading": {"value": value, "on": last["on"][:10] if last else start.isoformat()},
                           "text": f"{CONTINUOUS_NOTE}{anchor}"}}
     return None
+
+
+def _period_hours(hours_map: dict | None, period: str, n: int) -> list[float] | None:
+    """The operating hours in each calendar period of the horizon from a position's map
+    (RePyability's ``UsageForecast.by_period``), or None with no map."""
+    if hours_map is None:
+        return None
+    got = hours_map["usage"].by_period(period).usage.get("hours")
+    return [float(x) for x in got][:n] if got is not None else None
+
+
+def _own_hours(hours_map: dict | None) -> bool:
+    """Whether a position's hours are its own to show: from its own plan, its own counter's
+    rate, or a plan above it anchored on its own counter. Hours taken unchanged from the plan
+    above (a child with no counter) or assumed (running all the time) are the parent's or no
+    one's, so a table of hours by position leaves them out."""
+    if hours_map is None:
+        return False
+    basis = hours_map["basis"]
+    if basis["kind"] == "continuous":
+        return False
+    return not (basis.get("inherited_from") and basis.get("reading") is None)
 
 
 # ---- tasks on dates ------------------------------------------------------------------------
@@ -1048,6 +1073,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     due_in: list[list[dict]] = [[] for _ in range(n)]
     no_cost_tasks, no_hours_tasks = set(), set()
     model_rows = []
+    hours_by_position = []  # each position with hours of its own (not taken from above): by period
     tree = _subtree(m, position_id, within)
     from backend.maintenance import support_whatif
 
@@ -1058,6 +1084,11 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
         hours_map = _hours_map(m, node, root, start, end_excl, strict=strict)
         if node["id"] == position_id:
             own_map = hours_map
+        node_hours = _period_hours(hours_map, period, n)
+        if node_hours is not None and _own_hours(hours_map):
+            hours_by_position.append({"position": {"id": node["id"], "name": node.get("name", "")},
+                                      "basis": hours_map["basis"]["text"], "kind": hours_map["basis"]["kind"],
+                                      "hours": [_num(h) for h in node_hours], "total": _num(sum(node_hours))})
         rows, skipped, lib_tasks = _task_rows(m, node, hours_map, start, end, only, whatif=whatif)
         n_tasks += len(rows)
         if n_tasks > MAX_TASKS:
@@ -1141,6 +1172,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                             "tasks": mine["count"], "labour_hours": _num(mine["labour"]),
                             "planned_cost": _money(mine["planned"]), "failures": _num(mine["failures"]),
                             "failure_cost": _money(mine["failure_cost"]),
+                            "hours": _num(sum(node_hours)) if node_hours is not None else None,
                             "hours_basis": hours_map["basis"]["text"] if hours_map else None})
 
     # The range: one model, its own (exact) per period; several, the total assuming independence.
@@ -1161,10 +1193,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
         for r in model_rows:
             none *= 1.0 - float(r["fc"].total["probability"])
         prob_any = 1.0 - none
-    hours = None
-    if own_map is not None:
-        got = own_map["usage"].by_period(period).usage.get("hours")
-        hours = [float(x) for x in got][:n] if got is not None else None
+    hours = _period_hours(own_map, period, n)
     visit_cost, visit_count = _visits(m, tasks_out, starts, n)
     planned = planned + visit_cost
     priced = bool(model_rows) and any(r["row"]["cost_per_failure"] for r in model_rows)
@@ -1206,6 +1235,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
               "total_cost": _money(planned.sum() + (total_cost if priced else 0.0)),
               # Every failure forecast has a cost: the total is planned plus unplanned in full.
               "total_complete": not unpriced,
+              "hours": _num(sum(hours)) if hours is not None else None,
               "probability": _num(prob_any, 3)}
     cost_basis = _cost_basis_words(totals, unpriced)
 
@@ -1260,7 +1290,8 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
         "hours_basis": own_map["basis"]["text"] if own_map else None,
         "hours_source": own_map["basis"]["kind"] if own_map else None,
         "hours_rate_per_day": own_map["basis"].get("rate_per_day") if own_map else None,
-        "rows": rows, "totals": totals, "tasks": tasks_out, "not_on_dates": not_on_dates,
+        "rows": rows, "totals": totals, "hours_by_position": hours_by_position,
+        "tasks": tasks_out, "not_on_dates": not_on_dates,
         "models": models, "not_forecast": not_forecast, "by_position": by_position,
         "states": states, "notes": notes, "prompts": prompts, "cost_basis": cost_basis,
         "truncated": len(tree) >= MAX_POSITIONS,

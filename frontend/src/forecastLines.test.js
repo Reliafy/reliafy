@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cells, countText, headline, metaLine, tableRows } from "./forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, hourColumns, metaLine, tableRows } from "./forecastLines.js";
 
 // The mower deck of the forecast plan (3.4), as the server answers it before a follow-on is recorded.
 const OUT = {
@@ -103,4 +103,29 @@ test("the headline's failures expected: the corrective lines added up, to the sa
   assert.deepEqual(tile(headline(out, "costs", money)), { label: "Failures expected", value: "≈ 0.002", hint: "missed by the checks" });
   assert.equal(tile(headline(out, "hours", money)).value, "≈ 0.002");
   assert.equal(tile(headline({ ...out, lines: { ...out.lines, lines: [] } }, "costs", money)), undefined);
+});
+
+// The dredge pump on its plan (a fortnight's campaign of set runs, then day shifts): its own hours by
+// month, as RePyability's by_period gives them (planning values: Dec 488 = 64 + 280 + 144 h).
+test("hours by month: the opened position's own, a total, and the CSV with every column", () => {
+  const hours = [488, 336, 320, 368, 352, 336, 352, 352, 352, 352, 336, 352];
+  const out = { totals: { hours: 4296 }, rows: hours.map((h, k) => ({ start: `p${k}`, end: `q${k}`, hours: h, tasks: 0,
+    labour_hours: 0, planned_cost: 0, failures: 0.0646, unplanned_cost: 904.6 })) };
+  const cols = hourColumns(out);
+  assert.equal(cols.length, 1);
+  assert.equal(cols[0].label, "Operating hours");
+  assert.equal(cols[0].total, 4296);
+  const csv = byPeriodCsv(out);
+  assert.deepEqual(csv[0], ["from", "to", "operating_hours", "tasks", "labour_hours", "planned_cost", "failures", "unplanned_cost"]);
+  assert.deepEqual(csv[1], ["p0", "q0", 488, 0, 0, 0, 0.0646, 904.6]);
+});
+
+test("hours by month for a fleet with no plan of its own: one column per position with its own hours", () => {
+  const out = { totals: { hours: null }, rows: [{ start: "a", end: "b", hours: null }],
+    hours_by_position: [{ position: { id: "r1", name: "Rig 1" }, hours: [744], total: 8760 },
+      { position: { id: "r2", name: "Rig 2" }, hours: [180], total: 2196 }] };
+  const cols = hourColumns(out);
+  assert.deepEqual(cols.map((c) => c.label), ["Rig 1: hours", "Rig 2: hours"]);
+  assert.deepEqual(byPeriodCsv(out)[0].slice(2, 4), ["Rig 1: hours", "Rig 2: hours"]);
+  assert.deepEqual(hourColumns({ rows: [{ hours: null }] }), []);
 });

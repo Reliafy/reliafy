@@ -1,0 +1,127 @@
+"""Forecasts through operating plans as they really are (1 Dec 2026): set runs first, then a general
+pattern, through Open in › (forecast_lines.node_forecast). Every expected figure is the planning
+scenarios' (ANA-OPS-01, SUP-OPS-01), each worked out there two ways: RePyability's
+``repyability.schedule`` on the plan as the app stores it, and an hour count of every shift and run
+listed by hand (with Weibull closed forms, a renewal equation and a seeded simulation for the
+failures). Today is Tue 1 Dec 2026.
+
+* Dredge pump P-201: Monday to Friday 06:00 to 22:00, with a dredging campaign first (a run from 06:00
+  to 02:00 every day from 7 to 20 Dec). Hours by month Dec 488 (64 h of shifts, 280 h of campaign,
+  144 h of shifts), Jan 336, ... 4,296 h in the year. The impeller (Weibull 6,000 h, 2.5) is 2,610 h
+  old: 0.803 failures in 12 months, Dec 0.0646.
+* Four drill rigs, each on its own plan (all the time; a 4-on 4-off roster; weekday shifts with a
+  campaign; about 4,000 h a year): 8,760, 2,196, 3,276 and 4,000 h in the year.
+"""
+
+from datetime import datetime, timezone
+
+import mongomock
+import pytest
+
+from backend.maintenance import forecast_lines as fl
+from backend.maintenance import position_models as pm
+from backend.tests.test_maintenance_forecast_engine import _m
+
+TODAY = "2026-12-01"
+ORG = "org-ops-plans"
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+
+
+@pytest.fixture
+def setting(monkeypatch):
+    from backend.services import time_zones
+
+    monkeypatch.setattr(time_zones, "_now", lambda: datetime.fromisoformat(TODAY).replace(hour=8, tzinfo=timezone.utc))
+    m = _m(ORG)
+    m.today = lambda: TODAY
+    db = mongomock.MongoClient()["ops_plans"]
+    return m, db, pm.fetcher(db, [ORG])
+
+
+def _life(db, mid, alpha, beta):
+    db.models.insert_one({"_id": mid, "id": mid, "name": mid, "kind": "distribution", "distribution_id": "weibull",
+                          "dataset_id": "ds-" + mid, "spec": {"unit": "hours"}, "status": "ready", "owner_id": ORG,
+                          "created_at": datetime(2026, 1, 1), "updated_at": datetime(2026, 1, 1),
+                          "results": {"distribution_id": "weibull", "unit": "hours",
+                                      "params": [{"name": "alpha", "value": alpha}, {"name": "beta", "value": beta}]}})
+
+
+def _part(m, db, parent, name, life, fitted, hours, cost, *, at=0.0):
+    """A child position with an item fitted on ``fitted`` (its parent's counter at ``at``), the parent's
+    hours counter reading ``hours`` today, a failure mode costing ``cost`` and the saved life linked."""
+    pos = m.create_position(name, parent_id=parent)["id"]
+    m.fit(pos, new_item={"name": f"{name} SN1"}, on=fitted)
+    meter = m.add_point(parent, "Hours", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, at, on=fitted)
+    m.record_reading(meter, hours, on=TODAY)
+    mode = m.add_failure_mode(pos, f"{name} fails")["id"]
+    m.set_mode_costs(mode, failure_cost=cost)
+    pm.link_saved(m, db, [ORG], set(), pos, "model", life, [mode])
+    return pos
+
+
+def dredge(m, db):
+    _life(db, "impeller", 6000, 2.5)
+    pump = m.create_position("Dredge pump P-201")["id"]
+    imp = _part(m, db, pump, "Impeller", "impeller", "2026-03-02", 2610, 14000)
+    camp = [[f"2026-12-{d:02d}T06:00", f"2026-12-{d + 1:02d}T02:00"] for d in range(7, 21)]
+    m.set_operating_plan(pump, {"background": {"kind": "shifts",
+                                               "shifts": [{"days": WEEKDAYS, "start": "06:00", "stop": "22:00"}]},
+                                "specific": [{"kind": "runs", "runs": camp}]}, from_=TODAY)
+    return pump, imp
+
+
+def drill_fleet(m, db):
+    _life(db, "pump", 7000, 1.6)
+    fleet = m.create_position("Drill fleet")["id"]
+    plans = [
+        ("Rig 1", 1800, {"background": {"kind": "continuous"}}),
+        ("Rig 2", 5200, {"background": {"kind": "roster", "on": 4, "off": 4, "anchor": "2026-12-03",
+                                        "start": "07:00", "stop": "19:00"}}),
+        ("Rig 3", 600, {"background": {"kind": "shifts", "shifts": [{"days": WEEKDAYS, "start": "06:00", "stop": "18:00"}]},
+                        "specific": [{"kind": "runs", "runs": [["2027-01-11T00:00", "2027-01-21T00:00"]],
+                                      "covers": ["2027-01-11T00:00", "2027-01-21T00:00"]}]}),
+        ("Rig 4", 3400, {"background": {"kind": "rate", "amount": 4000, "per": "year"}}),
+    ]
+    rigs = {}
+    for name, hours, plan in plans:
+        rig = m.create_position(name, parent_id=fleet)["id"]
+        _part(m, db, rig, "Hydraulic pump", "pump", "2025-01-06", hours, 9000)
+        m.set_operating_plan(rig, plan, from_=TODAY)
+        rigs[name] = rig
+    return fleet, rigs
+
+
+DREDGE_HOURS = [488, 336, 320, 368, 352, 336, 352, 352, 352, 352, 336, 352]
+
+
+def test_hours_by_month_from_the_plan_set_runs_first(setting):
+    m, db, fetch = setting
+    pump, _imp = dredge(m, db)
+    out = fl.node_forecast(m, fetch, "position", pump, pump, 12)
+    assert [r["start"][:7] for r in out["rows"]][:2] == ["2026-12", "2027-01"]
+    assert [r["hours"] for r in out["rows"]] == pytest.approx(DREDGE_HOURS, abs=1e-6)
+    assert out["totals"]["hours"] == pytest.approx(4296)
+    # The campaign shows in December's failures (planning values, renewal from 2,610 h).
+    assert out["rows"][0]["failures"] == pytest.approx(0.0646, abs=2e-4)
+    assert out["totals"]["failures"] == pytest.approx(0.803, abs=0.002)
+    # Hours by position: only P-201's own (the impeller takes P-201's plan: the same hours, not repeated).
+    assert [x["position"]["name"] for x in out["hours_by_position"]] == ["Dredge pump P-201"]
+    assert out["hours_by_position"][0]["total"] == pytest.approx(4296)
+    assert "14 set runs first" in out["hours_basis"]
+    by = {x["position"]["name"]: x for x in out["by_position"]}
+    assert by["Impeller"]["hours"] == pytest.approx(4296) and by["Dredge pump P-201"]["hours"] == pytest.approx(4296)
+
+
+def test_hours_by_month_for_a_fleet_each_rig_on_its_own_plan(setting):
+    m, db, fetch = setting
+    fleet, rigs = drill_fleet(m, db)
+    out = fl.node_forecast(m, fetch, "position", fleet, fleet, 12)
+    # The fleet has no plan of its own: no hours of its own, one line per rig.
+    assert all(r["hours"] is None for r in out["rows"]) and out["totals"]["hours"] is None
+    got = {x["position"]["name"]: x for x in out["hours_by_position"]}
+    assert sorted(got) == ["Rig 1", "Rig 2", "Rig 3", "Rig 4"]
+    assert {k: v["total"] for k, v in got.items()} == pytest.approx(
+        {"Rig 1": 8760, "Rig 2": 2196, "Rig 3": 3276, "Rig 4": 4000}, abs=0.01)
+    assert sum(got["Rig 3"]["hours"]) == pytest.approx(3276, abs=0.01)
+    assert all(len(v["hours"]) == 12 for v in got.values())
