@@ -885,9 +885,13 @@ def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict,
 def _two_clock_on_clock(nid: str, spec: dict, phases: list[dict], label: str, resolve_model, now: dict):
     """A block on a life on two clocks, on the mission's clock: its life on the combined clock (hours
     plus k times its second clock, SurPyval's ``at_usage(0)``), using in each phase the phase's hours
-    plus k times its starts there (the phase's count of them, else its hours times the phase's rate for
-    the block, else the block's own rate). So the wear of each phase's starts is carried exactly into
-    the next, whatever the rate does. Its age now, in hours at its own rate, is put on the same clock."""
+    plus k times its starts there. Usage counts are phase behaviour (Derryn, 1 Dec 2026), so a phase's
+    starts are, in order: the phase's count of them (``usage``), else its hours times the phase's rate
+    for the block (``usage_rates``, older missions), else its hours times the block's own rate (a
+    fallback), else none when another phase counts them (as a life in landings wears only in the phases
+    that count landings). With no count anywhere and no rate, the block is refused, asking for the
+    phases' counts first. The wear of each phase's starts is carried exactly into the next. Its age now
+    is its hours plus k times its count of starts now (``count``), else its hours at its own rate."""
     from backend import two_clocks
     from backend.services import rbd_two_clocks
     from backend.units import normalize_unit
@@ -897,21 +901,42 @@ def _two_clock_on_clock(nid: str, spec: dict, phases: list[dict], label: str, re
     if not two_clocks.is_model(live):
         raise AnalysisError(f"{label}: its model on two clocks wasn't found (deleted?).")
     words = two_clocks.words_of(live)
-    try:
-        own = rbd_two_clocks.rate_of(spec, label, words)
-    except rbd_two_clocks.BlockError as exc:
-        raise AnalysisError(str(exc)) from None
+    own = None
+    if rbd_two_clocks.has_rate(spec):
+        try:
+            own = rbd_two_clocks.rate_of(spec, label, words)
+        except rbd_two_clocks.BlockError as exc:
+            raise AnalysisError(str(exc)) from None
     k = float(live.k)
     second = normalize_unit(words.get("second_word"))
+    counts = [next((v for u, v in (p.get("usage") or {}).items() if normalize_unit(u) == second), None)
+              for p in phases]
+    rates = [(p.get("usage_rates") or {}).get(nid) for p in phases]
+    counted_somewhere = any(c is not None for c in counts) or any(r is not None for r in rates)
+    if own is None and not counted_somewhere:
+        raise AnalysisError(rbd_two_clocks.needs_rate(label, words))
     exposure = []
-    for p in phases:
+    for p, counted, rate in zip(phases, counts, rates):
         hours = float(p["duration"])
-        counted = next((v for u, v in (p.get("usage") or {}).items() if normalize_unit(u) == second), None)
-        starts = float(counted) if counted is not None else hours * float((p.get("usage_rates") or {}).get(nid, own))
+        if counted is not None:
+            starts = float(counted)
+        elif rate is not None:
+            starts = hours * float(rate)
+        elif own is not None:
+            starts = hours * own
+        else:
+            starts = 0.0  # another phase counts them; this one counts none
         exposure.append(hours + k * starts)
     life = live.at_usage(0.0)
     age = float(now.get("age") or 0.0)
-    if age > 0:
+    used = now.get("count")
+    if used is not None:
+        life = _Aged(life, age + k * float(used))
+    elif age > 0:
+        if own is None:
+            raise AnalysisError(
+                f"{label} has run {age:g} {words['first_word']} and wears by {words['second_word']} too: give its "
+                f"{words['second_word']} now as well (count), or a usage rate on the block ({words['rate_unit']}).")
         life = _Aged(life, age * (1.0 + k * own))
     return rbd_mission_clock.OnMissionClock(life, exposure)
 

@@ -42,13 +42,16 @@ day is *Spraying* for 10 hours, then *Landings* for 0 hours with 50 landings.
 Each part's age from **As of now** is in its own measure too (a leg's
 landings since it was fitted).
 
-A block on a life on two clocks (hours and starts, say) takes its rate in each
-phase under **Two-clock blocks: their rate in this phase**: six starts a day in
-a peak fortnight is 0.25 starts an hour, two a day after it 0.083. Its wear is
-followed on its combined clock (hours plus what each start is worth), so the
-starts of the busy phase are still in its age when the quiet one begins. One
-average rate for the whole mission gives a different, wrong answer. A phase
-that counts the starts themselves uses that count instead.
+A block on a life on two clocks (hours and starts, say) is counted the same
+way: each phase has a **Starts** box (or Landings, Cycles: the model's second
+clock), and the block wears by the phase's hours plus what its starts are
+worth. Six starts a day in a 14-day peak is 84 starts; two a day over the next
+76 days is 152. Its wear is followed on its combined clock, so the starts of
+the busy phase are still in its age when the quiet one begins. One average rate
+for the whole mission gives a different, wrong answer. The block needs no usage
+rate: a rate on the block only fills in a phase that counts none (and, with no
+rate, a phase that counts none has none). From today, give such a block its
+hours and its starts so far.
 
 ## Fly it from today, and what one renewal would do
 

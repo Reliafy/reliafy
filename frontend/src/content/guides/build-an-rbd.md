@@ -101,11 +101,13 @@ set the **Time unit**: pick one from its list or type your own. Everything in
 the diagram should share one time base. A block whose model was fitted in
 another unit of time (days in an hours diagram) shows its figures in that unit
 and is converted for the results. A model in a measure of use rather than time
-(cycles, landings or starts in an hours diagram) needs to know how much the block
-is used: open the block and set its **usage rate** (for example "Cycles per hour:
-30"), and its life is put on the diagram's clock (3,000 cycles at 30 an hour is
-100 hours). Until it has one, the block is flagged ("! set cycles per hour") and
-no number is worked out: Reliafy never reads cycles as hours. **Kind** says what the diagram is: **Non-repairable** (reliability over
+(cycles, landings or starts in an hours diagram) is counted by phase: give the
+diagram a phased mission and type each phase's landings or starts in its box (see
+[phased missions](/guides/phased-missions)). For answers over time on the
+Calculator, a block can instead have a **usage rate** as a fallback (open the
+block: for example "Cycles per hour: 30", so 3,000 cycles at 30 an hour is 100
+hours). Until one of these is set, the block is flagged ("! count cycles on
+phases") and no number is worked out: Reliafy never reads cycles as hours. **Kind** says what the diagram is: **Non-repairable** (reliability over
 time, this guide), **Repairable** (availability) or **Network**. The **Safety
 function** switch is there too. The **⋯** menu at the right holds the rest,
 including **Auto-arrange** to tidy the layout.

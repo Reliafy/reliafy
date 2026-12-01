@@ -182,7 +182,7 @@ def test_a_sub_systems_block_in_cycles_is_named_from_the_parent():
     check = rbd_analysis.validate_graph(parent, resolve_subsystem=lambda sid: sub)
     assert not check["valid"]
     assert [b["label"] for b in check["needs_rate"]] == ["Gearbox › Pump"]
-    assert sum("Nothing is worked out until" in e for e in check["errors"]) == 1
+    assert sum(rbd_analysis.UNCONVERTED_MARK in e for e in check["errors"]) == 1
 
 
 def test_converting_twice_changes_nothing():

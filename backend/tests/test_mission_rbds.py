@@ -803,3 +803,49 @@ def test_rest_a_plain_mission_s_length_starting_age_and_bound(client):
     row = next(x for x in _ok(client.get("/api/maintenance/position-missions"))["links"] if x["rbd"] and x["rbd"]["id"] == rid)
     assert row["missions"][0]["result"]["reliability"] == pytest.approx(got["reliability"])
     assert row["missions"][0]["result"]["lower_bound"] == got["lower_bound"]
+
+
+# ---- usage counts are phase behaviour (Derryn, 1 Dec 2026) -------------------------------------
+
+def _typed_two_clock(db):
+    """Pump seal on hours + 20 x starts, Weibull 9,000 h, shape 1.5 (SYS-MIS-06), typed in."""
+    from backend.services import models as models_service
+
+    return models_service.save_two_clock_from_params(db, ORG, "Pump seal, hours and starts", "weibull_two_clock",
+                                                     {"alpha": 9000.0, "beta": 1.5, "k": 20.0}, "hours")
+
+
+def test_a_mission_on_two_clock_pumps_counts_starts_on_its_phases_with_no_rate(m, live_db):
+    """PS-2: two pumps on hours + 20 x starts, built from the tree with no usage rate anywhere: the new
+    mission form offers a Starts box, the first phase takes its count, and the mission is worked out from
+    the phases' starts. Both pumps in series, Peak 336 h with 84 starts: e^-2 (2,016 / 9,000)^1.5."""
+    doc = _typed_two_clock(live_db)
+    plant = m.create_position("PS-2 skid")["id"]
+    for name in ("Pump A", "Pump B"):
+        pos = m.create_position(name, parent_id=plant)["id"]
+        pm.link_saved(m, live_db, OWNERS, set(), pos, "model", doc.id)
+    assert pm.mission_measures(m, live_db, OWNERS, set(), plant, tree=True) == {"measures": ["Starts"]}
+    made = pm.build_mission_rbd(m, live_db, OWNERS, set(), plant, ORG, "Peak", None, True,
+                                {"clock": "operating"}, {"value": 336, "unit": "hours"}, None, {"Starts": 84})
+    graph = live_db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    pumps = [n for n in graph["nodes"] if n["type"] == "component"]
+    assert len(pumps) == 2 and all(n["data"]["model"]["kind"] == "two_clock" for n in pumps)
+    assert not any(n["data"]["model"].get("usage_rate") for n in pumps)
+    assert graph["phases"] == [{"name": "Whole mission", "duration": 336.0, "usage": {"Starts": 84.0}}]
+    assert made["mission"]["measures"] == ["Starts"]
+    from backend.services import rbds as rbds_service
+
+    _, resolve_model = rbds_service.resolvers(live_db, ORG)
+    out = rbd_phases.analyze_phases(graph, resolve_model=resolve_model)
+    assert out["reliability"] == pytest.approx(math.exp(-2 * (2016 / 9000) ** 1.5), rel=1e-9)
+
+
+def test_the_explorer_lists_a_missions_one_shot_blocks_and_their_demands_by_phase():
+    g = _diagram([("input", "a"), ("a", "s"), ("s", "output")],
+                 {"a": _exp(), "s": {"kind": "per_demand", "reliability": 0.9998}})
+    g["missions"] = [{"id": "abcd1234", "name": "Deployment",
+                      "phases": [{"name": "Fly", "duration": 6}, {"name": "Land", "duration": 0, "demands": {"s": 1}}]}]
+    g = normalize_graph(g)
+    row = rm.summary(g, g["missions"][0])
+    assert row["one_shots"] == [{"id": "s", "label": "S"}]
+    assert row["phase_demands"] == [{}, {"s": 1}]

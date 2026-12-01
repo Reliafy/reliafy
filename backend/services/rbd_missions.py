@@ -633,6 +633,10 @@ def summary(graph: dict, mission: dict, results: Optional[dict] = None) -> dict:
     measures = counted_measures(graph or {}, mission)
     if measures:  # the measures besides time a phase can count (a box each in the phase editor)
         out["measures"] = measures
+    shots = one_shot_blocks(graph or {})
+    if shots:  # the one-shot blocks a phase can count demands for (a box each in the phase editor)
+        out["one_shots"] = shots
+        out["phase_demands"] = [dict(p.get("demands") or {}) for p in phases]
     if any(isinstance(p.get("usage"), dict) and p["usage"] for p in phases):
         # What each phase counts besides time ({Landings: 40}), so a phase of landings only doesn't
         # read "0 flight hours".
@@ -1161,9 +1165,10 @@ def _waiting(phase: dict, start: float) -> dict:
 
 def counted_measures(graph: dict, mission: Optional[dict] = None) -> list[str]:
     """The measures besides time (landings, starts) a phase of this mission can count, as written:
-    each block's model in a unit of another kind from the diagram's (a one-shot or two-clock model
-    reads its own count), then any measure the mission's phases already count. The Explorer's
-    phase editor shows a box for each, as the builder's does."""
+    each block's model in a unit of another kind from the diagram's, a two-clock block's second clock
+    (its starts), then any measure the mission's phases already count. The Explorer's phase editor
+    shows a box for each, as the builder's does. (A one-shot block's demands are counted per block:
+    :func:`one_shot_blocks`.)"""
     from backend.services import rbd_mission_clock
     from backend.services.rbd_analysis import _operating_base
     from backend.units import normalize_unit
@@ -1174,6 +1179,12 @@ def counted_measures(graph: dict, mission: Optional[dict] = None) -> list[str]:
         if not isinstance(node, dict) or node.get("type") not in ("component", "series", "parallel"):
             continue
         model = (node.get("data") or {}).get("model")
+        if node.get("type") == "component" and isinstance(model, dict) and model.get("kind") == "two_clock":
+            # A life on two clocks (hours and starts): each phase counts its second clock.
+            second = str(((model.get("clocks") or {}).get("second_word")) or "starts").strip()
+            if second and normalize_unit(second) != normalize_unit(diagram):
+                seen.setdefault(normalize_unit(second) or second.lower(), second[:1].upper() + second[1:])
+            continue
         if not model_units.convertible_kind(model) or model.get("kind") in ("per_demand", "two_clock"):
             continue
         unit = str(model.get("unit") or "").strip()
@@ -1183,6 +1194,22 @@ def counted_measures(graph: dict, mission: Optional[dict] = None) -> list[str]:
     for key, unit in rbd_mission_clock.counted_units((mission or {}).get("phases") or []).items():
         seen.setdefault(key, unit)
     return list(seen.values())
+
+
+def one_shot_blocks(graph: dict) -> list[dict]:
+    """The blocks a phase can count demands for: one-shot blocks (a chance per demand) called on a
+    number of times, not at a rate. [{id, label}], in the diagram's order."""
+    from backend.services import rbd_one_shot
+
+    out = []
+    for node in (graph or {}).get("nodes") or []:
+        if not isinstance(node, dict) or node.get("type") != "component":
+            continue
+        data = node.get("data") or {}
+        model = data.get("model")
+        if rbd_one_shot.is_one_shot(model) and model.get("demand_rate") in (None, "") and not data.get("repeat_of"):
+            out.append({"id": node.get("id"), "label": data.get("label") or node.get("id")})
+    return out
 
 
 # ---- a mission in full, for its pane and the tools --------------------------------------------
@@ -1216,7 +1243,7 @@ def detail(db, owner_id, graph: dict, mission: dict, inputs_for: Optional[Callab
         phases.append({"name": p["name"], "covariates": rows,
                        "needs": sorted({b for r in rows for b in r["missing"]})})
     return {"mission": mission, "unit": (graph or {}).get("unit") or "", "blocks": blocks, "votes": votes,
-            "measures": counted_measures(graph or {}, mission),
+            "measures": counted_measures(graph or {}, mission), "one_shots": one_shot_blocks(graph or {}),
             "covariates": got["rows"], "problems": got["problems"], "phases": phases,
             "series_warning": series_warning(graph or {})}
 

@@ -67,9 +67,12 @@ low, typical and high rates side by side.
 
 ## Use it
 
-- **In a block diagram**, pick the saved model for a block and set its rate.
-  The block is the life at that rate, and the diagram's 90% band includes the
-  model's own uncertainty, the worth of the second clock too.
+- **In a block diagram**, pick the saved model for a block. In a phased
+  mission, each phase counts its starts (or landings) in its own box, so no rate
+  is needed; see [phased missions](/guides/phased-missions). For answers over
+  time, set its rate: the block is the life at that rate, and the diagram's 90%
+  band includes the model's own uncertainty, the worth of the second clock too.
+  The rate is only a fallback in a mission, for a phase that counts none.
 - **In the Explorer**, link the model to a position.
   - When the second clock is **starts** or **runs**, the rate comes from the
     position's **operating plan**: its runs and hours over the next 12 months

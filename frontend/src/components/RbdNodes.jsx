@@ -103,9 +103,11 @@ export function unitWarning(model, rbdUnit, counted = null) {
   if (needsUsageRate(model, rbdUnit)) {
     // Its phases count this measure (landings each phase): it runs on that, no rate needed.
     if (counted?.has(normalizeUnit(u) || u.toLowerCase())) return null;
+    // Usage counts are phase behaviour: the phases' counts first, the block's rate only as a fallback.
     const w = rateWords(u, rbdUnit);
-    return `Model in ${w.from}, diagram in ${w.to}: nothing is worked out until you set its usage rate `
-      + `(${w.from} per ${w.per}). Double-click the block to set it.`;
+    return `Model in ${w.from}, diagram in ${w.to}: count its ${w.from} on the mission's phases (Phases: each `
+      + `phase has a ${w.from} box). As a fallback for answers over time, double-click the block to give its `
+      + `usage rate (${w.from} per ${w.per}).`;
   }
   return `Unit mismatch — model is ${unitInText(u)}, RBD is ${unitInText(rbdUnit)}`;
 }
@@ -122,7 +124,7 @@ export function lineUnit(model, rbdUnit) {
 export function mismatchChip(model, rbdUnit, counted = null) {
   const warn = unitWarning(model, rbdUnit, counted);
   if (!warn) return null;
-  const text = needsUsageRate(model, rbdUnit) ? `! set ${unitInText(model.unit)} per ${rateWords(model.unit, rbdUnit).per}`
+  const text = needsUsageRate(model, rbdUnit) ? `! count ${unitInText(model.unit)} on phases`
     : `! ${unitInText(model.unit)}, not ${unitInText(rbdUnit)}`;
   return { key: "unit-mismatch", text, title: warn, warn: true };
 }

@@ -1589,16 +1589,16 @@ def _with_unconverted(out: dict, graph: dict, resolve_subsystem=None) -> dict:
         blocks += _subsystem_unconverted(graph, resolve_subsystem, (graph or {}).get("unit"))
     if not blocks:
         return out
-    errors = [e for e in out.get("errors") or [] if "Nothing is worked out until" not in e]
+    errors = [e for e in out.get("errors") or [] if UNCONVERTED_MARK not in e]
     counted = _mission_counted_units(graph)
     if counted and all(normalize_unit(b["from"]) in counted for b in blocks):
         # The diagram's missions count these measures by phase (landings): the missions are worked
-        # out on them; only the Calculator's answers over time need a usage rate.
+        # out on them; the Calculator's answers over time have nothing to count them by.
         names = ", ".join(f"“{b['label']}”" for b in blocks)
         blocks = [{**b, "from": b["from"].lower()} for b in blocks]
-        note = (f"{names}: the phased missions count {blocks[0]['from']} by phase, so they are worked out; the "
-                f"Calculator's answers over time need a usage rate ({blocks[0]['from']} per "
-                f"{singular_unit(blocks[0]['to']) or blocks[0]['to']}).")
+        note = (f"{names}: the phased missions count {blocks[0]['from']} by phase, so they are worked out "
+                f"there. The Calculator's answers over time have no {blocks[0]['from']} to count, so use a "
+                "mission for this diagram's figures.")
         return {**out, "errors": errors, "warnings": [*(out.get("warnings") or []), note],
                 "needs_rate": blocks, "mission_counts": sorted(counted)}
     return {**out, "valid": False, "can_calculate": False, "errors": [*errors, unconverted_message(blocks)],
@@ -1993,18 +1993,25 @@ def unconverted_blocks(graph: dict, labels: Optional[dict] = None, prefix: str =
     return out
 
 
+#: In every :func:`unconverted_message` (so the check lists it once).
+UNCONVERTED_MARK = "on the phases of a mission"
+
+
 def unconverted_message(blocks: list) -> str:
-    """What to do about blocks in another unit, in plain words, naming each."""
+    """What to do about blocks in another unit, in plain words, naming each. Usage counts are phase
+    behaviour (Derryn, 1 Dec 2026): the phases' counts come first, a block's usage rate only as the
+    fallback for answers over time."""
     one = blocks[0]
     per = singular_unit(one["to"]) or one["to"]
     if len(blocks) == 1:
-        return (f"“{one['label']}” has a model in {one['from']}, but this diagram counts in {one['to']}. Nothing is "
-                f"worked out until it says how many {one['from']} it uses per {per}: open the block and set its usage "
-                f"rate ({one['from']} per {per}), or use a model in {one['to']}.")
+        return (f"“{one['label']}” has a model in {one['from']}, but this diagram counts in {one['to']}, so nothing "
+                f"is worked out from it yet. Count its {one['from']} on the phases of a mission (each phase's "
+                f"{one['from']} box); as a fallback for answers over time, give the block a usage rate "
+                f"({one['from']} per {per}), or use a model in {one['to']}.")
     names = ", ".join(f"“{b['label']}” ({b['from']})" for b in blocks)
     return (f"These blocks have models in another unit from this diagram's {one['to']}: {names}. Nothing is worked "
-            f"out until each says how many of its units it uses per {per}: open each block and set its usage rate, "
-            f"or use models in {one['to']}.")
+            f"out from them yet. Count those measures on the phases of a mission (each phase has a box for each); "
+            f"as a fallback for answers over time, give each block a usage rate, or use models in {one['to']}.")
 
 
 def refuse_unconverted(graph: dict, resolve_subsystem=None) -> None:
@@ -2818,7 +2825,7 @@ def _clean(arr) -> list:
 # the time at which the system reliability falls to a target
 # (``time_to_reliability``; from now, ``remaining_life``).
 
-_NOW_FIELDS = {"failed", "down", "age", "level"}
+_NOW_FIELDS = {"failed", "down", "age", "level", "count"}
 
 
 def parse_nonrepairable_state(graph: dict, raw) -> Optional[dict]:
@@ -2890,9 +2897,25 @@ def parse_nonrepairable_state(graph: dict, raw) -> Optional[dict]:
             continue
         age = spec.get("age")
         age = 0.0 if age is None else _number(age, f"{label}: age")
+        if spec.get("count") is not None:
+            # A block on two clocks: its second clock's count now (starts, landings) beside its hours.
+            if not (isinstance(data.get("model"), dict) and data["model"].get("kind") == "two_clock"):
+                raise AnalysisError(f"{label}: a count now (starts, landings) is for a block on two clocks; "
+                                    "give this block its age.")
+            out[str(nid)] = {"age": age, "count": _number(spec["count"], f"{label}: count")}
+            continue
         if age > 0:
             out[str(nid)] = {"age": age}
     return dict(sorted(out.items())) or None
+
+
+def refuse_counts(state: Optional[dict], labels: dict) -> None:
+    """A two-clock block's count now (``count``) is read on a phased mission's clock only: over time
+    (the Calculator) the block runs at its usage rate, in hours."""
+    for nid, v in (state or {}).items():
+        if isinstance(v, dict) and "count" in v:
+            raise AnalysisError(f"{labels.get(nid, nid)}: its count now (starts, landings) is read in a phased "
+                                "mission. Over time, give its age in hours alone (it runs at its usage rate).")
 
 
 class _GivenState:
@@ -3116,6 +3139,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     rbd, labels, node_types, reliabilities, working_nodes, broken_nodes, baseline = _build_rbd(
         graph, resolve_subsystem, None, resolve_model, covariates
     )
+    refuse_counts(state, labels)
     from backend.services import rbd_tvc  # #52: where a schedule leaves the fitted range
 
     notes.extend(rbd_tvc.notes_of(reliabilities))
