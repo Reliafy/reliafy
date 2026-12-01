@@ -214,10 +214,20 @@ def _age_measure(model, unit: str, counted: dict) -> tuple[str, Optional[float]]
     return (model["unit"], rate) if rate else (unit, None)
 
 
-def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None) -> tuple[Optional[dict], list[str]]:
+def _constant_rate(model) -> bool:
+    model = model if isinstance(model, dict) else {}
+    dist = str(model.get("distribution_id") or model.get("distribution") or "").lower()
+    return dist == "exponential"
+
+
+def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
+                ages: Optional[list] = None) -> tuple[Optional[dict], list[str]]:
     """Each block's item at its age now ({block id: {"age": t}}), for a mission started "as today",
-    and the notes: the blocks with no age to read start new, and say so. A block whose life is in
-    landings or cycles has its age read on that counter (:func:`_age_measure`)."""
+    and the notes. A block whose life is in landings or cycles has its age read on that counter
+    (:func:`_age_measure`). Every block's age says where it came from (planning #996): a block with no
+    age to read starts new and says why; one aged at 24 h a day (no hours counter, no duty) or from a
+    counter with no reading at fitting says so. ``ages``, when given, is filled with a row per block
+    ({block, label, age, unit, source, note | reason, starts_new}) for the mission's Starting ages."""
     from backend.maintenance import rbd_tree_plan
     from backend.services import rbd_mission_clock
 
@@ -233,19 +243,44 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None)
         counted = rbd_mission_clock.counted_units(parse_phases(phases or []))
     except Exception:  # noqa: BLE001 - phases that can't be read are refused where they're worked out
         counted = {}
-    state, new = {}, []
+    state, new, zeroed, clocked = {}, [], [], []
+    rows = ages if ages is not None else []
     for b in blocks:
         label = (b.get("data") or {}).get("label") or b.get("id")
         pos = mapped.get(b["id"])
         measure, rate = _age_measure((b.get("data") or {}).get("model"), unit, counted)
+        word = str(measure or "").lower()
         got = rbd_tree_plan.block_age(m, pos, measure) if pos else {"reason": "it stands for no position"}
-        if got.get("age") is not None and float(got["age"]) > 0:
-            state[b["id"]] = {"age": float(got["age"]) / rate if rate else float(got["age"])}
-        else:
-            new.append(label)
+        age = got.get("age")
+        row = {"block": b["id"], "label": label, "unit": word}
+        if age is None:
+            reason = got.get("reason") or "no age to read"
+            new.append(f"{label} ({reason})")
+            rows.append({**row, "age": None, "starts_new": True, "reason": reason})
+            continue
+        age = float(age)
+        basis = got.get("basis") or ""
+        if age > 0:
+            state[b["id"]] = {"age": age / rate if rate else age}
+        if basis == "continuous":
+            # A constant-rate block's age doesn't change its chance: listed after the ones it does.
+            flat = _constant_rate((b.get("data") or {}).get("model"))
+            clocked.append((flat, f"{label} ({_fmt(age)} {word})"))
+        elif got.get("zero") == "fitted_new":
+            zeroed.append(f"{label} ({_fmt(age)} {word})")
+        rows.append({**row, "age": age, "starts_new": age <= 0, "source": basis, "note": got.get("note") or "",
+                     **({"zero": got["zero"]} if got.get("zero") else {}), **({"per": rate} if rate else {})})
     notes = []
     if new:
-        notes.append(f"Starts new (no age to read): {', '.join(new[:8])}{'…' if len(new) > 8 else ''}.")
+        notes.append(f"Starts new, with no age to read: {'; '.join(new[:6])}{'…' if len(new) > 6 else ''}.")
+    if zeroed:
+        notes.append("Counted from 0 when fitted new (their counters have no reading at fitting, so each reading is "
+                     f"the item's use since it went in): {', '.join(zeroed[:8])}{'…' if len(zeroed) > 8 else ''}.")
+    if clocked:
+        clocked = [text for _, text in sorted(clocked, key=lambda x: x[0])]
+        notes.append(f"Aged at 24 h a day since fitted (no counter in their unit, no duty set): "
+                     f"{', '.join(clocked[:8])}{'…' if len(clocked) > 8 else ''}. Add a counter or the position's duty "
+                     "for their real hours.")
     return (state or None), notes
 
 
@@ -408,10 +443,11 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
     notes: list[str] = [str(n["data"]["models_combined"]) for n in graph.get("nodes") or []
                         if isinstance(n, dict) and (n.get("data") or {}).get("models_combined")]
     state = None
+    start_ages: list[dict] = []
     simple = rbd_missions.is_simple(graph, mission)
     no_ages = False
     if setup["from"] == "today" and not simple and position_id:
-        state, more = today_state(m, position_id, graph, phases)
+        state, more = today_state(m, position_id, graph, phases, ages=start_ages)
         notes += more
         # As today with no age to read anywhere (a product's design has no items): the from-new
         # figure, said beside it rather than only in a truncated note.
@@ -471,6 +507,8 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         "failures": fails,
         "plan": plan_of(m, position_id, graph) if position_id else [],
         "assumed": [*notes, *(chance.get("notes") or [])[:4], PLAN_NOTE],
+        # Each block's age as today and where it came from, or why it starts new (planning #996).
+        "start_ages": start_ages,
         "series_warning": chance.get("series_warning"),
         # How each block's changing covariate is applied, and what is held: said on the cards (#939).
         "covariate_schedules": chance.get("covariate_schedules") or [],
