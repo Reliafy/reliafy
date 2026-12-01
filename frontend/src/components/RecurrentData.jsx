@@ -5,7 +5,7 @@ import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { DatasetRows } from "./model/DataTab.jsx";
 import { formatNumber } from "../format.js";
 import {
-  boundsWords, ciText, familyOf, fitSystemsHref, orderedParams, pct, ratioCiText, ratioText, scaledParam, terminationText,
+  boundsWords, ciText, familyOf, fitSystemsHref, orderedParams, pct, ratioCiText, ratioText, scaledParam, terminationText, endNumber,
 } from "../recurrentResults.js";
 import { ciPct } from "../levels.js";
 
@@ -47,7 +47,7 @@ function Counts({ r, datasetId }) {
   const rows = [
     ["Systems", r.subset?.systems?.length ? `${r.subset.systems.join(", ")} (${r.subset.systems.length} of ${r.subset.of})` : r.n_systems],
     ["Failures", r.n_events],
-    [r.from_params ? "Horizon" : "Observed to", r.end_of_observation ?? r.horizon, unit],
+    [r.from_params ? "Horizon" : "Observed to", r.end_of_observation ?? r.horizon, unit, true],
     r.windows && ["Observation windows", r.windows.windows],
   ].filter((row) => row && row[1] != null);
   const ends = terminationText(r);
@@ -57,8 +57,8 @@ function Counts({ r, datasetId }) {
         <h3 className="mf-card-title" id="rec-data-counts">What it was fitted to</h3>
         {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
       </div>
-      {rows.map(([k, v, u]) => (
-        <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{formatNumber(v, { sig: 6 })}{u ? ` ${u}` : ""}</span></div>
+      {rows.map(([k, v, u, end]) => (
+        <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{end ? endNumber(v) : formatNumber(v, { sig: 6 })}{u ? ` ${u}` : ""}</span></div>
       ))}
       {ends && <div className="gofr"><span className="gk">Record ends</span><span className="gv">{ends.charAt(0).toUpperCase() + ends.slice(1)}</span></div>}
       {!rows.length && <p className="mf-note">No data: made from parameters.</p>}

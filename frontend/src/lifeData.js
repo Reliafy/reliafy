@@ -581,7 +581,10 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype)) {
     add(mapping.x, `“${mapping.x}” holds text${sample(mapping.x)}, not numbers. Pick the column with the values (hours, cycles, km…).`);
   } else if (mapping.x && !range && f(mapping.x).blanks) {
-    add(mapping.x, `${rows(f(mapping.x).blanks)} no value in “${mapping.x}”. Fill them in, give those rows a range (xl to xr), or delete them.`);
+    // ``kind``/``n``: the new-dataset dialog offers to leave those rows out (one click).
+    const n = f(mapping.x).blanks;
+    out.push({ col: mapping.x, kind: "blank-x", n,
+      text: `${rows(n)} no value in “${mapping.x}”. Fill them in, give those rows a range (xl to xr), or delete them.` });
   }
   if (mapping.c) {
     const values = f(mapping.c).values;

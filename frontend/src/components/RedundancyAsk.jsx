@@ -1,12 +1,13 @@
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field from "./ui/Field.jsx";
-import { Select } from "./ui/Controls.jsx";
-import { HOW, setKey, setNames } from "../redundancyAsk.js";
+import Select from "./Select.jsx";
+import { HOW, needsK, setKey, setNames } from "../redundancyAsk.js";
 import "./RedundancyAsk.css";
 
 // Asked before an RBD is built from a structure: for each set of positions inside that look like
 // units of one job and aren't marked as a redundancy set, how they work together. Nothing is
-// assumed: the build waits for an answer to each. Parallel and standby answers are saved on the
+// assumed: the build waits for an answer to each, and for "Fewer will do" or "Duty and standby"
+// among three or more, how many (never a default of 1, the most generous answer). Parallel and standby answers are saved on the
 // tree as redundancy sets (shown there, and used by every rebuild).
 //   sets [{position_ids, names}]   answers {[key]: {how, k}}   onChange(answers)   tried: show what's missing
 export default function RedundancyAsk({ sets, answers, onChange, disabled = false, tried = false }) {
@@ -25,13 +26,12 @@ export default function RedundancyAsk({ sets, answers, onChange, disabled = fals
               <ChoiceChips label={setNames(s)} options={HOW} value={a.how || ""} disabled={disabled}
                            onChange={(how) => set(s, { how })} />
             </Field>
-            {a.how && a.how !== "series" && n > 2 && (
-              <Field label={a.how === "standby" ? "How many run at once" : "How many are needed"}>
-                <Select value={String(a.k || 1)} disabled={disabled} onChange={(e) => set(s, { k: Number(e.target.value) })}>
-                  {Array.from({ length: n - 1 }, (_, i) => i + 1).map((k) => (
-                    <option key={k} value={k}>{k} of {n}</option>
-                  ))}
-                </Select>
+            {needsK(s, a) && (
+              <Field label={a.how === "standby" ? "How many run at once" : "How many are needed"}
+                     error={tried && !a.k ? "Choose how many." : null}>
+                <Select value={a.k ? String(a.k) : ""} disabled={disabled} placeholder="Choose how many…"
+                        options={Array.from({ length: n - 1 }, (_, i) => n - 1 - i).map((k) => ({ value: String(k), label: `${k} of ${n}` }))}
+                        onChange={(v) => set(s, { k: Number(v) })} />
               </Field>
             )}
           </div>

@@ -4,6 +4,7 @@ import { boundWords } from "../lifeResults.js";
 import { COLORWAY } from "../plotTheme.js";
 import { ciPct } from "../levels.js";
 import {
+  endNumber,
   ciText, dataText, familyOf, growthReading, pct, perUnit, ratioText, repairTitle, restoresRange, scaledParam,
 } from "../recurrentResults.js";
 
@@ -108,7 +109,7 @@ function NowCard({ r, unit }) {
     <div className="gof-card life-card">
       <div className="gofh life-card-head">
         <span>{r.from_params ? "At the horizon" : "Now"}</span>
-        {at != null && <span className="gof-sub">at {formatNumber(at)}{unit ? ` ${unit}` : ""}{r.rates_at ? ", at the fleet's average covariates" : ""}</span>}
+        {at != null && <span className="gof-sub">at {endNumber(at)}{unit ? ` ${unit}` : ""}{r.rates_at ? ", at the fleet's average covariates" : ""}</span>}
       </div>
       {(r.rates_by_group || []).filter((g) => g.mtbf != null).map((g) => (
         <div className="gofr life-row" key={g.label}

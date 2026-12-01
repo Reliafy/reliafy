@@ -59,6 +59,16 @@ test("a text time column is refused before the fit, not with 'cannot contain NaN
   ]);
 });
 
+test("a blank x is marked so the new-dataset dialog can offer to leave those rows out", () => {
+  const blank = columnFacts({ ...PUMPS, blanks: [0, 2, 1, 0] });
+  const { mapping } = guessMapping(PUMPS.columns, blank);
+  const issue = dataStepIssues(mapping, blank, 21).find((i) => i.kind === "blank-x");
+  assert.equal(issue.col, "Operating Hours");
+  assert.equal(issue.n, 2);
+  // A range (xl to xr) reads those rows: nothing to leave out.
+  assert.equal(dataStepIssues({ ...mapping, xl: "Operating Hours", xr: "Pump ID" }, blank, 21).some((i) => i.kind === "blank-x"), false);
+});
+
 test("a status column with many values can't be a status", () => {
   const m = { ...EMPTY_MAPPING, x: "Operating Hours", c: "Pump ID" };
   assert.match(dataStepProblems(m, facts, 21)[0], /“Pump ID” has 21 different values/);

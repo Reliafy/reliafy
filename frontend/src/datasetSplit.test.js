@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  blankWarning, parseCsv, readSheet, splitNames, splitPlan, splitRoom, splitSheet, sourceStem,
+  blankWarning, parseCsv, readSheet, splitNames, splitPlan, splitRoom, splitSheet, sourceStem, withoutBlankRows,
 } from "./datasetSplit.js";
 
 // A sheet shaped like a joint industry template: one row per unit, the
@@ -78,4 +78,18 @@ test("the free plan's cap: says how many fit before saving", () => {
   assert.match(splitRoom({ ...billing, usage: { datasets: 3 } }, 2).text, /none of these 2 fit/);
   assert.equal(splitRoom({ ...billing, plan_caps: { datasets: null } }, 9), null); // Pro
   assert.equal(splitRoom({ billing_enabled: false }, 9), null); // self-hosted
+});
+
+test("leaving out the rows with no value: only those go, every other cell as written", () => {
+  const text = 'unit,hours,status,note\nA,100,F,"a, b"\nB,,S,\nC,-5,F,x\nD,  ,F,"say ""hi"""\n';
+  const out = withoutBlankRows(text, "hours");
+  assert.equal(out.left, 2);
+  assert.equal(out.text, 'unit,hours,status,note\nA,100,F,"a, b"\nC,-5,F,x');
+  assert.deepEqual(parseCsv(out.text).rows.map((r) => r[0]), ["A", "C"]);
+  // No header row: the columns are written as the server names them, so the reading still matches.
+  const bare = withoutBlankRows("1,F\n,S\n3,F", "col 1", true);
+  assert.equal(bare.left, 1);
+  assert.equal(bare.text, "col 1,col 2\n1,F\n3,F");
+  // A column it can't find: nothing changes.
+  assert.deepEqual(withoutBlankRows(text, "age"), { text, left: 0 });
 });

@@ -5112,6 +5112,8 @@ h1 .chip,
   line-height: var(--lh-13);
 }
 .xcn-issue.xcn-note { background: var(--bg-subtle); border-color: var(--border); color: var(--text); }
+/* A one-click way past the note ("Leave out those 2 rows"), after its text. */
+.xcn-issue-action { margin-left: var(--space-2); vertical-align: middle; }
 .xcn-below .ds-flag-notice { margin: 0; }
 /* Rows left out of the fit (x and a range both filled): loud, never blocking. */
 .xcn-warning {

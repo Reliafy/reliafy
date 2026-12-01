@@ -45,13 +45,13 @@ export function fmt(v) {
 
 // The bound beside a fitted number: "1,410–2,530" (two-sided), or "≥ 467" (one-sided
 // lower). A B-life or mean life fitted with a prior carries its level (bayes_life.py):
-// "≥ 3,814 at 90% credible", as the saved model's page says it; a plain fit's
-// (``kind: "confidence"``) "≥ 3,810 at 90%". null with no bound.
+// "≥ 3,814 at 90% credible, one-sided", as the saved model's page says it; a plain fit's
+// (``kind: "confidence"``) "≥ 3,810 at 90%, one-sided". null with no bound.
 export function rangeBound(p) {
   if (!p || p.lower == null) return null;
   if (p.upper != null) return `${fmt(p.lower)}–${fmt(p.upper)}`;
   const word = p.kind === "confidence" ? "" : " credible";
-  const level = p.bound === "lower" && p.level ? ` at ${Math.round(p.level * 100)}%${word}` : "";
+  const level = p.bound === "lower" && p.level ? ` at ${Math.round(p.level * 100)}%${word}, one-sided` : "";
   return `≥ ${fmt(p.lower)}${level}`;
 }
 

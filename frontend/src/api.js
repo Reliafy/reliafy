@@ -3442,8 +3442,14 @@ export function getPositionImpact(id) {
   return request(`/api/maintenance/positions/${id}/impact`);
 }
 // body: {check: true} for what to ask first ({ask}); {arrangements} with the answers.
-export function generatePositionRbd(id, body = {}) {
-  return postJson(`/api/maintenance/positions/${id}/rbd`, body);
+// ``signal``: lets the caller give up (ProductSummary's "Making…" times out).
+export function generatePositionRbd(id, body = {}, { signal } = {}) {
+  return request(`/api/maintenance/positions/${id}/rbd`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+    ...(signal ? { signal } : {}),
+  });
 }
 
 export function setWorkStatus(id, status, note = "") {
