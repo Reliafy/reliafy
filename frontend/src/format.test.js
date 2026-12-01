@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatCell, formatChance, formatNumber, formatPercent, formatWithUnit, singularUnit } from "./format.js";
+import { formatCell, formatChance, formatChanceSig, formatNumber, formatPercent, formatWithUnit, singularUnit } from "./format.js";
 
 test("formatNumber: three significant figures with separators", () => {
   assert.equal(formatNumber(4573.2), "4,570");
@@ -102,4 +102,18 @@ test("formatPlain never uses scientific notation", async () => {
   assert.equal(formatPlain(0.00025), "0.00025");
   assert.equal(formatWithUnit(4.03e-7, "hours", { plain: true }), "0.000000403 hours");
   assert.equal(formatWithUnit(4.03e-7, "hours"), "4.03e-7 hours");
+});
+
+test("formatChanceSig: three significant figures of the smaller side, never rounding up to 100%", () => {
+  assert.equal(formatChanceSig(0.9995), "99.95%");
+  assert.equal(formatChanceSig(0.99973), "99.973%");
+  assert.equal(formatChanceSig(0.9991512), "99.9151%");
+  assert.equal(formatChanceSig(0.0005), "0.05%");
+  assert.equal(formatChanceSig(0.00027), "0.027%");
+  assert.equal(formatChanceSig(0.98), "98%");
+  assert.equal(formatChanceSig(0.64612), "64.6%");
+  assert.equal(formatChanceSig(0.9999999), "99.99999%");
+  assert.equal(formatChanceSig(1), "100%");
+  assert.equal(formatChanceSig(0), "0%");
+  assert.equal(formatChanceSig(null), "—");
 });

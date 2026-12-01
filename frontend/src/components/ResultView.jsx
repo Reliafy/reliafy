@@ -23,8 +23,11 @@ import DataTab from "./model/DataTab.jsx";
 import { COLORWAY, legendBg } from "../plotTheme.js";
 import { baseLevels, intervalLevel, modelTabs, pmfFromCurves, resolveTab } from "../modelFrame.js";
 import { unitInText } from "./unitText.js";
+import { formatChanceSig } from "../format.js";
 
-const pct = (v) => `${(v * 100).toFixed(v < 0.1 ? 2 : 1)}%`;
+// A per-demand chance keeps three significant figures of its smaller side (0.9995 → "99.95%", never
+// "100.0%"; 0.00027 → "0.027%").
+const pct = (v) => formatChanceSig(v);
 
 // A regression result read as its baseline distribution ("weibull_ph" →
 // "weibull"), so its parameters get their plain names ("Scale α (hours)").
