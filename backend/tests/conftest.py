@@ -1,6 +1,7 @@
 """Suite-wide test settings."""
 
 import os
+import time
 
 import pytest
 
@@ -8,6 +9,10 @@ import pytest
 # environment aren't loaded (test_extensions.py registers its own). A suite
 # that wants them sets EXTENSIONS_DISABLED=false before this runs.
 os.environ.setdefault("EXTENSIONS_DISABLED", "true")
+# The machine's zone is UTC, as on the servers, so a test's date.today() is the app's day for a
+# workspace with no zone set (a run before 10:00 in Brisbane otherwise saw two different days).
+os.environ["TZ"] = "UTC"
+time.tzset()
 
 # The tools with actions take {action (or kind), args: {the action's arguments}} (backend/mcp_server.py,
 # "The tools"). Tests write a call's arguments flat beside its action, which reads better; the MCP
