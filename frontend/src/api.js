@@ -2756,6 +2756,23 @@ export function fitMaintenanceItem(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/fit`, body);
 }
 
+// Many parts at once (#1007). Add several: positions inside parentId from a name pattern ("Motor {n}")
+// and a count; dry_run (the default) lists the names. Its answer's position_ids take it back.
+export function addSeveralPositions(body) {
+  return postJson("/api/maintenance/setup/add-several", body);
+}
+export function undoAddSeveral(positionIds) {
+  return postJson("/api/maintenance/setup/add-several/undo", { position_ids: positionIds });
+}
+// Fit every empty position new: a new item on one date in every empty position inside root_id;
+// dry_run (the default) lists them. Its answer's fitments take it back.
+export function fitEveryEmpty(body) {
+  return postJson("/api/maintenance/setup/fit-every-empty", body);
+}
+export function undoFitEveryEmpty(fitments) {
+  return postJson("/api/maintenance/setup/fit-every-empty/undo", { fitments });
+}
+
 export function removeMaintenanceItem(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/remove`, body);
 }

@@ -402,6 +402,37 @@ def fit(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maint
                 body.get("from_precision"), bool(body.get("date_unknown")), True)
 
 
+@router.post("/setup/add-several")
+def add_several(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Add several (#1007): positions inside parent_id named from pattern ("Motor {n}") x count, from
+    start; position_class, tag_pattern optional. dry_run (default true) only lists the names."""
+    return _run(m.add_several_positions, body.get("parent_id"), body.get("pattern"), body.get("count"),
+                body.get("start", 1), body.get("position_class") or "", body.get("tag_pattern") or "",
+                body.get("dry_run", True) is not False)
+
+
+@router.post("/setup/add-several/undo")
+def undo_add_several(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Take back an Add several: position_ids, as its answer gave them."""
+    return _run(m.undo_add_several, body.get("position_ids"))
+
+
+@router.post("/setup/fit-every-empty")
+def fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Fit every empty position new (#1007): a new item fitted on `on` to every empty position inside
+    root_id (a built item's top, a position or a place). leaves_only, name_from (position | class),
+    from_precision optional. dry_run (default true) only lists them."""
+    return _run(m.fit_every_empty, body.get("root_id"), body.get("on"), body.get("from_precision"),
+                bool(body.get("leaves_only")), body.get("name_from") or "position",
+                body.get("dry_run", True) is not False)
+
+
+@router.post("/setup/fit-every-empty/undo")
+def undo_fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Take back a Fit every empty position: fitments [{fitment_id, item_id}], as its answer gave them."""
+    return _run(m.undo_fit_every_empty, body.get("fitments"))
+
+
 @router.post("/positions/{position_id}/remove")
 def remove(position_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """A failure names its mode by failure_mode_id, or in words (failure_mode_text)."""

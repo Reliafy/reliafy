@@ -332,6 +332,10 @@ POSITIONS: Table = {
         (location_id: positions inside without their own follow) or clear_location true to inherit its parent's
         again. operating_plan: how it runs (guide topic operating_plan); end_operating_plan true stops its own
         plan from until (default today)."""),
+    "add_several": ("parent_id pattern count", "start position_class tag_pattern dry_run", """Several like
+        positions at once inside a position, an item or a product's design: pattern 'Motor {n}' x count 8 makes
+        Motor 1 to Motor 8 (start: the first number). A name already there is skipped. dry_run (default true)
+        lists the names; undo in the answer takes them back."""),
     "copy": ("position_id name", "parent_id move_to_top_level", """Copy a position and everything inside it
         (positions, failure modes, tasks, parts lists, locations set on them; not items, stock or work orders)
         under a new name. It goes beside the original (same parent) unless parent_id says where, or
@@ -360,6 +364,11 @@ FITMENTS: Table = {
         date it went in, rough if need be ('2022', or a day with from_precision 'estimated'); required, or
         date_unknown true when nobody knows (never left to default to today). A new item renews
         the position's tasks. To replace an item, close a work order with a replace action instead."""),
+    "fit_every_empty": ("root_id on", "from_precision leaves_only name_from dry_run", """A new item fitted
+        on one date to every empty position inside root_id (a built item's top position, a position or a
+        place): fit, once per position. Items are named after the position (name_from class: its class).
+        leaves_only true leaves positions with positions inside them empty. dry_run (default true) lists
+        them; undo in the answer takes them back."""),
     "remove": ("position_id", "on reason failure_mode_id failure_mode_text to_precision", """Take the fitted
         item out with no work order (a correction). If it failed, name how: failure_mode_id, or
         failure_mode_text in words (a new ad-hoc mode if the position has none of that name); a mode with no
@@ -1691,6 +1700,12 @@ def register() -> None:
                                   "inside. copy: default beside the original."))] = None,
                               tag: str | None = None, position_class: str | None = None,
                               description: str | None = None, operating_context: str | None = None,
+                              pattern: Annotated[str | None, Field(description=(
+                                  "add_several: the names, {n} the number ('Motor {n}')."))] = None,
+                              count: Annotated[int | None, Field(ge=1, le=100, description=(
+                                  "add_several: how many."))] = None,
+                              tag_pattern: Annotated[str | None, Field(description=(
+                                  "add_several: their tags, {n} the number ('M{n}')."))] = None,
                               location_id: str | None = None, move_to_top_level: bool | None = None,
                               clear_location: bool | None = None,
                               reason: str | None = None, cascade: bool | None = None,
@@ -1699,7 +1714,8 @@ def register() -> None:
                                   "out_of_service: the return date (none: open-ended). update with "
                                   "end_operating_plan: the day it stops."))] = None,
                               start: Annotated[str | None, Field(description=(
-                                  "out_of_service: the first day out (default today)."))] = None,
+                                  "out_of_service: the first day out (default today). add_several: the first "
+                                  "number (default 1)."))] = None,
                               event_type: str | None = None, note: str | None = None,
                               on: Annotated[str | None, Field(description=(
                                   "log_event: the day it happened (default today)."))] = None,
@@ -1740,6 +1756,9 @@ def register() -> None:
             return run(update)
         if action == "copy":
             return run(m.copy_position, position_id, name, parent_id, None, bool(move_to_top_level))
+        if action == "add_several":
+            return run(m.add_several_positions, parent_id, pattern, count, start or 1, position_class or "",
+                       tag_pattern or "", _d(dry_run, True))
         if action == "retire":
             return run(m.retire_position, position_id, reason or "", bool(cascade), bool(dry_run))
         if action == "restore":
@@ -1767,6 +1786,11 @@ def register() -> None:
                                  "How it failed, in words: the position's mode of that name, else a new "
                                  "ad-hoc one."))] = None,
                              fitment_id: str | None = None, note: str | None = None,
+                             root_id: Annotated[str | None, Field(description=(
+                                 "fit_every_empty: the built item's top position, a position or a place."))] = None,
+                             leaves_only: bool | None = None,
+                             name_from: Literal["position", "class"] | None = None,
+                             dry_run: bool | None = None,
                              date_unknown: Annotated[bool | None, Field(description=(
                                  "fit: true when when it went in isn't known (instead of on): its age "
                                  "counts from today as the least it can be, and results say so."))] = None,
@@ -1783,6 +1807,9 @@ def register() -> None:
                         "manufacturer": manufacturer or "", "model": model or "",
                         "part_id": part_id} if item_name or part_id else None
             return run(m.fit, position_id, item_id, new_item, on, from_precision, bool(date_unknown), True)
+        if action == "fit_every_empty":
+            return run(m.fit_every_empty, root_id, on, from_precision, bool(leaves_only), name_from or "position",
+                       _d(dry_run, True))
         if action == "remove":
             return run(m.remove, position_id, on, reason, failure_mode_id, failure_mode_text, to_precision)
         if action == "move":

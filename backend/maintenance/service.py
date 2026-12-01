@@ -64,6 +64,7 @@ from backend.maintenance.schedule import Cadence, Season
 from backend.maintenance.signals import PROJECTORS as _SIGNAL_PROJECTORS
 from backend.maintenance.products import PROJECTORS as _PRODUCT_PROJECTORS
 from backend.maintenance.products import ProductOps
+from backend.maintenance.bulk_setup import BulkSetupOps
 from backend.maintenance.asset_search import AssetSearchOps
 from backend.maintenance.products import is_sample as _is_sample_product
 from backend.maintenance.progression import ProgressionOps
@@ -3319,7 +3320,7 @@ def _walk_down(top: str, kids: dict) -> set[str]:
 class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps,
                   CaptureOps, AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps, _operations.OperationsOps,
                   _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _responses.ResponseOps,
-                  _restart.RestartOps, _support_fit.SupportFitOps):
+                  _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,
