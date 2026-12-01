@@ -191,7 +191,9 @@ weeks or months, or **operating hours**. **From** sets a later first day, to
 ask about a window in the future on its own: the chance of getting through a
 two-week campaign that starts next Monday, say. **to** shows the window's last
 day; pick a date there to set the window in days, so a campaign from 14 to
-24 Dec is asked by its dates (From 14 Dec, to 24 Dec: 11 days). Each item in place today is
+24 Dec is asked by its dates (From 14 Dec, to 24 Dec: 11 days). The length
+takes a number only: a date typed there ("29 Dec") is refused as you type, with
+the reason, and nothing is forecast until it's a number. Each item in place today is
 aged to that day by the hours its position runs (its operating plan as it
 really is, else its hours rate, else all the time) and taken to be working
 then, so the chance of no failure is the chance of getting through the window

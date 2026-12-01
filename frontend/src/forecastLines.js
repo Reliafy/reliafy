@@ -323,3 +323,22 @@ export function windowNote(span, out, refused) {
   if (span.unit === "operating hours") return conv || "Operating hours go on dates by this position's operating plan, else its hours readings' rate.";
   return "The window can also be in operating hours: pick it beside the number.";
 }
+
+// What's wrong with the window as typed, in words, or null when it can be asked (#992): checked as you
+// type, so a date typed into the length ("29 Dec") is refused there instead of the last good answer
+// standing in for it. The server checks the same again.
+const MONTH_WORD = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+const MOST = { days: 3653, weeks: 521, months: 120 };
+export function windowProblem(span) {
+  const raw = String(span?.value ?? "").trim();
+  if (!raw) return "Type how long the window is: a number of days, weeks, months or operating hours.";
+  if (MONTH_WORD.test(raw) || /^\d{1,4}[/-]\d{1,2}([/-]\d{1,4})?$/.test(raw)) {
+    return `"${raw}" is a date, not a length. Type a number (16 days, say), or pick the last day in "to".`;
+  }
+  const v = Number(raw.replace(/,/g, ""));
+  if (!Number.isFinite(v)) return `"${raw}" isn't a number. Type how long the window is, such as 12.`;
+  if (!(v > 0)) return "The window must be more than 0.";
+  if (span.unit === "months" && !Number.isInteger(v)) return "A window in months is a whole number: give it in days or weeks instead.";
+  if (MOST[span.unit] && v > MOST[span.unit]) return "The window is at most 10 years.";
+  return null;
+}
