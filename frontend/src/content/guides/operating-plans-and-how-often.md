@@ -43,6 +43,12 @@ operating plan open here too.
 
 ## Say how it runs
 
+A position with no plan here or above it says **No operating plan here or
+above it**, and the form opens with nothing picked: until you pick a kind and
+press **Save**, nothing is saved and it keeps running all the time as far as
+the forecasts are concerned. Once you pick a kind, its fields hold a starting
+point to change, and the preview is marked *Not saved yet*.
+
 Under **It runs**, pick the kind that fits how the position really works:
 
 - **Repeating week**: the same clock times every week, on the days you tick.
