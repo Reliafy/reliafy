@@ -438,6 +438,9 @@ SAMPLE_ALT_MODELS = [
             "mapping": {"x": "hours", "c": "censored"},
             "stress_cols": ["temp_C", "load"],
             "stress_labels": ["Temperature (°C)", "Load"],
+            # Fitted in kelvin, as the Temperature–nonthermal model needs (seeded on raw °C before Dec 2026).
+            "stress_units": ["°C", ""],
+            "kelvin_from": ["°C", ""],
             "distribution_id": "weibull",
             "life_model_id": "power_exponential",
             "unit": "hours",
@@ -1401,6 +1404,13 @@ def seed_samples(db) -> None:
                 db.alt_models.delete_one({"_id": spec["id"]})
                 existing = None
                 logger.info("Refitting sample ALT model %r (model page).", spec["id"])
+            if existing is not None and spec["spec"].get("kelvin_from") \
+                    and not (existing.get("spec") or {}).get("kelvin_from"):
+                # A sample seeded with its temperature on raw °C: refit it in kelvin. Only the sample
+                # itself (its fixed id); copies users made of it are theirs, and keep their numbers.
+                db.alt_models.delete_one({"_id": spec["id"], "owner_id": SAMPLE_OWNER})
+                existing = None
+                logger.info("Refitting sample ALT model %r (in kelvin).", spec["id"])
             if existing is not None:
                 units = spec["spec"].get("stress_units")
                 if units and not (existing.get("spec") or {}).get("stress_units"):
@@ -1426,7 +1436,7 @@ def seed_samples(db) -> None:
                 df, s["mapping"], s["stress_cols"],
                 distribution_id=s["distribution_id"], life_model_id=s["life_model_id"],
                 unit=s["unit"], stress_labels=s.get("stress_labels"),
-                stress_units=s.get("stress_units"),
+                stress_units=s.get("stress_units"), kelvin_from=s.get("kelvin_from"),
             )
             fns = dict(payload.get("functions") or {})
             fns["evaluate_path"] = f"/api/alt/models/{spec['id']}/evaluate"

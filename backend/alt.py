@@ -382,6 +382,10 @@ def fit(
             units[j] = "K"
             if labels[j] == stress_cols[j]:
                 labels[j] = "Temperature"  # "temp_C (K)" would read as Celsius
+            else:
+                # "Temperature (°C)" beside a value in kelvin would read as Celsius too: drop the old unit.
+                labels[j] = re.sub(r"\s*[(\[]\s*(°\s*[CF]|deg\s*[CF]|[CF]|℃|℉)\s*[)\]]", "", labels[j],
+                                   flags=re.I).strip() or "Temperature"
 
     from backend.fitting import x_and_range_rows  # the Data step's warning, on the result too
 

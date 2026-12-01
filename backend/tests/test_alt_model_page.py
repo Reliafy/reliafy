@@ -303,3 +303,38 @@ def test_an_older_sample_is_refitted_once_for_the_model_page(session):
     samples.seed_samples(session)
     again = session.alt_models.find_one({"_id": "sample-alt-seal"})
     assert "failures" in again["results"]["levels"][0] and "life_stress_plot_2" in again["results"]
+
+
+def test_the_valve_seal_sample_is_fitted_in_kelvin_and_an_old_seed_is_refitted(session):
+    """The valve-seal sample (Temperature–nonthermal · Weibull on temp_C and load) was seeded on raw °C.
+    It is now fitted in kelvin, matching SurPyval's own fit with temperatures + 273.15; a sample seeded
+    the old way is refitted once, and a user's copy keeps its numbers."""
+    import io
+
+    from surpyval import AcceleratedLife, Weibull
+    from surpyval.univariate.regression import accelerated_life
+
+    from backend.services import samples
+
+    samples.seed_samples(session)
+    doc = session.alt_models.find_one({"_id": "sample-alt-seal"})
+    assert doc["spec"]["kelvin_from"] == ["°C", ""]
+    assert doc["results"]["stresses"][0]["unit"] == "K" and doc["results"]["stresses"][0]["entered_unit"] == "°C"
+    df = pd.read_csv(io.BytesIO(samples._SEAL_ALT_CSV))
+    Z = np.column_stack([df["temp_C"].to_numpy(float) + 273.15, df["load"].to_numpy(float)])
+    want = AcceleratedLife(Weibull, accelerated_life.LIFE_MODELS["PowerExponential"]).fit(
+        x=df["hours"].to_numpy(float), c=df["censored"].to_numpy(int), Z=Z)
+    aic = next(g["value"] for g in doc["results"]["gof"] if g["id"] == "aic")
+    assert aic == pytest.approx(float(want.aic()), rel=1e-6)
+
+    # Seeded the old way (no kelvin_from), with a user's copy beside it: the sample is refitted, the copy not.
+    old = {**doc, "spec": {k: v for k, v in doc["spec"].items() if k != "kelvin_from"}}
+    old["results"] = {**doc["results"], "gof": [{"id": "aic", "value": 421.26}]}
+    session.alt_models.replace_one({"_id": "sample-alt-seal"}, old)
+    session.alt_models.insert_one({**old, "_id": "users-copy", "owner_id": "someone"})
+    samples.seed_samples(session)
+    again = session.alt_models.find_one({"_id": "sample-alt-seal"})
+    assert again["spec"]["kelvin_from"] == ["°C", ""]
+    assert next(g["value"] for g in again["results"]["gof"] if g["id"] == "aic") == pytest.approx(aic, rel=1e-9)
+    copy = session.alt_models.find_one({"_id": "users-copy"})
+    assert "kelvin_from" not in copy["spec"] and copy["results"]["gof"][0]["value"] == 421.26

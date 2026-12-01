@@ -57,9 +57,9 @@ def test_the_valves_alt_model_runs_at_the_phases_stress(m, db):
     assert made["placeholders"] == []
     graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
     g, mission = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Summer", "duration": 500,
-                                                       "values": {"Temperature (°C)": 70, "Load": 0.6}}])
+                                                       "values": {"Temperature": 343.15, "Load": 0.6}}])
     got = ma.answers(db, OWNERS, g, mission, m=m, position_id=top, today=m.today())
-    at = alt_service.evaluate(db, ALT, [70, 0.6], OWNERS, mission_time=500)["metrics"]["mission_reliability"]
+    at = alt_service.evaluate(db, ALT, [343.15, 0.6], OWNERS, mission_time=500)["metrics"]["mission_reliability"]
     assert got["chance"]["value"] == pytest.approx(math.exp(-500 / 20000) * at, rel=1e-4)
 
 
