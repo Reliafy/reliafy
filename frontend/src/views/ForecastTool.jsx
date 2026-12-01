@@ -11,6 +11,7 @@ import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { TextInput, TextArea } from "../components/ui/Controls.jsx";
+import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Select from "../components/Select.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -242,11 +243,14 @@ function FromRecords({ view, from, root }) {
   // The window: 12 months to start with; or so many days, weeks, months or operating hours (the hours go on
   // dates through the position's own duty or hours rate, said under the answer; refused with neither).
   const [span, setSpan] = useState({ value: "12", unit: "months" });
+  // The window's first day: today, or later (a campaign on its own; each item is aged to it by its plan
+  // and taken to be working then). Sent only when it isn't today.
+  const [firstDay, setFirstDay] = useState(today());
   const [got, setGot] = useState({ key: "", out: null, error: null });
   // Supporting tasks changed for a what-if (step 7): {task_id: {mode: "" | "stretch" | "drop", every}}.
   const [changes, setChanges] = useState({});
   const whatif = whatifOf(changes);
-  const ask = recordsWindow(span);
+  const ask = { ...recordsWindow(span), ...(firstDay && firstDay > today() ? { start: firstDay } : {}) };
   const key = `${from.kind}:${from.id}:${root || ""}:${JSON.stringify(ask)}:${JSON.stringify(whatif)}`;
   useEffect(() => {
     if (ask.invalid) return undefined;
@@ -286,14 +290,23 @@ function FromRecords({ view, from, root }) {
       {out && (
         <Card className={"ft-result" + (busy ? " is-busy" : "")} aria-busy={busy || undefined}>
           <CardHeader title={view.title} subtitle={metaLine(out)}
-                      actions={<QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={ask.invalid}
-                                              units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
-                                              onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
-                                              onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />} />
+                      actions={(
+                        <div className="ft-window" role="group" aria-label="The forecast's window">
+                          <span className="ft-window-word">From</span>
+                          <DateInput aria-label="The window's first day" value={firstDay} min={today()}
+                                     onChange={(e) => setFirstDay(e.target.value || today())} />
+                          <span className="ft-window-word">for</span>
+                          <QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={ask.invalid}
+                                         units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
+                                         onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
+                                         onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
+                        </div>
+                      )} />
           <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>
             Ranges are 90% two-sided. Each task is counted from its schedule (certain); failures are worked out
             from each life model, as the plan leaves them. Nothing here is written back.
             {out.of?.window?.conversion ? ` The window: ${out.of.window.conversion}` : ""}
+            {out.of?.starts_later ? ` From ${out.of.span_text}: each item is aged to the window's start by the hours its position runs (its plan) and taken to be working then, so a chance of no failure is the chance of getting through the window given it starts working.` : ""}
           </ResultSummary>
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} />

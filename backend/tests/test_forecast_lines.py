@@ -267,7 +267,8 @@ def test_a_package_and_a_bad_horizon(setting):
     out = fl.node_forecast(m, fetch, "package", pkg, deck, 12)
     assert [x["owner"] for x in out["lines"]["lines"] if x["kind"] == "planned"] == ["Grease deck spindles"]
     assert out["of"] == {"kind": "package", "id": pkg, "name": "Deck service", "months": 12, "window": None,
-                         "period": "month", "end": "2027-11-23"}
+                         "period": "month", "start": "2026-11-24", "end": "2027-11-23", "starts_later": False,
+                         "span_text": None}
     with pytest.raises(Exception, match="12, 24, 36 or 60"):
         fl.node_forecast(m, fetch, "position", deck, deck, 7)
 
@@ -291,7 +292,13 @@ def test_the_route_and_the_mcp_twin(api):  # noqa: F811
     # The MCP twin (maintenance get.forecast with months): the same lines.
     from backend.maintenance import mcp_tools
 
-    assert {"months", "window"} <= set(mcp_tools.GET_KINDS["forecast"][1].split())
+    assert {"months", "window", "start"} <= set(mcp_tools.GET_KINDS["forecast"][1].split())
+    # A window that starts later; one in the past is refused.
+    later = api.get(f"{M}/positions/{pump['id']}/forecast-lines?window=14&window_unit=days&start=2030-01-07")
+    assert later.status_code == 200, later.text
+    assert (later.json()["start"], later.json()["end"]) == ("2030-01-07", "2030-01-20")
+    assert later.json()["of"]["starts_later"]
+    assert api.get(f"{M}/positions/{pump['id']}/forecast-lines?start=2000-01-01").status_code >= 400
 
 
 def _truck(m, db):
