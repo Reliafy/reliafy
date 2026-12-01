@@ -112,12 +112,12 @@ def test_a_mission_never_counts_an_all_placeholder_sub_system_as_a_block_with_a_
     made = pm.build_mission_rbd(m, db, OWNERS, set(), ids["top"], ORG, "Sortie")
     graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
     g, mission = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Sortie", "duration": 25}])
-    # Nothing is invented for the blocks inside with no model: no mission figure, and it says which.
-    with pytest.raises(AnalysisError, match="no non-repairable model"):
+    # Nothing is invented for the blocks inside with no model: no mission figure, and it names each.
+    # (A mission's own diagram draws the sub-systems block by block, so a phase can set each.)
+    with pytest.raises(AnalysisError, match="need a life model.*Battery pack.*Propeller 2"):
         rm.analyze(db, OWNERS, g, g["phases"])
-    # The pane's grid flags the sub-systems as placeholders too.
     flags = {b["label"]: b["placeholder"] for b in rm.detail(db, OWNERS, g, mission)["blocks"]}
-    assert flags == {"Comms": False, "Power": True, "Propulsion": True}
+    assert flags.pop("Comms") is False and flags and all(flags.values())
 
 
 def test_a_mission_with_every_block_a_placeholder_gives_no_figure_without_them(m, db):
@@ -126,7 +126,7 @@ def test_a_mission_with_every_block_a_placeholder_gives_no_figure_without_them(m
     made = pm.build_mission_rbd(m, db, OWNERS, set(), ids["top"], ORG, "Sortie")
     graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
     g, _ = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Sortie", "duration": 25}])
-    with pytest.raises(AnalysisError, match="needs a life model.*Comms"):
+    with pytest.raises(AnalysisError, match="need a life model.*Comms"):
         rm.analyze(db, OWNERS, g, g["phases"])
 
 
@@ -141,7 +141,7 @@ def test_a_partly_placeholder_sub_system_is_said_and_gives_no_clean_figure(m, db
     made = pm.build_mission_rbd(m, db, OWNERS, set(), ids["top"], ORG, "Sortie")
     graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
     g, _ = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Sortie", "duration": 25}])
-    with pytest.raises(AnalysisError, match="needs a life model.*Comms"):
+    with pytest.raises(AnalysisError, match="need a life model.*Comms"):
         rm.analyze(db, OWNERS, g, g["phases"])
 
 

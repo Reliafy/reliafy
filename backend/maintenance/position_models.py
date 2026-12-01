@@ -1906,7 +1906,7 @@ def _open_covariates_below(m, position_id: str, depth: int = 0) -> bool:
 
 
 def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False, owner_id: str | None = None,
-                unit: str | None = None, depth: int = 0, use_link: dict | None = None):
+                unit: str | None = None, depth: int = 0, use_link: dict | None = None, inline: dict | None = None):
     """What Build from what's inside works from: (position, fetch, the live positions inside, the
     diagram's unit, block(child) -> (block data, note), nested placeholders).
 
@@ -1935,7 +1935,7 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
     if unit is None:
         units = Counter(canonical_unit((d.results or {}).get("unit") or "") for cid, d in docs.items()
                         if d is not None and in_use[cid]["model_type"] == "model" and (d.results or {}).get("unit"))
-        if not units and owner_id is not None:
+        if not units and (owner_id is not None or inline is not None):
             units = Counter(_descendant_units(m, lambda x: fetch(x["model_type"], x["model_id"]), position_id))
         # A time unit wherever any model is in time: the lives in counts (landings, cycles) then run on
         # their usage rate or the phases' counts, each on its own measure. A majority of counts never
@@ -2027,6 +2027,20 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
                     if conv is not None:
                         return ({"model": {"distribution_id": "exponential", "params": conv},
                                  "data": {"model_source": rate["text"], "rate_source": "parts count"}}, None)
+            if inside and inline is not None and depth < MAX_NEST and child["id"] != position_id:
+                # A mission's own diagram: the sub-assembly's blocks are drawn in it, wired as inside
+                # (its votes, standby and each block a phase can set), never one embedded block.
+                _, _, _, _, sub_block, sub_nested = _tree_parts(m, db, owners, hidden, child["id"], unit=unit,
+                                                                depth=depth + 1, inline=inline)
+                sub = rbd_derive_build(m, child["id"], sub_block, unit)
+                key = f"inline:{child['id']}"
+                inline[key] = sub["graph"]
+                inline.setdefault("_notes", []).extend(f"{child['name']}: {n}" for n in sub["notes"]
+                                                       if not n.startswith("No life model yet"))
+                nested_placeholders.extend(f"{child['name']} › {ph}" for ph in [*sub["placeholders"], *sub_nested])
+                return ({"data": {"rbd": {"id": key, "name": child["name"]},
+                                  "model_source": f"The {len(inside)} position{'s' if len(inside) != 1 else ''} "
+                                                  "inside it, drawn block by block"}}, None)
             if inside and owner_id is not None and depth < MAX_NEST and child["id"] != position_id:
                 if _open_covariates_below(m, child["id"]):
                     return None, (f"{child['name']}'s parts have models with covariates left open, which a "
@@ -2079,14 +2093,33 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
     return p, fetch, children, unit, block, nested_placeholders
 
 
-def _tree_graph(m, db, owners, hidden, position_id: str):
-    """A new diagram from the positions inside (normalised and laid out): (graph, built, position,
-    children, fetch). Raises Invalid where it can't be made."""
+def rbd_derive_build(m, position_id: str, block, unit: str) -> dict:
     from backend.maintenance import rbd_derive
+
+    return rbd_derive.build(m, position_id, block_model=block, unit=unit)
+
+
+def _tree_graph(m, db, owners, hidden, position_id: str, inline: bool = False):
+    """A new diagram from the positions inside (normalised and laid out): (graph, built, position,
+    children, fetch). ``inline`` (a mission's own diagram): a sub-assembly's positions are drawn in it
+    block by block, wired as inside (rbd_flatten), not as an embedded sub-system. Raises Invalid
+    where it can't be made."""
+    from backend.services import rbd_flatten
     from backend.services.rbd_graph import GraphError, normalize_graph, wrap_layout
 
-    p, fetch, children, unit, block, _ = _tree_parts(m, db, owners, hidden, position_id)
-    built = rbd_derive.build(m, position_id, block_model=block, unit=unit)
+    subs: dict | None = {} if inline else None
+    p, fetch, children, unit, block, nested = _tree_parts(m, db, owners, hidden, position_id, inline=subs)
+    built = rbd_derive_build(m, position_id, block, unit)
+    if subs:
+        try:
+            built["graph"], _ = rbd_flatten.expand(built["graph"], subs.get)
+        except rbd_flatten.FlattenError as err:
+            raise _sv().Invalid(f"The diagram couldn't be made: {err}") from None
+        built["notes"] = [*built["notes"], *subs.get("_notes", [])]
+        if nested:
+            built["placeholders"] = [*built["placeholders"], *nested]
+            built["notes"].append(f"No life model yet inside: {', '.join(nested[:8])}{' …' if len(nested) > 8 else ''}. "
+                                  "Give each a model on its Models tab, or mark it Working under Status.")
     try:
         graph = normalize_graph(built["graph"], resolve_saved_model=lambda mid: fetch("model", mid))
     except GraphError as err:
@@ -2277,6 +2310,42 @@ def _mission_copy(graph: dict) -> tuple[dict, bool]:
     return out, repairable
 
 
+def _mission_blocks(db, owners, hidden, graph: dict) -> tuple[dict, list[str]]:
+    """A mission's own diagram with every sub-system block expanded into its own blocks, wired as they
+    are inside it (rbd_flatten), so each phase can set the votes, standby and not-needed of the
+    blocks inside a sub-assembly; and with no made-up life left on any block (an old diagram's
+    placeholder rate is taken off, so the block says it needs a model). (graph, notes)."""
+    from backend.maintenance import rbd_derive
+    from backend.services import rbd_flatten
+    from backend.services.rbd_analysis import _invented
+
+    fetch = fetcher(db, owners, hidden)
+    notes: list[str] = []
+    try:
+        graph, expanded = rbd_flatten.expand(graph, lambda sid: getattr(fetch("rbd", sid), "graph", None))
+        if expanded:
+            notes.append(f"{', '.join(expanded)} {'is' if len(expanded) == 1 else 'are'} drawn block by block, "
+                         "wired as inside, so each phase can set the blocks inside "
+                         f"{'it' if len(expanded) == 1 else 'them'}.")
+    except rbd_flatten.FlattenError as exc:
+        notes.append(f"A sub-system stays one block, so a phase can't set the blocks inside it: {exc}")
+    gone = []
+    nodes = []
+    for n in graph.get("nodes") or []:
+        data = n.get("data") or {}
+        model = data.get("model") if isinstance(data.get("model"), dict) else n.get("model")
+        if n.get("type") == "component" and isinstance(model, dict) and _invented(model, data):
+            data = {k: v for k, v in data.items() if k != "model"}
+            data["model_source"] = rbd_derive.NO_MODEL_SOURCE
+            n = {k: v for k, v in n.items() if k != "model"} | {"data": data}
+            gone.append(data.get("label") or n.get("id"))
+        nodes.append(n)
+    if gone:
+        notes.append(f"No made-up life is used: {', '.join(gone[:8])} had a placeholder rate from an older "
+                     "diagram, taken off, so each needs a life model (or Working under Status).")
+    return {**graph, "nodes": nodes}, notes
+
+
 def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, name: str | None = None,
                       link_id: str | None = None, tree: bool = False, setup: dict | None = None,
                       length: dict | None = None, ref: str | None = None) -> dict:
@@ -2360,7 +2429,7 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
         source = "copy"
         owner["from_rbd"] = src.id  # listed under that diagram on Systems › RBDs
     elif kids:
-        graph, built, _, _, _ = _tree_graph(m, db, owners, hidden, position_id)
+        graph, built, _, _, _ = _tree_graph(m, db, owners, hidden, position_id, inline=True)
         notes, placeholders = built["notes"], built["placeholders"]
         if rbd_missions.all_in_series(graph) and not built.get("redundancy"):
             # The tree doesn't say which positions are redundant: said on the mission until it's rewired.
@@ -2369,6 +2438,9 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
         source = "model"
         graph, note = _one_block_graph(m, db, owners, hidden, p, link=on)
         notes = [note] if note else []
+    graph, more = _mission_blocks(db, owners, hidden, graph)
+    notes = [*notes, *more]
+    placeholders = [*placeholders, *(x for x in _placeholders(graph) if x not in placeholders)]
     owner["built_from"] = source
     graph = {**graph, "mission_of": owner, "mission_name": name}
     if clean_setup:
