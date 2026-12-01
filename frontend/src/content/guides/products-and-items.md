@@ -49,10 +49,12 @@ under **⋯** at the end of the row):
 - **Summary**: on the product's own row (the top of the tree), its facts
   (revision, part, positions, items built, open failure reports), then:
   - **Built items**: the items built from it, with **Build an item…**: give
-    the serial and revision, check the positions it will make, then build.
+    the serial, the revision and the day it was built (or tick **Date
+    unknown**), check the positions it will make, then build. The item is
+    fitted new on that day, so its age and its tasks count from it.
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the
-    date they went in.
+    date they went in (the build date to start with).
   - **Failure reports on the built items**: every report on the items built
     from it, with the item and the place in the design. A report is filed on
     an item's own tree, not on the design.

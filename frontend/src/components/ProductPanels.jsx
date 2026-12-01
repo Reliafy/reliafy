@@ -4,7 +4,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { buildProductItem, createProduct, getDesignRollup } from "../api.js";
-import { Field, FormModal, fmtDate } from "./MaintenanceParts.jsx";
+import { Field, FormModal, RoughDateField, fmtDate, roughDate, today } from "./MaintenanceParts.jsx";
+import { Checkbox } from "./ui/Controls.jsx";
+import { roughDateValue } from "../maintenanceFields.js";
 import { consequenceShort, isOpen, statusLabel } from "../failureReports.js";
 import { buildProblem, itemPagePath, itemTreePath, revText } from "../products.js";
 import Loading from "./ui/Loading.jsx";
@@ -94,17 +96,22 @@ export function NewProductModal({ onClose, onDone }) {
   );
 }
 
-// Build an item from a product: its serial and revision, then a dry run that
-// lists the positions it will make, then Build. A serial already used is
-// refused in the server's words.
+// Build an item from a product: its serial, revision and the day it was built,
+// then a dry run that lists the positions it will make, then Build. A serial
+// already used is refused in the server's words. No default date (#1003): a
+// build left on today counted an old unit and its parts as new.
 export function BuildItemModal({ product, onClose, onDone }) {
   const [serial, setSerial] = useState("");
   const [rev, setRev] = useState(product.rev || "");
+  const [on, setOn] = useState(roughDate(""));
+  const [unknown, setUnknown] = useState(false);
   const [preview, setPreview] = useState(null);
   const change = (set) => (e) => { set(e.target.value); setPreview(null); };
-  const problem = buildProblem(serial);
+  const onText = roughDateValue(on.text, on.precision);
+  const problem = buildProblem(serial) || (!unknown && !onText ? "Say when it was built, or tick Date unknown." : null);
   const submit = async () => {
-    const body = { serial: serial.trim(), rev: rev.trim() };
+    const body = { serial: serial.trim(), rev: rev.trim(),
+                   ...(unknown ? { date_unknown: true } : onText ? { on: onText, from_precision: on.precision } : {}) };
     if (!preview) {
       setPreview(await buildProductItem(product.id, { ...body, dry_run: true }));
       return;
@@ -117,11 +124,14 @@ export function BuildItemModal({ product, onClose, onDone }) {
                pendingLabel={preview ? "Building…" : "Checking…"} canSubmit={!problem} onClose={onClose} onSubmit={submit}>
       <Field label="Serial number" text={serial}><input value={serial} onChange={change(setSerial)} autoFocus placeholder="e.g. 0010" /></Field>
       <Field label="Revision"><input value={rev} onChange={change(setRev)} /></Field>
+      {!unknown && <RoughDateField label="Built on" value={on} onChange={setOn} max={today()} />}
+      <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
+      <p className="lib-date">The item is fitted new on this day and its positions start then, so its age and its tasks count from it.</p>
       {preview ? (
         <div className="pp-preview" aria-live="polite">
           <p><strong>{preview.name}</strong>{preview.rev ? ` · ${revText(preview.rev)}` : ""}: {c.positions} {c.positions === 1 ? "position" : "positions"},
             {" "}{c.failure_modes} failure {c.failure_modes === 1 ? "mode" : "modes"} and {c.tasks} {c.tasks === 1 ? "task" : "tasks"} copied from the design,
-            and the item (serial {preview.serial}{preview.item?.part ? `, part ${preview.item.part.part_number}` : ""}) fitted at the top.</p>
+            and the item (serial {preview.serial}{preview.item?.part ? `, part ${preview.item.part.part_number}` : ""}) fitted new at the top{preview.date_unknown ? " (date unknown)" : preview.built_on ? ` on ${fmtDate(preview.built_on)}` : ""}.</p>
           <ul className="pp-paths">
             {preview.positions.map((p) => <li key={p.design_position_id}>{p.path}</li>)}
           </ul>

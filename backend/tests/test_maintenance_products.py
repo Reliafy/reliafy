@@ -490,9 +490,11 @@ def test_the_routes(api):
     dry = api.post(f"{M}/products/{pid}/build", json={"serial": "0007"})
     assert dry.status_code == 200 and dry.json()["dry_run"] is True and len(dry.json()["positions"]) == 3
     assert api.get(f"{M}/products/{pid}/items").json()["items"] == []
-    built = api.post(f"{M}/products/{pid}/build", json={"serial": "0007", "dry_run": False}).json()
-    assert built["dry_run"] is False and built["item"]["serial"] == "0007"
-    again = api.post(f"{M}/products/{pid}/build", json={"serial": "0007", "dry_run": False})
+    undated = api.post(f"{M}/products/{pid}/build", json={"serial": "0007", "dry_run": False})
+    assert undated.status_code == 422 and "Say when it was built" in undated.json()["detail"]
+    built = api.post(f"{M}/products/{pid}/build", json={"serial": "0007", "dry_run": False, "on": "2025-06-02"}).json()
+    assert built["dry_run"] is False and built["item"]["serial"] == "0007" and built["built_on"] == "2025-06-02"
+    again = api.post(f"{M}/products/{pid}/build", json={"serial": "0007", "dry_run": False, "date_unknown": True})
     assert again.status_code == 422 and "already used" in again.json()["detail"]
     [row] = api.get(f"{M}/products/{pid}/items").json()["items"]
     assert row["serial"] == "0007" and row["top_position_id"] == built["top_position_id"]
@@ -534,7 +536,7 @@ def test_products_over_mcp(env):  # noqa: F811
         motor = _ok(await _do(client, "maintenance", "positions.create", name="Motor 1", parent_id=made["id"]))
         dry = _ok(await _do(client, "maintenance", "products.build", product_id=made["id"], serial="0007"))
         real = _ok(await _do(client, "maintenance", "products.build", product_id=made["id"], serial="0007",
-                             dry_run=False))
+                             dry_run=False, on="2025-06"))
         dup = await _do(client, "maintenance", "products.build", product_id=made["id"], serial="0007")
         missing = await _do(client, "maintenance", "products.build", product_id=made["id"])
         listed = _ok(await _list(client, "products"))
@@ -597,3 +599,24 @@ def test_an_item_built_from_a_product_leaves_its_retired_tasks_behind(m):
     assert [t["name"] for t in m._tasks_on(built)] == ["Daily check"]
     assert not [t for t in m.s.inn(m.org, built, "ON") if t["label"] == "Task" and t["name"] == "Clean fins"]
     _rebuilt_matches(m)
+
+
+def test_build_date_dates_the_item_and_its_positions(m):
+    """#1003: a build on a past day fits the item new that day and starts its positions then;
+    unknown is recorded as unknown, never as new today; a future day is refused."""
+    ids = _uav(m)
+    out = m.build_item(ids["root"], "0007", dry_run=False, on="2025-06-02", require_date=True)
+    top = out["top_position_id"]
+    assert m.current_fitment(top)["from"] == "2025-06-02"
+    assert {p.get("created") for p in m._tree_positions(top)} == {"2025-06-02"}
+    [row] = m.product_items(ids["root"])["items"]
+    assert row["built_on"] == "2025-06-02"
+    rough = m.build_item(ids["root"], "0008", dry_run=False, date_unknown=True, require_date=True)
+    assert m.current_fitment(rough["top_position_id"]).get("from_precision") == "unknown"
+    with pytest.raises(Invalid, match="after today"):
+        m.build_item(ids["root"], "0009", dry_run=False, on="2199-01-01")
+    with pytest.raises(Invalid, match="Say when it was built"):
+        m.build_item(ids["root"], "0009", dry_run=False, require_date=True)
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before

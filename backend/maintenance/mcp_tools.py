@@ -524,9 +524,11 @@ PRODUCTS: Table = {
         or part. Refused inside another position, with items fitted, or built from a design."""),
     "clear": ("product_id", "",
               "The tree isn't a product's design any more (refused while items built from it are in use)."),
-    "build": ("product_id serial", "rev name dry_run", """Build an item from a product: a copy of its design tree
-        named by the serial, the item (its part, this serial) fitted at the top, every position linked to its
-        design position. dry_run (default true) lists the paths it would make."""),
+    "build": ("product_id serial", "rev name on date_unknown dry_run", """Build an item from a product: a copy of
+        its design tree named by the serial, the item (its part, this serial) fitted at the top, every position
+        linked to its design position. on: the day it was built (rough if need be, '2025-06'): its positions start
+        and the item is fitted new then; required to build, or date_unknown true. dry_run (default true) lists
+        the paths it would make."""),
 }
 
 TASKS: Table = {
@@ -2349,6 +2351,10 @@ def register() -> None:
             product_id: Annotated[str | None, Field(description=(
                 "A product's id: its design's top position (maintenance list.products)."))] = None,
             serial: str | None = None,
+            on: Annotated[str | None, Field(description=(
+                "build: the day it was built ('2025-06-02', '2025-06' or '2025'); ages count from it."))] = None,
+            date_unknown: Annotated[bool | None, Field(description=(
+                "build: true when nobody knows when it was built (instead of on)."))] = None,
             dry_run: Annotated[bool | None, Field(description="build: only list what it would make (default true).")]
             = None) -> dict[str, Any]:
         """Products (what the user designs and builds): a product is a design tree (its functional
@@ -2366,7 +2372,7 @@ def register() -> None:
 
         reader = _reader(_caller(ctx))
         return run(built_missions.build_item, m, _db(), reader.read_owners, reader.hidden, product_id, serial, rev,
-                   name, _d(dry_run, True))
+                   name, _d(dry_run, True), on, bool(date_unknown), True)
 
     PackageTasks = Annotated[list[dict[str, Any] | str] | None, Field(description=(
         "Task ids, or [{task_id, visit_rule?: every|nth, every_nth?: N (nth: the first visit and every Nth after), "

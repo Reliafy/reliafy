@@ -186,7 +186,7 @@ reliafy ingest snapshot burst.json               # a signal channel's snapshot (
 reliafy maintenance progression.time_to_limit --point-id BAND_POINT_ID   # when a watched band reaches its limit (a range, not a date)
 reliafy maintenance progression.series --point-id BAND_POINT_ID          # the band as a degradation series (rows and CSV)
 reliafy maintenance products.build --product-id PRODUCT_ID --serial 0007            # what it would make (a dry run)
-reliafy maintenance products.build --product-id PRODUCT_ID --serial 0007 --dry-run false   # build the item
+reliafy maintenance products.build --product-id PRODUCT_ID --serial 0007 --on 2025-06-02 --dry-run false   # build the item, built on that day
 reliafy maintenance get.design_rollup --id DESIGN_POSITION_ID   # one design position across every item built
 reliafy maintenance get.item_class --id ITEM_CLASS_ID --fleet true   # a class's positions, with risk now where a model is linked
 reliafy apply ops.json --run                     # maintenance changes in one call (dry run without --run)

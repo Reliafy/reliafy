@@ -71,6 +71,9 @@ SAMPLE_KEY = "survey-quadcopter"
 
 MAX_ITEM_LIST = 500  # items in one page of the items overview
 SHOWN_PATHS = 200  # positions listed in a build's preview
+BUILD_DATE_NEEDED = ("Say when it was built: a date (2025-06-02), a month (2025-06) or a year (2025), or say the "
+                     "date is unknown (date_unknown: true). Without one the item and its positions would count "
+                     "as new today.")
 
 
 # ---- projectors ---------------------------------------------------------------------------
@@ -573,14 +576,25 @@ class ProductOps:
                 out |= {_key(i.get("serial")) for i in self.s.inn(self.org, f["id"], "IN")}
         return out - {""}
 
-    def build_item(self, product_id: str, serial, rev=None, name=None, dry_run: bool = True) -> dict:
+    def build_item(self, product_id: str, serial, rev=None, name=None, dry_run: bool = True, on=None,
+                   date_unknown: bool = False, require_date: bool = False, from_precision=None) -> dict:
         """Build an item from a product: copy the design's tree to the top level (named
         name, default "<product> · <serial>"), make the item (of the product's part,
         with this serial), fit it into the new tree's top and stamp every copied position
         with the design position it implements. rev: the revision it's built to (default
-        the design's). dry_run (the default) only says what it would make."""
+        the design's). dry_run (the default) only says what it would make.
+        on: the day it was built and fitted (rough if need be, "2025" or "2025-06"): the copied
+        positions start then and the item is fitted new then, so ages count from it (#1003).
+        from_precision: how well ``on`` is known (as for a fit). date_unknown: nobody knows (fitted as on or before today, never as new). require_date
+        (the API, the MCP tool and the Build dialog): refuse a build with neither."""
         sv = _sv()
         design = self._live_design(product_id)
+        if not dry_run and require_date and not date_unknown and not str(on or "").strip():
+            raise sv.Invalid(BUILD_DATE_NEEDED)
+        built_on = None if date_unknown or not str(on or "").strip() else \
+            sv.dated(on, from_precision, "build date", today=self.today())[0]
+        if built_on and built_on > self.today():
+            raise sv.Invalid(f"The build date {built_on} is after today; give the day it was built.")
         serial = sv._text(serial, "serial", required=True)
         if _key(serial) in self._product_serials(design):
             raise sv.Invalid(f"Serial {serial} is already used by an item of {design['name']}.")
@@ -600,7 +614,7 @@ class ProductOps:
                   "tasks": sum(len(x[5]) for x in plan), "parts_list": sum(len(x[6]) for x in plan),
                   "locations": len(self._realm_locations(("design", design["id"])))}
         out = {"dry_run": dry_run, "product": {"id": design["id"], "name": design["name"]}, "serial": serial,
-               "rev": rev_text, "name": top_name,
+               "rev": rev_text, "name": top_name, "built_on": built_on, "date_unknown": bool(date_unknown),
                "item": {"name": top_name, "serial": serial, "part": self._part_view(part and part["id"])},
                "counts": counts, "positions": rows[:SHOWN_PATHS], "top_position_id": None}
         if dry_run:
@@ -611,9 +625,10 @@ class ProductOps:
         # The design's physical layout comes with it: the unit carries a copy of its
         # locations, and each copied position is placed at the copy of its design's.
         places = self._copy_design_locations(design["id"], new)
-        self._copy_write(plan, new, None, self.today(), place_map=places)
+        self._copy_write(plan, new, None, built_on or self.today(), place_map=places)
         item = self.create_item(top_name, serial=serial, part_id=part["id"] if part else None)
-        self.fit(new, item_id=item["id"])
+        self.fit(new, item_id=item["id"], on=None if date_unknown else on,
+                 from_precision=None if date_unknown else from_precision, date_unknown=bool(date_unknown))
         for src_id, pid in mapping.items():
             self._emit("position.implements", {"position_id": pid, "design_position_id": src_id, "design_rev": rev_text}
                        | ({"item_id": item["id"], "serial": serial} if pid == new else {}))
