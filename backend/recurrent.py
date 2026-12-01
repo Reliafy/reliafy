@@ -20,6 +20,7 @@ a bounded in-memory store and re-fitted on demand from the dataset + spec.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections import OrderedDict
 
@@ -153,7 +154,11 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> dict:
             raise FitError(f"Column '{col}' is not in the dataset.")
         return pd.to_numeric(df[col], errors="coerce")[keep].to_numpy(dtype=float)
 
-    c = _numeric("c")
+    c = None
+    if mapping.get("c"):
+        if mapping["c"] not in df.columns:
+            raise FitError(f"Column '{mapping['c']}' is not in the dataset.")
+        c = censor_flags(df, mapping["c"])[keep].to_numpy(dtype=float)
     if c is not None:
         out["c"] = np.nan_to_num(c, nan=0.0).astype(int)  # missing -> observed
     n = _numeric("n")
@@ -180,6 +185,53 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> dict:
 def _blank_ids(col: pd.Series) -> pd.Series:
     """Rows whose system id is missing: empty, blank, or read as missing."""
     return col.isna() | col.astype(str).str.strip().isin(["", "nan", "NaN", "None"])
+
+
+# Words that close a system's record in a status column (c = 1): the end of
+# observation, on top of the still-running words a life-data status column
+# already takes (censored, running, suspended, ...). "now" is the row that
+# says "this system was still being watched at this time", never a failure.
+_END_OF_RECORD_RE = re.compile(
+    r"(now|end|ended|end of (record|observation|test|data|study|period)|record end|observation end|test end"
+    r"|eor|eoo|eot|current|today|censor|right censored|still in service)", re.IGNORECASE)
+
+
+def _status_words(value) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[_\-./]+", " ", str(value))).strip()
+
+
+def censor_flags(df: pd.DataFrame, col: str) -> pd.Series:
+    """The status column ``col`` as recurrent censor flags: 0 a failure, 1
+    the system's end of record, NaN where blank. Numbers are used as they
+    are. Words are read explicitly: failure words ("failed", "failure", "F")
+    are 0; end-of-record words ("now", "end of record") and the still-running
+    words a life-data status column takes ("censored", "running",
+    "suspended", "S") are 1. Any other word is refused, named, rather than
+    guessed (a word read as a number is NaN, which would count as a failure)."""
+    from backend.services.datasets import status_code
+
+    raw = df[col]
+    flags = pd.to_numeric(raw, errors="coerce")
+    words = raw[flags.isna() & raw.notna()].astype(str).map(_status_words)
+    words = words[words != ""]
+    if words.empty:
+        return flags
+    codes, unknown = {}, []
+    for w in pd.unique(words):
+        code = 1 if _END_OF_RECORD_RE.fullmatch(w) else status_code(w, str(col))
+        if code not in (0, 1):
+            unknown.append(w)
+        codes[w] = code
+    if unknown:
+        shown = ", ".join(repr(w) for w in sorted(unknown)[:5])
+        more = f" and {len(unknown) - 5} more" if len(unknown) > 5 else ""
+        raise FitError(f"'{col}' has value{'s' if len(unknown) != 1 else ''} the fit can't read as a failure or an "
+                       f"end of record: {shown}{more}. Use a failure word (failed, failure, F) or an end-of-record "
+                       "word (now, end of record, censored, running, suspended), or 0 for a failure and 1 for the "
+                       "end of record.")
+    out = flags.copy()
+    out[words.index] = words.map(codes).astype(float)
+    return out
 
 
 _LISTED_ROWS = 5  # rows named in a data note before "and N more"
@@ -223,7 +275,7 @@ def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
     ids = df[icol].astype(str).str.strip()
     c = None
     if mapping.get("c") and mapping["c"] in df.columns:
-        c = pd.to_numeric(df[mapping["c"]], errors="coerce").fillna(0)
+        c = censor_flags(df, mapping["c"]).fillna(0)
     fails = good & (c.eq(0) if c is not None else True)
     tr_col = mapping.get("tr") or mapping.get("t")
     if tr_col and tr_col in df.columns:
@@ -329,7 +381,7 @@ def with_record_end(df: pd.DataFrame, mapping: dict, record_end) -> tuple[pd.Dat
         own = pd.to_numeric(df[tr_col], errors="coerce")
     closed = pd.Series(False, index=df.index)
     if mapping.get("c") and mapping["c"] in df.columns:
-        flags = pd.to_numeric(df[mapping["c"]], errors="coerce")
+        flags = censor_flags(df, mapping["c"])
         closed = i.isin(set(i[flags == 1]))
     open_rows = closed.eq(False) & own.isna() & x.notna()
     if open_rows.any():
@@ -563,7 +615,7 @@ def _record_end_note(payload: dict, df: pd.DataFrame, mapping: dict, windows=Non
         return
     col = mapping.get("c")
     if col and col in df.columns:
-        flags = pd.to_numeric(df[col], errors="coerce")
+        flags = censor_flags(df, col)
         if (flags == 1).any():
             return
     payload.setdefault("warnings", []).append({"id": "no_record_end", "text": RECORD_END_NOTE})
@@ -1220,7 +1272,9 @@ def projection_inputs(df: pd.DataFrame, mapping: dict, test_end=None) -> dict:
             return None
         return np.nan_to_num(pd.to_numeric(df[col], errors="coerce")[keep].to_numpy(dtype=float), nan=fill)
 
-    c = _numeric("c", 0.0)
+    c = None
+    if mapping.get("c") and mapping["c"] in df.columns:
+        c = np.nan_to_num(censor_flags(df, mapping["c"])[keep].to_numpy(dtype=float), nan=0.0)
     c = np.zeros(x.size, dtype=int) if c is None else c.astype(int)
     if np.any((c != 0) & (c != 1)):
         raise FitError("A growth projection takes failures (c = 0) and each system's end of test (c = 1) only; "

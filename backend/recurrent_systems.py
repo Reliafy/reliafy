@@ -126,7 +126,9 @@ def system_costs(df: pd.DataFrame, mapping: dict, chosen: dict | None = None) ->
     x = pd.to_numeric(df[mapping["x"]], errors="coerce")
     rows = x.notna() & df[mapping["i"]].notna()
     if mapping.get("c") and mapping["c"] in df.columns:
-        rows &= ~pd.to_numeric(df[mapping["c"]], errors="coerce").eq(1)
+        from backend.recurrent import censor_flags
+
+        rows &= ~censor_flags(df, mapping["c"]).eq(1)
     n = pd.Series(1, index=df.index)
     if mapping.get("n") and mapping["n"] in df.columns:
         n = pd.to_numeric(df[mapping["n"]], errors="coerce").fillna(1).clip(lower=1)
