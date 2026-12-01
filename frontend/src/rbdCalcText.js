@@ -3,6 +3,7 @@
 // time it's over. Display only: every number comes from the calculation.
 import { formatNumber, formatPercent } from "./format.js";
 import { unitInText } from "./components/unitText.js";
+import { windowWords } from "./lifeResults.js";
 
 const MISSING = "—";
 // Below this a failure probability is rounding, not a result.
@@ -61,7 +62,7 @@ export function answerAtTime({ r, t, unit, now = false, survived = 0 }) {
   const over = now
     ? `the next ${span}`
     : survived > 0
-    ? `a further ${span}, having survived ${timeInWords(survived, unit)}`
+    ? `a further ${span}, having survived ${timeInWords(survived, unit)} (ages ${windowWords(survived, t, unit)})`
     : `the first ${span}`;
   const f = 1 - Number(r);
   const n = oneIn(f);

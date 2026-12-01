@@ -14,7 +14,7 @@ import CsvButton from "./CsvButton.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { AUTO_BOUND, boundOptions, effectiveBound } from "../levels.js";
-import { STARTING_WORDS, boundWords, checkTime, perUnit, precisePercent, startingTime, timeAtValue, timeInWords } from "../lifeResults.js";
+import { STARTING_WORDS, boundWords, checkTime, perUnit, precisePercent, startingTime, timeAtValue, timeInWords, windowWords } from "../lifeResults.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -401,6 +401,8 @@ export default function Calculator({ functions, unit, params, state, setState, n
   // A survived age typed badly counts as none (its box says why).
   const cond = timeMode || !condCheck.ok ? 0 : condCheck.value;
   const sLabel = timeInWords(cond, unit);
+  // The ages the further time covers, "2,610 → 3,050 hours": shown beside the answer.
+  const ageWindow = cond > 0 && tCheck.ok ? windowWords(cond, tCheck.value, unit) : null;
   const view = (curves) => (cond > 0 && curves ? conditionalize(curves, cond) : curves);
   const xMaxView = cond > 0 ? x[x.length - 1] - cond : x[x.length - 1];
 
@@ -790,6 +792,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           {fnLabel(active, meta)} {cond > 0 ? "for a further" : "at"}{" "}
           <b>{timeInWords(tCheck.ok ? tCheck.value : null, unit)}</b>
           {cond > 0 ? `, having survived ${sLabel}` : ""}{multi ? "" : ":"}
+          {ageWindow && <span className="calc-answer-window"> (ages {ageWindow})</span>}
         </span>
         {!multi && (
           <span className="calc-answer-value">
@@ -891,8 +894,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           <thead>
             <tr>
               <th>
-                at t = {tNum != null ? formatNumber(tNum, { sig: 6 }) : "—"}
-                {cond > 0 ? ` | ${sLabel}` : ""}
+                {ageWindow ? `ages ${ageWindow}` : `at t = ${tNum != null ? formatNumber(tNum, { sig: 6 }) : "—"}`}
               </th>
               {meta.map((m) => (
                 <th key={m.id} title={m.label}>
@@ -997,39 +999,41 @@ export default function Calculator({ functions, unit, params, state, setState, n
                   />
                 </label>
                 <label className="calc-t">
-                  <span>{cond > 0 ? "For a further" : "At"}{unit ? ` (${unitInText(unit)})` : ""}</span>
+                  <span>Age now{unit ? ` (${unitInText(unit)})` : ""}</span>
+                  <input
+                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
+                    aria-label={`Age now${unit ? ` (${unitInText(unit)})` : ""}`}
+                    value={condAge}
+                    placeholder="0 (a new unit)"
+                    aria-invalid={!condCheck.ok || undefined}
+                    onChange={(e) => setCondAge(e.target.value)}
+                  />
+                  {!condCheck.ok ? <span className="combo-err" role="alert">{condCheck.message}</span>
+                    : <span className="calc-t-note">{condCheck.note || "How long it has run without failing. Blank for a new unit."}</span>}
+                </label>
+                <label className="calc-t">
+                  <span>{cond > 0 ? "Further time" : "Age"}{unit ? ` (${unitInText(unit)})` : ""}</span>
                   {/* Text, not a number box: a time may carry its unit ("1 year"). */}
                   <input
                     type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
-                    aria-label={`${cond > 0 ? "For a further" : "At"} time${unit ? ` (${unitInText(unit)})` : ""}`}
+                    aria-label={`${cond > 0 ? "Further time" : "Age"}${unit ? ` (${unitInText(unit)})` : ""}`}
                     value={t}
                     aria-invalid={!tCheck.ok || undefined}
                     onChange={(e) => setT(e.target.value)}
                   />
                   {!tCheck.ok ? <span className="combo-err" role="alert">{tCheck.message}</span>
-                    : tCheck.note ? <span className="calc-t-note">{tCheck.note}</span>
                     : (() => {
-                      // Where it started (until changed), and that a unit may be typed.
+                      // The ages it covers from the age now, where it started (until
+                      // changed), and that a unit may be typed.
                       const words = [
-                        state.tFrom && STARTING_WORDS[state.tFrom] && String(t) === String(state.tStart)
+                        ageWindow ? `Time past the age now: ages ${ageWindow}.` : null,
+                        tCheck.note || null,
+                        !tCheck.note && state.tFrom && STARTING_WORDS[state.tFrom] && String(t) === String(state.tStart)
                           ? STARTING_WORDS[state.tFrom] : null,
-                        calendarUnit(unit) ? "A unit works too, e.g. 6 months or 1 year." : null,
+                        !tCheck.note && calendarUnit(unit) ? "A unit works too, e.g. 6 months or 1 year." : null,
                       ].filter(Boolean);
                       return words.length ? <span className="calc-t-note">{words.join(" ")}</span> : null;
                     })()}
-                </label>
-                <label className="calc-t">
-                  <span>Given survived to{unit ? ` (${unitInText(unit)})` : ""}</span>
-                  <input
-                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
-                    aria-label={`Given survived to${unit ? ` (${unitInText(unit)})` : ""}`}
-                    value={condAge}
-                    placeholder="0"
-                    aria-invalid={!condCheck.ok || undefined}
-                    onChange={(e) => setCondAge(e.target.value)}
-                  />
-                  {!condCheck.ok ? <span className="combo-err" role="alert">{condCheck.message}</span>
-                    : condCheck.note ? <span className="calc-t-note">{condCheck.note}</span> : null}
                 </label>
                 </>
                 )}

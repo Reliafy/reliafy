@@ -37,7 +37,7 @@ test("the answer at the time asked about", () => {
   });
   assert.equal(answerAtTime({ r: 0.9, t: 100, unit: "Hours", now: true }).over, "the next 100 hours");
   assert.equal(answerAtTime({ r: 0.9, t: 100, unit: "Hours", survived: 500 }).over,
-    "a further 100 hours, having survived 500 hours");
+    "a further 100 hours, having survived 500 hours (ages 500 → 600 hours)");
   assert.equal(answerAtTime({ r: 0.3, t: 100, unit: "Hours" }).failure, "Failure probability 70%.");
   assert.equal(answerAtTime({ r: null, t: 1 }), null);
   assert.equal(answerAtTime({ r: 0.9, t: "" }), null);

@@ -351,7 +351,7 @@ def _GIVEN_AGE_LINES(u: str) -> list[str]:  # noqa: N802 - a block of script tex
     with its 90% one-sided lower bound, and the mean remaining life with its 90% lower bound."""
     return [
         "",
-        "# Given a survived age (the Calculator's \"Given survived to\" and \"Remaining life\"): the chance a",
+        "# Given a survived age (the Calculator's \"Age now\" and \"Remaining life\"): the chance a",
         "# unit that has lasted AGE survives a FURTHER time, with its 90% one-sided lower bound, and its",
         "# mean remaining life with its 90% lower bound. The bound is on the log of the cumulative hazard",
         "# still to come through, by the delta method (as SurPyval bounds R(t) from new). Put your own",

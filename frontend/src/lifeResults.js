@@ -155,6 +155,20 @@ export function timeInWords(value, unit) {
   return u ? `${s} ${s === "1" ? singularUnit(u) : u}` : s;
 }
 
+// The window a further time covers from a survived age, both ends as ages:
+// "2,610 → 3,050 hours". The Calculator shows it beside its answer, so
+// typing the end age where the further time goes is plain to see. Null when
+// either is missing or the age is 0 (a new unit: the time is the age itself).
+export function windowWords(age, further, unit) {
+  const a = Number(age);
+  const t = Number(further);
+  if (age == null || age === "" || further == null || further === "") return null;
+  if (!Number.isFinite(a) || !Number.isFinite(t) || a <= 0 || t < 0) return null;
+  const n = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const u = unitInText(unit);
+  return `${n(a)} → ${n(a + t)}${u ? ` ${u}` : ""}`;
+}
+
 // The unit of a rate: "Months" → "per month". "" when there is no unit.
 export function perUnit(unit) {
   const u = unitInText(unit);
