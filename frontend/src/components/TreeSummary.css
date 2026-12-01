@@ -110,3 +110,4 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 
 /* A position's swap history in its facts: what was fitted before, newest first. */
 .td-before { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); }
+p.td-life { margin: 0; }

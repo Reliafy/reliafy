@@ -22,7 +22,7 @@ import { optimisePath, setsLine } from "../taskOptimise.js";
 import { explorerHere } from "../products.js";
 import {
   MODEL_COLUMNS, b10Text, boundsLabel, countsText, enteredParams, enteredStart, exponentialLabel, fmt, forText, headline,
-  implausibleExponential, meanText, rowActions, unitOne, unitWord, usedText, withBounds,
+  exponentialOther, implausibleExponential, meanText, rowActions, unitOne, unitWord, usedText, withBounds,
 } from "../explorerModels.js";
 import { strategyHeadline } from "../positionStrategy.js";
 import "./MeasurementTable.css";
@@ -503,7 +503,9 @@ const PARAMS = {
   normal: [["mu", "Mean (mu)"], ["sigma", "Standard deviation (sigma)"]],
   gamma: [["alpha", "alpha (shape)"], ["beta", "beta (rate)"]],
 };
-export function ParamsModal({ position, link = null, onClose, onDone }) {
+// The form's state and save, shared by the dialog (Edit parameters…, the row menu's Enter
+// parameters…) and the panel beside the table (Add a life model…, #1005).
+function useParamsForm(position, link, onDone) {
   const entered = link?.model?.entered || null;
   const [distribution, setDistribution] = useState(entered?.distribution && PARAMS[entered.distribution] ? entered.distribution : "weibull");
   const [values, setValues] = useState(() => (entered ? enteredStart(entered) : {}));
@@ -518,7 +520,6 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
   const [failed, setFailed] = useState(null);
   const names = PARAMS[distribution];
   const ok = (link || name.trim()) && names.every(([k]) => Number(values[k]) > 0 || (k === "mu" && Number.isFinite(Number(values[k])) && values[k] !== ""));
-  const odd = distribution === "exponential" ? implausibleExponential(expAs, values.failure_rate, unit) : null;
   const save = async () => {
     setBusy(true);
     setFailed(null);
@@ -537,6 +538,59 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
     }
   };
+  return { position, link, distribution, setDistribution, values, setValues, unit, setUnit, units, expAs, setExpAs,
+    name, setName, busy, failed, names, ok, save };
+}
+
+function ParamsFields({ f }) {
+  const { link, distribution, values, unit, expAs, names } = f;
+  const odd = distribution === "exponential" ? implausibleExponential(expAs, values.failure_rate, unit) : null;
+  const other = distribution === "exponential" ? exponentialOther(expAs, values.failure_rate, unit) : "";
+  return (
+    <>
+      <div className="ml-row">
+        <Field label="Distribution">
+          <Select value={distribution} onChange={(e) => { f.setDistribution(e.target.value); f.setValues({}); }}>
+            <option value="weibull">Weibull</option><option value="exponential">Exponential</option>
+            <option value="lognormal">Lognormal</option><option value="normal">Normal</option><option value="gamma">Gamma</option>
+          </Select>
+        </Field>
+        <Field label="Unit">
+          <Select value={unit} onChange={(e) => f.setUnit(e.target.value)}>
+            {f.units.map((x) => <option key={x} value={x}>{x}</option>)}
+          </Select>
+        </Field>
+      </div>
+      {distribution === "exponential" && (
+        <Field label="Give it as" as="fieldset">
+          <div className="ml-modes">
+            <Radio className="ml-mode" name="exp-as" checked={expAs === "mtbf"}
+                   onChange={() => { f.setExpAs("mtbf"); f.setValues({}); }}
+                   label={<>MTBF ({unit} between failures)</>} />
+            <Radio className="ml-mode" name="exp-as" checked={expAs === "rate"}
+                   onChange={() => { f.setExpAs("rate"); f.setValues({}); }}
+                   label={<>Failure rate (failures per {unitOne(unit)})</>} />
+          </div>
+        </Field>
+      )}
+      <div className="ml-row">
+        {names.map(([k, label]) => (
+          <Field key={k} label={distribution === "exponential" ? exponentialLabel(expAs, unit) : label}
+                 help={k === "failure_rate" && other ? other : null}>
+            <TextInput inputMode="decimal" value={values[k] || ""} onChange={(e) => f.setValues((v) => ({ ...v, [k]: e.target.value }))} />
+          </Field>
+        ))}
+      </div>
+      {odd && <p className="field-warning" role="status">{odd}</p>}
+      {!link && <Field label="Name"><TextInput value={f.name} onChange={(e) => f.setName(e.target.value)} /></Field>}
+      {f.failed && <p className="field-error" role="alert">{f.failed}</p>}
+    </>
+  );
+}
+
+export function ParamsModal({ position, link = null, onClose, onDone }) {
+  const f = useParamsForm(position, link, onDone);
+  const { busy, ok, save, name } = f;
   return (
     <Modal title={link ? "Edit parameters" : "Enter parameters"} onClose={onClose} locked={busy} className="ml-dialog"
            footer={(
@@ -552,42 +606,35 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
           ? `${name || "This model"}'s parameters were typed in. Change them here: every position, RBD block and calculation that uses it takes the new numbers.`
           : `A life model from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to Models (with no data behind it, so its row says Assumed) and attached to ${position.name}.`}
       </p>
-      <div className="ml-row">
-        <Field label="Distribution">
-          <Select value={distribution} onChange={(e) => { setDistribution(e.target.value); setValues({}); }}>
-            <option value="weibull">Weibull</option><option value="exponential">Exponential</option>
-            <option value="lognormal">Lognormal</option><option value="normal">Normal</option><option value="gamma">Gamma</option>
-          </Select>
-        </Field>
-        <Field label="Unit">
-          <Select value={unit} onChange={(e) => setUnit(e.target.value)}>
-            {units.map((x) => <option key={x} value={x}>{x}</option>)}
-          </Select>
-        </Field>
-      </div>
-      {distribution === "exponential" && (
-        <Field label="Give it as" as="fieldset">
-          <div className="ml-modes">
-            <Radio className="ml-mode" name="exp-as" checked={expAs === "mtbf"}
-                   onChange={() => { setExpAs("mtbf"); setValues({}); }}
-                   label={<>MTBF ({unit} between failures)</>} />
-            <Radio className="ml-mode" name="exp-as" checked={expAs === "rate"}
-                   onChange={() => { setExpAs("rate"); setValues({}); }}
-                   label={<>Failure rate (failures per {unitOne(unit)})</>} />
-          </div>
-        </Field>
-      )}
-      <div className="ml-row">
-        {names.map(([k, label]) => (
-          <Field key={k} label={distribution === "exponential" ? exponentialLabel(expAs, unit) : label}>
-            <TextInput inputMode="decimal" value={values[k] || ""} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
-          </Field>
-        ))}
-      </div>
-      {odd && <p className="field-warning" role="status">{odd}</p>}
-      {!link && <Field label="Name"><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>}
-      {failed && <p className="field-error" role="alert">{failed}</p>}
+      <ParamsFields f={f} />
     </Modal>
+  );
+}
+
+// Add a life model… (#1005): the same form beside the table, where the Models tab's empty state was
+// (a sheet on a phone), never a dialog. Numbers from a data sheet first; `onFit` offers fitting one
+// from the position's failure history instead.
+export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
+  const f = useParamsForm(position, null, onDone);
+  const { busy, ok, save } = f;
+  return (
+    <section className="card tab-landing ml-add-life" aria-label={`Add a life model to ${position.name}`}>
+      <h3>Add a life model to {position.name}</h3>
+      <p>
+        How it fails over time, from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to
+        Models (its row says Assumed: no data behind it) and attached here.
+        {onFit && <> Have its failure history? <button type="button" className="link" onClick={onFit}>Fit one from it instead</button>.</>}
+      </p>
+      <div className="ml-add-life-form">
+        <ParamsFields f={f} />
+      </div>
+      <div className="tab-landing-actions">
+        <button type="button" onClick={save} disabled={busy || !ok} aria-busy={busy || undefined}>
+          {busy ? "Saving…" : "Save and attach"}
+        </button>
+        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+    </section>
   );
 }
 

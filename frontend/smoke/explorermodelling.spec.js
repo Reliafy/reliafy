@@ -553,6 +553,39 @@ test("a position's row menu on the Modelling tab is two levels, and Enter parame
   await expectHealthy(page, problems, { label: "the Modelling row menu" });
 });
 
+// Add a life model… (#1005): one visible way on a position, in the Summary's Life model section and
+// the Models tab's empty state, opening the parameters form beside the table (never a dialog). An
+// exponential is given as an MTBF first, with the failure rate it means shown under it.
+test("Add a life model… from the Summary opens the parameters form beside the table", async ({ page, request, problems }) => {
+  const tag = `l${Date.now()}`;
+  const set = await postOk(request, `${M}/positions`, { name: `Gen set ${tag}` });
+  const pump = await postOk(request, `${M}/positions`, { name: `Fuel pump ${tag}`, parent_id: set.id });
+  for (const [width, height] of [[1440, 900], [400, 860]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${pump.id}`);
+    const life = page.getByRole("region", { name: "Life model", exact: true });
+    // On a phone (after the desktop pass added it): the Summary names the model in use.
+    await expect(life).toContainText(width > 720 ? "None yet" : "MTBF 8,000 hours");
+    await shot(page, `add-life-summary-${width}`);
+    if (width > 720) {
+      await life.getByRole("button", { name: "Add a life model…" }).click();
+      const form = page.locator(".ml-add-life");
+      await expect(form).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await choose(form.getByLabel("Distribution"), "exponential");
+      await form.getByRole("textbox", { name: /^MTBF/ }).fill("8000");
+      await expect(form).toContainText("Failure rate 0.000125 per hour");
+      await shot(page, `add-life-form-${width}`);
+      await form.getByRole("button", { name: "Save and attach" }).click();
+      await expect(form).toHaveCount(0);
+      const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Fuel pump ${tag} (entered)` }) });
+      await expect(model.locator(".mt-c-numbers")).toContainText("8,000");
+      await expectHealthy(page, problems, { label: "Add a life model" });
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(width);
+  }
+});
+
 test("the Modelling row menu at 400 px: groups open in place", async ({ page, request }) => {
   const tag = `n${Date.now()}`;
   const pump = await postOk(request, `${M}/positions`, { name: `Phone pump ${tag}` });

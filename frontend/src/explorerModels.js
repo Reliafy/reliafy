@@ -490,6 +490,15 @@ export function enteredParams(distribution, names, values, expAs = "mtbf") {
   });
 }
 
+// The other figure, shown under the one typed (#1005): an MTBF's failure rate ("Failure rate 0.000125
+// per hour"), or a rate's MTBF ("MTBF 8,000 hours"); "" until a number above 0 is typed.
+export function exponentialOther(expAs, value, unit) {
+  const v = Number(value);
+  if (!(v > 0) || !Number.isFinite(v)) return "";
+  const sig = (x) => Number(x.toPrecision(4)).toLocaleString("en-AU", { maximumSignificantDigits: 4 });
+  return expAs === "rate" ? `MTBF ${sig(1 / v)} ${unit}` : `Failure rate ${sig(1 / v)} per ${unitOne(unit)}`;
+}
+
 // A typed-in exponential that can't be what was meant: a rate of one or more failures per unit of
 // time (an MTBF typed as a rate, most likely), or an MTBF under one unit. Words, or null.
 export function implausibleExponential(expAs, value, unit) {

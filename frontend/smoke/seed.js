@@ -132,7 +132,7 @@ export default async function seed(config) {
     const location = await post(`${m}/locations`, { name: "Smoke test depot" });
     const item = await post(`${m}/items`, { name: "Smoke test brake set", serial: "SMOKE-1" });
     await patch(`${m}/positions/${position_id}`, { location_id: location.id });
-    await post(`${m}/positions/${position_id}/fit`, { item_id: item.id });
+    await post(`${m}/positions/${position_id}/fit`, { item_id: item.id, on: "2025-06-02" });
     // With work management turned off (SMOKE_WORK_MANAGEMENT=off) there are no work orders.
     const served = await (await api.fetch("/api/config")).json();
     if (served.work_management !== false) {

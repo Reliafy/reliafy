@@ -349,3 +349,11 @@ test("the Explorer's figures use the shared number format, as the model's own pa
   for (const v of [5323.7, 2439.4, 0.58371, 81037, 12]) assert.equal(fmt(v), formatNumber(v));
   assert.equal(fmt(5323.7), "5,320");
 });
+
+test("an exponential shows the other figure under the one typed (#1005)", async () => {
+  const { exponentialOther } = await import("./explorerModels.js");
+  assert.equal(exponentialOther("mtbf", "8000", "hours"), "Failure rate 0.000125 per hour");
+  assert.equal(exponentialOther("rate", "0.0005", "flight hours"), "MTBF 2,000 flight hours");
+  assert.equal(exponentialOther("mtbf", "", "hours"), "");
+  assert.equal(exponentialOther("mtbf", "0", "hours"), "");
+});
