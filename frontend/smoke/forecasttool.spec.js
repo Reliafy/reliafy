@@ -37,8 +37,8 @@ for (const width of [1440, 400]) {
     await expect(page.getByRole("combobox", { name: "Unit", exact: true })).toHaveAttribute("data-value", "hours");
     await calc.click();
     const answer = page.locator(".ft-result .rs-sentence");
-    // Plain: "About 99 spares in the next 12 months (90% range: 91–107).", no auto-name in brackets.
-    await expect(answer).toHaveText(/^About 99 spares in the next 12 months \(90% range: \d+–\d+\)\.$/, { timeout: 30_000 });
+    // Plain: "About 99 spares (91 to 107, 90% two-sided) in the next 12 months.", no auto-name in brackets.
+    await expect(answer).toHaveText(/^About 99 spares \(\d+ to \d+, 90% two-sided\) in the next 12 months\.$/, { timeout: 30_000 });
     await expect(page.locator(".ft-lines")).toContainText("The part: failures");
     // When next is folded like By month; at about 8 a month it's said per month, not spare by spare.
     const next = page.locator(".rs-details", { hasText: "When next" });

@@ -57,7 +57,7 @@ for (const width of [1440, 400]) {
     // #993's words for how each figure is counted (not "Certain" / "Worked out").
     await expect(table).toContainText("From the schedule");
     await expect(table).toContainText("From the life model");
-    await expect(page.locator(".ft-result .rs-sentence")).toContainText("known costs expected in the next 12 months");
+    await expect(page.locator(".ft-result .rs-sentence")).toContainText(/known costs \([\d$,]+ to [\d$,]+, 90% two-sided\) expected in the next 12 months/);
     const gaps = page.getByRole("region", { name: "Not counted" });
     await expect(gaps).toContainText("no response if it fails");
     await expect(gaps).toContainText("no P-F interval");
