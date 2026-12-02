@@ -20,11 +20,13 @@ test("no interval, no bound", () => {
 });
 
 test("a mission-time hint is a year in the model's unit, or nothing", () => {
-  assert.equal(missionPlaceholder("hours"), "e.g. 8766 (a year)");
+  assert.equal(missionPlaceholder("hours"), "e.g. 8760 (a year)");
+  assert.equal(missionPlaceholder("Hours"), "e.g. 8760 (a year)");
   assert.equal(missionPlaceholder("Days"), "e.g. 365 (a year)");
   assert.equal(missionPlaceholder("months"), "e.g. 12 (a year)");
   assert.equal(missionPlaceholder("years"), "e.g. 1 (a year)");
-  assert.equal(missionPlaceholder("minutes"), "");
+  assert.equal(missionPlaceholder("Minutes"), "e.g. 525600 (a year)");
+  assert.equal(missionPlaceholder("weeks"), "e.g. 52 (a year)");
   assert.equal(missionPlaceholder("cycles"), "");
   assert.equal(missionPlaceholder(""), "");
 });

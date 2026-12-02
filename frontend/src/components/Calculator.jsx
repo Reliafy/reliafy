@@ -3,6 +3,7 @@ import Modal from "./Modal.jsx";
 import { withUnit } from "./stressName.js";
 import CiNote from "./CiNote.jsx";
 import Panel from "./Panel.jsx";
+import { paramLabel as sharedParamLabel } from "../paramLabels.js";
 import { paramBound } from "./calcRail.js";
 import "./CalcRail.css";
 import { useEffect, useRef, useState } from "react";
@@ -247,10 +248,13 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
 // chosen t. For regression models you can add several covariate combinations,
 // each re-evaluated by the backend and overlaid on the chart. ``fill``: the
 // chart fills the tab's height (the model page's frame).
+// `paramLabel(p)`: a parameter's on-screen label; without it, the shared label for `distribution`
+// (paramLabels.js: "Scale η (hours)", "Shape β"), never SurPyval's raw name.
 export default function Calculator({ functions, unit, params, state, setState, nextIdRef, name = null,
-                                     paramLabel = null, fill = false, ciLabel = "90%", ciNote = null,
+                                     paramLabel = null, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
                                      credible = false, spread = null, bases = {}, dataRange = null }) {
   const { meta, evaluate_path: evaluatePath } = functions;
+  const labelOfParam = (p) => (paramLabel ? paramLabel(p) : sharedParamLabel(distribution, p.name, unit));
   const tLabel = unit ? `t (${unitInText(unit)})` : "t";
   const covariates = functions.covariates || [];
   const hasCov = covariates.length > 0 && !!evaluatePath;
@@ -1076,12 +1080,12 @@ export default function Calculator({ functions, unit, params, state, setState, n
               <Panel mode="inline" compact className="calc-rail-panel calc-params-panel" title="Parameters"
                      aside={<CsvButton what="the parameters" filename={csvFileName(name || "Model", "parameters")}
                                        rows={() => paramsCsvRows({
-                                         params: params.map((p) => ({ ...p, label: paramLabel ? paramLabel(p) : p.name })),
+                                         params: params.map((p) => ({ ...p, label: labelOfParam(p) })),
                                          ciLabel: ciLabel || "90%",
                                        })} />}
                      facts={params.map((p) => ({
                        key: p.name,
-                       label: paramLabel ? paramLabel(p) : p.name,
+                       label: labelOfParam(p),
                        value: formatNumber(p.value, { sig: 4 }),
                        bound: p.ci ? paramBound(formatNumber(p.ci[0]), formatNumber(p.ci[1]), ciLabel) : null,
                      }))}>
