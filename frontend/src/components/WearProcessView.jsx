@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { COLORWAY, DATA_INK, bandPair, dataPoints, fitLine, referenceShape } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
+import { wearBlockRows } from "../paramLabels.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
@@ -82,8 +83,8 @@ function WearTab({ r, name }) {
             {r.process === "wiener"
               ? "The wear drifts up at a steady average rate with random ups and downs."
               : "The wear only grows, in random steps that add up over time."}{" "}
-            Every item shares these two numbers, read off the {formatNumber(r.n_increments)} steps between
-            readings of {formatNumber(r.n_units)} items.
+            Every item shares these two numbers, read off the {formatCount(r.n_increments)} steps between
+            readings of {formatCount(r.n_units)} items.
           </p>
           <p className="mf-note">
             Use it in a block diagram: a wear block’s <b>From a saved model</b> takes it, and follows it if it is
@@ -147,9 +148,9 @@ function LifeTab({ r, name }) {
 function DataTab({ r, datasetId }) {
   const block = r.wear_block || {};
   const rows = [
-    ["Items", formatNumber(r.n_units)],
-    ["Readings", formatNumber(r.n_measurements)],
-    ["Steps between readings", formatNumber(r.n_increments)],
+    ["Items", formatCount(r.n_units)],
+    ["Readings", formatCount(r.n_measurements)],
+    ["Steps between readings", formatCount(r.n_increments)],
     ["Limit", thresholdText(r)],
     ["A new part’s reading", r.y0_given ? `${formatNumber(r.y0)}${r.measurement_unit ? ` ${r.measurement_unit}` : ""}, at time 0`
       : `estimated: ${formatNumber(r.y0)}${r.measurement_unit ? ` ${r.measurement_unit}` : ""}`],
@@ -170,8 +171,8 @@ function DataTab({ r, datasetId }) {
         <ScrollCard title="As a block diagram’s wear block">
           <table className="mini-table">
             <tbody>
-              {Object.entries(block).filter(([k]) => k !== "kind").map(([k, v]) => (
-                <tr key={k}><td>{k}</td><td className="mf-num">{typeof v === "number" ? formatNumber(v, { sig: 6 }) : String(v)}</td></tr>
+              {wearBlockRows(block, (v) => formatNumber(v, { sig: 6 })).map(({ key, label, value }) => (
+                <tr key={key}><td>{label}</td><td className="mf-num">{value}</td></tr>
               ))}
             </tbody>
           </table>

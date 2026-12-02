@@ -3,7 +3,7 @@
 // first guesses for the two tables' columns, the covariate parts, the risk
 // table's words and a block's one line. `node --test src/` covers them.
 import { censorInverted, guessLifeColumns, guessUnit, isNumeric } from "./datasetGuess.js";
-import { formatNumber, formatPercent } from "./format.js";
+import { formatCount, formatNumber, formatPercent } from "./format.js";
 
 // A column name as words: "unit_id" → "unit id".
 const words = (name) =>
@@ -179,12 +179,12 @@ export function rankColumn(rows, labels) {
 export function fleetAnswer(fleet) {
   if (!fleet) return "";
   const n = fleet.positions;
-  const parts = [`${n.toLocaleString("en-AU")} position${n === 1 ? "" : "s"}`];
+  const parts = [`${formatCount(n)} position${n === 1 ? "" : "s"}`];
   if (fleet.scored) {
     const scored = fleet.members.filter((m) => m.scored);
     const col = rankColumn(scored, fleet.horizons.labels);
     const top = sortRiskRows(scored, col)[0];
-    parts.push(`${fleet.scored === n ? "all" : fleet.scored.toLocaleString("en-AU")} with risk now`);
+    parts.push(`${fleet.scored === n ? "all" : formatCount(fleet.scored)} with risk now`);
     if (top) parts.push(`highest: ${top.position.name || "(no name)"}, ${riskText(top.risk[col])} in the next ${fleet.horizons.labels[col]}`);
   } else {
     parts.push("no risk now yet");
@@ -197,13 +197,13 @@ export function fleetAnswer(fleet) {
 // highest. Risks are never added up: chances of failing don't sum across positions.
 export function belowAnswer(read) {
   if (!read) return "";
-  const k = (v, one, many = `${one}s`) => `${v.toLocaleString("en-AU")} ${v === 1 ? one : many}`;
+  const k = (v, one, many = `${one}s`) => `${formatCount(v)} ${v === 1 ? one : many}`;
   const parts = [`${k(read.positions, "position")} with condition monitoring here and below`];
   if (read.scored) {
     const scored = read.members.filter((m) => m.scored);
     const col = rankColumn(scored, read.horizons.labels);
     const top = sortRiskRows(scored, col)[0];
-    parts.push(`${read.scored === read.positions ? "all" : read.scored.toLocaleString("en-AU")} with risk now`);
+    parts.push(`${read.scored === read.positions ? "all" : formatCount(read.scored)} with risk now`);
     if (top) parts.push(`highest: ${top.position.name || "(no name)"}, ${riskText(top.risk[col])} in the next ${read.horizons.labels[col]}`);
   } else if (read.positions) {
     parts.push("no risk now yet");
@@ -404,6 +404,17 @@ export function jointLinkWords(link) {
   if (link === "value_slope") return "the reading's current value and how fast it is changing";
   if (link === "cumulative") return "the reading's accumulated total since new (the area under its path)";
   return "the reading's current value";
+}
+
+// The "How it was fitted" note in one sentence: "The reading follows a linear path (a + b·t)
+// for each unit, with the units' paths spread about the mean; the failure risk is Weibull,
+// raised or lowered by the reading's current value and the covariates."
+export function jointFitSentence(r) {
+  const path = String(r?.path_label || "").toLowerCase();
+  const formula = r?.path_formula ? ` (${r.path_formula})` : "";
+  const covs = (r?.covariates || []).length ? " and the covariates" : "";
+  return `The reading follows ${path ? `a ${path} path${formula}` : `its path${formula}`} for each unit, with the units' `
+    + `paths spread about the mean; the failure risk is Weibull, raised or lowered by ${jointLinkWords(r?.link)}${covs}.`;
 }
 
 // Whether a link can go with a path; the reason when it can't.

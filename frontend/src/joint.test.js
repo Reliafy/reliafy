@@ -268,3 +268,15 @@ test("condition monitoring below a node in one line: counts and the highest, nev
     "3 positions with condition monitoring here and below · 2 with risk now · highest: Pump B1, 20% in the next 90 days",
   );
 });
+
+test("jointFitSentence: the How it was fitted note, words joined with spaces", async () => {
+  const { jointFitSentence } = await import("./joint.js");
+  const base = { path_label: "Linear", path_formula: "a + b·t", link: "value", covariates: ["load"] };
+  assert.equal(jointFitSentence(base),
+    "The reading follows a linear path (a + b·t) for each unit, with the units' paths spread about the mean; "
+    + "the failure risk is Weibull, raised or lowered by the reading's current value and the covariates.");
+  assert.match(jointFitSentence({ ...base, link: "value_slope" }), /how fast it is changing and the covariates\.$/);
+  assert.match(jointFitSentence({ ...base, covariates: [] }), /by the reading's current value\.$/);
+  assert.doesNotMatch(jointFitSentence(base), /valueand|\s{2}/);
+  assert.match(jointFitSentence({ link: "slope" }), /^The reading follows its path for each unit/);
+});

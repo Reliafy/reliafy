@@ -64,3 +64,73 @@ export function extraParamView(name, value, unit, fmt) {
   }
   return { label: spec[0], value: `${fmt(value)}${u ? ` ${u}` : ""}` };
 }
+
+// A wear-process block (a gamma or Wiener wear model as an RBD block: backend/wear_process.py
+// wear_block, { kind, process, alpha, beta | mu, sigma, threshold, y0?, unit, level_unit? }) as
+// labelled rows: [{ key, label, value }]. Every key by meaning with its symbol, units where there
+// are some; never a raw key. ``fmt`` formats a number.
+const humanKey = (k) => {
+  const t = String(k).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_+/g, " ").trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+export function wearBlockRows(block, fmt = String) {
+  const b = block || {};
+  const time = b.unit ? singular(b.unit) : "unit of time";
+  const wear = b.level_unit ? String(b.level_unit).trim() : "";
+  const withWear = (v) => `${fmt(v)}${wear ? ` ${wear}` : ""}`;
+  const spec = {
+    process: ["How it wears", (v) => (v === "wiener" ? "Can dip (Wiener)" : v === "gamma" ? "Only grows (gamma)" : String(v))],
+    alpha: [`Shape α (per ${time})`, fmt],
+    beta: [`Rate β (per ${wear || "unit of wear"})`, fmt],
+    mu: [`Drift μ (${wear ? `${wear} ` : ""}per ${time})`, fmt],
+    sigma: [`Spread σ (${wear ? `${wear} ` : ""}per √${time})`, fmt],
+    threshold: ["Wear limit", withWear],
+    y0: ["A new part’s wear", withWear],
+    unit: ["Time unit", (v) => unitInText(v)],
+    level_unit: ["Wear unit", String],
+  };
+  const order = ["process", "alpha", "beta", "mu", "sigma", "threshold", "y0", "unit", "level_unit"];
+  const keys = Object.keys(b).filter((k) => k !== "kind" && b[k] != null && b[k] !== "");
+  keys.sort((x, y) => (order.indexOf(x) + 1 || 99) - (order.indexOf(y) + 1 || 99));
+  return keys.map((k) => {
+    const [label, show] = spec[k] || [humanKey(k), (v) => (typeof v === "number" ? fmt(v) : String(v))];
+    return { key: k, label, value: show(b[k]) };
+  });
+}
+
+// A condition and life (joint) model's parameter by meaning, never its SurPyval name
+// (backend/joint.py parameter_rows: { part, name }). The reading's path parameters keep their
+// letter, as the path's formula uses it ("Starting level a"); the Weibull ones read as on a
+// non-repairable model ("Scale η (days)"). A competing cause's own ("Bearing: alpha") keeps its
+// cause in front. ``unit``: the model's time unit.
+const PATH_WORDS = { a: "Starting level", b: "Rate", c: "Curvature" };
+const pathWords = (n) => (PATH_WORDS[n] ? `${PATH_WORDS[n]} ${n}` : `Path parameter ${n}`);
+const lowerFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const LINK_WORDS = {
+  marker_effect: "Effect of the reading’s level",
+  slope_effect: "Effect of the reading’s rate of change",
+  cumulative_effect: "Effect of the reading’s accumulated exposure",
+};
+export function jointParamLabel(p, { unit = "" } = {}) {
+  const name = String(p?.name ?? "");
+  const part = p?.part || "path";
+  const cause = /^(.+?): (.+)$/.exec(name);
+  if (cause) return `${cause[1]}: ${lowerFirst(jointParamLabel({ ...p, name: cause[2] }, { unit }))}`;
+  if (part === "path") {
+    if (PATH_WORDS[name]) return pathWords(name);
+    const i = name.indexOf("_");
+    const base = i > 0 ? name.slice(0, i) : "";
+    if (PATH_WORDS[base]) return `Shift in ${lowerFirst(pathWords(base))} per unit of ${name.slice(i + 1)}`;
+    return `Path parameter ${name}`;
+  }
+  if (part === "spread") {
+    const corr = /^corr_([^_]+)_([^_]+)$/.exec(name);
+    if (corr) return `Correlation of ${lowerFirst(pathWords(corr[1]))} and ${lowerFirst(pathWords(corr[2]))}`;
+    if (name.startsWith("sd_")) return `Spread in ${lowerFirst(pathWords(name.slice(3)))}`;
+    return humanKey(name);
+  }
+  if (part === "noise") return "Reading scatter about its own path";
+  if (name === "alpha" || name === "beta") return paramLabel("weibull", name, unit);
+  if (LINK_WORDS[name]) return LINK_WORDS[name];
+  return `Effect of ${name}`;
+}

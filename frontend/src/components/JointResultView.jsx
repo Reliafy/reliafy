@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { getJointUnit, predictJointUnit } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
+import { jointParamLabel } from "../paramLabels.js";
 import { bandPair, fitLine } from "../plotTheme.js";
-import { jointLinkWords, medianText, paramGroups, parseReadings, readingsText, riskBoundNote, sortRiskRows } from "../joint.js";
+import { jointFitSentence, medianText, paramGroups, parseReadings, readingsText, riskBoundNote, sortRiskRows } from "../joint.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { RiskTable, SurvivalChart, UnitCharts, UnitSummary, rankColumn } from "./model/RiskTable.jsx";
@@ -41,7 +42,7 @@ const fieldLabel = (c) => (c && c === c.toLowerCase() ? c.charAt(0).toUpperCase(
 const FAINT = "rgba(20, 23, 28, 0.18)";
 const SIGN_IN = "Sign in to change this: a unit's prediction needs your own copy of the model.";
 
-function Params({ params, level = "90%" }) {
+function Params({ params, level = "90%", unit = "" }) {
   const groups = paramGroups(params);
   return (
     <table className="calc-table joint-params">
@@ -58,7 +59,7 @@ function Params({ params, level = "90%" }) {
           <tr className="joint-part"><th colSpan={4}>{g.label}</th></tr>
           {g.rows.map((p) => (
             <tr key={p.name}>
-              <td><code>{p.name}</code></td>
+              <td>{jointParamLabel(p, { unit })}</td>
               <td className="num">{n3(p.value)}</td>
               <td className="num">{p.lower == null ? "—" : `${n3(p.lower)} to ${n3(p.upper)}`}</td>
               <td className="muted">{p.meaning}</td>
@@ -238,7 +239,7 @@ function JointData({ results }) {
       className="mf-l5-wide"
       main={
         <ScrollCard title="Every parameter" sub={`with ${ciPct(r)} intervals`}>
-          <Params params={r.params} level={ciPct(r)} />
+          <Params params={r.params} level={ciPct(r)} unit={r.unit || ""} />
           <p className="mf-note">Times and rates in {r.unit ? r.unit.toLowerCase() : "the model's time unit"}.</p>
         </ScrollCard>
       }
@@ -246,7 +247,7 @@ function JointData({ results }) {
         <>
           <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
                  facts={[
-                   ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: Number(v).toLocaleString() })),
+                   ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: formatCount(v) })),
                    { key: "reading", label: "Reading", value: `${r.marker ?? ""}${r.marker_unit ? ` (${r.marker_unit})` : ""}` },
                  ]} />
           <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted"
@@ -257,11 +258,7 @@ function JointData({ results }) {
                      value: `${formatNumber(r.exposure_above)}${r.marker_unit ? ` ${r.marker_unit}` : ""}`,
                    },
                  ]}>
-            <p className="mf-note">
-              The reading follows a {r.path_label?.toLowerCase()} path ({r.path_formula}) for each unit, with the units'
-              paths spread about the mean; the failure risk is Weibull, raised or lowered by {jointLinkWords(r.link)}
-              and the covariates.
-            </p>
+            <p className="mf-note">{jointFitSentence(r)}</p>
             {r.exposure_text && <p className="mf-note">{r.exposure_text}</p>}
             {(r.covariates || []).length > 0 && (
               <p className="mf-note">Covariates: {r.covariates.join(", ")}.</p>
