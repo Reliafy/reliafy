@@ -41,9 +41,10 @@ for (const width of [1440, 400]) {
     await expect(answer).toHaveText(/^About 99 spares in the next 12 months \(90% range: \d+–\d+\)\.$/, { timeout: 30_000 });
     await expect(page.locator(".ft-lines")).toContainText("The part: failures");
     // When next is folded like By month; at about 8 a month it's said per month, not spare by spare.
-    const next = page.locator("details", { hasText: "When next" });
-    await expect(next).not.toHaveAttribute("open", "");
-    await next.locator("summary").click();
+    const next = page.locator(".rs-details", { hasText: "When next" });
+    const nextFold = next.getByRole("button", { name: "When next" });
+    await expect(nextFold).toHaveAttribute("aria-expanded", "false");
+    await nextFold.click();
     await expect(next).toContainText(/About \d+ a month/);
     await shot(page, `after-typed-${width}`);
     if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);

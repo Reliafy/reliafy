@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { formatNumber } from "../format.js";
 import { gofTestLive, gofTestModel } from "../api.js";
+import Panel from "./Panel.jsx";
+import "./GoodnessOfFit.css";
 
 // Fit quality tab: the information criteria in the shared card format. Lower
 // AIC/AICc/BIC means a better fit (a higher log-likelihood does too); the
@@ -61,17 +63,13 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
   test = g.test;
   if (!test) return null;
   const p = test.p_value;
-  return (
-    <div className={bare ? "gof-test-bare" : "gof-metrics-card gof-test-card"}>
-      {!bare && <div className="gofh">Goodness-of-fit test <span className="gof-sub">{test.test}</span></div>}
-      <div className="gofr">
-        <span className="gk">Statistic</span>
-        <span className="gv">{formatAd(test.statistic)}</span>
-      </div>
-      <div className="gofr">
-        <span className="gk">p-value{test.n_boot ? <span className="gof-sub"> · {test.n_boot} refits</span> : null}</span>
-        <span className="gv">{p != null ? (p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })) : "\u2014"}</span>
-      </div>
+  const facts = [
+    { key: "stat", label: "Statistic", value: formatAd(test.statistic) },
+    { key: "p", label: <>p-value{test.n_boot ? <span className="gof-sub"> · {test.n_boot} refits</span> : null}</>,
+      value: p != null ? (p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })) : "\u2014" },
+  ];
+  const words = (
+    <>
       {p != null && !bare && (
         <p className="muted-line gof-test-words">
           Data drawn from this fitted model would sit at least this far from its curve about{" "}
@@ -81,7 +79,21 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
       <p className="muted-line gof-test-words">{test.note || (bare ? SHORT_MEANING : test.meaning)}</p>
       {test.note && p != null && <p className="muted-line gof-test-words">{bare ? SHORT_MEANING : test.meaning}</p>}
       <PValueButton gof={g} />
-    </div>
+    </>
+  );
+  // Inside a card that already names the test: its figures as the Panel's rows, then their meaning.
+  if (bare) {
+    return (
+      <div className="gof-test-bare">
+        <Panel.Facts facts={facts} label="Test figures" />
+        {words}
+      </div>
+    );
+  }
+  return (
+    <Panel mode="inline" compact className="gof-test-card" title="Goodness-of-fit test" sub={test.test} facts={facts}>
+      {words}
+    </Panel>
   );
 }
 
@@ -91,26 +103,14 @@ export default function GoodnessOfFit({ gof, n, note, bestFit = false, test = nu
   }
   return (
     <>
-      <div className="gof-metrics-card">
-        <div className="gofh">
-          Goodness of fit <span className="gof-sub">Lower is better</span>
-        </div>
-        {gof.map((g) => (
-          <div className="gofr" key={g.id}>
-            <span className="gk">
-              {g.label}
-              {g.id === "log_likelihood" && <span className="gof-sub"> · higher is better</span>}
-            </span>
-            <span className="gv">{fmt(g.value)}</span>
-          </div>
-        ))}
-        {n != null && (
-          <div className="gofr">
-            <span className="gk">Observations</span>
-            <span className="gv">{n.toLocaleString()}</span>
-          </div>
-        )}
-      </div>
+      <Panel mode="inline" compact className="gof-panel" title="Goodness of fit" sub="Lower is better"
+             facts={[
+               ...gof.map((g) => ({
+                 key: g.id, value: fmt(g.value),
+                 label: <>{g.label}{g.id === "log_likelihood" && <span className="gof-sub"> · higher is better</span>}</>,
+               })),
+               n != null && { key: "n", label: "Observations", value: n.toLocaleString() },
+             ]} />
       {note && <p className="muted-line" style={{ margin: "8px 0 0" }}>{note}</p>}
       <FitTest test={test} modelId={modelId} path={testPath} />
       {!bestFit && (

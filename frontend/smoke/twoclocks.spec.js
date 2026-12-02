@@ -46,8 +46,8 @@ for (const width of [1440, 400]) {
     // The second clock lives under "More columns", open because it's in use, its unit from the column's name.
     await reading.getByRole("button", { name: "Change" }).click();
     const change = page.getByRole("region", { name: "Change how the columns are read" });
-    const more = change.locator("details.rs-details", { hasText: "More columns" });
-    await expect(more).toHaveAttribute("open", "");
+    const more = change.locator(".rs-details", { hasText: "More columns" });
+    await expect(more.getByRole("button", { name: /^More columns/ })).toHaveAttribute("aria-expanded", "true");
     await expect(change.getByLabel("Unit of the second clock")).toHaveValue("landings");
     await change.getByLabel("Unit of the second clock").scrollIntoViewIfNeeded();
     await shot(page, `two-clocks-reading-${width}`, true);

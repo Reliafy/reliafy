@@ -3,6 +3,7 @@
 // and every parameter with its interval.
 import { Link } from "react-router-dom";
 import { ScrollCard, TablePanel } from "../model/ModelLayouts.jsx";
+import Panel from "../Panel.jsx";
 import { formatNumber, formatReadable } from "../../format.js";
 import { shapeParam, stressName } from "../../altFrame.js";
 import { unitInText } from "../unitText.js";
@@ -33,7 +34,7 @@ export default function AltData({ results, datasetId }) {
       className="mf-l5-wide"
       main={
         <>
-          <ScrollCard title="Each tested level" sub="its units and the life the model gives it" id="alt-levels-h">
+          <ScrollCard title="Each tested level" sub="its units and the life the model gives it">
             <table className="mini-table">
               <thead>
                 <tr>
@@ -56,7 +57,7 @@ export default function AltData({ results, datasetId }) {
             </table>
             <p className="mf-note">Life is the characteristic life: the {r.distribution === "Weibull" ? "time by which 63.2% have failed" : "life parameter"} at that level.</p>
           </ScrollCard>
-          <ScrollCard title="Every parameter" sub={`with ${ciPct(results, 0.9)} intervals`} id="alt-params-h">
+          <ScrollCard title="Every parameter" sub={`with ${ciPct(results, 0.9)} intervals`}>
             <table className="mini-table">
               <thead><tr><th>Parameter</th><th className="mf-num">Estimate</th><th className="mf-num">{ciPct(results, 0.9)} interval</th></tr></thead>
               <tbody>
@@ -85,24 +86,17 @@ export default function AltData({ results, datasetId }) {
       }
       side={
         <>
-          <section className="gof-card mf-flex-none" aria-labelledby="alt-data-counts">
-            <div className="gofh mf-card-head">
-              <h3 className="mf-card-title" id="alt-data-counts">What it was fitted to</h3>
-              {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
-            </div>
-            {counts.filter(([, v]) => Number.isFinite(v)).map(([k, v]) => (
-              <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{Number(v).toLocaleString()}</span></div>
-            ))}
-            {(r.stresses || []).map((s, j) => (
-              <div className="gofr" key={s.key || j}>
-                <span className="gk">Stress {j + 1}</span>
-                <span className="gv">{stressName(s)}{s.column && s.column !== s.label ? <span className="gof-sub"> · column {s.column}</span> : null}</span>
-              </div>
-            ))}
-            {r.unit && <div className="gofr"><span className="gk">Time unit</span><span className="gv">{unit}</span></div>}
-          </section>
-          <section className="gof-card mf-flex-none" aria-labelledby="alt-data-how">
-            <div className="gofh"><h3 className="mf-card-title" id="alt-data-how">How it was fitted</h3></div>
+          <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+                 aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
+                 facts={[
+                   ...counts.filter(([, v]) => Number.isFinite(v)).map(([k, v]) => ({ key: k, label: k, value: Number(v).toLocaleString() })),
+                   ...(r.stresses || []).map((s, j) => ({
+                     key: `s-${s.key || j}`, label: `Stress ${j + 1}`,
+                     value: <>{stressName(s)}{s.column && s.column !== s.label ? <span className="gof-sub"> · column {s.column}</span> : null}</>,
+                   })),
+                   r.unit && { key: "unit", label: "Time unit", value: unit },
+                 ]} />
+          <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
             <p className="mf-note">
               A {r.distribution} distribution whose life follows the {r.life_model} life-stress model, with one
               {r.distribution_id === "exponential" ? " failure rate per level" : " shape at every stress"}, fitted by
@@ -110,7 +104,7 @@ export default function AltData({ results, datasetId }) {
               {r.interval_censored ? " Inspection data: each failure lies between two inspections." : ""}
             </p>
             {[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <p className="mf-note" key={w}>{w}</p>)}
-          </section>
+          </Panel>
         </>
       }
     />

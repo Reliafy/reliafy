@@ -6,6 +6,7 @@ import { fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { recurrentOverhaul } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
@@ -84,8 +85,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
       }
       side={
         <>
-          <section className="gof-card mf-flex-none rec-plan-form" aria-labelledby="oh-title">
-            <div className="gofh"><h3 className="mf-card-title" id="oh-title">Optimal overhaul interval</h3></div>
+          <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Optimal overhaul interval">
             <p className="mf-note">Minimal repair between overhauls; an overhaul makes the system as good as new.</p>
             <div className="rec-oh-inputs">
               <label className="calc-t">
@@ -101,7 +101,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
                 {loading ? "Calculating…" : "Calculate"}
               </button>
             </div>
-          </section>
+          </Panel>
 
           {error && <div className="error" role="alert">{error}</div>}
 

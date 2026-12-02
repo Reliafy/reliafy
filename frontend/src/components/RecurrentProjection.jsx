@@ -4,6 +4,7 @@ import { getRecurrentProjection, runRecurrentProjection } from "../api.js";
 import { unitInText } from "./unitText.js";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
 import Loading from "./ui/Loading.jsx";
 
 const fmt = (v, d = 4) =>
@@ -153,11 +154,8 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
       className="rec-plan-panel growth-projection"
       main={
         <>
-          <section className="gof-card mf-flex-none rec-plan-form" aria-labelledby="gp-title">
-            <div className="gofh mf-card-head">
-              <h3 className="mf-card-title" id="gp-title">Reliability growth projection</h3>
-              <span className="gof-sub">AMSAA-Crow, MIL-HDBK-189C</span>
-            </div>
+          <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Reliability growth projection"
+                 sub="AMSAA-Crow, MIL-HDBK-189C">
             <p className="mf-note">
               The MTBF once the fixes found in the test are in. Mark each failure mode A (not fixed), BD (fixed after
               the test) or BC (fixed during it).
@@ -197,7 +195,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
                 {saved === true ? "Saved with the model." : saved === false ? "Not saved: you can view this model but not edit it." : ""}
               </p>
             )}
-          </section>
+          </Panel>
           {table}
         </>
       }

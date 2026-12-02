@@ -2,6 +2,7 @@
 // observation windows, each system's failures) and how, with every parameter.
 import { Link } from "react-router-dom";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
 import { DatasetRows } from "./model/DataTab.jsx";
 import { formatNumber } from "../format.js";
 import {
@@ -52,18 +53,15 @@ function Counts({ r, datasetId }) {
   ].filter((row) => row && row[1] != null);
   const ends = terminationText(r);
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="rec-data-counts">
-      <div className="gofh mf-card-head">
-        <h3 className="mf-card-title" id="rec-data-counts">What it was fitted to</h3>
-        {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
-      </div>
-      {rows.map(([k, v, u, end]) => (
-        <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{end ? endNumber(v) : formatNumber(v, { sig: 6 })}{u ? ` ${u}` : ""}</span></div>
-      ))}
-      {ends && <div className="gofr"><span className="gk">Record ends</span><span className="gv">{ends.charAt(0).toUpperCase() + ends.slice(1)}</span></div>}
+    <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+           aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
+           facts={[
+             ...rows.map(([k, v, u, end]) => ({ key: k, label: k, value: `${end ? endNumber(v) : formatNumber(v, { sig: 6 })}${u ? ` ${u}` : ""}` })),
+             ends && { key: "ends", label: "Record ends", value: ends.charAt(0).toUpperCase() + ends.slice(1) },
+             unit && { key: "unit", label: "Time unit", value: unit },
+           ]}>
       {!rows.length && <p className="mf-note">No data: made from parameters.</p>}
-      {unit && <div className="gofr"><span className="gk">Time unit</span><span className="gv">{unit}</span></div>}
-    </section>
+    </Panel>
   );
 }
 
@@ -241,10 +239,9 @@ export default function RecurrentData({ r, datasetId = null, modelId = null }) {
       side={
         <>
           <Parameters r={r} />
-          <section className="gof-card mf-flex-none" aria-labelledby="rec-data-how">
-            <div className="gofh"><h3 className="mf-card-title" id="rec-data-how">How it was fitted</h3></div>
+          <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
             {notes.map((n, i) => <p className="mf-note" key={i}>{n}</p>)}
-          </section>
+          </Panel>
         </>
       }
     />

@@ -12,7 +12,9 @@
 // card whose body scrolls inside it) and CheckCard (one check: its question,
 // the technical name in brackets, a verdict and a chart or a short table).
 import Chip from "../ui/Chip.jsx";
+import Panel from "../Panel.jsx";
 import { VERDICT } from "../../modelFrame.js";
+import "./ModelLayouts.css";
 
 const cx = (...names) => names.filter(Boolean).join(" ");
 
@@ -102,22 +104,15 @@ export function NumbersSheet({ children, className }) {
   return <div className={cx("detail-panel mf-l6", className)}>{children}</div>;
 }
 
-// A card whose body scrolls inside it: a heading row, then the content.
-export function ScrollCard({ title, sub, actions, children, className, id }) {
+// A card whose body scrolls inside it: a compact inline Panel (its title, a quiet line under it,
+// an action at the right), then the content, which scrolls inside the card.
+export function ScrollCard({ title, sub, actions, children, className }) {
   return (
-    <section className={cx("gof-card mf-scroll-card", className)} aria-labelledby={id}>
-      {(title || actions) && (
-        <div className="gofh mf-card-head">
-          <span>
-            <h3 className="mf-card-title" id={id}>{title}</h3>
-            {sub && <span className="gof-sub">{sub}</span>}
-          </span>
-          {actions}
-        </div>
-      )}
+    <Panel mode="inline" compact className={cx("mf-scroll-card", className)} bodyClassName="mf-scroll-body"
+           title={title} sub={sub} aside={actions}>
       <div className="mf-scroll" tabIndex={0} role="region" aria-label={typeof title === "string" ? title : undefined}>
         {children}
       </div>
-    </section>
+    </Panel>
   );
 }

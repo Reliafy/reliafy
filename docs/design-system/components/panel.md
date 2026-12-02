@@ -56,4 +56,4 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 ## What uses it
 
 - The Explorer's row panels: the RCM and FME(C)A details, an RCM position, a life model, a measuring point, a mission, a task (its form), a work package, trade rates, and the empty "Pick a row" panel.
-- The model page's side column (`LifeAside`, a compact inline Panel).
+- The model page's side column (`LifeAside`, a compact inline Panel), and every other card on a model page's tabs, each a compact inline Panel: a repairable model's side cards (`RecurrentAside`), Model characteristics, the Diagnostics column (fit statistics), Effects, the Data tab's cards and `ScrollCard` (a compact Panel whose body scrolls inside it), and the degradation, accelerated life, wear process and competing risks pages, and `GoodnessOfFit`. Where inputs come before the figures they set (ALT's use stress, a degradation model's induced life), the figures are `Panel.Facts` in the body under the inputs.

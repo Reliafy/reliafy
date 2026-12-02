@@ -6,6 +6,8 @@ import { unitInText } from "./unitText.js";
 import { formatNumber } from "../format.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
+import { boundText } from "./panel.js";
 import { processBLife, processLabel, thresholdText } from "../degradationFrame.js";
 
 // A wear process saved on the Degradation page (gamma: wear only grows; Wiener: it can dip), in
@@ -37,26 +39,18 @@ function resolve(wanted) {
   return TABS.some((t) => t.id === id) ? id : "wear";
 }
 
-function ParamRows({ r }) {
+// The two parameters, each with its two-sided range, and the mean wear rate: the Panel's key facts.
+function paramFacts(r) {
   const mUnit = r.measurement_unit ? ` ${r.measurement_unit}` : "";
   const per = r.unit ? ` per ${unitInText(r.unit).replace(/s$/, "")}` : "";
-  return (
-    <>
-      {(r.params || []).map((p) => (
-        <div className="gofr" key={p.name} title={p.words}>
-          <span className="gk">{p.words} ({SYMBOL[p.name] || p.name})</span>
-          <span className="gv">
-            {formatNumber(p.value, { sig: 4 })}
-            {p.ci && <span className="gof-sub"> {formatNumber(p.ci[0], { sig: 3 })}–{formatNumber(p.ci[1], { sig: 3 })}</span>}
-          </span>
-        </div>
-      ))}
-      <div className="gofr">
-        <span className="gk">Mean wear rate</span>
-        <span className="gv">{rateText(r.mean_rate)}{mUnit}{per}</span>
-      </div>
-    </>
-  );
+  return [
+    ...(r.params || []).map((p) => ({
+      key: p.name, label: `${p.words} (${SYMBOL[p.name] || p.name})`, value: formatNumber(p.value, { sig: 4 }),
+      bound: p.ci ? boundText({ lo: formatNumber(p.ci[0], { sig: 3 }), hi: formatNumber(p.ci[1], { sig: 3 }), level: p.level || 0.9 }) : null,
+      title: p.words,
+    })),
+    { key: "rate", label: "Mean wear rate", value: `${rateText(r.mean_rate)}${mUnit}${per}` },
+  ];
 }
 
 function WearTab({ r, name }) {
@@ -83,8 +77,7 @@ function WearTab({ r, name }) {
     <PlotPanel
       plot={<PlotCard><Plot fill data={data} layout={layout} download={`${name || "Model"} — wear`} /></PlotCard>}
       side={(
-        <section className="gof-card mf-flex-none" aria-labelledby="wp-params-h">
-          <div className="gofh life-card-head"><h3 className="mf-card-title" id="wp-params-h">{processLabel(r)}</h3></div>
+        <Panel mode="inline" compact className="mf-flex-none" title={processLabel(r)} facts={paramFacts(r)}>
           <p className="mf-note">
             {r.process === "wiener"
               ? "The wear drifts up at a steady average rate with random ups and downs."
@@ -92,13 +85,11 @@ function WearTab({ r, name }) {
             Every item shares these two numbers, read off the {formatNumber(r.n_increments)} steps between
             readings of {formatNumber(r.n_units)} items.
           </p>
-          <ParamRows r={r} />
-          <p className="mf-note">Ranges are {pctLevel(r.params?.[0]?.level)} two-sided.</p>
           <p className="mf-note">
             Use it in a block diagram: a wear block’s <b>From a saved model</b> takes it, and follows it if it is
             refitted.
           </p>
-        </section>
+        </Panel>
       )}
     />
   );
@@ -123,8 +114,7 @@ function LifeTab({ r, name }) {
     <PlotPanel
       plot={<PlotCard><Plot fill data={data} layout={layout} download={`${name || "Model"} — time to limit`} /></PlotCard>}
       side={(
-        <section className="gof-card mf-flex-none" aria-labelledby="wp-life-h">
-          <div className="gofh life-card-head"><h3 className="mf-card-title" id="wp-life-h">Time to reach {thresholdText(r)}</h3></div>
+        <Panel mode="inline" compact className="mf-flex-none" title={`Time to reach ${thresholdText(r)}`}>
           {b10?.value != null && (
             <p className="mf-note">
               10% of items reach the limit by <b>{formatNumber(b10.value)}{u}</b>
@@ -148,7 +138,7 @@ function LifeTab({ r, name }) {
             B10 is when 10% have reached the limit. Lower bounds are {pctLevel(b10?.level)} one-sided: the life we’re
             that sure is at least as long. The band on the curve is {pctLevel(c.level)} two-sided.
           </p>
-        </section>
+        </Panel>
       )}
     />
   );

@@ -1,0 +1,13 @@
+/* The model page's layouts (ModelLayouts.jsx). ScrollCard: a compact inline Panel whose body
+   fills the card's share of the height and scrolls inside it. */
+.pnl.mf-scroll-card { flex: 1 1 auto; min-height: 0; }
+.pnl.mf-scroll-card > .pnl-body.mf-scroll-body { flex: 1 1 auto; min-height: 0; }
+.mf-scroll-card .mf-scroll .mini-table th:first-child,
+.mf-scroll-card .mf-scroll .mini-table td:first-child { padding-left: var(--space-4); }
+.mf-scroll-card .mf-scroll .mini-table th:last-child,
+.mf-scroll-card .mf-scroll .mini-table td:last-child { padding-right: var(--space-4); }
+@media (max-width: 720px) {
+  .pnl.mf-scroll-card { flex: none; }
+}
+/* How the intervals are taken, under a table in the card: inset like the rows. */
+.mf-scroll-card .param-ci-note { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); }

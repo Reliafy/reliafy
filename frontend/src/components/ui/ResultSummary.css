@@ -1,0 +1,3 @@
+/* ResultDetails (ResultSummary.jsx): the shared Fold under a result. The fold already spaces its
+   body, so the body's own top padding (index.css .rs-details-body) goes. */
+.rs-details > .fold-body > .rs-details-body { padding-top: 0; min-width: 0; }

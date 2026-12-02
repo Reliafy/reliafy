@@ -1,0 +1,20 @@
+/* A repairable model's side cards (RecurrentAside.jsx): compact inline Panels. The By cause
+   view's cause rows pick a band, so they're toggle buttons laid out as the Panel's ruled rows. */
+.rec-causes { display: flex; flex-direction: column; }
+button.rec-cause-row {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); width: 100%; min-height: 0;
+  padding: var(--space-3) var(--space-4); margin: 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0;
+  background: none; box-shadow: none; color: inherit; font: inherit; font-size: var(--fs-13); line-height: var(--lh-13);
+  text-align: left; cursor: pointer;
+}
+button.rec-cause-row:last-child { border-bottom: 0; }
+button.rec-cause-row:hover { background: var(--accent-wash); }
+button.rec-cause-row:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+button.rec-cause-row.on { background: var(--accent-subtle); }
+.rec-cause-k { color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; }
+button.rec-cause-row.on .rec-cause-k { color: var(--text); font-weight: 500; }
+.rec-cause-v { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.rec-cause-v .gof-sub { font-weight: 400; }
+@media (max-width: 760px) {
+  button.rec-cause-row { min-height: var(--control-touch); }
+}

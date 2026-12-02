@@ -10,7 +10,8 @@ import "./Fold.css";
 //   summary    what's set inside, in a few words, shown while folded ("$40 each time"); "" for none
 //   open / onToggle   controlled; else `defaultOpen`
 //   id         on the fold, for a link or a scroll to it
-export const Fold = forwardRef(function Fold({ title, summary = "", open: controlled, onToggle, defaultOpen = false, id, className = "", children }, ref) {
+//   label      the open body's name, when `title` isn't plain words (a node)
+export const Fold = forwardRef(function Fold({ title, summary = "", open: controlled, onToggle, defaultOpen = false, id, label, className = "", children }, ref) {
   const [own, setOwn] = useState(defaultOpen);
   const open = controlled ?? own;
   const bodyId = useId();
@@ -22,7 +23,7 @@ export const Fold = forwardRef(function Fold({ title, summary = "", open: contro
         <span className="fold-title">{title}</span>
         {!open && summary ? <span className="fold-sum">{summary}</span> : null}
       </button>
-      {open && <div id={bodyId} className="fold-body" role="region" aria-label={title}>{children}</div>}
+      {open && <div id={bodyId} className="fold-body" role="region" aria-label={label || (typeof title === "string" ? title : undefined)}>{children}</div>}
     </div>
   );
 });

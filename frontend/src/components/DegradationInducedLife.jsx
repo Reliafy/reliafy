@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import { CheckCard } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
 import { fitLine, referenceLine, legendBg } from "../plotTheme.js";
 import { degradationInducedLife } from "../api.js";
 import { formatNumber, formatPercent } from "../format.js";
@@ -128,11 +129,7 @@ export function InducedLifeCard({ induced, unit }) {
   const atR = data.at_reliability?.[0];
   const commit = () => ask(t, relPct);
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="deg-induced-h">
-      <div className="gofh life-card-head">
-        <h3 className="mf-card-title" id="deg-induced-h">Induced life</h3>
-        <span className="gof-sub">by the path model</span>
-      </div>
+    <Panel mode="inline" compact className="mf-flex-none deg-induced" title="Induced life" sub="by the path model">
       <div className="calc-eval-body deg-induced-inputs">
         <label className="calc-t">
           <span>Time{unit ? ` (${unitInText(unit)})` : ""}</span>
@@ -147,34 +144,20 @@ export function InducedLifeCard({ induced, unit }) {
                  onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
         </label>
       </div>
-      {atT && (
-        <div className="gofr">
-          <span className="gk">Reliability at {formatNumber(atT.t)}{u}</span>
-          <span className="gv">{atT.reliability != null ? formatPercent(atT.reliability, { sig: 3 }) : "—"}</span>
-        </div>
-      )}
-      {atR && (
-        <div className="gofr">
-          <span className="gk">Time to {formatNumber(atR.reliability * 100)}% reliability</span>
-          <span className="gv">{atR.t != null ? `${formatNumber(atR.t)}${u}` : "never reached"}</span>
-        </div>
-      )}
-      <div className="gofr"><span className="gk">Median life</span><span className="gv">{formatNumber(data.median)}{u}</span></div>
-      {data.life_median != null && (
-        <div className="gofr"><span className="gk">By the crossing times</span><span className="gv">{formatNumber(data.life_median)}{u}</span></div>
-      )}
-      {/* Some paths never reaching the threshold make the mean infinite. */}
-      {data.mean != null && !(data.prob_never_fails > 0) && (
-        <div className="gofr"><span className="gk">Mean life</span><span className="gv">{formatNumber(data.mean)}{u}</span></div>
-      )}
-      {data.prob_never_fails > 0 && (
-        <div className="gofr">
-          <span className="gk">Never reach the threshold</span>
-          <span className="gv">{formatPercent(data.prob_never_fails)}</span>
-        </div>
-      )}
+      {/* The figures under the time and reliability they're read at: the Panel's ruled rows. */}
+      <Panel.Facts className="deg-induced-facts" facts={[
+        atT && { key: "at-t", label: `Reliability at ${formatNumber(atT.t)}${u}`,
+                 value: atT.reliability != null ? formatPercent(atT.reliability, { sig: 3 }) : "—" },
+        atR && { key: "at-r", label: `Time to ${formatNumber(atR.reliability * 100)}% reliability`,
+                 value: atR.t != null ? `${formatNumber(atR.t)}${u}` : "never reached" },
+        { key: "median", label: "Median life", value: `${formatNumber(data.median)}${u}` },
+        data.life_median != null && { key: "crossing", label: "By the crossing times", value: `${formatNumber(data.life_median)}${u}` },
+        // Some paths never reaching the threshold make the mean infinite.
+        data.mean != null && !(data.prob_never_fails > 0) && { key: "mean", label: "Mean life", value: `${formatNumber(data.mean)}${u}` },
+        data.prob_never_fails > 0 && { key: "never", label: "Never reach the threshold", value: formatPercent(data.prob_never_fails) },
+      ]} />
       {busy && <p className="mf-note">Working…</p>}
       {error && <p className="mf-note" role="alert">{error}</p>}
-    </section>
+    </Panel>
   );
 }

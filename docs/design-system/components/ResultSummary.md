@@ -2,7 +2,7 @@
 
 The answer, first: one plain sentence with the numbers in bold, then at most four tiles, then (outside this component) one chart, then the rest folded under `ResultDetails`.
 
-`ResultDetails` is also the one fold for "more, less often needed" in a form: the Data step's **More columns** (`ColumnMapper`'s `more` rows: late entry, item, readings, failure mode, state, second clock) uses it, opened while any of its rows is in use, so a role in use is never hidden.
+`ResultDetails` is the shared `Fold` (see `Fold.md`): one quiet "› Details" line, its body shown only when open. It opens to begin with when `open` is set, and opens again whenever `open` turns true; it never closes under someone typing. It is also the one fold for "more, less often needed" in a form: the Data step's **More columns** (`ColumnMapper`'s `more` rows: late entry, item, readings, failure mode, state, second clock) uses it, opened while any of its rows is in use, so a role in use is never hidden.
 
 ## Props
 
