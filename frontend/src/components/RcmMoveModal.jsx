@@ -5,6 +5,8 @@ import { Field, FormModal } from "./MaintenanceParts.jsx";
 import { Chevron, Highlight } from "./OutlineBits.jsx";
 import { RowIcon } from "./TreePane.jsx";
 import { Select } from "./ui/Controls.jsx";
+import ListSearch from "./ListSearch.jsx";
+import UiField from "./ui/Field.jsx";
 
 // "Move to…" on the RCM tab, for every kind of row (a function, a performance
 // standard, a functional failure, failure modes, a task): from a row's ⋯ menu
@@ -133,10 +135,9 @@ export default function RcmMoveModal({ whole, src: given = null, taskFrom = null
           </Select>
         </Field>
       )}
-      <Field label="Find a place">
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Position, function or failure"
-               aria-label="Find a place" />
-      </Field>
+      <UiField label="Find a place">
+        <ListSearch value={query} onChange={setQuery} placeholder="Position, function or failure" />
+      </UiField>
       <ul ref={box} className="rcm-move-tree" role="tree" aria-label={copy ? "Which failure mode" : "Where it goes"}>
         {list.map((n) => {
           const picked = n.key === to;

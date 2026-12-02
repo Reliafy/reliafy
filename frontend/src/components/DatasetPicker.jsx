@@ -8,6 +8,7 @@ import { pickerGroups, rowsWords, shortDate, shownName } from "../datasetPicker.
 import "./DatasetPicker.css";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -41,13 +42,12 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
     <div className="dsp-c">
     <div className={"dsp" + (value ? " dsp-has-pick" : "")}>
       <div className="dsp-list">
-        <input
-          type="search"
-          className="ctl dsp-search"
+        <ListSearch
+          className="dsp-search"
           placeholder="Search your datasets and samples"
-          aria-label="Search datasets"
+          label="Search datasets"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           disabled={loading}
         />
         {loading ? (

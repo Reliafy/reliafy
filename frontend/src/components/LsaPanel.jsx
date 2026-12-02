@@ -38,6 +38,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import ListSearch from "./ListSearch.jsx";
 
 // The LSA tab of the Explorer's panel (Assets › Explorer, ?tab=lsa; it was the
 // Packages tab, and ?tab=packages still opens it. Derryn, 8–9 Nov 2026: the
@@ -850,11 +851,8 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
           : "Every task here and below, with what it needs: open a task to set its labour, tools, spares and method. Tick the ones done on the same visit and package them: each visit then raises one work order."}
       </p>
       <div className="pk-bar">
-        <label className="tp-filter pk-filter">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={design ? "Filter: position, failure mode, task" : "Filter: position, failure mode, task, package"}
-                 aria-label="Search the tasks" />
-        </label>
+        <ListSearch value={query} onChange={setQuery} size="sm" className="pk-filter" label="Search the tasks"
+                    placeholder={design ? "Filter: position, failure mode, task" : "Filter: position, failure mode, task, package"} />
         {maint && (
           <Checkbox className="mt-below" checked={below} onChange={(e) => showBelow(e.target.checked)}
                     label="Include what's inside" />

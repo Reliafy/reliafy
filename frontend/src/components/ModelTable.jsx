@@ -40,6 +40,7 @@ import { paramLabel } from "../paramLabels.js";
 import { modelAnswer, modelDistId, modelFacts, paramRowLabel } from "../explorerModelSide.js";
 import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.js";
 import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
@@ -869,7 +870,7 @@ function ModelPicker({ kind, onKind, value, onChange, positionId }) {
     <div className="ml-picker">
       <SegmentedControl size="sm" label="Kind of model" value={kind} onChange={(v) => { onKind(v); onChange(null); }}
                         options={ASSIGN_KINDS.map((k) => ({ value: k.value, label: k.label }))} />
-      <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search models" aria-label="Search models" />
+      <ListSearch value={q} onChange={setQ} placeholder="Search models" />
       {list === null ? <Loading inline as="p" label="Loading models…" /> : shown.length === 0 ? (
         <p className="rim-tquiet">No models of this kind{q.trim() ? ` matching “${q.trim()}”` : ""}. Fit one under Models first.</p>
       ) : (

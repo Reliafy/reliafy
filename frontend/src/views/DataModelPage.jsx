@@ -12,6 +12,7 @@ import { formatDay } from "../dates.js";
 import "./DataModelPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
+import ListSearch from "../components/ListSearch.jsx";
 
 // The diagram (and cytoscape.js with it) loads only when it's first shown.
 const DataModelDiagram = lazy(() => import("../components/DataModelDiagram.jsx"));
@@ -183,11 +184,8 @@ function DataModel({ header, live, design }) {
             </button>
           ))}
         </div>
-        <label className="dm-search">
-          <span className="sr-only">Find a kind or a connection</span>
-          <input type="search" value={query} placeholder="Find a kind or connection" onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={pickSearch} aria-describedby="dm-search-result" />
-        </label>
+        <ListSearch value={query} onChange={setQuery} placeholder="Find a kind or connection" label="Find a kind or a connection"
+                    onKeyDown={pickSearch} aria-describedby="dm-search-result" className="dm-search" />
         <Switch className="dm-check" checked={showCounts} onChange={setShowCounts} label="Show counts" ariaLabel="Show counts" />
       </div>
       <div id="dm-search-result" className="dm-search-result muted" aria-live="polite">

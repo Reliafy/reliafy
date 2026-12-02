@@ -20,6 +20,7 @@ import {
 import "./ReportComposer.css";
 import { Select } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
 
 // How each kind of item is renamed (the picker's Rename).
 const RENAME = {
@@ -58,11 +59,8 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
   return (
     <div className="rc-picker">
       <div className="rc-picker-tools">
-        <label className="rc-picker-search">
-          <span className="sr-only">Find an item</span>
-          <input type="search" value={query} placeholder="Find an item by name or kind"
-            onChange={(e) => setQuery(e.target.value)} />
-        </label>
+        <ListSearch value={query} onChange={setQuery} placeholder="Find an item by name or kind" label="Find an item"
+                    className="rc-picker-search" />
         <label className="rc-picker-kind">
           <span className="sr-only">Kind</span>
           <Select value={kind} onChange={(e) => setKind(e.target.value)}>

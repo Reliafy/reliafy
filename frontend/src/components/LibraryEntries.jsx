@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { getLibraryEntry, refreshLibraryEntry, removeLibraryEntry, copyLibraryEntry } from "../api.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Chip from "./ui/Chip.jsx";
-import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import { Checkbox, Select } from "./ui/Controls.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
 import { isCapRefusal } from "../plan.js";
@@ -18,6 +18,7 @@ import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
 import { boundText } from "./panel.js";
 import { PARAMS, paramLabel } from "../paramLabels.js";
+import ListSearch from "./ListSearch.jsx";
 
 // A library's shared pieces, in the app (views/Libraries.jsx) and on the public page
 // (views/PublicLibraryPage.jsx): what the library is (purpose, source, licence, citation) and its
@@ -316,7 +317,7 @@ export function EntryList({
   return (
     <>
       <div className="lib-filters">
-        <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, tag or column" aria-label="Search the entries" />
+        <ListSearch value={q} onChange={setQ} placeholder="Name, tag or column" label="Search the entries" />
         {showKind && (
           <Select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="">All</option><option value="data">Data</option><option value="model">Models</option>

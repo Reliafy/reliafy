@@ -16,6 +16,7 @@ import { charCount } from "../maintenanceText.js";
 import "./RcmStudyWorksheet.css";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import ListSearch from "./ListSearch.jsx";
 
 // The RCM study's worksheet as an outline grid: the study's hierarchy in the
 // first column (function → functional failure → failure mode: indent, arrow,
@@ -742,11 +743,8 @@ export default function RcmStudyWorksheet({
   return (
     <div className={"rsw" + (phone ? " phone" : "") + (prefs.density === "compact" ? " compact" : "")}>
       <div className="rsw-bar">
-        <label className="tp-filter rsw-filter">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                 placeholder="Filter: description, effects, task, notes" aria-label="Filter the worksheet" />
-        </label>
+        <ListSearch value={query} onChange={setQuery} className="rsw-filter"
+                    placeholder="Filter: description, effects, task, notes" label="Filter the worksheet" />
         <LevelButtons levels={Array.from({ length: Math.min(depth, LEVELS.length) }, (_, i) => i + 1)}
                       names={LEVELS.map((l) => l.plural)} onLevel={setLevel} onCloseAll={() => setOpen(new Set())}
                       className="tp-levels rsw-levels" />

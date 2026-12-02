@@ -6,6 +6,7 @@ import TablePane from "./TablePane.jsx";
 import "../views/Maintenance.css";
 import "./MergeAssetPane.css";
 import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
 
 // Merge into another asset… (the asset's top row menu in the Explorer, or its row menu on the Assets
 // list): in the Explorer's table area beside the tree, not a dialog. Pick the asset it joins, then
@@ -90,8 +91,7 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
 
         <section className="ma-step" aria-labelledby="ma-target">
           <h3 id="ma-target" className="ma-title">1. The asset it joins</h3>
-          <input type="search" value={assetQuery} onChange={(e) => setAssetQuery(e.target.value)} placeholder="Search assets…"
-                 aria-label="Search assets" className="ma-search" />
+          <ListSearch value={assetQuery} onChange={setAssetQuery} placeholder="Search assets…" label="Search assets" className="ma-search" />
           {listError && <p className="field-error" role="alert">{listError}</p>}
           {places === null && !listError ? <Loading inline as="p" label="Loading the assets…" /> : (
             <ul className="rcm-move-tree ma-list" role="listbox" aria-label="Assets">
@@ -113,8 +113,8 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
           <section className="ma-step" aria-labelledby="ma-spot">
             <h3 id="ma-spot" className="ma-title">2. Where it goes in {target.name || "(no name)"}</h3>
             <p className="rim-tquiet">Pick {kindWord} in {target.name || "that asset"}.</p>
-            <input type="search" value={spotQuery} onChange={(e) => setSpotQuery(e.target.value)} placeholder="Name, tag or a row above it"
-                   aria-label={`Search ${target.name || "the asset"}`} className="ma-search" />
+            <ListSearch value={spotQuery} onChange={setSpotQuery} placeholder="Name, tag or a row above it"
+                        label={`Search ${target.name || "the asset"}`} className="ma-search" />
             {treeError && <p className="field-error" role="alert">{treeError}</p>}
             {tree === null && !treeError ? <Loading inline as="p" label="Loading its tree…" /> : (
               <ul className="rcm-move-tree ma-list" role="listbox" aria-label={`Where in ${target.name || "the asset"}`}>

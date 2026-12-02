@@ -1,0 +1,29 @@
+/* The one search box (ListSearch.jsx; docs/design-system/components/ListSearch.md). It draws the
+   field and its focus ring; the input inside draws neither. Its height and focus ring are the
+   shared `.search.live` rules in index.css (control-md, control-lg on a phone). A parent sets
+   only where it sits (flex, width, max-width) through `className`. */
+.list-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-13);
+  cursor: text;
+}
+.list-search svg { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; }
+.list-search.search.live input,
+.list-search.search.live input:focus,
+.list-search.search.live input:focus-visible { border: none; box-shadow: none; outline: none; background: none; }
+.list-search.search.live input { flex: 1; width: auto; min-width: 0; height: auto; padding: 0; }
+.list-search.search.live input:disabled { cursor: not-allowed; }
+
+/* Compact: a dense bar (a table pane's filter row). A phone still gets control-lg. */
+.list-search.list-search-sm { gap: var(--space-1-5); padding: 0 var(--space-2); }
+@media (min-width: 721px) {
+  .list-search.list-search-sm.search.live { height: var(--control-sm); }
+}

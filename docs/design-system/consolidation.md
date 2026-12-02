@@ -158,11 +158,11 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** the three hand-built `ovm-menu` popovers in RbdEditor; TreeControlsMenu's own menu.
 - **Size:** small to medium.
 
-### 23. Search boxes: `planned` (priority 2)
+### 23. Search boxes: `done`
 
-- **Use:** `ListSearch` (existing).
-- **Retire:** raw `type="search"` inputs with their own classes (about 12).
-- **Size:** small.
+- **Use:** `ListSearch` ([`components/ListSearch.md`](components/ListSearch.md)), now with a compact `size="sm"`, Field support, and `inputRef` / `aria-*` / `role` passed to the input.
+- **Retired (December 2026):** the 21 raw `type="search"` inputs and `TextInput type="search"` boxes (tree pane, RCM worksheet, task table, failure reports, link picker, merge pane, move dialogs, report composer, dataset, evidence, model and library pickers, the libraries pages, the model reference, the data model page), the hand-made `tp-filter` box and its CSS, and parents styling a search's input. `guardSearch.test.js` fails if any comes back.
+- **Left on purpose:** `GlobalSearch` (the top bar's own dialog box) and `Select`'s type-to-filter in its popover.
 
 ### 24. Toolbars and action rows: `planned` (priority 5, low)
 
