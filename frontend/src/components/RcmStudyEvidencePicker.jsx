@@ -66,7 +66,7 @@ export default function RcmStudyEvidencePicker({ expectedType, analysisKind, val
         : "saved replacement analyses (run Optimal replacement and save it)",
       degradation_model: "degradation models (create one under Model → Degradation)",
     }[expectedType];
-    return <p className="muted-line">No {what} available yet.</p>;
+    return <p className="text-muted">No {what} available yet.</p>;
   }
 
   return (

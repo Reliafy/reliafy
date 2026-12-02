@@ -105,7 +105,7 @@ function Counts({ result, split, datasetId }) {
              ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
              result.unit && { key: "unit", label: "Time unit", value: unitInText(result.unit) },
            ]}>
-      {!rows.length && <p className="mf-note">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}
+      {!rows.length && <p className="text-muted sm mf-pad">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}
     </Panel>
   );
 }
@@ -123,7 +123,7 @@ export function DatasetRows({ datasetId }) {
   if (!datasetId) return null;
   return (
     <ScrollCard title="The data" sub={ds ? `first ${ds.preview?.length || 0} of ${formatCount(Number(ds.n_rows))} rows` : null}>
-      {error ? <p className="mf-note">Couldn't load the data: {error}</p>
+      {error ? <p className="text-muted sm mf-pad">Couldn't load the data: {error}</p>
         : !ds ? <Loading />
         : <PreviewTable columns={ds.preview_columns} rows={ds.preview} />}
     </ScrollCard>
@@ -262,7 +262,7 @@ function Parameters({ result }) {
   if (!params.length && !extra.length && !coefs.length) {
     return (
       <Panel mode="inline" compact className="mf-flex-none" title="Parameters">
-        <p className="mf-note">None: {result.kind === "nonparametric" ? "the estimate assumes no distribution." : "this model has none."}</p>
+        <p className="text-muted sm mf-pad">None: {result.kind === "nonparametric" ? "the estimate assumes no distribution." : "this model has none."}</p>
       </Panel>
     );
   }
@@ -348,7 +348,7 @@ export default function DataTab({ result, split, datasetId = null }) {
           <Parameters result={result} />
           {notes.length > 0 && (
             <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
-              {notes.map((n, i) => <p className="mf-note" key={i}>{n}</p>)}
+              {notes.map((n, i) => <p className="text-muted sm mf-pad" key={i}>{n}</p>)}
             </Panel>
           )}
         </>

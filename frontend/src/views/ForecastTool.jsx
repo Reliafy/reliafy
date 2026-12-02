@@ -108,7 +108,7 @@ function Chart({ out, view, money }) {
           xaxis: { title: { text: label[0].toUpperCase() + label.slice(1) }, tick0: 1, dtick: Math.max(1, Math.ceil(y.length / 12)) },
           yaxis: { title: { text: `${what} a ${label}` }, rangemode: "tozero" } }}
       />
-      {out.part && <p className="rs-note">Whiskers: each {label}’s likely range ({LEVEL_TEXT} two-sided).</p>}
+      {out.part && <p className="text-muted sm mt-1 mb-0">Whiskers: each {label}’s likely range ({LEVEL_TEXT} two-sided).</p>}
     </>
   );
 }
@@ -200,7 +200,7 @@ function NotCounted({ out, view }) {
     <section className="ft-gaps" aria-label="Not counted">
       <h3 className="ft-h">Not counted</h3>
       <ul>{gaps.map((g) => <li key={g}>{g}</li>)}</ul>
-      <p className="rs-note">The total is what&apos;s known: it leaves these out rather than guess them.</p>
+      <p className="text-muted sm mt-1 mb-0">The total is what&apos;s known: it leaves these out rather than guess them.</p>
     </section>
   );
 }
@@ -220,7 +220,7 @@ function WhenNext({ fc }) {
       ) : (
         <ol className="ft-next-list">{w.items.map((x) => <li key={x.n}>{whenText(fc, x)}</li>)}</ol>
       )}
-      <p className="rs-note">From the expected counts{perPeriod > 10 ? "" : `: the ${period} by which each spare is likely used`}.{w.more && perPeriod <= 10 ? ` ${formatCount(w.more)} more after these.` : ""}</p>
+      <p className="text-muted sm mt-1 mb-0">From the expected counts{perPeriod > 10 ? "" : `: the ${period} by which each spare is likely used`}.{w.more && perPeriod <= 10 ? ` ${formatCount(w.more)} more after these.` : ""}</p>
     </ResultDetails>
   );
 }
@@ -370,7 +370,7 @@ function FromRecords({ view, from, root }) {
               <ul>{out.lines.not_counted.map((x, i) => (
                 <li key={i}>{x.text}{x.link && x.fix ? <> · <Link to={x.link}>{x.fix}</Link></> : null}</li>
               ))}</ul>
-              <p className="rs-note">A total with a gap is the known total: it leaves these out rather than guess them.</p>
+              <p className="text-muted sm mt-1 mb-0">A total with a gap is the known total: it leaves these out rather than guess them.</p>
             </section>
           )}
           {view.value === "spares" && <RecordsHold out={out} />}
@@ -402,7 +402,7 @@ function RecordsHold({ out }) {
                   options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
         </Field>
       </div>
-      {!rows.length ? <p className="rs-note">No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</p> : (
+      {!rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
         <>
           <p className="ft-lead-line">{rows.filter((r) => !r.total).map((r) => (
             <span key={r.key}>Hold <b>{r.hold}</b> for {r.name} ({percentText(r.enough)} chance of enough{r.hold > 0 ? `; ${r.hold - 1} gives ${percentText(r.oneLess)}` : ""}). </span>
@@ -421,7 +421,7 @@ function RecordsHold({ out }) {
               ))}</tbody>
             </table>
           </div>
-          <p className="rs-note">{sp.hold_note}</p>
+          <p className="text-muted sm mt-1 mb-0">{sp.hold_note}</p>
         </>
       )}
     </Section>
@@ -461,14 +461,14 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
   const rows = side ? planCompareRows(side, money) : [];
   return (
     <ResultDetails summary="Operating plan: what if" open={!!asked}>
-      <p className="rs-note">Try a different way of running (a second shift from a date, more runs) and see its forecast beside the plan as recorded. Nothing is saved.</p>
+      <p className="text-muted sm mt-1 mb-0">Try a different way of running (a second shift from a date, more runs) and see its forecast beside the plan as recorded. Nothing is saved.</p>
       {positions.length > 1 && (
         <Field label="On">
           <Select value={who} ariaLabel="The position the what-if plan is on" options={positions.map((p) => ({ value: p.id, label: p.name }))}
                   onChange={(v) => { setWho(v); onAsk(null); }} />
         </Field>
       )}
-      {loadError && <p className="rs-note">Couldn&apos;t read its plan now ({loadError}): starting from a repeating week.</p>}
+      {loadError && <p className="text-muted sm mt-1 mb-0">Couldn&apos;t read its plan now ({loadError}): starting from a repeating week.</p>}
       {!form ? <Loading inline as="p" label="Reading its plan…" /> : (
         <div className="ft-plan-form op-inputs">
           <PlanKind form={form} set={set} />
@@ -485,7 +485,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
           {problem && <p className="field-error" role="alert">{problem}</p>}
         </div>
       )}
-      {asked && !side && <p className="rs-note" role="status">{busy ? "Working it out…" : ""}</p>}
+      {asked && !side && <p className="text-muted sm mt-1 mb-0" role="status">{busy ? "Working it out…" : ""}</p>}
       {side && (
         <section className="ft-plan-compare" aria-label="As planned against the what-if plan">
           <p className="ft-lead-line"><b>{side.words}.</b> {side.ended.length ? `It takes over from ${side.ended.map((p) => p.text).join("; ")} that day. ` : ""}{side.left_out.length ? `A later plan of its own is left out: ${side.left_out.map((p) => p.text).join("; ")}. ` : ""}{side.note}</p>
@@ -548,7 +548,7 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
   return (
     <ResultDetails summary={open ? `By ${word}: operating hours` : `By ${word}`} open={open}>
       <div className="ft-period-actions">
-        {all.length > 0 && <span className="rs-note">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
+        {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
         <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
       </div>
       <div className="maint-scroll ft-scroll">
@@ -621,7 +621,7 @@ function SupportWhatIf({ worth, changes, setChanges, alt, busy }) {
           );
         })}
       </ul>
-      {alt && <p className="rs-note">{busy ? "Working it out… " : ""}The column &quot;With your changes&quot; is the forecast with these changes; the plan as recorded is unchanged and nothing is written.</p>}
+      {alt && <p className="text-muted sm mt-1 mb-0">{busy ? "Working it out… " : ""}The column &quot;With your changes&quot; is the forecast with these changes; the plan as recorded is unchanged and nothing is written.</p>}
     </section>
   );
 }

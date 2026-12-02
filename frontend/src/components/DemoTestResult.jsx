@@ -64,7 +64,7 @@ function OcCurve({ result }) {
   return (
     <>
       <h3 className="demo-h">Operating characteristic</h3>
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         The chance a design passes this test against its true {isMtbf ? "MTBF" : "reliability"}. At the target it
         is the consumer’s risk; one minus it at the good design is the producer’s risk.
       </p>
@@ -295,7 +295,7 @@ export default function DemoTestResult({ result, actions = null }) {
           </table>
         </div>
         {t.row_label && (
-          <p className="rs-note">
+          <p className="text-muted sm mt-1 mb-0">
             Cells: {t.value_label.charAt(0).toLowerCase() + t.value_label.slice(1)}. The highlighted
             cell is this plan.
           </p>

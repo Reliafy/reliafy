@@ -117,7 +117,7 @@ export default function BillingPage() {
   ].filter(Boolean);
   // Pro exists (pricing.js); it can only be bought where Stripe is set up.
   const noPayments = (
-    <p className="muted-line">Payments aren't set up on this environment, so Pro can't be bought here.</p>
+    <p className="text-muted">Payments aren't set up on this environment, so Pro can't be bought here.</p>
   );
   const planName = { free: "Free", agent: "Agent", pro: "Pro" }[plan] || "Free";
   const current = (p) => (plan === p ? <Chip tone="accent">Current</Chip> : null);
@@ -165,7 +165,7 @@ export default function BillingPage() {
               <button disabled={working === "pro"} onClick={() => go("pro", subscribePro)}>
                 {working === "pro" ? "Redirecting…" : `${isAgent ? "Upgrade" : "Subscribe"} to Pro — ${PRO_PRICE.amount}/month`}
               </button>
-              <span className="muted-line">
+              <span className="text-muted">
                 {isAgent
                   ? "Upgrading moves your Agent subscription to Pro, prorated — no second subscription."
                   : "You'll be taken to Stripe Checkout to enter a card. Cancel anytime from this page."}
@@ -174,7 +174,7 @@ export default function BillingPage() {
           ) : (
             noPayments
           )}
-          <p className="muted-line">
+          <p className="text-muted">
             Rolling Reliafy out across a team or site? Enterprise adds dedicated support,
             proactive monitoring, full graph access and hosting in your region.{" "}
             <a href={ENTERPRISE_CONTACT}>Talk to us</a>.
@@ -195,10 +195,10 @@ export default function BillingPage() {
             }
           />
           {isAdmin && (
-            <p className="muted-line">Operator account — plan limits and AI charges don't apply to you.</p>
+            <p className="text-muted">Operator account — plan limits and AI charges don't apply to you.</p>
           )}
           {isAgent && (
-            <p className="muted-line">
+            <p className="text-muted">
               You're on the Agent plan (Reliafy from your AI agent over MCP). It's no longer offered, but yours
               continues until you cancel it.
             </p>
@@ -211,7 +211,7 @@ export default function BillingPage() {
               </li>
             ))}
           </ul>
-          <p className="muted-line">
+          <p className="text-muted">
             Usage shown is your personal workspace — team workspaces have
             unlimited saves.
           </p>
@@ -221,7 +221,7 @@ export default function BillingPage() {
             </button>
           )}
           {isPro && ai && proCredits && (
-            <p className="muted-line">Your plan includes {proCredits} AI credits each month.</p>
+            <p className="text-muted">Your plan includes {proCredits} AI credits each month.</p>
           )}
           {/* Free users on the cloud get the subscribe button under the
               comparison above; operators / self-host keep the plain one. */}
@@ -235,7 +235,7 @@ export default function BillingPage() {
             )
           )}
           {!isPro && !showCompare && !isAdmin && (
-            <p className="muted-line">
+            <p className="text-muted">
               Pro lifts the free-tier limits on everything you save: datasets, models, RBDs, fault trees,
               predictions and more
               {ai && proCredits && ` — and includes ${proCredits} AI credits every month`}.
@@ -257,7 +257,7 @@ export default function BillingPage() {
                     <span className="bill-usage-n">{num(mcp.calls_used)} / {num(mcp.quota)}</span>
                   </li>
                 </ul>
-                <p className="muted-line">
+                <p className="text-muted">
                   Free includes {num(mcp.quota)} tool calls a month to try Reliafy from your AI agent
                   (everything except fitting, fleets and availability simulation); they reset on the 1st
                   (UTC). Pro removes the limit.
@@ -285,7 +285,7 @@ export default function BillingPage() {
                 <span className="bill-usage-n">Locally via Download as Python</span>
               </li>
             </ul>
-            <p className="muted-line">
+            <p className="text-muted">
               The daily limit resets at 00:00 UTC.{" "}
               {mcpOn && <>Connect Claude or another MCP client from the <a href="/api-docs/mcp">API docs</a>. </>}
               Pro removes the daily limit and fits in Reliafy.
@@ -298,7 +298,7 @@ export default function BillingPage() {
         {hasCredits && (
           <div className="card bill-card">
             <CardHeader title="AI credits" actions={<span className="bill-balance">{credits(data.credit_cents)}<span className="bill-balance-unit">credits</span></span>} />
-            <p className="muted-line">The assistant draws on your credit balance as you use it. Credits never expire.</p>
+            <p className="text-muted">The assistant draws on your credit balance as you use it. Credits never expire.</p>
             <div className="bill-packs">
               {(data.packs || []).map((p) => (
                 <button

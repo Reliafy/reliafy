@@ -72,3 +72,6 @@
 .gap-6 { gap: var(--space-6) !important; }
 .gap-8 { gap: var(--space-8) !important; }
 .ml-auto { margin-left: auto !important; }
+
+/* Lets a long word or path break anywhere rather than widen its box (narrow panes, phone width). */
+.wrap-anywhere { overflow-wrap: anywhere; }

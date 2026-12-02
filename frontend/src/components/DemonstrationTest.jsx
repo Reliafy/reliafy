@@ -251,19 +251,19 @@ export default function DemonstrationTest({ initial = null }) {
           <DemoShapeSource source={betaSrc} onSource={onSource} bound={betaBound} onBound={setBetaBound} />
         )}
         {attribute && (
-          <p className="hint">
+          <p className="text-muted">
             {byTime
               ? "Solving for the test time per unit trades time for units, which depends on the Weibull shape β of the lifetime (assumed known)."
               : `Testing each unit for longer than ${byB ? "the life" : "one mission"} needs fewer units when the Weibull shape β is known (Weibayes). Leave the length at 1 for a plain success-run / binomial test.`}
           </p>
         )}
         {!attribute && stopAt === "failure" && (
-          <p className="hint">
+          <p className="text-muted">
             A failure-terminated test runs until a set number of failures and passes if the last one comes late
             enough. It needs at least one failure allowed, and plans with a producer&apos;s risk are time-terminated.
           </p>
         )}
-        <p className="hint">
+        <p className="text-muted">
           {twoRisk
             ? "With a producer’s risk, the plan chooses the failures allowed."
             : "A test sized for the consumer’s risk alone often fails a good design. Give a good design and a producer’s risk (e.g. 20%) for a plan that keeps both."}

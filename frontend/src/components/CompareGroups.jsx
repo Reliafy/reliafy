@@ -179,7 +179,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
         {onClose && <button className="ghost sm" onClick={onClose}>Close</button>}
       </div>
       {about && (
-        <p className="muted-line cg-about">
+        <p className="text-muted cg-about">
           Group the data by a column (supplier, site, design revision) to see whether one group lasts
           longer. Nothing is fitted: each group gets its Kaplan–Meier curve, the log-rank test says whether
           the difference is real, and the average life over a common window (RMST) says by how much.
@@ -231,18 +231,18 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
                       label="1 = failed here (invert it)" />
           ) : null}
           {readAs && (
-            <p className="muted-line cg-read-as">
+            <p className="text-muted sm cg-read-as">
               Read as: <b>{formatCount(readAs.failed)} failed</b>, <b>{formatCount(readAs.running)} still running</b>
             </p>
           )}
           {!censorCol && !causeCol && (
-            <p className="muted-line cg-read-as">Every row is counted as a failure.</p>
+            <p className="text-muted sm cg-read-as">Every row is counted as a failure.</p>
           )}
           <Field size="compact" label="Failure mode" optional>
             <Select value={causeCol} onChange={setCauseCol} options={optional("— none —")} />
           </Field>
           {modeCol && (
-            <p className="muted-line cg-read-as">
+            <p className="text-muted sm cg-read-as">
               {groupCol === modeCol
                 ? "Group by something the units share (a site, a supplier), not by the failure mode. "
                 : "Compare puts the units into groups and compares each mode across them. "}
@@ -315,7 +315,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       />
 
       {result.read_as && (
-        <p className="muted-line cg-read-as">
+        <p className="text-muted sm cg-read-as">
           Read as {formatCount(result.read_as.failed)} failed, {formatCount(result.read_as.running)} still
           running{result.read_as.status_column ? ` (from “${result.read_as.status_column}”)`
             : result.read_as.cause_column ? ` (a blank “${result.read_as.cause_column}” is still running)` : ": every row counted as a failure"}.
@@ -324,7 +324,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       <Plot data={traces} layout={layout} />
 
       <div className="ds-section-h cg-h">Groups · average life over the first {formatNumber(result.tau)}{u}</div>
-      <p className="muted-line cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
+      <p className="text-muted cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
       <div className="demo-table-wrap cg-wide">
         <table className="table table-numbers">
           <thead>
@@ -402,7 +402,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
             </tbody>
           </table>
         </div>
-        <p className="rs-note">
+        <p className="text-muted sm mt-1 mb-0">
           A p-value under {result.alpha} means the groups' lives differ by more than chance. Gehan–Wilcoxon
           weights early failures more; Tarone–Ware is in between. If the curves cross, trust the plot and the
           average-life difference over the log-rank test.
@@ -431,13 +431,13 @@ function CompareGroupsResult({ result, reference, onReference }) {
                     </tbody>
                   </table>
                 </div>
-                <p className="rs-note">
+                <p className="text-muted sm mt-1 mb-0">
                   Each row asks whether the groups' chance of failing by that mode differs, with the other
                   modes competing.{result.competing_risks.note ? ` ${result.competing_risks.note}` : ""}
                 </p>
               </>
             ) : (
-              <p className="rs-note">{result.competing_risks.reason}</p>
+              <p className="text-muted sm mt-1 mb-0">{result.competing_risks.reason}</p>
             )}
           </>
         )}

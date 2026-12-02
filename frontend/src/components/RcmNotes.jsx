@@ -140,7 +140,7 @@ export default function RcmNotes({ r, readOnly = false, onSave, openToken = null
   } else if (!text) {
     // Empty: only the quiet "+ Add notes" at the heading's right (its prompt is
     // its tooltip and the box's placeholder); read-only, a quiet "None".
-    body = readOnly ? <p className="td-quiet rw-notes-none">None</p> : null;
+    body = readOnly ? <p className="text-muted sm rw-notes-none m-0">None</p> : null;
   } else {
     // Every level's notes read as Markdown, folded or open (a bold-led paragraph,
     // "**Why this interval.** …", reads as text in the folded view too; line breaks kept).

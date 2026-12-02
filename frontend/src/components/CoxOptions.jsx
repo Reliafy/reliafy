@@ -37,7 +37,7 @@ export default function CoxOptions({ value, onChange, columns = [] }) {
           <Field label="Cluster robust errors by">
             <Select value={v.cluster || ""} onChange={(x) => set("cluster", x)} options={none} />
           </Field>
-          <p className="muted-line" style={{ margin: 0, width: "100%" }}>
+          <p className="text-muted" style={{ margin: 0, width: "100%" }}>
             Stratify on a column whose levels fail differently in a way you don't need to measure (site,
             batch): each level gets its own baseline, and the covariates&rsquo; effects are shared. Cluster by a
             unit or group id when several rows come from one; the Validation tab then gives standard errors that

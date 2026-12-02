@@ -43,7 +43,7 @@ export default function RecurrentMore({ columns, mapping, onChange, windows = ""
                 </Chip>
               ))}
             </span>
-          ) : <span className="muted-line m-0">No other columns.</span>}
+          ) : <span className="text-muted m-0">No other columns.</span>}
         </Field>}
         {onWindowsChange && (
           typing ? (
@@ -58,7 +58,7 @@ export default function RecurrentMore({ columns, mapping, onChange, windows = ""
             </button>
           )
         )}
-        <p className="muted-line rec-map-note">
+        <p className="text-muted rec-map-note">
           Windows: when a system wasn't watched for a while (mothballed, records lost), give the periods it was.
           A system without one is watched from its start to its end of observation.
         </p>

@@ -36,7 +36,7 @@ export default function CountModal({ initial, onClose, onSubmit }) {
 
   const footer = (
     <>
-      <span className="hint">Change it later in the block's dialog.</span>
+      <span className="text-muted sm">Change it later in the block's dialog.</span>
       <div className="row m-0">
         <button className="secondary" onClick={onClose}>Cancel</button>
         <button onClick={() => valid && onSubmit({ n: Number(n) })} disabled={!valid}>

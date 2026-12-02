@@ -143,11 +143,11 @@ function ProbabilityTab({ results, name }) {
       side={(
         <Panel mode="inline" compact className="mf-flex-none" title="Reading it"
                facts={[shape && { key: "shape", label: shape.label, value: formatNumber(shape.value) }]}>
-          <p className="mf-note">
+          <p className="text-muted sm mf-pad">
             Each colour is a tested level on {prob.distribution || r.distribution} paper: the points are its failures,
             the line the model's fit for it.
           </p>
-          <p className="mf-note">
+          <p className="text-muted sm mf-pad">
             <b>Parallel lines</b> mean one shape at every stress. <b>Points along their line</b> mean the
             distribution fits. Diagnostics tests both.
           </p>

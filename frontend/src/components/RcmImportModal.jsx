@@ -161,7 +161,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
     // What it adds, beside the button (the full preview is above, maybe out of view).
     footer = (
       <>
-        <span className="hint" role="status">
+        <span className="text-muted sm" role="status">
           {!preview ? "Reading the columns…" : preview.errors?.length ? "Fix the rows listed, then try again."
             : summary.nothing ? "Nothing new to add." : `Adds ${summary.adds.join(" · ")}.`}
         </span>
@@ -183,11 +183,11 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
         <div className="fit-step">
           {plan ? (
             <>
-              <p className="muted-line mt-0">
+              <p className="text-muted mt-0">
                 The maintenance plan you have, one task per row — columns like Task, Interval and
                 Interval unit, and optionally Task ID, Trade and Labour hours.
               </p>
-              <p className="muted-line">
+              <p className="text-muted">
                 Each task is added to {clip(position.name)}, ready to link to the failure modes it prevents on
                 the RCM tab. Nothing there is changed or removed: a task with the same Task ID (or, without one,
                 the same name) is left as it is, so importing the same file again adds nothing.
@@ -195,13 +195,13 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
             </>
           ) : (
             <>
-              <p className="muted-line mt-0">
+              <p className="text-muted mt-0">
                 An FMEA or RCM worksheet with one row per failure mode — columns like Function,
                 Functional failure, Failure mode, Effects, Consequence, Task and Interval. Blank
                 function / failure cells carry down from the row above, as in most worksheets. For a
                 maintenance plan with no failure modes yet, use Import maintenance plan… on the Maintenance tab.
               </p>
-              <p className="muted-line">
+              <p className="text-muted">
                 It's added to {clip(position.name)}'s RCM. Nothing there is changed or removed: a function or
                 functional failure with the same words is used as it is, and failure modes already there are left
                 alone, so importing the same file again adds nothing.
@@ -231,7 +231,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
 
       {step === "map" && table && (
         <div className="fit-step">
-          <p className="muted-line m-0">
+          <p className="text-muted m-0">
             {plan ? (
               <><b>{table.sheet}</b> · {formatCount(table.n_rows)} rows. Map Task and Interval: each row
               with a task becomes a task on {clip(position.name)}. A row with no interval is left out.</>

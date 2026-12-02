@@ -55,14 +55,14 @@ export function ClassForecastTab({ row, display, onSelect }) {
   const f = scopedForecast(groups, reads);
   const name = row.ref?.name || "this class";
 
-  if (!count) return <p className="hint">No position here has an item of this class fitted.</p>;
+  if (!count) return <p className="text-muted">No position here has an item of this class fitted.</p>;
   if (!groups.length) {
     return (
-      <p className="hint">None of these {formatNumber(count)} positions has a position class, so there's nothing to forecast them from.
+      <p className="text-muted">None of these {formatNumber(count)} positions has a position class, so there's nothing to forecast them from.
         Give each a position class (what duty it does) when you edit it, then fit the class's life model.</p>
     );
   }
-  if (f.pending) return <p className="hint">Working out the forecast…</p>;
+  if (f.pending) return <p className="text-muted">Working out the forecast…</p>;
 
   const horizon = f.period ? horizonText(f.periods, f.period) : "";
   const missing = [...f.missing, ...none.map((p) => ({ position: p, reason: "no position class" }))];
@@ -117,9 +117,9 @@ export function ClassForecastTab({ row, display, onSelect }) {
 export function ClassSparesTab({ row, display }) {
   const { groups, none, count } = useGroups(display, row);
   const name = row.ref?.name || "this class";
-  if (!count) return <p className="hint">No position here has an item of this class fitted.</p>;
+  if (!count) return <p className="text-muted">No position here has an item of this class fitted.</p>;
   if (!groups.length) {
-    return <p className="hint">None of these positions has a position class, so there's no forecast to plan spares from.</p>;
+    return <p className="text-muted">None of these positions has a position class, so there's no forecast to plan spares from.</p>;
   }
   return (
     <div className="cf">

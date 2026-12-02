@@ -100,7 +100,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
 
   return (
     <div className="rbd-design rbd-cheapest">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         The cheapest design: how many copies of each block with a purchase price own this system at the
         lowest total cost — buying the copies, running them (repairs, parts, maintenance, tests), and the
         lost production they save. Every design is scored exactly.
@@ -130,7 +130,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
           <div className="rbd-trains">
             <div className="rbd-trains-head">
               <b>Trains</b>
-              <span className="hint">
+              <span className="text-muted">
                 Optional: copy a whole chain of blocks in series — a pump with its valve and motor. A copy is another
                 path alongside it into the node it feeds, so copies of a train into a 2-out-of-3 vote make it
                 2-out-of-4. Pick one of identical trains.
@@ -173,7 +173,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
             <button type="button" onClick={find} disabled={phase === "working" || horizon === "" || !floorPct.ready}>
               {phase === "working" ? "Finding…" : <>Find the cheapest design<ProTag /></>}
             </button>
-            <span className="hint">
+            <span className="text-muted">
               Copies are active and repaired independently; {priced.length} priced block{priced.length === 1 ? "" : "s"}
               {" "}({priced.map((n) => n.data?.label || n.id).join(", ")}){usedTrains.length > 0 && (
                 <>; {usedTrains.length} train{usedTrains.length === 1 ? "" : "s"} copied whole</>
@@ -192,7 +192,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
 
       {result && (
         <div className={"rbd-cheapest-result" + (stale ? " stale" : "")}>
-          {stale && <p className="hint">The diagram changed since this design was found — find it again.</p>}
+          {stale && <p className="text-muted">The diagram changed since this design was found — find it again.</p>}
           <p className={`rbd-compare-verdict ${result.changed ? "b_higher" : ""}`}>
             {!result.changed
               ? <>The design as drawn is already the cheapest over {formatNumber(result.horizon, { sig: 5 })}{unit}{pv}: extra copies cost more than the downtime they save.</>
@@ -265,27 +265,27 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
               </table>
             </ScrollCue>
           )}
-          {result.note && <p className="hint m-0">{result.note}</p>}
-          {result.common_cause?.note && <p className="hint m-0">{result.common_cause.note}</p>}
+          {result.note && <p className="text-muted m-0">{result.note}</p>}
+          {result.common_cause?.note && <p className="text-muted m-0">{result.common_cause.note}</p>}
           {result.changed && (!stale || appliedCurrent) && (
             <div className="rbd-calc-actions">
               {appliedCurrent ? (
                 <>
                   <button type="button" onClick={() => onView?.()}>View on canvas</button>
                   <button type="button" className="secondary" onClick={undo}>Undo</button>
-                  <span className="hint">Drawn on the canvas — review it and save when you're happy.</span>
+                  <span className="text-muted">Drawn on the canvas — review it and save when you're happy.</span>
                 </>
               ) : (
                 <>
                   <button type="button" onClick={apply} title="Draw these copies on the canvas — nothing is saved">
                     Apply to diagram
                   </button>
-                  <span className="hint">Draws the copies on the canvas for you to review; nothing is saved.</span>
+                  <span className="text-muted">Draws the copies on the canvas for you to review; nothing is saved.</span>
                 </>
               )}
             </div>
           )}
-          <p className="muted-line m-0">
+          <p className="text-muted m-0">
             RePyability {result.repyability_version} · allocate_redundancy ({result.method}), up to {result.max_copies} copies
             of each priced block{result.design.trains?.length ? " and train" : ""}. Copies of a proof-tested block are tested together.{" "}
             {result.discount_rate > 0

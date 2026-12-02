@@ -80,8 +80,8 @@ function Endpoint({ method, path, desc, request, example, returns, fold = false 
     </div>
   );
   return (
-    <Fold fold={fold} head={<>{head}{fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}</>}>
-      {!fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}
+    <Fold fold={fold} head={<>{head}{fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}</>}>
+      {!fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}
       <Fields title="Request" rows={request} />
       {example && <Code>{example}</Code>}
       {returns && (
@@ -104,8 +104,8 @@ function ClientFn({ sig, endpoint, desc, params, returns, fold = false }) {
     </div>
   );
   return (
-    <Fold fold={fold} head={<>{head}{fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}</>}>
-      {!fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}
+    <Fold fold={fold} head={<>{head}{fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}</>}>
+      {!fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}
       <Fields title="Parameters" rows={params} />
       {returns && (
         <div className="api-fields">
@@ -121,7 +121,7 @@ function ClientFn({ sig, endpoint, desc, params, returns, fold = false }) {
 function ClientDocs() {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         <code>reliafy-client</code> is the Python client for the API, and it installs the{" "}
         <code>reliafy</code> command line too. Pure standard library, no dependencies; you bring{" "}
         <a className="evidence-link" href="https://github.com/derrynknife/SurPyval" target="_blank" rel="noreferrer">SurPyval</a>{" "}
@@ -182,14 +182,14 @@ rf.add_document("manual.pdf", target_id="…")             # a PDF on an item or
 rf.push_usage(fleet_id, [{"name": "Truck 01", "current_use": 5230}])
 rf.push_measurements(tracked_fleet_id, file="readings.csv")
 rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits its models`}</Code>
-      <p className="muted-line">
+      <p className="text-muted">
         Files are streamed from disk. The ingest helpers take rows, <code>csv=</code> text or{" "}
         <code>file=</code> a path, and are also on the module (<code>reliafy.push_usage(…)</code>).
         Reliafy Maintenance users also have <code>push_readings</code> for meter and condition readings.
       </p>
 
       <h3>The 0.2 functions (still supported)</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Everything from 0.2 works unchanged, on any server: <code>reliafy.configure(token=…)</code>,
         then the functions below. Each maps to one of the original routes; open one for its
         parameters and what it returns.
@@ -360,7 +360,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
 function HttpDocs({ base }) {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         <b>Still supported.</b> The nine original routes below and the ingest routes keep working
         exactly as before, with the same token and scopes. For anything new, use{" "}
         <Link className="evidence-link" to={apiDocsPath("tools")}>the tools API</Link>: it covers all of these and much more.
@@ -549,7 +549,7 @@ function HttpDocs({ base }) {
       />
 
       <h3>Push operational data (ingest)</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Append data to existing artifacts — JSON or raw CSV, idempotent, atomic
         (a bad row is a 422 with no changes applied).
       </p>
@@ -611,7 +611,7 @@ function HttpDocs({ base }) {
         ]}
         returns={`{ "appended": 12, "n_rows": 142, "refit": [ { "id": "…", "name": "…" } ] }`}
       />
-      <p className="muted-line">
+      <p className="text-muted">
         Reliafy Maintenance users also have an ingest route for automated meter and condition
         readings; it’s described in the app.
       </p>
@@ -707,21 +707,21 @@ function Overview({ base }) {
   return (
     <div className="api-section">
       <h2 id="quick-start">Quick start</h2>
-      <p className="muted-line">
+      <p className="text-muted">
         From a script, a scheduled job, the <code>reliafy</code> command line or the Python client.
         On Reliafy Cloud, API tokens are part of <b>Pro</b>; self-hosted servers have no plans and
         allow everything.
       </p>
 
       <h3>1. Create a token</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Sign in, open <b>Settings → API access</b> and create a personal token (<code>rlf_…</code>).
         Send it on every request. Scopes, limits and errors: <Link className="evidence-link" to={apiDocsPath("authentication")}>Tokens and errors</Link>.
       </p>
       <Code>{`Authorization: Bearer rlf_your_token_here`}</Code>
 
       <h3>2. Make a call</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Base URL <code>{base}/api/v1</code>. Bodies and answers are JSON.
       </p>
       <Code>{`curl -X POST ${base}/api/v1/list/models \\
@@ -750,7 +750,7 @@ function Authentication({ base }) {
   return (
     <div className="api-section">
       <h2 id="tokens">Tokens and scopes</h2>
-      <p className="muted-line">
+      <p className="text-muted">
         Sign in, open <b>Settings → API access</b> and create a personal token (<code>rlf_…</code>).
         Choose its scopes when you create it; revoke it there any time. Send it on every request:
       </p>
@@ -773,7 +773,7 @@ function Authentication({ base }) {
           </tbody>
         </table>
       </div>
-      <p className="muted-line">
+      <p className="text-muted">
         No token can reach your account, billing or tokens. Tokens made before scopes existed keep all three.
         The base URL is <code>{base}/api/v1</code>.
       </p>
@@ -814,7 +814,7 @@ function ToolsApi({ base }) {
   const specUrl = `${base}/api/v1/openapi.json`;
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         Every action of every tool in Reliafy’s Claude connector (MCP) is also a REST call, with
         the same arguments, the same checks and the same result. The REST calls are built from the
         connector’s tools, so a new tool or action is here as soon as it ships.
@@ -839,14 +839,14 @@ function ToolsApi({ base }) {
         path="/api/v1/openapi.json"
         desc="An OpenAPI 3.1 spec of every tool action with its full argument schema: the complete, always-current reference. Without a token it covers the core tools; with one, everything that account may call. Generate a client from it, or import it into Postman or similar."
       />
-      <p className="muted-line">
+      <p className="text-muted">
         <a className="evidence-link" href={specUrl} target="_blank" rel="noreferrer">Open the OpenAPI spec</a>
         {" · "}
         <Link className="evidence-link" to={apiDocsPath("examples")}>Worked examples</Link>
       </p>
 
       <h3 id="jobs">Long-running calculations</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         A long simulation or search answers at once with a <code>job_id</code> and a{" "}
         <code>status</code> of <code>queued</code> or <code>running</code>. Poll it until{" "}
         <code>status</code> is <code>done</code> (with the result) or <code>failed</code>. The Python
@@ -866,7 +866,7 @@ function ToolsApi({ base }) {
 function LiveToolList({ specUrl }) {
   const state = useLiveTools();
   const fallback = (
-    <p className="muted-line">
+    <p className="text-muted">
       The full list of tools, actions and arguments is in the{" "}
       <a className="evidence-link" href={specUrl} target="_blank" rel="noreferrer">OpenAPI spec</a>,
       and <code>GET /api/v1/tools</code> (or <code>reliafy tools</code>) lists what your token may call.
@@ -876,12 +876,12 @@ function LiveToolList({ specUrl }) {
     return <><Loading inline as="p" label="Loading the tool list…" />{fallback}</>;
   }
   if (state.status === "error") {
-    return <>{<p className="muted-line">The tool list couldn’t be loaded just now.</p>}{fallback}</>;
+    return <>{<p className="text-muted">The tool list couldn’t be loaded just now.</p>}{fallback}</>;
   }
   const { tools } = state;
   return (
     <div className="api-tools">
-      <p className="muted-line">
+      <p className="text-muted">
         {tools.length} tools, {countActions(tools)} actions, read live from the spec. Open a tool for
         its actions and their arguments (<b>bold</b> ones are required); each action is{" "}
         <code>POST /api/v1/{"{tool}"}/{"{action}"}</code>. Reliafy Maintenance users also
@@ -928,18 +928,18 @@ function Examples({ base }) {
   const [lang, setLang] = useState("python");
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         Three calls from start to finish. Pick a language; every example switches with it.
       </p>
       <Tabs tabs={EXAMPLE_LANGS} value={lang} onChange={setLang} label="Example language" />
       {EXAMPLES.map((ex) => (
         <div className="api-ep" key={ex.id}>
           <div className="api-ep-head"><b>{ex.label}</b></div>
-          <p className="muted-line api-ep-desc">{ex.note}</p>
+          <p className="text-muted api-ep-desc">{ex.note}</p>
           <Code>{lang === "curl" ? ex.curl(base) : ex.python}</Code>
         </div>
       ))}
-      <p className="muted-line">
+      <p className="text-muted">
         The Python lines use <code>rf = Client()</code> from <code>reliafy-client</code> (see{" "}
         <Link className="evidence-link" to={apiDocsPath("python")}>the Python client</Link>). The same calls from{" "}
         <Link className="evidence-link" to={apiDocsPath("cli")}>the command line</Link>:{" "}
@@ -954,7 +954,7 @@ function Examples({ base }) {
 function Files({ base }) {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         The connector’s tool calls carry JSON, not files. These two take bytes, so they’re on the
         API, the Python client and the command line only:
       </p>
@@ -987,7 +987,7 @@ reliafy photo link PHOTO_ID --to LOCATION_ID     # show it there too
 reliafy photo move PHOTO_ID --to POSITION_ID     # only there
 reliafy photo unlink PHOTO_ID --from LOCATION_ID`}
       />
-      <p className="muted-line">
+      <p className="text-muted">
         From Python: <code>rf.upload_dataset</code>, <code>rf.import_rbd</code>,{" "}
         <code>rf.import_excel</code>, <code>rf.add_photo</code> and <code>rf.add_document</code> (see{" "}
         <Link className="evidence-link" to={`${apiDocsPath("python")}#files`}>the Python client</Link>).
@@ -1000,7 +1000,7 @@ reliafy photo unlink PHOTO_ID --from LOCATION_ID`}
 function CliDocs() {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         <code>pip install reliafy-client</code> installs the <code>reliafy</code> command. It’s also
         installed as <code>reliafy-client</code>, the same command: if another program called{" "}
         <code>reliafy</code> is already on your path, use <code>reliafy-client</code> instead.
@@ -1156,7 +1156,7 @@ function McpDocs({ tokenNote }) {
   return (
     <div className="api-section">
         {!mcpOn && <McpOnRequest className="api-mcp-off" />}
-        <p className="muted-line">
+        <p className="text-muted">
           Reliafy runs a remote <b>Model Context Protocol</b> server, so Claude — on the web, the
           desktop and mobile apps, or Claude Code — can work in your Reliafy account for you: fit
           distributions, read your models, build and analyse RBDs, and run the maintenance
@@ -1165,7 +1165,7 @@ function McpDocs({ tokenNote }) {
         </p>
 
         <h3>Free to try, unlimited on Pro</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           On Reliafy Cloud, using Reliafy from AI agents (MCP) is part of <b>Pro</b> (US$19/month):
           every tool, no limit and unlimited storage. <b>Free</b> gives you 20 tool calls a month to
           try it — every tool except fitting, fleets and availability simulation, within the Free
@@ -1175,7 +1175,7 @@ function McpDocs({ tokenNote }) {
         </p>
 
         <h3>Claude on the web, desktop and mobile</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           In Claude, open <b>Customize → Connectors</b> (<code>claude.ai/customize/connectors</code>), choose <b>Add custom connector</b>, enter{" "}
           <code>{url}</code>, then choose <b>Connect</b> and sign in to Reliafy. Reliafy asks you
           to approve the connection; you can disconnect it any time under Settings › Connected apps.
@@ -1184,13 +1184,13 @@ function McpDocs({ tokenNote }) {
 
         <h3>Claude Code</h3>
         <Code>{`claude mcp add --transport http reliafy ${url}`}</Code>
-        <p className="muted-line">
+        <p className="text-muted">
           Then run <code>/mcp</code> in Claude Code, pick <b>reliafy</b> and sign in — a browser
           window opens for you to approve access. After that, ask something like “fit a Weibull to
           these bearing lives” or “build an RBD of my pump skid and tell me its MTTF”.{" "}
           <code>claude mcp list</code> shows the connection.
         </p>
-        <p className="muted-line">
+        <p className="text-muted">
           Prefer a token (scripts, CI, headless machines)? A personal API token (<code>rlf_…</code>)
           still works — {tokenNote} Give it the <b>Read</b> scope for the reading and
           calculating tools, and <b>Write</b> too for the ones that save, change or delete.
@@ -1198,7 +1198,7 @@ function McpDocs({ tokenNote }) {
         <Code>{`claude mcp add --transport http reliafy ${url} --header "Authorization: Bearer rlf_YOUR_TOKEN"`}</Code>
 
         <h3>Other MCP clients</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           Any client that supports Streamable HTTP can connect to <code>{url}</code> — with OAuth
           (discovered automatically from the server; dynamic client registration and client ID
           metadata documents are both supported), or with a token header:
@@ -1214,7 +1214,7 @@ function McpDocs({ tokenNote }) {
 }`}</Code>
 
         <h3>Sending files</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           Files don’t need to go through the conversation. <code>uploads</code> (action <code>create</code>) returns a single-use
           upload URL; Claude sends the file there from its shell, then imports it by its{" "}
           <code>upload_id</code>:
@@ -1229,7 +1229,7 @@ function McpDocs({ tokenNote }) {
         </ul>
 
         <h3>Tools</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           Six tools: an agent picks the tool, then the action (or, for <code>get</code> and{" "}
           <code>list</code>, the kind), with the action’s arguments in <code>args</code>. Each tool lists its
           actions and what each needs; <code>guide</code> gives the agent how-tos by topic and any action’s

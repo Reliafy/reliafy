@@ -36,7 +36,7 @@ const MAKE_WAIT_MS = 60000;
 const MAKE_LATE = "Making the RBD took more than a minute, so it stopped waiting. The server may be busy. "
   + "Try again: it checks first, so if the RBD was made after all, it offers that one rather than a second copy.";
 
-const quiet = (text) => <span className="td-quiet">{text}</span>;
+const quiet = (text) => <span className="text-muted sm">{text}</span>;
 
 function useProduct(id, version) {
   const [state, setState] = useState({ id: null, product: null, error: null });
@@ -53,7 +53,7 @@ function ProductFacts({ product }) {
   const rows = [
     ["Revision", product.rev ? revText(product.rev) : quiet("None")],
     ["Part", product.part ? <><Link to={`/asset-register/parts/${product.part.id}`}>{product.part.part_number}</Link>
-      <span className="td-quiet td-sub">{product.part.name}</span></> : quiet("No part yet")],
+      <span className="text-muted xs td-sub">{product.part.name}</span></> : quiet("No part yet")],
     ["Positions", formatCount(product.positions || 0)],
     ["Items built", itemsBuiltText(product.items_built, product.items_of_part)],
     ["Open failure reports", product.open_reports ? formatCount(product.open_reports) : quiet("None")],
@@ -81,8 +81,8 @@ function BuiltItems({ product, version, onBuild }) {
       {error ? <p className="field-error" role="alert">The items didn't load: {error}</p>
         : !data ? <Loading inline as="p" />
         : rows.length === 0 ? (
-          <p className="td-quiet">No items built yet. Build one for each serial number: it copies this structure into the
-            item's own tree, so its fitments, readings and failure reports are its own and roll up here.</p>
+          <EmptyState inline>No items built yet. Build one for each serial number: it copies this structure into the
+            item's own tree, so its fitments, readings and failure reports are its own and roll up here.</EmptyState>
         ) : (
           <div className="maint-scroll">
             <table className="table">
@@ -128,13 +128,13 @@ function BillOfMaterials({ product }) {
              action={part ? { label: "Change it…", onClick: () => navigate(`/asset-register/parts/${part.id}`), ariaLabel: `Change it on ${part.part_number}'s page` } : null}
              tip="The parts list: the structure of the product's part, as designed. Add or change what goes in it on the part's page.">
       {!part ? (
-        <p className="td-quiet">This product has no part yet, so it has no bill of materials.</p>
+        <p className="text-muted sm m-0">This product has no part yet, so it has no bill of materials.</p>
       ) : error ? <p className="field-error" role="alert">The bill of materials didn't load: {error}</p>
         : !structure ? <Loading inline as="p" />
-        : empty ? <p className="td-quiet">Nothing inside {part.part_number} yet: add what goes in it on the part's page.</p>
+        : empty ? <EmptyState inline>Nothing inside {part.part_number} yet: add what goes in it on the part's page.</EmptyState>
         : (
           <>
-            <p className="td-quiet">As designed: what {part.part_number} ({part.name}) is made of.</p>
+            <p className="text-muted sm m-0">As designed: what {part.part_number} ({part.name}) is made of.</p>
             <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>
             <RollupCard structure={structure} design />
           </>
@@ -236,7 +236,7 @@ function Analyses({ product }) {
         <div className="maint-row"><Button variant="secondary" size="sm" onClick={retry}>Try again</Button></div>
       )}
       {rbds === null ? (!error && <Loading inline as="p" />) : rbds.length === 0 ? (
-        <p className="td-quiet">No RBD of this product yet.</p>
+        <EmptyState inline>No RBD of this product yet.</EmptyState>
       ) : (
         <ul className="pp-links">
           {rbds.map((r) => (
@@ -275,7 +275,7 @@ function Analyses({ product }) {
           New prediction from its parts list
         </button>
       </div>
-      <p className="td-quiet">Making an RBD turns each part directly under {product.name} into a block, wired by its connections
+      <p className="text-muted sm m-0">Making an RBD turns each part directly under {product.name} into a block, wired by its connections
         and redundancy sets. Each block takes its position's model (or its class's, or its parts-count rate; a part made of
         others becomes a sub-system); only one with none of these gets a placeholder, which the RBD says. Parts that look
         alike are asked about first. Making it again never changes the one you have unless you choose to rebuild it. A prediction is

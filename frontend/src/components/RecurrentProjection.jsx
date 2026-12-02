@@ -162,7 +162,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
         <>
           <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Reliability growth projection"
                  sub="AMSAA-Crow, MIL-HDBK-189C">
-            <p className="mf-note">
+            <p className="text-muted sm mf-pad">
               The MTBF once the fixes found in the test are in. Mark each failure mode A (not fixed), BD (fixed after
               the test) or BC (fixed during it).
             </p>
@@ -185,16 +185,16 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
                 </button>
               </div>
             )}
-            {!view.available && <p className="mf-note">{view.reason}</p>}
-            {view.available && view.reason && <p className="mf-note">{view.reason}</p>}
+            {!view.available && <p className="text-muted sm mf-pad">{view.reason}</p>}
+            {view.available && view.reason && <p className="text-muted sm mf-pad">{view.reason}</p>}
             {unlabelled && (
-              <p className="mf-note fleet-alert-warn">
+              <p className="text-muted sm fleet-alert-warn mf-pad">
                 {unlabelled.failures} failure{unlabelled.failures === 1 ? " has" : "s have"} no mode: every failure
                 needs one to project growth.
               </p>
             )}
             {(badFef || saved != null) && (
-              <p className="mf-note" role="status">
+              <p className="text-muted sm mf-pad" role="status">
                 {badFef ? "Each fix-effectiveness factor is from 0 to 1. " : ""}
                 {saved === true ? "Saved with the model." : saved === false ? "Not saved: you can view this model but not edit it." : ""}
               </p>
@@ -228,7 +228,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
                 {[result.basis_note || view.basis_note, result.common_end?.text].filter(Boolean).join(" ") || null}
               </ResultSummary>
               <ResultDetails>
-                <p className="rs-note">
+                <p className="text-muted sm mt-1 mb-0">
                   {result.systems} system{result.systems === 1 ? "" : "s"} to T = {fmt(result.T)}{u && ` ${ut}`}:{" "}
                   {result.failures?.A ?? 0} A, {result.failures?.BC ?? 0} BC and {result.failures?.BD ?? 0} BD
                   failures ({result.n_bd_modes} BD mode{result.n_bd_modes === 1 ? "" : "s"}, mean FEF{" "}
@@ -236,7 +236,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
                   {fmt(result.new_mode_intensity, 3)}{perUnit}; the projection allows for the ones not seen yet,
                   which these fixes don’t reach.
                 </p>
-                <p className="rs-note">
+                <p className="text-muted sm mt-1 mb-0">
                   Projected intensity {fmt(result.projected?.intensity, 3)} = {fmt(result.components?.unfixed, 3)} not
                   fixed (A{result.failures?.BC ? " and BC" : ""}) + {fmt(result.components?.bd_residual, 3)} left by the
                   BD fixes + {fmt(result.components?.unseen_bd, 3)} from BD modes not yet seen.

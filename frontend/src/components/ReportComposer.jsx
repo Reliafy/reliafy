@@ -311,7 +311,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
   return (
     <section className="card report-composer" aria-labelledby="rc-heading">
       <h2 id="rc-heading" className="sr-only">{reportId ? "Edit the report" : "New report"}</h2>
-      <p className="muted-line rc-lede">
+      <p className="text-muted sm rc-lede">
         Put several items on one page with a title and notes, ready to print.{" "}
         {inTeam
           ? <>This report belongs to {activeTeam?.name ? <b>{activeTeam.name}</b> : "this team"}: every member sees it.</>
@@ -431,12 +431,12 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
 
       {reportId && !inTeam && (
         <div className="rc-publish">
-          {dirty && <p className="muted-line rc-hint">Save your changes to update the published page.</p>}
+          {dirty && <p className="text-muted sm rc-hint">Save your changes to update the published page.</p>}
           <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
         </div>
       )}
       {reportId && inTeam && (
-        <p className="muted-line rc-hint">
+        <p className="text-muted sm rc-hint">
           Public links are for Personal-workspace items for now, so a team report is read here in
           Reliafy by the team's members.
         </p>

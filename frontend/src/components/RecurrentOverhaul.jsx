@@ -87,7 +87,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
       side={
         <>
           <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Optimal overhaul interval">
-            <p className="mf-note">Minimal repair between overhauls; an overhaul makes the system as good as new.</p>
+            <p className="text-muted sm mf-pad">Minimal repair between overhauls; an overhaul makes the system as good as new.</p>
             <div className="rec-oh-inputs">
               <Field size="compact" label={costLabel("Repair cost per failure", workspaceCurrency())}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={cr} onChange={(e) => setCr(e.target.value)} />
@@ -95,7 +95,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
               <Field size="compact" label={costLabel("Overhaul cost", workspaceCurrency())}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={co} onChange={(e) => setCo(e.target.value)} />
               </Field>
-              <p className="rs-note">Same currency for both.</p>
+              <p className="text-muted sm">Same currency for both.</p>
               <button onClick={run} disabled={!canRun || loading}>
                 {loading ? "Calculating…" : "Calculate"}
               </button>
@@ -140,7 +140,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
                   },
                 ]}
               >
-                <p className="rs-note">Cost rates are long-run costs per {ut ? ut.replace(/s$/, "") : "unit of time"}.</p>
+                <p className="text-muted sm mt-1 mb-0">Cost rates are long-run costs per {ut ? ut.replace(/s$/, "") : "unit of time"}.</p>
               </ResultDetails>
             </>
           )}

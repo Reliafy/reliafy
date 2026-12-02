@@ -158,7 +158,7 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         </div>
 
         <h3 className="cal-h">Shuts</h3>
-        <p className="muted-line">Times when replacing the part is cheaper: shutdowns, turnarounds, weekly stops.</p>
+        <p className="text-muted">Times when replacing the part is cheaper: shutdowns, turnarounds, weekly stops.</p>
         <div className="cal-shuts">
           {shuts.map((s, i) => (
             <fieldset key={i} className="cal-shut" aria-label={`Shut ${i + 1}`}>
@@ -226,7 +226,7 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
             </Field>
           </div>
         </Fold>
-        <p className="muted-line">
+        <p className="text-muted">
           {result?.clock ? result.convention : (
             <>
               Today ({formatDate(today)}) is time 0. Dates become model time at 24 hours, 7 days, an average month
@@ -242,9 +242,9 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
       </div>
 
       <ComputeWait running={loading && !job} doing="Working out the best rule over the calendar, exactly" />
-      {cancelNote && !loading && <p className="hint" role="status">{cancelNote}</p>}
+      {cancelNote && !loading && <p className="text-muted" role="status">{cancelNote}</p>}
       {loading && job && (
-        <p className="hint" role="status" aria-live="polite">
+        <p className="text-muted" role="status" aria-live="polite">
           {job.status === "running" ? "Sampling the calendar: this usually takes about a minute…"
             : job.queue_position ? `Queued for the calculation service (${job.queue_position} ahead)…`
               : "Queued for the calculation service…"}
@@ -305,7 +305,7 @@ function UnitNow({ body, unit }) {
   return (
     <section className="cal-block cal-now cal-form" data-testid="calendar-unit-now">
       <h3>One unit now</h3>
-      <p className="muted-line">The unit in service: replace it now, at the next shut, the one after, or later?</p>
+      <p className="text-muted">The unit in service: replace it now, at the next shut, the one after, or later?</p>
       <div className="strategy-costs">
         <Field label="Its age today">
           <QuantityInput label="Its age today" value={age} min="0" chars={8} unit={u || undefined} onChange={setAge} />
@@ -322,7 +322,7 @@ function UnitNow({ body, unit }) {
         <>
           <p className="cal-now-answer"><b>{out.recommendation}</b></p>
           {/* Said before the table: a net cost below the price reads as an error otherwise. */}
-          <p className="muted-line" data-testid="cal-now-net-note">
+          <p className="text-muted" data-testid="cal-now-net-note">
             Net cost = the price (or the failure cost, if it fails first, weighted by that chance), less the value of
             the time the unit keeps serving, at the calendar's long-run rate of {formatCost(out.cost_per_year, currency)} a
             year. That credit for the time served is why a net cost can be below the price. Lower is better; compare
@@ -344,7 +344,7 @@ function UnitNow({ body, unit }) {
               </tbody>
             </table>
           </div>
-          {out.policy_next && <p className="muted-line">{out.policy_next.text}</p>}
+          {out.policy_next && <p className="text-muted">{out.policy_next.text}</p>}
         </>
       )}
     </section>

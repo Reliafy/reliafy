@@ -71,7 +71,7 @@ export default function ConnectedAppsPanel() {
 
   return (
     <div className="set-section">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Apps you've allowed to use Reliafy on your behalf, such as Claude. They work with
         your account's access; disconnect one to cut it off straight away.
       </p>
@@ -102,7 +102,7 @@ export default function ConnectedAppsPanel() {
                   <tr key={g.id} className="is-clickable">
                     <td>
                       {g.client_name}
-                      {g.client_host && <span className="muted-line"> · {g.client_host}</span>}
+                      {g.client_host && <span className="text-muted"> · {g.client_host}</span>}
                     </td>
                     <td className="lib-date">{relativeTime(g.created_at)}</td>
                     <td className="lib-date">{g.last_used_at ? relativeTime(g.last_used_at) : "never"}</td>

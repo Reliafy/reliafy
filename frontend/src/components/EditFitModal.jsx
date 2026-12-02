@@ -149,7 +149,7 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
         </div>
       }
     >
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Refits from the model's saved dataset. The model keeps its id — every
         analysis that references it will use the updated fit.
       </p>
@@ -174,7 +174,7 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
             warning={<XRangeWarning reading={reading} />}
           />
           {!mappingValid && (
-            <p className="hint" role="status">Settle the notes beside the selectors to refit.</p>
+            <p className="text-muted" role="status">Settle the notes beside the selectors to refit.</p>
           )}
           <TvcToggle
             layout={tvc}

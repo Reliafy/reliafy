@@ -265,7 +265,7 @@ export default function FleetForecasts() {
         {ticked.length > 0 && !comparing && (
           <div className="fleet-bulk-bar" data-testid="fleet-compare-bar">
             <b>{ticked.length} ticked</b>
-            <span className="muted-line m-0">
+            <span className="text-muted m-0">
               {ticked.length < 2 ? "Tick another forecast to compare them." : `Compare up to ${MAX_COMPARE} side by side.`}
             </span>
             <button className="sm" disabled={ticked.length < 2} onClick={() => setComparing(true)}>
@@ -365,7 +365,7 @@ export default function FleetForecasts() {
                 options={modelKind === "recurrent" ? recurrentModels : models}
               />
             </Field>
-            <p className="muted-line">
+            <p className="text-muted">
               {modelKind === "recurrent"
                 ? `The forecast counts each item's repeat failures from its age (time since new) under this model — fit one under Modelling › Models › Repairable first if you don't have one yet.${hiddenCovariate ? ` ${hiddenCovariate} covariate model${hiddenCovariate === 1 ? " isn't" : "s aren't"} listed: a forecast can't use one yet, as items carry no covariate values.` : ""} Name items as the model's systems to use each one's own history.`
                 : "The forecast evaluates this model at each item's age (and, for a regression or ALT model, at each item's own conditions) — fit one under Models first if you don't have one yet."}

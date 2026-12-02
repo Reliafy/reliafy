@@ -66,7 +66,7 @@ export default function SaveAnalysisButton({ kind, inputs, defaultName }) {
           <Field label="Name">
             <TextInput value={name} autoFocus onChange={(e) => setName(e.target.value)} />
           </Field>
-          <p className="muted-line">
+          <p className="text-muted">
             Saved analyses can be linked as evidence for RCM decisions. The result
             is recomputed on the server from your inputs when saved.
           </p>

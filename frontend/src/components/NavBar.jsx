@@ -66,7 +66,7 @@ export function CreateTeamModal({ onClose, onCreated }) {
       }
     >
       {needsPro ? (
-        <p className="muted-line m-0">
+        <p className="text-muted m-0">
           Teams are a Pro feature: creating a team and editing in its
           workspace need a Pro plan. Free accounts can join and view
           everything.
@@ -82,7 +82,7 @@ export function CreateTeamModal({ onClose, onCreated }) {
               onKeyDown={(e) => e.key === "Enter" && onCreate()}
             />
           </Field>
-          <p className="muted-line">
+          <p className="text-muted">
             Everyone you invite can view everything in the team workspace —
             editing needs their own Pro plan. Your personal workspace stays
             private.

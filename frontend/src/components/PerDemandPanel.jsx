@@ -85,7 +85,7 @@ export default function PerDemandPanel({ onCreated, onBack }) {
 
   return (
     <div className="card per-demand-new">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Per-demand reliability for one-shot or protective equipment (a valve
         that must open, a device that must start). Enter how many times it was
         demanded and how many times it failed — as one count, or one row per
@@ -168,12 +168,12 @@ export default function PerDemandPanel({ onCreated, onBack }) {
       </div>
 
       {entered && (rLower != null ? (
-        <p className="muted-line mb-0">
+        <p className="text-muted mb-0">
           Success run — {N} demand{N === 1 ? "" : "s"}, zero failures: reliability{" "}
           <b>{successRunReliability(rLower, nc)}</b>.
         </p>
       ) : (
-        <p className="muted-line mb-0">
+        <p className="text-muted mb-0">
           {rows.length > 1 ? <>Pooled: {F} failure{F === 1 ? "" : "s"} in {N} demands — </> : null}
           failure probability per demand <b>{pct(F / N)}</b>. Exact {confValid ? `${nc}%` : ""} bounds
           come with the model.

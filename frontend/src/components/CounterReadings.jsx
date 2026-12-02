@@ -11,6 +11,7 @@ import { saveErrorText } from "../confirm.js";
 import { useBringIntoView } from "../useBringIntoView.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { formatDecimals } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // A counter's readings, open under its row on a Summary (never a dialog): "Add a reading" with its
 // value and the day it was read (today, or any day before: a logbook's earlier entries backdate),
@@ -65,7 +66,7 @@ export default function CounterReadings({ point: brief, onChanged }) {
           <DateInput value={on} max={today} onChange={(e) => setOn(e.target.value)} disabled={busy} />
         </Field>
         {error && <p className="field-error" role="alert">{error}</p>}
-        {said && <p className="td-quiet" role="status">{said}</p>}
+        {said && <p className="text-muted sm m-0" role="status">{said}</p>}
         <div className="td-fit-btns">
           <button type="submit" className="sm" disabled={!ready}>{busy ? "Saving…" : "Add reading"}</button>
         </div>
@@ -75,7 +76,7 @@ export default function CounterReadings({ point: brief, onChanged }) {
         : point.readings?.length
           ? <div className="maint-scroll"><ReadingsTable point={point} idPrefix={`cr-${brief.id}`}
                                                           onChanged={(p) => { setPoint(p); onChanged?.(p); }} /></div>
-          : <p className="td-quiet">No readings yet.</p>}
+          : <EmptyState inline>No readings yet.</EmptyState>}
     </div>
   );
 }

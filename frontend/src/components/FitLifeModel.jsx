@@ -17,6 +17,7 @@ import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
 import { classKey, classLabel } from "../positionClass.js";
 import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Fit a life model…" (Life model ›) fills the Explorer's table area, the tree kept beside it
 // (Derryn, 9 Nov 2026: "It shouldn't be a modal itself, only the select life model from the
@@ -63,7 +64,7 @@ function ForPicker({ modes, value, onChange }) {
                       onChange={(e) => onChange(e.target.checked ? [...value, m.id] : value.filter((x) => x !== m.id))}
                       label={m.text} />
           ))}
-          {modes?.length === 0 && <p className="rim-tquiet">No failure modes yet.</p>}
+          {modes?.length === 0 && <EmptyState inline>No failure modes yet.</EmptyState>}
         </div>
       )}
     </div>
@@ -270,8 +271,8 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
         </section>
         <section className="fit2-out" aria-label="The fit" aria-busy={preview.busy || undefined}>
           <p className="fit2-sub">{METHOD_LINE[eff.method]}</p>
-          {preview.busy && <p className="rim-tquiet">Working it out…</p>}
-          {!preview.busy && wanting && <p className="rim-tquiet">{wanting}</p>}
+          {preview.busy && <p className="text-muted sm wrap-anywhere m-0">Working it out…</p>}
+          {!preview.busy && wanting && <p className="text-muted sm wrap-anywhere m-0">{wanting}</p>}
           {!preview.busy && preview.refused && (
             <p className="field-error" role="alert">
               {refusalWords(preview.refused.refused)}

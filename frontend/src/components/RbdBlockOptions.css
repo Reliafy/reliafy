@@ -47,12 +47,12 @@
 .standby-words { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
 .standby-words b { font-weight: 500; color: var(--text); }
 .standby-units { border-top: 1px solid var(--border-subtle); padding-top: var(--space-2); min-width: 0; }
-.standby-units .fold-body > .hint { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.standby-units .fold-body > .text-muted { margin: 0; }
 .standby-unit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .standby-unit { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .standby-unit-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .standby-unit-name { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text); }
-.standby-unit-model { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); overflow-wrap: anywhere; }
+.standby-unit-model { margin: 0; overflow-wrap: anywhere; }
 .standby-route { display: flex; flex-direction: column; gap: var(--space-2); }
 .standby-route p { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .standby-route .rbd-instant-repair { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }

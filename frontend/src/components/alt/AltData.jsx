@@ -55,7 +55,7 @@ export default function AltData({ results, datasetId }) {
                 ))}
               </tbody>
             </table>
-            <p className="mf-note">Life is the characteristic life: the {r.distribution === "Weibull" ? "time by which 63.2% have failed" : "life parameter"} at that level.</p>
+            <p className="text-muted sm mf-pad">Life is the characteristic life: the {r.distribution === "Weibull" ? "time by which 63.2% have failed" : "life parameter"} at that level.</p>
           </ScrollCard>
           <ScrollCard title="Every parameter" sub={`with ${ciPct(results, 0.9)} intervals`}>
             <table className="table table-compact">
@@ -77,7 +77,7 @@ export default function AltData({ results, datasetId }) {
                 ))}
               </tbody>
             </table>
-            <p className="mf-note">
+            <p className="text-muted sm mf-pad">
               Wald intervals. The Calculator gives likelihood-ratio
               {(r.bounds_methods || []).includes("bootstrap") ? " and bootstrap" : ""} bounds at your use stress.
             </p>
@@ -97,13 +97,13 @@ export default function AltData({ results, datasetId }) {
                    r.unit && { key: "unit", label: "Time unit", value: unit },
                  ]} />
           <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
-            <p className="mf-note">
+            <p className="text-muted sm mf-pad">
               A {r.distribution} distribution whose life follows the {r.life_model} life-stress model, with one
               {r.distribution_id === "exponential" ? " failure rate per level" : " shape at every stress"}, fitted by
               maximum likelihood.
               {r.interval_censored ? " Inspection data: each failure lies between two inspections." : ""}
             </p>
-            {[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <p className="mf-note" key={w}>{w}</p>)}
+            {[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <p className="text-muted sm mf-pad" key={w}>{w}</p>)}
           </Panel>
         </>
       }

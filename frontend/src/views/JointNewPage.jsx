@@ -254,12 +254,12 @@ export default function JointNewPage() {
 
       <div className="card">
         <h2>1. Your dataset</h2>
-        <p className="hint">
+        <p className="text-muted">
           One dataset holding both: the <strong>life data</strong> (one row per unit: its id, its age at failure or now,
           whether it failed, and any covariates) and its <strong>measurements</strong> (one row per reading: the unit's id,
           its age when read, and the value). Ages are since new, in one time unit, in both.
         </p>
-        <p className="hint" data-testid="joint-use-degradation">
+        <p className="text-muted" data-testid="joint-use-degradation">
           Only readings, no failures? Use <Link to="/models/degradation">Degradation</Link> instead: it projects each
           item's readings to a failure threshold.
         </p>
@@ -273,7 +273,7 @@ export default function JointNewPage() {
               {dataset.life?.preview?.length > 0 && (
                 <PreviewTable columns={dataset.life.columns} rows={dataset.life.preview.slice(0, 4)} />
               )}
-              {!dataset.life && <p className="hint">This dataset holds readings alone: add its life data under <Link to={`/data/${encodeURIComponent(dataset.id)}`}>Data</Link> first.</p>}
+              {!dataset.life && <p className="text-muted">This dataset holds readings alone: add its life data under <Link to={`/data/${encodeURIComponent(dataset.id)}`}>Data</Link> first.</p>}
             </div>
             <div className="joint-table-pick">
               <div className="picker-label">
@@ -286,7 +286,7 @@ export default function JointNewPage() {
               ) : dataset.reads?.preview?.length > 0 && !dataset.combined ? (
                 <PreviewTable columns={dataset.reads.columns} rows={dataset.reads.preview.slice(0, 4)} />
               ) : dataset.combined ? (
-                <p className="hint">
+                <p className="text-muted">
                   The readings are the rows of the one table; the rows with the censoring flag filled in are each unit's
                   outcome. Its page under <Link to={`/data/${encodeURIComponent(dataset.id)}`}>Data</Link> can split it
                   into the two parts.
@@ -318,9 +318,9 @@ export default function JointNewPage() {
           <ReadingChange name={dataset.name} rd={rd} need={["i"]} />
 
           <h3 className="joint-h3">Measurements</h3>
-          <p className="muted-line m-0">m is what was measured on each item over time: readings, not covariates.</p>
+          <p className="text-muted m-0">m is what was measured on each item over time: readings, not covariates.</p>
           {!editing && (dataset.combined ? (
-            <p className="muted-line m-0">
+            <p className="text-muted m-0">
               From the same table: i = {rmap.id || "—"} · x = {rmap.age || "—"} · m = {rmap.value || "—"}
             </p>
           ) : (
@@ -353,7 +353,7 @@ export default function JointNewPage() {
 
           <h3 className="joint-h3">Covariates (optional)</h3>
           {covs.length === 0 ? (
-            <p className="muted-line">No covariates: the reading's Z has no numeric columns. Change the reading to add some.</p>
+            <p className="text-muted">No covariates: the reading's Z has no numeric columns. Change the reading to add some.</p>
           ) : (
             <div className="maint-scroll">
               <table className="table">
@@ -372,7 +372,7 @@ export default function JointNewPage() {
               </table>
             </div>
           )}
-          <p className="hint">
+          <p className="text-muted">
             A covariate in the risk changes the failure rate at the same reading (a harsher site, say); one in the
             path changes how the reading itself moves (a heavier load wearing faster). Numbers only (0/1 for yes/no).
           </p>
@@ -393,7 +393,7 @@ export default function JointNewPage() {
               />
             </Field>
           </div>
-          {pathOpt?.description && <p className="hint">{pathOpt.description}</p>}
+          {pathOpt?.description && <p className="text-muted">{pathOpt.description}</p>}
           <Fold className="deg-advanced joint-advanced" title="Advanced (the defaults are fine)"
                 summary={link !== "value" && linkOpt ? `The risk follows: ${linkOpt.label}` : ""}>
             <Field id="joint-link" label="What the risk follows">
@@ -407,7 +407,7 @@ export default function JointNewPage() {
             </Field>
             {linkProblem
               ? <p className="xcn-issue" role="alert">{linkProblem}</p>
-              : <p className="hint">{linkOpt?.title} {link === "cumulative"
+              : <p className="text-muted">{linkOpt?.title} {link === "cumulative"
                 ? `Its effect is per 1 ${exposureUnit(markerUnit, unit)}: one ${timeWord(unit)} spent `
                   + `1 ${markerUnit || "unit of the reading"} higher.`
                 : link !== "value" && "Its effect is per unit of the reading per one of "
@@ -430,14 +430,14 @@ export default function JointNewPage() {
               <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feed pumps" />
             </Field>
           </div>
-          <p className="hint">Ages and the risk horizons are in {unitWord}, counted from new.</p>
+          <p className="text-muted">Ages and the risk horizons are in {unitWord}, counted from new.</p>
 
           <div className="joint-actions">
             {ready && editing && (
-              <span className="hint ds-next-why m-0" role="status">First save or cancel the change to the reading.</span>
+              <span className="text-muted ds-next-why m-0" role="status">First save or cancel the change to the reading.</span>
             )}
             {ready && !editing && issues.length > 0 && (
-              <span className="hint ds-next-why m-0" role="status">
+              <span className="text-muted ds-next-why m-0" role="status">
                 {issues[0].text.replace(/\.\s*$/, "")} ({issues[0].table === "life" ? "life data" : "measurements"}: use its
                 Change the reading{issues.length > 1 ? `; ${issues.length - 1} more note${issues.length === 2 ? "" : "s"} above` : ""}).
               </span>
@@ -454,7 +454,7 @@ export default function JointNewPage() {
               </button>
             )}
           </div>
-          {cancelNote && !busy && <p className="hint" role="status">{cancelNote}</p>}
+          {cancelNote && !busy && <p className="text-muted" role="status">{cancelNote}</p>}
 
           {check && (
             <div className="card note joint-check-out" role="status">
@@ -466,7 +466,7 @@ export default function JointNewPage() {
             </div>
           )}
           {job && busy === "fit" && (
-            <p className="hint" role="status">
+            <p className="text-muted" role="status">
               {job.status === "running" ? "Fitting on the calculation service…" : "Queued for the calculation service…"}
               {job.queue_position ? ` ${job.queue_position} ahead.` : ""} A fleet takes from a few seconds to about a
               minute.

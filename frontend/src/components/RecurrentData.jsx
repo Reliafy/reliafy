@@ -60,7 +60,7 @@ function Counts({ r, datasetId }) {
              ends && { key: "ends", label: "Record ends", value: ends.charAt(0).toUpperCase() + ends.slice(1) },
              unit && { key: "unit", label: "Time unit", value: unit },
            ]}>
-      {!rows.length && <p className="mf-note">No data: made from parameters.</p>}
+      {!rows.length && <p className="text-muted sm mf-pad">No data: made from parameters.</p>}
     </Panel>
   );
 }
@@ -83,7 +83,7 @@ function CostNote({ r }) {
   const sc = r.system_costs;
   if (!sc) {
     return (
-      <p className="mf-note">
+      <p className="text-muted sm mf-pad">
         Downtime and cost per failure aren't in this data. To see each system's hours stopped and cost here, give
         the data a column for each (one number per failure) and pick them under Downtime and cost when you fit.
       </p>
@@ -99,7 +99,7 @@ function CostNote({ r }) {
   const from = [sc.columns.downtime && `“${sc.columns.downtime}” (hours)`, sc.columns.cost && `“${sc.columns.cost}”`]
     .filter(Boolean).join(" and ");
   return (
-    <p className="mf-note">
+    <p className="text-muted sm mf-pad">
       {`All these systems: ${formatNumber(t.failures)} failures, ${parts.join(", ")}. From the column${sc.columns.downtime && sc.columns.cost ? "s" : ""} ${from}`}
       {miss.length ? `; ${miss.join(", ")} (left out of the totals).` : "."}
     </p>
@@ -217,7 +217,7 @@ function Parameters({ r }) {
       </table>
       {boundsWords(r).map((w) => <p className="param-ci-note" key={w}>{w}</p>)}
       {coefs.length > 0 && (
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           The baseline is a system with every covariate at 0 and each text covariate at its reference level; a
           coefficient is the log of its rate ratio.
         </p>
@@ -240,7 +240,7 @@ export default function RecurrentData({ r, datasetId = null, modelId = null }) {
         <>
           <Parameters r={r} />
           <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
-            {notes.map((n, i) => <p className="mf-note" key={i}>{n}</p>)}
+            {notes.map((n, i) => <p className="text-muted sm mf-pad" key={i}>{n}</p>)}
           </Panel>
         </>
       }

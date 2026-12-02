@@ -95,7 +95,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
     <div ref={shown}>
     <Section title={`Add a counter to ${position.name}`}>
       <form className="td-fit-form" onSubmit={submit} aria-label={`Add a counter at ${position.name}`}>
-        <p className="td-quiet">
+        <p className="text-muted sm m-0">
           Something that counts use: an hour meter, landings, starts. Parts here and below with a life in its unit are
           aged on it.
         </p>
@@ -110,8 +110,8 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
         <Field label="Name" optional help={`Blank: ${counterName(unit)}.`}>
           <TextInput value={name} maxLength={120} placeholder={counterName(unit)} onChange={(e) => setName(e.target.value)} disabled={busy} />
         </Field>
-        <p className="td-quiet" aria-live="polite">{aged ? agesLine(aged, unit, position.name) : "Checking what it ages…"}</p>
-        {left.length > 0 && <p className="td-quiet">{notAgedLine(left)}</p>}
+        <p className="text-muted sm m-0" aria-live="polite">{aged ? agesLine(aged, unit, position.name) : "Checking what it ages…"}</p>
+        {left.length > 0 && <p className="text-muted sm m-0">{notAgedLine(left)}</p>}
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="td-fit-btns">
           <button type="submit" className="sm" disabled={!ready || busy}>{busy ? "Saving…" : "Add counter"}</button>

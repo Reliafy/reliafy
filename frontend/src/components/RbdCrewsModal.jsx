@@ -63,7 +63,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
 
   const footer = (
     <>
-      <span className="hint">
+      <span className="text-muted sm">
         {section === "safety" ? "Proof tests: double-click a block." : "Block priorities and groups: double-click a block."}
       </span>
       <div className="row m-0">
@@ -81,7 +81,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
                     checked={safety} onChange={(e) => setSafety(e.target.checked)}
                     label={<>This diagram is a safety function <span className="muted">— report PFDavg and its SIL</span></>} />
           {safety && !repairable && (
-            <p className="hint">A safety function is analysed as a repairable diagram: this switches the diagram to Repairable.</p>
+            <p className="text-muted">A safety function is analysed as a repairable diagram: this switches the diagram to Repairable.</p>
           )}
           {safety && (
             <>
@@ -92,7 +92,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
                   </Select>
                 </Field>
               </div>
-              <p className="hint">
+              <p className="text-muted">
                 PFDavg is the long-run unavailability over the proof-test cycle. Stagger redundant channels' tests
                 (first test at) and set each test's coverage on the blocks; select 2+ identical channels to add a
                 common-cause group (β), which enters the PFDavg.
@@ -103,7 +103,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
       ) : (
         <>
           <div className="rbd-costs-h">Repair crews</div>
-          <p className="muted-line mt-0">
+          <p className="text-muted mt-0">
             How many repairs can run at once. With fewer crews than repair jobs, a failed block waits — down —
             until a crew is free (highest priority first, then first come). Exponential lives and repairs give
             exact long-run values (a Markov chain of the repair queue); anything else is simulated.
@@ -117,7 +117,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
           </div>
           <div className="rbd-costs-h">Maintenance groups</div>
           {groups.length === 0 ? (
-            <p className="hint">
+            <p className="text-muted">
               No groups yet. Give blocks a maintenance group (double-click a block → Maintenance) to share a
               set-up cost — mobilisation, scaffolding, a shutdown — and renew members early when the group stops.
             </p>

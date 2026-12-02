@@ -145,7 +145,7 @@ export default function FleetTrackingHome() {
       {error && <Callout tone="danger">{error}</Callout>}
       <WatchedBandsNote />
       {fromModel && (
-        <p className="muted-line">
+        <p className="text-muted">
           Showing only the fleets tracked against{" "}
           <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}`} className="evidence-link">
             {fromModel.name || "this model"}
@@ -240,7 +240,7 @@ export default function FleetTrackingHome() {
               />
             </Field>
             {fromModel && (
-              <p className="muted-line">
+              <p className="text-muted">
                 Nothing is tracked against this model yet. A fleet holds the items in service now, with their
                 latest readings; the units the model was fitted on, each with the time it reaches the threshold,
                 are under Crossing times on{" "}
@@ -251,7 +251,7 @@ export default function FleetTrackingHome() {
                 .
               </p>
             )}
-            <p className="muted-line">
+            <p className="text-muted">
               One model can back any number of fleets. Don't have a model yet?{" "}
               <Link to="/models/degradation" className="evidence-link" onClick={() => setModalOpen(false)}>
                 Fit a degradation model

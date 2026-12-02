@@ -220,7 +220,7 @@ export default function TeamSettingsPage() {
             </button>
           </div>
         )}
-        {inviteNote && <p className="muted-line">{inviteNote}</p>}
+        {inviteNote && <p className="text-muted">{inviteNote}</p>}
 
         <table className="table">
           <thead>
@@ -322,7 +322,7 @@ export default function TeamSettingsPage() {
             </div>
           }
         >
-          <p className="muted-line mt-0">
+          <p className="text-muted mt-0">
             This permanently deletes the team and <b>every artifact in its
             workspace</b> — datasets, models, RBDs, degradation models, tracked
             items, analyses and forecasts — for all members. This can't be

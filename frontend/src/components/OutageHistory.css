@@ -1,9 +1,9 @@
 /* RBD builder: the "Outage history" tab (OutageHistory.jsx). */
 .outage-history { display: flex; flex-direction: column; gap: var(--space-3); max-width: 1100px; }
-.outage-history > .hint { margin: 0; }
+.outage-history > .text-muted { margin: 0; }
 
 .outage-import { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
-.outage-import .hint { margin: 0; }
+.outage-import .text-muted { margin: 0; }
 .outage-import-src { display: flex; gap: var(--space-3); align-items: stretch; flex-wrap: wrap; }
 .outage-paste-field { flex: 1 1 360px; }
 .ctl.outage-paste { min-height: calc(6 * var(--lh-12) + 2 * var(--space-2)); font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }

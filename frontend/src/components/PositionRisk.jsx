@@ -40,7 +40,7 @@ export default function PositionRisk({ positionId, version, onModelling = null, 
     return <LoadFailed what="This position's risk didn't load." error={error} onRetry={() => setTries((n) => n + 1)} />;
   }
   const mine = read && read.position?.id === positionId ? read : null;
-  if (!mine) return <p className="hint">Working out this position's risk…</p>;
+  if (!mine) return <p className="text-muted">Working out this position's risk…</p>;
 
   const say = positionRisk(mine);
   const model = mine.model ? <Link to={mine.model.path}>{mine.model.name}</Link> : null;
@@ -53,7 +53,7 @@ export default function PositionRisk({ positionId, version, onModelling = null, 
         <UnitSummary view={member.unit} results={results} what="Position" />
         <UnitCharts view={member.unit} results={results} name={mine.position.name} />
         {detail && (
-          <p className="hint pr-note">
+          <p className="text-muted pr-note">
             Worked out from the item fitted here, {item}: its age since {member.in_service} and its readings
             {member.point?.name ? <> of {member.point.name}</> : ""}, with the condition and life model {model}.
             {" "}The bands on the charts are 90%; “at least” on the median life left is a 90% lower bound
@@ -80,7 +80,7 @@ export default function PositionRisk({ positionId, version, onModelling = null, 
           To link one, open this position&apos;s {tabPlace("models")} and choose Life model, then “Assign a saved model…”.
         </p>
       )}
-      {say.facts && <p className="hint pr-facts">{say.facts}</p>}
+      {say.facts && <p className="text-muted pr-facts">{say.facts}</p>}
     </EmptyState>
   );
 }

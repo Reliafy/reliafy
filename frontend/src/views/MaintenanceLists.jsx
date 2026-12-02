@@ -726,7 +726,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
                 }}
                 download={`${name} — failure forecast`}
               />
-              <p className="rs-note">Whiskers: each {shown}’s likely range ({LEVEL_TEXT}).</p>
+              <p className="text-muted sm mt-1 mb-0">Whiskers: each {shown}’s likely range ({LEVEL_TEXT}).</p>
             </>
           )}
 

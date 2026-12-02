@@ -172,7 +172,7 @@ export default function RbdMeasure({ graph, rbdId = null, measure, windowLen = n
       {controls && <div className="rbd-improve-controls">{controls}</div>}
       {error && <Callout tone="danger">{error}</Callout>}
       {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
-      {busy && !job && <p className="hint m-0" role="status">Working it out…</p>}
+      {busy && !job && <p className="text-muted m-0" role="status">Working it out…</p>}
       {shown && !busy && <MeasureBody data={shown} unit={unit} colorOf={colorOf} onUseSteps={onUseSteps} />}
     </div>
   );
@@ -221,7 +221,7 @@ function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
                   actions={onUseSteps ? [{ id: "use-steps", label: "Show the ranked steps", primary: true, onSelect: onUseSteps }] : []}>
         {data.message && (
           <Fold className="rbd-measure-why" title="Why">
-            <p className="muted-line m-0">{data.message}</p>
+            <p className="text-muted m-0">{data.message}</p>
           </Fold>
         )}
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
@@ -286,7 +286,7 @@ function OverTime({ data, unit, colorOf }) {
           tickformat: ".1%", name: "Importance over time" })}
       </div>
       <ResultDetails>
-        <p className="muted-line">
+        <p className="text-muted">
           Each block's Birnbaum importance at each time from new: the chance the system works only while that block
           does. {data.basis === "exact" ? "Exact" : "Numerical"} (RePyability {data.repyability_version}), no simulation.
           {(data.notes || []).map((n) => ` ${n}`)}
@@ -305,7 +305,7 @@ function Shares({ data }) {
         {barChart({ rows, color: CATEGORY.blue, xTitle: "Share of the gain", name: "Shares of an all-round improvement" })}
       </div>
       <ResultDetails>
-        <p className="muted-line">
+        <p className="text-muted">
           Every lever (lives, repair times, intervals, coverage) improved by the same small fraction: each one's share of
           the total gain {data.window ? "over the window" : "in the long run"} (RePyability's differential importance).
           Counts such as one more crew take no part.{(data.notes || []).map((n) => ` ${n}`)}
@@ -342,7 +342,7 @@ function Joint({ data }) {
           tickformat: ".2f" })}
       </div>
       <ResultDetails>
-        <p className="muted-line">
+        <p className="text-muted">
           How much improving one block raises the other's importance: positive, they are complements (improve them
           together); negative, substitutes (one covers for the other). {data.window ? "Over the window" : "In the long run"},
           exact.
@@ -386,7 +386,7 @@ function Rate({ data, unit, colorOf }) {
         {lineChart({ x: data.time, series, colorOf, yTitle, unit, name: "What's moving availability" })}
       </div>
       <ResultDetails>
-        <p className="muted-line">
+        <p className="text-muted">
           Each block's part in how fast the availability changes (negative pulls it down, positive lifts it as repairs
           finish): its Birnbaum importance times the rate its own availability changes, which add up to the system's
           rate. Numerical, no simulation.
@@ -419,7 +419,7 @@ function Rate({ data, unit, colorOf }) {
 
 function FixedNote({ fixed }) {
   return (
-    <p className="muted-line m-0">
+    <p className="text-muted m-0">
       Kept fixed: {fixed.map((f) => `${f.label} (${f.reason})`).join(" · ")}.
     </p>
   );
@@ -482,7 +482,7 @@ function Uncertainty({ data, unit }) {
             </table>
           </ScrollCue>
         )}
-        <p className="muted-line">
+        <p className="text-muted">
           {formatCount(data.n_draws || 0)} draws of the fitted models' parameters (each fit's covariance); blocks
           sharing a saved model are drawn together. Shares: {sobol
             ? `Sobol indices from ${formatCount(data.n_draws_sobol || 0)} draws a set (the total counts interactions)`

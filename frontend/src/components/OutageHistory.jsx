@@ -149,7 +149,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
   return (
     <div className="outage-import card">
       <div className="ds-section-h">Import an outage log</div>
-      <p className="hint">
+      <p className="text-muted">
         One row per outage: the asset, when it went down and when it came back (blank = still down), with an
         optional reason and planned flag. Dates (ISO or day/month/year) are converted to the diagram's unit
         {unit ? ` (${unitInText(unit)})` : ""}; plain numbers are read as times in it.
@@ -254,7 +254,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
                 {preview.assets.map((a) => (
                   <div className={"outage-asset" + (a.node_id ? "" : " unmapped")} key={a.name}>
                     <span className="outage-asset-name" title={a.name}>{a.name}</span>
-                    <span className="muted-line">{a.n_outages} outage{a.n_outages === 1 ? "" : "s"} →</span>
+                    <span className="text-muted">{a.n_outages} outage{a.n_outages === 1 ? "" : "s"} →</span>
                     <Select
                       value={a.node_id || ""}
                       onChange={(v) => mapAsset(a.name, v)}
@@ -389,7 +389,7 @@ function OutageTable({ history }) {
   const [all, setAll] = useState(false);
   const unit = history.unit || "";
   const rows = all ? history.outages : history.outages.slice(0, 50);
-  if (!history.outages.length) return <p className="muted-line">The system never went down in the window.</p>;
+  if (!history.outages.length) return <p className="text-muted">The system never went down in the window.</p>;
   return (
     <div className="rbd-avail-imp">
       <div className="ds-section-h">System outages</div>
@@ -519,7 +519,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   return (
     <div className="rbd-avail-imp">
       <div className="ds-section-h">Life and repair models from this log</div>
-      <p className="hint">
+      <p className="text-muted">
         Fits a Weibull to each block's times between failures (the last up period, and any cut short by a planned
         outage, right-censored) and a lognormal to its repair times.
       </p>
@@ -556,18 +556,18 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                     </td>
                     <td className="lbl">{c.label}</td>
                     <td className="lbl">
-                      {c.life?.model ? paramText(c.life.params) : <span className="muted-line">{c.life?.error}</span>}
-                      <div className="muted-line">{c.life?.failures} failures, {c.life?.censored} censored</div>
+                      {c.life?.model ? paramText(c.life.params) : <span className="text-muted">{c.life?.error}</span>}
+                      <div className="text-muted">{c.life?.failures} failures, {c.life?.censored} censored</div>
                     </td>
                     <td className="lbl">
-                      {c.repair?.model ? paramText(c.repair.params) : <span className="muted-line">{c.repair?.error}</span>}
+                      {c.repair?.model ? paramText(c.repair.params) : <span className="text-muted">{c.repair?.error}</span>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </ScrollCue>
-          <p className="muted-line">{result.note}</p>
+          <p className="text-muted">{result.note}</p>
           {!readOnly && onApplyModels && (
             <div className="rbd-calc-actions">
               <button type="button" onClick={apply} disabled={!Object.values(picked).some(Boolean)}>
@@ -718,7 +718,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
 
   return (
     <div className="outage-history">
-      <p className="hint">
+      <p className="text-muted">
         The diagram's <b>observed</b> availability: real outages of its blocks, merged through its structure
         (series, parallel, k-of-n) by RePyability's timelines, with every system outage traced to the block that
         took it down. It works for any diagram, repairable or not, and uses the diagram as last saved.
@@ -732,7 +732,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
           onCancel={logs.length ? () => setImporting(false) : null}
         />
       )}
-      {readOnly && logs.length === 0 && <p className="muted-line">No outage logs on this diagram.</p>}
+      {readOnly && logs.length === 0 && <EmptyState inline>No outage logs on this diagram.</EmptyState>}
 
       {logs.length > 0 && !importing && (
         <div className="outage-bar">
@@ -755,7 +755,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
         <>
           {!readOnly && (
             <div className="outage-window">
-              <span className="muted-line">Observation window:</span>
+              <span className="text-muted">Observation window:</span>
               <TextInput
                 size="compact" className="outage-input"
                 key={`s-${active.id}`}
@@ -763,7 +763,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
                 onBlur={(e) => e.target.value !== String(e.target.defaultValue) && moveWindow("window_start", e.target.value)}
                 aria-label="Window start"
               />
-              <span className="muted-line">to</span>
+              <span className="text-muted">to</span>
               <TextInput
                 size="compact" className="outage-input"
                 key={`e-${active.id}`}
@@ -777,7 +777,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
           <FitPanel rbdId={rbdId} logId={active.id} readOnly={readOnly} onApplyModels={onApplyModels} />
         </>
       )}
-      {active && !importing && !history && !error && <p className="muted-line">Merging the outages…</p>}
+      {active && !importing && !history && !error && <p className="text-muted">Merging the outages…</p>}
     </div>
   );
 }

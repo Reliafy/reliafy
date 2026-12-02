@@ -90,14 +90,14 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
     <TablePane title="Redundancy" subject={position.name} phone={phone} busy={saving} headingRef={headingRef}
                onClose={onClose} className="redundancy-pane">
       <div className="redundancy">
-        <p className="rim-tquiet redundancy-intro">
+        <p className="text-muted sm redundancy-intro wrap-anywhere">
           Mark the positions inside {position.name} that back each other up. An RBD built from what&apos;s inside wires
           each set as redundancy (any k of n, or duty and standby), never in series.
         </p>
         {error && <p className="field-error" role="alert">The positions inside didn&apos;t load: {error.message}</p>}
         {!data && !error && <Loading inline as="p" label="Reading the positions inside…" />}
         {data && kids.length < 2 && (
-          <p className="rim-tquiet">{position.name} has {kids.length ? "one position" : "no positions"} inside: a set needs two or more.</p>
+          <p className="text-muted sm wrap-anywhere m-0">{position.name} has {kids.length ? "one position" : "no positions"} inside: a set needs two or more.</p>
         )}
         {data && data.sets.length > 0 && (
           <ul className="redundancy-sets" aria-label="Redundancy sets">
@@ -106,7 +106,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
                 <div className="redundancy-set-main">
                   <b className="redundancy-set-name">{s.name}</b>
                   <span className="redundancy-set-how">{setWords(s)}</span>
-                  <span className="rim-tquiet redundancy-set-members">{s.members.map((m) => m.name).join(" · ")}
+                  <span className="text-muted xs redundancy-set-members wrap-anywhere">{s.members.map((m) => m.name).join(" · ")}
                     {s.outside?.length ? ` (and ${s.outside.map((m) => m.name).join(", ")}, elsewhere)` : ""}</span>
                 </div>
                 {!readOnly && (
@@ -138,7 +138,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
                           onChange={() => toggle(c.id)}
                           label={<>
                             <span>{c.name}</span>
-                            {inOther(c) && <small className="rim-tquiet">in {setName(c.set_id)}</small>}
+                            {inOther(c) && <small className="text-muted sm wrap-anywhere">in {setName(c.set_id)}</small>}
                           </>} />
               ))}
             </fieldset>
@@ -185,7 +185,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
                 <TextInput value={draft.name} maxLength={200} placeholder="e.g. Duty / standby pumps" onChange={set("name")} />
               </Field>
             </div>
-            {problems.length > 0 && draft.members.length > 0 && <p className="rim-tquiet" role="status">{problems[0]}</p>}
+            {problems.length > 0 && draft.members.length > 0 && <p className="text-muted sm wrap-anywhere m-0" role="status">{problems[0]}</p>}
             {failed && <p className="field-error" role="alert">{failed}</p>}
             <div className="redundancy-actions">
               <button type="button" className="primary" onClick={save} disabled={saving || problems.length > 0}>
@@ -195,7 +195,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
             </div>
           </section>
         )}
-        {readOnly && <p className="rim-tquiet">{readOnly}</p>}
+        {readOnly && <p className="text-muted sm wrap-anywhere m-0">{readOnly}</p>}
       </div>
     </TablePane>
   );

@@ -25,7 +25,7 @@ export default function ResultSummary({ tone = "neutral", sentence, stats = [], 
         {ICON[t] && <span className="rs-icon" aria-hidden="true">{ICON[t]}</span>}
         <div>
           <p className="rs-sentence">{sentence}</p>
-          {children && <p className="rs-note">{children}</p>}
+          {children && <p className="text-muted sm mt-1 mb-0">{children}</p>}
         </div>
       </div>
       {tiles.length > 0 && (

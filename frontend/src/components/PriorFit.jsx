@@ -157,7 +157,7 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
   const ageNow = asking ? null : d.at_age;
   const needNow = asking ? null : d.need;
   const pending = (typed) => typed && (asking
-    ? <span className="rim-tquiet" role="status">Working it out…</span>
+    ? <span className="text-muted sm wrap-anywhere" role="status">Working it out…</span>
     : askRefused ? <span className="field-error" role="alert">{askRefused}</span> : null);
   const bayes = d.method === "bayes";
   const charts = fitCharts(d, bayes);
@@ -239,11 +239,11 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
             </span>
           )}
           {needNow && needNow.chance == null && (
-            <span className="rim-tquiet" role="status">This fit can&apos;t give that chance: read the B10&apos;s bound above instead.</span>
+            <span className="text-muted sm wrap-anywhere" role="status">This fit can&apos;t give that chance: read the B10&apos;s bound above instead.</span>
           )}
         </div>
       )}
-      <p className="rim-tquiet fit2-how">
+      <p className="text-muted xs fit2-how wrap-anywhere">
         How it was computed: {bayes ? `Bayesian (the prior updated by the data), prior: ${d.baseline?.name || "—"}` : "maximum likelihood"};
         {" "}{countsWords(d.counts)} in {dataWords}.
         {d.prior_note ? ` ${d.prior_note}` : ""}

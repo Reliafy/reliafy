@@ -376,7 +376,7 @@ export function TreeCanvas({ result, name, active }) {
         >
           Collapse all
         </button>
-        <span className="hint">Click a gate to fold it; drag to pan.</span>
+        <span className="text-muted sm">Click a gate to fold it; drag to pan.</span>
       </div>
       <div className="ft-canvas" ref={box} style={height ? { height } : undefined}>
         <ReactFlow
@@ -420,7 +420,7 @@ export function CutSetTable({ result }) {
     <div className="ft-section">
       <div className="rbd-section-head">Cut sets, {heading}</div>
       {cuts.listed.length === 0 ? (
-        <p className="muted-line">No cut sets of up to {cuts.max_order} events.</p>
+        <p className="text-muted">No cut sets of up to {cuts.max_order} events.</p>
       ) : (
         <ScrollCue className="ft-table-scroll">
           <table className="table table-numbers">
@@ -468,7 +468,7 @@ export function CutSetTable({ result }) {
         </button>
       )}
       {/* One line; the reasoning is on the "?". */}
-      <p className="muted-line ft-note">
+      <p className="text-muted sm ft-note">
         Cut sets overlap, so their shares can add to more than 100%.
         <span
           className="ref-link"
@@ -512,7 +512,7 @@ function CommonCause({ result }) {
           </li>
         ))}
       </ul>
-      <p className="muted-line ft-note">
+      <p className="text-muted sm ft-note">
         Each member fails on its own or by its group's shared cause, drawn as one event (CC) under every member, so the
         shared cause alone is a cut set, as PRA codes list it.
       </p>
@@ -710,15 +710,15 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
           )}
         </div>
       )}
-      {tDirty && <p className="hint ft-note">Evaluate to apply the new time.</p>}
+      {tDirty && <p className="text-muted sm ft-note">Evaluate to apply the new time.</p>}
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {phase === "loading" && !result && <p className="muted-line">Building the fault tree…</p>}
+      {phase === "loading" && !result && <p className="text-muted">Building the fault tree…</p>}
 
       {result && canCalculate && (
         <>
           {/* One muted line; how the tree is built is on the "?". */}
-          <p className="muted-line ft-note">
+          <p className="text-muted sm ft-note">
             {result.n_gates} gate{result.n_gates === 1 ? "" : "s"} and {result.n_events} basic event
             {result.n_events === 1 ? "" : "s"}
             {availability

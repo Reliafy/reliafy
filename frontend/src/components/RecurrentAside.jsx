@@ -164,7 +164,7 @@ function RepairCard({ rest, level }) {
              title: `${rest.sentence} ${rest.scale || ""}`,
            }]}>
       {rest.ratio == null && (rest.parameter === "q" || range?.reach) && (
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           {rest.parameter === "q" ? "q is the share of the age a repair leaves; it restores the rest. " : ""}
           {range?.reach ? `The ${level} range is ${range.reach}.` : ""}
         </p>

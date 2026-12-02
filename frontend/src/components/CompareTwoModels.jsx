@@ -115,7 +115,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
                 />
               </label>
               {side.censorCol && statusReading(side.facts?.[side.censorCol]?.values, side.censorCol) && (
-                <p className="hint" role="status">
+                <p className="text-muted" role="status">
                   Read as: {statusReading(side.facts[side.censorCol].values, side.censorCol)}.
                 </p>
               )}
@@ -221,7 +221,7 @@ export default function CompareTwoModels() {
       {error && <Callout tone="danger">{error}</Callout>}
 
       {/* A side in another unit of the same kind, converted to the comparison's unit. */}
-      {(result?.unit_conversions || []).map((n) => <p className="muted-line" key={n}>{n}</p>)}
+      {(result?.unit_conversions || []).map((n) => <p className="text-muted" key={n}>{n}</p>)}
       {result && (
         <CompareResult
           result={result}

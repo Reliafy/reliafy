@@ -42,6 +42,7 @@ import { modelAnswer, modelDistId, modelFacts, paramRowLabel } from "../explorer
 import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.js";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
@@ -161,7 +162,7 @@ export const modelRowActions = (r, opts) => rowActions(r, opts);
 // model's expected failures so far.
 function ModelPlot({ curves, unit, name }) {
   const [on, setOn] = useState("sf");
-  if (!curves) return <p className="rim-tquiet">No plot for this kind of model here: open it in Models.</p>;
+  if (!curves) return <p className="text-muted sm wrap-anywhere m-0">No plot for this kind of model here: open it in Models.</p>;
   const u = unitWord(unit);
   const xTitle = `Age${u ? ` (${u})` : ""}`;
   if (curves.mcf) {
@@ -240,15 +241,15 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
           <>
             {link.stale && <p className="ml-stale" role="note">{link.stale}.</p>}
             {link.unit_check && <p className="ml-stale" role="note">{link.unit_check}</p>}
-            {model.edited && <p className="rim-tquiet">{model.edited.text}.</p>}
+            {model.edited && <p className="text-muted sm wrap-anywhere m-0">{model.edited.text}.</p>}
             {canEdit && isLifeModelLink(link) && (
               // Kept on the model's panel (the offer after saving goes with the message): the same
               // model on the other motors, legs or pumps, one model kept once.
-              <p className="rim-tquiet">
+              <p className="text-muted sm wrap-anywhere m-0">
                 <button type="button" className="link sm" onClick={() => onAction(r, "model-use-on")}>Use it on other positions too…</button>
               </p>
             )}
-            <p className="rim-tquiet">{link.source_text}. For: {forText(link)}.{" "}
+            <p className="text-muted sm wrap-anywhere m-0">{link.source_text}. For: {forText(link)}.{" "}
               {link.model_type === "rbd" ? (
                 // The diagram in the RBD builder: in the table area, or on its own page.
                 <>
@@ -258,7 +259,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               ) : model.path && <Link to={model.path}>Open in Models</Link>}</p>
             {state.error && <p className="field-error">Couldn't read it: {state.error}</p>}
             {!d && !state.error && <Loading inline as="p" label="Reading the model…" />}
-            {d?.stress_note && <p className="rim-tquiet ml-stress">{d.stress_note}</p>}
+            {d?.stress_note && <p className="text-muted sm ml-stress wrap-anywhere">{d.stress_note}</p>}
             {link.model_type === "rbd" && <RbdDetails d={d} model={model} age={age} onAge={setAge} />}
             {d?.two_clock && (() => {
               // Two clocks: the life at this position's usage rate (its operating plan's when the plan can
@@ -330,7 +331,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
         <section aria-label="Used by">
           <h3 className="ml-h">Used by</h3>
           {!link.used_by?.decisions?.length && !link.used_by?.rbds?.length && !link.used_by?.tasks?.length ? (
-            <p className="rim-tquiet">Nothing links it yet. Link it as a failure mode's evidence on the RCM tab (“Based on:”).</p>
+            <p className="text-muted sm wrap-anywhere m-0">Nothing links it yet. Link it as a failure mode's evidence on the RCM tab (“Based on:”).</p>
           ) : (
             <ul className="ml-used">
               {(link.used_by?.decisions || []).map((x) => (
@@ -356,7 +357,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
           <section aria-label="Notes">
             <h3 className="ml-h">Notes</h3>
             {link.note && <p className="ml-note">{link.note}</p>}
-            {d?.model_notes && <p className="ml-note rim-tquiet">{d.model_notes}</p>}
+            {d?.model_notes && <p className="text-muted sm ml-note wrap-anywhere">{d.model_notes}</p>}
           </section>
         )}
       </Panel.Section>
@@ -378,7 +379,7 @@ function RbdDetails({ d, model, age, onAge }) {
           The figures aren&rsquo;t real until each has one.
         </p>
       )}
-      {model?.repairable && <p className="rim-tquiet">A repairable diagram: its availability is simulated on its own page.</p>}
+      {model?.repairable && <p className="text-muted sm wrap-anywhere m-0">A repairable diagram: its availability is simulated on its own page.</p>}
       <Field label={`System reliability at an age${u ? ` (${u})` : ""}`} optional>
         <TextInput inputMode="decimal" value={age} onChange={(e) => onAge(e.target.value)} placeholder={u ? `An age in ${u}` : "An age"} />
       </Field>
@@ -440,7 +441,7 @@ export function RbdLinkModal({ position, onClose, onDone }) {
              </>
            )}>
       <p className="rw-fhelp">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
-      {list === null ? <Loading inline as="p" label="Loading diagrams…" /> : !list.length ? <p className="rim-tquiet">No RBDs yet.</p> : (
+      {list === null ? <Loading inline as="p" label="Loading diagrams…" /> : !list.length ? <EmptyState inline>No RBDs yet.</EmptyState> : (
         <div className="evidence-picker">
           <ChoiceTile size="sm" label="RBDs" value={chosen} onChange={setChosen}
                       groups={groups.filter(([, g]) => g.length).map(([title, g]) => ({
@@ -816,7 +817,7 @@ export function ModesField({ modes, value, onChange }) {
   if (modes === null) return <Loading inline as="p" label="Reading its failure modes…" />;
   return (
     <Field label="What is it for?" as="fieldset" help="Leave all unticked for every failure of this position.">
-      {modes.length === 0 ? <p className="rim-tquiet">No failure modes yet: it's for every failure of this position.</p> : (
+      {modes.length === 0 ? <EmptyState inline>No failure modes yet: it's for every failure of this position.</EmptyState> : (
         <div className="ml-modes">
           {modes.map((m) => (
             <Checkbox key={m.id} className="ml-mode" checked={value.includes(m.id)}
@@ -861,7 +862,7 @@ function ModelPicker({ kind, onKind, value, onChange, positionId }) {
                         options={ASSIGN_KINDS.map((k) => ({ value: k.value, label: k.label }))} />
       <ListSearch value={q} onChange={setQ} placeholder="Search models" />
       {list === null ? <Loading inline as="p" label="Loading models…" /> : shown.length === 0 ? (
-        <p className="rim-tquiet">No models of this kind{q.trim() ? ` matching “${q.trim()}”` : ""}. Fit one under Models first.</p>
+        <p className="text-muted sm wrap-anywhere m-0">No models of this kind{q.trim() ? ` matching “${q.trim()}”` : ""}. Fit one under Models first.</p>
       ) : (
         <div className="evidence-picker">
           <ChoiceTile size="sm" label="Saved models" value={value} onChange={onChange}

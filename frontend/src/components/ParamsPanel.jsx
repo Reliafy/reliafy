@@ -76,7 +76,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
 
   return (
     <div className="card">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         For known parameters — a handbook value, a figure from a report, or a
         fit done elsewhere. You get the reliability functions and life metrics;
         fit to data instead if you want a probability plot.
@@ -159,7 +159,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
       <ErrorNotice error={error} />
 
       <div className="fit-flow-foot">
-        {why ? <span className="hint ds-next-why m-0" role="status">{why}</span> : <span />}
+        {why ? <span className="text-muted ds-next-why m-0" role="status">{why}</span> : <span />}
         <div className="row m-0">
           <button className="secondary" onClick={onCancel} disabled={busy}>Back</button>
           <button onClick={onSave} disabled={!canSave}>{busy ? "Creating…" : "Create model"}</button>

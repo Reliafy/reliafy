@@ -183,7 +183,7 @@ export default function FleetItemsImport({
         </div>
       )}
       {mode === "model" && runningUnits && (
-        <p className="muted-line mt-0">
+        <p className="text-muted mt-0">
           {runningUnits.kind === "systems"
             ? "Each system in the model's data, at its age at the end of its record. An item named as a system uses that system's own history."
             : `The units the model's data records as still running (not failed), each at the age it had reached${runningUnits.name_column ? `, named from the “${runningUnits.name_column}” column` : ""}.`}
@@ -213,7 +213,7 @@ export default function FleetItemsImport({
             </Field>
           )}
           {ageCol >= 0 && !modelCal && unit && (
-            <p className="muted-line">Ages are read in the model's unit ({unit}).</p>
+            <p className="text-muted">Ages are read in the model's unit ({unit}).</p>
           )}
         </div>
       )}
@@ -230,7 +230,7 @@ export default function FleetItemsImport({
               {result.skipped.length > 5 && <li>and {result.skipped.length - 5} more</li>}
             </ul>
           )}
-          {result.notes.map((t) => <p key={t} className="muted-line">{t}</p>)}
+          {result.notes.map((t) => <p key={t} className="text-muted">{t}</p>)}
           {n > 0 && (
             <ScrollCue className="table-scroll">
               <table className="table table-compact">
@@ -255,7 +255,7 @@ export default function FleetItemsImport({
               </table>
             </ScrollCue>
           )}
-          {n > PREVIEW_ROWS && <p className="muted-line">and {n - PREVIEW_ROWS} more.</p>}
+          {n > PREVIEW_ROWS && <p className="text-muted">and {n - PREVIEW_ROWS} more.</p>}
           <div className="fleet-import-acts">
             <button onClick={() => apply(existing.length === 0)} disabled={n === 0 || room <= 0}>
               Add {Math.min(n, Math.max(room, 0))} item{Math.min(n, room) === 1 ? "" : "s"}
@@ -265,7 +265,7 @@ export default function FleetItemsImport({
                 Replace the {existing.length} item{existing.length === 1 ? "" : "s"}
               </button>
             )}
-            <span className="muted-line">Then Save &amp; forecast.</span>
+            <span className="text-muted">Then Save &amp; forecast.</span>
           </div>
         </div>
       )}

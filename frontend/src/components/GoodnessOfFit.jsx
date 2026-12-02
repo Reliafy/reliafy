@@ -50,7 +50,7 @@ export function PValueButton({ gof }) {
       <button type="button" className="secondary sm" onClick={gof.run} disabled={gof.busy}>
         {gof.busy ? "Working out the p-value\u2026" : "Work out the p-value"}
       </button>
-      {gof.busy && <p className="muted-line">Up to about 10 seconds.</p>}
+      {gof.busy && <p className="text-muted">Up to about 10 seconds.</p>}
       {gof.error && <Callout tone="danger" className="mt-2">{gof.error}</Callout>}
     </div>
   );
@@ -72,13 +72,13 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
   const words = (
     <>
       {p != null && !bare && (
-        <p className="muted-line gof-test-words">
+        <p className="text-muted gof-test-words">
           Data drawn from this fitted model would sit at least this far from its curve about{" "}
           <b>{p < 0.01 ? "1 time in 100 or less" : `${Math.round(p * 100)} times in 100`}</b>.
         </p>
       )}
-      <p className="muted-line gof-test-words">{test.note || (bare ? SHORT_MEANING : test.meaning)}</p>
-      {test.note && p != null && <p className="muted-line gof-test-words">{bare ? SHORT_MEANING : test.meaning}</p>}
+      <p className="text-muted gof-test-words">{test.note || (bare ? SHORT_MEANING : test.meaning)}</p>
+      {test.note && p != null && <p className="text-muted gof-test-words">{bare ? SHORT_MEANING : test.meaning}</p>}
       <PValueButton gof={g} />
     </>
   );
@@ -100,7 +100,7 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
 
 export default function GoodnessOfFit({ gof, n, note, bestFit = false, test = null, modelId = null, testPath = null }) {
   if (!gof || gof.length === 0) {
-    return <p className="muted-line">No goodness-of-fit metrics available.</p>;
+    return <p className="text-muted">No goodness-of-fit metrics available.</p>;
   }
   return (
     <>
@@ -112,10 +112,10 @@ export default function GoodnessOfFit({ gof, n, note, bestFit = false, test = nu
                })),
                n != null && { key: "n", label: "Observations", value: formatCount(n) },
              ]} />
-      {note && <p className="muted-line" style={{ margin: "8px 0 0" }}>{note}</p>}
+      {note && <p className="text-muted" style={{ margin: "8px 0 0" }}>{note}</p>}
       <FitTest test={test} modelId={modelId} path={testPath} />
       {!bestFit && (
-        <p className="muted-line" style={{ margin: "8px 0 0" }}>
+        <p className="text-muted" style={{ margin: "8px 0 0" }}>
           These compare fits to the same data. To let the distributions compete, fit with{" "}
           <b>Best fit</b>.
         </p>

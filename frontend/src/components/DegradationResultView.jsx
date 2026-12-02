@@ -258,7 +258,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
                          : formatBound(null, { lower: at.lower, upper: at.upper }, { level, fmt: pctOf })) || null,
                        title: at.bound != null ? "At least this likely to survive to that time: a one-sided lower bound" : undefined,
                      }]}>
-                {at.beyond && <p className="mf-note">Past the curve's end, where 99% have failed.</p>}
+                {at.beyond && <p className="text-muted sm mf-pad">Past the curve's end, where 99% have failed.</p>}
               </Panel>
             )}
           </div>
@@ -343,7 +343,7 @@ function CharsTab({ r, curves, band, onCalc }) {
             <p>The average time to reach the threshold, from the life model fitted to the items' crossing times (the
               fit gives the mean alone, with no band). Half the items reach it by the median.</p>
           ) : <p>{mean.why}</p>}
-          {mean.caveat && <p className="hint">{mean.caveat}</p>}
+          {mean.caveat && <p className="text-muted">{mean.caveat}</p>}
         </div>
       </Panel>
       <Panel mode="inline" compact className="model-chars-card" title="B-lives" aside={chooser}
@@ -353,10 +353,10 @@ function CharsTab({ r, curves, band, onCalc }) {
                bound: bandBound(b.lower, b.upper, "", level),
                title: `${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`,
              }))}>
-        {!rows.length && <p className="mf-note">This model gives no reliability curve.</p>}
-        {band.busy && <p className="mf-note">Working…</p>}
-        {band.error && <p className="mf-note" role="alert">{band.error}</p>}
-        <p className="mf-note">
+        {!rows.length && <p className="text-muted sm mf-pad">This model gives no reliability curve.</p>}
+        {band.busy && <p className="text-muted sm mf-pad">Working…</p>}
+        {band.error && <p className="text-muted sm mf-pad" role="alert">{band.error}</p>}
+        <p className="text-muted sm mf-pad">
           B10 is the time by which 10% have reached the threshold (90% still in service). The band's lower end is the
           design life. {!band.can && SIGN_IN}
         </p>
@@ -388,7 +388,7 @@ function ResidualsCheck({ r, name }) {
   return (
     <CheckCard chart question="Do the readings scatter evenly about each path?" term="residuals"
                tone={s?.tone} verdict={s?.words}
-               footer={<p className="muted-line">Each reading less its item's path; dashed: ±2.5 σ. A curve or a funnel says the path shape doesn't suit the readings.</p>}>
+               footer={<p className="text-muted">Each reading less its item's path; dashed: ±2.5 σ. A curve or a funnel says the path shape doesn't suit the readings.</p>}>
       <Plot fill data={traces} download={`${name || "Degradation model"} — residuals`}
             layout={{ ...SMALL, showlegend: false, shapes,
                       xaxis: { title: { text: r.unit ? `Time (${r.unit})` : "Time" } },
@@ -403,7 +403,7 @@ function PathRankingCheck({ r }) {
   return (
     <CheckCard question="Which path shape fits the readings best?" term="AICc ranking" tone={ranking.tone}
                verdict={ranking.words}
-               footer={<p className="muted-line">Every shape fitted to every item's readings; lower AICc is better, and the best is used.</p>}>
+               footer={<p className="text-muted">Every shape fitted to every item's readings; lower AICc is better, and the best is used.</p>}>
       <table className="table table-compact table-numbers">
         <thead><tr><th>Path</th><th>ΔAICc</th><th className="lbl">Verdict</th></tr></thead>
         <tbody>
@@ -453,14 +453,14 @@ function DiagTab({ r, name, modelId }) {
           {modelId && <InducedLifeCard induced={induced} unit={r.unit} />}
           {notes.length > 0 && (
             <Panel mode="inline" compact className="mf-flex-none" title="About these checks">
-              {notes.map((n) => <p className="mf-note" key={n}>{n}</p>)}
+              {notes.map((n) => <p className="text-muted sm mf-pad" key={n}>{n}</p>)}
             </Panel>
           )}
         </>
       }
     >
       {checks.length ? <ChartPair label="Check" items={checks} /> : (
-        <p className="muted-line">No checks for this model beyond the path comparison.</p>
+        <p className="text-muted">No checks for this model beyond the path comparison.</p>
       )}
     </ChecksGrid>
   );
@@ -534,7 +534,7 @@ function DataTab({ r, datasetId }) {
             </table>
           </ScrollCard>
           <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
-            <p className="mf-note">
+            <p className="text-muted sm mf-pad">
               A {String(r.path_model?.name || "fitted").toLowerCase()} path ({chosen}) for each item, run on to the
               threshold of {thresholdText(r)}. The {r.life_model?.distribution || "life"} model is fitted to the crossing
               times; the population of paths by {POPULATION_METHODS[r.population_method] || r.population_method || "moments"}.

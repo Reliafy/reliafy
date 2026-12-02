@@ -143,7 +143,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
             <li key={rule.id} className={"fleet-alert-row" + (rule.enabled ? "" : " off")}>
               <div className="fleet-alert-main">
                 <div className="fleet-alert-cond">{conditionText(rule, label)}</div>
-                <div className="hint">
+                <div className="text-muted">
                   {rule.kind === "within" && rule.current_value != null && <>Now {fmt(rule.current_value, 2)} · </>}
                   {rule.last_fired_at
                     ? `Last fired ${formatDateTime(rule.last_fired_at)}${rule.last_fired_value != null ? ` at ${fmt(rule.last_fired_value)}` : ""}`
@@ -151,7 +151,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
                   {!rule.mine && " · set by a teammate"}
                 </div>
                 {rule.truncated && (
-                  <div className="hint fleet-alert-warn">
+                  <div className="text-muted fleet-alert-warn">
                     The horizon is now {periodsText(data.periods, label)} — shorter than this window, so it's
                     checked over the {label} available.
                   </div>
@@ -207,7 +207,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
           </div>
         </form>
       )}
-      {full && <p className="muted-line">This fleet has the maximum of {data.max_alerts} alerts.</p>}
+      {full && <p className="text-muted">This fleet has the maximum of {data.max_alerts} alerts.</p>}
       {error && <Callout tone="danger" className="mt-2 mb-0">{error}</Callout>}
     </div>
   );

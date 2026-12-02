@@ -40,7 +40,7 @@ export function SavedOfKind({ kind, noun }) {
         {rows.length > 0 && <Link to={strategyListFor(kind)}>See all {rows.length} →</Link>}
       </div>
       {rows.length === 0 ? (
-        <p className="hint">None yet. Compute a result and press Save to keep it here and link it as evidence for an RCM decision.</p>
+        <p className="text-muted">None yet. Compute a result and press Save to keep it here and link it as evidence for an RCM decision.</p>
       ) : (
         <ul className="strategy-saved-list">
           {newest.slice(0, SHOWN).map((a) => (
@@ -61,7 +61,7 @@ export function SavedOfKind({ kind, noun }) {
 // it's ready.
 export function ComputeReason({ id, reason }) {
   if (!reason) return null;
-  return <p className="hint compute-why" id={id} role="status">{reason}</p>;
+  return <p className="text-muted compute-why" id={id} role="status">{reason}</p>;
 }
 
 // While an exact compute runs in the request itself: after a few seconds, say
@@ -77,7 +77,7 @@ export function ComputeWait({ running, doing }) {
   }, [running]);
   if (!running || secs < 3) return null;
   return (
-    <p className="hint" role="status" aria-live="polite" data-testid="compute-wait">
+    <p className="text-muted" role="status" aria-live="polite" data-testid="compute-wait">
       {computeWaitText(doing, secs)}
     </p>
   );

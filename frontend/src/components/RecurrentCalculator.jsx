@@ -251,18 +251,18 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                     {win && <div><dt>Average MTBF</dt><dd>{win.mtbf != null ? `${fmt(win.mtbf)}${ut ? ` ${ut}` : ""}` : "—"}</dd></div>}
                   </dl>
                   {sWin?.stock && <LevelPicker value={level} onChange={setLevel} />}
-                  {sWin?.range_note && <p className="rs-note">{sWin.range_note}</p>}
-                  {sWin && !sWin.ci && sWin.note && <p className="rs-note">{sWin.note}</p>}
+                  {sWin?.range_note && <p className="text-muted sm mt-1 mb-0">{sWin.range_note}</p>}
+                  {sWin && !sWin.ci && sWin.note && <p className="text-muted sm mt-1 mb-0">{sWin.note}</p>}
                 </>
               ) : (
-                <p className="rs-note">
+                <p className="text-muted sm mt-1 mb-0">
                   {nFrom != null && !(nt > nFrom)
                     ? "The window ends at the time chosen above the chart: make that later than the start."
                     : "Enter a start time to see the failures to expect between then and the time chosen: for a budget or a spares order."}
                 </p>
               )}
               {!analytic && !modelId && (
-                <p className="rs-note">
+                <p className="text-muted sm mt-1 mb-0">
                   Read off the fitted MCF{regression ? " at the fleet's average covariates (no real system)"
                     : r.mcf?.fitted?.simulated ? " (simulated)" : ""}: within the fitted range only. Save the model
                   for values beyond the data, with bounds.
@@ -295,7 +295,7 @@ function calcNote({ r, modelId, server, serverError, active, renewal, regression
     text = "No bounds: this model was built from parameters, so it has no fit uncertainty.";
   }
   if (!text || (active !== "N" && renewal && !server?.rate_reason)) return null;
-  return <p className="rs-note calc-bounds-note">{text}</p>;
+  return <p className="text-muted sm calc-bounds-note mt-1 mb-0">{text}</p>;
 }
 
 // "Will it get through the next stretch?": one system at its age now, the
@@ -341,7 +341,7 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
             </button>
           </span>
         </Field>
-        {err && <p className="hint">{err}</p>}
+        {err && <p className="text-muted">{err}</p>}
         {res && (
           <>
             <dl className="rec-window" aria-live="polite">
@@ -352,12 +352,12 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
                 </div>
               ))}
             </dl>
-            {res.bounds_note && <p className="rs-note">{res.bounds_note}</p>}
-            <p className="rs-note">{res.assumption}</p>
+            {res.bounds_note && <p className="text-muted sm mt-1 mb-0">{res.bounds_note}</p>}
+            <p className="text-muted sm mt-1 mb-0">{res.assumption}</p>
           </>
         )}
         {!res && !err && (
-          <p className="rs-note">The chance one system fails in the next stretch from its age now, and when its next failure is likely.</p>
+          <p className="text-muted sm mt-1 mb-0">The chance one system fails in the next stretch from its age now, and when its next failure is likely.</p>
         )}
       </div>
     </Panel>
@@ -406,7 +406,7 @@ function FromNow({ modelId, unit, renewal }) {
             </button>
           </span>
         </Field>
-        {err && <p className="hint">{err}</p>}
+        {err && <p className="text-muted">{err}</p>}
         {res && (
           <>
             <dl className="rec-window" aria-live="polite">
@@ -418,12 +418,12 @@ function FromNow({ modelId, unit, renewal }) {
               ))}
             </dl>
             {res.stock && <LevelPicker value={level} onChange={(v) => { setLevel(v); run(v); }} />}
-            {res.range_note && <p className="rs-note">{res.range_note}</p>}
-            <p className="rs-note">{res.note}</p>
+            {res.range_note && <p className="text-muted sm mt-1 mb-0">{res.range_note}</p>}
+            <p className="text-muted sm mt-1 mb-0">{res.note}</p>
           </>
         )}
         {!res && !err && (
-          <p className="rs-note">For a budget: every system in the model from the end of its record, counting each repeat failure.</p>
+          <p className="text-muted sm mt-1 mb-0">For a budget: every system in the model from the end of its record, counting each repeat failure.</p>
         )}
       </div>
     </Panel>

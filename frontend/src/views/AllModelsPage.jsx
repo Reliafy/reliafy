@@ -125,7 +125,7 @@ function LibraryList() {
   const published = sources.filter((s) => !s.mine);
   return (
     <Panel.Section title="Libraries" headingLevel={2} className="models-libraries" id="models-library" aside={<Link to={LIBRARY_PATH}>All libraries</Link>}>
-      <p className="hint">Published failure rates and probabilities with their uncertainty, and libraries of your own data and models.</p>
+      <p className="text-muted">Published failure rates and probabilities with their uncertainty, and libraries of your own data and models.</p>
       {mine.length > 0 && (
         <>
           <h3 className="lib-h">Yours</h3>

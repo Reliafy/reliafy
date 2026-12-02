@@ -698,14 +698,14 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         <button className="secondary" onClick={goBack} disabled={loading}>Cancel</button>
         {source === "saved" ? (
           <>
-            {!picked && !loading && <span className="hint ds-next-why m-0" role="status">Pick a dataset first.</span>}
+            {!picked && !loading && <span className="text-muted ds-next-why m-0" role="status">Pick a dataset first.</span>}
             <button data-wt="fit-source-next" onClick={useSaved} disabled={!picked?.detail || loading}
                     title={picked ? undefined : "Pick a dataset first"}>
               Next
             </button>
           </>
         ) : (
-          <span className="hint m-0">
+          <span className="text-muted m-0">
             {source === "paste" ? "Paste your values to continue" : "Upload a CSV or Excel file to continue"}
           </span>
         )}
@@ -718,7 +718,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     nav = (
       <>
         <button className="secondary" onClick={goBack} disabled={loading || rd.saving}>Back</button>
-        {!rd.editing && fitWhy && <span className="hint ds-next-why m-0" role="status">{fitWhy}</span>}
+        {!rd.editing && fitWhy && <span className="text-muted ds-next-why m-0" role="status">{fitWhy}</span>}
         {rd.editing ? null : bayes ? (
           <button data-wt="fit-run" onClick={onFit} disabled={loading || !!priorWanting || !mappingValid} title={priorWanting || undefined}>
             {loading ? "Fitting: about 10 seconds…" : "Fit with the prior"}
@@ -764,7 +764,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                         </p>
                       ) : null}
                       {pickedGuess.reading.z?.length > 0 && pickedGuess.problems.length === 0 && (
-                        <p className="hint m-0" role="status">
+                        <p className="text-muted m-0" role="status">
                           {zWords(pickedGuess.reading.z)}: choose <b>Regression on Z</b> on the next step to
                           see their effects. Without it, the model ignores them.
                         </p>
@@ -800,7 +800,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   </button>
                 </div>
               )}
-              <p className="hint m-0">
+              <p className="text-muted m-0">
                 Times to failure, one per line (or separated by commas / spaces).
                 Add a second column for censoring: <b>0 = the unit failed</b>,{" "}
                 <b>1 = it was still running</b> when observation stopped.
@@ -856,7 +856,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
 
           {onPerDemand && (
             <div className="perdemand-cta">
-              <span className="muted-line m-0">
+              <span className="text-muted m-0">
                 Not time-to-failure data? Model one-shot / protective equipment:
               </span>
               <button type="button" className="secondary" onClick={onPerDemand}>
@@ -865,7 +865,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             </div>
           )}
           {onPerDemand && (
-            <p className="muted-line" style={{ margin: "var(--space-2) 0 0" }}>
+            <p className="text-muted" style={{ margin: "var(--space-2) 0 0" }}>
               Condition readings (vibration, oil analysis) on the same units as well as their failures?{" "}
               <Link to="/models/joint/new">Fit a condition and life model</Link>: it takes the lives and the readings
               together, and adds the readings to the dataset there.
@@ -892,7 +892,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           />
           <ReadingChange name={sourceName} rd={rd} />
           {!rd.editing && sameRows && (
-            <p className="hint fit-same-rows" role="status">
+            <p className="text-muted fit-same-rows" role="status">
               You already have these rows as <a href={`/data/${sameRows.id}`} target="_blank" rel="noreferrer">“{sameRows.name}”</a>.
               This is a new dataset, saved with the name and reading you just chose.
             </p>
@@ -949,7 +949,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 />
               )}
               {useZ && itemTimeline && (
-                <p className="muted-line m-0">Each item's covariates follow its rows over time.</p>
+                <p className="text-muted m-0">Each item's covariates follow its rows over time.</p>
               )}
             </div>
           )}
@@ -1007,11 +1007,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   </div>
                 </>
               )}
-              {priorWanting && <p className="hint fit-prior-wanting" role="status">{priorWanting}</p>}
+              {priorWanting && <p className="text-muted fit-prior-wanting" role="status">{priorWanting}</p>}
             </div>
           ) : (
           <>
-          <p className="muted-line">
+          <p className="text-muted">
             {byMode
               ? hasCovariates
                 ? `Failure modes from “${mapping.e}”, with covariates — choose a regression by mode.`

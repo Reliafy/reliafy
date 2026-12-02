@@ -112,12 +112,12 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
 
   return (
     <Modal title="Phased mission" onClose={onClose} footer={footer} className="rbd-phases-modal">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         The mission runs through its phases in order. A block that fails in one phase stays failed for
         the rest of the mission, even through phases that don't need it.
       </p>
       {measures.length > 0 && (
-        <p className="muted-line">
+        <p className="text-muted">
           Blocks with a life in {measures.join(" or ").toLowerCase()} wear by what each phase counts (none where it
           counts none); the others by its duration. A phase of {measures[0].toLowerCase()} only can last no time.
           {twoClocks.length > 0 && ` ${twoClocks.map((b) => b.label).join(", ")} ${twoClocks.length === 1 ? "wears" : "wear"} by each phase's duration plus its ${clockWords(twoClocks[0].model.clocks, twoClocks[0].model.unit, twoClocks[0].model.second_unit).second_word}; a block's own rate only fills in a phase that counts none.`}

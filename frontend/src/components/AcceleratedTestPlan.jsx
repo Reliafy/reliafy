@@ -177,7 +177,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
         the further it is from use, the further the answer is extrapolated. The plan picks the lowest stress and
         splits the units to estimate the B-life at use as precisely as the test allows.
       </p>
-      {from && <p className="hint">Starting from the fit of <b>{from}</b>: give the use stress.</p>}
+      {from && <p className="text-muted">Starting from the fit of <b>{from}</b>: give the use stress.</p>}
       {fromError && <Callout tone="warning">{fromError}</Callout>}
       <div className="strategy-form">
         <div className="demo-toggles">
@@ -205,8 +205,8 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           <Choice label="Life distribution" value={distribution} onChange={setDistribution} options={PLAN_DISTRIBUTIONS} />
           <Field label={distribution === "weibull" ? "Shape β" : "σ (log-scale spread)"} value={shape} onChange={setShape} min="0" />
         </div>
-        <p className="hint">{MODEL_HINT[lifeModel]} Planning values are your best guess before the test: a similar part&apos;s accelerated life fit gives them.</p>
-        {thermal && kelvinNote(useStress, stressUnit) && <p className="hint">{kelvinNote(useStress, stressUnit)}</p>}
+        <p className="text-muted">{MODEL_HINT[lifeModel]} Planning values are your best guess before the test: a similar part&apos;s accelerated life fit gives them.</p>
+        {thermal && kelvinNote(useStress, stressUnit) && <p className="text-muted">{kelvinNote(useStress, stressUnit)}</p>}
         <div className="strategy-costs">
           <Field label="Use stress" value={useStress} onChange={setUseStress} />
           {mode === "plan" ? (
@@ -239,7 +239,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
       {/* The answer belongs to the form it was worked out from: after a switch
           between finding a test and checking one, Compute again. */}
       {result && otherMode && (
-        <p className="hint" role="status">
+        <p className="text-muted" role="status">
           The last answer was for {inputs?.mode === "check" ? "checking your own test" : "the best test"}:
           press Compute to {mode === "check" ? "check this test" : "find the best test"}.
         </p>

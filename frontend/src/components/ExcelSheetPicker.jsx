@@ -67,7 +67,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
       </div>
 
       {current.rows === 0 ? (
-        <p className="hint">This sheet is empty — pick another.</p>
+        <p className="text-muted">This sheet is empty — pick another.</p>
       ) : (
         <div className="xl-preview">
           <table className="table table-sticky">
@@ -108,7 +108,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
           <button type="button" className="link" onClick={() => setHeader(firstRow)}>Undo</button>
         </p>
       ) : null}
-      <p className="hint m-0">
+      <p className="text-muted m-0">
         {header
           ? <>Row {header} holds the column names{header > 1 ? "; rows above it are skipped" : ""}. Click another row to change it.</>
           : <>No header row — every row is data. Click a row to use it as the header.</>}

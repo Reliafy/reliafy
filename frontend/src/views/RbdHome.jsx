@@ -235,8 +235,8 @@ export default function RbdHome() {
                 {r.shared_by && <Chip title={`Shared by ${r.shared_by}`}>Shared</Chip>}
                 {r.mission && <Chip tone="accent" title="A mission's own RBD, built on its position (Assets › Explorer › Models, under the model it is flown on)">Mission</Chip>}
               </div>
-              {r.mission && <div className="rim-tquiet lib-mission">{missionRbdLine(r)}</div>}
-              {r.depth > 0 && !r.mission && <div className="rim-tquiet lib-mission">Part of {parentName(r)}</div>}
+              {r.mission && <div className="text-muted sm lib-mission wrap-anywhere">{missionRbdLine(r)}</div>}
+              {r.depth > 0 && !r.mission && <div className="text-muted sm lib-mission wrap-anywhere">Part of {parentName(r)}</div>}
             </td>
             <td className="lib-n lib-opt">{formatCount(r.n_nodes ?? 0)}</td>
             <td className="lib-n lib-opt">{formatCount(r.n_edges ?? 0)}</td>

@@ -71,7 +71,7 @@ export default function RbdRepairAvailability({ graph, rbdId = null, active, onN
                          label={`Period${unit ? ` (${unitInText(unit)})` : ""}`} onChange={setPeriod} />
         </Field>
       </div>
-      <p className="muted-line rbd-repair-purpose">
+      <p className="text-muted rbd-repair-purpose">
         Reliability says whether it lasts the mission. This says how much of the time it's up when each block is
         repaired after it fails{periodLabel ? `, over ${periodLabel} unless you set a period` : ""}.
       </p>
@@ -79,19 +79,19 @@ export default function RbdRepairAvailability({ graph, rbdId = null, active, onN
         <button type="button" className="secondary" onClick={() => setAsked(true)}>Work out availability</button>
       )}
       {asked && error && !stale && <InlineError>{error}</InlineError>}
-      {asked && !result && !error && <p className="muted-line">Working out the availability…</p>}
+      {asked && !result && !error && <p className="text-muted">Working out the availability…</p>}
       {result && (
         <div className={"rbd-mission-body" + (stale || loading ? " is-stale" : "")}>
           <AvailabilityAnswer result={result} graph={graph} />
           <RepairTimes result={result} typed={typed} onType={(id, v) => setTyped((t) => ({ ...t, [id]: v }))}
                        onKeep={onNodeData ? () => { onNodeData(keepOnBlocks(result, repairs, graph)); setTyped({}); } : null} />
           <ResultDetails summary="How it's worked out">
-            <p className="muted-line">
+            <p className="text-muted">
               {result.kind_words ? `${result.kind_words[0].toUpperCase()}${result.kind_words.slice(1)}. ` : ""}
               Every block is repaired on its own after it fails, and redundancy stays as drawn (parallel paths,
               k-of-n votes and standby groups). {(result.notes || []).join(" ")} {result.bound_note}
             </p>
-            {result.achieved_note && <p className="muted-line">{result.achieved_note}</p>}
+            {result.achieved_note && <p className="text-muted">{result.achieved_note}</p>}
           </ResultDetails>
         </div>
       )}
@@ -225,7 +225,7 @@ function RepairTimes({ result, typed, onType, onKeep }) {
         </table>
       </ScrollCue>
       {anyTyped && onKeep && (
-        <p className="muted-line">
+        <p className="text-muted">
           Typed times are for this calculation.{" "}
           <button type="button" className="link" onClick={onKeep}>Keep them on the blocks</button> (saved with the diagram).
         </p>

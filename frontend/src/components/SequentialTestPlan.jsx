@@ -76,7 +76,7 @@ function OcCharts({ result }) {
   return (
     <>
       <h3 className="demo-h">Operating characteristic</h3>
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         The chance a design passes, against how good it really is. At the target it is the consumer&apos;s risk; one
         minus it at the good design is the producer&apos;s risk.
       </p>
@@ -90,7 +90,7 @@ function OcCharts({ result }) {
           yaxis: { title: { text: "Chance of passing" }, range: [0, 1.04], tickformat: ".0%" } }}
       />
       <h3 className="demo-h">How long it runs</h3>
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         The average {mtbf ? "test time" : "number of units"} before the test decides, against how good the design
         really is. Designs near the middle take longest; clearly good or clearly bad ones are decided quickly.
       </p>
@@ -229,7 +229,7 @@ export default function SequentialTestPlan() {
           />
           <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
-        <p className="hint">
+        <p className="text-muted">
           The consumer&apos;s risk (one minus the confidence) is the chance a design only as good as the target
           passes. The producer&apos;s risk is the chance a good design fails. The closer the good design is to the
           target, the longer any test must run to tell them apart.

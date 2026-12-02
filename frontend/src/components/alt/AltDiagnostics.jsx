@@ -46,7 +46,7 @@ function useDiagnostics(modelId, use) {
 }
 
 function noOwnFits() {
-  return <p className="muted-line">Not stored with this model: fit it again to see each level's own fit.</p>;
+  return <p className="text-muted">Not stored with this model: fit it again to see each level's own fit.</p>;
 }
 
 // Each level's own shape (fitted to that level alone, with its interval, 90%)
@@ -162,7 +162,7 @@ function CompareTable({ diag, unit }) {
       </tbody>
     </table>
     {rows.some((r) => !r.current && !r.life_model_id) && (
-      <p className="mf-note">
+      <p className="text-muted sm mf-pad">
         Rows marked “for comparison only” are forms the check fits for reference; they aren't offered as models
         here ({rows.filter((r) => !r.current && !r.life_model_id).map((r) => NOT_OFFERED[r.name]
           ? r.name.toLowerCase() : null).filter(Boolean).join(", ") || "see each row"}: hover for why).
@@ -228,8 +228,8 @@ function BestFitCard({ results, onPick }) {
                  + "each fitted to the same data, and this model scored lowest."}
                footer={(sel.use_stress || sel.summary) && (
                  <>
-                   {sel.use_stress && <p className="muted-line">Use stress for the B10 column: {useWords}.</p>}
-                   {sel.summary && <p className="muted-line">{sel.summary}</p>}
+                   {sel.use_stress && <p className="text-muted">Use stress for the B10 column: {useWords}.</p>}
+                   {sel.summary && <p className="text-muted">{sel.summary}</p>}
                  </>
                )}>
       {/* The summary goes in the footer, so the table gets the card's height. */}
@@ -253,7 +253,7 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
   // fit) go under the check they are about.
   const notes = diag?.notes || [];
   const noteOf = (re) => notes.filter((n) => re.test(n));
-  const noteLines = (list) => list.map((n) => <p className="muted-line" key={n}>{n}</p>);
+  const noteLines = (list) => list.map((n) => <p className="text-muted" key={n}>{n}</p>);
   const stats = (r.gof || []).map((g) => `${g.label} ${formatNumber(g.value, { sig: 5 })}`);
   // Two columns of checks over the whole width: on a laptop screen each
   // question and verdict then takes a line or two, and the charts the rest.
@@ -264,9 +264,9 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
                  tone={shape?.tone} verdict={shape?.words || pending}
                  footer={r.distribution_id !== "exponential" && (
                    <>
-                     {shape?.detail && <p className="muted-line alt-shape-test">{shape.detail}</p>}
-                     {shape?.leftOut && <p className="muted-line">{shape.leftOut}</p>}
-                     <p className="muted-line">Dots: each level fitted alone, with its {ciPct(results, 0.9)} interval. Line and band: the model's one shape.</p>
+                     {shape?.detail && <p className="text-muted alt-shape-test">{shape.detail}</p>}
+                     {shape?.leftOut && <p className="text-muted">{shape.leftOut}</p>}
+                     <p className="text-muted">Dots: each level fitted alone, with its {ciPct(results, 0.9)} interval. Line and band: the model's one shape.</p>
                      {noteLines(noteOf(/common-shape/))}
                    </>
                  )}>
@@ -276,7 +276,7 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
                  tone={life?.tone} verdict={life?.words || pending}
                  footer={(
                    <>
-                     <p className="muted-line">Dots: each level's own life, with its {ciPct(results, 0.9)} interval. Diamonds: the life the model gives it.</p>
+                     <p className="text-muted">Dots: each level's own life, with its {ciPct(results, 0.9)} interval. Diamonds: the life the model gives it.</p>
                      {noteLines(noteOf(/life-stress test/))}
                    </>
                  )}>
@@ -288,9 +288,9 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
                  tone={compare?.tone} verdict={compare?.words || pending}
                  footer={(
                    <>
-                     {diag && <p className="muted-line">Lower AIC is better; under 2 apart, the data can't tell two models apart.</p>}
+                     {diag && <p className="text-muted">Lower AIC is better; under 2 apart, the data can't tell two models apart.</p>}
                      {stats.length > 0 && (
-                       <p className="muted-line alt-fit-stats">
+                       <p className="text-muted alt-fit-stats">
                          This model: {stats.join(" · ")}{r.n != null ? ` · ${formatCount(Number(r.n))} observations` : ""}.
                        </p>
                      )}
@@ -302,7 +302,7 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
       {modelId && <CheckCard question="How far is the use stress from the tested stresses?" term="extrapolation"
                  tone={distance?.tone} verdict={distance?.words || pending}
                  footer={plan && (
-                   <p className="muted-line">
+                   <p className="text-muted">
                      Testing again? <Link to={altPlanLink(modelId, use)}>Plan the next test from this fit</Link>.
                    </p>
                  )}>

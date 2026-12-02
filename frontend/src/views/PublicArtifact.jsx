@@ -175,7 +175,7 @@ export function Body({ collection, a, token, unlock, framed = false }) {
       return (
         <div className="card">
           {a.analysis ? <FaultTreeResult result={a.analysis} name={a.name} />
-            : <p className="muted-line">{a.analysis_error || "This fault tree couldn't be analysed."}</p>}
+            : <p className="text-muted">{a.analysis_error || "This fault tree couldn't be analysed."}</p>}
         </div>
       );
     case "reliability_predictions":
@@ -214,7 +214,7 @@ export function Body({ collection, a, token, unlock, framed = false }) {
               <PreviewTable columns={a.preview_columns} rows={a.preview} />
             </>
           ) : (
-            <p className="muted-line">No preview available.</p>
+            <p className="text-muted">No preview available.</p>
           )}
           {a.measurements?.preview?.length > 0 && (
             <>
@@ -285,7 +285,7 @@ function PasswordGate({ token, onUnlocked }) {
     <form className="card share-gate" onSubmit={onSubmit}>
       <div className="share-gate-icon"><LockIcon /></div>
       <h2>This share is password-protected</h2>
-      <p className="muted-line">Enter the password you were sent with the link.</p>
+      <p className="text-muted">Enter the password you were sent with the link.</p>
       <Field label="Password">
         <TextInput
           type="password"

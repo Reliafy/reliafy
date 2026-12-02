@@ -11,6 +11,7 @@ import Loading from "./ui/Loading.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // What a token may do. Each token carries a subset; a token created before
 // scopes existed carries all three.
@@ -96,7 +97,7 @@ export default function ApiAccessPanel() {
 
   return (
     <div className="set-section">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Personal tokens for scripts, cron jobs and AI agents. Give each token only what it
         needs: a token that only pushes data can't read your analyses. The{" "}
         <Link className="evidence-link" to="/api-docs">API reference</Link> has every
@@ -168,7 +169,7 @@ export default function ApiAccessPanel() {
                   label={<><b>{s.label}</b> — {s.hint}</>}
                 />
               ))}
-              {scopes.length === 0 && <p className="muted-line">Pick at least one.</p>}
+              {scopes.length === 0 && <p className="text-muted">Pick at least one.</p>}
             </fieldset>
             <div className="row token-form-acts">
               <Button onClick={onCreate} disabled={busy || scopes.length === 0}>
@@ -185,7 +186,7 @@ export default function ApiAccessPanel() {
         {tokens === null ? (
           <Loading />
         ) : tokens.length === 0 ? (
-          !creating && <p className="muted-line">No tokens yet.</p>
+          !creating && <EmptyState inline>No tokens yet.</EmptyState>
         ) : (
           <ScrollCue className="usage-table-wrap">
             <table className="table">

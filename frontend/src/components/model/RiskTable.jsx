@@ -94,7 +94,7 @@ export function RiskTable({
   empty = "No units are still running in the data.", sortCol = null, first = null,
 }) {
   const rows = riskOrder(given, labels, sortCol, first);
-  if (!rows.length) return <p className="mf-note">{empty}</p>;
+  if (!rows.length) return <p className="text-muted sm mf-pad">{empty}</p>;
   const columns = lead || [
     { id: "unit", label: "Unit", cell: (r) => r.id },
     { id: "age", label: `Age${unit ? ` (${unit})` : ""}`, num: true, cell: (r) => n3(r.age) },

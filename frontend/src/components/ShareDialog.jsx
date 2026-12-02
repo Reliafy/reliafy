@@ -206,7 +206,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
   return (
     <div className="pl-section">
       <label className="field-label">Public links</label>
-      <p className="muted-line" style={{ margin: "0.2rem 0 0.5rem" }}>
+      <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
         Anyone with a link can view it — no account needed. Read-only,
         revocable, and it includes the linked analyses this one relies on.
       </p>
@@ -258,7 +258,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
             />
           </Field>
         )}
-        {tooShort && <p className="muted-line pl-hint">Use at least 8 characters, or leave it blank.</p>}
+        {tooShort && <p className="text-muted xs pl-hint">Use at least 8 characters, or leave it blank.</p>}
         <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
           {busy ? "Working…" : links?.length ? "Create another link" : "Create public link"}
         </button>
@@ -334,7 +334,7 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
         </>
       }
     >
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Recipients get a read-only view — including any linked analyses this
         one relies on. They need a Reliafy account. You can revoke at any time.
       </p>
@@ -356,7 +356,7 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
         </button>
       </div>
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      {note && <p className="muted-line mb-0">{note}</p>}
+      {note && <p className="text-muted mb-0">{note}</p>}
 
       {shares && shares.length > 0 && (
         <div className="mt-3">

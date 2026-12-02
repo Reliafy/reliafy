@@ -16,6 +16,7 @@ import {
 } from "../explorerMissions.js";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./MissionSide.css";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The details beside the Missions tab's tree for the row picked (Derryn, 15 Nov 2026: "I want the
 // mission, and the phases to have their own details panel"), the Modelling tab's pattern: a mission
@@ -107,7 +108,7 @@ export default function MissionSide({ r, phone, expanded, onExpand, onCollapse, 
            title={r.ref.name || "(no name)"} headingRef={headingRef} sub={where}
            onExpand={onExpand} onCollapse={onCollapse} onClose={onClose} busy={busy}>
       <Panel.Section className="msd-body">
-        {viewOnly && <p className="rim-tquiet">{viewOnly}</p>}
+        {viewOnly && <p className="text-muted sm wrap-anywhere m-0">{viewOnly}</p>}
         {error && <p className="field-error" role="alert">Not saved: {error}</p>}
         {isCovRow(r) ? <CovDetails {...props} />
           : isRuleRow(r) ? <RuleDetails {...props} />
@@ -138,8 +139,8 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
   return (
     <>
       <section aria-label="The answer" className="msd-answer">
-        {!names.length ? <p className="rim-tquiet">{plain ? "No length yet: open it in the mission editor to give it one." : "No phases yet: add one to work the mission out."}</p>
-          : !res ? <p className="rim-tquiet">Working the mission out…</p>
+        {!names.length ? <p className="text-muted sm wrap-anywhere m-0">{plain ? "No length yet: open it in the mission editor to give it one." : "No phases yet: add one to work the mission out."}</p>
+          : !res ? <p className="text-muted sm wrap-anywhere m-0">Working the mission out…</p>
             : res.reliability == null ? (
               <p><Chip tone="warning">Needs values</Chip> {res.through ? `Worked out to the end of ${res.through.phase} (${pct(res.through.reliability)} still going).` : "A phase still needs covariate values."}</p>
             ) : (
@@ -147,11 +148,11 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
                 <span className="msd-figure">{completesText(m)}</span> chance of completing the mission
                 {placeholderTone(res) ? <> <Chip tone={placeholderTone(res)} title={placeholderTitle(res)}>Placeholders</Chip></> : null}
                 {/* Its one-sided lower bound on the line under the figure, the row form (format.md). */}
-                {lowerText ? <span className="rim-tquiet msd-sub">{lowerText}</span> : null}
+                {lowerText ? <span className="text-muted sm msd-sub wrap-anywhere">{lowerText}</span> : null}
               </p>
             )}
         {res?.models_changed?.length > 0 && <p className="ml-stale" role="note">{modelsChangedText(res)}</p>}
-        {res?.reliability != null && !m.out_of_date && !res.models_changed && <p className="rim-tquiet">{res.method === "simulated" ? "Simulated" : "Worked out exactly"} {plain ? `${startText(m).toLowerCase()}, ` : "from each block's model at its point values, "}over {lengthText(m.duration, m.unit)}.</p>}
+        {res?.reliability != null && !m.out_of_date && !res.models_changed && <p className="text-muted sm wrap-anywhere m-0">{res.method === "simulated" ? "Simulated" : "Worked out exactly"} {plain ? `${startText(m).toLowerCase()}, ` : "from each block's model at its point values, "}over {lengthText(m.duration, m.unit)}.</p>}
       </section>
       {m.out_of_date && <OutOfDate stale={m.out_of_date} busy={busy} onRefresh={viewOnly ? null : () => refresh()} />}
 
@@ -178,7 +179,7 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
               <tfoot><tr><td /><th scope="row">In all</th><td className="num">{lengthText(m.duration, m.unit)}</td><td className="num">{res?.reliability != null ? pct(res.reliability) : "—"}</td></tr></tfoot>
             </table>
           </div>
-        ) : <p className="rim-tquiet">None yet.</p>}
+        ) : <EmptyState inline>None yet.</EmptyState>}
         <div className="msd-actions">
           <button type="button" className="secondary sm" disabled={!!viewOnly || busy || names.length >= MAX_PHASES}
                   title={names.length >= MAX_PHASES ? `A mission has at most ${MAX_PHASES} phases.` : undefined}
@@ -262,13 +263,13 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
   return (
     <>
       <section aria-label="The answer" className="msd-answer">
-        {!pr ? <p className="rim-tquiet">Not worked out yet.</p>
+        {!pr ? <p className="text-muted sm wrap-anywhere m-0">Not worked out yet.</p>
           : pr.waiting ? <p><Chip tone="warning">Needs values</Chip> A covariate below needs a value before this phase can be worked out.</p>
             : (
               <p className="msd-big"><span className="msd-figure">{pr.completes == null ? "—" : pct(pr.completes)}</span> chance of getting through it, once started
-                {pr.atEnd != null && <span className="rim-tquiet msd-sub"> · the mission is still going at its end with {pct(pr.atEnd)}</span>}</p>
+                {pr.atEnd != null && <span className="text-muted sm msd-sub wrap-anywhere"> · the mission is still going at its end with {pct(pr.atEnd)}</span>}</p>
             )}
-        <p className="rim-tquiet">{phaseSettingsText(settings)}.</p>
+        <p className="text-muted sm wrap-anywhere m-0">{phaseSettingsText(settings)}.</p>
       </section>
 
       <form className="msd-form" onSubmit={(e) => {
@@ -317,7 +318,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
               );
             })}
           </ul>
-        ) : <p className="rim-tquiet">None: no life model in the mission&apos;s RBD takes covariates. A proportional-hazards, accelerated life or covariate model adds its own here.</p>}
+        ) : <p className="text-muted sm wrap-anywhere m-0">None: no life model in the mission&apos;s RBD takes covariates. A proportional-hazards, accelerated life or covariate model adds its own here.</p>}
       </section>
 
       <section aria-labelledby={`msd-rule-${r.key}`}>
@@ -331,7 +332,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
               </li>
             ))}
           </ul>
-        ) : <p className="rim-tquiet">None: every block is working in this phase.</p>}
+        ) : <p className="text-muted sm wrap-anywhere m-0">None: every block is working in this phase.</p>}
         {adding ? (
           <RuleForm blocks={free} busy={busy} onCancel={() => setAdding(false)}
                     onSave={async ({ block, state, dormancy, start }) => {
@@ -420,7 +421,7 @@ function RuleDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
   return (
     <>
       <p className="msd-big"><span className="msd-figure-sm">{ruleText(rule)}</span> in {phase.name}</p>
-      <p className="rim-tquiet">Blocks without a rule are working (running, ageing, able to fail). This one is set for this phase only; the block keeps its age across the whole mission.</p>
+      <p className="text-muted sm wrap-anywhere m-0">Blocks without a rule are working (running, ageing, able to fail). This one is set for this phase only; the block keeps its age across the whole mission.</p>
       {viewOnly ? null : (
         <RuleForm key={r.key} initial={rule} busy={busy}
                   onSave={({ state, dormancy, start }) => savePhases(atPhase(phase.index, (p) => withBlockState(p, rule.block, state, dormancy, start)),
@@ -448,7 +449,7 @@ function CovDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
     <>
       <p className="msd-big">
         {st.flag === "needs" ? <Chip tone="warning">Needs a value</Chip>
-          : st.flag === "unset" ? <><Chip tone="neutral">Not set</Chip> <span className="rim-tquiet">{st.title}{cov.used != null ? `: ${covValueText(cov.used, unit)}` : ""}.</span></>
+          : st.flag === "unset" ? <><Chip tone="neutral">Not set</Chip> <span className="text-muted sm wrap-anywhere">{st.title}{cov.used != null ? `: ${covValueText(cov.used, unit)}` : ""}.</span></>
             : <span className="msd-figure-sm">{st.text}</span>}
       </p>
       <form className="msd-form" onSubmit={(e) => {
@@ -480,7 +481,7 @@ function CovDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
       <section aria-label="What it feeds">
         <h3 className="ml-h">Feeds</h3>
         <p className="msd-line">{(cov.feeds || []).join(", ") || "—"}{cov.role ? ` · ${cap(cov.role)} covariate` : ""}</p>
-        <p className="rim-tquiet">It comes from the life models in the mission&apos;s RBD, so it&apos;s listed in every phase and goes when no model uses it. A block&apos;s own value for a phase is set in the mission editor.</p>
+        <p className="text-muted sm wrap-anywhere m-0">It comes from the life models in the mission&apos;s RBD, so it&apos;s listed in every phase and goes when no model uses it. A block&apos;s own value for a phase is set in the mission editor.</p>
       </section>
     </>
   );

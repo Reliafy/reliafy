@@ -35,7 +35,7 @@ function Curve({ result }) {
   return (
     <>
       <h3 className="demo-h">{isPower ? "Power against test size" : "What it can detect against test size"}</h3>
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         {isPower
           ? "The chance of detecting the change, against how much testing you do. The dashed line is the power asked for."
           : "The smallest drop in the failure rate that would reliably show, against the operating time after the change."}
@@ -187,7 +187,7 @@ export default function ComparisonPlan() {
                     label="Only looking for an improvement" />
           <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
-        <p className="hint">
+        <p className="text-muted">
           Power is the chance the test detects the change if it is real; 80% is usual. Operating time is the
           fleet&apos;s total: ten units for 100 hours is 1,000 hours.
         </p>

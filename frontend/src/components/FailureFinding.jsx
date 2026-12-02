@@ -101,7 +101,7 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
         <ModelPicker label="Non-repairable model of the hidden function" value={model} onChange={pickModel} preferSaved wanted={wanted}
                      onSource={setSource} meanEntry="Mean life (MTBF)" unit={strategyUnit(model, unit) || ""} />
         {isRegression && (
-          <p className="hint">Pick a plain distribution — proportional-hazards models aren't supported here.</p>
+          <p className="text-muted">Pick a plain distribution — proportional-hazards models aren't supported here.</p>
         )}
         <div className="strategy-costs">
           <PercentField label="Target availability" value={availability} onChange={setAvailability}
@@ -136,7 +136,7 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
       {error && <Callout tone="danger">{error}</Callout>}
 
       {result?.calendar && (
-        <p className="hint" data-testid="ffi-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>
+        <p className="text-muted" data-testid="ffi-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>
       )}
       {result && (
         <FfiResult

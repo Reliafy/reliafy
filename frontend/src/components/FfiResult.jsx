@@ -71,7 +71,7 @@ export default function FfiResult({ result, actions = null, stale = false }) {
         ]}
       >
         {legacy ? (
-          <p className="rs-note">
+          <p className="text-muted sm mt-1 mb-0">
             A hidden failure (a protective device) stays undetected until the function is demanded or
             checked. Testing every {every} keeps its average unavailability near{" "}
             {formatPercent(1 - result.target_availability)}. Interval = 2 × (1 − availability) × MTTF ={" "}
@@ -80,7 +80,7 @@ export default function FfiResult({ result, actions = null, stale = false }) {
           </p>
         ) : (
           <>
-            <p className="rs-note">
+            <p className="text-muted sm mt-1 mb-0">
               A hidden failure stays undetected until the device is demanded or tested. The interval is the longest
               that keeps the share of time the device sits failed and unnoticed at{" "}
               {formatTarget(1 - result.target_availability)}, worked out from the model's own curve:{" "}
@@ -89,8 +89,8 @@ export default function FfiResult({ result, actions = null, stale = false }) {
                 : "with a working device left as it was, it builds up until a test finds the failure."}
               {result.test_duration > 0 && " Time off-line for the test counts as unavailable."}
             </p>
-            {bound && <p className="rs-note">{result.bound_note}</p>}
-            {!bound && result.bound_note && <p className="rs-note">{result.bound_note}</p>}
+            {bound && <p className="text-muted sm mt-1 mb-0">{result.bound_note}</p>}
+            {!bound && result.bound_note && <p className="text-muted sm mt-1 mb-0">{result.bound_note}</p>}
           </>
         )}
       </ResultDetails>

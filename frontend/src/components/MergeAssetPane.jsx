@@ -82,12 +82,12 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
     <TablePane title="Merge into another asset" subject={source.name || "(no name)"} phone={phone} busy={busy}
                headingRef={headingRef} onClose={onClose} className="merge-pane">
       <div className="merge-asset">
-        <p className="rim-tquiet ma-intro">
+        <p className="text-muted sm ma-intro wrap-anywhere">
           {source.name || "This asset"} becomes part of another asset, with everything inside it: history, readings,
           tasks, RCM and what&apos;s fitted all come along. To split it off again, use <b>Make this its own asset…</b> on
           its row there.
         </p>
-        {readOnly && <p className="rim-tquiet" role="note">{readOnly}</p>}
+        {readOnly && <p className="text-muted sm wrap-anywhere m-0" role="note">{readOnly}</p>}
 
         <section className="ma-step" aria-labelledby="ma-target">
           <h3 id="ma-target" className="ma-title">1. The asset it joins</h3>
@@ -112,7 +112,7 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
         {target && (
           <section className="ma-step" aria-labelledby="ma-spot">
             <h3 id="ma-spot" className="ma-title">2. Where it goes in {target.name || "(no name)"}</h3>
-            <p className="rim-tquiet">Pick {kindWord} in {target.name || "that asset"}.</p>
+            <p className="text-muted sm wrap-anywhere m-0">Pick {kindWord} in {target.name || "that asset"}.</p>
             <ListSearch value={spotQuery} onChange={setSpotQuery} placeholder="Name, tag or a row above it"
                         label={`Search ${target.name || "the asset"}`} className="ma-search" />
             {treeError && <p className="field-error" role="alert">{treeError}</p>}

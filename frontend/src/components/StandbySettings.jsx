@@ -74,7 +74,7 @@ function UnitRow({ unit, timeUnit, fallback, onChange, shared = false }) {
           autoPick={false}
         />
       ) : (
-        <p className="hint standby-unit-model">{fallback ? lifeLine(fallback, timeUnit) : "No model yet"}</p>
+        <p className="text-muted sm standby-unit-model">{fallback ? lifeLine(fallback, timeUnit) : "No model yet"}</p>
       )}
     </li>
   );
@@ -180,11 +180,11 @@ export default function StandbySettings({ initial, model, repairable = false, un
       {!repairable && route && (
         <div className={`standby-route${route.route === "simulated" ? " is-sim" : ""}`} role="status">
           {exact && route.route !== "error" && (
-            <p className="hint">
+            <p className="text-muted sm">
               Worked out {route.route === "exact" ? "exactly" : "numerically"} — free.
             </p>
           )}
-          {route.route === "error" && <p className="hint rbd-limit">{route.reason}</p>}
+          {route.route === "error" && <p className="text-muted rbd-limit">{route.reason}</p>}
           {route.route === "simulated" && (
             <>
               <p className="rbd-limit">{route.reason}</p>
@@ -217,11 +217,11 @@ export default function StandbySettings({ initial, model, repairable = false, un
           </Field>
         )}
       </div>
-      {!validRunning && <p className="hint rbd-limit" role="alert">Units running must be a whole number, 1 or more.</p>}
-      {!validSpares && <p className="hint rbd-limit" role="alert">Spares must be a whole number, 1 or more.</p>}
-      {!validDorm && <p className="hint rbd-limit" role="alert">A warm spare's dormancy factor is between 0 and 1, e.g. 0.3.</p>}
-      {!validProb && <p className="hint rbd-limit" role="alert">The chance a spare starts is between 0 and 1, e.g. 0.97.</p>}
-      {takesStart && <p className="hint standby-start-hint">{COLD_START_HINT}</p>}
+      {!validRunning && <p className="text-muted rbd-limit" role="alert">Units running must be a whole number, 1 or more.</p>}
+      {!validSpares && <p className="text-muted rbd-limit" role="alert">Spares must be a whole number, 1 or more.</p>}
+      {!validDorm && <p className="text-muted rbd-limit" role="alert">A warm spare's dormancy factor is between 0 and 1, e.g. 0.3.</p>}
+      {!validProb && <p className="text-muted rbd-limit" role="alert">The chance a spare starts is between 0 and 1, e.g. 0.97.</p>}
+      {takesStart && <p className="text-muted standby-start-hint">{COLD_START_HINT}</p>}
       <div className="standby-kind">
         <SegmentedControl
           label="Standby type"
@@ -229,7 +229,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
           onChange={setKind}
           options={KINDS.map((k) => ({ value: k.id, label: k.label }))}
         />
-        <p className="hint">{KINDS.find((k) => k.id === kind).hint}</p>
+        <p className="text-muted sm">{KINDS.find((k) => k.id === kind).hint}</p>
       </div>
 
       {!repairable && (
@@ -237,7 +237,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
               summary={ownSummary(units, standbyModel)}>
           {ownAllowed ? (
             <>
-              <p className="hint">
+              <p className="text-muted sm">
                 Every unit fails by the block's model unless you give it its own: an older duty unit, a smaller
                 spare. Spares are switched in in this order.
               </p>
@@ -262,7 +262,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
               </ul>
             </>
           ) : (
-            <p className="hint">
+            <p className="text-muted sm">
               Units take a model of their own when the block has at most {MAX_OWN_UNITS} units; this one has {total}.
             </p>
           )}

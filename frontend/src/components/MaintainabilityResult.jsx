@@ -61,7 +61,7 @@ export default function MaintainabilityResult({ result, actions }) {
 
       <section className="mp-section">
         <h3>Where the repair time goes</h3>
-        <p className="muted-line">Each element's share of the mean repair time, over every line, weighted the same way.</p>
+        <p className="text-muted">Each element's share of the mean repair time, over every line, weighted the same way.</p>
         <div className="maint-scroll">
           <table className="table">
             <thead><tr><th>Element</th><th className="num">Time ({unit})</th><th className="num">Share</th><th className="mp-barcol"><span className="sr-only">Share</span></th></tr></thead>
@@ -81,7 +81,7 @@ export default function MaintainabilityResult({ result, actions }) {
 
       <section className="mp-section">
         <h3>What takes the time: the lines, largest share first</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           A line's share is its failure rate × quantity × repair time, out of the total. Shorten the repair of the
           lines at the top, or make them fail less often, and the mean repair time comes down most.
         </p>
@@ -121,7 +121,7 @@ export default function MaintainabilityResult({ result, actions }) {
       {result.assemblies?.length > 0 && (
         <section className="mp-section">
           <h3>By assembly</h3>
-          <p className="muted-line">Each assembly's lines together: its own mean repair time and its share of the total.</p>
+          <p className="text-muted">Each assembly's lines together: its own mean repair time and its share of the total.</p>
           <div className="maint-scroll">
             <table className="table">
               <thead>
@@ -198,7 +198,7 @@ export default function MaintainabilityResult({ result, actions }) {
             </tbody>
           </table>
         </div>
-        <p className="muted-line">
+        <p className="text-muted">
           Mct = Σ(λ·q·MTTR) ÷ Σ(λ·q). M_max: each line's repair time is lognormal with its MTTR as the mean and its
           spread; the system's repair time is the mix of the lines' (weighted by λ·q), and M_max is that mix's {p} point.
           Inherent availability = MTBF ÷ (MTBF + Mct), both in hours.

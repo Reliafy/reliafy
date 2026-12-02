@@ -179,7 +179,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const u = unit ? ` ${unitAbbr(unit) || unit}` : "";
   const footer = rateAsk ? (
     <>
-      <span className="hint is-warn" role="alert">
+      <span className="text-muted sm is-warn" role="alert">
         ! A failure rate of {formatPlain(rateAsk.value)} per {unit ? singular(unit) : "unit of time"} is a mean life of{" "}
         {formatPlain(1 / rateAsk.value)}{u}. Save it as it is? (Right for a rate in days or years; for an
         MTBF of {formatPlain(rateAsk.value)}{u}, go back and use “Enter {formatPlain(rateAsk.value)} as the mean life”.)
@@ -191,7 +191,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
     </>
   ) : (
     <>
-      <span className="hint">
+      <span className="text-muted">
         {repairable ? (
           <button type="button" className="link" onClick={() => openGuide("repairable-availability")}>
             How do I model availability?
@@ -263,7 +263,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                     title="For structure such as a frame, a base or a housing: it needs no life model or repair time, and the system never fails or goes down because of it."
                     label={<>Never fails <span className="muted">— leave it out of the model (a frame, a base)</span></>} />
           {neverFails && (
-            <p className="hint m-0">
+            <p className="text-muted m-0">
               It counts as always working: no life model{repairable ? " or repair time" : ""} is needed, and it never brings
               the system down. Untick it to give it a model. (The same as Status › Working on the block’s menu.)
             </p>

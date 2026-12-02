@@ -129,7 +129,7 @@
 }
 .mf-l3-main { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .mf-l3-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.mf-l3-toolbar .muted-line { margin: 0; }
+.mf-l3-toolbar .text-muted { margin: 0; }
 .mf-checks {
   flex: 1 1 auto;
   min-height: 0;
@@ -175,7 +175,7 @@
 .mf-l3-side > .mf-check { flex: none; }
 .mf-l3-side > .mf-check > .mf-check-body { flex: none; }
 .mf-check-foot { flex: none; padding-top: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
-.mf-check-foot .muted-line { margin: 0; }
+.mf-check-foot .text-muted { margin: 0; }
 
 /* L5: a table that scrolls inside its card, a panel beside it. */
 .detail-panel.mf-l5 {
@@ -219,8 +219,9 @@
 .mf-scroll:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 .mf-scroll thead th { position: sticky; top: 0; z-index: var(--z-raised); background: var(--table-head-bg); }
 .mf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mf-note { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
-.mf-note + .mf-note { padding-top: 0; }
+/* A muted line's slot in a model frame panel (layout only; the words are text-muted sm). */
+.mf-pad { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); }
+.mf-pad + .mf-pad { padding-top: 0; }
 .mf-flex-none { flex: none; }
 
 /* The Calculator (L4) inside the frame: the chart fills the column. */
@@ -330,7 +331,7 @@
 
 /* A check's headline figure (Harrell's C, the Brier score). */
 .mf-big-number { margin: var(--space-1-5) 0 var(--space-0-5); font-size: var(--fs-24); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-.mf-check-body .muted-line { margin: 0; }
+.mf-check-body .text-muted { margin: 0; }
 
 /* The fit wizard's result: the answer line and Use this model over the tabs. */
 .mf-wizard-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
@@ -362,7 +363,7 @@ html.print-layout .app.model-frame { height: auto !important; overflow: visible 
 .compare-guidance { margin-top: var(--space-1-5); }
 
 /* A library model's failure rate and its spread across plants, in words first. */
-.mf-note.model-chars-spread { color: var(--text); font-size: var(--fs-14); }
+.model-chars-spread { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
 .calc-spread-words { margin: calc(-1 * var(--space-1)) 0 var(--space-2); }
 
 /* The risk table (RiskTable.jsx): a unit's name and its figures stay on one

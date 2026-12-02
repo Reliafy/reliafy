@@ -39,7 +39,7 @@ export default function ModelNotFound({ id, kind }) {
 
   const own = modelPage(kind);
   if (state === "looking") {
-    return <div className="mf-body mf-single"><p className="muted-line">Looking for this model…</p></div>;
+    return <div className="mf-body mf-single"><p className="text-muted">Looking for this model…</p></div>;
   }
   if (state !== "missing") {
     return (

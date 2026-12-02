@@ -230,7 +230,7 @@ export default function ReliabilityPredictionNew() {
             <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Where the parts list came from, what's left out…" />
           </Field>
           {product && (
-            <p className="hint">
+            <p className="text-muted">
               From the product <b>{product.name}</b>{product.rev ? `, rev ${product.rev}` : ""}{product.part_number ? ` (part ${product.part_number})` : ""}
               {product.id && maintenance ? <> · <Link to={productPath(product.id, "parts")}>its parts list</Link></> : null}.
             </p>
@@ -321,7 +321,7 @@ export default function ReliabilityPredictionNew() {
               </tbody>
             </table>
           </div>
-          <p className="hint pred-count">
+          <p className="text-muted pred-count">
             {typed.length} {typed.length === 1 ? "line" : "lines"}, {assigned} with a part type or a rate{leftOut ? `, ${leftOut} not electronic` : ""}.
             {" "}The handbook covers electronic parts only: tick “Not electronic” for mechanical parts (airframe, propellers) to leave them out,
             and give a part it doesn’t have (a battery) a rate of your own. Lines with neither stay in the list and are left out of the total.
@@ -331,9 +331,9 @@ export default function ReliabilityPredictionNew() {
 
       <div className="pred-actions">
         <button onClick={calculate} disabled={Boolean(problem) || computing}>{computing ? "Calculating…" : "Calculate"}</button>
-        {problem && <span className="hint">{problem}</span>}
-        {!problem && stale && <span className="hint">The inputs changed: calculate again before saving.</span>}
-        {!problem && results && !stale && !name.trim() && <span className="hint">Give it a name, then Save prediction.</span>}
+        {problem && <span className="text-muted">{problem}</span>}
+        {!problem && stale && <span className="text-muted">The inputs changed: calculate again before saving.</span>}
+        {!problem && results && !stale && !name.trim() && <span className="text-muted">Give it a name, then Save prediction.</span>}
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
       <CapRefusal error={capError} />

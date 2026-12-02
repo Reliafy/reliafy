@@ -51,7 +51,7 @@ export function FleetStrategyFields({ settings, unit, readOnly, onSetting }) {
         {kind === "age" && field("planned_cost", costLabel("Cost of a planned replacement", workspaceCurrency()),
                                  { placeholder: "optional" })}
       </div>
-      <p className="muted-line mb-0">
+      <p className="text-muted mb-0">
         {kind === "age"
           ? "Items already past the age are replaced in the first period. With the costs, the forecast adds what the strategy costs a year."
           : "With the cost of a failure, the forecast adds what failures cost a year."}
@@ -119,7 +119,7 @@ function CountsByYear({ forecast, st }) {
                 <tr key={y.year}>
                   <td>
                     Year {y.year}
-                    <span className="hint"> ({word}s {y.from_period}–{y.to_period}{y.complete ? "" : ", part year"})</span>
+                    <span className="text-muted"> ({word}s {y.from_period}–{y.to_period}{y.complete ? "" : ", part year"})</span>
                   </td>
                   <td className="num">{count(y.failures)}</td>
                   <td className="num">{countRange(y.failures)}</td>
@@ -131,7 +131,7 @@ function CountsByYear({ forecast, st }) {
           </table>
         </ScrollCue>
       )}
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         {repairable
           ? `Each year's count from the same model as the forecast. Ranges are ${level}.`
           : `Exact, given the model: each item's chance of failing in that year. Ranges are ${level}.`}
@@ -207,7 +207,7 @@ export default function FleetStrategyCard({ forecast }) {
                 <tr key={y.year}>
                   <td>
                     Year {y.year}
-                    <span className="hint"> ({word}s {y.from_period}–{y.to_period}{y.complete ? "" : ", part year"})</span>
+                    <span className="text-muted"> ({word}s {y.from_period}–{y.to_period}{y.complete ? "" : ", part year"})</span>
                   </td>
                   <td className="num">{count(y.failures)}</td>
                   {age && <td className="num">{count(y.planned)}</td>}
@@ -220,7 +220,7 @@ export default function FleetStrategyCard({ forecast }) {
           </table>
         </ScrollCue>
       )}
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         {forecast.interval_method === "exact" && !age ? (
           <>Exact for a constant failure rate: each item fails, on average, once per mean life of use, whatever
             its age, and the counts follow a Poisson distribution. Ranges are {level}.</>

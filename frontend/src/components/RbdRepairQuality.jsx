@@ -59,7 +59,7 @@ export default function RbdRepairQuality({ initial, onChange }) {
     <Panel.Section title="Repair quality" summary={summary} defaultOpen={imperfect} bodyClassName="rbd-rq">
         <SegmentedControl label="Repair quality" value={model} onChange={setModel}
                           options={MODELS.map(({ value, label }) => ({ value, label }))} />
-        <p className="hint">{MODELS.find((m) => m.value === model).hint}</p>
+        <p className="text-muted">{MODELS.find((m) => m.value === model).hint}</p>
         {imperfect && (
           <>
             <div className="param-fields">
@@ -72,20 +72,20 @@ export default function RbdRepairQuality({ initial, onChange }) {
                            onChange={(e) => setN(e.target.value)} />
               </Field>
             </div>
-            {!validQ && <p className="hint">q must be from 0 to 1.</p>}
+            {!validQ && <p className="text-muted">q must be from 0 to 1.</p>}
             {validQ && (
-              <p className="hint" aria-live="polite">
+              <p className="text-muted" aria-live="polite">
                 q = {qNum}: each repair restores {Math.round((1 - qNum) * 100)}% of{" "}
                 {model === "kijima1" ? "the age gained since the last repair" : "the system's age"}. A fitted
                 repairable model's page gives its q beside the same percentage.
               </p>
             )}
             {validQ && !validN && (
-              <p className="hint">
+              <p className="text-muted">
                 {qNum > 0 ? "The failure number must be a whole number, 1 or more." : "Replacing at a failure needs q above 0."}
               </p>
             )}
-            <p className="hint">
+            <p className="text-muted">
               A block repaired this way has no exact long-run figures: its availability and costs are simulated.
               A replacement charges the replacement cost, every failure the repair cost.
             </p>

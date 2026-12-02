@@ -51,7 +51,7 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   const d = await chooseFile(page, name);
   const result = d.getByTestId("rcm-import-result");
   await expect(result).toContainText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks");
-  await expect(d.locator(".modal-foot .hint")).toHaveText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks.");
+  await expect(d.locator(".modal-foot .text-muted")).toHaveText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks.");
   await expect(d.getByText("Severity", { exact: true }).first()).toBeVisible(); // kept in the notes
   await result.scrollIntoViewIfNeeded();
   await shot(page, "rcm-import-2-preview-1280");
@@ -72,7 +72,7 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   await expect(again.getByTestId("rcm-import-result")).toContainText(`Nothing new: it's all on ${name} already.`);
   await expect(again.getByTestId("rcm-import-result")).toContainText("Already there, left as they are: 2 functions · 3 functional failures · 4 failure modes.");
   await expect(again.getByRole("button", { name: `Add to “${name}”` })).toBeDisabled();
-  await expect(again.locator(".modal-foot .hint")).toHaveText("Nothing new to add.");
+  await expect(again.locator(".modal-foot .text-muted")).toHaveText("Nothing new to add.");
   await again.getByRole("button", { name: "Back" }).click();
   await page.keyboard.press("Escape");
   await expect(again).toHaveCount(0);

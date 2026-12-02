@@ -84,7 +84,7 @@ export default function CovariateBindPane({ position, binding, name = "", link =
                            fix={{ fixed: fix, onFix: (k, on) => { setFix((f) => ({ ...f, [k]: on })); touch(); } }}
                            onRole={LIBRARY_SOURCES.includes(binding.source) ? null : (k, r) => { setRoles((x) => ({ ...x, [k]: r })); touch(); }} />
         )}
-        {inputs && inputs.length === 0 && <p className="rim-tquiet">It needs no covariates: it’s saved as a constant-rate model here.</p>}
+        {inputs && inputs.length === 0 && <p className="text-muted sm wrap-anywhere m-0">It needs no covariates: it’s saved as a constant-rate model here.</p>}
         {inputs && inputs.length > 0 && <p className="bind-sum" role="status">{bindSummary(binding.source, shown, fix, values)}</p>}
         {constant && (
           <Field label="Adjust for conditions here" optional error={hrAsk.error || null}

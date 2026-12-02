@@ -7,7 +7,7 @@
 }
 .rbd-block-dlg > .modal-body > .rbd-dlg-name { margin: 0; }
 .rbd-block-dlg .pnl-sec-body .param-fields { margin-top: 0; }
-.rbd-block-dlg .pnl-sec-body .hint, .rbd-block-dlg .pnl-sec-bare .hint { margin: 0; }
+.rbd-block-dlg .pnl-sec-body .text-muted, .rbd-block-dlg .pnl-sec-bare .text-muted { margin: 0; }
 .rbd-block-dlg .pnl-sec .rbd-instant-repair { margin: 0; }
 .rbd-dlg-plan { align-items: flex-start; }
 .rbd-dlg-plan > p { margin: 0; }

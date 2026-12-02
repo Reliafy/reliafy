@@ -112,20 +112,20 @@ export function PerDemandPanel({ result }) {
         </ScrollCue>
       )}
       {d.success_run ? (
-        <p className="muted-line" style={{ margin: "0.5rem 0 0" }}>
+        <p className="text-muted" style={{ margin: "0.5rem 0 0" }}>
           Success run — {d.demands} demand{d.demands === 1 ? "" : "s"} with zero failures
           demonstrates a reliability <b>{formatBound(null, { lower: d.success_run.reliability_lower }, { side: "lower", level: d.success_run.confidence, form: "bracket", fmt: pct })}</b>,
           from R ≥ (1 − C)<sup>1/n</sup>. {PER_DEMAND_USE}
         </p>
       ) : exact ? (
-        <p className="muted-line" style={{ margin: "0.5rem 0 0" }}>
+        <p className="text-muted" style={{ margin: "0.5rem 0 0" }}>
           Estimated from {d.failures} failure{d.failures === 1 ? "" : "s"} in {d.demands} demands
           {batches.length > 1 ? `, pooled over ${batches.length} batches (one failure probability for all)` : ""}.
           Bounds are exact (Clopper-Pearson) at {c}% confidence: the ranges are two-sided, the lower bound
           one-sided. {PER_DEMAND_USE}
         </p>
       ) : (
-        <p className="muted-line" style={{ margin: "0.5rem 0 0" }}>
+        <p className="text-muted" style={{ margin: "0.5rem 0 0" }}>
           Estimated from {d.failures} failure{d.failures === 1 ? "" : "s"} in {d.demands} demands
           (Binomial, Wilson 95% interval). {PER_DEMAND_USE}
         </p>

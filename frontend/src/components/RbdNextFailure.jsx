@@ -30,7 +30,7 @@ export default function RbdNextFailure({ result, unit }) {
         Next system failure from now
       </div>
       {nf.down_now > 0 && (
-        <p className="muted-line m-0">
+        <p className="text-muted m-0">
           The system is down now{nf.down_now < 1 ? ` in ${fmtPct(nf.down_now)} of the histories` : ""}: its next
           failure is counted from now, after it is restored.
         </p>
@@ -82,7 +82,7 @@ export default function RbdNextFailure({ result, unit }) {
           ))}
         </div>
       )}
-      <p className="muted-line" style={{ margin: "8px 0 0" }}>
+      <p className="text-muted" style={{ margin: "8px 0 0" }}>
         {formatCount(nf.n_simulations)} simulated histories from the blocks' states now, over {formatNumber(nf.window, { sig: 4 })}
         {u}. Each block's share is how often its failure was the one that took the system down first.
         {nf.mean_is_lower_bound

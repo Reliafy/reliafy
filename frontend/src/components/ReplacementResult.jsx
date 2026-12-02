@@ -111,12 +111,12 @@ export default function ReplacementResult({ result, name = null, actions = null,
           yearly?.run_to_failure_per_year != null && { label: "Run to failure a year, per unit", value: money(yearly.run_to_failure_per_year) },
         ]}
       >
-        <p className="rs-note">Cost rates are long-run costs per {per}.</p>
-        <p className="rs-note">
+        <p className="text-muted sm mt-1 mb-0">Cost rates are long-run costs per {per}.</p>
+        <p className="text-muted sm mt-1 mb-0">
           Replacing at planned shutdowns? Use the <Link to="/strategy/replacement?mode=calendar">shutdown rule</Link>:
           replace at the shutdown if older than a set age.
         </p>
-        {result.optimal_time_range_note && <p className="rs-note">{result.optimal_time_range_note}</p>}
+        {result.optimal_time_range_note && <p className="text-muted sm mt-1 mb-0">{result.optimal_time_range_note}</p>}
       </ResultDetails>
     </>
   );

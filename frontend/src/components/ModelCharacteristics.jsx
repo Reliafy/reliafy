@@ -139,14 +139,14 @@ function BLivesCard({ life, level, pending, unit, noun = "time", credible = fals
                : pending ? "…" : b.lower_note ? "no bound" : null,
              title: b.lower_note || `${b.label}: the ${noun} by which ${Math.round(b.p * 100)}% have failed`,
            }))}>
-      {!rows.length && <p className="mf-note">{pending ? "Working out the B-lives…" : "This model gives no B-lives."}</p>}
+      {!rows.length && <p className="text-muted sm mf-pad">{pending ? "Working out the B-lives…" : "This model gives no B-lives."}</p>}
       {rows.some((b) => b.between) && (
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           Inspection data: each B-life is the interval between the two inspections it falls in; the data can&apos;t
           say where within it.{rows.some((b) => b.lower_note) ? ` ${rows.find((b) => b.lower_note).lower_note}` : ""}
         </p>
       )}
-      <p className="mf-note">
+      <p className="text-muted sm mf-pad">
         B10 is the {noun} by which 10% have failed (90% still running): the usual design life.
       </p>
     </Panel>
@@ -221,8 +221,8 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
     <div className="detail-panel mf-l6 model-chars">
       {spread && (
         <Panel mode="inline" compact className="model-chars-card" title="Failure rate">
-          <p className="mf-note model-chars-spread">{spreadWords(spread)}</p>
-          <p className="mf-note">
+          <p className="mf-pad model-chars-spread">{spreadWords(spread)}</p>
+          <p className="text-muted sm mf-pad">
             The ranges here are that spread from plant to plant, as the source gives it, not confidence or credible
             intervals from a fit: reliability at a time lies between e<sup>−λ95·t</sup> and e<sup>−λ5·t</sup>, the mean
             life between 1/λ95 and 1/λ5.
@@ -244,7 +244,7 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
                key, label, value, bound: sub,
                title: bound ? `${label}: ${withUnit(answer.value)}; ${bound}.` : undefined,
              }))}>
-        {rows.map(([key, , , , note]) => note && <p className="mf-note" key={`${key}-note`}>{note}</p>)}
+        {rows.map(([key, , , , note]) => note && <p className="text-muted sm mf-pad" key={`${key}-note`}>{note}</p>)}
         {np && life && horizon != null && (
           <div className="model-chars-input">
             <HorizonInput tau={horizon} unit={unit} onChange={setTau} />
@@ -261,9 +261,9 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
             {answer.kind === "none" && median != null && (
               <p>The median (B50, when half have failed) is <b>{withUnit(median)}{also(median)}</b>: quote that instead.</p>
             )}
-            {answer.caveat && <p className="hint">{answer.caveat}</p>}
-            {unavailable && <p className="hint">{unavailable}</p>}
-            {life.bounds_note && !spread && <p className="muted-line">{life.bounds_note}</p>}
+            {answer.caveat && <p className="text-muted">{answer.caveat}</p>}
+            {unavailable && <p className="text-muted">{unavailable}</p>}
+            {life.bounds_note && !spread && <p className="text-muted">{life.bounds_note}</p>}
           </div>
         )}
         {life && <FriendlyUnitSwitch unit={result.unit} value={friendly} className="model-chars-friendly" />}
@@ -293,8 +293,8 @@ function CredibleParams({ result, label, name = "" }) {
              const v = paramView(result, p);
              return { key: p.name, label: v.label, value: v.value, bound: v.ci ? `${v.ci} · ${label}` : null };
            })}>
-      {result.bayes?.label && <p className="mf-note">{result.bayes.label}. {result.bayes.words}</p>}
-      {result.plot_note && <p className="mf-note">{result.plot_note}</p>}
+      {result.bayes?.label && <p className="text-muted sm mf-pad">{result.bayes.label}. {result.bayes.words}</p>}
+      {result.plot_note && <p className="text-muted sm mf-pad">{result.plot_note}</p>}
     </Panel>
   );
 }
@@ -336,12 +336,12 @@ function RegressionCharacteristics({ result, level, onLevel, calc, onCalc }) {
     <div className="detail-panel mf-l6 model-chars">
       <Panel mode="inline" compact className="model-chars-card" title="At these covariates"
              aside={fns.life_path && <LevelSelect level={lvl} onLevel={onLevel} />}>
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           A regression model's life depends on the covariates. These figures are at <b>{at || "the defaults"}</b>
           {calc?.series?.length > 1 ? " (the Calculator's first combination)" : ""}.
           {onCalc && <> <button type="button" className="link" onClick={onCalc}>Change them in the Calculator ›</button></>}
         </p>
-        {sharesShape(result) && <p className="mf-note">{SHARED_SHAPE_NOTE}</p>}
+        {sharesShape(result) && <p className="text-muted sm mf-pad">{SHARED_SHAPE_NOTE}</p>}
       </Panel>
       {fns.life_path ? (
         <div className="model-chars-card rl-wrap">
@@ -350,7 +350,7 @@ function RegressionCharacteristics({ result, level, onLevel, calc, onCalc }) {
       ) : (
         <>
           <BLivesCard life={{ b_lives: read || [] }} level={lvl} pending={false} unit={unit} />
-          {fns.life_note && <p className="hint model-chars-note">{fns.life_note}</p>}
+          {fns.life_note && <p className="text-muted model-chars-note">{fns.life_note}</p>}
         </>
       )}
     </div>
@@ -388,8 +388,8 @@ function TvcCharacteristics({ result, tvc, onCalc }) {
                  value: res?.mean != null && Number.isFinite(Number(res.mean)) ? `${formatNumber(res.mean)}${u}` : res ? "—" : "…",
                },
              ]}>
-        {body?.error && <p className="hint mf-note">{body.error}</p>}
-        {error && <p className="hint mf-note">Couldn't evaluate the schedule: {error}</p>}
+        {body?.error && <p className="text-muted sm mf-pad">{body.error}</p>}
+        {error && <p className="text-muted sm mf-pad">Couldn't evaluate the schedule: {error}</p>}
       </Panel>
       <BLivesCard life={{ b_lives: curves ? rows : [] }} level={90} pending={!res && !error} unit={unit} />
     </div>

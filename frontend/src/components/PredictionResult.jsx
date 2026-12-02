@@ -72,7 +72,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
         measure of how the equipment will fail.
       </ResultSummary>
 
-      {r.left_out_note && <p className="hint" role="note">{r.left_out_note}</p>}
+      {r.left_out_note && <p className="text-muted" role="note">{r.left_out_note}</p>}
 
       {warnings.length > 0 && (
         <Callout tone="warning">
@@ -127,7 +127,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
               </tbody>
             </table>
           </div>
-          <p className="hint">An assembly's rate is everything under it, at any depth; the top-level rows add up to the total.</p>
+          <p className="text-muted">An assembly's rate is everything under it, at any depth; the top-level rows add up to the total.</p>
         </section>
       )}
 
@@ -185,19 +185,19 @@ export default function PredictionResult({ results, name = "Reliability predicti
             </tbody>
           </table>
         </div>
-        <p className="hint">A line's failure rate is its base rate × the environment factor × its quality factor × its quantity (a parts-count type: its generic rate for the environment × the quality factor × the quantity; a rate you gave: that rate × the quantity).</p>
+        <p className="text-muted">A line's failure rate is its base rate × the environment factor × its quality factor × its quantity (a parts-count type: its generic rate for the environment × the quality factor × the quantity; a rate you gave: that rate × the quantity).</p>
       </section>
 
       <ResultDetails summary="How it was worked out">
         <p>{r.method}</p>
         {r.disclaimer && <p className="pred-disclaimer"><b>NSWC-11:</b> {r.disclaimer}</p>}
         <p>{factorsText(r.factors)}</p>
-        {r.factors?.note && <p className="hint">{r.factors.note}</p>}
+        {r.factors?.note && <p className="text-muted">{r.factors.note}</p>}
         {(r.sources || []).map((s) => (
           <div key={s.id} className="pred-source">
             <p><b>{s.name || s.id}</b>{s.edition ? ` (${s.edition})` : ""}.{s.attribution ? ` ${s.attribution}` : ""}</p>
             {(s.caveats || []).length > 0 && (
-              <ul className="hint">
+              <ul className="text-muted">
                 {s.caveats.map((c, i) => <li key={i}>{c}</li>)}
               </ul>
             )}

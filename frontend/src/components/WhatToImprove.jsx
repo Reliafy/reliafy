@@ -307,7 +307,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
 
       {error && <Callout tone="danger">{error}</Callout>}
       {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
-      {phase === "running" && !job && <p className="hint m-0" role="status">Working out what to improve…</p>}
+      {phase === "running" && !job && <p className="text-muted m-0" role="status">Working out what to improve…</p>}
 
       {data?.status === "pro_required" && (
         <div className="card note" role="status">
@@ -326,7 +326,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
           what simulating the effects takes. */}
       {data?.status === "needs_simulation" && (
         <div className="rbd-improve-sim" role="status">
-          <p className="hint">{data.message}</p>
+          <p className="text-muted">{data.message}</p>
           <button type="button" className="secondary" disabled={phase === "running"}
                   onClick={() => { setSimWanted(true); run({ simulate: true }); }}>
             {phase === "running" ? "Simulating…" : "Simulate the effects"}
@@ -465,7 +465,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
           >
             Apply costs
           </button>
-          <span className="hint">
+          <span className="text-muted">
             Enter what each change would cost: each lever then shows its gain per 1,000 spent. Order by
             “Benefit per cost” to put the costed levers first, by gain per unit spent.
           </span>
@@ -477,7 +477,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
           <button type="button" disabled={phase === "running" || !limitsChanged} onClick={() => setSentLimits(limitsBody)}>
             Apply limits
           </button>
-          <span className="hint">
+          <span className="text-muted">
             A lever's step stops at its limit. Each lever already stops at its own range (a coverage can't pass 100%).
           </span>
         </div>
@@ -491,7 +491,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
 
       {/* The method, in one short line; the long form is on the column's tooltip. */}
       {data?.status === "ok" && (
-        <p className="muted-line m-0">
+        <p className="text-muted m-0">
           {BASIS_WORD[sim ? "simulation" : basis] || ""}each lever moved {Math.round(step * 100)}% the way that helps
           (longer life, shorter repair or test interval, one more crew), ranked by its gain
           {data.of === "window" ? ` over the first ${formatNumber(windowLen)}${unit ? ` ${unit.toLowerCase()}` : ""}` : " in the long run"}

@@ -45,9 +45,9 @@ export default function RbdDegradingStages({ initial, unit, capacityUnit = "", o
         <button type="button" className="secondary sm" onClick={add} disabled={rows.length >= MAX_STAGES}>
           Add a stage
         </button>
-        {check.error && <span className="hint" role="alert">{check.error}</span>}
+        {check.error && <span className="text-muted" role="alert">{check.error}</span>}
       </div>
-      <p className="hint">
+      <p className="text-muted">
         The block fails when its last stage ends. Its reliability is the chance it is in any stage; the production
         availability counts each stage at its own capacity. Each stage's time is its own, so a part repaired goes
         back to stage 1.

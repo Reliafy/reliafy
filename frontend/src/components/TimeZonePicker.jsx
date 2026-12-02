@@ -31,7 +31,7 @@ export default function TimeZonePicker({ value, onSave, readOnly = false }) {
   };
 
   if (readOnly) {
-    return <p className="muted-line m-0">{value || "Not set (UTC)"} · the team owner sets it.</p>;
+    return <p className="text-muted m-0">{value || "Not set (UTC)"} · the team owner sets it.</p>;
   }
   return (
     <>

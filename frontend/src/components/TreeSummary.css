@@ -8,10 +8,6 @@
   max-width: 760px;
   font-size: var(--fs-14);
 }
-.td-quiet { color: var(--text-secondary); font-size: var(--fs-13); }
-p.td-quiet { margin: 0; }
-/* Like parts inside, with Redundancy… (#1013). */
-p.td-quiet.td-like { margin-top: var(--space-2); }
 .td-sum .td-status { display: flex; }
 .td-sum .td-status .chip { white-space: normal; text-align: left; }
 /* A chip that opens the tab explaining it (risk now, counters): the chip is the link. */
@@ -33,7 +29,7 @@ p.td-quiet.td-like { margin-top: var(--space-2); }
 .td-kv > div + div { border-top: 1px solid var(--border-subtle); }
 .td-kv dt { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .td-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 20px; }
-.td-sub { display: block; font-size: var(--fs-12); }
+.td-sub { display: block; }
 
 /* Lists as rows: a title, a meta line, chips at the right. */
 .td-group { display: flex; flex-direction: column; gap: var(--space-1); }

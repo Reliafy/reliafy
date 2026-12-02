@@ -47,7 +47,7 @@ export default function ConditionsModal({ line, environment = null, onDone, onCl
           <p className="cov-intro"><b>{d.record.name}</b> (NSWC-11 Eq. {cov.equation}). {modelWords(d.record)}</p>
           <CovariateCalculator recordId={recordId} inputs={cov.inputs} unit={cov.rate_unit} values={values} onChange={setValues}
                                cycles={cycles} onCycles={setCycles} idPrefix="cond" />
-          {d.disclaimer && <p className="rim-tquiet cov-note">{d.disclaimer}</p>}
+          {d.disclaimer && <p className="text-muted sm cov-note wrap-anywhere m-0">{d.disclaimer}</p>}
         </>
       )}
       {d && !cov && (handbook.length ? (

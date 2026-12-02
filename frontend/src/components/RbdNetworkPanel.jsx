@@ -92,7 +92,7 @@ export default function RbdNetworkPanel({ graph, active, name, onNetworkChange, 
       {controls}
       {!tOk && <InlineError>The time must be a number of 0 or more.</InlineError>}
       {error && !stale && <Callout tone="danger">{error}</Callout>}
-      {!result && !error && <p className="muted-line">Working out the network…</p>}
+      {!result && !error && <p className="text-muted">Working out the network…</p>}
       {result && <NetworkAnswer result={result} unit={unit} name={name} dim={stale || loading} />}
     </div>
   );
@@ -167,7 +167,7 @@ function NetworkAnswer({ result, unit, name, dim }) {
             </table>
           </ScrollCue>
         )}
-        <p className="muted-line">
+        <p className="text-muted">
           Read as an undirected network: each block is a point that can fail, and each connection is a link
           that works both ways and never fails ({result.n_blocks} block{result.n_blocks === 1 ? "" : "s"},{" "}
           {result.n_links} link{result.n_links === 1 ? "" : "s"}). Importance is at {formatNumber(result.t)}{u}.

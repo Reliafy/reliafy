@@ -68,7 +68,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
   if (error) {
     return <LoadFailed what={below ? "The risk here didn't load." : "The fleet didn't load."} error={error} onRetry={() => setTries((n) => n + 1)} />;
   }
-  if (!mine) return <p className="hint">{below ? "Working out the risk here and below…" : "Working out the fleet's risk…"}</p>;
+  if (!mine) return <p className="text-muted">{below ? "Working out the risk here and below…" : "Working out the fleet's risk…"}</p>;
 
   const lead = below ? [
     { id: "position", label: "Position", cell: (r) => (
@@ -124,9 +124,9 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
                        ? `No position here or below has condition monitoring yet (of ${formatCount(mine.below || 0)} below). Add a condition measurement point and link a condition and life model in ${tabPlace("models")}.`
                        : "No position has an item of this class fitted."} />
         </div>
-        {mine.note && <p className="hint cf-note">{mine.note}</p>}
+        {mine.note && <p className="text-muted xs cf-note">{mine.note}</p>}
         {mine.scored > 0 && (
-          <p className="hint cf-note">
+          <p className="text-muted xs cf-note">
             Each position's chance of failing over the next stretch, from its own item's age and readings and the
             condition and life model linked to the position
             {mine.models.length === 1 ? <> (<Link to={mine.models[0].path}>{mine.models[0].name}</Link>)</> : ""}.
