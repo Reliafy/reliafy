@@ -396,14 +396,14 @@ function OutageTable({ history }) {
     <div className="rbd-avail-imp">
       <div className="ds-section-h">System outages</div>
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="table table-numbers outage-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>#</th>
               <th>Down</th>
               <th>Duration ({unit || "unit"})</th>
-              <th title="The block whose outage took the system down (RePyability's attribution)">Caused by</th>
-              <th title="Other blocks already down when the system went down">Also down</th>
+              <th className="lbl" title="The block whose outage took the system down (RePyability's attribution)">Caused by</th>
+              <th className="lbl" title="Other blocks already down when the system went down">Also down</th>
             </tr>
           </thead>
           <tbody>
@@ -416,8 +416,8 @@ function OutageTable({ history }) {
                   {o.ongoing && <Chip tone="danger" style={{ marginLeft: 6 }}>Still down</Chip>}
                   {o.planned && <Chip style={{ marginLeft: 6 }}>Planned</Chip>}
                 </td>
-                <td><b>{o.cause_label}</b></td>
-                <td>{o.down_with_labels.join(", ") || "—"}</td>
+                <td className="lbl"><b>{o.cause_label}</b></td>
+                <td className="lbl">{o.down_with_labels.join(", ") || "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -540,9 +540,9 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
               <thead>
                 <tr>
                   <th />
-                  <th>Block</th>
-                  <th>Life (Weibull)</th>
-                  <th>Repair (lognormal)</th>
+                  <th className="lbl">Block</th>
+                  <th className="lbl">Life (Weibull)</th>
+                  <th className="lbl">Repair (lognormal)</th>
                 </tr>
               </thead>
               <tbody>
@@ -556,12 +556,12 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                         aria-label={`Use the models for ${c.label}`}
                       />
                     </td>
-                    <td>{c.label}</td>
-                    <td>
+                    <td className="lbl">{c.label}</td>
+                    <td className="lbl">
                       {c.life?.model ? paramText(c.life.params) : <span className="muted-line">{c.life?.error}</span>}
                       <div className="muted-line">{c.life?.failures} failures, {c.life?.censored} censored</div>
                     </td>
-                    <td>
+                    <td className="lbl">
                       {c.repair?.model ? paramText(c.repair.params) : <span className="muted-line">{c.repair?.error}</span>}
                     </td>
                   </tr>

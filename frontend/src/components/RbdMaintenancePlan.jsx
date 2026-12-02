@@ -147,19 +147,19 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
         <EmptyState inline className="rbd-plan-note">Add a block to plan its maintenance.</EmptyState>
       ) : (
         <div className="maint-scroll rbd-plan-scroll">
-          <table className="table table-numbers rbd-plan-table">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th scope="col">Block</th>
                 <th scope="col" title="Runs X% of the time: the share of the time it runs (blank: all the time)">Runs</th>
-                <th scope="col">Task</th>
+                <th scope="col" className="lbl">Task</th>
                 <th scope="col" title="How often: on the calendar, or in running time through Runs">Every</th>
                 <th scope="col" title="How long it takes the block off-line (blank: no downtime)">Takes</th>
                 <th scope="col" title="Per task; a range like 300–700 is drawn afresh each time">{costLabel("Cost", workspaceCurrency())}</th>
-                <th scope="col" title="What the task leaves the block as">Restores</th>
-                <th scope="col" title="Blocks in a group share a set-up cost at each stop">Group</th>
+                <th scope="col" className="lbl" title="What the task leaves the block as">Restores</th>
+                <th scope="col" className="lbl" title="Blocks in a group share a set-up cost at each stop">Group</th>
                 {cols.includes("crew") && <th scope="col" title="Its place in the repair-crew queue: higher first">Crew priority</th>}
-                <th scope="col"><span className="sr-only">More</span></th>
+                <th scope="col" className="lbl"><span className="sr-only">More</span></th>
               </tr>
             </thead>
             {filtered.map((r) => (tree?.blocks?.[r.id] ? (
@@ -217,7 +217,7 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
           </span>
           <small className="muted">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
         </td>
-        <td>
+        <td className="lbl">
           <Select value={task} aria-label={`${name}: task`} title={TASKS.find((t) => t.id === task)?.help}
                   onChange={(e) => onChange(setTask(data, e.target.value))}>
             {TASKS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
@@ -267,12 +267,12 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
                         onCommit={(v) => onChange(setScheduleField(data, "cost", v))} />
           )}
         </td>
-        <td>
+        <td className="lbl">
           {task === "none" || task === "test"
             ? <span className="muted" title={task === "test" ? "A test finds hidden failures; the repair that follows restores the block" : undefined}>—</span>
             : <span title="A replacement leaves the block as good as new">{RESTORATIONS.as_new}</span>}
         </td>
-        <td>
+        <td className="lbl">
           {task === "test" ? <span className="muted" title="A proof-tested block can't be in a maintenance group: nobody knows it has failed when the group stops">—</span> : (
             <DraftInput value={data.maintenance_group || ""} parse={(t) => ({ value: t.trim() || null, error: null })}
                         placeholder="—" label={`${name}: maintenance group`} list={listId} type="text" className="rbd-plan-group"
@@ -286,7 +286,7 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
                         onCommit={(v) => onChange(setCrewPriority(data, v))} />
           </td>
         )}
-        <td>
+        <td className="lbl">
           {extras ? (
             <button type="button" className="ghost sm rbd-plan-more" aria-expanded={open} onClick={onToggle}
                     aria-label={`${name}: ${open ? "fewer" : "more"} settings`}>{open ? "Less" : "More"}</button>
@@ -354,7 +354,7 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
           <small className="muted">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
           <DutyProposal proposal={tree.duty_proposal} data={data} name={name} onChange={onChange} />
         </td>
-        <td className="rbd-plan-tree-task">
+        <td className="lbl rbd-plan-tree-task">
           {plan ? (
             <>
               <span>{taskLabel(plan.task)}</span>
@@ -386,7 +386,7 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
             </>
           ) : plan.cost == null ? <span className="muted">—</span> : fmt(plan.cost)}
         </td>
-        <td className="rbd-plan-restores">
+        <td className="lbl rbd-plan-restores">
           {tree.restoration ? (
             <>
               <span title={tree.restoration.note}>{tree.restoration.words || RESTORE_WORDS[tree.restoration.kind] || tree.restoration.kind}</span>
@@ -394,7 +394,7 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
             </>
           ) : <span className="muted">—</span>}
         </td>
-        <td>
+        <td className="lbl">
           {plan?.group ? <span title="From the task's work package">{plan.group}</span>
             : !plan || plan.task === "test" ? <span className="muted">—</span> : (
               <DraftInput value={data.maintenance_group || ""} parse={(t) => ({ value: t.trim() || null, error: null })}
@@ -409,7 +409,7 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
                         onCommit={(v) => onChange(setCrewPriority(data, v))} />
           </td>
         )}
-        <td>
+        <td className="lbl">
           {extras ? (
             <button type="button" className="ghost sm rbd-plan-more" aria-expanded={open} onClick={onToggle}
                     aria-label={`${name}: ${open ? "fewer" : "more"} settings`}>{open ? "Less" : "More"}</button>

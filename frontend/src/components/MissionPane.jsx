@@ -395,8 +395,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       <section className="mission-sec" aria-labelledby="mission-phases-h">
         <h3 className="mission-k" id="mission-phases-h">Phases</h3>
         {rows.length === 0 ? <p className="rim-tquiet">No phases yet. Add the first: a start-up, steady running, a peak…</p> : (
-          <div className="maint-scroll">
-            <table className="mission-phase-table">
+          <div className="maint-scroll mission-phase-scroll">
+            <table className="table table-compact">
               <thead>
                 <tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col" className="num">Duration</th>
                   <th scope="col" className="num">Completes</th><th scope="col" title="The block behind most of the phase's failures, and its share of them (not its chance of failing)">Weakest block</th>{!readOnly && <th scope="col"><span className="sr-only">Move or remove</span></th>}</tr>

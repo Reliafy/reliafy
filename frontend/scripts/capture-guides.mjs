@@ -934,7 +934,7 @@ async function main() {
         await page.locator(".rbd-tabs .tab", { hasText: /^Calculator$/ }).click();
         await wait(500);
         await page.getByLabel(/As of now/).check(); await wait(600);
-        const first = page.locator(".rbd-asof-table tbody tr").first();
+        const first = page.locator(".rbd-asof-scroll tbody tr").first();
         await choose(first.locator(".sel-trigger"), "age");
         await first.locator("input[type=number]").fill("3000");
         await page.getByRole("button", { name: /^Calculate$/ }).click();
@@ -1027,7 +1027,7 @@ async function main() {
       async act(page) {
         await rbdTab(page, "Design");
         await press(page, "Cheapest to reach a target"); await wait(300);
-        const costs = page.locator(".rbd-design-table tbody tr input.rbd-design-num:not(.sm)");
+        const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
         for (const [i, v] of ["4000", "6000", "15000"].entries()) await costs.nth(i).fill(v);
         await page.getByRole("button", { name: /^Find design$/ }).click();
         await page.locator(".rbd-design-result").waitFor({ timeout: 60000 }); await wait(1500);
@@ -1079,7 +1079,7 @@ async function main() {
         await page.getByRole("button", { name: /^Diagram settings/ }).click();
         await page.getByRole("switch", { name: "Show the maintenance plan" }).click();
         await page.keyboard.press("Escape");
-        await page.locator(".rbd-plan-table").waitFor({ timeout: 20000 }); await wait(1000);
+        await page.locator(".rbd-plan-scroll .table").waitFor({ timeout: 20000 }); await wait(1000);
         await scrollTo(page.locator(".rbd-plan"), 300);
       } },
     { file: "costs-01-block.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1600,

@@ -62,8 +62,8 @@ function Lines({ out, view, money }) {
   const key = viewKey(view);
   const head = key === "hours" ? "Hours" : key === "cost" ? "Cost" : "Spares";
   return (
-    <div className="maint-scroll">
-      <table className="table ft-table ft-lines">
+    <div className="maint-scroll ft-scroll ft-lines">
+      <table className="table">
         <caption className="sr-only">The forecast by task and failure</caption>
         <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">{head}</th><th scope="col">How it&apos;s counted</th></tr></thead>
         <tbody>{out.lines.map((l) => {
@@ -119,13 +119,13 @@ function ByPeriod({ out, view, money }) {
   const fmt = key === "hours" ? (v) => `${sig3(v)} h` : key === "cost" ? money : sig3;
   const label = String(out.period_label).replace(/s$/, "");
   return (
-    <div className="maint-scroll">
-      <table className="table ft-table">
+    <div className="maint-scroll ft-scroll">
+      <table className="table">
         <caption className="sr-only">By {label}</caption>
         <thead><tr><th scope="col">{label[0].toUpperCase() + label.slice(1)}</th><th scope="col" className="num">Times done</th>
           {out.part && <th scope="col" className="num">Failures</th>}<th scope="col" className="num">{key === "hours" ? "Hours" : key === "cost" ? "Cost" : "Spares"}</th>
           {/* A column of ranges at one level: the level once, under the header (format.md, "A column of bounds"). */}
-          {out.part && <th scope="col" className="num">Likely range<span className="ft-th-sub">{LEVEL_TEXT} two-sided</span></th>}</tr></thead>
+          {out.part && <th scope="col" className="num">Likely range<span className="th-unit">{LEVEL_TEXT} two-sided</span></th>}</tr></thead>
         <tbody>{s.map((r) => (
           <tr key={r.period}><td className="num">{r.period}</td><td className="num">{sig3(r.work)}</td>
             {out.part && <td className="num">{countText(r.failures)}</td>}<td className="num">{fmt(r.value)}</td>
@@ -336,8 +336,8 @@ function FromRecords({ view, from, root }) {
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} />
           )}
-          <div className="maint-scroll">
-            <table className="table ft-table ft-lines">
+          <div className="maint-scroll ft-scroll ft-lines">
+            <table className="table">
               <caption className="sr-only">The forecast by task and failure</caption>
               <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">Hours</th>
                 <th scope="col" className="num">Cost</th>{alt && <th scope="col" className="num">With your changes</th>}
@@ -407,8 +407,8 @@ function RecordsHold({ out }) {
           <p className="ft-lead-line">{rows.filter((r) => !r.total).map((r) => (
             <span key={r.key}>Hold <b>{r.hold}</b> for {r.name} ({percentText(r.enough)} chance of enough{r.hold > 0 ? `; ${r.hold - 1} gives ${percentText(r.oneLess)}` : ""}). </span>
           ))}</p>
-          <div className="maint-scroll">
-            <table className="table ft-table">
+          <div className="maint-scroll ft-scroll">
+            <table className="table">
               <caption className="sr-only">How many to hold at {levelText(level)}</caption>
               <thead><tr><th scope="col">Part</th><th scope="col" className="num">Failures expected</th><th scope="col" className="num">Hold</th>
                 <th scope="col" className="num">Chance of enough</th><th scope="col" className="num">With one fewer</th></tr></thead>
@@ -490,8 +490,8 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
         <section className="ft-plan-compare" aria-label="As planned against the what-if plan">
           <p className="ft-lead-line"><b>{side.words}.</b> {side.ended.length ? `It takes over from ${side.ended.map((p) => p.text).join("; ")} that day. ` : ""}{side.left_out.length ? `A later plan of its own is left out: ${side.left_out.map((p) => p.text).join("; ")}. ` : ""}{side.note}</p>
           {side.unchanged && <p className="field-warning" role="status">{side.unchanged}</p>}
-          <div className="maint-scroll">
-            <table className="table ft-table">
+          <div className="maint-scroll ft-scroll">
+            <table className="table">
               <caption className="sr-only">As planned against what if</caption>
               <thead><tr><th scope="col" /><th scope="col" className="num">As planned</th><th scope="col" className="num">What if</th><th scope="col" className="num">Change</th></tr></thead>
               <tbody>{rows.map((r) => (
@@ -504,8 +504,8 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
             </table>
           </div>
           <ResultDetails summary={`By ${out.of?.period === "week" ? "week" : "month"}: as planned and what if`}>
-            <div className="maint-scroll">
-              <table className="table ft-table">
+            <div className="maint-scroll ft-scroll">
+              <table className="table">
                 <thead><tr><th scope="col">From</th><th scope="col" className="num">Hours</th><th scope="col" className="num">Hours, what if</th>
                   <th scope="col" className="num">Failures</th><th scope="col" className="num">Failures, what if</th>
                   <th scope="col" className="num">Failure cost</th><th scope="col" className="num">Failure cost, what if</th></tr></thead>
@@ -551,8 +551,8 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
         {all.length > 0 && <span className="rs-note">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
         <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
       </div>
-      <div className="maint-scroll">
-        <table className="table ft-table">
+      <div className="maint-scroll ft-scroll">
+        <table className="table">
           <caption className="sr-only">By {word}</caption>
           <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
             <th scope="col" className="num">Tasks</th><th scope="col" className="num">Labour hours</th>

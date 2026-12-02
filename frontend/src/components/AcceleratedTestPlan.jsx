@@ -253,8 +253,8 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
             note={result.warnings?.join(" ") || (alt && `With ${alt.levels} stress levels instead, the estimate would be within a factor of ${formatNumber(alt.precision)}${alt.levels > 2 ? ", and the middle level can show whether the model holds" : ""}.`)}
           />
           <AllocationChart result={result} />
-          <div className="demo-table-wrap">
-            <table className="table table-numbers strategy-table">
+          <div className="demo-table-wrap mt-4">
+            <table className="table table-numbers">
               <thead>
                 <tr><th>Stress</th><th>Units</th><th>Share</th><th>Expected failures</th></tr>
               </thead>

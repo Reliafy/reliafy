@@ -128,7 +128,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
             </p>
           )}
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-compare-table">
+            <table className="table table-numbers">
               <thead>
                 <tr>
                   <th>Design</th>
@@ -142,7 +142,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="calc-row-label">{r.name}</td>
+                    <td className="rbd-compare-name">{r.name}</td>
                     <td>{r.id === best ? <b>{formatReliability(r.reliability)}</b> : formatReliability(r.reliability)}</td>
                     <td>{formatNumber(r.mttf, { sig: 4 })}</td>
                     <td>{formatNumber(r.b10, { sig: 4 })}</td>

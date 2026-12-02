@@ -51,22 +51,16 @@
   overflow-x: auto;
 }
 
-.rbd-design-table td,
-.rbd-design-table th {
-  vertical-align: middle;
+.rbd-design-grid :is(td, th) {
   white-space: nowrap;
 }
 
-.rbd-design-table tr.off td {
+.rbd-design-grid tr.off td {
   opacity: 0.55;
 }
 
-.rbd-design-table tr.off td.rbd-design-block {
+.rbd-design-grid tr.off td.rbd-design-block {
   opacity: 1;
-}
-
-.rbd-design-block {
-  text-align: left !important;
 }
 
 .rbd-design-block label {
@@ -164,10 +158,6 @@
   margin-top: var(--space-5);
 }
 
-.rbd-design-out tr.changed td {
-  font-weight: 600;
-}
-
 .rbd-design-applied {
   display: flex;
   flex-wrap: wrap;
@@ -183,9 +173,4 @@
 .rbd-design-applied-actions {
   display: flex;
   gap: var(--space-2);
-}
-
-.rbd-design-table thead th:first-child,
-.rbd-design-out thead th:first-child {
-  text-align: left;
 }

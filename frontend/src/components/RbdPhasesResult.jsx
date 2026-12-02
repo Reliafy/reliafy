@@ -148,7 +148,7 @@ function MissionAnswer({ result, unit, name, dim }) {
       )}
       <ResultDetails summary="Each phase">
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="table table-numbers rbd-mission-table">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>Phase</th>
@@ -157,7 +157,7 @@ function MissionAnswer({ result, unit, name, dim }) {
                 <th title="The chance the mission fails in this phase">Fails in it</th>
                 <th title="The chance the mission is still going at the phase's end">Reliability at its end</th>
                 <th title="Of the missions that reach this phase, the share that fail in it">If reached, fails in it</th>
-                <th title="The block whose failures end the most missions in this phase, and its share of them">Weakest block</th>
+                <th className="lbl" title="The block whose failures end the most missions in this phase, and its share of them">Weakest block</th>
               </tr>
             </thead>
             <tbody>
@@ -186,7 +186,7 @@ function MissionAnswer({ result, unit, name, dim }) {
                   <td>{formatNumber(r.failure_probability)}</td>
                   <td>{pct(r.reliability_at_end)}</td>
                   <td>{r.conditional_failure == null ? "—" : formatNumber(r.conditional_failure)}</td>
-                  <td>
+                  <td className="lbl">
                     {r.weakest ? <>{r.weakest.label} ({formatPercent(r.weakest.share, { sig: 2 })} of the phase&apos;s failures)</> : "—"}
                     {driversText(r) ? <span className="rbd-mission-needs">also {driversText(r)}</span> : null}
                   </td>

@@ -39,7 +39,7 @@ function HorizonTable({ table, unit, disc }) {
   const hasNew = rows.some((r) => r.from_new != null);
   return (
     <ScrollCue className="rbd-avail-imp-scroll">
-      <table className="table table-numbers rbd-costs-table rbd-horizons-table">
+      <table className="table table-numbers">
         <thead>
           <tr>
             <th>Owned for</th>
@@ -168,7 +168,7 @@ export function PlanEffect({ result, unit }) {
       </div>
       {e.blocks.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="table table-numbers rbd-costs-table">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>Block</th>
@@ -272,7 +272,7 @@ export default function AvailabilityCosts({ result, unit }) {
 
       {blocks.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="table table-numbers rbd-costs-table">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>Block</th>

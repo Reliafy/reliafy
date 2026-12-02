@@ -274,26 +274,20 @@
 }
 .ft-table-scroll {
   overflow-x: auto;
-}
-.ft-table {
   margin-bottom: var(--space-1-5);
+}
+.ft-table-scroll .table {
   min-width: 560px;
 }
-.ft-table th {
+.ft-table-scroll .table th {
   white-space: nowrap;
   cursor: help;
 }
-.ft-table th:first-child,
-.ft-cuts th:nth-child(2) {
-  text-align: left;
-}
-.ft-table .ft-rank {
-  text-align: left;
+.ft-table-scroll .ft-rank {
   color: var(--text-secondary);
   width: 2.5rem;
 }
-.ft-table .ft-cut {
-  text-align: left;
+.ft-table-scroll .ft-cut {
   font-weight: 500;
 }
 .ft-and {

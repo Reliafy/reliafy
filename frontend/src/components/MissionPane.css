@@ -46,14 +46,12 @@
 /* MissionBlockGrid.jsx: each block's state in each phase. Scrolls inside its own box. */
 .mission-grid { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .mission-grid-scroll { max-width: 100%; }
-.mission-grid-table { border-collapse: collapse; font-size: var(--fs-13); min-width: 100%; }
-.mission-grid-table th, .mission-grid-table td { border-bottom: 1px solid var(--border); padding: var(--space-1) var(--space-2); text-align: left; vertical-align: middle; }
-.mission-grid-table thead th { font-weight: 600; white-space: nowrap; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
-.mission-grid-table tbody th { font-weight: 600; max-width: 14rem; overflow-wrap: anywhere; }
+.mission-grid-scroll thead th { white-space: nowrap; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.mission-grid-scroll tbody th { max-width: 14rem; overflow-wrap: anywhere; }
 .mission-grid-n { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.mission-grid-table select, .mission-grid-table .sel-trigger { min-height: 36px; font-size: var(--fs-13); }
-.mission-grid-table td.is-standby select, .mission-grid-table td.is-standby .sel-trigger { font-style: italic; }
-.mission-grid-table td.is-off select, .mission-grid-table td.is-off .sel-trigger { color: var(--text-secondary); }
+.mission-grid-scroll select, .mission-grid-scroll .sel-trigger { min-height: 36px; font-size: var(--fs-13); }
+.mission-grid-scroll td.is-standby select, .mission-grid-scroll td.is-standby .sel-trigger { font-style: italic; }
+.mission-grid-scroll td.is-off select, .mission-grid-scroll td.is-off .sel-trigger { color: var(--text-secondary); }
 .mission-grid-key { margin: 0; display: flex; flex-direction: column; gap: var(--space-0-5); font-size: var(--fs-12); color: var(--text-secondary); }
 .mission-grid-key > div { display: flex; flex-wrap: wrap; gap: 0 var(--space-1-5); }
 .mission-grid-key dt { font-weight: 600; color: var(--text, inherit); }
@@ -66,7 +64,7 @@
 .mission-ph-do { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1-5); }
 .mission-ph-do button { min-height: 32px; vertical-align: baseline; }
 .mission-ph-also, .mission-ph-out { margin: 0; color: var(--text-secondary); }
-.mission-grid-table tbody th .chip { margin-left: var(--space-1); font-weight: 400; }
+.mission-grid-scroll tbody th .chip { margin-left: var(--space-1); font-weight: 400; }
 /* A plain life model's mission: its length and the age it starts at, then the answer. */
 .mission-simple { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-6); min-width: 0; }
 .mission-simple-length { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-13); font-weight: 500; }
@@ -107,12 +105,8 @@
 /* A mission's and a phase's own details (the Missions tab): sections, the compact phase table,
    the phase's crumb back to its mission, its result and Previous / Next. */
 .mission-sec { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); }
-.mission-phase-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); line-height: var(--lh-13); }
-.mission-phase-table th { text-align: left; font-weight: 500; color: var(--text-secondary); background: var(--bg-subtle);
-  padding: var(--space-1-5) var(--space-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
-.mission-phase-table td { padding: var(--space-1-5) var(--space-2); border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
-.mission-phase-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mission-phase-table td.mission-phase-tools { display: table-cell; white-space: nowrap; text-align: right; }
+.mission-phase-scroll thead th { white-space: nowrap; }
+.mission-phase-scroll td.mission-phase-tools { white-space: nowrap; text-align: right; }
 .mission-sec > button.sm { align-self: flex-start; }
 .mission-back { font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .mission-pane .table-pane-head .rw-panel-btns { min-width: 0; flex: 0 1 auto; }

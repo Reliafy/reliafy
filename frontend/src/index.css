@@ -765,15 +765,6 @@ h6 {
   margin: calc(-1 * var(--space-2)) 0 var(--space-4);
 }
 
-.strategy-table {
-  margin-top: var(--space-4);
-}
-
-.strategy-table tr.strategy-best {
-  background: var(--accent-wash);
-  font-weight: 600;
-}
-
 /* Test type above Solve for, each with its label. */
 .demo-toggles {
   display: flex;
@@ -2915,15 +2906,14 @@ h1 .chip,
 .rec-plan-tool { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .rec-plan-tool[hidden] { display: none; }
 .detail-panel.mf-l5.rec-plan-panel { grid-template-columns: minmax(0, 1fr) 320px; }
-.rec-plan-panel .gp-table { min-width: 620px; }
-.rec-plan-panel .gp-table .gp-mode { min-width: 110px; }
-.rec-plan-panel .gp-table .gp-kind { min-width: 170px; }
+.rec-plan-panel .gp-card .table { min-width: 620px; }
+.rec-plan-panel .gp-card .gp-mode { min-width: 110px; }
+.rec-plan-panel .gp-card .gp-kind { min-width: 170px; }
 .rec-plan-panel .result-summary .stats { flex-direction: column; }
 .rec-plan-panel .result-summary .stats .stat { border-right: 0; border-bottom: 1px solid var(--border-subtle); }
 .rec-plan-panel .result-summary .stats .stat:last-child { border-bottom: 0; }
 .rec-diag .mf-l3-side > .mf-check { flex: none; }
 .rec-diag .mf-l3-side .mf-check.rec-systems .mf-check-body { max-height: 220px; }
-.rec-plan-panel .gp-table td, .rec-plan-panel .gp-table th { padding: var(--space-1-5) var(--space-2); }
 .detail-panel .aside.mf-side.rec-plan-side { width: 330px; }
 .rec-plan-form .rec-plan-inputs { margin: 0; padding: 0 var(--space-4) var(--space-3); gap: var(--space-2) var(--space-3); }
 .rec-plan-form .rec-oh-inputs { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
@@ -3374,25 +3364,13 @@ h1 .chip,
   font-size: var(--fs-12);
 }
 
-.rbd-sched-table {
+/* The phase table (a shared compact table): as wide as its columns. */
+.rbd-sched > .table {
   align-self: flex-start;
-  border-collapse: collapse;
-  font-size: var(--fs-13);
+  width: auto;
 }
 
-.rbd-sched-table th {
-  text-align: left;
-  font-weight: 500;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-  padding: 0 var(--space-2) var(--space-1) 0;
-}
-
-.rbd-sched-table td {
-  padding: 0 var(--space-2) var(--space-1) 0;
-}
-
-.rbd-sched-table input {
+.rbd-sched .table input {
   width: 110px;
 }
 
@@ -8161,15 +8139,14 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-asof-toggle input { margin: 0; }
 .rbd-asof-sub { display: block; font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-asof-panel { display: flex; flex-direction: column; gap: var(--space-1-5); max-width: 560px; }
-.rbd-asof-table { margin-bottom: 0; }
 .rbd-asof-source { display: block; max-width: 280px; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); white-space: normal; }
 .rbd-asof-source.is-caveat { color: var(--warning-text); }
-.rbd-asof-table select, .rbd-asof-table input, .rbd-asof-table .sel-trigger {
+.rbd-asof-scroll select, .rbd-asof-scroll input, .rbd-asof-scroll .sel-trigger {
   background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
   padding: var(--space-1) var(--space-1-5); font: inherit; font-size: var(--fs-13);
 }
-.rbd-asof-table input { width: 110px; }
-.rbd-asof-table tr.is-down .calc-row-label { color: var(--danger-text); font-weight: 600; }
+.rbd-asof-scroll input { width: 110px; }
+.rbd-asof-scroll tr.is-down > td:first-child { color: var(--danger-text); font-weight: 600; }
 
 /* Non-repairable "As of now" and the design life (#173). */
 .rbd-asof-note {
@@ -8221,10 +8198,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-compare-verdict { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--fs-14); background: var(--bg-subtle); border-left: 3px solid var(--text-secondary); }
 .rbd-compare-verdict.b_higher { border-left-color: var(--success); }
 .rbd-compare-verdict.a_higher { border-left-color: var(--warning); }
-.rbd-compare-table { margin-bottom: 0; }
-.rbd-compare-table th:first-child { text-align: left; }
-.rbd-compare-table td, .rbd-compare-table th { font-variant-numeric: tabular-nums; }
-.rbd-compare-table .calc-row-label { white-space: nowrap; }
+.rbd-compare-name { white-space: nowrap; }
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
 .rbd-compare-diff .muted { font-weight: 400; color: var(--text-secondary); }
 .rbd-compare-tag { display: inline-block; min-width: 16px; margin-right: var(--space-1-5); font-size: var(--fs-12); font-weight: 600; text-align: center; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -8234,25 +8208,24 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-improve-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: flex-end; }
 .rbd-improve-sim { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .rbd-improve-sim .hint { margin: 0; flex: 1 1 320px; }
-.rbd-improve-table td, .rbd-improve-table th { font-variant-numeric: tabular-nums; vertical-align: top; }
-.rbd-improve-table th:nth-child(2), .rbd-improve-table td.rbd-improve-lever { text-align: left; }
-.rbd-improve-table td.rbd-improve-lever { min-width: 220px; white-space: normal; }
-.rbd-improve-table td.rbd-improve-lever .muted { font-size: var(--fs-12); color: var(--text-secondary); }
-.rbd-improve-table .rbd-improve-rank { color: var(--text-secondary); width: 1.5em; }
-.rbd-improve-table tr.is-shape td { color: var(--text-secondary); }
-.rbd-improve-table tr.is-shape td b { font-weight: 500; }
+.rbd-improve-scroll :is(td, th) { vertical-align: top; }
+.rbd-improve-scroll td.rbd-improve-lever { min-width: 220px; }
+.rbd-improve-scroll td.rbd-improve-lever .muted { font-size: var(--fs-12); color: var(--text-secondary); }
+.rbd-improve-scroll .rbd-improve-rank { color: var(--text-secondary); width: 1.5em; }
+.rbd-improve-scroll tr.is-shape td { color: var(--text-secondary); }
+.rbd-improve-scroll tr.is-shape td b { font-weight: 500; }
 .rbd-improve-iv { font-size: var(--fs-12); white-space: nowrap; }
 .rbd-improve-approx { color: var(--text-secondary); cursor: help; }
 .rbd-improve-cost { width: 7.5em; }
 .rbd-improve-more { align-self: flex-start; }
 /* Narrow screens: the effects stay in view beside the lever (only the cost
    inputs, when open, make the table scroll). */
-.rbd-avail-imp-scroll .table.rbd-improve-table { min-width: 0; }
+.rbd-avail-imp-scroll.rbd-improve-scroll .table { min-width: 0; }
 .rbd-improve-narrow { display: none; }
 @media (max-width: 620px) {
-  .rbd-improve-table th, .rbd-improve-table td { padding: var(--space-1-5) var(--space-1); }
-  .rbd-improve-table td.rbd-improve-lever { min-width: 128px; }
-  .rbd-improve-table .rbd-improve-rank { display: none; }
+  .rbd-improve-scroll :is(th, td) { padding: var(--space-1-5) var(--space-1); }
+  .rbd-improve-scroll td.rbd-improve-lever { min-width: 128px; }
+  .rbd-improve-scroll .rbd-improve-rank { display: none; }
   .rbd-improve-wide { display: none; }
   .rbd-improve-narrow { display: inline; }
 }
@@ -8715,8 +8688,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
    diagram): the caveat colours, with "!" so colour isn't the only sign. */
 .rbd-chip.is-warn { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
 /* Repair crews, groups and safety (#156, #157). */
-.rbd-groups-table { width: 100%; margin: var(--space-1) 0 var(--space-2); }
-.rbd-groups-table input[type="number"] { width: 100%; max-width: 160px; }
+.rbd-groups input[type="number"] { width: 100%; max-width: 160px; }
 .rbd-policies { display: flex; flex-direction: column; gap: var(--space-2); }
 .rbd-policy-card .ds-section-h { margin-bottom: var(--space-1); }
 .rbd-policy-line { margin: 0 0 var(--space-1); font-size: var(--fs-13); }
@@ -8779,9 +8751,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-avail-bar-fill.cost { background: var(--cat-teal); }
 .rbd-avail-bar-fill.planned { background: var(--cat-pink); }
 .rbd-split-sub { font-size: var(--fs-13); color: var(--text-secondary); font-weight: 600; margin-top: var(--space-1); }
-.rbd-costs-table td, .rbd-costs-table th { font-variant-numeric: tabular-nums; }
-.rbd-costs-table th:first-child { text-align: left; }
-.rbd-costs-table tr.changed td { font-weight: 600; }
+/* A row the cheapest or chosen design changes (costs, intervals, the Design tab's result). */
+.table tr.changed > td { font-weight: 600; }
 .rbd-cheapest-inputs { margin-top: 0; }
 .rbd-cheapest-result { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .rbd-cheapest-result.stale { opacity: 0.6; }
@@ -8804,7 +8775,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-intervals .rbd-intervals-allowed input { width: 100%; box-sizing: border-box; }
 .rbd-intervals-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-14); max-width: 760px; }
 .rbd-intervals-check input { margin-top: var(--space-1); flex: none; }
-.rbd-intervals .rbd-costs-table td .muted { font-size: var(--fs-12); font-weight: 400; }
+.rbd-intervals .table td .muted { font-size: var(--fs-12); font-weight: 400; }
 
 /* The RBD builder's toolbar (docs/design-system/components/RbdToolbar.md): one row of
    control-sm controls (control-lg on a phone, the global touch rule). The tools on the left,
@@ -9011,11 +8982,9 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 
 /* ---- Compare groups (dataset page, #175) --------------------------------- */
 .cg-h { margin-top: var(--space-5); }
-.cg-table .combo-dot { margin-bottom: 0; }
-.cg-table td { white-space: nowrap; }
-.cg-table { min-width: 340px; }
-.cg-table.cg-wide { min-width: 560px; }
-.cg-table tr.strategy-best td { font-weight: 600; }
+.cg-wide .combo-dot { margin-bottom: 0; }
+.cg-wide .table { min-width: 560px; }
+.demo-table-wrap tr.strategy-best > td { font-weight: 600; }
 .cg-ci { color: var(--text-secondary); font-size: var(--fs-13); }
 .cg-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); color: var(--text-secondary); font-size: var(--fs-13); }
 
@@ -9136,13 +9105,10 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 /* Reliability growth projection panel (#232). */
 .growth-projection .strategy-costs .calc-t { min-width: 0; }
 .growth-projection .strategy-costs .calc-t .sel-trigger { min-width: 180px; }
-.gp-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: var(--space-1-5) 0 var(--space-3); }
-.gp-table { min-width: 680px; }
-.gp-table td, .gp-table th { padding: var(--space-1-5) var(--space-3); }
-.gp-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.gp-table .gp-mode { font-weight: 500; min-width: 140px; overflow-wrap: break-word; }
-.gp-table .gp-kind { min-width: 190px; }
-.gp-table .gp-fef { width: 72px; text-align: right; }
+.gp-card .table { min-width: 680px; }
+.gp-card .gp-mode { font-weight: 500; min-width: 140px; overflow-wrap: break-word; }
+.gp-card .gp-kind { min-width: 190px; }
+.gp-card .gp-fef { width: 72px; text-align: right; }
 .gp-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
 .fleet-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
@@ -9246,18 +9212,15 @@ input.rbd-rename {
 }
 /* "Where the PFDavg comes from" (#298): a quiet bar under each share. */
 .rbd-sif-shares { display: flex; flex-direction: column; gap: var(--space-2); }
-.rbd-sif-shares-table td { font-variant-numeric: tabular-nums; }
-.rbd-sif-shares-table thead th:first-child { text-align: left; }
 .rbd-sif-bar {
   display: inline-block; vertical-align: middle; width: 48px; height: 6px; margin-right: var(--space-2); border-radius: var(--radius-full);
   background: linear-gradient(90deg, var(--accent) calc(var(--share) * 100%), var(--border-subtle) 0);
 }
-.rbd-avail-imp-scroll .table.rbd-sif-shares-table { min-width: 0; }
-.rbd-avail-imp-scroll .rbd-sif-shares-table .calc-row-label { white-space: normal; }
+.rbd-sif-shares .rbd-avail-imp-scroll .table { min-width: 0; }
 @media (max-width: 640px) {
   .rbd-sif-bar { display: none; }
-  .rbd-avail-imp-scroll .rbd-sif-shares-table th { white-space: normal; }
-  .rbd-sif-shares-table th, .rbd-sif-shares-table td { padding: var(--space-1-5) var(--space-1); }
+  .rbd-sif-shares .rbd-avail-imp-scroll .table th { white-space: normal; }
+  .rbd-sif-shares :is(th, td) { padding: var(--space-1-5) var(--space-1); }
 }
 
 /* ---- "Use this model" (#294) ------------------------------------------- */

@@ -13,18 +13,11 @@
   line-height: var(--lh-13);
   font-variant-numeric: tabular-nums;
 }
-.ft-table td, .ft-table th { white-space: nowrap; }
-/* Headers may wrap ("Times / done", "Likely range / 90% two-sided"), so a five-column table fits a phone. */
-.ft-table thead th { white-space: normal; }
-/* A header's second line: the level of a column of ranges ("90% two-sided"), said once. */
-.ft-th-sub { display: block; font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; color: var(--text-secondary); }
-/* Dense table cells at the design system's `small` (13/20), under `caption` headers: the page doesn't
-   load LibraryPages.css, so without this the cells took the page's larger body size. */
-.ft-table { font-size: var(--fs-13); line-height: var(--lh-13); }
-/* Numbers right-aligned under right-aligned headers; a row's name (Part, a period) left under its header. */
-.ft-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.ft-table tbody th[scope="row"], .ft-table tfoot th[scope="row"] { text-align: left; }
-.ft-table tbody th[scope="row"] { font-weight: 400; }
+/* The forecast's tables (the shared table in .ft-scroll): cells stay on one line, headers may wrap
+   ("Times / done", "Likely range / 90% two-sided") so a five-column table fits a phone. A row's name
+   is plain: its owner line (.ft-owner) carries the weight. */
+.ft-scroll :where(td, tbody th, tfoot th) { white-space: nowrap; }
+.ft-scroll .table :where(tbody th) { font-weight: 400; }
 /* Wide tables scroll inside the card (as .maint-scroll in Maintenance.css, which this page doesn't load). */
 .ft-result .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 .ft-result, .ft-result .rs-details, .ft-result .rs-details-body { min-width: 0; max-width: 100%; }
@@ -49,7 +42,6 @@
 .ft-lines .ft-sub th[scope="row"] { padding-left: var(--space-6); }
 .ft-lines .ft-sub .ft-owner { font-weight: 400; color: var(--text-secondary); }
 .ft-lines .ft-group th, .ft-lines .ft-group td { border-top: 1px solid var(--border); }
-.ft-lines tfoot th, .ft-lines tfoot td { font-weight: 600; }
 .ft-spares { white-space: normal; min-width: 10em; font-size: var(--fs-13); line-height: var(--lh-13); }
 .ft-assumed { margin-top: var(--space-1); }
 /* Supporting tasks (forecast plan step 7): their worth and a what-if beside the plan as recorded. */
@@ -76,7 +68,6 @@
 .ft-stale { color: var(--warning-text); font-size: var(--fs-13); line-height: var(--lh-13); }
 .ft-next-rate { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .ft-period-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
-.ft-table tfoot th, .ft-table tfoot td { font-weight: 600; }
 .ft-window { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ft-window-note { margin: 0 0 var(--space-3); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
 .ft-window-word { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }

@@ -191,12 +191,12 @@ function RepairTimes({ result, typed, onType, onKeep }) {
     <div className="rbd-repair-times">
       <h4>Repair times</h4>
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="table table-numbers rbd-repair-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Block</th>
               <th>Mean time to repair ({ru})</th>
-              <th>From</th>
+              <th className="lbl">From</th>
             </tr>
           </thead>
           <tbody>
@@ -204,7 +204,7 @@ function RepairTimes({ result, typed, onType, onKeep }) {
               const missing = r.mttr == null && !r.pinned;
               return (
                 <tr key={r.id} className={missing ? "is-missing" : undefined}>
-                  <td className="calc-row-label">{r.label}</td>
+                  <td>{r.label}</td>
                   <td>
                     <input type="number" min="0" step="any" inputMode="decimal"
                            aria-label={`${r.label}: mean time to repair (${ru})`}
@@ -212,7 +212,7 @@ function RepairTimes({ result, typed, onType, onKeep }) {
                            placeholder={r.mttr != null ? formatNumber(r.mttr, { sig: 3 }) : "needed"}
                            onChange={(e) => onType(r.id, e.target.value)} />
                   </td>
-                  <td title={SOURCE_HINT[r.source] || ""}>
+                  <td className="lbl" title={SOURCE_HINT[r.source] || ""}>
                     {r.pinned ? "Pinned: needs none"
                       : missing ? <span className="rbd-repair-missing">! None yet</span>
                         : <>{r.source_words}{r.detail ? <span className="rbd-mission-needs">{r.detail}</span> : null}</>}

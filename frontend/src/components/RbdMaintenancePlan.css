@@ -31,13 +31,13 @@
     radial-gradient(farthest-side at 0 50%, var(--scroll-shade), transparent) left center / 12px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, var(--scroll-shade), transparent) right center / 12px 100% no-repeat scroll;
 }
-.rbd-plan-table { margin-bottom: var(--space-1); min-width: 860px; }
-.rbd-plan-table th, .rbd-plan-table td { text-align: left; vertical-align: top; padding: var(--space-1-5) var(--space-2); white-space: nowrap; }
-.rbd-plan-table thead th { font-size: var(--fs-13); }
-.rbd-plan-table .rbd-plan-name { display: table-cell; max-width: 14rem; overflow: hidden; text-overflow: ellipsis;
+/* The plan (a shared numbers table): figures right, the task, restores and group columns left (lbl). */
+.rbd-plan-scroll > .table { min-width: 860px; }
+.rbd-plan-scroll :is(th, td) { vertical-align: top; white-space: nowrap; }
+.rbd-plan-scroll .rbd-plan-name { display: table-cell; max-width: 14rem; overflow: hidden; text-overflow: ellipsis;
   font-weight: 600; padding-top: var(--space-3); }
-.rbd-plan-table input, .rbd-plan-table select, .rbd-plan-table .sel-trigger { font-size: var(--fs-13); padding: var(--space-1) var(--space-1-5); min-height: 32px; margin: 0; }
-.rbd-plan-table select, .rbd-plan-table .sel-trigger { max-width: 12rem; }
+.rbd-plan-scroll input, .rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { font-size: var(--fs-13); padding: var(--space-1) var(--space-1-5); min-height: 32px; margin: 0; }
+.rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { max-width: 12rem; }
 .rbd-plan-num { width: 5.5rem; }
 .rbd-plan-pct { width: 3.6rem; }
 .rbd-plan-cost { width: 7rem; }
@@ -47,10 +47,10 @@
 .rbd-plan-every-group { display: inline-flex; }
 .rbd-plan-every-group > .rbd-plan-basis { flex: none; }
 .rbd-plan-with-suffix { display: inline-flex; align-items: center; gap: var(--space-1); }
-.rbd-plan-table small { display: block; font-size: var(--fs-12); margin-top: var(--space-0-5); }
-.rbd-plan-table input.is-invalid { border-color: var(--danger); }
+.rbd-plan-scroll small { display: block; font-size: var(--fs-12); margin-top: var(--space-0-5); }
+.rbd-plan-scroll input.is-invalid { border-color: var(--danger); }
 /* Duty is the first thing after the name: tinted, so it reads as part of the block. */
-.rbd-plan-table td.rbd-plan-duty-cell { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.rbd-plan-scroll td.rbd-plan-duty-cell { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .rbd-plan-block + .rbd-plan-block tr:first-child > * { border-top: 1px solid var(--border); }
 .rbd-plan-block tr:not(:last-child) > * { border-bottom: 0; }
 .rbd-plan-extra td { padding-top: 0; }
@@ -67,8 +67,8 @@
 @media (max-width: 600px) {
   .rbd-plan { padding: var(--space-2) var(--space-3) var(--space-1); }
   .rbd-plan-btns { margin-left: 0; }
-  .rbd-plan-table input, .rbd-plan-table select, .rbd-plan-table .sel-trigger { font-size: var(--fs-16); min-height: 40px; }
-  .rbd-plan-table .rbd-plan-every-group > .ctl { min-height: 38px; }
+  .rbd-plan-scroll input, .rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { font-size: var(--fs-16); min-height: 40px; }
+  .rbd-plan-scroll .rbd-plan-every-group > .ctl { min-height: 38px; }
   .rbd-plan-every-group > .rbd-plan-basis { min-width: 10rem; }
   .rbd-plan-more { min-height: 40px; }
 }
@@ -99,7 +99,7 @@
 
 /* Saved in the tree, not in the results until the library takes it (restoration, shutdowns). */
 .rbd-plan-pending { color: var(--warning-text); font-style: italic; }
-.rbd-plan-table small.rbd-plan-pending { display: block; white-space: normal; max-width: 12rem; }
+.rbd-plan-scroll small.rbd-plan-pending { display: block; white-space: normal; max-width: 12rem; }
 /* The duty a running-hours meter suggests, beside the block's own. */
 .rbd-plan-proposal { display: block; font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-plan-proposal button.link { font-size: inherit; margin-left: var(--space-1-5); min-height: 24px; }
@@ -108,6 +108,6 @@
 .rbd-plan-shuts h4 { margin: 0 0 var(--space-1); font-size: var(--fs-14); font-weight: 600; }
 .rbd-plan-shuts ul { margin: 0; padding-left: var(--space-4); }
 .rbd-plan-shuts li { overflow-wrap: anywhere; }
-.rbd-plan-table td.rbd-plan-restores { white-space: normal; min-width: 11rem; max-width: 16rem; }
+.rbd-plan-scroll td.rbd-plan-restores { white-space: normal; min-width: 11rem; max-width: 16rem; }
 .rbd-plan-gone { padding: var(--space-1-5) var(--space-3); border: 1px solid var(--warning-border); background: var(--warning-bg); border-radius: var(--radius-md); }
 .rbd-plan-gone b { font-weight: 500; }

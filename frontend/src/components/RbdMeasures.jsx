@@ -311,8 +311,8 @@ function Shares({ data }) {
           Counts such as one more crew take no part.{(data.notes || []).map((n) => ` ${n}`)}
         </p>
         {data.levers?.length > 0 && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead><tr><th>Lever</th><th>Share</th></tr></thead>
               <tbody>
                 {data.levers.map((r) => (
@@ -347,15 +347,15 @@ function Joint({ data }) {
           together); negative, substitutes (one covers for the other). {data.window ? "Over the window" : "In the long run"},
           exact.
         </p>
-        <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="table table-numbers rbd-measure-table">
-            <thead><tr><th>Pair</th><th>Joint importance</th><th>They are</th></tr></thead>
+        <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+          <table className="table table-numbers">
+            <thead><tr><th>Pair</th><th>Joint importance</th><th className="lbl">They are</th></tr></thead>
             <tbody>
               {(data.pairs || []).map((r) => (
                 <tr key={`${r.a}|${r.b}`}>
                   <td>{r.label}</td>
                   <td>{r.value >= 0 ? "+" : "−"}{formatDecimals(Math.abs(r.value), { min: 3, max: 3 })}</td>
-                  <td>{r.kind}</td>
+                  <td className="lbl">{r.kind}</td>
                 </tr>
               ))}
             </tbody>
@@ -394,8 +394,8 @@ function Rate({ data, unit, colorOf }) {
           {data.causes_note ? ` Shares of failures: ${data.causes_note}` : ""}
         </p>
         {data.causes?.length > 0 && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead><tr><th>Block</th><th>Share of system failures, long run</th>
                 {data.causes_window?.length > 0 && <th>Over the window</th>}</tr></thead>
               <tbody>
@@ -445,8 +445,8 @@ function Uncertainty({ data, unit }) {
       </div>
       <ResultDetails>
         {data.at_times?.length > 0 && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead>
                 <tr><th>Time{unitWord(unit)}</th><th>Availability then</th><th>Mean availability to then</th></tr>
               </thead>
@@ -467,8 +467,8 @@ function Uncertainty({ data, unit }) {
           </ScrollCue>
         )}
         {sobol && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead><tr><th>Input</th><th>First-order</th><th>Total</th></tr></thead>
               <tbody>
                 {(data.shares || []).map((r) => (

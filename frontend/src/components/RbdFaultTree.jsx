@@ -421,11 +421,11 @@ export function CutSetTable({ result }) {
         <p className="muted-line">No cut sets of up to {cuts.max_order} events.</p>
       ) : (
         <ScrollCue className="ft-table-scroll">
-          <table className="table table-numbers ft-table ft-cuts">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Cut set (these fail together)</th>
+                <th className="lbl">Cut set (these fail together)</th>
                 <th title="Number of basic events in the cut set">Order</th>
                 <th title="Probability that every event in the cut set has occurred">Probability</th>
                 <th title="The cut set's probability on its own as a share of the top event probability. Cut sets overlap, so these shares don't add up to 100%.">Share of top event</th>
@@ -435,7 +435,7 @@ export function CutSetTable({ result }) {
               {rows.map((c, i) => (
                 <tr key={i}>
                   <td className="ft-rank">{i + 1}</td>
-                  <td className="ft-cut">
+                  <td className="lbl ft-cut">
                     {c.events.map((id, j) => (
                       <span key={id}>
                         {j > 0 && <span className="ft-and"> + </span>}
@@ -545,7 +545,7 @@ export function ImportanceTable({ result }) {
     <div className="ft-section">
       <div className="rbd-section-head">Basic events: importance to the top event</div>
       <ScrollCue className="ft-table-scroll">
-        <table className="table table-numbers ft-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Basic event</th>
