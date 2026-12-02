@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { createTrackedItem, addTrackedMeasurement } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { rulBoundText } from "../lifeBound.js";
@@ -7,8 +7,8 @@ import Chip from "./ui/Chip.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { PlusIcon } from "./LibRows.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
+import Button from "./ui/Button.jsx";
 import { formatWithUnit } from "../format.js";
-import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -140,44 +140,27 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
 function AddMeasurementModal({ model, item, onClose, onAdded }) {
   const [t, setT] = useState("");
   const [y, setY] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
   const unit = model?.results?.unit || "";
   const mUnit = model?.results?.measurement_unit || "";
   const last = item.measurements?.[item.measurements.length - 1];
 
   const valid = t !== "" && y !== "" && Number.isFinite(Number(t)) && Number.isFinite(Number(y));
-
-  const onSubmit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await addTrackedMeasurement(model.id, item.id, Number(t), Number(y));
-      onAdded(updated);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const missing = t === "" || y === "" ? "Give the time and the measurement to add the reading."
+    : !valid ? "The time and the measurement must be numbers." : null;
 
   return (
-    <Modal
+    <FormModal
       title={`New reading — ${item.name}`}
       className="modal-sm"
       onClose={onClose}
-      locked={busy}
-      footer={
-        <div className="row m-0 ml-auto">
-          <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button onClick={onSubmit} disabled={!valid || busy}>
-            {busy ? "Predicting…" : "Add & re-predict"}
-          </button>
-        </div>
-      }
+      submitLabel="Add & re-predict"
+      pendingLabel="Predicting…"
+      canSubmit={valid}
+      missing={missing ?? ""}
+      onSubmit={async () => onAdded(await addTrackedMeasurement(model.id, item.id, Number(t), Number(y)))}
     >
       {last && (
-        <p className="text-muted mt-0">
+        <p className="text-muted m-0">
           Last reading: {last.y}{mUnit ? ` ${mUnit}` : ""} at {last.t}{unit ? ` ${unitInText(unit)}` : ""}.
         </p>
       )}
@@ -189,85 +172,66 @@ function AddMeasurementModal({ model, item, onClose, onAdded }) {
           <QuantityInput label={`Measurement${mUnit ? ` (${mUnit})` : ""}`} suffix={mUnit || null} value={y} onChange={setY} />
         </Field>
       </div>
-      {error && <Callout tone="danger">{error}</Callout>}
-    </Modal>
+    </FormModal>
   );
 }
 
 function RegisterItemModal({ model, fleetId, onClose, onCreated }) {
   const [name, setName] = useState("");
   const [rows, setRows] = useState([{ t: "", y: "" }]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
   const unit = model?.results?.unit || "";
   const mUnit = model?.results?.measurement_unit || "";
 
   const setRow = (idx, key, value) =>
     setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, [key]: value } : r)));
 
-  const valid =
-    name.trim() &&
-    rows.some((r) => r.t !== "" && r.y !== "") &&
-    rows.every((r) => (r.t === "" && r.y === "") || (Number.isFinite(Number(r.t)) && Number.isFinite(Number(r.y))));
+  const hasReading = rows.some((r) => r.t !== "" && r.y !== "");
+  const numbers = rows.every((r) => (r.t === "" && r.y === "") || (Number.isFinite(Number(r.t)) && Number.isFinite(Number(r.y))));
+  const valid = !!name.trim() && hasReading && numbers;
+  const missing = !name.trim() ? "Give the item a name to register it."
+    : !hasReading ? "Give at least one measurement, with its time."
+      : !numbers ? "Each measurement needs its time, both as numbers." : null;
 
   const onSubmit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const measurements = rows
-        .filter((r) => r.t !== "" && r.y !== "")
-        .map((r) => ({ t: Number(r.t), y: Number(r.y) }));
-      const item = await createTrackedItem(model.id, { name: name.trim(), measurements, fleetId });
-      onCreated(item);
-    } catch (err) {
-      setError(err.code === "cap" ? `${err.message}` : err.message);
-    } finally {
-      setBusy(false);
-    }
+    const measurements = rows
+      .filter((r) => r.t !== "" && r.y !== "")
+      .map((r) => ({ t: Number(r.t), y: Number(r.y) }));
+    onCreated(await createTrackedItem(model.id, { name: name.trim(), measurements, fleetId }));
   };
 
   return (
-    <Modal
+    <FormModal
       title="Register a tracked item"
       className="modal-sm"
       onClose={onClose}
-      locked={busy}
-      footer={
-        <div className="row m-0 ml-auto">
-          <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button onClick={onSubmit} disabled={!valid || busy}>
-            {busy ? "Predicting…" : "Register & predict"}
-          </button>
-        </div>
-      }
+      submitLabel="Register & predict"
+      pendingLabel="Predicting…"
+      canSubmit={valid}
+      missing={missing ?? ""}
+      onSubmit={onSubmit}
     >
       <Field label="Item name">
         <TextInput value={name} placeholder="e.g. Truck 14 — front left"
                    onChange={(e) => setName(e.target.value)} />
       </Field>
 
-      <div className="trk-readings" role="group" aria-label="Initial measurements">
-        <span className="trk-readings-h" id="trk-reg-t">Time{unit ? ` (${unit})` : ""}</span>
-        <span className="trk-readings-h" id="trk-reg-y">Measurement{mUnit ? ` (${mUnit})` : ""}</span>
-        {rows.map((r, idx) => (
-          <div className="trk-readings-row" key={idx}>
-            <TextInput type="number" step="any" inputMode="decimal" value={r.t} aria-labelledby="trk-reg-t"
-                       onChange={(e) => setRow(idx, "t", e.target.value)} />
-            <TextInput type="number" step="any" inputMode="decimal" value={r.y} aria-labelledby="trk-reg-y"
-                       onChange={(e) => setRow(idx, "y", e.target.value)} />
-          </div>
-        ))}
+      <div>
+        <div className="trk-readings" role="group" aria-label="Initial measurements">
+          <span className="trk-readings-h" id="trk-reg-t">Time{unit ? ` (${unit})` : ""}</span>
+          <span className="trk-readings-h" id="trk-reg-y">Measurement{mUnit ? ` (${mUnit})` : ""}</span>
+          {rows.map((r, idx) => (
+            <div className="trk-readings-row" key={idx}>
+              <TextInput type="number" step="any" inputMode="decimal" value={r.t} aria-labelledby="trk-reg-t"
+                         onChange={(e) => setRow(idx, "t", e.target.value)} />
+              <TextInput type="number" step="any" inputMode="decimal" value={r.y} aria-labelledby="trk-reg-y"
+                         onChange={(e) => setRow(idx, "y", e.target.value)} />
+            </div>
+          ))}
+        </div>
+        <Button variant="secondary" size="sm" className="trk-readings-add" onClick={() => setRows((rs) => [...rs, { t: "", y: "" }])}>
+          <PlusIcon /> Add measurement
+        </Button>
       </div>
-      <button
-        type="button"
-        className="secondary sm"
-        style={{ marginTop: "var(--space-3)" }}
-        onClick={() => setRows((rs) => [...rs, { t: "", y: "" }])}
-      >
-        <PlusIcon /> Add measurement
-      </button>
-
-      {error && <Callout tone="danger">{error}</Callout>}
-    </Modal>
+    </FormModal>
   );
 }

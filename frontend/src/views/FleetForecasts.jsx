@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import Modal from "../components/Modal.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import Select from "../components/Select.jsx";
 import { listFleets, createFleet, deleteFleet, getFleet, listModels, listAltModels, listRecurrentModels } from "../api.js";
@@ -120,8 +120,6 @@ export default function FleetForecasts() {
   const [modelKind, setModelKind] = useState("life");
   const [recurrentModels, setRecurrentModels] = useState([]);
   const [hiddenCovariate, setHiddenCovariate] = useState(0);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState(null);
   // Forecasts ticked to compare (ids, in the order ticked), and whether the pane is open.
   const [ticked, setTicked] = useState([]);
   const [comparing, setComparing] = useState(false);
@@ -141,7 +139,6 @@ export default function FleetForecasts() {
   // ``preset`` (a model's "Forecast a fleet", #294): that model chosen and
   // the forecast named after it.
   const openCreate = async (preset = null) => {
-    setCreateError(null);
     setModalOpen(true);
     if (preset) {
       setModelKind("life");
@@ -190,24 +187,18 @@ export default function FleetForecasts() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
+  // FormModal sends it once, says "Creating…" and shows a refusal; the free plan's cap closes
+  // the dialog and says so on the page.
   const onCreate = async () => {
-    if (!name.trim() || !modelId) return;
-    setCreating(true);
-    setCreateError(null);
     try {
       const alt = modelKind !== "recurrent" && modelId.startsWith("alt:");
       const fleet = await createFleet(
         name.trim(), alt ? modelId.slice(4) : modelId, modelKind === "recurrent" ? "recurrent" : alt ? "alt" : "life");
       navigate(`/forecasts/${fleet.id}`);
     } catch (err) {
-      if (err.code === "cap") {
-        setModalOpen(false);
-        setCapHit(true);
-      } else {
-        setCreateError(err.message);
-      }
-    } finally {
-      setCreating(false);
+      if (err.code !== "cap") throw err;
+      setModalOpen(false);
+      setCapHit(true);
     }
   };
 
@@ -320,58 +311,49 @@ export default function FleetForecasts() {
       <ClassForecastList />
 
       {modalOpen && (
-        <Modal
+        <FormModal
           title="New failure forecast"
-          locked={creating}
           onClose={closeCreate}
-          footer={
-            <>
-              <button className="secondary" onClick={closeCreate} disabled={creating}>
-                Cancel
-              </button>
-              <button onClick={onCreate} disabled={creating || !name.trim() || !modelId}>
-                {creating ? "Creating…" : "Create forecast"}
-              </button>
-            </>
-          }
+          submitLabel="Create forecast"
+          pendingLabel="Creating…"
+          canSubmit={!!name.trim() && !!modelId}
+          missing={!name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
+          submitOnEnter
+          onSubmit={onCreate}
         >
-          {createError && <Callout tone="danger">{createError}</Callout>}
-          <div className="rcm-form">
-            <Field label="Name">
-              <TextInput
-                autoFocus
-                value={name}
-                placeholder="e.g. Delivery trucks — bearings, next 12 months"
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && onCreate()}
-              />
-            </Field>
-            <Field as="fieldset" label="What happens when one fails">
-              <ChoiceChips
-                label="What happens when one fails"
-                value={modelKind}
-                onChange={(v) => { if (v) { setModelKind(v); setModelId(""); } }}
-                options={[
-                  { value: "life", label: "Replaced", title: "Failures until each item is replaced (a life, regression or ALT model)." },
-                  { value: "recurrent", label: "Repaired", title: "Each item is repaired and fails again: every repeat failure counted (a repairable model)." },
-                ]}
-              />
-            </Field>
-            <Field label={modelKind === "recurrent" ? "Repairable model to forecast with" : "Life model to forecast with"}>
-              <Select
-                value={modelId}
-                onChange={setModelId}
-                placeholder="Choose a saved model…"
-                options={modelKind === "recurrent" ? recurrentModels : models}
-              />
-            </Field>
-            <p className="text-muted">
-              {modelKind === "recurrent"
-                ? `The forecast counts each item's repeat failures from its age (time since new) under this model — fit one under Modelling › Models › Repairable first if you don't have one yet.${hiddenCovariate ? ` ${hiddenCovariate} covariate model${hiddenCovariate === 1 ? " isn't" : "s aren't"} listed: a forecast can't use one yet, as items carry no covariate values.` : ""} Name items as the model's systems to use each one's own history.`
-                : "The forecast evaluates this model at each item's age (and, for a regression or ALT model, at each item's own conditions) — fit one under Models first if you don't have one yet."}
-            </p>
-          </div>
-        </Modal>
+          <Field label="Name">
+            <TextInput
+              autoFocus
+              value={name}
+              placeholder="e.g. Delivery trucks — bearings, next 12 months"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field as="fieldset" label="What happens when one fails">
+            <ChoiceChips
+              label="What happens when one fails"
+              value={modelKind}
+              onChange={(v) => { if (v) { setModelKind(v); setModelId(""); } }}
+              options={[
+                { value: "life", label: "Replaced", title: "Failures until each item is replaced (a life, regression or ALT model)." },
+                { value: "recurrent", label: "Repaired", title: "Each item is repaired and fails again: every repeat failure counted (a repairable model)." },
+              ]}
+            />
+          </Field>
+          <Field label={modelKind === "recurrent" ? "Repairable model to forecast with" : "Life model to forecast with"}>
+            <Select
+              value={modelId}
+              onChange={setModelId}
+              placeholder="Choose a saved model…"
+              options={modelKind === "recurrent" ? recurrentModels : models}
+            />
+          </Field>
+          <p className="text-muted m-0">
+            {modelKind === "recurrent"
+              ? `The forecast counts each item's repeat failures from its age (time since new) under this model — fit one under Modelling › Models › Repairable first if you don't have one yet.${hiddenCovariate ? ` ${hiddenCovariate} covariate model${hiddenCovariate === 1 ? " isn't" : "s aren't"} listed: a forecast can't use one yet, as items carry no covariate values.` : ""} Name items as the model's systems to use each one's own history.`
+              : "The forecast evaluates this model at each item's age (and, for a regression or ALT model, at each item's own conditions) — fit one under Models first if you don't have one yet."}
+          </p>
+        </FormModal>
       )}
     </div>
   );

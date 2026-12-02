@@ -6767,7 +6767,8 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 
 /* Decision modal */
 .modal.decision-modal { width: min(680px, calc(100vw - 32px)); }
-.decision-step { margin-bottom: var(--space-4); }
+/* Its numbered questions, a step apart. */
+.decision-modal .rcm-form { gap: var(--space-4); }
 .field-label {
   display: block;
   font-size: var(--fs-13);
@@ -6796,9 +6797,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .decision-extra { margin-top: var(--space-3); }
 .decision-extra .field-row { flex-wrap: wrap; }
 .decision-extra .field-row input[type="text"] { min-width: 12rem; }
-/* Apply, and beside it what's missing while it can't be pressed. */
-.decision-apply { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; min-width: 0; }
-.decision-why { margin: 0; text-align: right; justify-content: flex-end; }
 
 /* Evidence picker */
 .evidence-picker { max-height: 220px; overflow-y: auto; min-width: 0; }
@@ -7948,7 +7946,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .page-header.trk-header, .page-header.rbd-header { flex-wrap: nowrap; }
 .page-header.trk-header .ph-main, .page-header.rbd-header .ph-main { flex-basis: 0; }
 /* Register item: initial readings as a two-column grid of standard inputs. */
-.trk-readings { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-3); margin-top: var(--space-4); }
+.trk-readings { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-3); }
+.trk-readings-add { margin-top: var(--space-3); }
 .trk-readings-h { font-size: var(--fs-13); color: var(--text-secondary); font-weight: 500; }
 .trk-readings-row { display: contents; }
 .trk-readings-row input { min-width: 0; }
@@ -8287,8 +8286,13 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 /* After the rules above, so a phone gets it: the value and "Auto" on one line, its choice below. */
 @media (max-width: 560px) { .xl-value { grid-template-columns: minmax(0, 1fr) auto; } .xl-value .sel-trigger { grid-column: 1 / -1; grid-row: 2; } }
 /* The import onto a position: its "Add to …" button shortens a long name rather than overflow. */
-.modal-foot > .row.xl-foot-row { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.xl-foot-row > button:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcm-import .modal-foot > .row { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.rcm-import .modal-foot > .row > button:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* On a phone Cancel and Back share a line, and "Add to …" takes the next one whole. */
+@media (max-width: 480px) {
+  .rcm-import .modal-foot > .row { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .rcm-import .modal-foot > .row > button:last-child { flex: 1 1 100%; }
+}
 .xl-auto { font-size: var(--fs-12);
   color: var(--success-text); border: 1px solid currentColor; border-radius: var(--radius-md); padding: 0 var(--space-1);
   font-variant-numeric: tabular-nums;

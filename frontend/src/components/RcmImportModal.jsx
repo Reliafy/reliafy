@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
 import ExcelSheetPicker, { useExcelInspection } from "./ExcelSheetPicker.jsx";
 import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
@@ -55,12 +55,10 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
   const [outcomeMap, setOutcomeMap] = useState({});
   const [preview, setPreview] = useState(null);
   const [previewError, setPreviewError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const errorRef = useRef(null);
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [error]);
+  // A CSV read straight after it's picked (no sheet to choose): its wait and any failure show
+  // in the file step. The steps' own sends (Next, Add) are FormModal's.
+  const [reading, setReading] = useState(false);
+  const [readError, setReadError] = useState(null);
 
   useEffect(() => {
     const first = inspection?.sheets?.find((s) => s.rows > 0) || inspection?.sheets?.[0];
@@ -68,34 +66,28 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
   }, [inspection]);
 
   const pick = (f) => {
-    if (!f) return;
+    if (!f || reading) return;
     setFile(f);
-    setError(null);
+    setReadError(null);
     if (isCsvFile(f)) {
       // One table, its header on the first line: straight to the columns.
       const whole = { sheet: null, headerRow: null };
       setSel(whole);
-      toMapping(f, whole);
+      setReading(true);
+      toMapping(f, whole).catch((e) => { setFile(null); setReadError(e.message); }).finally(() => setReading(false));
     } else setStep("sheet");
   };
 
+  // The table to map, from the sheet and header row chosen (a refusal throws, for the step to show).
   const toMapping = async (f = file, at = sel) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const t = await excelTable(f, at.sheet, at.headerRow, "rcm");
-      setTable(t);
-      setMapping(plan ? planMapping(t.guess) : t.guess || {});
-      setExtras(t.extra_columns || []);
-      setConsequenceMap({});
-      setOutcomeMap({});
-      setPreview(null);
-      setStep("map");
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
+    const t = await excelTable(f, at.sheet, at.headerRow, "rcm");
+    setTable(t);
+    setMapping(plan ? planMapping(t.guess) : t.guess || {});
+    setExtras(t.extra_columns || []);
+    setConsequenceMap({});
+    setOutcomeMap({});
+    setPreview(null);
+    setStep("map");
   };
 
   const options = useMemo(() => ({
@@ -127,58 +119,53 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
   const unmapped = table ? table.columns.filter((c) => !Object.values(mapping).includes(c)) : [];
 
   const doImport = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const done = await importPositionRcm(position.id, file, sel.sheet, sel.headerRow, options);
-      if (!done.ok) {
-        setPreview(done);
-        setError("Nothing was added: fix the rows listed and try again.");
-        setBusy(false);
-        return;
-      }
-      onImported(done);
-    } catch (e) {
-      setError(e.message);
-      setBusy(false);
+    const done = await importPositionRcm(position.id, file, sel.sheet, sel.headerRow, options);
+    if (!done.ok) {
+      setPreview(done);
+      throw new Error("Nothing was added: fix the rows listed and try again.");
     }
+    onImported(done);
   };
 
   const summary = preview ? (plan ? planSummary(preview.counts) : importSummary(preview.counts)) : null;
-  const canImport = ready && preview && !busy && preview.ok && !summary.nothing;
+  const canImport = !!(ready && preview && preview.ok && !summary.nothing);
 
-  let footer;
-  if (step === "file") {
-    footer = <button className="secondary" onClick={onClose}>Cancel</button>;
-  } else if (step === "sheet") {
-    footer = (
-      <>
-        <button className="secondary" onClick={() => { setFile(null); setStep("file"); }} disabled={busy}>Back</button>
-        <button onClick={() => toMapping()} disabled={busy || !sel || !inspection}>{busy ? "Reading…" : "Next: map columns"}</button>
-      </>
-    );
-  } else {
-    // What it adds, beside the button (the full preview is above, maybe out of view).
-    footer = (
-      <>
-        <span className="text-muted sm" role="status">
-          {!preview ? "Reading the columns…" : preview.errors?.length ? "Fix the rows listed, then try again."
-            : summary.nothing ? "Nothing new to add." : `Adds ${summary.adds.join(" · ")}.`}
-        </span>
-        <div className="row xl-foot-row">
-          <button className="secondary" onClick={() => (csv ? (setFile(null), setStep("file")) : setStep("sheet"))}
-                  disabled={busy}>Back</button>
-          <button onClick={doImport} disabled={!canImport} title={`Add to “${position.name}”`}>
-            {busy ? "Adding…" : `Add to “${clip(position.name, 40)}”`}
-          </button>
-        </div>
-      </>
-    );
-  }
+  // Each step's footer, from FormModal: Cancel, Back (past the file), and the step's own action;
+  // a greyed action says why, and the last step says what it adds (the full preview is above,
+  // maybe out of view).
+  const steps = {
+    file: {
+      submitLabel: "Next",
+      canSubmit: false,
+      missing: reading ? "Reading the file…" : "Choose the file to import.",
+      onSubmit: async () => {},
+    },
+    sheet: {
+      submitLabel: "Next: map columns",
+      pendingLabel: "Reading…",
+      canSubmit: !!(sel && inspection),
+      missing: loading ? "Reading the workbook…" : !inspection ? "Choose another file: this one couldn't be read." : "",
+      onSubmit: () => toMapping(),
+      onBack: () => { setFile(null); setStep("file"); },
+    },
+    map: {
+      submitLabel: `Add to “${clip(position.name, 40)}”`,
+      pendingLabel: "Adding…",
+      canSubmit: canImport,
+      missing: !ready ? "Map the columns marked as needed to go on."
+        : !preview ? (previewError ? "The preview didn't load: see above." : "Reading the columns…")
+          : preview.errors?.length ? "Fix the rows listed, then try again."
+            : summary.nothing ? "Nothing new to add." : "",
+      note: summary && !summary.nothing ? `Adds ${summary.adds.join(" · ")}.` : null,
+      onSubmit: doImport,
+      onBack: () => (csv ? (setFile(null), setStep("file")) : setStep("sheet")),
+    },
+  };
+  const at = steps[step];
 
   return (
-    <Modal title={plan ? `Import maintenance plan onto “${clip(position.name)}”` : `Import a worksheet onto “${clip(position.name)}”`}
-           className="modal-xl" locked={busy} onClose={onClose} footer={footer}>
+    <FormModal title={plan ? `Import maintenance plan onto “${clip(position.name)}”` : `Import a worksheet onto “${clip(position.name)}”`}
+               className="modal-xl rcm-import" onClose={onClose} {...at}>
       {step === "file" && (
         <div className="fit-step">
           {plan ? (
@@ -208,7 +195,8 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
               </p>
             </>
           )}
-          {busy && <Loading inline as="p" label="Reading the file…" />}
+          {reading && <Loading inline as="p" label="Reading the file…" />}
+          {readError && <Callout tone="danger">{readError}</Callout>}
           <div className="dropzone" onClick={() => fileRef.current?.click()}
                onDragOver={(e) => e.preventDefault()}
                onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
@@ -277,8 +265,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
           )}
         </div>
       )}
-      {error && <Callout tone="danger" ref={errorRef}>{error}</Callout>}
-    </Modal>
+    </FormModal>
   );
 }
 

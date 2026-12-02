@@ -823,7 +823,7 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
   await fromMenu(page, `Failure mode: Bearing seizes No flow Pump water ${tag}`, "Failure mode: Bearing seizes", "Decide…");
   const dialog = page.getByRole("dialog", { name: /^Decision/ });
   const apply = dialog.getByRole("button", { name: "Apply" });
-  const why = dialog.locator(".decision-why");
+  const why = dialog.locator(".modal-foot > [role=status]");
   await expect(apply).toBeDisabled();
   await expect(why).toHaveText("Choose a maintenance decision.");
   // Run to failure (behind "No task is worth doing"): Apply waits for the reason, and says so.
@@ -836,7 +836,7 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
   await shot(page, "decide-rtf-hint");
   await dialog.getByRole("radio", { name: "Failures are random" }).click();
   await expect(apply).toBeEnabled();
-  await expect(why).toHaveCount(0);
+  await expect(why).toHaveText("");
   // Fixed interval and failure finding: the interval is needed, marked and said.
   // Back to the tasks: "Task(s) worth doing" unselects "No task is worth doing", and the first
   // task's kind is chosen under it (step 3 is a yes or no, each task of its own kind). Failure

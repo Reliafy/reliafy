@@ -110,3 +110,25 @@ test("FormModal shows its error once, as a danger Callout under the form, and lo
   assert.ok(src.indexOf('className="rcm-form"') < src.indexOf('<Callout tone="danger"'), "the error sits under the form, above the footer");
   assert.match(src, /busy \? pendingLabel : submitLabel/);
 });
+
+test("a step dialog: Back sits between Cancel and the submit; a note says what the submit will do", async () => {
+  const { render } = await load();
+  const html = render({ ...base, submitLabel: "Add", onBack() {}, note: "Adds 3 failure modes." });
+  const foot = html.slice(html.indexOf('class="modal-foot"'));
+  assert.ok(foot.indexOf(">Cancel<") < foot.indexOf(">Back<") && foot.indexOf(">Back<") < foot.indexOf(">Add<"), foot);
+  assert.match(foot, /<button type="button" class="secondary">Back<\/button>/);
+  assert.match(foot, /<span class="text-muted sm" role="status">Adds 3 failure modes\.<\/span>/);
+  // Greyed: the reason it's greyed takes the note's place.
+  const greyed = render({ ...base, canSubmit: false, missing: "Map Task to go on.", note: "Adds 3 failure modes." });
+  assert.match(greyed, /role="status">Map Task to go on\.<\/span>/);
+  // No Back unless asked; Back can be named.
+  assert.doesNotMatch(render(base), />Back</);
+  assert.match(render({ ...base, onBack() {}, backLabel: "Choose another file" }), />Choose another file</);
+});
+
+test("className reaches the Modal (its width)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./FormModal.jsx", import.meta.url), "utf8");
+  assert.match(src, /className=\{className\}/);
+  assert.match(src, /submitOnEnter \?/);
+});

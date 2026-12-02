@@ -33,16 +33,7 @@
       "components/RbdSaveModal.jsx": 1,
       "components/StandbyModal.jsx": 1
     },
-    "maintenance": {
-      "components/DecisionModal.jsx": 1,
-      "components/RcmImportModal.jsx": 1,
-      "components/RcmStudyDecisionModal.jsx": 1,
-      "components/RcmWorksheet.jsx": 1,
-      "components/TrackedItemsPanel.jsx": 2,
-      "views/FleetForecasts.jsx": 1,
-      "views/FleetTrackingHome.jsx": 1,
-      "views/RcmHome.jsx": 1
-    }
+    "maintenance": {}
   },
   "reasons": {
     "components/BoundCovariatesModal.jsx": "stage 2: models-data",
@@ -73,15 +64,7 @@
     "components/RbdExcelImportModal.jsx": "stage 2: rbds",
     "components/RbdPhasesModal.jsx": "stage 2: rbds",
     "components/RbdSaveModal.jsx": "stage 2: rbds",
-    "components/StandbyModal.jsx": "stage 2: rbds",
-    "components/DecisionModal.jsx": "stage 2: maintenance",
-    "components/RcmImportModal.jsx": "stage 2: maintenance",
-    "components/RcmStudyDecisionModal.jsx": "stage 2: maintenance",
-    "components/RcmWorksheet.jsx": "stage 2: maintenance",
-    "components/TrackedItemsPanel.jsx": "stage 2: maintenance",
-    "views/FleetForecasts.jsx": "stage 2: maintenance",
-    "views/FleetTrackingHome.jsx": "stage 2: maintenance",
-    "views/RcmHome.jsx": "stage 2: maintenance"
+    "components/StandbyModal.jsx": "stage 2: rbds"
   },
   "areas": {
     "models-data": "stage 2: models-data (models, calculators, datasets, libraries, analyses, settings, share, team, nav and search)",

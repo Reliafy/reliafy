@@ -32,7 +32,7 @@ import { useConfirm } from "./ConfirmProvider.jsx";
 import { getTaskLsa } from "../api.js";
 import { explorerHere } from "../products.js";
 import { costWhere, money } from "../lsaTab.js";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import EvidencePicker from "./EvidencePicker.jsx";
 import { evidenceBody } from "../evidenceCandidates.js";
 import RcmNotes from "./RcmNotes.jsx";
@@ -1225,41 +1225,29 @@ function EvidenceDialog({ r, at = null, options, workings, ops, onClose, onDone 
   const member = at != null && isCombination(d) ? d.outcomes[at] || null : null;
   const start = member ? member.evidence : d.evidence;
   const [value, setValue] = useState(start?.type && start?.id ? start : null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(null);
   const outcome = member ? member.outcome : d.outcome;
   const outcomeOpt = options?.outcomes?.find((o) => o.id === outcome);
   const expected = !member && d.outcome === "rtf"
     ? options?.rtf_bases?.find((b) => b.id === d.rtf_basis)?.expected_evidence || null
     : outcomeOpt?.expected_evidence || null;
   const analysisKind = expected === "strategy_analysis" ? (outcome === "failure_finding" ? "failure_finding" : "optimal_replacement") : null;
+  // FormModal sends it once, says "Saving…" and keeps the dialog open; a refusal shows there.
   const save = async () => {
-    if (busy) return;
-    setBusy(true);
-    setFailed(null);
+    const evidence = evidenceBody(value);
     try {
-      const evidence = evidenceBody(value);
       await ops.decide(r, { consequence: r.ref.consequence || null,
         decision: member ? decisionWithMemberEvidence(d, at, evidence) : decisionBody(d, { evidence }) });
-      onDone();
     } catch (e) {
-      setBusy(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
+      throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }
+    onDone();
   };
   return (
-    <Modal title="Link evidence" onClose={onClose} locked={busy} className="rw-evidence-dialog"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save"}</button>
-             </>
-           )}>
+    <FormModal title="Link evidence" onClose={onClose} submitLabel="Save" onSubmit={save}>
       <p className="rw-fhelp text-muted xs">The model, analysis, history, readings, report or function notes behind this {member ? "task" : "decision"} (optional). Nothing is linked until you pick one.</p>
       <EvidencePicker expectedType={expected} analysisKind={analysisKind} value={value} onChange={setValue} workings={workings}
                       positionId={r.ref.position_id || null} modeId={r.ref.id || null} />
-      {failed && <p className="field-error" role="alert">{failed}</p>}
-    </Modal>
+    </FormModal>
   );
 }
 
