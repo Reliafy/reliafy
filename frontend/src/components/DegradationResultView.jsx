@@ -411,7 +411,7 @@ function PathRankingCheck({ r }) {
         <tbody>
           {ranking.rows.map((row) => (
             <tr key={row.id} className={row.current ? "is-selected" : undefined}>
-              <td>{row.name}{row.current && <span className="gof-sub"> · used</span>}</td>
+              <td>{row.name}{row.current && <span className="text-muted xs"> · used</span>}</td>
               <td>{row.delta === 0 ? "—" : `+${formatDecimals(row.delta, { min: 1, max: 1 })}`}</td>
               <td className="lbl">{row.verdict === "best" ? "Best" : row.verdictLabel}</td>
             </tr>

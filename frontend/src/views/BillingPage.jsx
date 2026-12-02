@@ -207,7 +207,7 @@ export default function BillingPage() {
             {ARTIFACTS.map(([label, key]) => (
               <li key={key}>
                 <span>{label}</span>
-                <span className="bill-usage-n">{num(usage[key])} / {noCaps || myCaps[key] == null ? "Unlimited" : num(myCaps[key])}</span>
+                <span className="bill-usage-n text-muted">{num(usage[key])} / {noCaps || myCaps[key] == null ? "Unlimited" : num(myCaps[key])}</span>
               </li>
             ))}
           </ul>
@@ -254,7 +254,7 @@ export default function BillingPage() {
                 <ul className="bill-usage">
                   <li>
                     <span>Tool calls this month</span>
-                    <span className="bill-usage-n">{num(mcp.calls_used)} / {num(mcp.quota)}</span>
+                    <span className="bill-usage-n text-muted">{num(mcp.calls_used)} / {num(mcp.quota)}</span>
                   </li>
                 </ul>
                 <p className="text-muted">
@@ -274,15 +274,15 @@ export default function BillingPage() {
             <ul className="bill-usage">
               <li>
                 <span>Tool calls today</span>
-                <span className="bill-usage-n">{num(mcp.calls_today)} / {num(mcp.daily_quota)}</span>
+                <span className="bill-usage-n text-muted">{num(mcp.calls_today)} / {num(mcp.daily_quota)}</span>
               </li>
               <li>
                 <span>Fitting</span>
-                <span className="bill-usage-n">Locally with SurPyval</span>
+                <span className="bill-usage-n text-muted">Locally with SurPyval</span>
               </li>
               <li>
                 <span>Availability simulations</span>
-                <span className="bill-usage-n">Locally via Download as Python</span>
+                <span className="bill-usage-n text-muted">Locally via Download as Python</span>
               </li>
             </ul>
             <p className="text-muted">
@@ -308,7 +308,7 @@ export default function BillingPage() {
                   onClick={() => go(p.id, () => buyCredits(p.id))}
                 >
                   <span className="bill-pack-price">{p.label}</span>
-                  <span className="bill-pack-credits">{credits(p.grant_cents)} credits</span>
+                  <span className="text-muted xs">{credits(p.grant_cents)} credits</span>
                 </button>
               ))}
             </div>

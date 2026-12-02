@@ -644,7 +644,7 @@ export function Details({
                         title="Open the function's notes and rationale">{d.artifact_name}</button>
               : d.artifact_link_path
                 ? <Link to={d.artifact_link_path}>{d.artifact_name}</Link> : <span>{d.artifact_name}</span>)}
-            {d.artifact_name && d.window_words && <span className="rw-evwindow"> · only {d.window_words}</span>}
+            {d.artifact_name && d.window_words && <span className="text-muted sm"> · only {d.window_words}</span>}
             {!d.status && !d.artifact_name && "None needed"}
             {!readOnly && ops?.decide && (
               <> · <button type="button" className="link" onClick={() => setLinkingEvidence({ at: null })}
@@ -674,7 +674,7 @@ export function Details({
                       title="Open the function's notes and rationale">{d.artifact_name}</button>
             : d.artifact_link_path ? <Link to={d.artifact_link_path}>{d.artifact_name}</Link> : <span>{d.artifact_name}</span>)
             : <span className="rw-basedon-none">{d.status === "unevidenced" ? "nothing linked yet" : "judgement (none needed)"}</span>}
-          {d.artifact_name && d.window_words && <span className="rw-evwindow"> · only {d.window_words}</span>}
+          {d.artifact_name && d.window_words && <span className="text-muted sm"> · only {d.window_words}</span>}
           {!readOnly && ops?.decide && (
             <> · <button type="button" className="link" aria-label={d.status === "unevidenced" ? "Link evidence…" : "Change evidence…"}
                          title={d.status === "unevidenced" ? "Link the model, analysis, report or function notes behind this decision (optional)" : "Link other evidence, or none"}

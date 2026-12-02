@@ -142,7 +142,7 @@ export default function Login() {
           )}
         </div>
 
-        <p className="login-legal">
+        <p className="login-legal text-muted xs">
           By continuing you agree to the <Link to="/terms">Terms of Service</Link> and{" "}
           <Link to="/privacy">Privacy Policy</Link>.
         </p>

@@ -102,7 +102,7 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
           <div className="decision-apply">
             {(failed || !canSave) && (
               failed ? <InlineError id={`${id}-why`} className="decision-why">{failed}</InlineError>
-                : <p className="decision-why" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
+                : <p className="decision-why text-muted sm" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
             )}
             <button onClick={save} disabled={!canSave || saving} aria-busy={saving || undefined}
                     aria-describedby={failed || !canSave ? `${id}-why` : undefined}>
@@ -116,7 +116,7 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
         <label className="field-label">1. Consequence of failure</label>
         <ChoiceChips label="Consequence of failure" value={consequence} onChange={setConsequence}
                      options={options.consequences.map((c) => ({ value: c.id, label: c.label }))} />
-        {consequenceOpt && <p className="option-hint">{consequenceOpt.hint}</p>}
+        {consequenceOpt && <p className="option-hint text-muted xs">{consequenceOpt.hint}</p>}
       </div>
 
       <div className="decision-step">
@@ -127,7 +127,7 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
                        value: o.id,
                        label: <>{o.label}{suggested.includes(o.id) && <Chip tone="accent" style={{ marginLeft: 6 }}>Suggested</Chip>}</>,
                      }))} />
-        {outcomeOpt && <p className="option-hint">{outcomeOpt.hint}</p>}
+        {outcomeOpt && <p className="option-hint text-muted xs">{outcomeOpt.hint}</p>}
       </div>
 
       {outcome === "rtf" && (
@@ -135,7 +135,7 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
           <label className="field-label">Why run-to-failure?</label>
           <ChoiceChips label="Why run-to-failure?" value={rtfBasis} onChange={(v) => { setRtfBasis(v); setEvidenceId(null); }}
                        options={options.rtf_bases.map((b) => ({ value: b.id, label: b.label }))} />
-          {rtfBasisOpt && <p className="option-hint">{rtfBasisOpt.hint}</p>}
+          {rtfBasisOpt && <p className="option-hint text-muted xs">{rtfBasisOpt.hint}</p>}
         </div>
       )}
 
@@ -169,9 +169,9 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
               </Field>
             )}
           </div>
-          {check.notice && <p className="option-hint decision-notice" role="note">{check.notice}</p>}
+          {check.notice && <p className="option-hint text-muted xs decision-notice" role="note">{check.notice}</p>}
           {fields.includes("interval") && expectedEvidence && (
-            <p className="option-hint">
+            <p className="option-hint text-muted xs">
               Use the same time unit as the linked analysis — mismatched units
               resolve as inconclusive.
             </p>

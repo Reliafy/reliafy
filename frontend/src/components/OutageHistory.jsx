@@ -443,7 +443,7 @@ function Ranking({ history }) {
             <span className="rbd-avail-bar-track">
               <span className="rbd-avail-bar-fill" style={{ width: `${Math.round((c.share || 0) * 100)}%` }} />
             </span>
-            <span className="rbd-avail-bar-pct">{pct(c.share || 0, 1)}</span>
+            <span className="rbd-avail-bar-pct text-muted sm">{pct(c.share || 0, 1)}</span>
           </div>
         ))}
       </div>
@@ -594,7 +594,7 @@ function HistoryView({ history, labels }) {
     <div className="rbd-avail">
       <div className="rbd-avail-hero">
         <div className="rbd-avail-big">{pct(k.availability, 3)}</div>
-        <div className="rbd-avail-cap">
+        <div className="text-muted sm">
           Observed availability over {formatNumber(k.window, { sig: 4 })}
           {u}
           {history.window_dates ? ` (${when(history.window_dates.start)} to ${when(history.window_dates.end)})` : ""}

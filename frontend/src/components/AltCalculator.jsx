@@ -220,7 +220,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const u = unit ? ` ${unitInText(unit)}` : "";
   // B-life and mission bounds are one-sided lower bounds; the life's range is two-sided.
   const lower = (b) => (b && b.lower != null
-    ? <small className="alt-lower">{formatBound(null, { lower: b.lower }, { side: "lower", level: conf, unit: unitInText(unit), fmt })}</small> : null);
+    ? <small className="text-muted xs">{formatBound(null, { lower: b.lower }, { side: "lower", level: conf, unit: unitInText(unit), fmt })}</small> : null);
   // The answer on screen is for another use stress than the one entered now.
   const stale = res && JSON.stringify(useForModel(results, use)) !== JSON.stringify(res.use_stress);
   const inKelvin = kelvinWords(results, use);
@@ -238,13 +238,13 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             <div className="alt-metrics" role="status" aria-live="polite">
               <div className="alt-metric">
                 <span className="k">Characteristic life</span><span className="v">{fmt(m.characteristic_life)}{u}</span>
-                {lifeCi && <small className="alt-lower">{formatBound(null, { lower: lifeCi[0], upper: lifeCi[1] }, { level: conf, unit: unitInText(unit), fmt })}</small>}
+                {lifeCi && <small className="text-muted xs">{formatBound(null, { lower: lifeCi[0], upper: lifeCi[1] }, { level: conf, unit: unitInText(unit), fmt })}</small>}
               </div>
               {mean && (
                 <div className="alt-metric">
                   <span className="k">Mean life (MTTF)</span><span className="v">{fmt(mean.value)}{u}</span>
                   {mean.ci && (
-                    <small className="alt-lower" title="Wald (the delta method on the log of the mean), whichever bounds method is chosen">
+                    <small className="text-muted xs" title="Wald (the delta method on the log of the mean), whichever bounds method is chosen">
                       {formatBound(null, { lower: mean.ci[0], upper: mean.ci[1] }, { level: mean.level, unit: unitInText(unit), fmt })}
                     </small>
                   )}
@@ -257,7 +257,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 <div className="alt-metric">
                   <span className="k">R({fmt(m.mission_time)}{u})</span>
                   <span className="v">{pct(m.mission_reliability)}</span>
-                  {mb && mb.lower != null && <small className="alt-lower">{formatBound(null, { lower: mb.lower }, { side: "lower", level: conf, fmt: pct })}</small>}
+                  {mb && mb.lower != null && <small className="text-muted xs">{formatBound(null, { lower: mb.lower }, { side: "lower", level: conf, fmt: pct })}</small>}
                 </div>
               )}
               {af && (

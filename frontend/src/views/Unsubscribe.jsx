@@ -130,7 +130,7 @@ export default function Unsubscribe() {
           </>
         )}
 
-        <p className="login-legal">
+        <p className="login-legal text-muted xs">
           <Link to="/whats-new">What's new</Link> · <Link to="/privacy">Privacy Policy</Link>
         </p>
       </div>

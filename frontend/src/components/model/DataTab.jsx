@@ -304,7 +304,7 @@ function Parameters({ result }) {
         </tbody>
       </table>
       {lv.credible || result.method === "library"
-        ? result.ci_note && <p className="param-ci-note">{result.ci_note}</p>
+        ? result.ci_note && <p className="param-ci-note text-muted xs">{result.ci_note}</p>
         : <CiNote params={params} note={result.ci_note} level={lv.label} />}
     </ScrollCard>
   );

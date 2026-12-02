@@ -89,7 +89,7 @@ export function DowntimeSplit({ result, unit }) {
       <span className="rbd-avail-bar-track">
         <span className={"rbd-avail-bar-fill" + (planned ? " planned" : "")} style={{ width: `${Math.round((of > 0 ? v / of : 0) * 100)}%` }} />
       </span>
-      <span className="rbd-avail-bar-pct">{text}</span>
+      <span className="rbd-avail-bar-pct text-muted sm">{text}</span>
     </div>
   );
   return (
@@ -264,7 +264,7 @@ export default function AvailabilityCosts({ result, unit }) {
               <span className="rbd-avail-bar-track">
                 <span className="rbd-avail-bar-fill cost" style={{ width: `${Math.round((v / (catTotal || 1)) * 100)}%` }} />
               </span>
-              <span className="rbd-avail-bar-pct">{formatPercent(v / (catTotal || 1))}</span>
+              <span className="rbd-avail-bar-pct text-muted sm">{formatPercent(v / (catTotal || 1))}</span>
             </div>
           ))}
         </div>

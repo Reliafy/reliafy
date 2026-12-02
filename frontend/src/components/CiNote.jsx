@@ -7,7 +7,7 @@ import { LEVEL_TEXT } from "../levels.js";
 export default function CiNote({ params, note, level = LEVEL_TEXT }) {
   if (!(params || []).some((p) => p && p.ci)) return null;
   return (
-    <p className="param-ci-note" title={note || undefined}>
+    <p className="param-ci-note text-muted xs" title={note || undefined}>
       {level} intervals (two-sided); positive parameters use the log scale, so they stay above zero.
     </p>
   );

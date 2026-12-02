@@ -53,7 +53,7 @@ function Part({ p, onApprove, approvable }) {
         {approvable ? (
           <button className="chat-approve-btn" onClick={onApprove}>✓ Approve &amp; build</button>
         ) : (
-          <span className="agent-approve-done">Approval requested</span>
+          <span className="agent-approve-done text-muted sm">Approval requested</span>
         )}
       </div>
     );
@@ -327,7 +327,7 @@ export default function ReliabilityAgent() {
               {sessions.map((s) => (
                 <button key={s.id} className="agent-sess-row" onClick={() => openSession(s.id)} title={s.title}>
                   <span className="agent-sess-title">{s.title}</span>
-                  <span className="agent-sess-meta">
+                  <span className="agent-sess-meta text-muted xs">
                     {relativeTime(s.updated_at)} · {s.turns} turn{s.turns === 1 ? "" : "s"}
                   </span>
                 </button>

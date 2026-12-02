@@ -5,6 +5,8 @@ import { boundWords } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import "./RegressionChecks.css";
 import Panel from "./Panel.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+import Loading from "./ui/Loading.jsx";
 import { boundText } from "./panel.js";
 import "./CalcRail.css";
 
@@ -53,7 +55,7 @@ export default function RegressionLife({ path, note, values, level = 90, unit, d
   if (!path) {
     return (
       <Panel mode="inline" compact className="calc-rail-panel rl-card" title={title} ariaLabel="Life">
-        <p className="param-ci-note">{note}</p>
+        <p className="param-ci-note text-muted xs">{note}</p>
       </Panel>
     );
   }
@@ -81,10 +83,10 @@ export default function RegressionLife({ path, note, values, level = 90, unit, d
                : `${r.what}.`,
            }))}>
       {failed ? (
-        <p className="param-ci-note">Couldn't compute the B-lives: {got.error}</p>
+        <InlineError className="param-ci-note">Couldn't compute the B-lives: {got.error}</InlineError>
       ) : !life ? (
-        <p className="param-ci-note">Working out the B-lives…</p>
-      ) : life.bounds_note ? <p className="param-ci-note">{life.bounds_note}</p> : null}
+        <Loading inline as="p" className="param-ci-note" label="Working out the B-lives…" />
+      ) : life.bounds_note ? <p className="param-ci-note text-muted xs">{life.bounds_note}</p> : null}
     </Panel>
   );
 }
