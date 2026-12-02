@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import Modal from "../components/Modal.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import { RollupBadges } from "../components/RcmStatusBadge.jsx";
 import { listRcmStudies, createRcmStudy, deleteRcmStudy, getWorkspaceRcm } from "../api.js";
 import { rcmDecidedText, rcmTreeRoots } from "../rcmTreeRoots.js";
@@ -27,8 +27,6 @@ export default function RcmHome() {
   const [name, setName] = useState("");
   const [system, setSystem] = useState("");
   const [description, setDescription] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState(null);
 
   // The RCM done on the asset tree (where a study's decisions drive the tasks): one row per
   // asset, opening its RCM tab. Not offered where the asset tree isn't (the read is refused).
@@ -48,22 +46,16 @@ export default function RcmHome() {
   }, []);
   useEffect(() => refresh(), [refresh]);
 
+  // FormModal sends it once, says "Creating…" and shows a refusal; the free plan's cap closes
+  // the dialog and says so on the page.
   const onCreate = async () => {
-    if (!name.trim()) return;
-    setCreating(true);
-    setCreateError(null);
     try {
       const study = await createRcmStudy(name.trim(), system.trim(), description.trim());
       navigate(`/maintenance/rcm/${study.id}`);
     } catch (err) {
-      if (err.code === "cap") {
-        setModalOpen(false);
-        setCapHit(true);
-      } else {
-        setCreateError(err.message);
-      }
-    } finally {
-      setCreating(false);
+      if (err.code !== "cap") throw err;
+      setModalOpen(false);
+      setCapHit(true);
     }
   };
 
@@ -79,7 +71,7 @@ export default function RcmHome() {
   };
 
   const open = (id) => navigate(`/maintenance/rcm/${id}`);
-  const newStudy = <button onClick={() => { setCreateError(null); setModalOpen(true); }}><PlusIcon /> New study</button>;
+  const newStudy = <button onClick={() => setModalOpen(true)}><PlusIcon /> New study</button>;
 
   return (
     <div className="app">
@@ -176,55 +168,46 @@ export default function RcmHome() {
       />
 
       {modalOpen && (
-        <Modal
+        <FormModal
           title="New RCM study"
-          locked={creating}
           onClose={() => setModalOpen(false)}
-          footer={
-            <>
-              <button className="secondary" onClick={() => setModalOpen(false)} disabled={creating}>
-                Cancel
-              </button>
-              <button onClick={onCreate} disabled={creating || !name.trim()}>
-                {creating ? "Creating…" : "Create study"}
-              </button>
-            </>
-          }
+          submitLabel="Create study"
+          pendingLabel="Creating…"
+          canSubmit={!!name.trim()}
+          missing={name.trim() ? "" : "Name the study to create it."}
+          submitOnEnter
+          onSubmit={onCreate}
         >
-          {createError && <Callout tone="danger">{createError}</Callout>}
           {onTree !== null && (
-            <p className="text-muted">
+            <p className="text-muted m-0">
               A study here stands on its own. To tie the RCM to your equipment (its tasks then go on the positions), start it on the
               asset tree instead: <Link to={explorerPath("positions", { tab: "rcm" })}>open the asset tree&apos;s RCM</Link>.
             </p>
           )}
-          <div className="rcm-form">
-            <Field label="Name">
-              <TextInput
-                autoFocus
-                value={name}
-                placeholder="e.g. Conveyor line 2 — RCM"
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && onCreate()}
-              />
-            </Field>
-            <Field label="System" optional>
-              <TextInput
-                value={system}
-                placeholder="e.g. Conveyor line 2"
-                onChange={(e) => setSystem(e.target.value)}
-              />
-            </Field>
-            <Field label="Description" optional>
-              <TextArea
-                rows={2}
-                value={description}
-                placeholder="Scope, operating context, assumptions"
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </Field>
-          </div>
-        </Modal>
+          <Field label="Name">
+            <TextInput
+              autoFocus
+              value={name}
+              placeholder="e.g. Conveyor line 2 — RCM"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field label="System" optional>
+            <TextInput
+              value={system}
+              placeholder="e.g. Conveyor line 2"
+              onChange={(e) => setSystem(e.target.value)}
+            />
+          </Field>
+          <Field label="Description" optional>
+            <TextArea
+              rows={2}
+              value={description}
+              placeholder="Scope, operating context, assumptions"
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </Field>
+        </FormModal>
       )}
     </div>
   );

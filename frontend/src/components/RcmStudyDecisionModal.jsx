@@ -1,11 +1,10 @@
-import { useId, useMemo, useRef, useState } from "react";
-import Modal from "./Modal.jsx";
+import { useMemo, useState } from "react";
+import FormModal from "./ui/FormModal.jsx";
 import EvidencePicker from "./RcmStudyEvidencePicker.jsx";
 import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { saveErrorText } from "../confirm.js";
 import { INTERVAL_UNITS, NEEDS_INTERVAL, checkDecision, rememberUnit, startUnit } from "../decisionCheck.js";
-import { InlineError } from "./ui/Callout.jsx";
 import { TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -20,7 +19,6 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 // asks evident or hidden as a separate question and takes combinations of
 // tasks. A study keeps the five consequences it has always had.
 export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, limits = false }) {
-  const id = useId();
   const existing = mode.decision || {};
   const [consequence, setConsequence] = useState(mode.consequence || null);
   const [outcome, setOutcome] = useState(existing.outcome || null);
@@ -57,13 +55,9 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
   const check = checkDecision({ outcome, rtfBasis, task, interval, intervalUnit, notes, fields }, { limits });
   const canSave = check.blockers.length === 0;
   const needsInterval = NEEDS_INTERVAL.has(outcome) && fields.includes("interval");
-  // One save at a time: a second click (or Enter) while one is on its way does nothing.
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(null);
-  const busy = useRef(false);
-
+  // FormModal sends it once, says "Saving…" and keeps the dialog open till the study's tree has it;
+  // a refusal shows there, everything as typed.
   const save = async () => {
-    if (!canSave || busy.current) return;
     const decision = { outcome };
     if (outcome === "rtf") decision.rtf_basis = rtfBasis;
     if (fields.includes("task") && task.trim()) decision.task = task.trim();
@@ -76,41 +70,22 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
     decision.evidence = expectedEvidence && evidenceId
       ? { type: expectedEvidence, id: evidenceId }
       : null;
-    busy.current = true;
-    setFailed(null);
-    const done = onSave({ consequence, decision });
-    if (!done || typeof done.then !== "function") return;
-    setSaving(true);
     try {
-      await done;
+      await onSave({ consequence, decision });
     } catch (e) {
-      busy.current = false;
-      setSaving(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
+      throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }
   };
 
   return (
-    <Modal
+    <FormModal
       title={`Decision — ${mode.text || "failure mode"}`}
       onClose={onClose}
-      locked={saving}
       className="decision-modal"
-      footer={
-        <>
-          <button className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
-          <div className="decision-apply">
-            {(failed || !canSave) && (
-              failed ? <InlineError id={`${id}-why`} className="decision-why">{failed}</InlineError>
-                : <p className="decision-why text-muted sm" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
-            )}
-            <button onClick={save} disabled={!canSave || saving} aria-busy={saving || undefined}
-                    aria-describedby={failed || !canSave ? `${id}-why` : undefined}>
-              {saving ? "Saving…" : "Apply"}
-            </button>
-          </div>
-        </>
-      }
+      submitLabel="Apply"
+      onSubmit={save}
+      canSubmit={canSave}
+      missing={check.blockers.join(" ")}
     >
       <div className="decision-step">
         <label className="field-label">1. Consequence of failure</label>
@@ -201,6 +176,6 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
           />
         </Field>
       </div>
-    </Modal>
+    </FormModal>
   );
 }

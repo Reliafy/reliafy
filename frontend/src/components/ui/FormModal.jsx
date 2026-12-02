@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import Modal from "../Modal.jsx";
 import Button from "./Button.jsx";
 import Callout from "./Callout.jsx";
@@ -16,6 +17,12 @@ import { useSendOnce } from "./useSendOnce.js";
 //                create it."): the footer's note and the button's tooltip
 //   danger       the submit is destructive (red)
 //   onClose      Cancel, ×, Escape and the overlay
+//   onBack       a step dialog (a wizard): a Back button between Cancel and the
+//                submit, waiting while busy; `backLabel` names it ("Back")
+//   note         what the submit will do, in the footer's note place when
+//                nothing is missing ("Adds 12 failure modes.")
+//   submitOnEnter  Enter in a one-line field sends it (a name-and-go dialog)
+//   className    the Modal's own class (its width: modal-sm, modal-xl…)
 //
 // Sent once: while it's in flight the submit is disabled and says
 // `pendingLabel`, a second click, double-click or Enter sends nothing more, and
@@ -23,12 +30,30 @@ import { useSendOnce } from "./useSendOnce.js";
 // A refusal shows in one place, a danger Callout (role="alert") under the form,
 // just above the footer, in the server's words, or what to do when there was
 // no answer at all.
-export default function FormModal({ title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, missing = null, children }) {
+export default function FormModal({
+  title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, missing = null,
+  onBack = null, backLabel = "Back", note = null, submitOnEnter = false, className, children,
+}) {
   const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
   const f = formModalFooter({ busy, canSubmit, missing });
+  const noteText = f.why || (!busy && canSubmit ? note : null);
+  const showNote = f.showNote || note != null;
+  // A long form scrolls: the refusal comes into view when it shows.
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
+  const onKeyDown = submitOnEnter ? (e) => {
+    const t = e.target;
+    if (e.key !== "Enter" || e.shiftKey || e.defaultPrevented || e.nativeEvent?.isComposing) return;
+    if (t?.tagName !== "INPUT" || /^(checkbox|radio|button|submit|file)$/i.test(t.type || "")) return;
+    e.preventDefault();
+    submit();
+  } : undefined;
   const buttons = (
     <>
       <Button variant="secondary" onClick={onClose} disabled={f.cancelDisabled}>Cancel</Button>
+      {onBack && <Button variant="secondary" onClick={onBack} disabled={busy}>{backLabel}</Button>}
       <Button variant={danger ? "danger" : "primary"} onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
               title={f.why || undefined}>{busy ? pendingLabel : submitLabel}</Button>
     </>
@@ -38,15 +63,16 @@ export default function FormModal({ title, submitLabel, pendingLabel = "Saving�
       title={title}
       locked={busy}
       onClose={onClose}
-      footer={f.showNote ? (
+      className={className}
+      footer={showNote ? (
         <>
-          <span className="text-muted sm" role="status">{f.why}</span>
+          <span className="text-muted sm" role="status">{noteText}</span>
           <div className="row">{buttons}</div>
         </>
       ) : buttons}
     >
-      <div className="rcm-form">{children}</div>
-      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
+      <div className="rcm-form" onKeyDown={onKeyDown}>{children}</div>
+      {error && <Callout tone="danger" className="mb-0" ref={errorRef}>{error}</Callout>}
     </Modal>
   );
 }

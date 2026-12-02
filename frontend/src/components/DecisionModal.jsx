@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Fold from "./ui/Fold.jsx";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import EvidencePicker from "./EvidencePicker.jsx";
 import Select from "./Select.jsx";
 import TaskChoice from "./TaskChoice.jsx";
@@ -164,13 +164,9 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
   const check = decisionExtrasCheck(check0, { existingTask, picked, cost: asksTask && !existingTask ? cost : "" });
   const canSave = check.blockers.length === 0;
   const needsInterval = NEEDS_INTERVAL.has(outcome) && fields.includes("interval");
-  // One save at a time: a second click (or Enter) while one is on its way does nothing.
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(null);
-  const busy = useRef(false);
-
+  // FormModal sends it once (a second click or Enter does nothing while it's on its way), says
+  // "Saving…" and keeps the dialog open till it's done; a refusal shows there, everything as typed.
   const save = async () => {
-    if (!canSave || busy.current) return;
     const decision = { outcome };
     if (outcome === "rtf") decision.rtf_basis = rtfBasis;
     if (asksFound && found.trim()) decision.on_found = found.trim();
@@ -206,42 +202,23 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
     // (or the one linked before, left as it was: the check then says why it doesn't fit).
     decision.evidence = evidence && (LINKED_ONLY.has(evidence.type) || evidence.type === expectedEvidence
       || evidence === existing.evidence) ? { type: evidence.type, id: evidence.id } : null;
-    busy.current = true;
-    setFailed(null);
     const typedCost = asksTask && !existingTask && String(cost).trim() !== "" ? Number(cost) : null;
-    const done = onSave({ hidden, consequence, decision, ...(typedCost != null ? { cost: typedCost } : {}) });
-    if (!done || typeof done.then !== "function") return;
-    setSaving(true);
     try {
-      await done;
+      await onSave({ hidden, consequence, decision, ...(typedCost != null ? { cost: typedCost } : {}) });
     } catch (e) {
-      busy.current = false;
-      setSaving(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
+      throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }
   };
 
   return (
-    <Modal
+    <FormModal
       title={`Decision — ${mode.text || "failure mode"}`}
       onClose={onClose}
-      locked={saving}
       className="decision-modal"
-      footer={
-        <>
-          <button className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
-          <div className="decision-apply">
-            {(failed || !canSave) && (
-              failed ? <InlineError id={`${id}-why`} className="decision-why">{failed}</InlineError>
-                : <p className="decision-why text-muted sm" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
-            )}
-            <button onClick={save} disabled={!canSave || saving} aria-busy={saving || undefined}
-                    aria-describedby={failed || !canSave ? `${id}-why` : undefined}>
-              {saving ? "Saving…" : "Apply"}
-            </button>
-          </div>
-        </>
-      }
+      submitLabel="Apply"
+      onSubmit={save}
+      canSubmit={canSave}
+      missing={check.blockers.join(" ")}
     >
       <div className="decision-step">
         <label className="field-label" id={`${id}-q1`}>1. Would the crew notice the failure on its own?</label>
@@ -452,6 +429,6 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
       {/* The rationale is the failure mode's notes and rationale, under its title in the
           details: one place (Derryn, 9 Nov 2026), so no notes box here. */}
       <p className="option-hint text-muted xs">Write why in the failure mode's Notes and rationale, under its title.</p>
-    </Modal>
+    </FormModal>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import Modal from "../components/Modal.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import Select from "../components/Select.jsx";
 import { listTrackedFleets, createTrackedFleet, deleteTrackedFleet, listDegradationModels } from "../api.js";
 import { relativeTime } from "../instrument.js";
@@ -54,8 +54,6 @@ export default function FleetTrackingHome() {
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState("");
   const [pickedId, setPickedId] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState(null);
   // Opened from a model page's "Track items": that model ({id, name}), so the list shows only its
   // fleets and the new-fleet dialog says what tracking is (items in service, not the fitted units).
   const [fromModel, setFromModel] = useState(null);
@@ -77,7 +75,6 @@ export default function FleetTrackingHome() {
     setFromModel(fromPage && presetModel?.id ? presetModel : null);
     setName(presetModel?.name ? `${presetModel.name} — fleet` : "");
     setPickedId(presetModel?.id || "");
-    setCreateError(null);
     setModalOpen(true);
     try {
       const { models: all } = await listDegradationModels();
@@ -87,19 +84,11 @@ export default function FleetTrackingHome() {
     }
   };
 
+  // FormModal sends it once, says "Creating…" and shows a refusal.
   const startTracking = async () => {
-    if (!name.trim() || !pickedId) return;
-    setCreating(true);
-    setCreateError(null);
-    try {
-      const fleet = await createTrackedFleet(name.trim(), pickedId);
-      noteUse("risk");
-      navigate(`/risk/${fleet.id}`);
-    } catch (err) {
-      setCreateError(err.message);
-    } finally {
-      setCreating(false);
-    }
+    const fleet = await createTrackedFleet(name.trim(), pickedId);
+    noteUse("risk");
+    navigate(`/risk/${fleet.id}`);
   };
 
   const confirm = useConfirm();
@@ -203,63 +192,57 @@ export default function FleetTrackingHome() {
         )}
       />
       {modalOpen && (
-        <Modal
+        <FormModal
           title="New tracked fleet"
           className="modal-sm"
           onClose={() => setModalOpen(false)}
-          footer={
-            <>
-              <button className="secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-              <button onClick={startTracking} disabled={creating || !name.trim() || !pickedId}>
-                {creating ? "Creating…" : "Start tracking"}
-              </button>
-            </>
-          }
+          submitLabel="Start tracking"
+          pendingLabel="Creating…"
+          canSubmit={!!name.trim() && !!pickedId}
+          missing={!name.trim() ? "Name the fleet to start tracking." : !pickedId ? "Choose the degradation model it runs against." : ""}
+          submitOnEnter
+          onSubmit={startTracking}
         >
-          {createError && <Callout tone="danger">{createError}</Callout>}
-          <div className="rcm-form">
-            <Field label="Fleet name">
-              <TextInput
-                autoFocus
-                value={name}
-                placeholder="e.g. Sydney trucks — brake pads"
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && startTracking()}
-              />
-            </Field>
-            <Field label="Degradation model">
-              <Select
-                value={pickedId}
-                onChange={setPickedId}
-                placeholder="Choose a model…"
-                options={models.map((m) => ({
-                  value: m.id,
-                  label: m.name,
-                  hint: `${m.path_model || ""} · threshold ${m.threshold}${m.measurement_unit ? " " + m.measurement_unit : ""}`,
-                }))}
-              />
-            </Field>
-            {fromModel && (
-              <p className="text-muted">
-                Nothing is tracked against this model yet. A fleet holds the items in service now, with their
-                latest readings; the units the model was fitted on, each with the time it reaches the threshold,
-                are under Crossing times on{" "}
-                <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}?tab=data`} className="evidence-link"
-                      onClick={() => setModalOpen(false)}>
-                  the model's Data tab
-                </Link>
-                .
-              </p>
-            )}
-            <p className="text-muted">
-              One model can back any number of fleets. Don't have a model yet?{" "}
-              <Link to="/models/degradation" className="evidence-link" onClick={() => setModalOpen(false)}>
-                Fit a degradation model
-              </Link>{" "}
-              from your inspection history first.
+          <Field label="Fleet name">
+            <TextInput
+              autoFocus
+              value={name}
+              placeholder="e.g. Sydney trucks — brake pads"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field label="Degradation model">
+            <Select
+              value={pickedId}
+              onChange={setPickedId}
+              placeholder="Choose a model…"
+              options={models.map((m) => ({
+                value: m.id,
+                label: m.name,
+                hint: `${m.path_model || ""} · threshold ${m.threshold}${m.measurement_unit ? " " + m.measurement_unit : ""}`,
+              }))}
+            />
+          </Field>
+          {fromModel && (
+            <p className="text-muted m-0">
+              Nothing is tracked against this model yet. A fleet holds the items in service now, with their
+              latest readings; the units the model was fitted on, each with the time it reaches the threshold,
+              are under Crossing times on{" "}
+              <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}?tab=data`} className="evidence-link"
+                    onClick={() => setModalOpen(false)}>
+                the model's Data tab
+              </Link>
+              .
             </p>
-          </div>
-        </Modal>
+          )}
+          <p className="text-muted m-0">
+            One model can back any number of fleets. Don't have a model yet?{" "}
+            <Link to="/models/degradation" className="evidence-link" onClick={() => setModalOpen(false)}>
+              Fit a degradation model
+            </Link>{" "}
+            from your inspection history first.
+          </p>
+        </FormModal>
       )}
     </div>
   );
