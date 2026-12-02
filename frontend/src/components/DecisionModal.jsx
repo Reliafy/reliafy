@@ -304,6 +304,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
 
       {(fields.includes("task") || fields.includes("interval")) && (
         <div className="decision-step">
+          {/* A task that serves other modes too: its interval is read-only here, its unit shown fixed. */}
           <div className="field-row decision-task-row">
             {fields.includes("task") && (
               <Field label="Task" className="decision-task">
@@ -326,11 +327,12 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                   onChange={setInterval_}
                   min="0"
                   placeholder="Interval"
-                  units={INTERVAL_UNITS}
+                  units={sharedNote ? null : INTERVAL_UNITS}
+                  suffix={sharedNote ? intervalUnit : null}
                   unit={intervalUnit}
                   unitLabel="Interval unit"
                   onUnitChange={(u) => { setIntervalUnit(u); rememberUnit(u); }}
-                  disabled={!!sharedNote}
+                  readOnly={!!sharedNote}
                   aria-required={needsInterval || undefined}
                 />
               </Field>
