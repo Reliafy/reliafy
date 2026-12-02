@@ -429,7 +429,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
     }
   };
   return (
-    <Panel.Section title="Proposed changes" headingLevel={2} className="maint-card" className="maint-card maint-proposals">
+    <Panel.Section title="Proposed changes" headingLevel={2} className="maint-card maint-proposals">
       {error && <Callout tone="danger">{error}</Callout>}
       {proposals.map((p) => (
         <div key={p.id} className="maint-proposal">
