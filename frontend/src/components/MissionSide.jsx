@@ -8,6 +8,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { saveErrorText } from "../confirm.js";
+import { formatBound } from "../format.js";
 import {
   BLOCK_STATES, MAX_PHASES, changedPhases, startText, completesText, modelsChangedText, covStatus, covValueText, isCovRow, isPhaseRow, isRuleRow, lengthText, missionLengthText,
   pct, phaseKey, phaseOfText, phaseResult, phaseSettingsText, placeholderTitle, placeholderTone, ruleKey, ruleState, ruleText, covKey,
@@ -133,6 +134,7 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
   const trimmed = name.trim();
   const plain = plainMission(m);
   const lb = res?.lower_bound;
+  const lowerText = res?.reliability != null && lb ? formatBound(res.reliability, { lower: lb.lower }, { side: "lower", level: lb.confidence, fmt: pct }) : "";
   return (
     <>
       <section aria-label="The answer" className="msd-answer">
@@ -144,9 +146,10 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
               <p className="msd-big">
                 <span className="msd-figure">{completesText(m)}</span> chance of completing the mission
                 {placeholderTone(res) ? <> <Chip tone={placeholderTone(res)} title={placeholderTitle(res)}>Placeholders</Chip></> : null}
+                {/* Its one-sided lower bound on the line under the figure, the row form (format.md). */}
+                {lowerText ? <span className="rim-tquiet msd-sub">{lowerText}</span> : null}
               </p>
             )}
-        {res?.reliability != null && lb && <p>At least <b>{pct(lb.lower)}</b> ({Math.round(lb.confidence * 100)}% one-sided lower bound).</p>}
         {res?.models_changed?.length > 0 && <p className="ml-stale" role="note">{modelsChangedText(res)}</p>}
         {res?.reliability != null && !m.out_of_date && !res.models_changed && <p className="rim-tquiet">{res.method === "simulated" ? "Simulated" : "Worked out exactly"} {plain ? `${startText(m).toLowerCase()}, ` : "from each block's model at its point values, "}over {lengthText(m.duration, m.unit)}.</p>}
       </section>

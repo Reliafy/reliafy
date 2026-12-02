@@ -23,7 +23,7 @@ import DataTab from "./model/DataTab.jsx";
 import { COLORWAY, legendBg } from "../plotTheme.js";
 import { baseLevels, intervalLevel, modelTabs, pmfFromCurves, resolveTab } from "../modelFrame.js";
 import { unitInText } from "./unitText.js";
-import { formatChanceSig } from "../format.js";
+import { formatBound, formatChanceSig } from "../format.js";
 
 // A saved model that is one distribution of a value (a plain fit, one from parameters, a spline): the
 // Calculator offers its stress-strength interference with another such model.
@@ -114,9 +114,8 @@ export function PerDemandPanel({ result }) {
       {d.success_run ? (
         <p className="muted-line" style={{ margin: "0.5rem 0 0" }}>
           Success run — {d.demands} demand{d.demands === 1 ? "" : "s"} with zero failures
-          demonstrates reliability <b>≥ {pct(d.success_run.reliability_lower)}</b> at{" "}
-          {Math.round(d.success_run.confidence * 100)}% confidence (one-sided lower bound,
-          R ≥ (1 − C)<sup>1/n</sup>). {PER_DEMAND_USE}
+          demonstrates a reliability <b>{formatBound(null, { lower: d.success_run.reliability_lower }, { side: "lower", level: d.success_run.confidence, form: "bracket", fmt: pct })}</b>,
+          from R ≥ (1 − C)<sup>1/n</sup>. {PER_DEMAND_USE}
         </p>
       ) : exact ? (
         <p className="muted-line" style={{ margin: "0.5rem 0 0" }}>

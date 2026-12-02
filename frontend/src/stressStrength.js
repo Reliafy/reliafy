@@ -1,7 +1,6 @@
 // Stress-strength on a non-repairable model's Calculator: what the section sends and how it says the
 // answer. The server works it out (RePyability's stress_strength); this only words it.
-import { formatChanceSig, formatNumber } from "./format.js";
-import { levelPct } from "./levels.js";
+import { formatBound, formatChanceSig, formatNumber } from "./format.js";
 import { boundText } from "./components/panel.js";
 
 export const MAX_LOADS = 1_000_000;
@@ -35,8 +34,8 @@ const loadsWords = (n) => (n === 1 ? "one load" : `${formatNumber(n, { sig: 7 })
 // the chance it fails ("about 1 in 3,640 loads" for one load).
 export function answerSentence(r) {
   if (!r) return "";
-  const level = levelPct(r.bound?.level);
-  const bound = r.bound ? ` (at least ${formatChanceSig(r.bound.reliability_lower)}, ${level} one-sided)` : "";
+  const bracket = r.bound ? formatBound(r.reliability, { lower: r.bound.reliability_lower }, { side: "lower", level: r.bound.level, form: "bracket", fmt: (n) => formatChanceSig(n) }) : "";
+  const bound = bracket ? ` ${bracket}` : "";
   const lead = `A part survives ${loadsWords(r.n_loads)} with a chance of ${formatChanceSig(r.reliability)}${bound}.`;
   const f = r.failure_probability;
   if (r.n_loads === 1) {

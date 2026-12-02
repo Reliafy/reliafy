@@ -77,6 +77,12 @@
   display: flex;
   flex-direction: column;
   white-space: normal;
+  /* The shared .check breaks anywhere (overflow-wrap: anywhere), which let the
+     table squeeze this column to one letter a line on a phone. Break at spaces,
+     and keep the name and its model line a readable width: the table scrolls
+     inside its card instead. */
+  overflow-wrap: break-word;
+  min-width: 10rem;
   max-width: 17rem;
 }
 

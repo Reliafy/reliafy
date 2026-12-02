@@ -66,7 +66,7 @@ test("plain missions: a length from a starting age, with its bound; Add a missio
   // Opened on a phone: the same length, start and answer, nothing sideways.
   await mission.locator(".tp-nm").click();
   const side = page.getByRole("complementary", { name: "Details" });
-  await expect(side).toContainText("(90% one-sided lower bound)");
+  await expect(side).toContainText(/≥ [\d.]+% · 90% one-sided/);
   await expect(side).toContainText("200 hours · from 500 hours");
   await shot(page, "plain-mission-details-400");
   await side.getByRole("button", { name: "Open in the mission editor" }).click();
