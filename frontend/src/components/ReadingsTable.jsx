@@ -69,7 +69,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
   if (!rows.length) return null;
   return (
     <div className="rt-list">
-      <table className={"lib-table rt-table" + (editable ? "" : " rt-no-menu")}>
+      <table className={"table rt-table" + (editable ? "" : " rt-no-menu")}>
         <colgroup>
           <col className="rt-c-date" /><col className="rt-c-value" /><col />{editable && <col className="rt-c-menu" />}
         </colgroup>

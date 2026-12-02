@@ -79,7 +79,7 @@ export default function ReliabilityPredictions() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(p) => (
-          <tr key={p.id} className="lib-row" onClick={rowOpen(navigate, predictionPath(p.id))}>
+          <tr key={p.id} className="is-clickable" onClick={rowOpen(navigate, predictionPath(p.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={predictionPath(p.id)}>{itemName(p)}</RowLink>

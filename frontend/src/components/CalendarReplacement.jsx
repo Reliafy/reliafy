@@ -344,7 +344,7 @@ function UnitNow({ body, unit }) {
             the rows, not the price.
           </p>
           <div className="table-scroll">
-            <table className="mini-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th>Choice</th><th>Price</th><th>Chance it fails first</th><th>Net cost (against the long-run rate)</th><th>Replace now instead once older than</th></tr></thead>
               <tbody>
                 {out.choices.map((c, i) => (

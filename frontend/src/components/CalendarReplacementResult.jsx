@@ -107,7 +107,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
         <h3>Against simpler rules</h3>
         <Plot data={chart.data} layout={chart.layout} download="Calendar replacement — cost a year by rule" />
         <ScrollCue className="table-scroll">
-          <table className="mini-table">
+          <table className="table table-compact table-numbers">
             <thead><tr><th>Rule</th><th>Cost a year</th><th>Against the best</th></tr></thead>
             <tbody>
               {rules.map((r) => (
@@ -125,7 +125,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
       <section className="cal-block">
         <h3>Where the cost goes</h3>
         <ScrollCue className="table-scroll">
-          <table className="mini-table">
+          <table className="table table-compact table-numbers">
             <thead><tr><th>Replaced</th><th>Price</th><th>Replacements a year</th><th>Cost a year</th><th>Share</th></tr></thead>
             <tbody>
               {(result.by_kind || []).map((k) => (
@@ -150,7 +150,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
             in the long run.
           </p>
           <ScrollCue className="table-scroll">
-            <table className="mini-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th>Date</th><th>Shut</th><th>Price</th><th>Replace if older than</th><th>Chance</th></tr></thead>
               <tbody>
                 {schedule.map((r) => (

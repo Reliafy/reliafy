@@ -198,11 +198,6 @@
   font-size: var(--fs-16);
 }
 
-/* The chosen class in the list (its page). */
-.lib-row[aria-current="true"] td {
-  font-weight: 600;
-}
-
 /* The Classes page's parts: position classes, item classes, then conditions. */
 .maint-section {
   margin: var(--space-6) 0 var(--space-3);
@@ -520,13 +515,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-/* A table row that doesn't open anything: spaced like a list's rows (.lib-row). */
-.lib-table tr.maint-plain-row td {
-  padding: var(--space-3) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-14);
-  vertical-align: middle;
 }
 .maint-dl {
   display: grid;

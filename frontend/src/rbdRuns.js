@@ -2,7 +2,7 @@
 // views use, kept here so they can be tested without a browser.
 import { availabilityPct, downPct, HIGH_AVAILABILITY } from "./components/availabilityPrecision.js";
 
-import { formatDecimals } from "./format.js";
+import { formatBound, formatDecimals } from "./format.js";
 // "0.4 s", "12 s", "3 min 20 s": how long a run took.
 export function runtimeText(s) {
   if (s == null || !Number.isFinite(s)) return "—";
@@ -50,13 +50,18 @@ export function statusChip(status) {
 export function availabilityText(a) {
   if (!a || a.value == null) return { value: "—", interval: null };
   const both = a.lower != null && a.upper != null;
-  const level = `${Math.round((a.confidence || 0.9) * 100)}% two-sided`;
+  const level = a.confidence || 0.9;
+  // The figures carry their own "%": the low end drops it, as a range writes it once.
+  const bare = (s) => s.replace("%", "");
   if (a.value > HIGH_AVAILABILITY) {
-    const range = both ? ` (${level} ${downPct(a.upper).replace("%", "")}–${downPct(a.lower)})` : "";
-    return { value: availabilityPct(a.value), interval: `down ${downPct(a.value)}${range}` };
+    // The downtime's range: 1 − upper to 1 − lower (the availability's ends flipped).
+    const down = both
+      ? formatBound(downPct(a.value), { lower: bare(downPct(a.upper)), upper: downPct(a.lower) }, { level, form: "sentence" })
+      : downPct(a.value);
+    return { value: availabilityPct(a.value), interval: `down ${down}` };
   }
-  const interval = both ? `${level} ${availabilityPct(a.lower).replace("%", "")}–${availabilityPct(a.upper)}` : null;
-  return { value: availabilityPct(a.value), interval };
+  const interval = both ? formatBound(null, { lower: bare(availabilityPct(a.lower)), upper: availabilityPct(a.upper) }, { level }) : null;
+  return { value: availabilityPct(a.value), interval: interval || null };
 }
 
 // "12 s · quoted about 15 s, up to 40 s" (the quote only once the run is done).

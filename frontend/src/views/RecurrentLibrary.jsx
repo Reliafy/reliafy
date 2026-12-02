@@ -28,7 +28,7 @@ export default function RecurrentLibrary({ models, hrefFor, onDelete, help, empt
       ]}
       render={(m) => {
         return (
-          <tr key={m.id} className="lib-row" onClick={rowOpen(navigate, hrefFor(m.id))}>
+          <tr key={m.id} className="is-clickable" onClick={rowOpen(navigate, hrefFor(m.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={hrefFor(m.id)}>{itemName(m)}</RowLink>

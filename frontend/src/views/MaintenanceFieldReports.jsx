@@ -78,7 +78,7 @@ export default function MaintenanceFieldReports() {
         ) : shown.length === 0 ? (
           <p className="lib-date">No report matches.</p>
         ) : (
-          <div className="maint-scroll"><table className="lib-table">
+          <div className="maint-scroll"><table className="table">
             <thead><tr><th>Report</th><th>Made</th><th>By</th><th>About</th><th>Holds</th><th>Status</th></tr></thead>
             <tbody>
               {shown.map((r) => (
@@ -99,7 +99,7 @@ function ReportRows({ report, day, open, onToggle }) {
   const holds = contentsText(report);
   return (
     <>
-      <tr className={`lib-row${open ? " field-report-open" : ""}`} onClick={onToggle}>
+      <tr className={`is-clickable${open ? " field-report-open" : ""}`} onClick={onToggle}>
         <td className="field-report-name">
           <button type="button" className="link" aria-expanded={open} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
             {report.title}

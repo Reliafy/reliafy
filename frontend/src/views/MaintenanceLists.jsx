@@ -278,11 +278,11 @@ function OpenWorkHere({ loc }) {
       {open === null ? <Loading /> : open.length === 0 ? (
         <p className="lib-date">No open work orders here.</p>
       ) : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>On</th><th>Due</th></tr></thead>
           <tbody>
             {open.slice(0, OPEN_HERE).map((w) => (
-              <tr key={w.id} className="lib-row" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
+              <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
                 <td>{w.number}</td>
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink></td>
                 <td>{w.subject?.name}{subjectBadge(w.subject) && <> <span className="maint-badge">{subjectBadge(w.subject)}</span></>}
@@ -314,7 +314,7 @@ function LocationPositions({ loc, onAdd = null }) {
             <Link to={`/asset-register/${g.system.kind === "Item" ? "items" : "positions"}/${g.system.id}`}>{g.system.name}</Link>
             <span className="lib-date"> · {g.count} here</span>
           </h3>
-          <div className="maint-scroll"><table className="lib-table">
+          <div className="maint-scroll"><table className="table">
             <thead><tr><th>Position</th><th>Where</th><th>Fitted</th>{workOrders && <th>Work</th>}</tr></thead>
             <tbody>
               {g.positions.map((r) => (
@@ -418,11 +418,11 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
           : `No position inside ${scopeName || "this row"} has a class yet. Give positions a class when you create or edit them, or show all classes.`} />
       ) : (
         <div className="lib maint-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead><tr><th>Class</th><th className="num">Here</th><th className="num">Positions</th><th className="num">Fitments</th><th className="num">Failures</th></tr></thead>
             <tbody>
               {rows.map((c) => (
-                <tr key={keyOf(c)} className="lib-row" onClick={() => onOpen?.(keyOf(c))}
+                <tr key={keyOf(c)} className="is-clickable" onClick={() => onOpen?.(keyOf(c))}
                     aria-current={keyOf(c) === open ? "true" : undefined}>
                   <td><button type="button" className="link lib-name" onClick={(e) => { e.stopPropagation(); onOpen?.(keyOf(c)); }}>
                     {c.position_class}</button>
@@ -454,7 +454,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
             {data === null ? <Loading /> : <div className="maint-scroll"><LifeTable rows={data.rows} showPosition unit={data.unit || "days"} /></div>}
             {data?.excluded?.length > 0 && (
               <Fold title={`Left out: ${data.excluded.length} fitment${data.excluded.length === 1 ? "" : "s"} the readings can’t count`}>
-                <div className="maint-scroll"><table className="lib-table">
+                <div className="maint-scroll"><table className="table">
                   <thead><tr><th>Position</th><th>Item</th><th>In</th><th>Why</th></tr></thead>
                   <tbody>{data.excluded.map((r) => (
                     <tr key={r.fitment_id}><td>{r.position}</td><td>{r.item}</td><td className="lib-date">{fmtDate(r.from)}</td><td>{r.reason}</td></tr>
@@ -629,7 +629,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
       </div>
       {data && (
         <>
-          <table className="lib-table mt-3">
+          <table className="table mt-3">
             <thead><tr><th>Plan</th><th>Interval</th><th>Per year</th><th>Net present cost</th></tr></thead>
             <tbody>
               {data.options.map((o) => (
@@ -734,7 +734,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
           {risk.length > 0 && (
             <>
               <h3 className="maint-sub">Positions most at risk</h3>
-              <div className="maint-scroll"><table className="lib-table">
+              <div className="maint-scroll"><table className="table">
                 <thead><tr><th>Position</th><th>Item</th><th>In service</th><th>Chance it fails next {shown}</th><th>Failures in {horizon}</th></tr></thead>
                 <tbody>
                   {risk.map((r) => (
@@ -768,7 +768,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
           {data.spares.length === 0 ? (
             <p className="lib-date">No replacement part or critical spare on these positions’ parts lists.</p>
           ) : (
-            <div className="maint-scroll"><table className="lib-table">
+            <div className="maint-scroll"><table className="table">
               <thead><tr><th>Part</th><th>Per failure</th><th>Usable in stock</th><th>Next {shown}</th><th>In {horizon}</th><th>Stock</th></tr></thead>
               <tbody>
                 {data.spares.map((s) => (
@@ -796,7 +796,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
           {!budget ? (
             <p className="lib-date">Set the class’s costs above (a failure, a planned replacement) to see what this costs.</p>
           ) : (
-            <div className="maint-scroll"><table className="lib-table">
+            <div className="maint-scroll"><table className="table">
               <thead><tr><th>What</th><th>How many</th><th>Each</th><th>In {horizon}</th></tr></thead>
               <tbody>
                 <tr>
@@ -875,7 +875,7 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
           : `No parts are kept or used at ${scopeName || "this row"} or inside it. Show all parts to see the catalogue.`} />
       ) : view === "structure" ? <PartsStructure parts={shown} /> : (
         <div className="lib maint-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead><tr><th>Part number</th><th>Part</th>{!design && <><th>On hand</th><th>Where</th></>}<th>Used at</th>
               {!design && <><th>Used (12 mo)</th><th>Cover</th></>}<th /></tr></thead>
             <tbody>

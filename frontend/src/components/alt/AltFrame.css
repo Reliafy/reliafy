@@ -40,17 +40,12 @@
 .mf-alt-calc .alt-calc-inputs { padding: var(--space-3) var(--space-3) var(--space-3); gap: var(--space-2); }
 .mf-alt-calc .alt-calc-inputs > button { width: 100%; }
 .mf-alt-calc .alt-calc-cis { display: flex; flex-direction: column; gap: var(--space-1); }
-.mf-alt-calc .alt-calc-cis .mini-table { width: 100%; font-size: var(--fs-12); }
-.mf-alt-calc .alt-calc-cis .mini-table td:nth-child(2),
-.mf-alt-calc .alt-calc-cis .mini-table td:nth-child(3),
-.mf-alt-calc .alt-calc-cis .mini-table th:nth-child(3) { text-align: right; white-space: nowrap; }
 /* Before the first Compute: the EmptyState fills the answer's place. */
 .alt-calc-before { flex: 1 1 auto; margin-top: 0; max-width: none; }
 
 /* Diagnostics: four checks over the whole width (no side column), two by two. */
 .detail-panel.mf-l3.alt-checks { grid-template-columns: minmax(0, 1fr); }
 .alt-checks .mf-check-foot .muted-line + .muted-line { margin-top: var(--space-0-5); }
-.alt-checks .mf-check .mini-table td, .alt-checks .mf-check .mini-table th { padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .alt-checks .mf-check tr.current td { background: var(--accent-subtle); }
 /* Best fit's ranking: the whole width and two rows' height, so its table has room. */
 .alt-checks .mf-checks > .alt-best-fit { grid-column: 1 / -1; grid-row: span 2; }

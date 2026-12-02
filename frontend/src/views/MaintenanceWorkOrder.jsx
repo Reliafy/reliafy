@@ -343,7 +343,7 @@ function CostsCard({ wo, onChanged }) {
         </div>
       )}
       {rows.length === 0 ? <p className="lib-date">Nothing recorded yet.</p> : (
-        <table className="lib-table">
+        <table className="table">
           <thead><tr><th>What</th><th>Detail</th><th>Cost</th><th><span className="sr-only">Remove</span></th></tr></thead>
           <tbody>
             {rows.map((r) => (

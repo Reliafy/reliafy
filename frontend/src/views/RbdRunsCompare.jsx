@@ -133,7 +133,7 @@ export default function RbdRunsCompare() {
           )}
           <OverlayChart runs={runs} unit={unit} />
           <div className="lib">
-            <table className="lib-table rbd-runs-table">
+            <table className="table rbd-runs-table">
               <thead>
                 <tr>
                   <th>Run</th>
@@ -149,7 +149,7 @@ export default function RbdRunsCompare() {
                   const a = availabilityText(r.availability);
                   const ss = r.steady_state_availability;
                   return (
-                    <tr key={r.run_id} className="lib-row" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
+                    <tr key={r.run_id} className="is-clickable" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
                       <td>
                         <RowLink to={`/systems/runs/${r.run_id}`}><Chip dot={COLORWAY[i % COLORWAY.length]}>Run {i + 1}</Chip></RowLink>{" "}
                         <span className="lib-date">{when(r.created_at)}</span>

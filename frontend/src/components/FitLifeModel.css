@@ -13,8 +13,8 @@
 .fit2-grid .rw-sc { gap: var(--space-1-5); }
 .fit2-sum { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); }
 .fit2-hist { max-height: 220px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
-.fit2-hist .ml-params { font-size: var(--fs-12); }
-.fit2-hist .ml-params th, .fit2-hist .ml-params td { padding: var(--space-1) var(--space-1-5); white-space: nowrap; }
+.fit2-hist .table { font-size: var(--fs-12); }
+.fit2-hist .table th, .fit2-hist .table td { padding: var(--space-1) var(--space-1-5); white-space: nowrap; }
 .fit2-hist tr.off td { color: var(--text-secondary); text-decoration: line-through; }
 .fit2-hist tr.off td:last-child { text-decoration: none; }
 .fit2-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1-5); }

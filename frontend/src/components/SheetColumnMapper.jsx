@@ -100,7 +100,7 @@ export default function SheetColumnMapper({
         <div>
           <div className="ds-section-h">Mapped preview · first {Math.min(previewRows, rows.length)} rows</div>
           <div className="preview-wrap mb-0">
-            <table className="preview-table">
+            <table className="table table-sticky">
               <thead>
                 <tr>{mapped.map((f) => <th key={f.id}>{f.label}</th>)}</tr>
               </thead>

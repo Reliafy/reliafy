@@ -11,7 +11,7 @@ import { Checkbox } from "./ui/Controls.jsx";
 // the visit or after), and the chance a part runs out before that order lands, counting the
 // visit's jobs and failures wherever the part is used. Untick a task to see the answer without it
 // (a what-if: nothing changes until you take the task out of the package). The Packages page and
-// the Explorer's Packages view both show it; built from the app's lib-table and ResultDetails.
+// the Explorer's Packages view both show it; built from the shared .table and ResultDetails.
 export default function PackageParts({ packageId, version = 0, className = "" }) {
   const [leave, setLeave] = useState([]);
   const [state, setState] = useState({ key: null, data: null, error: null });
@@ -32,7 +32,7 @@ export default function PackageParts({ packageId, version = 0, className = "" })
     <section className={`pk-parts ${className}`.trim()} aria-label="Parts for the next visit" data-testid="package-parts">
       <h4 className="td-sublabel">Parts for the visit on {dayText(data.visit.on)}</h4>
       <div className="maint-scroll">
-        <table className="lib-table">
+        <table className="table">
           <thead>
             <tr><th scope="col">Part</th><th scope="col">Needed</th><th scope="col">Usable now</th>
               <th scope="col">Ordered today, lands</th><th scope="col">Chance it runs out first</th></tr>

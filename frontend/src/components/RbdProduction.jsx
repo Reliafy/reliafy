@@ -161,7 +161,7 @@ function ProductionDetails({ p, cu }) {
         ))}
       </dl>
       <ScrollCue className="rbd-design-scroll">
-        <table className="calc-table rbd-production-levels">
+        <table className="table table-numbers rbd-production-levels">
           <thead>
             <tr><th>Delivers{cu ? ` (${cu})` : ""}</th><th>{p.kind === "repairable" ? "Share of time" : "Probability"}</th></tr>
           </thead>

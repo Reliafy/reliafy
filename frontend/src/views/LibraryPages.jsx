@@ -156,7 +156,7 @@ export function LibrarySource({ sourceId: given = null }) {
           <CovariateTable rows={covariateRows} total={rows.length} shown={shown.length} />
         ) : rows === null ? <Loading inline as="p" label="Loading the records…" /> : (
           <div className="maint-scroll lib-scroll">
-            <table className="lib-table">
+            <table className="table">
               <thead><tr><th>Record</th><th>Equipment</th><th>Failure mode</th><th>Kind</th><th className="num">Mean</th><th className="num">5–95%</th><th>Units</th><th /></tr></thead>
               <tbody>
                 {shown.map((r) => (
@@ -192,7 +192,7 @@ function ComponentTable({ comps, q, setQ }) {
         <ListSearch value={q} onChange={setQ} placeholder="Component or failure mode" label="Search the components" />
       </div>
       <div className="maint-scroll lib-scroll">
-        <table className="lib-table">
+        <table className="table">
           <thead><tr><th>Component</th><th>Failure modes</th><th>Set off by</th></tr></thead>
           <tbody>
             {shown.map((c) => (
@@ -260,7 +260,7 @@ export function LibraryComponent() {
           <section className="card">
             <h2 className="lib-h">Its failure modes</h2>
             <div className="maint-scroll lib-scroll">
-              <table className="lib-table">
+              <table className="table">
                 <thead><tr><th>Failure mode</th><th>Set off by</th><th className="num">Mean</th><th>Units</th><th className="num">5–95%</th></tr></thead>
                 <tbody>
                   {counted.map((m) => (
@@ -307,7 +307,7 @@ function CovariateSourceIntro({ source }) {
 function CovariateTable({ rows, total, shown }) {
   return (
     <div className="maint-scroll lib-scroll">
-      <table className="lib-table">
+      <table className="table">
         <thead><tr><th>Component</th><th>Part or failure mode</th><th>Base rate</th><th className="num">Factors</th><th>Equation</th></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -365,7 +365,7 @@ function CovariateRecord({ rec, d, source }) {
               <p>Its own model: <Link to={recordPath(mode.uses)}>{(cov.modes || []).find((x) => x.key === mode.key)?.uses_name || mode.uses}</Link>{mode.note ? `. ${mode.note}` : "."}</p>
             ) : (
               <div className="maint-scroll">
-                <table className="lib-table lib-cov-factors">
+                <table className="table lib-cov-factors">
                   <thead><tr><th>Symbol</th><th>Factor</th><th>From</th><th>Page</th></tr></thead>
                   <tbody>
                     <tr><td>{mode.base.symbol}</td><td>{mode.base.name}{"value" in mode.base ? `: ${mode.base.value} ${unitShort(m.rate_unit)}` : ""}</td><td>{mode.base.equation ? `Eq. ${mode.base.equation}` : mode.base.source || "—"}</td><td>{mode.base.page}</td></tr>

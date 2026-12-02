@@ -428,7 +428,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
             ))}
           </p>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-costs-table">
+            <table className="table table-numbers rbd-costs-table">
               <thead>
                 <tr>
                   <th>Block</th>
@@ -464,7 +464,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
             </table>
           </ScrollCue>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-costs-table">
+            <table className="table table-numbers rbd-costs-table">
               <thead>
                 <tr>
                   <th></th>

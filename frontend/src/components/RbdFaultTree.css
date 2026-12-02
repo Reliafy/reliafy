@@ -296,9 +296,6 @@
   text-align: left;
   font-weight: 500;
 }
-.ft-table .calc-row-label {
-  display: table-cell;
-}
 .ft-and {
   color: var(--text-secondary);
   font-weight: 400;

@@ -197,7 +197,7 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
     <>
       {actions.length ? (
         <div className="maint-scroll">
-          <table className="lib-table td-table fr-actions">
+          <table className="table td-table fr-actions">
             <thead>
               <tr><th>What</th><th>Owner</th><th>Due</th><th>{workOrders ? "Work order" : "Reference"}</th><th>Status</th>{editable && <th><span className="sr-only">Change</span></th>}</tr>
             </thead>

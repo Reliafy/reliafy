@@ -190,7 +190,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           )}
           <Bars d={d} />
           <div className="maint-scroll fc-scroll">
-            <table className="lib-table fc-table fcd-table">
+            <table className="table fc-table fcd-table">
               <caption className="sr-only">The forecast by {d.basis === "hours" ? "running hours" : d.period}</caption>
               <thead>
                 <tr>
@@ -270,7 +270,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           {(d.by_position || []).length > 1 && (
             <ResultDetails summary={`By position (${d.by_position.length})`}>
               <div className="maint-scroll">
-                <table className="lib-table fc-table">
+                <table className="table fc-table">
                   <thead>
                     <tr><th scope="col">Position</th><th scope="col" className="num">Times done</th><th scope="col" className="num">Labour</th>
                       <th scope="col" className="num">Planned cost</th><th scope="col" className="num">Expected failures</th><th scope="col" className="num">Failure cost</th></tr>

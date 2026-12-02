@@ -38,7 +38,6 @@
 .rbd-mission-chart { margin-top: var(--space-3); }
 .rbd-mission-table td, .rbd-mission-table th { white-space: nowrap; }
 .rbd-mission-table thead th:first-child { text-align: left; }
-.rbd-mission-table .calc-row-label { flex-direction: column; align-items: flex-start; gap: var(--space-0-5); }
 .rbd-mission-needs { display: block; color: var(--text-secondary); font-size: var(--fs-12); font-weight: 400; white-space: normal; }
 
 /* --- The network panel ---------------------------------------------------- */

@@ -98,7 +98,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
       <Plot data={traces} layout={layout} download={`${name || `${result.a.label} vs ${result.b.label}`} — reliability`} />
 
       <ResultDetails>
-        <table className="calc-table strategy-table">
+        <table className="table table-numbers strategy-table">
           <thead>
             <tr>
               <th>Metric{u}</th>
@@ -134,7 +134,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
         {tested ? (
           <div className="compare-tests">
             <h3 className="demo-h">Test of difference (log-rank)</h3>
-            <table className="calc-table">
+            <table className="table table-numbers">
               <thead>
                 <tr><th>Test</th><th>χ² statistic</th><th>dof</th><th>p-value</th></tr>
               </thead>

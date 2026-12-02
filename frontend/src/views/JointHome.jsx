@@ -73,7 +73,7 @@ export default function JointHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(m) => (
-          <tr key={m.id} className="lib-row" onClick={rowOpen(navigate, pathOf(m.id))}>
+          <tr key={m.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(m.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(m.id)}>{itemName(m)}</RowLink>

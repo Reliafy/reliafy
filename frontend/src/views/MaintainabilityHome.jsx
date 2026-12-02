@@ -78,7 +78,7 @@ export default function MaintainabilityHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(p) => (
-          <tr key={p.id} className="lib-row" onClick={rowOpen(navigate, pathOf(p.id))}>
+          <tr key={p.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(p.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(p.id)}>{itemName(p)}</RowLink>

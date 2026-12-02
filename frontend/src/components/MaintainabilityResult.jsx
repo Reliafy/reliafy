@@ -63,7 +63,7 @@ export default function MaintainabilityResult({ result, actions }) {
         <h3>Where the repair time goes</h3>
         <p className="muted-line">Each element's share of the mean repair time, over every line, weighted the same way.</p>
         <div className="maint-scroll">
-          <table className="lib-table mp-table">
+          <table className="table mp-table">
             <thead><tr><th>Element</th><th className="mp-num">Time ({unit})</th><th className="mp-num">Share</th><th className="mp-barcol"><span className="sr-only">Share</span></th></tr></thead>
             <tbody>
               {Object.values(result.elements || {}).map((e) => (
@@ -86,7 +86,7 @@ export default function MaintainabilityResult({ result, actions }) {
           lines at the top, or make them fail less often, and the mean repair time comes down most.
         </p>
         <div className="maint-scroll">
-          <table className="lib-table mp-table">
+          <table className="table mp-table">
             <thead>
               <tr>
                 <th>Line</th>
@@ -123,7 +123,7 @@ export default function MaintainabilityResult({ result, actions }) {
           <h3>By assembly</h3>
           <p className="muted-line">Each assembly's lines together: its own mean repair time and its share of the total.</p>
           <div className="maint-scroll">
-            <table className="lib-table mp-table">
+            <table className="table mp-table">
               <thead>
                 <tr>
                   <th>Assembly</th>
@@ -161,7 +161,7 @@ export default function MaintainabilityResult({ result, actions }) {
         { label: "Mct in hours", value: formatNumber(result.mct_hours, { sig: 4 }) },
       ]}>
         <div className="maint-scroll">
-          <table className="lib-table mp-table">
+          <table className="table mp-table">
             <thead>
               <tr>
                 <th>Line</th>

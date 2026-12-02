@@ -100,7 +100,7 @@ export function RiskTable({
     { id: "age", label: `Age${unit ? ` (${unit})` : ""}`, num: true, cell: (r) => n3(r.age) },
   ];
   return (
-    <table className="calc-table joint-risk">
+    <table className="table table-numbers joint-risk">
       <thead>
         <tr>
           {columns.map((c) => <th key={c.id} className={`col-${c.id}${c.num ? " num" : ""}`}>{c.label}</th>)}

@@ -205,11 +205,11 @@ export default function MaintenancePosition() {
         {p.work_orders.length === 0 ? (
           <p className="lib-date">None yet.</p>
         ) : (
-          <div className="maint-scroll"><table className="lib-table">
+          <div className="maint-scroll"><table className="table">
             <thead><tr><th>#</th><th>Title</th><th>Type</th><th>Trade</th><th>Status</th><th>Opened</th><th>Closed</th></tr></thead>
             <tbody>
               {p.work_orders.map((w) => (
-                <tr key={w.id} className="lib-row" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
+                <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
                   <td>{w.number}</td>
                   <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink>{w.under_warranty && <> <span className="maint-badge">warranty</span></>}</td>
                   <td>{w.type}</td><td className="lib-date">{w.trade || "—"}</td><td>{w.status}</td>
@@ -226,7 +226,7 @@ export default function MaintenancePosition() {
           <p className="lib-date">None yet. They are added here or on the Explorer's RCM tab, or are recorded when
             something fails.</p>
         ) : (
-          <div className="maint-scroll"><table className="lib-table">
+          <div className="maint-scroll"><table className="table">
             <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th><th>Decision</th><th><span className="sr-only">Edit</span></th></tr></thead>
             <tbody>
               {p.failure_modes.map((m) => (
@@ -546,7 +546,7 @@ function PartsListCard({ p, onChanged }) {
         <p className="lib-date">No parts listed. Add the part that replaces what's fitted, and the kits and
           consumables its maintenance uses, from the <Link to={partsPath()}>parts catalogue</Link>.</p>
       ) : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>Part</th><th>Role</th><th>Per job</th><th>Stock</th><th>Compatibility notes</th><th><span className="sr-only">Change</span></th></tr></thead>
           <tbody>
             {list.map((e) => (
@@ -778,7 +778,7 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
         </p>
       ) : (
         <div className="maint-scroll">
-        <table className="lib-table">
+        <table className="table">
           <thead><tr><th>Measurement</th><th>Latest</th><th>Trend</th><th>Rate or alarm</th><th /></tr></thead>
           <tbody>
             {measurements.map((c) => (

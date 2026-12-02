@@ -238,7 +238,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
               {verdict(q, diff, nameA === THIS ? "this diagram" : nameA, nameB, windowText)}
             </p>
             <ScrollCue className="rbd-avail-imp-scroll">
-              <table className="calc-table rbd-compare-table">
+              <table className="table table-numbers rbd-compare-table">
                 <thead>
                   <tr>
                     <th>Design</th>

@@ -68,7 +68,7 @@ function FleetCompare({ ids, onClear }) {
       {error && <LoadFailed what="Couldn't load the fleets." error={error} />}
       {fleets.length < ids.length ? (!error && <Loading />) : (
         <ScrollCue className="table-scroll">
-          <table className="mini-table">
+          <table className="table table-compact">
             <thead>
               <tr>
                 <th><span className="sr-only">Figure</span></th>
@@ -296,7 +296,7 @@ export default function FleetForecasts() {
             <th key="a"><span className="sr-only">Actions</span></th>,
           ]}
           render={(f) => (
-            <tr key={f.id} className="lib-row" onClick={rowOpen(navigate, pathOf(f.id))}>
+            <tr key={f.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(f.id))}>
               <td className="fleet-items-sel" onClick={(e) => e.stopPropagation()}>
                 <Checkbox checked={ticked.includes(f.id)} onChange={() => { tick(f.id); setComparing(false); }}
                        aria-label={`Compare ${itemName(f)}`} title="Tick 2–4 forecasts to compare them" />

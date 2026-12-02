@@ -147,7 +147,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
         <EmptyState inline className="rbd-plan-note">Add a block to plan its maintenance.</EmptyState>
       ) : (
         <div className="maint-scroll rbd-plan-scroll">
-          <table className="calc-table rbd-plan-table">
+          <table className="table table-numbers rbd-plan-table">
             <thead>
               <tr>
                 <th scope="col">Block</th>

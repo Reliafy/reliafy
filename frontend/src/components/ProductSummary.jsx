@@ -85,7 +85,7 @@ function BuiltItems({ product, version, onBuild }) {
             item's own tree, so its fitments, readings and failure reports are its own and roll up here.</p>
         ) : (
           <div className="maint-scroll">
-            <table className="lib-table pp-table">
+            <table className="table pp-table">
               <thead><tr><th>Serial</th><th>Revision</th><th className="num">Hours</th><th>Where</th><th className="num">Open failure reports</th></tr></thead>
               <tbody>
                 {rows.map((r) => (

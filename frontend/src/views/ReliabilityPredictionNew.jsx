@@ -264,7 +264,7 @@ export default function ReliabilityPredictionNew() {
             </div>
           )}
           <div className="pred-scroll">
-            <table className="lib-table pred-table pred-edit">
+            <table className="table pred-table pred-edit">
               <thead>
                 <tr>
                   <th>Part</th>

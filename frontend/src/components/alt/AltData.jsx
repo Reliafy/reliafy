@@ -35,7 +35,7 @@ export default function AltData({ results, datasetId }) {
       main={
         <>
           <ScrollCard title="Each tested level" sub="its units and the life the model gives it">
-            <table className="mini-table">
+            <table className="table table-compact">
               <thead>
                 <tr>
                   {(r.stresses || []).map((s) => <th key={s.key} className="mf-num">{stressName(s)}</th>)}
@@ -58,7 +58,7 @@ export default function AltData({ results, datasetId }) {
             <p className="mf-note">Life is the characteristic life: the {r.distribution === "Weibull" ? "time by which 63.2% have failed" : "life parameter"} at that level.</p>
           </ScrollCard>
           <ScrollCard title="Every parameter" sub={`with ${ciPct(results, 0.9)} intervals`}>
-            <table className="mini-table">
+            <table className="table table-compact">
               <thead><tr><th>Parameter</th><th className="mf-num">Estimate</th><th className="mf-num">{ciPct(results, 0.9)} interval</th></tr></thead>
               <tbody>
                 {(r.params || []).map((p, i) => (

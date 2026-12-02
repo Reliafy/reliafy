@@ -105,7 +105,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
         <section className="pred-block">
           <h3>By assembly</h3>
           <div className="pred-scroll">
-            <table className="lib-table pred-table">
+            <table className="table pred-table">
               <thead>
                 <tr>
                   <th>Assembly</th><th className="num">Lines</th><th className="num">Parts</th>
@@ -139,7 +139,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
           </div>
         </div>
         <div className="pred-scroll">
-          <table className="lib-table pred-table">
+          <table className="table pred-table">
             <thead>
               <tr>
                 <th>Part</th><th>Assembly</th><th className="num">Qty</th><th>Handbook part type</th>

@@ -191,7 +191,7 @@ function RepairTimes({ result, typed, onType, onKeep }) {
     <div className="rbd-repair-times">
       <h4>Repair times</h4>
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="calc-table rbd-repair-table">
+        <table className="table table-numbers rbd-repair-table">
           <thead>
             <tr>
               <th>Block</th>

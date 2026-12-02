@@ -81,7 +81,7 @@ export default function RegisterList({
             <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} label={`Search ${many}`} />
           </div>
           {!(found && query.trim() && !visible.length) && <div className="lib maint-scroll">
-            <table className="lib-table reg-table">
+            <table className="table reg-table">
               <colgroup>
                 <col className="reg-col-name" />
                 {columns.map((c) => <col key={c.key} className="reg-col" />)}
@@ -98,7 +98,7 @@ export default function RegisterList({
                 {visible.map((r) => {
                   const n = name(r);
                   return (
-                    <tr key={r.id} className="lib-row" onClick={() => navigate(n.to)}>
+                    <tr key={r.id} className="is-clickable" onClick={() => navigate(n.to)}>
                       <td>
                         <Link to={n.to} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>{n.label}</Link>
                         {n.sub && <div className="lib-date reg-sub" title={typeof n.sub === "string" ? n.sub : undefined}>{n.sub}</div>}

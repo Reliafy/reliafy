@@ -186,10 +186,10 @@ export default function RbdHome() {
             <button className="link" onClick={() => setImported(null)}>Cancel</button>
           </div>
           <p>This file holds {imported.diagrams.length} diagrams. Pick one to open — it opens unsaved, so save it to keep it.</p>
-          <table className="lib-table">
+          <table className="table">
             <tbody>
               {imported.diagrams.map((d, i) => (
-                <tr key={i} className={d.graph ? "lib-row" : undefined} onClick={d.graph ? () => openImported(d) : undefined}>
+                <tr key={i} className={d.graph ? "is-clickable" : undefined} onClick={d.graph ? () => openImported(d) : undefined}>
                   <td><div className="lib-name">{d.name}</div></td>
                   <td className="lib-n">{d.graph ? `${d.n_nodes} nodes` : ""}</td>
                   <td className="lib-date">
@@ -227,7 +227,7 @@ export default function RbdHome() {
         render={function renderRow(r) {
           return (
           <Fragment key={r.id}>
-          <tr className={"lib-row" + (r.depth ? " lib-row-under" : "")} onClick={rowOpen(navigate, pathOf(r.id))}
+          <tr className={"is-clickable" + (r.depth ? " lib-row-under" : "")} onClick={rowOpen(navigate, pathOf(r.id))}
               style={r.depth ? { "--under": Math.min(r.depth, 4) } : undefined}>
             <td>
               <div className="lib-name">

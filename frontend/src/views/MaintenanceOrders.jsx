@@ -217,13 +217,13 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate }) {
 
 function OpenTable({ rows, today, navigate }) {
   return (
-    <div className="maint-scroll"><table className="lib-table">
+    <div className="maint-scroll"><table className="table">
       <thead><tr><th>#</th><th>Title</th><th>On</th><th>Location</th><th>Trade</th><th>Due</th><th>Lines</th></tr></thead>
       <tbody>
         {rows.map((w) => {
           const late = daysLate(w, today);
           return (
-            <tr key={w.id} className="lib-row" onClick={rowOpen(navigate, workOrderPath(w.id))}>
+            <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
               <td>{w.number}</td>
               <td>
                 <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
@@ -368,7 +368,7 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
       ) : shown.length === 0 ? (
         <p className="lib-date">{here.length === 0 ? "Nothing due there." : "Nothing due matches."}</p>
       ) : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>Due</th><th>Work order</th></tr></thead>
           <tbody>
           {groupDue(shown).map((g) => (
@@ -389,7 +389,7 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
                 </th>
               </tr>
               {g.tasks.map((t) => (
-                <tr key={t.id} className="maint-plain-row">
+                <tr key={t.id}>
                   <td>{t.name}</td>
                   <td><SubjectCell subject={t.subject} at={t.at} /></td>
                   <td className="maint-nowrap"><DueChip task={t} /></td>
@@ -439,11 +439,11 @@ function ClosedTab({ navigate }) {
       {rows == null ? null : rows.length === 0 ? (
         <p className="lib-date">{query ? "Nothing closed matches." : "None closed yet."}</p>
       ) : phone ? <ClosedCards rows={rows} /> : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>On</th><th>Closed</th><th>What was done</th></tr></thead>
           <tbody>
             {rows.map((w) => (
-              <tr key={w.id} className="lib-row" onClick={rowOpen(navigate, workOrderPath(w.id))}>
+              <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
                 <td>{w.number}</td>
                 <td>
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>

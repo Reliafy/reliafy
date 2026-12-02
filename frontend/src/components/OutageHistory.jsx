@@ -396,7 +396,7 @@ function OutageTable({ history }) {
     <div className="rbd-avail-imp">
       <div className="ds-section-h">System outages</div>
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="calc-table outage-table">
+        <table className="table table-numbers outage-table">
           <thead>
             <tr>
               <th>#</th>
@@ -450,7 +450,7 @@ function Ranking({ history }) {
         ))}
       </div>
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="calc-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Block</th>
@@ -536,7 +536,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
       {result && (
         <>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table">
+            <table className="table table-numbers">
               <thead>
                 <tr>
                   <th />

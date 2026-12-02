@@ -138,7 +138,7 @@ test("list rows link to their pages", async ({ page }) => {
     await test.step(path, async () => {
       if (path.startsWith("/asset-register") && !appConfig.maintenance) return;
       await open(page, path);
-      const rows = page.locator("tr.lib-row");
+      const rows = page.locator("tr.is-clickable");
       const n = await rows.count();
       for (let i = 0; i < n; i++) {
         // A row that opens in place (Forecasts' position classes: the class's forecast under the

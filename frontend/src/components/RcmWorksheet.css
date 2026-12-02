@@ -217,7 +217,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 0 var(--space-2);
+  padding: 0 var(--table-cell-pad);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;

@@ -331,7 +331,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       <div className="ds-section-h cg-h">Groups · average life over the first {formatNumber(result.tau)}{u}</div>
       <p className="muted-line cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
       <div className="demo-table-wrap">
-        <table className="calc-table cg-table cg-wide">
+        <table className="table table-numbers cg-table cg-wide">
           <thead>
             <tr>
               <th>{result.group_column || "Group"}</th>
@@ -391,7 +391,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       <ResultDetails summary="Tests of the difference">
         <div className="ds-section-h cg-h">Is the difference real?</div>
         <div className="demo-table-wrap">
-          <table className="calc-table cg-table">
+          <table className="table table-numbers cg-table">
             <thead>
               <tr><th>Test</th><th>χ²</th><th>dof</th><th>p-value</th></tr>
             </thead>
@@ -419,7 +419,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
             {result.competing_risks.available ? (
               <>
                 <div className="demo-table-wrap">
-                  <table className="calc-table cg-table">
+                  <table className="table table-numbers cg-table">
                     <thead>
                       <tr><th>Failure mode</th><th>Failures</th><th>χ²</th><th>p-value</th><th>Groups</th></tr>
                     </thead>

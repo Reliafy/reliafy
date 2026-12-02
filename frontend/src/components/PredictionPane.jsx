@@ -237,7 +237,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
           )}
           {lines?.length > 0 && (
             <div className="maint-scroll pred2-lines">
-              <table className="ml-params pred2-table">
+              <table className="table pred2-table">
                 <thead>
                   <tr>
                     <th>Part</th>

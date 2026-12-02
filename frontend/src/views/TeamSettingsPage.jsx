@@ -219,7 +219,7 @@ export default function TeamSettingsPage() {
         )}
         {inviteNote && <p className="muted-line">{inviteNote}</p>}
 
-        <table className="lib-table">
+        <table className="table">
           <thead>
             <tr>
               <th>Member</th>
@@ -230,7 +230,7 @@ export default function TeamSettingsPage() {
           </thead>
           <tbody>
             {team.members.map((m) => (
-              <tr key={m.uid} className="lib-row">
+              <tr key={m.uid} className="is-clickable">
                 <td><div className="lib-name">{m.name || "—"}{m.uid === user?.uid ? " (you)" : ""}</div></td>
                 <td className="lib-date">{m.email || "—"}</td>
                 <td className="lib-date">
@@ -253,7 +253,7 @@ export default function TeamSettingsPage() {
               </tr>
             ))}
             {team.invites.map((i) => (
-              <tr key={i.email} className="lib-row">
+              <tr key={i.email} className="is-clickable">
                 <td><div className="lib-name" style={{ fontStyle: "italic" }}>Invited</div></td>
                 <td className="lib-date">{i.email}</td>
                 <td className="lib-date">

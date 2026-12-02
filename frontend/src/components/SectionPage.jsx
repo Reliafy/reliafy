@@ -166,7 +166,7 @@ export function SectionList({
         <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} />
       </div>
       <div className={"lib" + (className ? " " + className : "")}>
-        <table className="lib-table">
+        <table className="table">
           <thead><tr>{head}</tr></thead>
           <tbody>
             <SampleGroups rows={visible} cols={Array.isArray(head) ? head.length : 5} render={render} />

@@ -80,7 +80,7 @@ export function RollupCard({ structure, design = false }) {
         How many of each part go into one {structure.part.part_number}, multiplied down the tree (an SRU inside an LRU
         counts by both quantities). {every ? "Every part below it." : "The lowest level only: tick Every level for assemblies and replaceable units too."}
       </p>
-      <div className="maint-scroll"><table className="lib-table">
+      <div className="maint-scroll"><table className="table">
         <thead><tr><th>Part number</th><th>Part</th><th>Level</th><th>In one</th>
           {installed && <th>Installed ({structure.items} {structure.items === 1 ? "item" : "items"})</th>}
           {!design && <th>On hand</th>}</tr></thead>

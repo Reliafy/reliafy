@@ -109,7 +109,7 @@ export default function MaintenanceAssets() {
   ].filter(Boolean);
   // Only with every kind shown: the row is about positions at no place.
   const notPlaced = stray > 0 && type !== "place" && (
-    <tr className="lib-row maint-not-placed" onClick={() => navigate(NOT_PLACED_PATH)}>
+    <tr className="is-clickable maint-not-placed" onClick={() => navigate(NOT_PLACED_PATH)}>
       <td>
         <Link to={NOT_PLACED_PATH} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>
           Not at a place yet</Link>
@@ -126,7 +126,7 @@ export default function MaintenanceAssets() {
 
   const ofProducts = productItems?.length > 0 && !type && (
     <>
-      <tr className="lib-row maint-not-placed reg-products-row" onClick={() => setItemsOpen((o) => !o)}>
+      <tr className="is-clickable maint-not-placed reg-products-row" onClick={() => setItemsOpen((o) => !o)}>
         <td>
           <button type="button" className="reg-disclose" aria-expanded={itemsOpen}
                   onClick={(e) => { e.stopPropagation(); setItemsOpen((o) => !o); }}>
@@ -144,7 +144,7 @@ export default function MaintenanceAssets() {
       {itemsOpen && productItems.map((it) => {
         const t = itemHitText(it);
         return (
-          <tr key={it.id} className="lib-row reg-child" onClick={() => navigate(itemPagePath(it.id))}>
+          <tr key={it.id} className="is-clickable reg-child" onClick={() => navigate(itemPagePath(it.id))}>
             <td colSpan={columns.length + 2}>
               <Link to={itemPagePath(it.id)} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>{t.title}</Link>
               <div className="lib-date reg-sub" title={t.sub}>{t.sub}</div>

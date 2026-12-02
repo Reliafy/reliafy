@@ -9,9 +9,6 @@
 /* The records table scrolls inside its card on a phone. Maintenance.css (.maint-scroll) is loaded
    only with the maintenance pages, so this page carries its own rule. */
 .lib-scroll { overflow-x: auto; max-width: 100%; position: relative; }
-.lib-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
-.lib-table th, .lib-table td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
-.lib-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lib-actions { display: inline-flex; gap: var(--space-1-5); flex-wrap: wrap; }
 .lib-actions-col { display: inline-flex; flex-direction: column; gap: var(--space-1); align-items: flex-end; max-width: 360px; }
 .lib-why { font-size: var(--fs-13); color: var(--text-secondary); margin: 0; }

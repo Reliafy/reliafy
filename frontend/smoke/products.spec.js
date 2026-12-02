@@ -334,7 +334,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await expect(page.locator(".section-tablebar .count")).toHaveText(/\d/);
       await expect(page.locator("table.reg-table")).toHaveCount(1);
       await expect(page.locator("table.reg-table thead th").first()).toHaveText(first);
-      await expect(page.locator("table.reg-table tbody tr.lib-row").first()).toBeVisible();
+      await expect(page.locator("table.reg-table tbody tr.is-clickable").first()).toBeVisible();
       // No links line under the header (Parts and stock and Classes are tabs of the tree, hidden for now).
       await expect(page.getByRole("navigation", { name: "The asset register" })).toHaveCount(0);
       shape[path] = await page.evaluate(() => {

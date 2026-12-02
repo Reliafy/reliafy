@@ -866,7 +866,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
       })()}
 
       {multi && timeMode ? (
-        <table className="calc-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Combination</th><th>Time at R = {rValid ? `${rNum}%` : "—"}{unitWord ? ` (${unitWord.trim()})` : ""}</th>
@@ -900,7 +900,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
       ) : multi ? (
         // Several functions side by side: scrolls inside itself on a phone.
         <ScrollCue className="calc-multi-scroll">
-        <table className="calc-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>

@@ -68,7 +68,7 @@ export default function TwoClockResult({ result, modelId = null, split = null, d
         </ScrollCard>
         <ScrollCard title="Life by duty" sub={`The fleet's own low, typical and high ${words.rate_unit}; B10 with its one-sided lower bound.`}>
           <div className="maint-scroll">
-            <table className="mini-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th></th><th>{rateLabel(words)}</th><th>B10 life ({u})</th><th>Lower bound</th><th>Mean life ({u})</th></tr></thead>
               <tbody>
                 {(result.rate_table || []).map((r) => (
@@ -83,7 +83,7 @@ export default function TwoClockResult({ result, modelId = null, split = null, d
         </ScrollCard>
         <ScrollCard title="Parameters" sub={result.distribution}>
           <div className="maint-scroll">
-            <table className="mini-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th>Parameter</th><th>Value</th><th>Interval</th></tr></thead>
               <tbody>
                 {(result.params || []).map((p) => (

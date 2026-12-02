@@ -184,7 +184,7 @@ export default function MaintenanceItem() {
 
       <Panel.Section title="Where it has been" headingLevel={2} className="maint-card">
         {item.history.length === 0 ? <p className="lib-date">Never fitted.</p> : (
-          <table className="lib-table">
+          <table className="table">
             <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Why it came out</th></tr></thead>
             <tbody>
               {item.history.map((h) => (

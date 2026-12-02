@@ -144,13 +144,13 @@ test("right-click opens the app's menu on every row kind and area, never the bro
   // The lists that lead into the trees: Assets and Products rows open their ⋯ menu.
   await open(page, "/asset-register");
   await watchContextMenu(page);
-  menu = await rightClick(page, page.locator("tr.lib-row", { hasText: `Ctx site ${tag}` }).first());
+  menu = await rightClick(page, page.locator("tr.is-clickable", { hasText: `Ctx site ${tag}` }).first());
   await expect(menu.getByRole("menuitem", { name: "Open" })).toBeVisible();
   await expect(menu.locator(".ovm-item").last()).toHaveText("Delete…");
   await esc();
   await open(page, "/products");
   await watchContextMenu(page);
-  menu = await rightClick(page, page.locator("tr.lib-row").first());
+  menu = await rightClick(page, page.locator("tr.is-clickable").first());
   await expect(menu.locator(".ovm-item").last()).toHaveClass(/danger/);
   await esc();
 

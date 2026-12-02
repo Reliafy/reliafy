@@ -87,7 +87,7 @@ export default function ConnectedAppsPanel() {
           mcp ? <ConnectClaude /> : <McpOnRequest />
         ) : (
           <ScrollCue className="usage-table-wrap">
-            <table className="lib-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>App</th>
@@ -98,7 +98,7 @@ export default function ConnectedAppsPanel() {
               </thead>
               <tbody>
                 {grants.map((g) => (
-                  <tr key={g.id} className="lib-row">
+                  <tr key={g.id} className="is-clickable">
                     <td>
                       {g.client_name}
                       {g.client_host && <span className="muted-line"> · {g.client_host}</span>}

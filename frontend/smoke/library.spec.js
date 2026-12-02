@@ -35,7 +35,7 @@ test("the library's three levels, then a record used as a model", async ({ page,
   await page.getByRole("link", { name: /^NRC\/INL 2020/ }).click();
   await expect(page).toHaveURL(/\/libraries\/nrc-inl-2020$/);
   await page.getByRole("searchbox", { name: "Search this library" }).fill("Motor-operated valve");
-  const table = page.locator(".lib-table");
+  const table = page.locator("table.table");
   // A per-demand record is a model too, with its demands a year (a covariate of the record).
   const perDemand = table.locator("tr", { hasText: "Motor-operated valve: fails to open" }).first();
   await expect(perDemand.getByRole("button", { name: "Use as a model…" })).toBeEnabled();

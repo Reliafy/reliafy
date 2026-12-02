@@ -377,7 +377,7 @@ export const OUTCOME_LABELS = {
 // unit: what the lives are counted in (days, or a counter's unit such as hours).
 export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) {
   return (
-    <div className="maint-scroll"><table className="lib-table">
+    <div className="maint-scroll"><table className="table">
       <thead>
         <tr>
           {showPosition && <th>Position</th>}

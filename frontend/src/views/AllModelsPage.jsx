@@ -86,7 +86,7 @@ export default function AllModelsPage() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(r) => (
-          <tr key={`${r.type}-${r.id}`} className="lib-row" onClick={rowOpen(navigate, r.to)}>
+          <tr key={`${r.type}-${r.id}`} className="is-clickable" onClick={rowOpen(navigate, r.to)}>
             <td>
               <div className="lib-name">
                 <RowLink to={r.to}>{itemName(r)}</RowLink>

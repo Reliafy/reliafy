@@ -233,7 +233,7 @@ export default function FleetItemsImport({
           {result.notes.map((t) => <p key={t} className="muted-line">{t}</p>)}
           {n > 0 && (
             <ScrollCue className="table-scroll">
-              <table className="mini-table">
+              <table className="table table-compact">
                 <thead>
                   <tr>
                     <th>Item</th>
