@@ -20,6 +20,7 @@ import {
 import "./CalendarReplacement.css";
 import { useProTags } from "./ProTag.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
+import Fold from "./ui/Fold.jsx";
 
 const POLL_FIRST_MS = 1500;
 const POLL_MAX_MS = 6000;
@@ -220,8 +221,9 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
                    onChange={(e) => setAnytimeCost(e.target.value)} />
           </label>
         </div>
-        <details className="cal-advanced">
-          <summary>Method and limits</summary>
+        <Fold className="cal-advanced" title="Method and limits"
+              summary={[METHODS.find((m) => m.value === method)?.label, maxAge !== "" && maxAge != null ? `oldest age ${maxAge}${u ? ` ${u}` : ""}` : null]
+                .filter(Boolean).join(" · ")}>
           <div className="strategy-costs">
             <label className="calc-t">
               <span>Method</span>
@@ -234,7 +236,7 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
                      onChange={(e) => setMaxAge(e.target.value)} />
             </label>
           </div>
-        </details>
+        </Fold>
         <p className="muted-line">
           {result?.clock ? result.convention : (
             <>

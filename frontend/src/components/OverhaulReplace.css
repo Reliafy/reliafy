@@ -4,9 +4,6 @@
 .overhaul-replace .or-model { min-width: min(100%, 320px); }
 .overhaul-replace .or-model-fixed { margin: 0; }
 .overhaul-replace .or-downtime { margin: 0; }
-.overhaul-replace .or-downtime > summary { cursor: pointer; font-size: var(--fs-13); line-height: var(--lh-13);
-  font-weight: 500; color: var(--text-secondary); padding: var(--space-1) 0; }
-.overhaul-replace .or-downtime > summary:focus-visible { box-shadow: var(--focus-ring); border-radius: var(--radius-md); }
 .or-h { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
 .or-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); line-height: var(--lh-13);
   font-variant-numeric: tabular-nums; min-width: 520px; }

@@ -273,6 +273,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           nextIdRef={calcNextId}
           name={label}
           paramLabel={isRegression ? (p) => paramView(baselineOf(result), p).label : null}
+          distribution={result.distribution_id}
           ciLabel={intervalLevel(result).label}
           ciNote={result.method === "library" || intervalLevel(result).credible ? result.ci_note : null}
           credible={intervalLevel(result).credible}

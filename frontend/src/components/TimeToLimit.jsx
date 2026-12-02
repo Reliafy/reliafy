@@ -9,6 +9,7 @@ import { ACCENT, DANGER, REFERENCE } from "../plotTheme.js";
 import { PROCESSES, dateText, datasetName, daysText, measurementsOf, percent, usefulHorizons } from "../timeToLimit.js";
 import "./TimeToLimit.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
+import Fold from "./ui/Fold.jsx";
 import { Select } from "./ui/Controls.jsx";
 
 const GUIDE = "/guides/signal-channels#time-to-the-limit";
@@ -193,12 +194,11 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
               </p>
             </>
           )}
-          <details className="ttl-assume">
-            <summary>What this assumes</summary>
+          <Fold className="ttl-assume" title="What this assumes">
             <p>{result.assumption}</p>
             <p>This is the time to the limit you chose, not to failure. If the part was renewed or the load changed, start the
               readings after that with "Readings from".</p>
-          </details>
+          </Fold>
         </>
       )}
 
