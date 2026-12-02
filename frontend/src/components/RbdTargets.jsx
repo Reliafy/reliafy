@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import { allocateRbd } from "../api.js";
 import { diagramGap } from "../rbdReadiness.js";
 import { pctNear1 } from "../rbdCapacity.js";
@@ -115,8 +116,7 @@ function suggestTime(nodes) {
 
 function MethodHelp({ methods }) {
   return (
-    <details className="rbd-targets-help">
-      <summary>How the methods compare</summary>
+    <Fold className="rbd-targets-help" title="How the methods compare">
       <ScrollCue className="rbd-targets-help-scroll">
         <table className="calc-table rbd-targets-help-table">
           <thead>
@@ -134,7 +134,7 @@ function MethodHelp({ methods }) {
           </tbody>
         </table>
       </ScrollCue>
-    </details>
+    </Fold>
   );
 }
 
@@ -278,8 +278,7 @@ export default function RbdTargets({ graph, onBuild }) {
       <MethodHelp methods={methods} />
 
       {columns.length > 0 && (
-        <details className="rbd-targets-advanced">
-          <summary>Advanced: per-block settings</summary>
+        <Fold className="rbd-targets-advanced" title="Advanced: per-block settings">
           <ScrollCue className="rbd-design-scroll">
             <table className="calc-table rbd-targets-table">
               <thead>
@@ -331,7 +330,7 @@ export default function RbdTargets({ graph, onBuild }) {
               </tbody>
             </table>
           </ScrollCue>
-        </details>
+        </Fold>
       )}
 
       {error && reach && (

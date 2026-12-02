@@ -10,6 +10,7 @@ import Chip from "../components/ui/Chip.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import Plot from "../components/Plot.jsx";
+import Panel from "../components/Panel.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -151,8 +152,9 @@ function VoteK({ node, n, readOnly, onK }) {
 }
 
 // The selected gate's or basic event's own fields (isTop: the top event, which
-// gets a hint on what to call it).
-function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false }) {
+// gets a hint on what to call it), in the shared Panel beside the outline: the kind line and the
+// name, its summary as the answer, the fields in sections, the adds in the footer.
+function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false, className }) {
   const [source, setSource] = useState(node.type === "event" ? (node.probability != null ? "fixed" : node.model ? "model" : "none") : null);
   useEffect(() => {
     if (node.type === "event") setSource(node.probability != null ? "fixed" : node.model ? "model" : "none");
@@ -167,15 +169,25 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false 
   if (node.type === "gate") {
     const n = (node.inputs || []).length;
     return (
-      <div className="card ft-panel">
+      <Panel mode="side" className={className} ariaLabel="Selected" legacyClass=""
+             kind={isTop ? "Top event" : "Gate"} where={`${GATE_LABELS[node.gate]} gate`}
+             kindIcon={<GateMark node={node} />} title={node.label || "(no name yet)"} answer={gateSummary(node)}
+             footer={!readOnly ? (
+               <Panel.Footer>
+                 <button type="button" className="secondary sm" onClick={() => onAdd(node.id, "gate")}>Add gate</button>
+                 <button type="button" className="secondary sm" onClick={() => onAdd(node.id, "event")}>Add basic event</button>
+               </Panel.Footer>
+             ) : null}>
+        <Panel.Section className="ft-panel">
         <label className="ft-field">
           <span>{isTop ? "Top event" : "Name"}</span>
           <input value={node.label} disabled={readOnly} maxLength={120}
                  onChange={(e) => onChange(rename(tree, node.id, e.target.value))} />
           {isTop && <span className="hint">What must not happen, e.g. “Loss of thrust in flight”.</span>}
         </label>
+        </Panel.Section>
+        <Panel.Section title="Gate type" fold={false} bodyClassName="ft-panel">
         <div className="ft-field">
-          <span>Gate</span>
           <SegmentedControl label="Gate type" size="sm" value={node.gate}
             options={["or", "and", "vote"].map((g) => ({ value: g, label: GATE_LABELS[g], title: GATE_WORDS[g], disabled: readOnly }))}
             onChange={(g) => onChange(setGate(tree, node.id, g))} />
@@ -188,26 +200,26 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false 
         {node.gate === "vote" && voteWarnings({ nodes: [node] }).map((w) => (
           <p key={w.id} className="hint ft-warn" role="status">{w.msg.charAt(0).toUpperCase() + w.msg.slice(1)}.</p>
         ))}
-        {!readOnly && (
-          <div className="ft-panel-actions">
-            <button type="button" className="secondary sm" onClick={() => onAdd(node.id, "gate")}>Add gate</button>
-            <button type="button" className="secondary sm" onClick={() => onAdd(node.id, "event")}>Add basic event</button>
-          </div>
-        )}
-      </div>
+        </Panel.Section>
+      </Panel>
     );
   }
 
   const setData = (data) => onChange(setEventData(tree, node.id, { placeholder: node.placeholder, ...data }));
   return (
-    <div className="card ft-panel">
+    <Panel mode="side" className={className} ariaLabel="Selected" legacyClass=""
+           kind="Basic event" kindIcon={<span className="ft-mark ft-mark-event" aria-hidden="true" />}
+           title={node.label || "(no name yet)"} answer={eventSummary(node, unit)}
+           status={node.placeholder ? <Chip title="Guessed data: replace before relying on the results">Placeholder</Chip> : null}>
+      <Panel.Section className="ft-panel">
       <label className="ft-field">
         <span>Name</span>
         <input value={node.label} disabled={readOnly} maxLength={120}
                onChange={(e) => onChange(rename(tree, node.id, e.target.value))} />
       </label>
+      </Panel.Section>
+      <Panel.Section title="Failure data" fold={false} bodyClassName="ft-panel">
       <div className="ft-field">
-        <span>Failure data</span>
         <SegmentedControl label="Failure data" size="sm" value={source}
           options={[
             { value: "model", label: "Life model", title: "A saved model, a failure rate or Weibull parameters", disabled: readOnly },
@@ -246,7 +258,8 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false 
                   onChange={(e) => onChange(setEventData(tree, node.id, { model: node.model, probability: node.probability, placeholder: e.target.checked }))}
                   label="This is a guess (placeholder): flag it on every result until it's replaced" />
       )}
-    </div>
+      </Panel.Section>
+    </Panel>
   );
 }
 
@@ -540,10 +553,8 @@ export default function FaultTreeEditor() {
           </ul>
         </section>
         {selNode && (
-          <section className="ft-side" aria-label="Selected">
-            <NodePanel tree={tree} node={selNode} unit={tree.unit} onChange={edit} readOnly={false}
-                       isTop={selRow?.depth === 0} onAdd={(gid, type) => actions.add(selRow, type)} />
-          </section>
+          <NodePanel tree={tree} node={selNode} unit={tree.unit} onChange={edit} readOnly={false} className="ft-side"
+                     isTop={selRow?.depth === 0} onAdd={(gid, type) => actions.add(selRow, type)} />
         )}
       </div>
 

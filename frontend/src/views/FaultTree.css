@@ -113,6 +113,8 @@
 }
 
 .ft-panel { display: flex; flex-direction: column; gap: var(--space-3); }
+/* The node's mark in the Panel's kind line: no outline-row margin. */
+.ft-side .pnl-kind .ft-mark { margin: 0; }
 .ft-field { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .ft-field > span:first-child { font-size: var(--fs-13); color: var(--text-secondary); }
 .ft-field .hint { margin: 0; }
@@ -120,7 +122,6 @@
 .ft-k > span:first-child { color: var(--text); }
 .ft-k input { width: 72px; }
 .ft-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-13); }
-.ft-panel-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .ft-plain { border: none; margin: 0; padding: 0; min-width: 0; }
 
 .ft-notes ul, .ft-todo ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-5); }

@@ -1,5 +1,7 @@
 // Shared RBD validation feedback, used on both the Builder and Calculator tabs.
 import { NO_BLOCKS } from "../rbdReadiness.js";
+import Fold from "./ui/Fold.jsx";
+import "./RbdValidation.css";
 import { foldWarnings } from "../rbdWarnings.js";
 import { voteFixFor } from "../rbdVotes.js";
 import { repeatFixFor } from "../rbdRepeats.js";
@@ -62,10 +64,9 @@ function Warnings({ validation, onFixVote = null, onMakeRepeat = null }) {
     <>
       {plain.length > 0 && list(plain)}
       {hints.length > 0 && (
-        <details className="rbd-check-fold rbd-check-warn">
-          <summary>⚠ {summary}</summary>
+        <Fold className="rbd-check-fold rbd-check-warn" title={`⚠ ${summary}`}>
           {list(hints)}
-        </details>
+        </Fold>
       )}
     </>
   );

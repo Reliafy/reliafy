@@ -1,5 +1,7 @@
 import { useState } from "react";
 import Modal from "./Modal.jsx";
+import Panel from "./Panel.jsx";
+import "./LifeModelModal.css";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
@@ -46,10 +48,12 @@ export default function CountModal({ initial, onClose, onSubmit }) {
 
   return (
     <Modal title={adding ? `Add a ${kindName.toLowerCase()} block (n identical units)` : `${initial?.label || kindName} — count`}
-           onClose={onClose} footer={footer}>
-      <form onSubmit={(e) => { e.preventDefault(); if (valid) onSubmit({ n: Number(n) }); }}>
-        <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus />
-      </form>
+           onClose={onClose} footer={footer} className="rbd-block-dlg">
+      <Panel.Section>
+        <form onSubmit={(e) => { e.preventDefault(); if (valid) onSubmit({ n: Number(n) }); }}>
+          <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus />
+        </form>
+      </Panel.Section>
     </Modal>
   );
 }

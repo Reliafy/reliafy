@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import ModelPicker from "./ModelPicker.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
+import Fold from "./ui/Fold.jsx";
 import { lifeLine } from "./rbdModelText.js";
 import { standbyRoute } from "../api.js";
 import { describeStandby, MAX_OWN_UNITS, standbyUnits, tidyOwn } from "../standbyWords.js";
@@ -75,6 +76,12 @@ function UnitRow({ unit, timeUnit, fallback, onChange, shared = false }) {
       )}
     </li>
   );
+}
+
+// Folded, what "Units that differ" holds: "2 with a model of their own"; "" when none has.
+function ownSummary(units, standbyModel) {
+  const own = units.filter((u) => u.own).length + (standbyModel ? 1 : 0);
+  return own ? `${own} with a model of ${own === 1 ? "its" : "their"} own` : "";
 }
 
 export default function StandbySettings({ initial, model, repairable = false, unit = "", label = "", onChange }) {
@@ -228,8 +235,8 @@ export default function StandbySettings({ initial, model, repairable = false, un
       </div>
 
       {!repairable && (
-        <details className="standby-units" open={units.some((u) => u.own) || !!standbyModel}>
-          <summary>Units that differ</summary>
+        <Fold className="standby-units" title="Units that differ" defaultOpen={units.some((u) => u.own) || !!standbyModel}
+              summary={ownSummary(units, standbyModel)}>
           {ownAllowed ? (
             <>
               <p className="hint">
@@ -261,7 +268,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
               Units take a model of their own when the block has at most {MAX_OWN_UNITS} units; this one has {total}.
             </p>
           )}
-        </details>
+        </Fold>
       )}
 
     </div>

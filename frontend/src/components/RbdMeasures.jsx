@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import { Link } from "react-router-dom";
 import { getRbdJob, rbdMeasures } from "../api.js";
 import Plot from "./Plot.jsx";
@@ -183,8 +184,7 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
           { value: "delta", label: "Quick", title: "The delta method: each input's share from the slopes (free)" },
           { value: "sobol", label: <>Sobol<ProTag /></>, title: "Sobol indices from draws, counting interactions (Pro)" },
         ]} />
-      <details className="rbd-measure-adv">
-        <summary>Advanced</summary>
+      <Fold className="rbd-measure-adv" title="Advanced" summary={sentTimes?.length ? `Also at ${sentTimes.join(", ")} ${unit || "time"}` : ""}>
         <div className="rbd-measure-adv-body">
           <label className="param-field rbd-cost-field">
             <span>Also at times</span>
@@ -196,7 +196,7 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
             {valid ? "Work out at these times" : "Clear times"}
           </button>
         </div>
-      </details>
+      </Fold>
     </>
   );
 }
@@ -225,10 +225,9 @@ function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
           </div>
         )}
         {data.message && (
-          <details className="rbd-measure-why">
-            <summary>Why</summary>
+          <Fold className="rbd-measure-why" title="Why">
             <p className="muted-line m-0">{data.message}</p>
-          </details>
+          </Fold>
         )}
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
       </div>

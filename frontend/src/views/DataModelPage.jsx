@@ -11,6 +11,7 @@ import {
 import { formatDay } from "../dates.js";
 import "./DataModelPage.css";
 import Loading from "../components/ui/Loading.jsx";
+import Panel from "../components/Panel.jsx";
 
 // The diagram (and cytoscape.js with it) loads only when it's first shown.
 const DataModelDiagram = lazy(() => import("../components/DataModelDiagram.jsx"));
@@ -311,58 +312,66 @@ function DataModelTable({ model, view, showCounts, highlight, selected, onSelect
   );
 }
 
+// The details beside the diagram or table: the shared Panel (panel.md), always open, so no close.
+// A kind of thing or a connection: the kind line, its name, a sentence, the figures as key-fact rows,
+// and what it records and connects to as sections.
 function Details({ model, view, selected, onSelect }) {
   if (!selected) {
     return (
-      <aside className="card dm-details" aria-label="Details">
-        <p className="muted">Pick a kind of thing or a connection to see its details: how many there are, what each records, and what it connects to.</p>
-        <p className="muted">{model.nodes.length} {model.nodes.length === 1 ? "kind" : "kinds"} of thing, {model.edges.length} {model.edges.length === 1 ? "connection" : "connections"}.</p>
-      </aside>
+      <Panel mode="side" className="dm-details" legacyClass="" ariaLabel="Details"
+             answer="Pick a kind of thing or a connection to see its details: how many there are, what each records, and what it connects to."
+             facts={[
+               { key: "kinds", label: "Kinds of thing", value: formatCount(model.nodes.length) },
+               { key: "conns", label: "Connections", value: formatCount(model.edges.length) },
+             ]} />
     );
   }
   if (selected.kind === "edge") {
     const e = model.edges.find((x) => x.id === selected.id);
     if (!e) return null;
+    const state = stateText(e, view);
     return (
-      <aside className="card dm-details" aria-label="Details">
-        <p className="dm-details-kind muted">Connection</p>
-        <h2 className="dm-mono">{e.type}</h2>
-        <p>From <KindLink id={e.from} onSelect={onSelect} /> to <KindLink id={e.to} onSelect={onSelect} />{e.loop && " (a loop: it connects this kind to itself)"}.</p>
-        <dl className="dm-dl">
-          {e.built && <><dt>How many</dt><dd>{countText(e.count)}</dd></>}
-          {stateText(e, view) && <><dt>Status</dt><dd>{stateText(e, view)}{view === "both" && e.status === "proposed" ? " (proposed)" : ""}</dd></>}
-          {e.note && <><dt>Note</dt><dd className="dm-text">{e.note}</dd></>}
-        </dl>
-      </aside>
+      <Panel mode="side" className="dm-details" legacyClass="" ariaLabel="Details" kind="Connection"
+             title={<span className="dm-mono">{e.type}</span>}
+             answer={<>From <KindLink id={e.from} onSelect={onSelect} /> to <KindLink id={e.to} onSelect={onSelect} />{e.loop && " (a loop: it connects this kind to itself)"}.</>}
+             facts={[
+               e.built && { key: "count", label: "How many", value: countText(e.count) },
+               state && { key: "status", label: "Status", value: `${state}${view === "both" && e.status === "proposed" ? " (proposed)" : ""}` },
+             ]}>
+        {e.note && (
+          <Panel.Section title="Note" fold={false}>
+            <p className="dm-text">{e.note}</p>
+          </Panel.Section>
+        )}
+      </Panel>
     );
   }
   const n = model.nodes.find((x) => x.id === selected.id);
   if (!n) return null;
   const { out, in: inn } = connectionsOf(model, n.id);
+  const state = stateText(n, view);
   return (
-    <aside className="card dm-details" aria-label="Details">
-      <p className="dm-details-kind muted">
-        <span className="dm-dot" style={{ background: n.colour }} aria-hidden="true" />Kind of thing{n.structure ? ` · ${n.structure}` : ""}
-      </p>
-      <h2>{n.label}</h2>
-      {n.definition && <p className="dm-text">{n.definition}</p>}
-      <dl className="dm-dl">
-        {n.built && <><dt>How many</dt><dd>{countText(n.count)}</dd></>}
-        {stateText(n, view) && view === "both" && <><dt>Status</dt><dd>{stateText(n, view)}</dd></>}
-      </dl>
+    <Panel mode="side" className="dm-details" legacyClass="" ariaLabel="Details" kind="Kind of thing" where={n.structure || ""}
+           kindIcon={<span className="dm-dot" style={{ background: n.colour }} aria-hidden="true" />}
+           title={n.label} answer={n.definition ? <span className="dm-text">{n.definition}</span> : null}
+           facts={[
+             n.built && { key: "count", label: "How many", value: countText(n.count) },
+             state && view === "both" && { key: "status", label: "Status", value: state },
+           ]}>
       {n.properties.length > 0 && (
-        <>
-          <h3>What each records</h3>
+        <Panel.Section title="What each records" count={n.properties.length}>
           <ul className="dm-props">
             {n.properties.map((p) => <li key={p.key}><code>{p.key}</code>{p.type && <span className="muted"> {p.type.toLowerCase()}</span>}</li>)}
           </ul>
-        </>
+        </Panel.Section>
       )}
-      <h3>Connections out</h3>
-      <EdgeList edges={out} side="to" onSelect={onSelect} />
-      <h3>Connections in</h3>
-      <EdgeList edges={inn} side="from" onSelect={onSelect} />
-    </aside>
+      <Panel.Section title="Connections out" count={out.length}>
+        <EdgeList edges={out} side="to" onSelect={onSelect} />
+      </Panel.Section>
+      <Panel.Section title="Connections in" count={inn.length}>
+        <EdgeList edges={inn} side="from" onSelect={onSelect} />
+      </Panel.Section>
+    </Panel>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import RcmStatusBadge from "./RcmStatusBadge.jsx";
+import Panel from "./Panel.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Chevron, Highlight, LevelButtons } from "./OutlineBits.jsx";
 import useOutlineNav from "./useOutlineNav.js";
@@ -347,54 +348,61 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
              onCommit={(raw) => onCommit(r, col, raw)} autoFocus={col === "name" && !r.ref.text && !readOnly} />
     );
   };
-  return (
-    <aside className={"rsw-panel" + (phone ? " sheet" : "")} aria-label="Details"
-           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
-      <div className="rsw-panel-head">
-        <div className="rsw-panel-kind"><LevelIcon type={r.type} /> {level.label}</div>
-        <button type="button" className="secondary rsw-x" onClick={onClose} aria-label="Close the details">Close</button>
-      </div>
-      {up.length > 0 && (
-        <nav className="rsw-crumbs" aria-label="Inside">
-          {up.map((a) => (
-            <button key={a.key} type="button" className="link" onClick={() => onSelect(a.key)}
-                    title={nameOf(a) || undefined}>
-              {nameOf(a) || `(${LEVEL_OF[a.type].label.toLowerCase()})`}
-            </button>
-          ))}
-        </nav>
+  const crumbs = up.length > 0 && (
+    <nav className="rsw-crumbs" aria-label="Inside">
+      {up.map((a) => (
+        <button key={a.key} type="button" className="link" onClick={() => onSelect(a.key)}
+                title={nameOf(a) || undefined}>
+          {nameOf(a) || `(${LEVEL_OF[a.type].label.toLowerCase()})`}
+        </button>
+      ))}
+    </nav>
+  );
+  // The shared Panel (panel.md): beside the grid, or the whole screen on a phone. Esc closes it
+  // from anywhere inside, a field included, as before. Each button acts on its first click only: a
+  // double-click opens one dialog.
+  const footer = !readOnly && (level.child || EDITABLE.has(r.type)) ? (
+    <Panel.Footer danger={EDITABLE.has(r.type) ? { label: `Delete this ${level.label.toLowerCase()}`, onClick: () => onDelete(r) } : null}>
+      {level.child && (
+        <button type="button" className="secondary sm" onClick={(e) => { if (e.detail < 2) onAdd(r); }}>
+          Add {r.type === "fn" ? "a functional failure" : "a failure mode"}
+        </button>
       )}
-      <h2 className="rsw-panel-title" tabIndex={-1} ref={headingRef} title={nameOf(r).length > 80 ? nameOf(r) : undefined}>
-        {nameOf(r) || <span className="rsw-blank">(no description yet)</span>}
-      </h2>
-      {r.type !== "mode" && <p className="rsw-inside">{insideWords(r)}</p>}
-
-      <div className="rsw-fields">
-        {EDITABLE.has(r.type) && field("Description", "name", {
-          area: true,
-          help: r.type === "fn" ? "What the system must do" : r.type === "fail" ? "How it fails to do it" : "What causes the failure",
-          limit: r.type === "fn" ? { max: FUNCTION_MAX, nudge: FUNCTION_NUDGE } : null,
-        })}
-        {r.type === "fn" && field("Performance standard", "standard", { help: "Optional, e.g. within 30 m from 60 km/h" })}
-        {r.type === "mode" && field("Failure effects", "effects", { area: true })}
-        {r.type === "mode" && (
-          <label className="rsw-field">
-            <span className="rsw-flabel">Consequence</span>
-            {readOnly ? <span className="rsw-fval">{CONSEQUENCE_LABEL[r.ref.consequence] || "Not set"}</span> : (
-              <Select value={r.ref.consequence || ""} onChange={(e) => onCommit(r, "consequence", e.target.value)}>
-                <option value="">Not set</option>
-                {Object.entries(CONSEQUENCE_LABEL).map(([id, l]) => <option key={id} value={id}>{l}</option>)}
-              </Select>
-            )}
-          </label>
-        )}
-        {r.type === "mode" && field("Mode notes", "notes", { area: true })}
-      </div>
-
+    </Panel.Footer>
+  ) : null;
+  const hasFields = EDITABLE.has(r.type) || r.type === "fn" || r.type === "mode";
+  return (
+    <Panel mode={phone ? "sheet" : "side"} className="rsw-pnl" legacyClass="" ariaLabel="Details" escIgnore=""
+           kind={level.label} kindIcon={<LevelIcon type={r.type} />} onClose={onClose} path={crumbs || null}
+           title={nameOf(r) || <span className="rsw-blank">(no description yet)</span>} headingRef={headingRef}
+           titleTip={nameOf(r).length > 80 ? nameOf(r) : undefined}
+           answer={r.type !== "mode" ? insideWords(r) : null} footer={footer}>
+      {hasFields && (
+        <Panel.Section title={level.label} fold={false} bodyClassName="rsw-fields">
+          {EDITABLE.has(r.type) && field("Description", "name", {
+            area: true,
+            help: r.type === "fn" ? "What the system must do" : r.type === "fail" ? "How it fails to do it" : "What causes the failure",
+            limit: r.type === "fn" ? { max: FUNCTION_MAX, nudge: FUNCTION_NUDGE } : null,
+          })}
+          {r.type === "fn" && field("Performance standard", "standard", { help: "Optional, e.g. within 30 m from 60 km/h" })}
+          {r.type === "mode" && field("Failure effects", "effects", { area: true })}
+          {r.type === "mode" && (
+            <label className="rsw-field">
+              <span className="rsw-flabel">Consequence</span>
+              {readOnly ? <span className="rsw-fval">{CONSEQUENCE_LABEL[r.ref.consequence] || "Not set"}</span> : (
+                <Select value={r.ref.consequence || ""} onChange={(e) => onCommit(r, "consequence", e.target.value)}>
+                  <option value="">Not set</option>
+                  {Object.entries(CONSEQUENCE_LABEL).map(([id, l]) => <option key={id} value={id}>{l}</option>)}
+                </Select>
+              )}
+            </label>
+          )}
+          {r.type === "mode" && field("Mode notes", "notes", { area: true })}
+        </Panel.Section>
+      )}
 
       {r.type === "mode" && (
-        <section className="rsw-decision" aria-label="Decision">
-          <h3>Decision</h3>
+        <Panel.Section title="Decision" label="Decision" fold={false} bodyClassName="rsw-decision">
           {d ? (
             <>
               <p className="rsw-dline"><b>{decisionText(d)}</b>{d.interval ? ` · every ${intervalText(d)}` : ""}</p>
@@ -425,23 +433,9 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
               {d ? "Change the decision…" : "Decide…"}
             </button>
           )}
-        </section>
+        </Panel.Section>
       )}
-
-      {/* Each button acts on its first click only: a double-click opens one dialog. */}
-      {!readOnly && (
-        <div className="rsw-panel-acts">
-          {level.child && (
-            <button type="button" className="secondary" onClick={(e) => { if (e.detail < 2) onAdd(r); }}>
-              Add {r.type === "fn" ? "a functional failure" : "a failure mode"}
-            </button>
-          )}
-          {EDITABLE.has(r.type) && (
-            <button type="button" className="secondary danger" onClick={(e) => { if (e.detail < 2) onDelete(r); }}>Delete this {level.label.toLowerCase()}</button>
-          )}
-        </div>
-      )}
-    </aside>
+    </Panel>
   );
 }
 
@@ -873,7 +867,6 @@ export default function RcmStudyWorksheet({
         </div>
         {panel && row && (
           <>
-            {phone && <div className="rsw-scrim" onClick={() => setPanel(false)} aria-hidden="true" />}
             <Details r={row} display={display} readOnly={readOnly} phone={phone} headingRef={headingRef}
                      onCommit={commit} onAdd={add} onDelete={remove} onDecision={onDecision}
                      onClose={() => { setPanel(false); document.getElementById(`rsw-${row.key}`)?.focus({ preventScroll: true }); }}

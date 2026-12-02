@@ -1,4 +1,5 @@
 import Field from "./ui/Field.jsx";
+import Fold from "./ui/Fold.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Section from "./ui/Section.jsx";
@@ -113,11 +114,10 @@ export default function MissionSetup({ value, onChange, withLength = false, with
     </div>
   );
   const calendarPart = calendar ? <>{startField}{calendarField}</> : (
-    <details className="mission-setup-cal" open={v.start !== "now" || !linked || undefined}>
-      <summary>On the calendar (optional)</summary>
+    <Fold className="mission-setup-cal" title="On the calendar (optional)" defaultOpen={v.start !== "now" || !linked}>
       {startField}
       {calendarField}
-    </details>
+    </Fold>
   );
   const from = withFrom && (
     <Field label="Starting state" as="fieldset"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import Panel from "./Panel.jsx";
 import "./RbdBlockOptions.css";
 
 // How good a repairable block's repairs are (#68): as good as new (the
@@ -53,11 +54,7 @@ export default function RbdRepairQuality({ initial, onChange }) {
 
   const summary = repairQualitySummary(imperfect ? { model, q: qNum, replace_after: hasN ? nNum : null } : null);
   return (
-    <details className="rbd-dlg-fold rbd-rq" open={imperfect || undefined}>
-      <summary>
-        Repair quality <span className="muted"> · {summary}</span>
-      </summary>
-      <div className="rbd-dlg-fold-body">
+    <Panel.Section title="Repair quality" summary={summary} defaultOpen={imperfect} bodyClassName="rbd-rq">
         <SegmentedControl label="Repair quality" value={model} onChange={setModel}
                           options={MODELS.map(({ value, label }) => ({ value, label }))} />
         <p className="hint">{MODELS.find((m) => m.value === model).hint}</p>
@@ -94,7 +91,6 @@ export default function RbdRepairQuality({ initial, onChange }) {
             </p>
           </>
         )}
-      </div>
-    </details>
+    </Panel.Section>
   );
 }

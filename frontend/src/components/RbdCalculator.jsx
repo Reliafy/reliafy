@@ -1,4 +1,5 @@
 import { needsUsageRate } from "../unitConvert.js";
+import Fold from "./ui/Fold.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link } from "react-router-dom";
@@ -187,8 +188,7 @@ function AnswerAtTime({ result, t, now, survived }) {
 // hover to read the headers' titles.
 function ImportanceHelp({ structural }) {
   return (
-    <details className="rbd-imp-help">
-      <summary>What these columns mean</summary>
+    <Fold className="rbd-imp-help" title="What these columns mean">
       <dl>
         <dt>Birnbaum</dt>
         <dd>How much the system's reliability moves with this block's. The highest is where an improvement counts most.</dd>
@@ -214,7 +214,7 @@ function ImportanceHelp({ structural }) {
           </>
         )}
       </dl>
-    </details>
+    </Fold>
   );
 }
 
@@ -1439,8 +1439,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         ) : null}
 
         {routes.length > 0 && (
-          <details className="rbd-routes">
-            <summary>How each figure is computed</summary>
+          <Fold className="rbd-routes" title="How each figure is computed">
             <ul>
               {routes.map(([k, r]) => (
                 <li key={k}>
@@ -1448,7 +1447,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
                 </li>
               ))}
             </ul>
-          </details>
+          </Fold>
         )}
       </ResultDetails>
     </div>

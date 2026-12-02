@@ -3,6 +3,8 @@ import { useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import { treeBlockPlan } from "../rbdTreePlan.js";
 import Modal from "./Modal.jsx";
+import Panel from "./Panel.jsx";
+import "./LifeModelModal.css";
 import ModelPicker from "./ModelPicker.jsx";
 import { openGuide } from "./HelpButton.jsx";
 import { CostFields, ExtrasErrors, PriorityField, costsSummary, useBlockExtras } from "./RbdBlockCosts.jsx";
@@ -43,11 +45,12 @@ export function MeanEcho({ model, unit, label = "Mean" }) {
       {factor != null && <span className="muted"> ({formatNumber(x * factor)}{v})</span>}
     </>
   );
+  // The figures as the Panel's key-fact rows (label left, value right), not a line of text.
   return (
-    <p className="rbd-dlg-echo">
-      {label} {text(summary.mean)}
-      {summary.median != null && <> · median {text(summary.median)}</>}
-    </p>
+    <Panel.Facts label={`${label} and median`} className="rbd-dlg-facts" facts={[
+      { key: "mean", label, value: text(summary.mean) },
+      summary.median != null && { key: "median", label: "Median", value: text(summary.median) },
+    ]} />
   );
 }
 
@@ -65,19 +68,6 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
         aria-label="Block name"
       />
     </label>
-  );
-}
-
-// A section of the block dialog that folds: open when something is set.
-function Fold({ title, summary, open: initialOpen, children }) {
-  const [open, setOpen] = useState(initialOpen);
-  return (
-    <details className="rbd-dlg-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        {title} <span className="muted"> · {summary}</span>
-      </summary>
-      <div className="rbd-dlg-fold-body">{children}</div>
-    </details>
   );
 }
 
@@ -227,8 +217,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   // task in the tree, the same the Maintenance plan and the Calculator use; shown, not edited, here.
   const fromTree = repairable && tree ? treeBlockPlan(initial || {}, tree, unit) : null;
   const maintenance = fromTree ? (
-    <section className="rbd-dlg-sec rbd-dlg-plan">
-      <h3>{safety ? "Proof test" : "Maintenance"}</h3>
+    <Panel.Section title={safety ? "Proof test" : "Maintenance"} fold={false} bodyClassName="rbd-dlg-plan">
       <p className="rbd-dlg-plan-sum">
         {[fromTree.summary, ...planLines.slice(1)].join(" · ")}
       </p>
@@ -236,10 +225,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       <Link to={fromTree.editPath} onClick={(e) => { onTreeLink?.(e, fromTree.editPath); onClose?.(); }}>
         {fromTree.editLabel}
       </Link>
-    </section>
+    </Panel.Section>
   ) : (
-    <section className="rbd-dlg-sec rbd-dlg-plan">
-      <h3>{safety ? "Proof test" : "Maintenance"}</h3>
+    <Panel.Section title={safety ? "Proof test" : "Maintenance"} fold={false} bodyClassName="rbd-dlg-plan">
       <p className="rbd-dlg-plan-sum">
         {safety && taskOf(initial || {}) === "none" ? "No proof test yet. " : ""}
         {planLines.join(" · ")}
@@ -253,20 +241,20 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       ) : (
         <p className="muted">Set in the diagram’s Maintenance plan.</p>
       )}
-    </section>
+    </Panel.Section>
   );
 
   return (
-    <Modal title={initial?.label || "Block"} onClose={onClose} footer={footer}>
+    <Modal title={initial?.label || "Block"} onClose={onClose} footer={footer} className="rbd-block-dlg">
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
       {initial?.label != null && <BlockNameField value={name} onChange={setName} />}
       {countKind && (
-        <section className="rbd-dlg-sec">
+        <Panel.Section>
           <CountField kind={countKind} value={count} onChange={setCount} />
-        </section>
+        </Panel.Section>
       )}
       {canNeverFail && (
-        <section className="rbd-dlg-sec">
+        <Panel.Section>
           <Checkbox className="rbd-never-fails" checked={neverFails} onChange={(e) => setNeverFails(e.target.checked)}
                     title="For structure such as a frame, a base or a housing: it needs no life model or repair time, and the system never fails or goes down because of it."
                     label={<>Never fails <span className="muted">— leave it out of the model (a frame, a base)</span></>} />
@@ -276,11 +264,10 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
               the system down. Untick it to give it a model. (The same as Status › Working on the block’s menu.)
             </p>
           )}
-        </section>
+        </Panel.Section>
       )}
       {!(neverFails && canNeverFail) && (<>
-      <section className="rbd-dlg-sec">
-        <h3>Failure</h3>
+      <Panel.Section title="Failure" fold={false}>
         {keepBound && (
           <div className="rbd-bound">
             <p>{initial.model.name || "A covariate model"}: some covariates are fixed at its position; set the rest here, or
@@ -311,11 +298,10 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                              setMixture(on);
                              if (!on) setModel(isMixture(initial?.model) ? null : initial?.model ?? null);
                            }} />}
-      </section>
+      </Panel.Section>
       {repairable && safety && maintenance}
       {repairable && (
-        <section className="rbd-dlg-sec">
-          <h3>Repair</h3>
+        <Panel.Section title="Repair" fold={false}>
           <Checkbox className="rbd-instant-repair" title="Parts swapped much faster than the timescale you're studying, or no repair-time data: the block still fails and costs, but is never down."
                     checked={instant} onChange={(e) => setInstant(e.target.checked)}
                     label={<>Repaired instantly <span className="muted">— still fails and costs, never down</span></>} />
@@ -333,17 +319,16 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
             </>
           )}
           {crews && <PriorityField ctl={ctl} />}
-        </section>
+        </Panel.Section>
       )}
       {startsOn && (
-        <section className="rbd-dlg-sec">
-          <h3>Start on demand</h3>
+        <Panel.Section title="Start on demand" fold={false}>
           <Field label="Chance it starts" optional error={startPctError(startPct)}
                  help="When the window starts with a demand (the mains fail): counted once, then. One that fails to start goes straight into repair; after a repair it’s taken to start. Blank: it always starts.">
             <QuantityInput label="Chance it starts" suffix="%" chars={4} min="0" max="100" value={startPct}
                            placeholder="100" onChange={setStartPct} />
           </Field>
-        </section>
+        </Panel.Section>
       )}
       {processBlock ? (
         <RbdRepairsReplacement initial={initial?.model?.modelId === model?.modelId ? initial?.replacement : null}
@@ -354,9 +339,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       ) : repairable && <RbdRepairQuality initial={initial?.repair_quality} onChange={setQuality} />}
       {repairable && !safety && maintenance}
       {repairable && (
-        <Fold title="Costs" summary={costsSummary(ctl)} open={hasCosts && !safety}>
+        <Panel.Section title="Costs" summary={costsSummary(ctl)} defaultOpen={hasCosts && !safety}>
           <CostFields ctl={ctl} unit={unit} />
-        </Fold>
+        </Panel.Section>
       )}
       {capacity && !safety && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />}
       {repairable && <ExtrasErrors ctl={ctl} />}

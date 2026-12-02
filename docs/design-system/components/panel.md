@@ -57,3 +57,5 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 
 - The Explorer's row panels: the RCM and FME(C)A details, an RCM position, a life model, a measuring point, a mission, a task (its form), a work package, trade rates, and the empty "Pick a row" panel.
 - The model page's side column (`LifeAside`, a compact inline Panel).
+- The fault tree editor's selected node (`NodePanel`, side), the RCM study worksheet's details (side; a sheet on a phone) and the Data model page's details (side).
+- The RBD block dialogs (`LifeModelModal`, `StandbyModal`, `KNodeModal`, `CountModal`) stay modals by decision, with the modal's own head and footer; inside, their groups are `Panel.Section`s and a model's mean and median are `Panel.Facts` rows.
