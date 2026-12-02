@@ -17,6 +17,8 @@ import Select from "./Select.jsx";
 import { positionOptions } from "../positionPicker.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select as FormSelect } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
+import Fold from "./ui/Fold.jsx";
 
 // Shared pieces for the Reliafy Maintenance pages.
 
@@ -185,16 +187,12 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
   };
   const ready = adding === "pdf" ? !!f.file && !fileProblem : !!f.url.trim();
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>{title}</h2>
-        {!adding && (
+    <Panel.Section title={title} headingLevel={2} className="maint-card" aside={<>{!adding && (
           <div className="maint-row mt-0">
             <button className="secondary" onClick={() => setAdding("link")}>Add a link</button>
             <button onClick={() => setAdding("pdf")}>Add a PDF</button>
           </div>
-        )}
-      </div>
+        )}</>}>
       {error && <div className="card error">{error}</div>}
       {adding && (
         <div className="maint-action">
@@ -254,7 +252,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
         </ul>
       )}
       {viewing && <DocumentViewer doc={viewing} onClose={() => setViewing(null)} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -431,8 +429,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
     }
   };
   return (
-    <section className="card maint-proposals">
-      <div className="maint-head"><h2>Proposed changes</h2></div>
+    <Panel.Section title="Proposed changes" headingLevel={2} className="maint-card" className="maint-card maint-proposals">
       {error && <div className="card error">{error}</div>}
       {proposals.map((p) => (
         <div key={p.id} className="maint-proposal">
@@ -451,7 +448,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
           </div>
         </div>
       ))}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -468,8 +465,7 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
   };
   const changes = [...history].reverse();
   return (
-    <section className="card">
-      <div className="maint-head"><h2>{title}</h2></div>
+    <Panel.Section title={title} headingLevel={2} className="maint-card">
       {error && <div className="card error">{error}</div>}
       {notes ? <p className="maint-notes">{notes}</p> : <p className="lib-date">No notes yet.</p>}
       {canAppend && (
@@ -480,8 +476,7 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
         </div>
       )}
       {changes.length > 1 && (
-        <details className="maint-note-history">
-          <summary className="lib-date">Every change, newest first ({changes.length})</summary>
+        <Fold className="maint-note-history" title={`Every change, newest first (${changes.length})`}>
           <ul className="maint-list">
             {changes.map((h, i) => (
               <li key={i}>
@@ -490,9 +485,9 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
               </li>
             ))}
           </ul>
-        </details>
+        </Fold>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 

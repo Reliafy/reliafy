@@ -12,6 +12,9 @@ import ProTag from "./ProTag.jsx";
 import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
 import { formatReadable } from "../format.js";
 import { Checkbox } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
+import { missionPlaceholder } from "./calcRail.js";
+import "./CalcRail.css";
 
 const fmt = (v) =>
   v == null || !Number.isFinite(v)
@@ -313,8 +316,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
         )}
       </div>
 
-      <div className="calc-rail-card calc-eval-card alt-calc-rail">
-        <div className="gofh">Inputs</div>
+      <Panel mode="inline" compact className="calc-rail-panel alt-calc-rail" title="Inputs">
         <div className="alt-calc-inputs">
           {stresses.map((s, j) => (
             <label key={s.key} className="alt-use-field">
@@ -335,7 +337,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
           ))}
           <label className="alt-use-field">
             <span>Mission time{unit ? ` (${unit})` : ""} <span className="muted">optional</span></span>
-            <input type="number" value={st.mission} inputMode="decimal" min="0" step="any" placeholder="e.g. 8760"
+            <input type="number" value={st.mission} inputMode="decimal" min="0" step="any" placeholder={missionPlaceholder(unit)}
                    onChange={(e) => set({ mission: e.target.value })} />
           </label>
           <div className="alt-bounds-pick">
@@ -382,7 +384,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             </div>
           )}
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

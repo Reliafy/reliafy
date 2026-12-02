@@ -37,6 +37,7 @@ import ClassCosts from "./ClassCosts.jsx";
 import { adjustRequest } from "../modelAdjust.js";
 import { CALENDAR_LIFE_UNITS, LIFE_UNITS, counterClock, listedUnit, unitChoices, unitWordsOf } from "../lifeUnits.js";
 import { paramLabel } from "../paramLabels.js";
+import { modelAnswer, modelDistId, modelFacts, paramRowLabel } from "../explorerModelSide.js";
 import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.js";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
@@ -227,7 +228,8 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
            kind="Life model" where={model?.kind || ""} title={r.ref.name} headingRef={headingRef}
            onExpand={onExpand} onCollapse={onCollapse} onClose={onClose}
            status={model?.quality?.word ? <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip> : null}
-           answer={model ? <strong>{headline(model) || meanText(model)}</strong> : null}>
+           answer={model ? modelAnswer(model, headline(model) || meanText(model)) : null}
+           facts={modelFacts(model)}>
       <Panel.Section className="ml-pbody">
         {!model ? (
           <p className="field-error">The saved model behind this is gone (deleted, or not yours to open any more). Replace it with another, or unlink it.</p>
@@ -292,7 +294,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
                     <tbody>
                       {d.params.map((p) => (
                         <tr key={`${p.label}:${p.name}`} title={p.meaning || undefined}>
-                          <td>{p.label ? `${p.label}: ` : ""}{p.name}</td>
+                          <td>{paramRowLabel(modelDistId(model), p, unit)}</td>
                           <td className="num">{fmt(p.value)}</td>
                           <td className="num">{p.lower != null && p.upper != null ? `${fmt(p.lower)}–${fmt(p.upper)}` : "—"}</td>
                         </tr>

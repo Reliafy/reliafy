@@ -1,0 +1,5 @@
+/* The diagram check (RbdValidation.jsx). Several like hints folded into one line: the shared Fold,
+   its line in the warning colour like the hints it holds. */
+.rbd-check-fold.rbd-check-warn > .fold-head { color: var(--warning-text); }
+.rbd-check-fold > .fold-body { padding-top: 0; }
+.rbd-check-fold > .fold-body > .rbd-check-list { margin: 0; }

@@ -18,6 +18,8 @@ import "./TreeSummary.css";
 import { createRecent } from "../recentCache.js";
 import { withFullPage } from "../panelMenu.js";
 import Loading from "./ui/Loading.jsx";
+import Panel from "./Panel.jsx";
+import "./TreeDetail.css";
 
 // The Parts and stock and Classes tabs' bodies (the pages they were, with their
 // charts): loaded when one of the tabs is first opened.
@@ -356,12 +358,16 @@ const TreeDetail = forwardRef(function TreeDetail({
 }, headingRef) {
   const { menu_preview: preview } = useAppConfig();
   const [params] = useSearchParams();
-  if (!row) return <div className="td">{back}{empty}</div>;
+  // The panel beside the tree is a wide Panel (Panel.jsx), bare: its head is the slim rows (drawn over
+  // the tree on a wide screen, here on a phone) and its body the tab's. Opening and closing it are the
+  // page's, as before, so it has no × of its own.
+  const frame = { mode: "wide", bare: true, legacyClass: "", className: "td", ariaLabel: row?.ref?.name ? `${row.ref.name}: details` : "Details" };
+  if (!row) return <Panel {...frame}>{back}{empty}</Panel>;
   const tabbed = hasTabBar(row);
   const shown = shownTab(tab, row);
   const labelledBy = tabbed ? panelLabelId(tab, row, params.get("mview"), !!preview) : undefined;
   return (
-    <div className="td">
+    <Panel {...frame}>
       {back}
       {!headless && (
         <div className="td-head">
@@ -409,7 +415,7 @@ const TreeDetail = forwardRef(function TreeDetail({
           ? <Suspense fallback={loading}><ClassFleet row={row} version={version} onSelect={onSelect} within={within} /></Suspense>
           : <Summary row={row} display={display} structure={structure} today={today} onSelect={onSelect} version={version} actions={actions} />}
       </div>
-    </div>
+    </Panel>
   );
 });
 

@@ -2,6 +2,7 @@ import "./OverhaulReplace.css";
 import { useEffect, useMemo, useState } from "react";
 import Select from "./Select.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import Fold from "./ui/Fold.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 import OverhaulReplaceResult from "./OverhaulReplaceResult.jsx";
 import { ComputeReason } from "./StrategyTool.jsx";
@@ -9,7 +10,7 @@ import { repairableRef } from "./ModelPicker.jsx";
 import { getRecurrentModel, listRecurrentModels, overhaulReplace } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
-import { costLabel } from "../money.js";
+import { costLabel, formatCost } from "../money.js";
 import {
   TYPED_FORMS, modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, usableRepairable,
 } from "../overhaulReplace.js";
@@ -162,8 +163,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
           </label>
         </div>
         <p className="field-help" id="or-restores-help">100% makes it as good as new; 50% takes off half its age. Ask whoever does the overhaul.</p>
-        <details className="or-downtime">
-          <summary>Downtime (optional)</summary>
+        <Fold className="or-downtime" title="Downtime (optional)" summary={downtimeSummary(f, currency)}>
           <div className="strategy-costs">
             {hours("downtime_repair", "Hours down per repair")}
             {hours("downtime_overhaul", "Hours down per overhaul")}
@@ -171,7 +171,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
             {money("downtime_cost", "Cost of an hour down", "optional")}
           </div>
           <p className="field-help">Downtime is added to each event's cost. The model's clock{ut ? ` (${ut})` : ""} stops while the unit is down.</p>
-        </details>
+        </Fold>
         <div className="strategy-costs">
           <button onClick={run} disabled={!!missing || loading} aria-describedby={missing ? "or-why" : undefined}>
             {loading ? "Computing…" : "Compute"}
@@ -198,4 +198,16 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
       )}
     </div>
   );
+}
+
+// What the Downtime fold holds while it's folded ("2 h a repair · $500 an hour down"), so nothing
+// set inside is hidden; "" when nothing is.
+function downtimeSummary(f, currency) {
+  const set = (k) => f?.[k] !== "" && f?.[k] != null && Number.isFinite(Number(f[k]));
+  return [
+    set("downtime_repair") && `${f.downtime_repair} h a repair`,
+    set("downtime_overhaul") && `${f.downtime_overhaul} h an overhaul`,
+    set("downtime_replace") && `${f.downtime_replace} h a replacement`,
+    set("downtime_cost") && `${formatCost(f.downtime_cost, currency)} an hour down`,
+  ].filter(Boolean).join(" · ");
 }

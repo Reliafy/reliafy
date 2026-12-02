@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import Fold from "./ui/Fold.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
 import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
@@ -40,8 +41,8 @@ export function StartingAges({ answers }) {
   if (!rows.length) return null;
   const fresh = rows.filter((r) => r.age == null).length;
   return (
-    <details className="mission-plan" open={fresh > 0 || undefined}>
-      <summary>Starting ages ({rows.length} block{rows.length === 1 ? "" : "s"}{fresh ? `, ${fresh} with no age to read` : ""})</summary>
+    <Fold className="mission-plan" defaultOpen={fresh > 0}
+          title={`Starting ages (${rows.length} block${rows.length === 1 ? "" : "s"}${fresh ? `, ${fresh} with no age to read` : ""})`}>
       <ul>
         {rows.map((r) => (
           <li key={r.block}>
@@ -51,7 +52,7 @@ export function StartingAges({ answers }) {
           </li>
         ))}
       </ul>
-    </details>
+    </Fold>
   );
 }
 
@@ -141,10 +142,9 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
       </ul>
       <StartingAges answers={answers} />
       {answers.plan?.length > 0 && (
-        <details className="mission-plan">
-          <summary>The current maintenance plan on its positions ({answers.plan.length}, read only)</summary>
+        <Fold className="mission-plan" title={`The current maintenance plan on its positions (${answers.plan.length}, read only)`}>
           <ul>{answers.plan.map((p, i) => <li key={`${p.position}-${p.task}-${i}`}>{p.position}: {p.task}{p.every ? `, ${p.every}` : ""}</li>)}</ul>
-        </details>
+        </Fold>
       )}
     </div>
   );

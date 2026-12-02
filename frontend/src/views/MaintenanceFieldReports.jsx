@@ -16,6 +16,7 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Panel from "../components/Panel.jsx";
 
 const STATUSES = [
   { value: "", label: "All" },
@@ -90,12 +91,7 @@ export default function MaintenanceFieldReports() {
           </table></div>
         )}
         {/* The open report sits under the table, not inside it, so it wraps on a phone. */}
-        {opened && (
-          <div className="field-report-panel">
-            <h3>{opened.title}</h3>
-            <ReportDetail key={opened.id} id={opened.id} day={day} onChanged={load} />
-          </div>
-        )}
+        {opened && <ReportDetail key={opened.id} id={opened.id} row={opened} day={day} onChanged={load} />}
       </section>
     </div>
   );
@@ -125,7 +121,10 @@ function ReportRows({ report, day, open, onToggle }) {
   );
 }
 
-function ReportDetail({ id, day, onChanged }) {
+// The open report: a Panel inline (a card under the table). Its head: the title and status; its key
+// facts: when, by whom, about what, what it holds; its notes and attachments; its footer: the
+// status changes and Keep, how long it's kept, and Delete content last.
+function ReportDetail({ id, row, day, onChanged }) {
   const confirm = useConfirm();
   const workOrders = useWorkManagementOn();
   const [report, setReport] = useState(null);
@@ -160,14 +159,37 @@ function ReportDetail({ id, day, onChanged }) {
     if (ok) await act(async () => { await deleteFieldReport(id); return getFieldReport(id); });
   };
 
-  if (error && !report) return <LoadFailed what="Couldn't load the report." error={error} />;
-  if (!report) return <Loading />;
+  const frame = { mode: "inline", className: "field-report-panel", title: row.title, ariaLabel: `Field report: ${row.title}` };
+  if (error && !report) return <Panel {...frame}><LoadFailed what="Couldn't load the report." error={error} /></Panel>;
+  if (!report) return <Panel {...frame}><Loading /></Panel>;
   const photos = report.media.filter((m) => m.kind === "photo");
   const sounds = report.media.filter((m) => m.kind === "audio");
   const files = report.media.filter((m) => m.kind === "file");
   const arriving = arrivingText(report);
+  const holds = contentsText(report);
   return (
-    <div className="field-report">
+    <Panel {...frame} busy={busy}
+           status={<span className={`chip ${STATUS_CHIP[report.status]}`}>{STATUS_LABEL[report.status]}</span>}
+           facts={[
+             { key: "made", label: "Made", value: takenText(report.taken_at) },
+             { key: "by", label: "By", value: report.by_name || "—" },
+             { key: "holds", label: "Holds", value: holds || "Notes only", bound: report.complete === false ? "still arriving" : null },
+           ]}
+           footer={(
+             <Panel.Footer status={keepText(report, day)}
+                           danger={!report.expired ? { label: "Delete content", onClick: remove, disabled: busy } : null}>
+               {report.status !== "done" && <button disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "done"))}>Mark done</button>}
+               {report.status === "new" && <button className="secondary" disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "parsed"))}>Mark read</button>}
+               {report.status !== "new" && <button className="secondary" disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "new"))}>Mark new</button>}
+               {!report.expired && (
+                 <button className="secondary" disabled={busy} onClick={() => act(() => keepFieldReport(id, !report.keep))}>
+                   {report.keep ? "Stop keeping" : "Keep"}
+                 </button>
+               )}
+               {report.status_note && <span className="lib-date">Note: {report.status_note}</span>}
+             </Panel.Footer>
+           )}>
+      <div className="field-report">
       {error && <div className="card error">{error}</div>}
       {report.expired ? (
         <p className="lib-date">This report's content was deleted on {report.expired_on}. Only the record that it existed is kept.</p>
@@ -231,21 +253,8 @@ function ReportDetail({ id, day, onChanged }) {
           ))}
         </>
       )}
-      <div className="field-report-actions">
-        {report.status_note && <span className="lib-date">Note: {report.status_note}</span>}
-        <span className="lib-date">{keepText(report, day)}</span>
-        <span className="grow" />
-        {report.status !== "new" && <button className="secondary" disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "new"))}>Mark new</button>}
-        {report.status === "new" && <button className="secondary" disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "parsed"))}>Mark read</button>}
-        {report.status !== "done" && <button disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "done"))}>Mark done</button>}
-        {!report.expired && (
-          <button className="secondary" disabled={busy} onClick={() => act(() => keepFieldReport(id, !report.keep))}>
-            {report.keep ? "Stop keeping" : "Keep"}
-          </button>
-        )}
-        {!report.expired && <button className="secondary danger" disabled={busy} onClick={remove}>Delete content</button>}
       </div>
-    </div>
+    </Panel>
   );
 }
 

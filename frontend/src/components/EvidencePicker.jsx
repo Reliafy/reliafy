@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import { linkPositionModel, listEvidenceCandidates, listModels, listPositionModels, listReports, listStrategyAnalyses,
   listDegradationModels } from "../api.js";
 import { attachedFor } from "../explorerModels.js";
@@ -271,8 +272,8 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
       {value?.type === "model" && value.window && !windowed && (
         <p className="option-hint">This model was fitted on {windowWords(value.window)}; the rationale says so.</p>
       )}
-      <details className="evidence-fit" open={fit.open} onToggle={(e) => { const open = e.currentTarget.open; setFit((f) => (f.open === open ? f : { ...f, open })); }}>
-        <summary>Fit a life model on part of the history…</summary>
+      <Fold className="evidence-fit" title="Fit a life model on part of the history…" open={fit.open}
+            onToggle={(open) => setFit((f) => (f.open === open ? f : { ...f, open }))}>
         <div className="evidence-fit-body">
           <ChoiceChips label="History" value={fit.data} onChange={(v) => setFit((f) => ({ ...f, data: v || "position" }))}
                        options={[{ value: "position", label: "This position's" }, { value: "class", label: "Its class's, pooled" }]} />
@@ -291,7 +292,7 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
             {fit.busy ? "Fitting…" : "Fit and pick it"}
           </Button>
         </div>
-      </details>
+      </Fold>
     </div>
   );
 }

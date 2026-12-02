@@ -2,6 +2,8 @@
 
 What a page, or a part of one, shows when its read failed: the reason in words, and a way on. It is the one error state for a load, so a failure never falls back to an empty or first-run message ("Nothing here yet", "Nothing needs you right now"), which would be a guess.
 
+A load error is never a `card error` or a bare `.error` paragraph; those move onto LoadFailed (a load) or the planned `Callout` (anything else). See `../consolidation.md` (role 2).
+
 ## Kinds
 
 - **Missing** (the message says "not found"): a neutral card with `role="status"`. It says the item may have been deleted or the link mistyped, and links back to its list.

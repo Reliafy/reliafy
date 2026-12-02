@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { rbdRepairableBlock } from "../api.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
+import Panel from "./Panel.jsx";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { formatNumber } from "../format.js";
 import { unitAbbr } from "./rbdModelText.js";
 import { readRule } from "../rbdReplacement.js";
+import { paramLabel as recurrentParamLabel } from "../recurrentResults.js";
 import "./RbdBlockOptions.css";
 
 // "Repairs and replacement" (#367): a block on a fitted repairable model — how the unit fails
@@ -78,11 +80,11 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
 
   const edit = (setter) => (e) => { setter(e.target.value); setSuggested(false); };
   const m = info?.model;
-  const params = (m?.params || []).map((p) => `${p.name} ${formatNumber(p.value, { sig: 4 })}`).join(" · ");
+  // Each parameter by its plain name and symbol (Scale α, Shape β), never SurPyval's own name.
+  const params = (m?.params || []).map((p) => `${recurrentParamLabel({ model: { id: m.form } }, p.name)} ${formatNumber(p.value, { sig: 4 })}`).join(" · ");
 
   return (
-    <section className="rbd-dlg-sec rbd-rr" aria-label="Repairs and replacement">
-      <h3>Repairs and replacement</h3>
+    <Panel.Section title="Repairs and replacement" fold={false} bodyClassName="rbd-rr">
       {error && <p className="rbd-rr-problem" role="alert">! {error}</p>}
       {m && (
         <p className="rbd-rr-model">
@@ -164,6 +166,6 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
       {(info?.problems || []).filter((p) => !(missing && p.includes("replacement needed"))).map((p) => (
         <p key={p} className="rbd-rr-problem" role="alert">! {p}</p>
       ))}
-    </section>
+    </Panel.Section>
   );
 }

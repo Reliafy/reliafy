@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { unitInText } from "./unitText.js";
+import Panel from "./Panel.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
 import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
@@ -308,16 +309,11 @@ export function BlockCostSection({ initial, onChange, unit = "", crews = false, 
     () => !!(Object.keys(initial?.costs || {}).length || initial?.crew_priority != null)
   );
   return (
-    <details className="rbd-dlg-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        Costs <span className="muted"> · {costsSummary(ctl)}</span>
-      </summary>
-      <div className="rbd-dlg-fold-body">
-        <CostFields ctl={ctl} unit={unit} />
-        {crews && <PriorityField ctl={ctl} />}
-        <ExtrasErrors ctl={ctl} />
-      </div>
-    </details>
+    <Panel.Section title="Costs" summary={costsSummary(ctl)} open={open} onToggle={setOpen}>
+      <CostFields ctl={ctl} unit={unit} />
+      {crews && <PriorityField ctl={ctl} />}
+      <ExtrasErrors ctl={ctl} />
+    </Panel.Section>
   );
 }
 

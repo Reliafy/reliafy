@@ -1,0 +1,19 @@
+/* The calculators' side rail (Calculator, TvcResult, AltCalculator, JointResultView,
+   RecurrentCalculator, RegressionLife): each card is a compact inline Panel (Panel.jsx), its
+   head the card's title and its body the inputs or notes. Guideline:
+   docs/design-system/components/panel.md. Tokens and roles only. */
+
+/* A note under the rows (how the intervals are taken; why there are none), inset like them. */
+.calc-rail-panel .pnl-body > .param-ci-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+/* The joint model's "Enter a unit": the form scrolls inside the rail on a wide screen. */
+.pnl.mf-joint-calc-form { padding: 0; overflow-y: auto; }
+/* Its fields fill the rail's width (the shared .joint-enter row pushed them to the right). */
+.pnl.mf-joint-calc-form .joint-enter { align-items: stretch; }
+
+@media (max-width: 720px) {
+  .pnl.mf-joint-calc-form { overflow: visible; }
+}

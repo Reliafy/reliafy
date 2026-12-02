@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Modal from "./Modal.jsx";
+import Fold from "./ui/Fold.jsx";
 import { getPhaseCovariates } from "../api.js";
 import { cleanPhases, oneShotBlocks, phaseBlocks, twoClockBlocks, usageUnits, voteNodes } from "../rbdMission.js";
 import { clockWords } from "../twoClocks.js";
@@ -172,8 +173,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                 </div>
               </div>
               {(blocks.length > 0 || votes.length > 0 || covs.length > 0 || shots.length > 0) && (
-                <details className="rbd-phase-needs">
-                  <summary>{summary}</summary>
+                <Fold className="rbd-phase-needs" title="In this phase" summary={summary}>
                   {blocks.length > 0 && (
                     <div className="rbd-phase-blocks">
                       <span className="rbd-phase-k">Each block in this phase</span>
@@ -272,7 +272,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                       <small>of {v.inputs}</small>
                     </label>
                   ))}
-                </details>
+                </Fold>
               )}
             </li>
           );

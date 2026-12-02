@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import Panel from "./Panel.jsx";
 import "./RbdProduction.css";
 import { capacityFromRows, capacityRows, capacitySummary } from "../rbdCapacity.js";
 
@@ -28,11 +29,8 @@ export default function RbdCapacityFold({ initial, onChange }) {
   };
 
   return (
-    <details className="rbd-dlg-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        Capacity <span className="muted"> · {capacitySummary(parsed.valid ? parsed.value : null)}</span>
-      </summary>
-      <div className="rbd-dlg-fold-body rbd-capacity">
+    <Panel.Section title="Capacity" summary={capacitySummary(parsed.valid ? parsed.value : null)} open={open} onToggle={setOpen}
+                   bodyClassName="rbd-capacity">
         <p className="hint">
           What it delivers while it works, for the production availability. Blocks in series pass the least of
           their capacities; blocks in parallel add up. Leave it empty for a block that limits nothing.
@@ -88,7 +86,6 @@ export default function RbdCapacityFold({ initial, onChange }) {
           </div>
         )}
         {!parsed.valid && <p className="rbd-capacity-error" role="alert">{parsed.error}</p>}
-      </div>
-    </details>
+    </Panel.Section>
   );
 }

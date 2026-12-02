@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import { Link } from "react-router-dom";
 import { CloseIcon } from "./icons.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
@@ -87,8 +88,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
                   title="Close the maintenance plan"><CloseIcon /></button>
         </div>
       </div>
-      <details className="rbd-plan-duty">
-        <summary><strong>Runs</strong> is the share of the time a block runs. Set it when its life is in running hours.</summary>
+      <Fold className="rbd-plan-duty" title="Runs is the share of the time a block runs. Set it when its life is in running hours.">
         <p>
           A block that runs part of the time ages only while it runs, so its life is stretched onto the calendar: a pump that runs
           25% of the time lasts four times as long in calendar time. Planned work given in running time (every
@@ -96,7 +96,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
           row says so. Repairs and planned work still take calendar time. Leave it blank for a block that runs
           all the time, or whose life was measured in calendar time.
         </p>
-      </details>
+      </Fold>
       {tree?.position && (
         <p className="rbd-plan-tree" role="note">
           Blocks standing for a position inside <strong>{tree.position.name}</strong> take their maintenance from

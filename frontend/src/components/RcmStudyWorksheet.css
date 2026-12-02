@@ -354,36 +354,13 @@
 .rsw.compact .rsw-row { font-size: var(--fs-13); }
 .rsw.compact .rsw-c .chip { line-height: 16px; }
 
-/* The details panel. */
-.rsw-panel {
-  flex: none;
-  width: 340px;
-  min-height: 0;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  padding: var(--space-3) var(--space-3) var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.rsw-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.rsw-panel-kind { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-12); color: var(--text-secondary); font-weight: 600; }
-.rsw button.rsw-x { min-height: 28px; padding: 0 var(--space-3); font-size: var(--fs-13); }
+/* The details panel: the shared Panel (Panel.jsx), beside the grid; the whole screen on a phone. */
+.rsw-pnl.pnl-side { flex: none; width: 340px; min-height: 0; }
 .rsw-crumbs { display: flex; flex-wrap: wrap; gap: var(--space-0-5) var(--space-2); font-size: var(--fs-12); }
 /* A long name is cut short with an ellipsis (the whole of it in its tooltip),
    never clipped: a block, as the bare button's inline-flex can't ellipsise. */
 .rsw-crumbs button { display: block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .rsw-crumbs button + button::before { content: "›"; color: var(--text-disabled); margin-right: var(--space-2); }
-/* A long description: two lines at most (the whole of it is in the tooltip,
-   and in the Description field below). */
-.rsw-panel-title {
-  margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); outline: none; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-  flex: none; /* clipped, it would otherwise shrink to nothing in the panel's column */
-}
-.rsw-inside { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
 .rsw-fields { display: flex; flex-direction: column; gap: var(--space-2); }
 .rsw-field { display: flex; flex-direction: column; gap: var(--space-1); }
 .rsw-flabel { font-size: var(--fs-12); font-weight: 600; color: var(--text-secondary); }
@@ -406,14 +383,12 @@
 .rsw-fval { font-size: var(--fs-14); overflow-wrap: anywhere; }
 .rsw-fhelp { font-size: var(--fs-12); color: var(--text-secondary); }
 .rsw-ferr { font-size: var(--fs-12); color: var(--danger-text); font-weight: 600; }
-.rsw-decision { display: flex; flex-direction: column; gap: var(--space-2); border-top: 1px solid var(--border); padding-top: var(--space-2); }
-.rsw-decision h3 { margin: 0; font-size: var(--fs-14); }
+.rsw-decision { display: flex; flex-direction: column; gap: var(--space-2); }
 .rsw-dline { margin: 0; font-size: var(--fs-14); }
 .rsw-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); font-size: var(--fs-13); }
 .rsw-evidence p { margin: 0; flex-basis: 100%; color: var(--text-secondary); }
 p.rsw-evidence.rsw-unlinked { margin: 0; display: block; color: var(--text-secondary); }
 .rsw-decision > button { align-self: flex-start; }
-.rsw-panel-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); border-top: 1px solid var(--border); padding-top: var(--space-2); }
 
 /* ---- phone ---------------------------------------------------------------------- */
 
@@ -454,19 +429,6 @@ p.rsw-evidence.rsw-unlinked { margin: 0; display: block; color: var(--text-secon
 }
 .rsw.phone .rsw-chev, .rsw.phone .rsw-chev-sp { width: 30px; height: 30px; }
 .rsw.phone .rsw-main { gap: 0; }
-.rsw-panel.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: auto;
-  max-height: 78dvh;
-  z-index: calc(var(--z-overlay-menu) + 10);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: var(--shadow-lg);
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-}
-.rsw-scrim { position: fixed; inset: 0; z-index: calc(var(--z-overlay-menu) + 9); background: var(--scrim); }
 
 /* ---- the working behind a performance standard ------------------------------------- */
 

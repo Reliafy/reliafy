@@ -2,6 +2,8 @@
 
 An Explorer tab's empty state for the position picked: a heading that says there's nothing here yet, one line on what the tab's records are for, the ways to add the first one, and the tab's guide. An empty tab never shows only blank column headers.
 
+`TabLanding` and `SectionEmpty` are to grow into the one `EmptyState` (planned); until then use one of them, never a new empty class. See `../consolidation.md` (role 4).
+
 ## Props
 
 `title` ("No missions here", "No model on Pump 1 yet"), `children` (the line under it), `actions` (`[{id, label, onSelect, primary, disabled, reason}]`, the buttons), `none` (the words shown in place of the buttons when nothing can be added here, saying why), `guide` (the guide's slug, for Read the guide), `className` (the tab's own name for it, for tests).

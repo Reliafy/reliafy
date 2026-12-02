@@ -1,5 +1,7 @@
 import { useState } from "react";
 import Modal from "./Modal.jsx";
+import Panel from "./Panel.jsx";
+import "./LifeModelModal.css";
 import { BlockNameField } from "./LifeModelModal.jsx";
 import { moonText } from "./RbdNodes.jsx";
 import { voteState } from "../rbdVotes.js";
@@ -45,11 +47,12 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
   );
 
   return (
-    <Modal title="Voting node (MooN)" onClose={onClose} footer={footer}>
+    <Modal title="Voting node (MooN)" onClose={onClose} footer={footer} className="rbd-block-dlg">
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Level transmitters vote" />
-      <p className={state === "all_must_work" || !valid ? "muted-line warn mt-0" : "muted-line mt-0"} role="status">{line}</p>
+      <Panel.Section>
+      <p className={state === "all_must_work" || !valid ? "muted-line warn m-0" : "muted-line m-0"} role="status">{line}</p>
       {state === "all_must_work" && (
-        <p className="mt-0">
+        <p className="m-0">
           <button type="button" className="secondary sm" onClick={() => setN(1)}>Make it 1 of {inputs}</button>
         </p>
       )}
@@ -65,6 +68,7 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
           />
         </label>
       </div>
+      </Panel.Section>
     </Modal>
   );
 }
