@@ -3,6 +3,7 @@ import {
   listMeasurementPoints, recordConsumableUse, recordMeasurementReading, removePositionPart, retireMeasurementPoint,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import { ChannelPane, LimitsModal, PointView } from "./MeasurementViews.jsx";
 import { AddConsumableModal, ConsumablePane, ConsumableUseModal, UseBars } from "./ConsumableViews.jsx";
 import Panel from "./Panel.jsx";
@@ -126,7 +127,7 @@ export function RecordBox({ row, onSaved }) {
   const used = row.type === "consumable";
   return (
     <span className="ms-rec" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-      <input type="text" inputMode="decimal" className="ms-rec-input" value={text} disabled={busy}
+      <TextInput size="compact" inputMode="decimal" className="ms-rec-input" value={text} disabled={busy}
              placeholder={used ? "Add" : setting ? "Set to…" : "Record…"}
              aria-label={used ? `Quantity of ${p.name} added${p.unit ? ` (${p.unit})` : ""}` : `${setting ? "New setting" : "New reading"} for ${p.name}${p.unit ? ` (${p.unit})` : ""}`}
              title={used ? `Type how much was added${p.unit ? ` in ${p.unit}` : ""} and press Enter: recorded today. ${row.stock}`

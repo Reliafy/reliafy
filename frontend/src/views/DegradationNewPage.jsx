@@ -21,6 +21,9 @@ import MeasurementsReadingChange from "../components/MeasurementsReadingChange.j
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Select from "../components/Select.jsx";
+import Field from "../components/ui/Field.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
 import { formatCount } from "../format.js";
 
 // New degradation model (/models/degradation/new) — a two-step page: (1) pick
@@ -214,14 +217,15 @@ export default function DegradationNewPage() {
     populationMethod !== "moments" && (options.population_methods.find((o) => o.id === populationMethod)?.name || populationMethod),
   ].filter(Boolean).join(" · ");
   const select = (label, value, onChange, opts, disabledIds = []) => (
-    <label className="login-field" style={{ flex: 1 }}>
-      <span>{label}</span>
-      <Select
-        value={value}
-        onChange={onChange}
-        options={opts.map((o) => ({ value: o.id, label: o.name, disabled: disabledIds.includes(o.id) }))}
-      />
-    </label>
+    <div style={{ flex: 1 }}>
+      <Field label={label}>
+        <Select
+          value={value}
+          onChange={onChange}
+          options={opts.map((o) => ({ value: o.id, label: o.name, disabled: disabledIds.includes(o.id) }))}
+        />
+      </Field>
+    </div>
   );
 
   // Change: the main reading (one table), or the measurements part's own.
@@ -332,10 +336,9 @@ export default function DegradationNewPage() {
 
         {step === 2 && detail && !rd.editing && !measEditing && (
           <>
-            <label className="login-field">
-              <span>Model name</span>
-              <input type="text" value={name} onChange={(e) => setNameTyped(e.target.value)} />
-            </label>
+            <Field label="Model name">
+              <TextInput value={name} onChange={(e) => setNameTyped(e.target.value)} />
+            </Field>
             {/* The model's own inputs: when an item counts as failed, and the path's shape. */}
             <div className="xcn">
               <div className="xcn-row">
@@ -344,10 +347,9 @@ export default function DegradationNewPage() {
                   <span className="xcn-words">Fails when <code>m</code></span>
                   <SegmentedControl size="sm" label="Which way m goes to failure" value={way} onChange={setDirection}
                                     options={[{ value: "falls", label: "falls to" }, { value: "rises", label: "rises to" }]} />
-                  <input className="units-input deg-threshold" type="number" step="any" value={threshold}
-                         aria-label="Failure threshold" placeholder="e.g. 3"
-                         onChange={(e) => setThreshold(e.target.value)} />
-                  <span className="xcn-words">{measurementUnit ? `(in ${measurementUnit})` : "(in m's unit)"}</span>
+                  <QuantityInput label="Failure threshold" placeholder="e.g. 3" suffix={measurementUnit || null}
+                                 value={threshold} onChange={setThreshold} />
+                  {!measurementUnit && <span className="xcn-words">(in m's unit)</span>}
                 </div>
                 {thresholdWhy && <div className="xcn-below"><p className="xcn-issue" role="status">{thresholdWhy}</p></div>}
               </div>
@@ -371,11 +373,10 @@ export default function DegradationNewPage() {
                 <div className="xcn-row">
                   <span className="xcn-key"><span className="xcn-name">New part</span><span className="xcn-words">its reading when new (optional)</span></span>
                   <div className="xcn-fields">
-                    <input className="units-input deg-threshold" type="number" step="any" value={y0}
-                           aria-label="A new part's reading" placeholder="e.g. 0"
-                           onChange={(e) => setY0(e.target.value)} />
+                    <QuantityInput label="A new part's reading" placeholder="e.g. 0" suffix={measurementUnit || null}
+                                   value={y0} onChange={setY0} />
                     <span className="xcn-words">
-                      {measurementUnit ? `(in ${measurementUnit})` : "(in m's unit)"}: every item then starts there at
+                      {measurementUnit ? "Every" : "(in m's unit): every"} item then starts there at
                       time 0, so that first step counts too. Blank: estimated from the readings.
                     </span>
                   </div>

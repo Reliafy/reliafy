@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
 import { getModel, listRbds } from "../api.js";
 import { STEP_LABELS, STEP_WHAT, nextStepLink, nextStepsFor, plainName, savedModelRef, stepsFor } from "../modelNext.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
@@ -156,8 +157,7 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
         </div>
       }
     >
-      <label className="login-field">
-        <span>Diagram</span>
+      <Field label="Diagram">
         <Select
           value={target}
           onChange={setTarget}
@@ -166,7 +166,7 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
             ...(rbds || []).map((r) => ({ value: r.id, label: plainName(r.name) || "Untitled RBD" })),
           ]}
         />
-      </label>
+      </Field>
       <p className="muted-line">
         {target
           ? "The block is added below the others, not wired in yet: connect it where it belongs, then Save."

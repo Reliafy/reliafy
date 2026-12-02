@@ -13,6 +13,8 @@ import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel, VerdictChip } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
 import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
   PATH_FORMULAS, POPULATION_METHODS, bLives, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
@@ -225,16 +227,14 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
         <>
           <Panel mode="inline" compact title="Ask the model">
             <div className="calc-eval-body">
-              <label className="calc-t">
-                <span>Reliability %</span>
-                <input type="number" inputMode="numeric" min="1" max="99" step="1" value={relPct}
-                       onChange={(e) => setRelPct(Number(e.target.value))} />
-              </label>
-              <label className="calc-t">
-                <span>Time{r.unit ? ` (${unitInText(r.unit)})` : ""}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={time} placeholder="any time"
-                       onChange={(e) => setTime(e.target.value)} />
-              </label>
+              <Field size="compact" label="Reliability">
+                <QuantityInput inputMode="numeric" min="1" max="99" step="1" unit="%" chars={4} value={relPct}
+                               onChange={(v) => setRelPct(Number(v))} />
+              </Field>
+              <Field size="compact" label="Time">
+                <QuantityInput min="0" value={time} placeholder="any time" suffix={r.unit ? unitInText(r.unit) : null} chars={8}
+                               onChange={setTime} />
+              </Field>
               <BandInput band={band} />
             </div>
           </Panel>
@@ -290,13 +290,12 @@ function BandInput({ band }) {
   };
   return (
     <>
-      <label className="calc-t">
-        <span>Confidence %</span>
-        <input type="number" inputMode="numeric" min="1" max="99" step="1" value={text}
-               disabled={!band.can || band.busy} title={band.can ? undefined : SIGN_IN}
-               onChange={(e) => setText(e.target.value)} onBlur={commit}
-               onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
-      </label>
+      <Field size="compact" label="Confidence">
+        <QuantityInput inputMode="numeric" min="1" max="99" step="1" unit="%" chars={4} value={text}
+                       disabled={!band.can || band.busy} title={band.can ? undefined : SIGN_IN}
+                       onChange={setText} onBlur={commit}
+                       onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+      </Field>
       {!band.can && <span className="life-method">{SIGN_IN}</span>}
       {band.busy && <span className="life-method">Working…</span>}
     </>

@@ -40,18 +40,11 @@
 .tvc-table-wrap { overflow-x: auto; }
 .tvc-table-wrap th { white-space: nowrap; }
 .tvc-table-wrap :is(td, th):last-child { width: 28px; }
-.tvc-table-wrap input {
-  width: 100%;
-  min-width: 64px;
-  min-height: 36px;
-  padding: var(--space-1-5) var(--space-2);
-  font-size: var(--fs-14);
-}
+.tvc-table-wrap .ctl { width: 100%; min-width: 64px; }
 .tvc-table-wrap .combo-remove { margin: 0; }
 .tvc-zero { display: inline-block; padding: 0 var(--space-2); font-size: var(--fs-14); color: var(--text-secondary); }
 .tvc-add { align-self: flex-start; }
 .tvc-pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-2); }
-.tvc-pair .calc-t input { width: 100%; }
 .tvc-schedule-sub { font-weight: 400; color: var(--text-secondary); }
 
 /* Phone: the answer, then the inputs and life, then the chart. */
@@ -63,6 +56,6 @@
   .tvc-calc .calc-answer { margin-bottom: 0; }
 }
 @media (max-width: 560px) {
-  .tvc-table-wrap input, .tvc-table-wrap .combo-remove, .tvc-add { min-height: 44px; }
+  .tvc-table-wrap .combo-remove, .tvc-add { min-height: 44px; }
 }
 .tvc-coef .param-ci-note { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); font-size: var(--fs-12); color: var(--text-secondary); }

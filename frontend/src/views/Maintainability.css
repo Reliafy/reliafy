@@ -38,15 +38,11 @@
 .mp-lines th { white-space: nowrap; }
 .mp-lines th.mp-el { font-weight: 500; color: var(--text-secondary); }
 .mp-lines td { padding: var(--space-1) var(--space-1-5); vertical-align: middle; }
-.mp-lines input[type="text"] {
-  width: 100%;
-  min-width: 0;
-  padding: var(--space-1-5) var(--space-2);
-  font-size: var(--fs-13);
-}
-.mp-lines td.mp-text input { min-width: 150px; }
-.mp-lines td.mp-cell input { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
-.mp-lines td.mp-cell.mp-qty input { width: 54px; }
+/* The cell editors are compact TextInputs. */
+.mp-lines td .ctl { width: 100%; }
+.mp-lines td.mp-text .ctl { min-width: 150px; }
+.mp-lines td.mp-cell .ctl { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+.mp-lines td.mp-cell.mp-qty .ctl { width: 54px; }
 .mp-lines tr.mp-row-total td { color: var(--text-secondary); font-size: var(--fs-13); }
 .mp-lines td.mp-sum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mp-lines .mp-remove { padding: var(--space-0-5) var(--space-1-5); line-height: 1; }
@@ -79,9 +75,9 @@
 .mp-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-sm); }
 .mp-bar-muted .mp-bar-fill { background: var(--text-secondary); }
 
-.mp-paste textarea {
-  width: 100%;
+.mp-paste .ctl-area {
   min-height: 160px;
+  overflow: auto;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--fs-13);
 }

@@ -15,6 +15,9 @@ import { csvFileName } from "../csv.js";
 import { calcCurveCsvRows } from "../recurrentCsv.js";
 import { constantRateText, countRange, levelOptions, meanRange, runoutText } from "../recurrentStock.js";
 import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import "./CalcRail.css";
 
 // Recurrent-event calculator: read off the repairable-system functions at a
@@ -188,7 +191,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
               options={funcs.map((f) => ({ value: f.id, label: f.label }))}
             />
             <span>at</span>
-            <input
+            <TextInput
               type="number" inputMode="decimal"
               className="calc-t-input"
               aria-label={`Evaluate at ${tLabel}`}
@@ -214,17 +217,16 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
           {covs.length > 0 && (
             <div className="row calc-profile" style={{ gap: 12, flexWrap: "wrap", margin: "0 0 8px" }}>
               {covs.map((c) => (
-                <label key={c.column} className="calc-t">
-                  <span>{c.column}</span>
+                <Field key={c.column} size="compact" label={c.column}>
                   {c.kind === "category" ? (
                     <Select value={String(profile[c.column] ?? "")} title={c.column}
                             onChange={(v) => setProfile((p) => ({ ...p, [c.column]: v }))}
                             options={(c.levels || []).map((l) => ({ value: String(l), label: String(l) }))} />
                   ) : (
-                    <input type="number" inputMode="decimal" step="any" value={profile[c.column] ?? ""}
-                           onChange={(e) => setProfile((p) => ({ ...p, [c.column]: e.target.value }))} />
+                    <TextInput type="number" inputMode="decimal" step="any" value={profile[c.column] ?? ""}
+                               onChange={(e) => setProfile((p) => ({ ...p, [c.column]: e.target.value }))} />
                   )}
-                </label>
+                </Field>
               ))}
             </div>
           )}
@@ -236,11 +238,10 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
         <div className="calc-side-rail">
           <Panel mode="inline" compact className="calc-rail-panel" title="Over a window">
             <div className="calc-eval-body">
-              <label className="calc-t">
-                <span>From{unit ? ` (${unitInText(unit)})` : ""}, to the time chosen</span>
-                <input type="number" inputMode="decimal" min={0} step="any" placeholder="e.g. 0" value={from}
-                       onChange={(e) => setFrom(e.target.value)} />
-              </label>
+              <Field size="compact" label="From" help="To the time chosen above the chart.">
+                <QuantityInput min={0} placeholder="e.g. 0" suffix={ut || null} chars={8} value={from}
+                               onChange={setFrom} />
+              </Field>
               {(sWin || win) ? (
                 <>
                   <dl className="rec-window" aria-live="polite">
@@ -327,21 +328,19 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
   return (
     <Panel mode="inline" compact className="calc-rail-panel" title="Next failure">
       <div className="calc-eval-body">
-        <label className="calc-t">
-          <span>{ageLabel}{ut ? ` (${ut})` : ""}</span>
-          <input type="number" inputMode="decimal" min={0} step="any" placeholder="e.g. 8000" value={age}
-                 onChange={(e) => setAge(e.target.value)} onKeyDown={onKey} />
-        </label>
-        <label className="calc-t">
-          <span>The next{ut ? ` (${ut})` : ""}</span>
+        <Field size="compact" label={ageLabel}>
+          <QuantityInput min={0} placeholder="e.g. 8000" suffix={ut || null} chars={8} value={age}
+                         onChange={setAge} onKeyDown={onKey} />
+        </Field>
+        <Field size="compact" label="The next">
           <span className="row gap-2 m-0">
-            <input type="number" inputMode="decimal" min={0} step="any" placeholder="e.g. 1000" value={ahead}
-                   onChange={(e) => setAhead(e.target.value)} onKeyDown={onKey} />
+            <QuantityInput min={0} placeholder="e.g. 1000" suffix={ut || null} chars={8} value={ahead}
+                           onChange={setAhead} onKeyDown={onKey} />
             <button type="button" className="btn" onClick={run} disabled={busy || !ok}>
               {busy ? "Working…" : "Work out"}
             </button>
           </span>
-        </label>
+        </Field>
         {err && <p className="hint">{err}</p>}
         {res && (
           <>
@@ -398,16 +397,15 @@ function FromNow({ modelId, unit, renewal }) {
   return (
     <Panel mode="inline" compact className="calc-rail-panel" title="From now on">
       <div className="calc-eval-body">
-        <label className="calc-t">
-          <span>The next{ut ? ` (${ut})` : ""}, from where each system is now</span>
+        <Field size="compact" label="The next" help="From where each system is now.">
           <span className="row gap-2 m-0">
-            <input type="number" inputMode="decimal" min={0} step="any" placeholder="e.g. 8000" value={h}
-                   onChange={(e) => setH(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} />
+            <QuantityInput min={0} placeholder="e.g. 8000" suffix={ut || null} chars={8} value={h}
+                           onChange={setH} onKeyDown={(e) => { if (e.key === "Enter") run(); }} />
             <button type="button" className="btn" onClick={() => run()} disabled={busy || !(Number(h) > 0)}>
               {busy ? (renewal ? "Simulating…" : "Working…") : "Work out"}
             </button>
           </span>
-        </label>
+        </Field>
         {err && <p className="hint">{err}</p>}
         {res && (
           <>
@@ -475,10 +473,9 @@ function CountRows({ res, unit, perSystem = false }) {
 // The chance of not running out a stock level is worked out for.
 function LevelPicker({ value, onChange }) {
   return (
-    <label className="calc-t">
-      <span>Chance of not running out</span>
+    <Field size="compact" label="Chance of not running out">
       <Select value={value} onChange={onChange} title="Chance of not running out"
               options={levelOptions(SERVICE_LEVELS)} />
-    </label>
+    </Field>
   );
 }

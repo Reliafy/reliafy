@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import { createRecurrentFromParams } from "../api.js";
 import { ErrorNotice } from "./StorageCap.jsx";
 import Units from "./Units.jsx";
@@ -61,11 +62,10 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
         repairs before replacement.
       </p>
 
-      <label className="login-field">
-        <span>Model name</span>
-        <input type="text" autoFocus value={name} placeholder="e.g. Fleet growth target"
-               onChange={(e) => setName(e.target.value)} />
-      </label>
+      <Field label="Model name">
+        <TextInput autoFocus value={name} placeholder="e.g. Fleet growth target"
+                   onChange={(e) => setName(e.target.value)} />
+      </Field>
 
       <div className="row" style={{ gap: "0.7rem", flexWrap: "wrap", marginTop: "0.8rem", alignItems: "flex-end" }}>
         <div style={{ width: 200 }}>
@@ -73,18 +73,21 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
             <Select value={model} onChange={setModel} options={MODELS} />
           </Field>
         </div>
-        <label className="login-field" style={{ width: 120 }}>
-          <span>α (alpha)</span>
-          <input type="number" step="any" value={alpha} placeholder="scale" onChange={(e) => setAlpha(e.target.value)} />
-        </label>
-        <label className="login-field" style={{ width: 120 }}>
-          <span>β (beta)</span>
-          <input type="number" step="any" value={beta} placeholder="shape" onChange={(e) => setBeta(e.target.value)} />
-        </label>
-        <label className="login-field" style={{ width: 150 }}>
-          <span>Horizon (max time)</span>
-          <input type="number" step="any" value={horizon} placeholder="e.g. 5000" onChange={(e) => setHorizon(e.target.value)} />
-        </label>
+        <div style={{ width: 120 }}>
+          <Field label="α (alpha)">
+            <TextInput type="number" step="any" value={alpha} placeholder="scale" onChange={(e) => setAlpha(e.target.value)} />
+          </Field>
+        </div>
+        <div style={{ width: 120 }}>
+          <Field label="β (beta)">
+            <TextInput type="number" step="any" value={beta} placeholder="shape" onChange={(e) => setBeta(e.target.value)} />
+          </Field>
+        </div>
+        <div style={{ width: 150 }}>
+          <Field label="Horizon (max time)">
+            <TextInput type="number" step="any" value={horizon} placeholder="e.g. 5000" onChange={(e) => setHorizon(e.target.value)} />
+          </Field>
+        </div>
       </div>
 
       <div className="mt-3">

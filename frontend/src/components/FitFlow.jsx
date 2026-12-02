@@ -32,7 +32,8 @@ import {
 import Units from "./Units.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import LibraryRecordPicker from "./LibraryRecordPicker.jsx";
 import { useRecordCovariates } from "./LibraryParts.jsx";
 import { FitOutcome, PriorFields } from "./PriorFit.jsx";
@@ -777,15 +778,17 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
 
           {source === "paste" && (
             <div className="paste-source">
-              <textarea
-                className="paste-area"
-                value={pasted}
-                spellCheck={false}
-                autoFocus
-                disabled={loading}
-                placeholder={"One value per line, e.g.\n312\n420\n506\n\nor with a censoring flag:\n120 0\n340 0\n500 1"}
-                onChange={(e) => { setPasted(e.target.value); setPasteFix(null); }}
-              />
+              <Field label="Data">
+                <TextArea
+                  className="paste-area"
+                  value={pasted}
+                  spellCheck={false}
+                  autoFocus
+                  disabled={loading}
+                  placeholder={"One value per line, e.g.\n312\n420\n506\n\nor with a censoring flag:\n120 0\n340 0\n500 1"}
+                  onChange={(e) => { setPasted(e.target.value); setPasteFix(null); }}
+                />
+              </Field>
               {pasteFix && (
                 <div className="row m-0">
                   <button
@@ -1076,9 +1079,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             </div>
             {/* The one primary action on the Result step: name it, save it. */}
             <div className="fit-save-cta-actions">
-              <input
+              {/* Beside Save, named by aria-label: the placeholder shows the words. */}
+              <TextInput
                 className="fit-save-name"
-                type="text"
                 aria-label="Model name"
                 title="Model name"
                 value={name}

@@ -31,6 +31,8 @@ import { answerFor, exactBound, exactKey, exactTimes, exactValues } from "../cal
 import { SPREAD_LABEL, spreadCurves, spreadRangeText, spreadTime, spreadWords } from "../rateSpread.js";
 import { CONDITIONAL_BOUNDED, conditionalOn, reliabilityBoundFor } from "../calcConditional.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The calculator's inputs (covariate combinations, active function, evaluation
 // time, conditional age) live in the parent (ResultView) so they survive tab
@@ -146,6 +148,9 @@ function conditionalize(curves, s) {
   return out;
 }
 
+// A numeric covariate's unit for its box, unless its name already says it ("Load (kN)").
+const covUnit = (c) => (c.unit && withUnit(c.name, c.unit) !== c.name ? c.unit : null);
+
 // The covariate-combination editor: one row per combination, each a set of
 // covariate value inputs. Shared by the side rail (narrow, stacked) and the
 // "more" modal (wide). Each edit re-evaluates its combination on the backend.
@@ -157,8 +162,8 @@ function CovariateCombos({ series, covariates, onUpdate, onRemove, onAdd, canAdd
           <span className="combo-dot" style={{ background: COLORS[i % COLORS.length] }} />
           <div className="calc-cov-fields">
             {covariates.map((c) => (
-              <label className="calc-cov" key={c.name}>
-                <span>{c.stratum ? `${c.name} (stratum)` : withUnit(c.name, c.unit)}</span>
+              <Field size="compact" key={c.name}
+                     label={c.stratum ? `${c.name} (stratum)` : c.type === "category" ? withUnit(c.name, c.unit) : c.name}>
                 {c.type === "category" ? (
                   <Select
                     ariaLabel={`${c.name}, combination ${i + 1}`}
@@ -167,15 +172,14 @@ function CovariateCombos({ series, covariates, onUpdate, onRemove, onAdd, canAdd
                     options={c.options}
                   />
                 ) : (
-                  <input
-                    type="number"
-                    step="any"
-                    aria-label={withUnit(c.name, c.unit)}
+                  <QuantityInput
+                    label={`${c.name}, combination ${i + 1}`}
+                    suffix={covUnit(c)}
                     value={s.values[c.name]}
-                    onChange={(e) => onUpdate(s.id, c.name, e.target.value)}
+                    onChange={(v) => onUpdate(s.id, c.name, v)}
                   />
                 )}
-              </label>
+              </Field>
             ))}
           </div>
           {s.error && <InlineError as="span">{s.error}</InlineError>}
@@ -218,15 +222,15 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
           ))}
         </span>
       ) : first && covariates.map((c) => (
-        <label className="calc-cov" key={c.name}>
-          <span>{c.stratum ? `${c.name} (stratum)` : withUnit(c.name, c.unit)}</span>
+        <Field size="compact" key={c.name}
+               label={c.stratum ? `${c.name} (stratum)` : c.type === "category" ? withUnit(c.name, c.unit) : c.name}>
           {c.type === "category" ? (
             <Select ariaLabel={c.name} value={first.values[c.name]} onChange={(v) => onUpdate(first.id, c.name, v)} options={c.options} />
           ) : (
-            <input type="number" step="any" aria-label={withUnit(c.name, c.unit)} value={first.values[c.name]}
-                   onChange={(e) => onUpdate(first.id, c.name, e.target.value)} />
+            <QuantityInput suffix={covUnit(c)} value={first.values[c.name]}
+                           onChange={(v) => onUpdate(first.id, c.name, v)} />
           )}
-        </label>
+        </Field>
       ))}
       <span className="calc-cov-actions">
         {multi && (
@@ -971,7 +975,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 />
                 {timeMode ? (
                   <>
-                  <PercentField label="Reliability" value={String(rTarget ?? "")} onChange={setRTarget}
+                  <PercentField size="compact" label="Reliability" value={String(rTarget ?? "")} onChange={setRTarget}
                     check={pcts.checks.reliability} />
                   <div className="chip-row calc-blives" role="group" aria-label="B-lives">
                     {B_LIVES.map(([r, b]) => (
@@ -983,82 +987,74 @@ export default function Calculator({ functions, unit, params, state, setState, n
                   </div>
                   </>
                 ) : remainMode ? (
-                <label className="calc-t">
-                  <span>Age now{unit ? ` (${unitInText(unit)})` : ""}</span>
-                  <input
-                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
-                    aria-label={`Age now${unit ? ` (${unitInText(unit)})` : ""}`}
+                <Field size="compact" label="Age now"
+                       error={!condCheck.ok ? condCheck.message : null}
+                       help={condCheck.note || "How long the unit has run without failing."}>
+                  <QuantityInput
+                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false} chars={8}
+                    suffix={unit ? unitInText(unit) : null}
                     value={condInput}
                     placeholder="0"
-                    aria-invalid={!condCheck.ok || undefined}
-                    onChange={(e) => setCondAge(e.target.value)}
+                    onChange={setCondAge}
                   />
-                  {!condCheck.ok ? <InlineError as="span">{condCheck.message}</InlineError>
-                    : <span className="calc-t-note">{condCheck.note || "How long the unit has run without failing."}</span>}
-                </label>
+                </Field>
                 ) : (
                 <>
-                <label className="calc-t">
-                  <span>Function</span>
+                <Field size="compact" label="Function">
                   <Select
                     value={active}
                     onChange={setActive}
                     className="calc-fn"
                     options={meta.map((m) => ({ value: m.id, label: fnLabel(m.id, meta) }))}
                   />
-                </label>
-                <label className="calc-t">
-                  <span>Age now{unit ? ` (${unitInText(unit)})` : ""}</span>
-                  <input
-                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
-                    aria-label={`Age now${unit ? ` (${unitInText(unit)})` : ""}`}
+                </Field>
+                <Field size="compact" label="Age now"
+                       error={!condCheck.ok ? condCheck.message : null}
+                       help={condCheck.note || "How long it has run without failing. Blank for a new unit."}>
+                  <QuantityInput
+                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false} chars={13}
+                    suffix={unit ? unitInText(unit) : null}
                     value={condAge}
                     placeholder="0 (a new unit)"
-                    aria-invalid={!condCheck.ok || undefined}
-                    onChange={(e) => setCondAge(e.target.value)}
+                    onChange={setCondAge}
                   />
-                  {!condCheck.ok ? <InlineError as="span">{condCheck.message}</InlineError>
-                    : <span className="calc-t-note">{condCheck.note || "How long it has run without failing. Blank for a new unit."}</span>}
-                </label>
-                <label className="calc-t">
-                  <span>{cond > 0 ? "Further time" : "Age"}{unit ? ` (${unitInText(unit)})` : ""}</span>
+                </Field>
+                <Field size="compact" label={cond > 0 ? "Further time" : "Age"}
+                       error={!tCheck.ok ? tCheck.message : null}
+                       help={(() => {
+                         // The ages it covers from the age now, where it started (until
+                         // changed), and that a unit may be typed.
+                         const words = [
+                           ageWindow ? `Time past the age now: ages ${ageWindow}.` : null,
+                           tCheck.note || null,
+                           !tCheck.note && state.tFrom && STARTING_WORDS[state.tFrom] && String(t) === String(state.tStart)
+                             ? STARTING_WORDS[state.tFrom] : null,
+                           !tCheck.note && calendarUnit(unit) ? "A unit works too, e.g. 6 months or 1 year." : null,
+                         ].filter(Boolean);
+                         return words.length ? words.join(" ") : null;
+                       })()}>
                   {/* Text, not a number box: a time may carry its unit ("1 year"). */}
-                  <input
-                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
-                    aria-label={`${cond > 0 ? "Further time" : "Age"}${unit ? ` (${unitInText(unit)})` : ""}`}
+                  <QuantityInput
+                    type="text" inputMode="decimal" autoComplete="off" spellCheck={false} chars={8}
+                    suffix={unit ? unitInText(unit) : null}
                     value={t}
-                    aria-invalid={!tCheck.ok || undefined}
-                    onChange={(e) => setT(e.target.value)}
+                    onChange={setT}
                   />
-                  {!tCheck.ok ? <InlineError as="span">{tCheck.message}</InlineError>
-                    : (() => {
-                      // The ages it covers from the age now, where it started (until
-                      // changed), and that a unit may be typed.
-                      const words = [
-                        ageWindow ? `Time past the age now: ages ${ageWindow}.` : null,
-                        tCheck.note || null,
-                        !tCheck.note && state.tFrom && STARTING_WORDS[state.tFrom] && String(t) === String(state.tStart)
-                          ? STARTING_WORDS[state.tFrom] : null,
-                        !tCheck.note && calendarUnit(unit) ? "A unit works too, e.g. 6 months or 1 year." : null,
-                      ].filter(Boolean);
-                      return words.length ? <span className="calc-t-note">{words.join(" ")}</span> : null;
-                    })()}
-                </label>
+                </Field>
                 </>
                 )}
                 {/* Given a survived age the density has no bound, so its controls step aside. */}
                 {confidencePath && !(cond > 0 && active === "df" && !remainMode) && (
                   <>
-                    <label className="calc-t">
-                      <span>Confidence bound</span>
+                    <Field size="compact" label="Confidence bound">
                       <Select
                         value={ci.bound}
                         onChange={(v) => setCi({ bound: v })}
                         options={boundOptions(timeMode || remainMode ? "time" : active)}
                       />
-                    </label>
+                    </Field>
                     {ci.bound !== "none" && (
-                      <PercentField label={credible ? "Credible level" : "Confidence level"} value={String(ci.level ?? "")}
+                      <PercentField size="compact" label={credible ? "Credible level" : "Confidence level"} value={String(ci.level ?? "")}
                         onChange={(v) => setCi({ level: v })} check={pcts.checks.level} />
                     )}
                   </>
@@ -1117,23 +1113,21 @@ export default function Calculator({ functions, unit, params, state, setState, n
           }
         >
           <fieldset className="calc-axis-group">
-            <legend>Time axis{unit ? ` (${unitInText(unit)})` : ""}</legend>
+            <legend>Time axis</legend>
             <p className="muted-line">
               Where the chart starts and ends. Leave a box blank and it fits the model's curves.
               {evaluatePath ? " The curves are worked out again over the range you set." : ""}
               {" "}It changes as you type.
             </p>
             <div className="calc-axis-body">
-              <label className="calc-cov">
-                <span>From</span>
-                <input type="number" inputMode="decimal" step="any" placeholder="auto" value={xMin}
-                       onChange={(e) => setXMin(e.target.value)} />
-              </label>
-              <label className="calc-cov">
-                <span>To</span>
-                <input type="number" inputMode="decimal" step="any" placeholder="auto" value={xMax}
-                       onChange={(e) => setXMax(e.target.value)} />
-              </label>
+              <Field label="From">
+                <QuantityInput placeholder="auto" suffix={unit ? unitInText(unit) : null} chars={8}
+                               value={xMin} onChange={setXMin} />
+              </Field>
+              <Field label="To">
+                <QuantityInput placeholder="auto" suffix={unit ? unitInText(unit) : null} chars={8}
+                               value={xMax} onChange={setXMax} />
+              </Field>
             </div>
           </fieldset>
         </Modal>

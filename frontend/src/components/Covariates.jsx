@@ -41,25 +41,23 @@ export default function Covariates({
       </p>
 
       {advanced ? (
-        <div className="cov-formula">
-          <input
-            type="text"
+        <Field className="cov-formula" label="Formula" help={<>
+          A formula over your columns: + adds a column, load:speed lets two
+          act together. Text columns are compared as groups automatically.{" "}
+          <a
+            href="https://matthewwardrop.github.io/formulaic/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Formula syntax
+          </a>
+        </>}>
+          <TextInput
             placeholder="e.g. load + speed + site"
             value={formula}
             onChange={(e) => onSetFormula(e.target.value)}
           />
-          <span className="map-help">
-            A formula over your columns: + adds a column, load:speed lets two
-            act together. Text columns are compared as groups automatically.{" "}
-            <a
-              href="https://matthewwardrop.github.io/formulaic/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Formula syntax
-            </a>
-          </span>
-        </div>
+        </Field>
       ) : (
         <div className="cov-chips">
           {/* The time, status and count columns are never covariates (#291). */}

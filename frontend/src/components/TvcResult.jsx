@@ -18,6 +18,9 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // A regression model whose covariates change over time (#60): the
 // coefficients with a plain reading each, and a calculator that follows a
@@ -274,7 +277,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               />
               {timeMode ? (
                 <>
-                  <PercentField label="Reliability" value={String(state.rTarget ?? "")} onChange={(v) => set({ rTarget: v })} check={rCheck} />
+                  <PercentField size="compact" label="Reliability" value={String(state.rTarget ?? "")} onChange={(v) => set({ rTarget: v })} check={rCheck} />
                   <div className="chip-row calc-blives" role="group" aria-label="B-lives">
                     {B_LIVES.map(([r, b]) => (
                       <Chip key={b} tone={rOk && rCheck.percent === r ? "accent" : "neutral"} onClick={() => set({ rTarget: r })}
@@ -286,22 +289,19 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                 </>
               ) : (
                 <div className="tvc-pair">
-                <label className="calc-t">
-                  <span>Function</span>
+                <Field size="compact" label="Function">
                   <Select value={active} onChange={(v) => set({ active: v })}
                           options={Object.entries(FUNCTIONS).map(([id, f]) => ({ value: id, label: f.label }))} />
-                </label>
-                <label className="calc-t">
-                  <span>At age{unit ? ` (${unitInText(unit)})` : ""}</span>
-                  <input type="number" inputMode="decimal" min={0} step="any" value={t} onChange={(e) => set({ t: e.target.value })} />
-                </label>
+                </Field>
+                <Field size="compact" label="At age">
+                  <QuantityInput min={0} suffix={unit ? unitInText(unit) : null} value={t} onChange={(v) => set({ t: v })} />
+                </Field>
                 </div>
               )}
-              <label className="calc-t">
-                <span>Given survived to age{unit ? ` (${unitInText(unit)})` : ""}</span>
-                <input type="number" inputMode="decimal" min={0} step="any" placeholder="0 (a new unit)" value={given}
-                       aria-invalid={givenBad || undefined} onChange={(e) => set({ given: e.target.value })} />
-              </label>
+              <Field size="compact" label="Given survived to age">
+                <QuantityInput min={0} placeholder="0 (a new unit)" chars={13} suffix={unit ? unitInText(unit) : null} value={given}
+                               invalid={givenBad || undefined} onChange={(v) => set({ given: v })} />
+              </Field>
               <div className="tvc-schedule" role="group" aria-label="Covariate schedule">
                 <span className="tvc-schedule-h">Covariate schedule <span className="tvc-schedule-sub">· each row holds until the next</span></span>
                 <ScrollCue className="tvc-table-wrap">
@@ -318,8 +318,8 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                         <tr key={r.id}>
                           <td>
                             {k === 0 ? <span className="tvc-zero">0</span> : (
-                              <input type="number" inputMode="decimal" min={0} step="any" aria-label={`Row ${k + 1} starts at`}
-                                     value={r.t} onChange={(e) => setRow(r.id, { t: e.target.value })} />
+                              <TextInput size="compact" type="number" inputMode="decimal" min={0} step="any" aria-label={`Row ${k + 1} starts at`}
+                                         value={r.t} onChange={(e) => setRow(r.id, { t: e.target.value })} />
                             )}
                           </td>
                           {fields.map((f) => (
@@ -327,8 +327,8 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                               {f.type === "category" ? (
                                 <Select value={r.values[f.name]} onChange={(v) => setValue(r.id, f.name, v)} options={f.options || []} />
                               ) : (
-                                <input type="number" step="any" aria-label={`${f.name} from row ${k + 1}`}
-                                       value={r.values[f.name] ?? ""} onChange={(e) => setValue(r.id, f.name, e.target.value)} />
+                                <TextInput size="compact" type="number" step="any" aria-label={`${f.name} from row ${k + 1}`}
+                                           value={r.values[f.name] ?? ""} onChange={(e) => setValue(r.id, f.name, e.target.value)} />
                               )}
                             </td>
                           ))}
@@ -349,12 +349,11 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               </div>
               {hasBounds && (
                 <div className="tvc-pair">
-                  <label className="calc-t">
-                    <span>Confidence bound</span>
+                  <Field size="compact" label="Confidence bound">
                     <Select value={bound} onChange={(v) => set({ bound: v })} options={boundOptions(timeMode ? "time" : active)} />
-                  </label>
+                  </Field>
                   {bound !== "none" && (
-                    <PercentField label="Level" value={String(level ?? "")} onChange={(v) => set({ level: v })} check={levelCheck} />
+                    <PercentField size="compact" label="Level" value={String(level ?? "")} onChange={(v) => set({ level: v })} check={levelCheck} />
                   )}
                 </div>
               )}

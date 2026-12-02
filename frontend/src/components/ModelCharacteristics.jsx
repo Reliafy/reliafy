@@ -18,6 +18,8 @@ import CsvButton from "./CsvButton.jsx";
 import { csvFileName } from "../csv.js";
 import { bLivesCsvRows, paramsCsvRows } from "../modelCsv.js";
 import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import "./ModelCharacteristics.css";
 
 // The Model characteristics tab's mean life: the MTTF with its one-sided
@@ -86,18 +88,17 @@ function HorizonInput({ tau, unit, onChange }) {
     if (Number(text) !== Number(tau)) setText(show(tau));
   }
   return (
-    <label className="calc-t model-chars-horizon">
-      <span>Count up to{unit ? ` (${unit})` : ""}</span>
-      <input
-        type="number" inputMode="decimal" min="0" step="any"
+    <Field size="compact" label="Count up to">
+      <QuantityInput
+        min="0" suffix={unit || null} chars={8}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const v = Number(e.target.value);
-          if (e.target.value !== "" && Number.isFinite(v) && v > 0) onChange(v);
+        onChange={(t) => {
+          setText(t);
+          const v = Number(t);
+          if (t !== "" && Number.isFinite(v) && v > 0) onChange(v);
         }}
       />
-    </label>
+    </Field>
   );
 }
 

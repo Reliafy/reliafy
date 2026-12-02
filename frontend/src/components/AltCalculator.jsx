@@ -12,7 +12,9 @@ import ProTag from "./ProTag.jsx";
 import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
 import { formatBound, formatChanceSig, formatRange, formatReadable } from "../format.js";
 import { levelPct } from "../levels.js";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Panel from "./Panel.jsx";
 import { missionPlaceholder } from "./calcRail.js";
 import "./CalcRail.css";
@@ -317,27 +319,24 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
       <Panel mode="inline" compact className="calc-rail-panel alt-calc-rail" title="Inputs">
         <div className="alt-calc-inputs">
           {stresses.map((s, j) => (
-            <label key={s.key} className="alt-use-field">
-              <span>Use {inputStressName(s)}</span>
-              <input type="number" value={use[j] ?? ""} inputMode="decimal" step="any"
-                     onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
-            </label>
+            <Field key={s.key} size="compact" label={`Use ${inputStressName(s)}`}>
+              <TextInput type="number" value={use[j] ?? ""} inputMode="decimal" step="any"
+                         onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
+            </Field>
           ))}
           {inKelvin && <p className="muted alt-use-kelvin">{inKelvin}: the model is fitted in kelvin.</p>}
           <Checkbox className="alt-ref-toggle" checked={st.refOn} onChange={(e) => set({ refOn: e.target.checked })}
                     label="Acceleration factor against a reference" />
           {st.refOn && stresses.map((s, j) => (
-            <label key={s.key} className="alt-use-field">
-              <span>Reference {inputStressName(s)}</span>
-              <input type="number" value={st.ref[j] ?? ""} inputMode="decimal" step="any"
-                     onChange={(e) => set((cur) => ({ ref: cur.ref.map((v, k) => (k === j ? e.target.value : v)) }))} />
-            </label>
+            <Field key={s.key} size="compact" label={`Reference ${inputStressName(s)}`}>
+              <TextInput type="number" value={st.ref[j] ?? ""} inputMode="decimal" step="any"
+                         onChange={(e) => set((cur) => ({ ref: cur.ref.map((v, k) => (k === j ? e.target.value : v)) }))} />
+            </Field>
           ))}
-          <label className="alt-use-field">
-            <span>Mission time{unit ? ` (${unit})` : ""} <span className="muted">optional</span></span>
-            <input type="number" value={st.mission} inputMode="decimal" min="0" step="any" placeholder={missionPlaceholder(unit)}
-                   onChange={(e) => set({ mission: e.target.value })} />
-          </label>
+          <Field size="compact" label="Mission time" optional>
+            <QuantityInput value={st.mission} min="0" placeholder={missionPlaceholder(unit)} suffix={unit || null} chars={12}
+                           onChange={(v) => set({ mission: v })} />
+          </Field>
           <div className="alt-bounds-pick">
             <span className="alt-bounds-k">Confidence bounds</span>
             <SegmentedControl

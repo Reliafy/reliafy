@@ -1,6 +1,8 @@
 import Select from "./Select.jsx";
 import { useEffect, useMemo, useState } from "react";
 import Modal from "./Modal.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import RbdCovariateSchedule, { RbdSchedulePreview } from "./RbdCovariateSchedule.jsx";
 import { withUnit } from "./stressName.js";
@@ -134,19 +136,18 @@ export default function CovariatesModal({
                   />
                 </div>
                 {mode === "constant" ? (
-                  <label className="calc-cov rbd-cov-constant">
-                    <span className="sr-only">{withUnit(c.name, c.unit)}</span>
+                  <Field size="compact" className="rbd-cov-constant" label={withUnit(c.name, c.unit)} labelHidden>
                     {c.type === "category" ? (
                       <Select value={get(node, c)} onChange={(v) => set(node.id, c.name, v)} options={c.options || []} />
                     ) : (
-                      <input
+                      <TextInput
                         type="number"
                         step="any"
                         value={get(node, c)}
                         onChange={(e) => set(node.id, c.name, e.target.value)}
                       />
                     )}
-                  </label>
+                  </Field>
                 ) : (
                   <RbdCovariateSchedule
                     field={withRange(c, seen[node.id]?.ranges?.[c.name])}

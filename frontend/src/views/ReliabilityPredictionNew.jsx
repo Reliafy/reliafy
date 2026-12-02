@@ -279,11 +279,11 @@ export default function ReliabilityPredictionNew() {
                 {lines.map((l, i) => (
                   <tr key={i}>
                     <td>
-                      <input type="text" value={l.name} aria-label={`Part ${i + 1}`} placeholder="Part" onChange={(e) => setLine(i, { name: e.target.value })} />
+                      <TextInput size="compact" value={l.name} aria-label={`Part ${i + 1}`} placeholder="Part" onChange={(e) => setLine(i, { name: e.target.value })} />
                       {l.reference && <div className="lib-date">{l.reference}</div>}
                     </td>
-                    <td><input type="text" value={l.assembly} aria-label={`Assembly of part ${i + 1}`} placeholder="optional" onChange={(e) => setLine(i, { assembly: e.target.value })} /></td>
-                    <td className="num"><input type="number" inputMode="decimal" min="0" step="any" value={l.quantity} aria-label={`Quantity of part ${i + 1}`} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
+                    <td><TextInput size="compact" value={l.assembly} aria-label={`Assembly of part ${i + 1}`} placeholder="optional" onChange={(e) => setLine(i, { assembly: e.target.value })} /></td>
+                    <td className="num"><TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={l.quantity} aria-label={`Quantity of part ${i + 1}`} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
                     <td>
                       <PartTypeCell name={`part ${i + 1}`} record={l.record} rate={l.user_rate} rateMode={l.rate_mode} excluded={l.excluded}
                                     onChange={(c) => setLine(i, {
@@ -300,9 +300,9 @@ export default function ReliabilityPredictionNew() {
                         </button>
                       ) : (
                         <span className="pred-q-cell">
-                          <input type="number" inputMode="decimal" min="0" step="any" value={l.quality_factor} placeholder={defaultQuality(l.record)} aria-label={`Quality factor of part ${i + 1}`}
-                                 title={qualityHint(l.record)}
-                                 disabled={!l.record_id || l.excluded} onChange={(e) => setLine(i, { quality_factor: e.target.value })} />
+                          <TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={l.quality_factor} placeholder={defaultQuality(l.record)} aria-label={`Quality factor of part ${i + 1}`}
+                                     title={qualityHint(l.record)}
+                                     disabled={!l.record_id || l.excluded} onChange={(e) => setLine(i, { quality_factor: e.target.value })} />
                           {l.record_id && !l.excluded && (
                             <button type="button" className="secondary sm" aria-label={`Environment and grade of part ${i + 1}`} onClick={() => setConditionsOf(i)}>
                               {handbookConditionsLabel(l)}

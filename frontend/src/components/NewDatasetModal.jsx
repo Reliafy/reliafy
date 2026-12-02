@@ -20,7 +20,8 @@ import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
 import { useUploadReading } from "../useUploadReading.js";
 import { emptyReading, readingPayload, withoutColumn } from "../datasetReading.js";
 import "./Datasets.css";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 
@@ -73,18 +74,15 @@ function ListField({ f, v, onChange, disabled, placeholder, broadcast, bad }) {
   const n = disabled ? 0 : listLen(v || "");
   const count = n === 0 ? "" : broadcast && n === 1 ? "all rows" : `${n} value${n === 1 ? "" : "s"}`;
   const id = `ds-field-${f}`;
+  // The count sits at the label's end (aria-hidden there) and is read with the box.
   return (
-    <div className={"ds-fieldwrap" + (disabled ? " disabled" : "")}>
-      <label className="ds-flabel" htmlFor={id} title={FIELDS[f].title}>
-        <span>{FIELDS[f].label}</span>
-        <span className={"ds-listcount" + (bad ? " bad" : "")}>{count}</span>
-      </label>
-      <div className={"ds-listfield" + (disabled ? " disabled" : "")}>
-        <input id={id} type="text" className="ds-listinput" value={v || ""} disabled={disabled}
-               placeholder={placeholder} spellCheck={false} aria-invalid={bad || undefined}
-               onChange={(e) => onChange(f, e.target.value)} />
-      </div>
-    </div>
+    <Field id={id} className="ds-fieldwrap" label={FIELDS[f].label} title={FIELDS[f].title}
+           count={count ? <span id={`${id}-count`} className={"ds-listcount" + (bad ? " bad" : "")}>{count}</span> : null}>
+      <TextInput className="ds-listinput" value={v || ""} disabled={disabled}
+                 placeholder={placeholder} spellCheck={false} aria-invalid={bad || undefined}
+                 aria-describedby={count ? `${id}-count` : undefined}
+                 onChange={(e) => onChange(f, e.target.value)} />
+    </Field>
   );
 }
 
@@ -515,11 +513,10 @@ export default function NewDatasetModal({
                 </button>
               </div>
               {!split.active && (
-                <label className="login-field">
-                  <span>Dataset name</span>
-                  <input type="text" value={name} placeholder="e.g. Pump bearing lives"
-                         onChange={(e) => setName(e.target.value)} />
-                </label>
+                <Field label="Dataset name">
+                  <TextInput value={name} placeholder="e.g. Pump bearing lives"
+                             onChange={(e) => setName(e.target.value)} />
+                </Field>
               )}
               {serverPreview(up) || (filePreview ? <PreviewTable columns={filePreview.columns} rows={filePreview.preview} /> : null)}
               {picked.text != null && noHeaderBox(false)}
@@ -550,11 +547,10 @@ export default function NewDatasetModal({
               { value: "form", label: "By column", title: "One list of values per column: times, status, counts…" },
             ]}
           />
-          <label className="login-field">
-            <span>Dataset name</span>
-            <input type="text" autoFocus value={name} placeholder="e.g. Pump bearing lives"
-                   onChange={(e) => setName(e.target.value)} />
-          </label>
+          <Field label="Dataset name">
+            <TextInput autoFocus value={name} placeholder="e.g. Pump bearing lives"
+                       onChange={(e) => setName(e.target.value)} />
+          </Field>
 
           {enterMode === "notation" ? (
             <>
@@ -565,12 +561,11 @@ export default function NewDatasetModal({
             </>
           ) : enterMode === "paste" ? (
             <>
-              <label className="login-field">
-                <span>Data</span>
-                <textarea className="paste-area" value={text} spellCheck={false}
+              <Field label="Data">
+                <TextArea className="paste-area" value={text} spellCheck={false}
                           placeholder={"hours,failed\n1240,1\n980,1\n1500,0"}
                           onChange={(e) => { setText(e.target.value); setKeep(null); setLeftOut(null); }} />
-              </label>
+              </Field>
               {preview ? (
                 <div>
                   <div className="ds-section-h">Preview · {preview.nRows} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</div>

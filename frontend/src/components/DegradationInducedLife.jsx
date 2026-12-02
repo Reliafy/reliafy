@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import { CheckCard } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { fitLine, referenceLine, legendBg } from "../plotTheme.js";
 import { degradationInducedLife } from "../api.js";
 import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
@@ -131,18 +133,16 @@ export function InducedLifeCard({ induced, unit }) {
   return (
     <Panel mode="inline" compact className="mf-flex-none deg-induced" title="Induced life" sub="by the path model">
       <div className="calc-eval-body deg-induced-inputs">
-        <label className="calc-t">
-          <span>Time{unit ? ` (${unitInText(unit)})` : ""}</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={t}
-                 onChange={(e) => setT(e.target.value)} onBlur={commit}
-                 onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
-        </label>
-        <label className="calc-t">
-          <span>Reliability %</span>
-          <input type="number" inputMode="numeric" min="1" max="99" step="1" value={relPct}
-                 onChange={(e) => setRelPct(Number(e.target.value))} onBlur={commit}
-                 onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
-        </label>
+        <Field size="compact" label="Time">
+          <QuantityInput min="0" suffix={unit ? unitInText(unit) : null} chars={8} value={t}
+                         onChange={setT} onBlur={commit}
+                         onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+        </Field>
+        <Field size="compact" label="Reliability">
+          <QuantityInput inputMode="numeric" min="1" max="99" step="1" unit="%" chars={4} value={relPct}
+                         onChange={(v) => setRelPct(Number(v))} onBlur={commit}
+                         onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+        </Field>
       </div>
       {/* The figures under the time and reliability they're read at: the Panel's ruled rows. */}
       <Panel.Facts className="deg-induced-facts" facts={[
