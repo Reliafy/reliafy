@@ -1,5 +1,6 @@
 import Plot from "./Plot.jsx";
 import Chip from "./ui/Chip.jsx";
+import Panel from "./Panel.jsx";
 import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg } from "../plotTheme.js";
 import { formatNumber } from "../format.js";
 import { ciText, effectTone, familyOf } from "../recurrentResults.js";
@@ -134,22 +135,16 @@ export function RecurrentEffects({ r, name }) {
       }
       side={
         <>
-          <div className="gof-card">
-            <div className="gofh">Baseline</div>
-            <div className="gofr"><span className="gk">Model</span><span className="gv">{r.baseline?.name || "Crow-AMSAA"}</span></div>
-            {shape && (
-              <div className="gofr">
-                <span className="gk">Shape {r.baseline?.id === "duane" ? "α" : "β"}</span>
-                <span className="gv-col">
-                  <span className="gv">{formatNumber(shape.value, { sig: 3 })}</span>
-                  {ciText(shape.ci) && <span className="param-ci">{ciPct(r)} {ciText(shape.ci)}</span>}
-                </span>
-              </div>
-            )}
-            {cats.map((m) => (
-              <div className="gofr" key={m.column}><span className="gk">{m.column} compared with</span><span className="gv">{m.reference}</span></div>
-            ))}
-          </div>
+          <Panel mode="inline" compact title="Baseline"
+                 facts={[
+                   { key: "model", label: "Model", value: r.baseline?.name || "Crow-AMSAA" },
+                   shape && {
+                     key: "shape", label: `Shape ${r.baseline?.id === "duane" ? "α" : "β"}`,
+                     value: formatNumber(shape.value, { sig: 3 }),
+                     bound: ciText(shape.ci) ? `${ciText(shape.ci)} · ${ciPct(r)} two-sided` : null,
+                   },
+                   ...cats.map((m) => ({ key: `cat-${m.column}`, label: `${m.column} compared with`, value: m.reference })),
+                 ]} />
           <p className="life-method">
             A ratio of 2 means failures come twice as often; 0.5, half as often. A text covariate is compared with the
             level most systems have. Every coefficient is in the Data tab.

@@ -215,25 +215,11 @@
 .detail-panel.mf-l6 .model-chars-card { max-width: none; }
 
 /* A card whose body scrolls inside it (tables, long lists). */
-.detail-panel .gof-card.mf-scroll-card,
-.gof-card.mf-scroll-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
-}
-.mf-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex: none; }
-.mf-card-head > span { display: inline-flex; align-items: baseline; gap: var(--space-1-5); flex-wrap: wrap; min-width: 0; }
-.mf-card-title { margin: 0; font-size: inherit; font-weight: inherit; }
 .mf-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .mf-scroll:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 .mf-scroll .mini-table,
 .mf-scroll .calc-table { width: 100%; }
 .mf-scroll thead th { position: sticky; top: 0; z-index: var(--z-raised); background: var(--bg-surface); }
-.gof-card .mf-scroll .mini-table th:first-child,
-.gof-card .mf-scroll .mini-table td:first-child { padding-left: var(--space-4); }
-.gof-card .mf-scroll .mini-table th:last-child,
-.gof-card .mf-scroll .mini-table td:last-child { padding-right: var(--space-4); }
 .mf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mf-note { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
 .mf-note + .mf-note { padding-top: 0; }
@@ -337,7 +323,6 @@
   .mf-l3-side .mf-check-body { max-height: none; }
   .mf-l3-side, .mf-l5-side { overflow: visible; }
   .detail-panel.mf-l6 { display: flex; flex-direction: column; overflow: visible; }
-  .gof-card.mf-scroll-card { flex: none; }
   .mf-scroll { max-height: 60vh; }
   .mf-l1 .mf-effects-table { max-height: none; }
   .mf-body .calc-side-rail { overflow: visible; }

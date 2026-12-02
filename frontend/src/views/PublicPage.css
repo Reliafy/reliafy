@@ -107,8 +107,6 @@ html.print-layout .public-page .card { box-shadow: none; }
   .public-page .seg,
   .public-page .life-help,
   .public-page details:not([open]) { display: none !important; }
-  .public-page .gofr-link,
-  .public-page .gofr-link * { color: inherit !important; }
   .public-page .sel-trigger { border: 0; background: none; padding: 0; box-shadow: none; }
   .public-page .sel-trigger svg { display: none; }
 

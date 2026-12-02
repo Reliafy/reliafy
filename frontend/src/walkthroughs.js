@@ -33,7 +33,7 @@ export const WALKTHROUGHS = {
         next: "click",
       },
       {
-        target: ['[data-wt="fit-result"] .gof-card', '[data-wt="fit-result"]'],
+        target: ['[data-wt="fit-result"] .pnl', '[data-wt="fit-result"]'],
         text: "The answer: a shape β above 1 means failures rise with age; name the model and save it to use in Strategy and Forecasts.",
         wait: 15000,
       },

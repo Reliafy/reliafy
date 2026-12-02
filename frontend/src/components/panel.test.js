@@ -79,7 +79,8 @@ test("every other model page card is a compact inline Panel, and ResultDetails i
   const CARDS = ["RecurrentAside.jsx", "ModelCharacteristics.jsx", "model/Diagnostics.jsx", "model/Effects.jsx",
     "model/DataTab.jsx", "model/ModelLayouts.jsx", "DegradationResultView.jsx", "DegradationInducedLife.jsx",
     "AltResultView.jsx", "alt/AltLifeStress.jsx", "alt/AltData.jsx", "WearProcessView.jsx", "CompetingRisksResult.jsx",
-    "RecurrentData.jsx", "RecurrentProjection.jsx", "RecurrentOverhaul.jsx", "GoodnessOfFit.jsx"];
+    "RecurrentData.jsx", "RecurrentProjection.jsx", "RecurrentOverhaul.jsx", "GoodnessOfFit.jsx",
+    "RecurrentCharts.jsx", "JointResultView.jsx", "RegressionChecks.jsx"];
   for (const f of CARDS) {
     const src = read(f);
     assert.doesNotMatch(src, /className="gof-card/, f);
@@ -89,4 +90,23 @@ test("every other model page card is a compact inline Panel, and ResultDetails i
   const details = read("ui/ResultSummary.jsx");
   assert.doesNotMatch(details, /<details/);
   assert.match(details, /<Fold /);
+});
+
+test("the old card family (gof-card, gofh, gofr, gk, gv) is gone from every component and its CSS", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const root = new URL("..", import.meta.url).pathname;
+  const files = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.(jsx|js|css)$/.test(name) && !/\.test\.js$/.test(name)) files.push(p);
+    }
+  };
+  walk(root);
+  for (const f of files) {
+    const src = readFileSync(f, "utf8");
+    assert.doesNotMatch(src, /\bgof-card\b|\bgofh\b|\bgofr\b|\.gk\b|\.gv\b|\.gv-col\b|className="g[kv]"|className="gv-col"/, f);
+  }
 });

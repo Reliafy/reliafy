@@ -5,7 +5,7 @@ import { COLORWAY, DATA_INK, bandPair, dataPoints, fitLine, referenceShape } fro
 import { unitInText } from "./unitText.js";
 import { formatNumber } from "../format.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
-import { PlotCard, PlotPanel, ScrollCard } from "./model/ModelLayouts.jsx";
+import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import { boundText } from "./panel.js";
 import { processBLife, processLabel, thresholdText } from "../degradationFrame.js";
@@ -157,20 +157,27 @@ function DataTab({ r, datasetId }) {
     ...(r.gof || []).map((g) => [g.label, formatNumber(g.value, { sig: 6 })]),
   ];
   return (
-    <ScrollCard title="What it was fitted to">
-      <table className="mini-table">
-        <tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="mf-num">{v}</td></tr>)}</tbody>
-      </table>
-      <h3 className="mf-card-title mt-3">As a block diagram’s wear block</h3>
-      <table className="mini-table">
-        <tbody>
-          {Object.entries(block).filter(([k]) => k !== "kind").map(([k, v]) => (
-            <tr key={k}><td>{k}</td><td className="mf-num">{typeof v === "number" ? formatNumber(v, { sig: 6 }) : String(v)}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      {datasetId && <p className="mf-note mt-2"><Link to={`/data/${datasetId}`}>Open the readings</Link></p>}
-    </ScrollCard>
+    <TablePanel
+      main={
+        <ScrollCard title="What it was fitted to">
+          <table className="mini-table">
+            <tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="mf-num">{v}</td></tr>)}</tbody>
+          </table>
+          {datasetId && <p className="mf-note mt-2"><Link to={`/data/${datasetId}`}>Open the readings</Link></p>}
+        </ScrollCard>
+      }
+      side={
+        <ScrollCard title="As a block diagram’s wear block">
+          <table className="mini-table">
+            <tbody>
+              {Object.entries(block).filter(([k]) => k !== "kind").map(([k, v]) => (
+                <tr key={k}><td>{k}</td><td className="mf-num">{typeof v === "number" ? formatNumber(v, { sig: 6 }) : String(v)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollCard>
+      }
+    />
   );
 }
 

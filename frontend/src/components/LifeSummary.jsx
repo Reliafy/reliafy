@@ -69,7 +69,7 @@ const HOW_CI = "90% intervals (two-sided). A positive parameter's interval is ta
 // intervals (bayes_life.py), never confidence bounds; a library entry's are its source's.
 function boundWords(result) {
   if (result.method === "bayesian_update") return `${Math.round((result.credible_level || 0.9) * 100)}% credible`;
-  if (result.method === "library") return "source's 5–95%";
+  if (result.method === "library") return "Source's 5–95%";
   return `${ciPct(result)} two-sided`;
 }
 
@@ -190,7 +190,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
     if (!compare) return null;
     return (
       <div className="compare-dists">
-        <div className="gofh">Compare distributions</div>
+        <h3 className="compare-dists-title">Compare distributions</h3>
         <p className="muted-line">Fit every distribution to the same data and rank them by AIC.</p>
         <button type="button" className="secondary" onClick={run} disabled={busy}>
           {busy ? "Comparing…" : "Compare with other distributions"}
@@ -210,7 +210,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
   const hasAd = Object.keys(adOf).length > 0;
   return (
     <div className="compare-dists">
-      {title && <div className="gofh">{title}</div>}
+      {title && <h3 className="compare-dists-title">{title}</h3>}
       <p className="compare-sentence">{bestFitSentence(rows)}</p>
       {selection.summary && <p className="muted-line">{selection.summary}</p>}
       <ScrollCue className="rs-table-wrap">

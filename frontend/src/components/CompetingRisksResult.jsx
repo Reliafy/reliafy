@@ -376,8 +376,7 @@ function CrCalculator({ result, name, state, setState }) {
           />
         </div>
         <div className="calc-side-rail">
-          <div className="calc-rail-card calc-eval-card">
-            <div className="gofh">Inputs</div>
+          <Panel mode="inline" compact className="calc-rail-panel" title="Inputs">
             <div className="calc-eval-body">
               <SegmentedControl
                 label="What to calculate"
@@ -425,7 +424,7 @@ function CrCalculator({ result, name, state, setState }) {
                 {last != null && ` The data ends at ${at(last, unit)}.`}
               </p>
             </div>
-          </div>
+          </Panel>
         </div>
       </div>
     </div>

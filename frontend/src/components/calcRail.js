@@ -17,8 +17,8 @@ export function paramBound(lo, hi, ciLabel = "90%") {
     // boundText rounds the level; keep a level such as 95.5% as it was given.
     return Number.isInteger(pct) ? boundText({ lo, hi, level: pct }) : `${lo}–${hi} · ${label} two-sided`;
   }
-  // A credible or a source's interval says what it is, lower-cased mid-line.
-  return `${lo}–${hi} · ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  // A credible or a source's interval says what it is, as its label reads ("Source's 5–95%").
+  return `${lo}–${hi} · ${label}`;
 }
 
 // A hint for a mission time: a year in the model's unit, on the app's 8,760-hour year
