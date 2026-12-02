@@ -29,6 +29,7 @@ import { formatBound, formatRange, roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Section from "./ui/Section.jsx";
 
 // The diagram loads only when "Show the RBD" asks for it (React Flow is large).
 const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
@@ -357,8 +358,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
         </p>
         <DesignLinks detail={detail} />
       </div>
-      <section className="mission-sec" aria-labelledby="mission-setup-h">
-        <h3 className="mission-k" id="mission-setup-h">Set-up</h3>
+      <Section className="mission-sec" id="mission-setup-h" title="Set-up">
         {setupOn && <MissionSetup value={setup} onChange={editSetup} withFrom={!simple} tried={tried} disabled={readOnly}
                                   conversion={setup.clock === "calendar" && !dirty ? ansClock?.words : ""} />}
         {simple && (
@@ -376,15 +376,14 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           </div>
         )}
         {!setupOn && !simple && <p className="text-muted sm wrap-anywhere m-0">This mission is stored on a shared RBD: its start and calendar are set on missions with an RBD of their own.</p>}
-      </section>
+      </Section>
       {(detail.series_warning || result?.series_warning) && (
         <section className="mission-ph mission-series" role="note" aria-label="Blocks placed in series">
           <p><b>Check the wiring:</b> {result?.series_warning || detail.series_warning}{" "}
             {onOpenRbd && <button type="button" className="secondary sm" onClick={onOpenRbd}>Open the RBD</button>}</p>
         </section>
       )}
-      <section className="mission-sec" aria-labelledby="mission-answers-h">
-        <h3 className="mission-k" id="mission-answers-h">Answers</h3>
+      <Section className="mission-sec" id="mission-answers-h" title="Answers">
         {calc.needs?.length && !calc.stale ? (
           <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
                               onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
@@ -392,9 +391,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           <MissionAnswers answers={dirty ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
                           onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} />
         )}
-      </section>
-      <section className="mission-sec" aria-labelledby="mission-phases-h">
-        <h3 className="mission-k" id="mission-phases-h">Phases</h3>
+      </Section>
+      <Section className="mission-sec" id="mission-phases-h" title="Phases">
         {rows.length === 0 ? <EmptyState inline>No phases yet. Add the first: a start-up, steady running, a peak…</EmptyState> : (
           <div className="maint-scroll mission-phase-scroll">
             <table className="table table-compact">
@@ -432,7 +430,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           </div>
         )}
         {!readOnly && <button type="button" className="secondary sm" disabled={rows.length >= 50} onClick={addPhase}>Add a phase</button>}
-      </section>
+      </Section>
       {!dirty && result && !calc.stale && <MissionCurve result={result} unit={unit} name={title} />}
     </>
   ) : null;
@@ -441,8 +439,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   const atCovs = atRow ? byPhase[ai] || [] : [];
   const phaseView = atRow ? (
     <>
-      <section className="mission-sec" aria-labelledby="phase-setup-h">
-        <h3 className="mission-k" id="phase-setup-h">Set-up</h3>
+      <Section className="mission-sec" id="phase-setup-h" title="Set-up">
         <div className="mission-phase-fields">
           <Field label="Phase name" id={`mission-phase-name-${atRow.key}`}>
             <TextInput value={atRow.name} placeholder="e.g. Cruise" maxLength={80} disabled={readOnly}
@@ -468,18 +465,16 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                            value={atRow.votes[v.id]} onChange={(x) => patch(atRow.key, { votes: { ...atRow.votes, [v.id]: x } })} />
           </Field>
         ))}
-      </section>
-      <section className="mission-sec" aria-labelledby="phase-covs-h">
-        <h3 className="mission-k" id="phase-covs-h">Covariates in this phase</h3>
+      </Section>
+      <Section className="mission-sec" id="phase-covs-h" title="Covariates in this phase">
         {atCovs.length === 0 ? (
           <p className="text-muted sm wrap-anywhere m-0">No block in this RBD has use or environment covariates left open: each block keeps one life model.</p>
         ) : (
           <PhaseCovariateList key={atRow.key} rows={atCovs} phase={atRow} idPrefix={`mp-${atRow.key}`} readOnly={readOnly} unit={unit}
                               onChange={(next) => patch(atRow.key, next)} />
         )}
-      </section>
-      <section className="mission-sec" aria-labelledby="phase-result-h">
-        <h3 className="mission-k" id="phase-result-h">Result</h3>
+      </Section>
+      <Section className="mission-sec" id="phase-result-h" title="Result">
         {dirty ? <p className="text-muted sm wrap-anywhere m-0" role="status"><Chip tone="warning">Not yet worked out with your phases</Chip> Save (or Calculate) to work it out with your changes.</p>
           : atRes?.waiting ? <Chip tone="warning">Needs values: {phaseNeeds(atCovs).join(", ")}</Chip>
           : atRes ? (
@@ -489,7 +484,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               {atRes.weakest && <div><dt>Weakest block</dt><dd><b>{atRes.weakest.label}</b> <span className="text-muted">{fmt(atRes.weakest.share * 100)}% of this phase's failures{driversText(atRes) ? `; also ${driversText(atRes)}` : ""}</span></dd></div>}
             </dl>
           ) : <p className="text-muted sm wrap-anywhere m-0">{calc.busy ? "Working it out…" : "Calculate to work it out."}</p>}
-      </section>
+      </Section>
       <nav className="mission-phase-nav" aria-label="Phases">
         <button type="button" className="secondary sm" disabled={ai <= 0} onClick={() => setAt(ai - 1)}>‹ Previous phase</button>
         <button type="button" className="secondary sm" disabled={ai >= rows.length - 1} onClick={() => setAt(ai + 1)}>Next phase ›</button>
@@ -668,15 +663,14 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                     </p>
                     {isOpen && (
                       <div className="mission-phase-body" id={bodyId}>
-                        <section aria-label={`Covariates in ${row.name || `phase ${i + 1}`}`}>
-                          <h4 className="mission-k">Covariates in this phase</h4>
+                        <Section headingLevel={4} label={`Covariates in ${row.name || `phase ${i + 1}`}`} title="Covariates in this phase">
                           {covs.length === 0 ? (
                             <p className="text-muted sm wrap-anywhere m-0">No block in this RBD has use or environment covariates left open: each block keeps one life model.</p>
                           ) : (
                             <PhaseCovariates rows={covs} phase={row} idPrefix={`mp-${row.key}`} readOnly={readOnly}
                                              onChange={(next) => patch(row.key, next)} />
                           )}
-                        </section>
+                        </Section>
                         {votes.map((v) => (
                           <Field key={v.id} label={`${v.label}: working inputs needed`} size="compact">
                             <QuantityInput inputMode="numeric" min="1" max={v.inputs || undefined} step="1" chars={3} disabled={readOnly}

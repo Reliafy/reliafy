@@ -4,6 +4,7 @@ import BoundBlockFields from "./BoundBlockFields.jsx";
 import { cleanConditions } from "../covariate.js";
 import "./CovariateCalculator.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
+import Section from "./ui/Section.jsx";
 
 // The covariates an RBD's blocks take that their positions left open (covariate_binding.py): the
 // diagram's Use and Environment values first ("Environment: 40 °C"), which every block with that
@@ -27,8 +28,7 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
                <button type="button" onClick={() => onApply({ conditions, nodeData })}>Apply</button>
              </>
            )}>
-      <section aria-labelledby="bcm-diagram">
-        <h3 id="bcm-diagram" className="ml-h">The diagram’s Use and Environment values</h3>
+      <Section id="bcm-diagram" title="The diagram’s Use and Environment values">
         <p className="text-muted sm wrap-anywhere m-0">Every block with a covariate of the same name and unit takes these unless it sets its own
           below (or picks one of these under another name).</p>
         <div className="maint-scroll bcm-values">
@@ -52,13 +52,13 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
           </table>
         </div>
         <button type="button" className="link" onClick={() => setRows((rs) => [...rs, { name: "", role: "environment", unit: "", value: "" }])}>+ Add a value</button>
-      </section>
+      </Section>
       {bound.map((n) => (
-        <section key={n.id} className="bcm-block" aria-label={`Covariates of ${n.data.label || n.id}`}>
-          <h3 className="ml-h">{n.data.label || n.id} <span className="text-muted sm wrap-anywhere">· {n.data.model.name || "covariate model"}</span></h3>
+        <Section key={n.id} label={`Covariates of ${n.data.label || n.id}`} title={n.data.label || n.id}
+                 aside={<span className="text-muted sm wrap-anywhere">· {n.data.model.name || "covariate model"}</span>}>
           <BoundBlockFields node={n} conditions={conditions} idPrefix={`bcm-${n.id}`}
                             onChange={(d) => setNodeData((x) => ({ ...x, [n.id]: d }))} />
-        </section>
+        </Section>
       ))}
     </Modal>
   );

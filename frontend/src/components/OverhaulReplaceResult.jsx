@@ -1,4 +1,5 @@
 import "./OverhaulReplace.css";
+import { CardHeader } from "./ui/Card.jsx";
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
@@ -75,7 +76,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
 
       <Plot data={traces} layout={layout} download={`${name || "Overhaul and replace"} — cost rate`} />
 
-      <h3 className="heading-xs or-h">Against the other plans</h3>
+      <CardHeader level={3} spaced title="Against the other plans" />
       <div className="maint-scroll or-scroll">
         <table className="table table-numbers">
           <thead><tr><th scope="col">Plan</th><th scope="col">Interval{u}</th><th scope="col" className="num">Cost rate</th><th scope="col" className="num">Against this plan</th></tr></thead>

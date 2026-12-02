@@ -86,7 +86,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
 
   const importPart = (
     <section className="ts-part" aria-labelledby="ts-import">
-      <h3 id="ts-import" className="ts-title">Import from Excel</h3>
+      <CardHeader level={3} id="ts-import" title="Import from Excel" />
       <p className="text-muted sm ts-intro wrap-anywhere m-0">
         One row per position: its Path (Plant 1 &gt; Unit 2 &gt; Feed pump A), and if you like its tag, class, location
         and the item fitted there. Start from an export to get the columns. Rows match by ID, else Path: matches are
@@ -157,7 +157,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
 
   const exportPart = (
     <section className="ts-part" aria-labelledby="ts-export">
-      <h3 id="ts-export" className="ts-title">Export</h3>
+      <CardHeader level={3} id="ts-export" title="Export" />
       <p className="text-muted sm ts-intro wrap-anywhere m-0">
         The positions with their tags, classes, locations and the items fitted now, plus a Read me sheet on each column.
         Edit it in Excel and import it again: nothing is duplicated. CSV holds the Hierarchy sheet alone.

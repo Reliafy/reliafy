@@ -32,8 +32,6 @@
 
 /* Lists as rows: a title, a meta line, chips at the right. */
 .td-group { display: flex; flex-direction: column; gap: var(--space-1); }
-.td-group + .td-group { margin-top: var(--space-2); }
-.td-sublabel { margin: 0; font-size: var(--fs-13); font-weight: 500; color: var(--text-secondary); }
 .td-rows {
   list-style: none; margin: 0; padding: 0;
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface);
@@ -81,8 +79,7 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 .td-tab-page {
   font-size: var(--fs-14);
 }
-.td-tab-page .maint-section {
-  font-size: var(--fs-16);
+.td-tab-page .card-head.maint-section {
   margin: var(--space-4) 0 var(--space-2);
 }
 .td-tab-page .td-tab-check {

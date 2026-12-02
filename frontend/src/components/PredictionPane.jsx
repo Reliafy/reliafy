@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Section from "./ui/Section.jsx";
 import {
   addPositionPart, getPositionParts, getPredictionEnvironments, linkPositionModel, previewPositionPrediction,
   removePositionPart, updatePositionPart,
@@ -358,8 +359,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
                    action={toast.undo ? { label: "Undo", onSelect: () => { const u = toast.undo; setToast(null); u(); } } : null} />
           )}
         </div>
-        <div className="pred2-out" role="region" aria-label="The prediction">
-          <h3 className="ml-h">The prediction{busy && lines ? <span className="rw-sum text-muted xs"> · updating…</span> : null}</h3>
+        <Section className="pred2-out" title="The prediction" aside={busy && lines ? <span className="rw-sum text-muted xs">· updating…</span> : null}>
           {!out ? <p className="text-muted sm wrap-anywhere m-0">Working it out…</p> : (
             <div role="status" className="pred2-status">
               {out.rate ? (
@@ -400,7 +400,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
               {saving ? "Saving…" : "Save as this position's model"}
             </button>
           </div>
-        </div>
+        </Section>
       </div>
       {menu && lines?.[menu.i] && (
         <RowMenu items={lineMenu(lines[menu.i])} at={menu.at} label={`Actions for ${lines[menu.i].name}`} anchorId={rowId(menu.i)}

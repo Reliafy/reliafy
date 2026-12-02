@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation } from "react-router-dom";
 import { noDutyBasis, dutyHref } from "../explorerOperations.js";
 import { dueCell, nextOf, readingWords } from "../explorerTasks.js";
@@ -822,7 +823,7 @@ export function TradeRates({ onBack = null, onChanged }) {
       {onBack && (
         <>
           <button type="button" className="link pk-back" onClick={onBack}>← All tasks here</button>
-          <h3 className="pk-view-name">Trade rates</h3>
+          <CardHeader level={3} className="pk-view-head" title="Trade rates" />
         </>
       )}
       <p className="text-muted">An hourly rate for each trade prices the labour in every task&apos;s LSA, and so its cost each time. Leave one blank to leave that trade unpriced.</p>

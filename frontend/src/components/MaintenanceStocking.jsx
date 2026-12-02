@@ -2,6 +2,7 @@
 // of each part to hold for a service level over its lead time, when to reorder,
 // the chance today's stock runs out, the plan by period and its CSV, and each
 // part's own settings (lead time, service level, repairable with a turnaround).
+import { CardHeader } from "./ui/Card.jsx";
 import { useState } from "react";
 import { updateMaintenancePart } from "../api.js";
 import { Field, FormModal } from "./MaintenanceParts.jsx";
@@ -81,7 +82,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
   if (!data.spares?.length) return null;
   return (
     <div data-testid="spares-stocking">
-      <h3 className="maint-sub">Stock to hold</h3>
+      <CardHeader level={3} className="maint-section" title="Stock to hold" />
       <div className="maint-row" style={{ marginTop: 0, flexWrap: "wrap", gap: "0.5rem", alignItems: "flex-end" }}>
         <Field label="Service level" size="compact">
           <Select value={serviceLevel || ""} onChange={(e) => onOptions({ serviceLevel: e.target.value })}>

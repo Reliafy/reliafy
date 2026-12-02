@@ -2,7 +2,6 @@
 .lib-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); }
 .lib-source { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .lib-source:hover { border-color: var(--accent); }
-.lib-h { font-size: var(--fs-16); margin: 0 0 var(--space-1-5); }
 .lib-facts { display: flex; flex-wrap: wrap; gap: var(--space-1-5); margin: 0; }
 .lib-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .lib-filters > * { flex: 1 1 160px; }
@@ -15,20 +14,18 @@
 .lib-actions-col .lib-why { text-align: right; }
 @media (max-width: 720px) { .lib-actions-col { align-items: flex-start; } .lib-actions-col .lib-why { text-align: left; } }
 .lib-record { display: flex; flex-direction: column; gap: var(--space-3); }
-/* "Yours" and "Published" in sentence case, as every other list's sections. */
-.lib-section { font-size: var(--fs-14); font-weight: 600; color: var(--text-secondary); margin: var(--space-4) 0 var(--space-2); }
 .lib-notes { white-space: pre-wrap; }
 
 /* A covariate source (NSWC-11): its intro, the Navy's statement, and a record's formula and factors. */
 .lib-disclaimer { background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); }
 .lib-formula code { white-space: normal; overflow-wrap: anywhere; }
-.lib-h3 { font-size: var(--fs-16); margin: var(--space-4) 0 var(--space-1-5); }
-.lib-cov-mode + .lib-cov-mode { border-top: 1px solid var(--border-subtle); }
 
 /* Libraries (Libraries.jsx, PublicLibraryPage.jsx, components/LibraryEntries.jsx): the cards, a
    library's about block, its entries (each opening in place) and the Sharing panel. */
 .lib-card-purpose { margin: 0; }
-.lib-sources .lib-h { overflow-wrap: anywhere; }
+/* A library card's name: CardHeader, flush in the card's own gap. */
+.lib-source .card-head { margin-bottom: 0; }
+.lib-source .card-title { overflow-wrap: anywhere; }
 .lib-about { display: flex; flex-direction: column; gap: var(--space-2); }
 .lib-dl { display: grid; gap: var(--space-1-5); margin: 0; }
 .lib-dl > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-2); }

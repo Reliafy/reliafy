@@ -8,7 +8,6 @@
   min-width: 0; max-width: 52rem; }
 .ma-intro { margin: 0; max-width: 46rem; }
 .ma-step { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.ma-title { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
 .ma-search { max-width: 24rem; width: 100%; box-sizing: border-box; }
 .ma-list { max-height: min(40vh, 320px); }
 .ma-say { margin: 0; font-weight: 500; overflow-wrap: anywhere; }

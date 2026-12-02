@@ -13,6 +13,7 @@ import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import { Checkbox } from "./ui/Controls.jsx";
 import Callout from "./ui/Callout.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
@@ -34,7 +35,7 @@ function Curve({ result }) {
   }] : [];
   return (
     <>
-      <h3 className="demo-h">{isPower ? "Power against test size" : "What it can detect against test size"}</h3>
+      <CardHeader level={3} spaced title={isPower ? "Power against test size" : "What it can detect against test size"} />
       <p className="text-muted sm mt-1 mb-0">
         {isPower
           ? "The chance of detecting the change, against how much testing you do. The dashed line is the power asked for."

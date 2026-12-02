@@ -43,6 +43,7 @@ import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.j
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Section from "./ui/Section.jsx";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
@@ -269,8 +270,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               const title = `At this position's ${words.rate_unit}`;
               const resetLabel = tc.usage_rate?.plan ? "Use the operating plan's rate" : "Use the fleet's typical rate";
               return (
-                <section aria-label={title}>
-                  <h3 className="ml-h">{title}</h3>
+                <Section title={title}>
                   {tc.at_rate ? (
                     <TwoClockLife compact atRate={tc.at_rate} unit={unit} busy={rateBusy} clocks={words}
                                   source={{ text: tc.usage_rate?.text, kind: tc.usage_rate?.source }}
@@ -279,19 +279,17 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
                     <TwoClockLife compact atRate={null} unit={unit} busy={rateBusy} clocks={words}
                                   source={{ text: tc.usage_rate?.text }} onRate={setRate} />
                   )}
-                </section>
+                </Section>
               );
             })()}
             {d && !d.two_clock && <ModelPlot curves={d.curves} unit={unit} name={r.ref.name} />}
             {d?.prediction && (
-              <section aria-label="The parts count">
-                <h3 className="ml-h">The parts count <Link className="rw-sum text-muted xs" to={predictionPath(d.prediction.id)}>Open in Predictions</Link></h3>
+              <Section title="The parts count" aside={<Link className="rw-sum text-muted xs" to={predictionPath(d.prediction.id)}>Open in Predictions</Link>}>
                 <PredictionResult results={d.prediction.results} name={d.prediction.name} />
-              </section>
+              </Section>
             )}
             {d?.params?.length > 0 && (
-              <section aria-label="Parameters">
-                <h3 className="ml-h">Parameters</h3>
+              <Section title="Parameters">
                 <div className="maint-scroll">
                   <table className="table">
                     <thead><tr><th>Parameter</th><th className="num">{model.credible ? "Median" : "Value"}</th><th className="num">{boundsLabel(model)}</th></tr></thead>
@@ -306,10 +304,9 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </Section>
             )}
-            <section aria-label="The data behind it">
-              <h3 className="ml-h">The data behind it</h3>
+            <Section title="The data behind it">
               <dl className="ml-dl">
                 <dt>Data</dt><dd>{countsText(model) || "—"}</dd>
                 <dt>Unit</dt><dd>{unit || "—"}</dd>
@@ -319,17 +316,15 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
                     {n.note && <span className="rw-sum text-muted xs"> · {n.note}</span>}</dd></span>
                 ))}
               </dl>
-            </section>
+            </Section>
           </>
         )}
         {link.position_id && (
-          <section aria-label="Costs">
-            <h3 className="ml-h">Costs</h3>
+          <Section title="Costs">
             <ClassCosts positionId={link.position_id} />
-          </section>
+          </Section>
         )}
-        <section aria-label="Used by">
-          <h3 className="ml-h">Used by</h3>
+        <Section title="Used by">
           {!link.used_by?.decisions?.length && !link.used_by?.rbds?.length && !link.used_by?.tasks?.length ? (
             <p className="text-muted sm wrap-anywhere m-0">Nothing links it yet. Link it as a failure mode's evidence on the RCM tab (“Based on:”).</p>
           ) : (
@@ -352,13 +347,12 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               ))}
             </ul>
           )}
-        </section>
+        </Section>
         {(link.note || d?.model_notes) && (
-          <section aria-label="Notes">
-            <h3 className="ml-h">Notes</h3>
+          <Section title="Notes">
             {link.note && <p className="ml-note">{link.note}</p>}
             {d?.model_notes && <p className="text-muted sm ml-note wrap-anywhere">{d.model_notes}</p>}
-          </section>
+          </Section>
         )}
       </Panel.Section>
     </Panel>
@@ -384,32 +378,33 @@ function RbdDetails({ d, model, age, onAge }) {
         <TextInput inputMode="decimal" value={age} onChange={(e) => onAge(e.target.value)} placeholder={u ? `An age in ${u}` : "An age"} />
       </Field>
       {d?.model?.at_age && <p className="ml-lead">{Math.round(d.model.at_age.reliability * 1000) / 10}% chance the system survives {fmt(d.model.at_age.age)} {u}.</p>}
-      <h3 className="ml-h">Blocks</h3>
-      <div className="maint-scroll ml-blocks">
-        <table className="table">
-          {/* Two columns (block, model) so the narrow panel doesn't wrap each cell onto five lines;
-              where the model came from and the position are on hover and for screen readers. */}
-          <thead><tr><th>Block</th><th>Model</th></tr></thead>
-          <tbody>
-            {blocks.map((b) => {
-              const where = b.placeholder ? (b.inside ? "Every block inside it is a placeholder" : "No model in use, from its class or inside it")
-                : b.inside?.placeholders ? `${b.inside.placeholders} of ${b.inside.basic} blocks inside it are placeholders` : b.source || "";
-              const from = b.position && b.position.name !== b.label ? `position ${b.position.name}` : "";
-              const hover = [where, from].filter(Boolean).join(" · ");
-              return (
-                <tr key={b.id} title={hover || undefined}>
-                  <td>{b.label}</td>
-                  <td>
-                    {b.placeholder ? <Chip tone="warning" title={b.inside ? "No block inside this sub-system has a real life model yet" : "No real life model for this position yet"}>{b.inside ? `No model (${b.inside.placeholders} of ${b.inside.basic})` : "No model"}</Chip>
-                      : b.inside?.placeholders ? <>{b.model} <Chip tone="warning">{b.inside.placeholders} of {b.inside.basic} placeholders</Chip></> : b.model}
-                    {hover && <span className="sr-only">. {hover}</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <Section title="Blocks">
+        <div className="maint-scroll ml-blocks">
+          <table className="table">
+            {/* Two columns (block, model) so the narrow panel doesn't wrap each cell onto five lines;
+                where the model came from and the position are on hover and for screen readers. */}
+            <thead><tr><th>Block</th><th>Model</th></tr></thead>
+            <tbody>
+              {blocks.map((b) => {
+                const where = b.placeholder ? (b.inside ? "Every block inside it is a placeholder" : "No model in use, from its class or inside it")
+                  : b.inside?.placeholders ? `${b.inside.placeholders} of ${b.inside.basic} blocks inside it are placeholders` : b.source || "";
+                const from = b.position && b.position.name !== b.label ? `position ${b.position.name}` : "";
+                const hover = [where, from].filter(Boolean).join(" · ");
+                return (
+                  <tr key={b.id} title={hover || undefined}>
+                    <td>{b.label}</td>
+                    <td>
+                      {b.placeholder ? <Chip tone="warning" title={b.inside ? "No block inside this sub-system has a real life model yet" : "No real life model for this position yet"}>{b.inside ? `No model (${b.inside.placeholders} of ${b.inside.basic})` : "No model"}</Chip>
+                        : b.inside?.placeholders ? <>{b.model} <Chip tone="warning">{b.inside.placeholders} of {b.inside.basic} placeholders</Chip></> : b.model}
+                      {hover && <span className="sr-only">. {hover}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Section>
     </section>
   );
 }

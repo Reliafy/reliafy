@@ -59,7 +59,11 @@ export const H1_EXEMPT = {
 export const SHARED_HEADING = new Set([
   "card-title", // CardHeader
   "psec-title", // Section / Panel.Section
-  "pnl-title", // Panel's head
+  "pnl-title", "pnl-sec-title", // Panel's head and Panel.Section's
+  "table-pane-title", // TablePane's head
+  "empty-state-title", // EmptyState
+  "tt-h1", // the Explorer panel's own title (SlimHeader; a pane, so not PageHeader)
+  "login-h1", // the sign-in card's title (sign-in, consent and unsubscribe pages: H1_EXEMPT)
   "sr-only", "m-0", // utilities
 ]);
 

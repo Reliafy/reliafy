@@ -21,6 +21,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 // A position's operating plan, in the Explorer's table area beside the tree (?plan=<position id>,
 // from the Measurements tab's row menu and the Summary's "Operating plan" line; no modal): how it
@@ -332,14 +333,14 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 )}
                 {data.days?.length > 0 && (
                   <>
-                    <h3 className="op-sub">The next two weeks · {hoursShort(data.days.reduce((t, d) => t + d.hours, 0))}</h3>
+                    <CardHeader level={3} spaced title={<>The next two weeks · {hoursShort(data.days.reduce((t, d) => t + d.hours, 0))}</>} />
                     <Strip days={data.days} />
                     <p className="text-muted">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Usage tasks go on dates from these hours.</p>
                   </>
                 )}
                 {data.against_actual && (
                   <section className="op-actual" aria-label="Plan against actual">
-                    <h3 className="op-sub">Plan against actual</h3>
+                    <CardHeader level={3} spaced title="Plan against actual" />
                     <p>{data.against_actual.text}</p>
                     {data.against_actual.proposal && (
                       own && !readOnly ? (
@@ -414,7 +415,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
             </div>
             {built?.empty ? null : built?.problem ? <p className="field-error op-result" role="alert">{built.problem}</p> : (
               <section className="op-preview op-result" aria-live="polite" aria-label="What it comes to">
-                {!plan && <p className="op-sub">Not saved yet: a preview of what you&apos;ve entered.</p>}
+                {!plan && <p className="text-muted sm">Not saved yet: a preview of what you&apos;ve entered.</p>}
                 <ReadsAs>{planWords(preview)}</ReadsAs>
                 <p className="op-answer">
                   <strong>{week != null ? hoursWords(week)[0].toUpperCase() + hoursWords(week).slice(1) : "Runs only when listed"}</strong>
@@ -438,7 +439,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
         )}
         {data?.own?.length > 0 && !form && (
           <section className="op-history" aria-label="Its plans">
-            <h3 className="op-sub">Its own plans</h3>
+            <CardHeader level={3} spaced title="Its own plans" />
             <ul className="td-rows">
               {[...data.own].reverse().map((p) => (
                 <li key={p.id} className="op-hist-row">

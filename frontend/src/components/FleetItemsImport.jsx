@@ -195,7 +195,7 @@ export default function FleetItemsImport({
 
       {block && block.rows.length > 0 && mode !== "model" && (
         <div className="fleet-import-map">
-          <h3 className="fleet-assume-h">Columns</h3>
+          <CardHeader level={3} spaced title="Columns" />
           <div className="alt-map">
             {block.headers.map((h, j) => (
               <div className="alt-map-row" key={`${h}-${j}`}>

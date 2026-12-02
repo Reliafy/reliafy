@@ -11,6 +11,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import "./OperationsTable.css";
 import { formatDecimals } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 // The Explorer's Operations tab (explorerOperations.js): the read of every position's operations,
 // a position row's cells, its phone line, and the shutdowns section of its details (the operating
@@ -104,7 +105,7 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
   };
   return (
     <section className="op-history ops-shut" aria-label="Shutdowns and outages">
-      <h3 className="op-sub">Shutdowns and outages · the year ahead</h3>
+      <CardHeader level={3} spaced title="Shutdowns and outages · the year ahead" />
       {windows.length ? (
         <ul className="td-rows">
           {windows.map((w, i) => (

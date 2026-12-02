@@ -8,6 +8,7 @@ import "./MergeAssetPane.css";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 // Merge into another asset… (the asset's top row menu in the Explorer, or its row menu on the Assets
 // list): in the Explorer's table area beside the tree, not a dialog. Pick the asset it joins, then
@@ -91,7 +92,7 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
         {readOnly && <p className="text-muted sm wrap-anywhere m-0" role="note">{readOnly}</p>}
 
         <section className="ma-step" aria-labelledby="ma-target">
-          <h3 id="ma-target" className="ma-title">1. The asset it joins</h3>
+          <CardHeader level={3} id="ma-target" title="1. The asset it joins" />
           <ListSearch value={assetQuery} onChange={setAssetQuery} placeholder="Search assets…" label="Search assets" className="ma-search" />
           {listError && <p className="field-error" role="alert">{listError}</p>}
           {places === null && !listError ? <Loading inline as="p" label="Loading the assets…" /> : (
@@ -112,7 +113,7 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
 
         {target && (
           <section className="ma-step" aria-labelledby="ma-spot">
-            <h3 id="ma-spot" className="ma-title">2. Where it goes in {target.name || "(no name)"}</h3>
+            <CardHeader level={3} id="ma-spot" title={<>2. Where it goes in {target.name || "(no name)"}</>} />
             <p className="text-muted sm wrap-anywhere m-0">Pick {kindWord} in {target.name || "that asset"}.</p>
             <ListSearch value={spotQuery} onChange={setSpotQuery} placeholder="Name, tag or a row above it"
                         label={`Search ${target.name || "the asset"}`} className="ma-search" />

@@ -377,8 +377,7 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
       body = (
         <>
           {wos.length > 0 && (
-            <div className="td-group">
-              <h4 className="td-sublabel">Open work orders</h4>
+            <Section className="td-group" headingLevel={4} title="Open work orders">
               <ul className="td-rows">
                 {wos.map((w) => {
                   const late = w.due && today && w.due < today;
@@ -393,7 +392,7 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
                   );
                 })}
               </ul>
-            </div>
+            </Section>
           )}
           {visit && (
             <p className="text-muted sm td-next-visit m-0">
@@ -406,8 +405,7 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
             </p>
           )}
           {tasks.length > 0 && (
-            <div className="td-group">
-              <h4 className="td-sublabel">Tasks</h4>
+            <Section className="td-group" headingLevel={4} title="Tasks">
               <ul className="td-rows">
                 {tasks.slice(0, SHOWN_TASKS).map((t) => {
                   const note = (t.limits || []).map((l) => l.note).find(Boolean);
@@ -425,7 +423,7 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
               {tasks.length > SHOWN_TASKS && fullPage && (
                 <Link className="td-more" to={fullPage}>{n(tasks.length - SHOWN_TASKS, "more task")} on its page</Link>
               )}
-            </div>
+            </Section>
           )}
         </>
       );

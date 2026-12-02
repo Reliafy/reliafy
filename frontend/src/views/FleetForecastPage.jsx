@@ -498,7 +498,7 @@ export default function FleetForecastPage() {
 
           {fields.length > 0 && (
             <>
-              <h3 className="fleet-assume-h">{forecast.model_kind === "alt" ? "Operating stress" : "Operating conditions"}</h3>
+              <CardHeader level={3} spaced title={forecast.model_kind === "alt" ? "Operating stress" : "Operating conditions"} />
               <p className="text-muted mt-0">
                 {forecast.model_kind === "alt"
                   ? "The stress every item runs at, unless an item sets its own."

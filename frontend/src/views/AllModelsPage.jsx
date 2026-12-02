@@ -15,6 +15,7 @@ import { deleteOrRemoveConfirm } from "../confirm.js";
 import Panel from "../components/Panel.jsx";
 import "./AllModelsPage.css";
 import Callout from "../components/ui/Callout.jsx";
+import { CardHeader } from "../components/ui/Card.jsx";
 
 export const MODELLING_HELP = { walkthrough: "fit", guide: "fit-your-first-model" };
 
@@ -128,13 +129,13 @@ function LibraryList() {
       <p className="text-muted">Published failure rates and probabilities with their uncertainty, and libraries of your own data and models.</p>
       {mine.length > 0 && (
         <>
-          <h3 className="lib-h">Yours</h3>
+          <CardHeader level={3} title="Yours" />
           <ul className="lib-list">
             {mine.map((s) => (
               <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="text-muted sm">{s.records} {s.records === 1 ? "record" : "records"}</span></li>
             ))}
           </ul>
-          <h3 className="lib-h">Published</h3>
+          <CardHeader level={3} title="Published" />
         </>
       )}
       <ul className="lib-list">
@@ -144,7 +145,7 @@ function LibraryList() {
       </ul>
       {used.length > 0 && (
         <>
-          <h3 className="lib-h">Used lately</h3>
+          <CardHeader level={3} title="Used lately" />
           <ul className="lib-list">
             {used.map((u) => (
               <li key={u.record_id}><Link to={recordPath(u.record_id)}>{u.label}</Link> <span className="text-muted sm">{u.source} · as <Link to={`/models/m/${u.model.id}`}>{u.model.name}</Link></span></li>

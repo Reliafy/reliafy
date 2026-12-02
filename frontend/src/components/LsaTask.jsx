@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import UiSection from "./ui/Section.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 import { getTaskLsa, listMaintenanceParts, updateMaintenanceTask } from "../api.js";
 import { cleanSection, kindText, modeLine, num, sectionDraft } from "../lsaTab.js";
 import { whenText } from "../rcmWorksheet.js";
@@ -25,17 +27,16 @@ const SAVED_FOR = 2500;
 // A section: saves when focus leaves it (not when it moves inside it) and says so.
 function Section({ title, hint, state, onLeave, children }) {
   return (
-    <section className="lsa-sec" aria-label={title}
-             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave(); }}>
-      <h4 className="td-sublabel lsa-sec-head">
-        {title}
-        {state === "saving" && <span className="text-muted xs lsa-state" role="status">Saving…</span>}
-        {state === "saved" && <span className="lsa-state lsa-saved" role="status">✓ Saved</span>}
-        {state && state.error && <span className="lsa-state lsa-err" role="alert">{state.error}</span>}
-      </h4>
+    <UiSection className="lsa-sec" title={title} headingLevel={4}
+               onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave(); }}
+               aside={<>
+                 {state === "saving" && <span className="text-muted xs lsa-state" role="status">Saving…</span>}
+                 {state === "saved" && <span className="lsa-state lsa-saved" role="status">✓ Saved</span>}
+                 {state && state.error && <span className="lsa-state lsa-err" role="alert">{state.error}</span>}
+               </>}>
       {hint && <p className="text-muted lsa-hint">{hint}</p>}
       {children}
-    </section>
+    </UiSection>
   );
 }
 
@@ -170,12 +171,8 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
   return (
     <div className="lsa-task">
       {back}
-      <div className="pk-view-head">
-        <div>
-          <h3 className="pk-view-name">{t.name}</h3>
-          <p className="text-muted pk-sub">{[kind, when, t.subject?.name && `on ${t.subject.name}`, t.trade].filter(Boolean).join(" · ")}</p>
-        </div>
-      </div>
+      <CardHeader level={3} className="pk-view-head" title={t.name}
+                  subtitle={[kind, when, t.subject?.name && `on ${t.subject.name}`, t.trade].filter(Boolean).join(" · ")} />
       {data.modes.length > 0 ? (
         <div className="lsa-modes">
           <span className="text-muted sm">Serves:</span>

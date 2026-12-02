@@ -28,6 +28,8 @@ import Loading from "../components/ui/Loading.jsx";
 import ListSearch from "../components/ListSearch.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Section from "../components/ui/Section.jsx";
+import { CardHeader } from "../components/ui/Card.jsx";
 
 // Libraries (Derryn, 13 Nov 2026): your own libraries of datasets and models (copies, kept as they
 // were when added), shared with other workspaces by their IDs or published, beside the built-in
@@ -99,23 +101,21 @@ export default function LibrariesHome() {
             const cards = groups[key];
             if (key === "yours" && !anyYours && !q) {
               return (
-                <section key={key} aria-labelledby={`lib-${key}`}>
-                  <h2 id={`lib-${key}`} className="lib-section">{title}</h2>
+                <Section key={key} id={`lib-${key}`} headingLevel={2} title={title}>
                   <EmptyState title={locked ? LIBRARIES_PRO_TITLE : "No libraries of your own yet"}
                               body={locked ? LIBRARIES_PRO_TEXT
                                 : "A library keeps copies of your datasets and models together, to share with your team or publish."}
                               action={newButton} help={HELP} />
-                </section>
+                </Section>
               );
             }
             if (!cards.length) return null;
             return (
-              <section key={key} aria-labelledby={`lib-${key}`}>
-                <h2 id={`lib-${key}`} className="lib-section">{title}</h2>
+              <Section key={key} id={`lib-${key}`} headingLevel={2} title={title}>
                 <div className="lib-sources">
                   {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} />)}
                 </div>
-              </section>
+              </Section>
             );
           })}
           <WorkspaceIdLine id={d.workspace_id}>Give it to a library’s owner to have it shared with you.</WorkspaceIdLine>
@@ -216,7 +216,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
   );
   return (
     <section className="card lib-share" aria-labelledby="lib-share-h">
-      <h2 id="lib-share-h" className="lib-h">Sharing</h2>
+      <CardHeader id="lib-share-h" title="Sharing" />
       <fieldset>
         <legend className="sr-only">Who can see this library</legend>
         {choice("private", "Private", VISIBILITY_WORDS.private)}
@@ -432,7 +432,7 @@ export function LibraryPage() {
           )}
           <LibraryAbout lib={lib} />
           <section className="card" aria-labelledby="lib-entries-h">
-            <h2 id="lib-entries-h" className="lib-h">Entries</h2>
+            <CardHeader id="lib-entries-h" title="Entries" />
             {canEdit && !(lib.entries || []).length ? (
               <EmptyState inline>
                 Nothing in this library yet. Choose <strong>Add…</strong> › <strong>Upload data…</strong>, or open a{" "}

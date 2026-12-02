@@ -7,6 +7,7 @@ import { ResultDetails } from "./ui/ResultSummary.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
+import Section from "./ui/Section.jsx";
 
 // A package's next visit against stock (maintenance get.package_parts): each part its tasks use,
 // how many the visit needs and how many are usable now, when an order placed today lands (before
@@ -31,8 +32,7 @@ export default function PackageParts({ packageId, version = 0, className = "" })
   if (!data) return <Loading inline as="p" label="Checking the parts against stock…" />;
   if (!data.visit || !data.parts.length) return null;
   return (
-    <section className={`pk-parts ${className}`.trim()} aria-label="Parts for the next visit" data-testid="package-parts">
-      <h4 className="td-sublabel">Parts for the visit on {dayText(data.visit.on)}</h4>
+    <Section className={`pk-parts ${className}`.trim()} data-testid="package-parts" headingLevel={4} label="Parts for the next visit" title={`Parts for the visit on ${dayText(data.visit.on)}`}>
       <div className="maint-scroll">
         <table className="table">
           <thead>
@@ -72,6 +72,6 @@ export default function PackageParts({ packageId, version = 0, className = "" })
         </ul>
         <p className="text-muted">{data.rule}</p>
       </ResultDetails>
-    </section>
+    </Section>
   );
 }

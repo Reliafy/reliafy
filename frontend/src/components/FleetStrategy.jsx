@@ -41,7 +41,7 @@ export function FleetStrategyFields({ settings, unit, readOnly, onSetting }) {
   );
   return (
     <>
-      <h3 className="fleet-assume-h">Maintenance strategy</h3>
+      <CardHeader level={3} spaced title="Maintenance strategy" />
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
         <Field label="Strategy" className="fleet-fld-strategy">
           <Select value={kind} onChange={(v) => onSetting("strategy", v)} options={OPTIONS} disabled={readOnly} />

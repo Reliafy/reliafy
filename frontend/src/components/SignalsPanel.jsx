@@ -28,6 +28,8 @@ import Field from "./ui/Field.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import { CardHeader } from "./ui/Card.jsx";
+import Section from "./ui/Section.jsx";
 
 const flag = (key, fallback = false) => {
   try {
@@ -71,11 +73,10 @@ export default function SignalsPanel({ row, onMenu = null }) {
       <ChannelList key={`${row.type}:${row.key}`} target={own} what={row.type === "item" ? "item" : "position"}
                    onStored={changed} quiet={!!fitted} addAsk={addAsk} />
       {fitted && (
-        <section className="sg-fitted" aria-labelledby={`sg-fitted-${fitted.id}`}>
-          <h3 id={`sg-fitted-${fitted.id}`} className="sg-fitted-head">On the fitted item {fitted.name || "(no name)"}</h3>
+        <Section className="sg-fitted" id={`sg-fitted-${fitted.id}`} title={`On the fitted item ${fitted.name || "(no name)"}`}>
           <p className="sg-meta text-muted sm">Its channels go with it when it's taken off and fitted elsewhere.</p>
           <ChannelList key={`item:${fitted.id}`} target={{ itemId: fitted.id }} what="item" onStored={changed} quiet />
-        </section>
+        </Section>
       )}
     </div>
   );
@@ -552,8 +553,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
 
       {hasSpectra && (
         <section className="card sg-card" aria-label="Spectrum">
-          <div className="sg-bar">
-            <h3 className="sg-h">Spectrum</h3>
+          <CardHeader level={3} title="Spectrum" actions={<>
             {axes.length > 1 && (
               <Field label="Axis" size="compact">
                 <Select value={axis} onChange={(e) => setAxis(e.target.value)}>{axes.map((a) => <option key={a}>{a}</option>)}</Select>
@@ -571,7 +571,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
                 {withSpectrum.map((s) => <option key={s.id} value={s.id}>{fmtWhen(s.t)}</option>)}
               </Select>
             </Field>
-          </div>
+          </>} />
           <div className="sg-toggles">
             {canOrders && (
               <SegmentedControl size="sm" label="Frequency axis" value={inOrders ? "orders" : "Hz"} onChange={changeUnit}
@@ -608,15 +608,14 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
 
       {hasSpectra && (
         <section className="card sg-card" aria-label="Level over time">
-          <div className="sg-bar">
-            <h3 className="sg-h">Level over time</h3>
+          <CardHeader level={3} title="Level over time" actions={<>
             <Field label="Band" size="compact">
               <Select value={bandSel} onChange={(e) => setBandSel(e.target.value)}>
                 <option value="preview">{range ? "The range picked above (not saved)" : "Pick a range above"}</option>
                 {bands.map((b) => <option key={b.point_id} value={b.point_id}>{b.name}</option>)}
               </Select>
             </Field>
-          </div>
+          </>} />
           {bandSeries && bandSeries.length > 0 ? (
             <Plot data={bandTraces}
                   layout={{ height: 200, showlegend: false, hovermode: "closest", margin: { t: 8 }, shapes: [...limitShapes, ...changeShapes],
@@ -635,7 +634,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
 
       {bands.length > 0 && (
         <section className="card sg-card" aria-label="Watch bands" id="bands" ref={bandsRef}>
-          <h3 className="sg-h">Watch bands and levels</h3>
+          <CardHeader level={3} title="Watch bands and levels" />
           <div className="maint-scroll">
             <table className="table">
               <thead><tr><th>Name</th><th>What it reads</th><th className="num">Latest</th><th>Levels</th><th><span className="sr-only">Actions</span></th></tr></thead>
@@ -763,12 +762,11 @@ function ScalarSeries({ ch, axis, axes, setAxis }) {
   const rows = idx.map((s) => ({ t: s.t, v: s.levels?.[axis]?.value })).filter((r) => r.v !== undefined && r.v !== null);
   return (
     <section className="card sg-card" aria-label="Readings">
-      <div className="sg-bar">
-        <h3 className="sg-h">Readings</h3>
+      <CardHeader level={3} title="Readings" actions={<>
         {axes.length > 1 && (
           <Field label="Axis" size="compact"><Select value={axis} onChange={(e) => setAxis(e.target.value)}>{axes.map((a) => <option key={a}>{a}</option>)}</Select></Field>
         )}
-      </div>
+      </>} />
       <Plot data={[{ type: "scatter", mode: "lines+markers", x: rows.map((r) => r.t), y: rows.map((r) => r.v),
                      line: { color: ACCENT, width: 1.5 }, marker: { size: 4 }, name: ch.name,
                      hovertemplate: `%{x|%d %b %Y %H:%M}<br>%{y:.4g} ${ch.unit}<extra></extra>` }]}

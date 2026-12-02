@@ -13,6 +13,7 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import Callout from "./ui/Callout.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 const pct = (p) => (p == null ? "—" : formatPercentDecimals(p, { decimals: 1, trim: true }));
 
@@ -75,7 +76,7 @@ function OcCharts({ result }) {
   const expectedAt = [result.expected.at_target, result.expected.at_good];
   return (
     <>
-      <h3 className="demo-h">Operating characteristic</h3>
+      <CardHeader level={3} spaced title="Operating characteristic" />
       <p className="text-muted sm mt-1 mb-0">
         The chance a design passes, against how good it really is. At the target it is the consumer&apos;s risk; one
         minus it at the good design is the producer&apos;s risk.
@@ -89,7 +90,7 @@ function OcCharts({ result }) {
         layout={{ height: 300, xaxis: { title: { text: xTitle } },
           yaxis: { title: { text: "Chance of passing" }, range: [0, 1.04], tickformat: ".0%" } }}
       />
-      <h3 className="demo-h">How long it runs</h3>
+      <CardHeader level={3} spaced title="How long it runs" />
       <p className="text-muted sm mt-1 mb-0">
         The average {mtbf ? "test time" : "number of units"} before the test decides, against how good the design
         really is. Designs near the middle take longest; clearly good or clearly bad ones are decided quickly.

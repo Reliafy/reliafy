@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { CardHeader } from "../components/ui/Card.jsx";
 import Switch from "../components/ui/Switch.jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -74,6 +75,7 @@ import { modelDistId } from "../explorerModelSide.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Section from "../components/ui/Section.jsx";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -413,7 +415,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
       <p className="text-muted">Position classes group like positions by their duty, so their items' lives can be compared and pooled
         into one model. Item classes (optional) say what kind of thing each item is; conditions (optional), what things are exposed to.</p>
       {error && <LoadFailed what="Couldn't load the position classes." error={error} />}
-      <h3 className="maint-section">Position classes</h3>
+      <CardHeader level={3} className="maint-section" title="Position classes" />
       {classes === null ? (!error && <Loading card />) : rows.length === 0 ? (
         <EmptyState body={all || !classes.length
           ? "No classes yet. Give positions a class (e.g. “Pool pump”) when you create or edit them."
@@ -469,9 +471,9 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
       )}
       {all ? (
         <>
-          <h3 className="maint-section">What kind of thing</h3>
+          <CardHeader level={3} className="maint-section" title="What kind of thing" />
           <ItemClassesSection />
-          <h3 className="maint-section">What things are exposed to</h3>
+          <CardHeader level={3} className="maint-section" title="What things are exposed to" />
           <ConditionsSection />
         </>
       ) : (
@@ -731,8 +733,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
           )}
 
           {risk.length > 0 && (
-            <>
-              <h3 className="maint-sub">Positions most at risk</h3>
+            <Section className="ruled" title="Positions most at risk">
               <div className="maint-scroll"><table className="table">
                 <thead><tr><th>Position</th><th>Item</th><th>In service</th><th>Chance it fails next {shown}</th><th>Failures in {horizon}</th></tr></thead>
                 <tbody>
@@ -753,7 +754,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
                   {allRisk ? "Show the top 10" : `Show all ${data.at_risk.length}`}
                 </button>
               )}
-            </>
+            </Section>
           )}
           {data.not_forecast.length > 0 && (
             <p className="text-muted">Not forecast: {data.not_forecast.slice(0, 12).map((s) => `${s.position.name} (${s.reason})`).join("; ")}
@@ -763,7 +764,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
       )}
       {data && (
         <>
-          {!sparesOnly && <h3 className="maint-sub">Spares</h3>}
+          {!sparesOnly && <CardHeader level={3} className="maint-section" title="Spares" />}
           {data.spares.length === 0 ? (
             <EmptyState inline>No replacement part or critical spare on these positions’ parts lists.</EmptyState>
           ) : (
@@ -790,8 +791,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         </>
       )}
       {data && !sparesOnly && (
-        <>
-          <h3 className="maint-sub">Budget</h3>
+        <Section className="ruled" title="Budget">
           {!budget ? (
             <p className="text-muted">Set the class’s costs above (a failure, a planned replacement) to see what this costs.</p>
           ) : (
@@ -814,7 +814,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
             </table></div>
           )}
           {data.notes.map((n) => <p key={n} className="text-muted">{n}</p>)}
-        </>
+        </Section>
       )}
     </Panel.Section>
   );

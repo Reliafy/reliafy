@@ -11,6 +11,7 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import Callout from "./ui/Callout.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 const PARAMS = { weibull: ["alpha", "beta"], lognormal: ["mu", "sigma"] };
 const PARAM_LABEL = {
@@ -33,7 +34,7 @@ function PrecisionCurve({ result }) {
   }
   return (
     <>
-      <h3 className="demo-h">More units, more precision</h3>
+      <CardHeader level={3} spaced title="More units, more precision" />
       <p className="text-muted sm mt-1 mb-0">
         The precision factor against the units on test, with the test stopping the same way. Each doubling of the
         units narrows the interval less than the one before.

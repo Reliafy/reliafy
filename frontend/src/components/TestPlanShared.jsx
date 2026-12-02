@@ -10,6 +10,7 @@ import ProTag from "./ProTag.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import UiField from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 // The shared Field (label above) round a TextInput; the value comes back as text.
 export function Field({ label, value, onChange, type = "number", ...props }) {
@@ -130,7 +131,7 @@ export function Assumptions({ items, children = null, rows = [] }) {
       {children}
       {items?.length > 0 && (
         <>
-          <h3 className="demo-h">Assumptions</h3>
+          <CardHeader level={3} spaced title="Assumptions" />
           <ul className="demo-assumptions text-muted">
             {items.map((a) => (
               <li key={a}>{a}</li>
@@ -230,7 +231,7 @@ export function SimulationCheck({ kind, inputs }) {
 
   return (
     <div className="tp-sim">
-      <h3 className="demo-h">Check it by simulation</h3>
+      <CardHeader level={3} spaced title="Check it by simulation" />
       <p className="text-muted sm mt-1 mb-0">
         The precision above is an approximation that holds for large tests. To see how this exact test would do,
         simulate it hundreds of times, fit each result, and look at how far the estimates spread.

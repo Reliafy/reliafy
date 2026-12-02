@@ -6,6 +6,7 @@ import { unitInText } from "./unitText.js";
 import { ACCENT, COLORWAY, DANGER, INK, SUCCESS, SURFACE, fitLine, optimumMarker, sentence } from "../plotTheme.js";
 import { bLabel } from "../requirement.js";
 import "./Requirement.css";
+import { CardHeader } from "./ui/Card.jsx";
 
 // Series colours by allowed failures: the theme's order, never cycled (there
 // are at most five columns).
@@ -63,7 +64,7 @@ function OcCurve({ result }) {
   };
   return (
     <>
-      <h3 className="demo-h">Operating characteristic</h3>
+      <CardHeader level={3} spaced title="Operating characteristic" />
       <p className="text-muted sm mt-1 mb-0">
         The chance a design passes this test against its true {isMtbf ? "MTBF" : "reliability"}. At the target it
         is the consumer’s risk; one minus it at the good design is the producer’s risk.
@@ -269,7 +270,7 @@ export default function DemoTestResult({ result, actions = null }) {
       <Plot data={traces} layout={layout} />
 
       <ResultDetails rows={details}>
-        <h3 className="demo-h">Trade-off</h3>
+        <CardHeader level={3} spaced title="Trade-off" />
         <div className="demo-table-wrap mt-4">
           <table className="table table-numbers">
             <thead>
@@ -305,7 +306,7 @@ export default function DemoTestResult({ result, actions = null }) {
 
         {assumptions.length > 0 && (
           <>
-            <h3 className="demo-h">Assumptions</h3>
+            <CardHeader level={3} spaced title="Assumptions" />
             <ul className="demo-assumptions text-muted">
               {assumptions.map((a) => (
                 <li key={a}>{a}</li>

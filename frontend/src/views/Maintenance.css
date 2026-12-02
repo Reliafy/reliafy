@@ -193,15 +193,11 @@
 }
 
 /* A part of a card: the class forecast's positions, spares and budget. */
-.maint-sub {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: var(--fs-16);
-}
-
-/* The Classes page's parts: position classes, item classes, then conditions. */
-.maint-section {
-  margin: var(--space-6) 0 var(--space-3);
-  font-size: var(--fs-20);
+/* A part of a page or card headed by a CardHeader (the Classes page's position classes, item
+   classes and conditions; a class's spares and stock): space above it, the heading's own type. */
+.card-head.maint-section {
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-3);
 }
 
 /* Conditions: one chip each, set here (solid), inherited (dashed, with where from) or
@@ -490,10 +486,6 @@
 @media (max-width: 720px) {
   .maint-filters label { flex: 1 1 100%; }
   .maint-filters label select, .maint-filters label .sel-trigger { flex: 1 1 auto; width: 0; }
-}
-.maint-subhead {
-  margin: var(--space-4) 0 var(--space-1-5);
-  font-size: var(--fs-14);
 }
 .maint-nowrap { white-space: nowrap; }
 .maint-create {
