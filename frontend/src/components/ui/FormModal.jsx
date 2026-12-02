@@ -11,7 +11,9 @@ import { useSendOnce } from "./useSendOnce.js";
 //   title        the dialog's heading (its name for a screen reader)
 //   submitLabel  the action ("Create", "Save changes"), never "OK"
 //   pendingLabel what the button says while the request runs (default "Saving…")
-//   onSubmit     returns a promise; a refusal shows in the dialog
+//   onSubmit     returns a promise; a refusal shows in the dialog. Or it returns
+//                nothing (a block dialog that edits the diagram in place): done
+//                at once, never "Saving…"; a throw still shows in the dialog
 //   canSubmit    false greys the submit
 //   missing      why it's greyed, naming the field ("Give the product a name to
 //                create it."): the footer's note and the button's tooltip
@@ -23,6 +25,8 @@ import { useSendOnce } from "./useSendOnce.js";
 //                nothing is missing ("Adds 12 failure modes.")
 //   submitOnEnter  Enter in a one-line field sends it (a name-and-go dialog)
 //   className    the Modal's own class (its width: modal-sm, modal-xl…)
+//   start        one quieter action at the footer's start, away from the submit
+//                ("Remove the phases", which asks first); or ({busy}) => it
 //
 // Sent once: while it's in flight the submit is disabled and says
 // `pendingLabel`, a second click, double-click or Enter sends nothing more, and
@@ -32,12 +36,13 @@ import { useSendOnce } from "./useSendOnce.js";
 // no answer at all.
 export default function FormModal({
   title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, missing = null,
-  onBack = null, backLabel = "Back", note = null, submitOnEnter = false, className, children,
+  onBack = null, backLabel = "Back", note = null, submitOnEnter = false, className, start = null, children,
 }) {
   const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
   const f = formModalFooter({ busy, canSubmit, missing });
   const noteText = f.why || (!busy && canSubmit ? note : null);
   const showNote = f.showNote || note != null;
+  const startAction = typeof start === "function" ? start({ busy }) : start;
   // A long form scrolls: the refusal comes into view when it shows.
   const errorRef = useRef(null);
   useEffect(() => {
@@ -64,9 +69,10 @@ export default function FormModal({
       locked={busy}
       onClose={onClose}
       className={className}
-      footer={showNote ? (
+      footer={showNote || startAction ? (
         <>
-          <span className="text-muted sm" role="status">{noteText}</span>
+          {startAction}
+          {showNote && <span className="text-muted sm" role="status">{noteText}</span>}
           <div className="row">{buttons}</div>
         </>
       ) : buttons}

@@ -1,5 +1,5 @@
 // The design-side editors on the shared Panel (panel.md): the fault tree's node panel, the RCM
-// study's details and the data model's details are Panels; the RBD block dialogs stay Modals but
+// study's details and the data model's details are Panels; the RBD block dialogs stay dialogs (Modal or FormModal) but
 // group their inside with Panel.Section; and no native <details> fold is left in these files.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ test("the editors' detail panels use Panel", () => {
 test("the RBD block dialogs stay modals, their groups Panel sections", () => {
   for (const f of ["LifeModelModal.jsx", "StandbyModal.jsx", "KNodeModal.jsx", "CountModal.jsx"]) {
     const src = read(f);
-    assert.match(src, /<Modal /, f);
+    assert.match(src, /<(?:Form)?Modal /, f); // a dialog: FormModal for a form (FormModal.md)
     assert.match(src, /Panel\.Section/, f);
     assert.doesNotMatch(src, /rbd-dlg-(sec|fold)/, f);
   }

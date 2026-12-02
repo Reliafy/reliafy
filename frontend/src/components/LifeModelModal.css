@@ -1,11 +1,11 @@
-/* The RBD block dialogs (LifeModelModal, StandbyModal, KNodeModal, CountModal): still a Modal, its
-   own head and footer, but the inside reads like a Panel (panel.md): the ground recessed, each group
+/* The RBD block dialogs (LifeModelModal, StandbyModal, KNodeModal, CountModal; the last three a
+   FormModal): a dialog, but the inside reads like a Panel (panel.md): the ground recessed, each group
    a bordered Panel.Section card with a ruled head, and figures as Panel.Facts rows. */
 .rbd-block-dlg > .modal-body {
   display: flex; flex-direction: column; gap: var(--space-3);
   padding: var(--space-4); background: var(--bg-canvas);
 }
-.rbd-block-dlg > .modal-body > .rbd-dlg-name { margin: 0; }
+.rbd-block-dlg .rbd-dlg-name { margin: 0; }
 .rbd-block-dlg .pnl-sec-body .param-fields { margin-top: 0; }
 .rbd-block-dlg .pnl-sec-body .text-muted, .rbd-block-dlg .pnl-sec-bare .text-muted { margin: 0; }
 .rbd-block-dlg .pnl-sec .rbd-instant-repair { margin: 0; }

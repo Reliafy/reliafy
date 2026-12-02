@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getLibraryRecord } from "../api.js";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import CovariateCalculator from "./CovariateCalculator.jsx";
 import { modelWords } from "../covariate.js";
 import Loading from "./ui/Loading.jsx";
@@ -30,16 +30,15 @@ export default function ConditionsModal({ line, environment = null, onDone, onCl
   // A handbook part's own covariates: its environment shows the prediction's when the line has none.
   const handbook = d && !cov ? (d.covariates || []).filter((i) => HANDBOOK_KEYS.includes(i.key))
     .map((i) => (i.key === "environment" && environment ? { ...i, default: environment, default_basis: "prediction" } : i)) : [];
-  const done = () => onDone(cov ? { conditions: values, cycles_per_hour: cycles }
-    : { environment: own.environment || "", quality: own.quality || "" });
+  const done = () => {
+    onDone(cov ? { conditions: values, cycles_per_hour: cycles }
+      : { environment: own.environment || "", quality: own.quality || "" });
+  };
+  let missing = null;
+  if (!d) missing = error ? "The part type couldn't be read, so there's nothing to set. Close and try again." : "Reading the part type…";
   return (
-    <Modal title={`${cov ? "Conditions" : "Environment and grade"}: ${line.name}`} onClose={onClose} className="cov-modal"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-               <button type="button" onClick={done} disabled={!d}>Done</button>
-             </>
-           )}>
+    <FormModal title={`${cov ? "Conditions" : "Environment and grade"}: ${line.name}`} submitLabel="Done" className="cov-modal"
+               canSubmit={!!d} missing={missing} onClose={onClose} onSubmit={done}>
       {error && <Callout tone="danger">{error}</Callout>}
       {!d && !error && <Loading inline as="p" label="Reading the model…" />}
       {d && cov && (
@@ -56,6 +55,6 @@ export default function ConditionsModal({ line, environment = null, onDone, onCl
           <CovariateCalculator recordId={recordId} inputs={handbook} values={own} onChange={setOwn} idPrefix="hb" />
         </>
       ) : <p>{d.record.label} has no environment or grade of its own to set.</p>)}
-    </Modal>
+    </FormModal>
   );
 }

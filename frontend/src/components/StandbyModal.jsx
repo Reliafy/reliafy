@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import RbdCapacityFold from "./RbdCapacityFields.jsx";
@@ -40,7 +40,6 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
   const valid = !!s && standby.valid && (!repairable || (repair && extras.valid)) && cap.valid;
 
   const submit = () => {
-    if (!valid) return;
     const config = { label: name.trim() || initial?.label || "Standby", model, ...s, capacity: cap.value };
     if (repairable) {
       Object.assign(config, { repair, repair_one_at_a_time: oneAtATime || null, ...(extras.extras || {}) });
@@ -50,25 +49,17 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
   const runNum = s?.k || 1;
   const spares = s?.spares ?? initial?.spares ?? 1;
 
-  const footer = (
-    <>
-      <span className="text-muted sm">
-        {runNum > 1 ? `${runNum} running` : "One active unit"} with {spares} standby spare(s)
-        {repairable ? ", each repaired after it fails" : ""}.
-      </span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>
-          Cancel
-        </button>
-        <button onClick={submit} disabled={!valid}>
-          Save block
-        </button>
-      </div>
-    </>
-  );
+  let missing = null;
+  if (!s || !standby.valid) missing = "Fix the standby settings to save the block.";
+  else if (repairable && !repair) missing = "Choose the repair-time distribution to save the block.";
+  else if (repairable && !extras.valid) missing = "Fix the costs to save the block.";
+  else if (!cap.valid) missing = "Fix the capacity to save the block.";
 
   return (
-    <Modal title={initial?.label && initial.label !== "Standby" ? initial.label : "Standby redundancy"} onClose={onClose} footer={footer} className="rbd-block-dlg">
+    <FormModal title={initial?.label && initial.label !== "Standby" ? initial.label : "Standby redundancy"} submitLabel="Save block"
+               className="rbd-block-dlg" canSubmit={valid} missing={missing}
+               note={`${runNum > 1 ? `${runNum} running` : "One active unit"} with ${spares} standby spare(s)${repairable ? ", each repaired after it fails" : ""}.`}
+               onClose={onClose} onSubmit={submit}>
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Cooling pumps (duty/standby)" />
       <Panel.Section title="Failure" fold={false}>
         <ModelPicker
@@ -135,6 +126,6 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
                           mode="standby" />
       )}
       <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />
-    </Modal>
+    </FormModal>
   );
 }

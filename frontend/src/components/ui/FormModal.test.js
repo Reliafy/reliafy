@@ -35,8 +35,8 @@ async function load() {
         b.onResolve({ filter: /\/Modal\.jsx$/ }, () => ({ path: "Modal", namespace: "stub" }));
         b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
           contents: `import { jsx, jsxs } from "react/jsx-runtime";
-            export default function Modal({ title, locked, footer, children }) {
-              return jsxs("div", { role: "dialog", "data-locked": locked ? "yes" : "no", children: [
+            export default function Modal({ title, locked, footer, className, children }) {
+              return jsxs("div", { role: "dialog", "data-locked": locked ? "yes" : "no", "data-class": className || "", children: [
                 jsx("h3", { children: title }), jsx("div", { className: "modal-body", children }),
                 jsx("div", { className: "modal-foot", children: footer })] });
             }`,
@@ -131,4 +131,90 @@ test("className reaches the Modal (its width)", async () => {
   const src = readFileSync(new URL("./FormModal.jsx", import.meta.url), "utf8");
   assert.match(src, /className=\{className\}/);
   assert.match(src, /submitOnEnter \?/);
+});
+
+test("`start` puts one quieter action at the footer's start, before Cancel and the submit; `className` reaches the Modal", async () => {
+  const { createElement: h } = await import("react");
+  const { render } = await load();
+  const html = render({ ...base, className: "rbd-phases-modal", start: h("button", { type: "button", className: "secondary danger sm" }, "Remove the phases") });
+  assert.match(html, /data-class="rbd-phases-modal"/);
+  const foot = html.slice(html.indexOf('class="modal-foot"'));
+  assert.ok(foot.indexOf(">Remove the phases<") < foot.indexOf(">Cancel<") && foot.indexOf(">Cancel<") < foot.indexOf(">Create<"), foot);
+  // Given as ({busy}) => …, it's told whether the request is running.
+  assert.match(render({ ...base, start: ({ busy }) => h("button", { type: "button", disabled: busy }, "Remove") }), /<button type="button">Remove<\/button>/);
+});
+
+// useSendOnce with React's hooks stubbed: state is kept in plain variables.
+async function loadSend() {
+  const out = await build({
+    stdin: {
+      contents: `
+        import { useSendOnce } from "./useSendOnce.js";
+        export const make = (onSubmit, canSubmit) => {
+          const state = []; let i = 0;
+          globalThis.__hooks = { state, next: () => i++ };
+          const hook = () => { i = 0; return useSendOnce(onSubmit, canSubmit); };
+          return { hook, state };
+        };
+      `,
+      resolveDir: HERE, loader: "js",
+    },
+    bundle: true, write: false, format: "esm", platform: "node", logLevel: "silent",
+    plugins: [{
+      name: "stub-react",
+      setup(b) {
+        b.onResolve({ filter: /^react$/ }, () => ({ path: "react", namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+          contents: `
+            export function useState(init) {
+              const { state, next } = globalThis.__hooks; const k = next();
+              if (!(k in state)) state[k] = { v: init, log: [] };
+              const cell = state[k];
+              return [cell.v, (v) => { cell.v = v; cell.log.push(v); }];
+            }
+            const refs = new Map();
+            export function useRef(init) { const k = "r" + globalThis.__hooks.next(); if (!refs.has(k)) refs.set(k, { current: init }); return refs.get(k); }`,
+          loader: "js",
+        }));
+      },
+    }],
+  });
+  const cache = join(HERE, "../../../node_modules/.cache");
+  mkdirSync(cache, { recursive: true });
+  const dir = mkdtempSync(join(cache, "sendonce-"));
+  const file = join(dir, "bundle.mjs");
+  writeFileSync(file, out.outputFiles[0].text);
+  try {
+    return await import(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a synchronous submit (edits in place) is done at once: never busy, a throw still shows", async () => {
+  const { make } = await loadSend();
+  let calls = 0;
+  const sync = make(() => { calls += 1; }, true);
+  await sync.hook().submit();
+  assert.equal(calls, 1);
+  assert.deepEqual(sync.state[0].log, [], "busy never set");
+  const throws = make(() => { throw new Error("k can't exceed the number of units."); }, true);
+  await throws.hook().submit();
+  assert.equal(throws.state[1].v, "k can't exceed the number of units.");
+  assert.deepEqual(throws.state[0].log, []);
+});
+
+test("an async submit is busy while it runs, then gives the button back", async () => {
+  const { make } = await loadSend();
+  let release;
+  const s = make(() => new Promise((r) => { release = r; }), true);
+  const p = s.hook().submit();
+  assert.equal(s.state[0].v, true, "busy while in flight");
+  await s.hook().submit(); // a second click sends nothing more
+  release();
+  await p;
+  assert.deepEqual(s.state[0].log, [true, false]);
+  const refused = make(async () => { throw new Error("That name is taken."); }, true);
+  await refused.hook().submit();
+  assert.equal(refused.state[1].v, "That name is taken.");
 });

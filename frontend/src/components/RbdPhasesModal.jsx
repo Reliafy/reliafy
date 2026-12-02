@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import Button from "./ui/Button.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import Fold from "./ui/Fold.jsx";
 import { getPhaseCovariates } from "../api.js";
 import { cleanPhases, oneShotBlocks, phaseBlocks, twoClockBlocks, usageUnits, voteNodes } from "../rbdMission.js";
@@ -49,6 +51,7 @@ const fromStored = (p) => ({
 export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions = [], onClose, onSubmit }) {
   const [rows, setRows] = useState(() => (initial?.length ? initial.map(fromStored) : [newRow(0)]));
   const [tried, setTried] = useState(false);
+  const confirm = useConfirm();
   const blocks = useMemo(() => phaseBlocks(nodes), [nodes]);
   const votes = useMemo(() => voteNodes(nodes, edges), [nodes, edges]);
   const labelOf = useMemo(() => new Map(blocks.map((b) => [b.id, b.label])), [blocks]);
@@ -94,24 +97,24 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
     onSubmit(phases.length ? phases : null);
   };
 
-  const footer = (
-    <>
-      {initial?.length ? (
-        <button type="button" className="secondary danger sm" onClick={() => onSubmit(null)}>
-          Remove the phases
-        </button>
-      ) : (
-        <span />
-      )}
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={submit} disabled={tried && errors.length > 0}>Save phases</button>
-      </div>
-    </>
-  );
+  // Taking the phases off asks first, naming what goes with them.
+  const removeAll = async () => {
+    const n = initial?.length || 0;
+    const ok = await confirm({
+      title: "Remove the phases?",
+      body: "The diagram goes back to one mission with no phases. Save the diagram to keep the change.",
+      lines: [`${n} phase${n === 1 ? "" : "s"}, with each one's block states, covariate values and vote settings`],
+      confirmLabel: "Remove the phases",
+    });
+    if (ok) onSubmit(null);
+  };
+  const blocked = tried && errors.length > 0;
 
   return (
-    <Modal title="Phased mission" onClose={onClose} footer={footer} className="rbd-phases-modal">
+    <FormModal title="Phased mission" submitLabel="Save phases" className="rbd-phases-modal"
+               canSubmit={!blocked} missing={blocked ? "Fix the phases listed above to save them." : null}
+               start={initial?.length ? <Button variant="danger" size="sm" onClick={removeAll}>Remove the phases</Button> : null}
+               onClose={onClose} onSubmit={submit}>
       <p className="text-muted mt-0">
         The mission runs through its phases in order. A block that fails in one phase stays failed for
         the rest of the mission, even through phases that don't need it.
@@ -284,6 +287,6 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
           {errors.map((e) => <li key={e}>{e}</li>)}
         </InlineError>
       )}
-    </Modal>
+    </FormModal>
   );
 }

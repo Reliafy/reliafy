@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import Modal from "./Modal.jsx";
+import { useEffect, useState } from "react";
+import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
 import ExcelSheetPicker, { useExcelInspection } from "./ExcelSheetPicker.jsx";
 import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
@@ -24,12 +24,9 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
   const [linkSheet, setLinkSheet] = useState(NO_LINKS);
   const [links, setLinks] = useState(null);
   const [linkMap, setLinkMap] = useState({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const errorRef = useRef(null);
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [error]);
+  // What couldn't be read besides the step's own send (the connections sheet, the template):
+  // the send's refusal is FormModal's.
+  const [readError, setReadError] = useState(null);
   const sheets = inspection?.sheets || [];
 
   useEffect(() => {
@@ -49,67 +46,52 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
     const s = sheets.find((x) => x.name === linkSheet);
     excelTable(file, linkSheet, s?.guessed_header_row, "rbd_connections")
       .then((t) => { if (live) { setLinks(t); setLinkMap(t.guess || {}); } })
-      .catch((e) => { if (live) { setLinks(null); setError(e.message); } });
+      .catch((e) => { if (live) { setLinks(null); setReadError(e.message); } });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, linkSheet, file]);
 
   const toMapping = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const t = await excelTable(file, blocksSel.sheet, blocksSel.headerRow, "rbd_blocks");
-      setBlocks(t);
-      setBlockMap(t.guess || {});
-      if (linkSheet === blocksSel.sheet) setLinkSheet(NO_LINKS);
-      setStep("map");
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
+    setReadError(null);
+    const t = await excelTable(file, blocksSel.sheet, blocksSel.headerRow, "rbd_blocks");
+    setBlocks(t);
+    setBlockMap(t.guess || {});
+    if (linkSheet === blocksSel.sheet) setLinkSheet(NO_LINKS);
+    setStep("map");
   };
 
   const blocksOk = blocks && mappingComplete(blocks.fields, blockMap, ["id", "label"]);
   const linksOk = !linkSheet || (links && mappingComplete(links.fields, linkMap));
 
   const doImport = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const mapping = {
-        blocks: { sheet: blocks.sheet, header_row: blocks.header_row, mapping: blockMap },
-        connections: linkSheet && links
-          ? { sheet: links.sheet, header_row: links.header_row, mapping: linkMap }
-          : null,
-      };
-      onImported(await importRbdFile(file, mapping));
-    } catch (e) {
-      setError(e.message);
-      setBusy(false);
-    }
+    setReadError(null);
+    const mapping = {
+      blocks: { sheet: blocks.sheet, header_row: blocks.header_row, mapping: blockMap },
+      connections: linkSheet && links
+        ? { sheet: links.sheet, header_row: links.header_row, mapping: linkMap }
+        : null,
+    };
+    onImported(await importRbdFile(file, mapping));
   };
 
-  const footer = step === "sheet" ? (
-    <>
-      <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-      <button onClick={toMapping} disabled={busy || !blocksSel}>{busy ? "Reading…" : "Next: map columns"}</button>
-    </>
-  ) : (
-    <>
-      <button className="secondary" onClick={() => setStep("sheet")} disabled={busy}>Back</button>
-      <button onClick={doImport} disabled={busy || !blocksOk || !linksOk}>{busy ? "Importing…" : "Import diagram"}</button>
-    </>
-  );
+  const sheetStep = step === "sheet";
+  let missing = null;
+  if (sheetStep && !blocksSel) missing = "Wait for the workbook to be read, then pick the blocks sheet.";
+  else if (!sheetStep && !blocksOk) missing = "Map an ID or a name column for the blocks to import.";
+  else if (!sheetStep && !linksOk) missing = "Map the connections sheet's columns, or choose None.";
 
   return (
-    <Modal title={`Import RBD from ${file.name}`} className="modal-xl" locked={busy} onClose={onClose} footer={footer}>
+    <FormModal title={`Import RBD from ${file.name}`} className="modal-xl"
+               submitLabel={sheetStep ? "Next: map columns" : "Import diagram"} pendingLabel={sheetStep ? "Reading…" : "Importing…"}
+               canSubmit={sheetStep ? !!blocksSel : !!(blocksOk && linksOk)} missing={missing}
+               onBack={sheetStep ? null : () => setStep("sheet")}
+               onClose={onClose} onSubmit={sheetStep ? toMapping : doImport}>
       {step === "sheet" && (
         <div className="fit-step">
           <p className="text-muted m-0">
             {message || "This workbook isn't laid out like Reliafy's RBD template."} Pick the sheet that lists
             the blocks (one row per block) and its header row, then map its columns.{" "}
-            <button className="link" onClick={() => downloadRbdTemplate().catch((e) => setError(e.message))}>
+            <button className="link" onClick={() => downloadRbdTemplate().catch((e) => setReadError(e.message))}>
               Download the template
             </button>
           </p>
@@ -158,7 +140,7 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
           </div>
         </div>
       )}
-      {error && <Callout tone="danger" ref={errorRef}>{error}</Callout>}
-    </Modal>
+      {readError && <Callout tone="danger">{readError}</Callout>}
+    </FormModal>
   );
 }
