@@ -336,8 +336,9 @@
 .rsw-count { font-size: var(--fs-12); margin-left: 0; }
 .rsw .rsw-edit[aria-invalid="true"] { border-color: var(--danger); }
 
-/* Where the rows would be when there are none (an EmptyState). */
-.rsw-blank {
+/* Where the rows would be when there are none (an EmptyState). Its own class:
+   .rsw-blank is the italic "(no description yet)" placeholder in a row and the panel title. */
+.rsw-norows {
   position: absolute;
   left: 0;
   right: 0;
