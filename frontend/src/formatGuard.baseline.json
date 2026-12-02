@@ -1,0 +1,783 @@
+{
+  "note": "Per-file counts of number formatting outside format.js when the guard came in (December 2026). It may only shrink: see src/formatGuard.test.js.",
+  "files": {
+    "addCounter.js": {
+      "toLocaleString": 1
+    },
+    "ageNow.js": {
+      "toLocaleString": 1
+    },
+    "agent.js": {
+      "toPrecision": 2
+    },
+    "altFrame.js": {
+      "toLocaleString": 3,
+      "toPrecision": 1
+    },
+    "analysisInputs.js": {
+      "toPrecision": 1
+    },
+    "assetMerge.js": {
+      "toLocaleString": 1
+    },
+    "assetTree.js": {
+      "toLocaleString": 2
+    },
+    "bulkSetup.js": {
+      "toLocaleString": 1
+    },
+    "ccfModels.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "classCosts.js": {
+      "toLocaleString": 2
+    },
+    "components/AcceleratedTestPlan.jsx": {
+      "toPrecision": 3
+    },
+    "components/AddCounter.jsx": {
+      "toLocaleString": 1
+    },
+    "components/AdjustModelPanel.jsx": {
+      "toPrecision": 1
+    },
+    "components/AltCalculator.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/ApiReference.jsx": {
+      "typed level": 1
+    },
+    "components/AvailabilityCompare.jsx": {
+      "toLocaleString": 2,
+      "toPrecision": 1
+    },
+    "components/AvailabilityCosts.jsx": {
+      "toLocaleString": 5,
+      "toPrecision": 3
+    },
+    "components/AvailabilityPolicies.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 2
+    },
+    "components/BulkSetup.jsx": {
+      "toLocaleString": 5
+    },
+    "components/Calculator.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/CcfModal.jsx": {
+      "toPrecision": 5
+    },
+    "components/ChatPanel.jsx": {
+      "toLocaleString": 1
+    },
+    "components/ClassFleet.jsx": {
+      "toLocaleString": 1
+    },
+    "components/ColumnFilter.jsx": {
+      "toLocaleString": 1
+    },
+    "components/CompareGroups.jsx": {
+      "toLocaleString": 8,
+      "toPrecision": 1
+    },
+    "components/CompareResult.jsx": {
+      "typed level": 1
+    },
+    "components/CounterReadings.jsx": {
+      "toLocaleString": 1
+    },
+    "components/DatasetAllRows.jsx": {
+      "toLocaleString": 3
+    },
+    "components/DatasetPartInput.jsx": {
+      "toLocaleString": 1
+    },
+    "components/DatasetPicker.jsx": {
+      "toLocaleString": 1
+    },
+    "components/DatasetSplit.jsx": {
+      "toLocaleString": 2
+    },
+    "components/DegradationInducedLife.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/DegradationResultView.jsx": {
+      "toLocaleString": 2
+    },
+    "components/DemoShapeSource.jsx": {
+      "toPrecision": 1
+    },
+    "components/ExcelSheetPicker.jsx": {
+      "toLocaleString": 2
+    },
+    "components/FailureLinks.jsx": {
+      "toLocaleString": 2
+    },
+    "components/FailureRanking.jsx": {
+      "toLocaleString": 2,
+      "typed level": 1
+    },
+    "components/FailureReportsPanel.jsx": {
+      "toLocaleString": 1
+    },
+    "components/FfiResult.jsx": {
+      "typed level": 1
+    },
+    "components/FleetAlertsCard.jsx": {
+      "toLocaleString": 1
+    },
+    "components/FleetItemsImport.jsx": {
+      "toLocaleString": 1
+    },
+    "components/ForecastDetails.jsx": {
+      "toLocaleString": 5,
+      "typed level": 1
+    },
+    "components/GoodnessOfFit.jsx": {
+      "toLocaleString": 2
+    },
+    "components/IntervalCalculator.jsx": {
+      "toPrecision": 2
+    },
+    "components/JointResultView.jsx": {
+      "typed level": 2
+    },
+    "components/LifeModelModal.jsx": {
+      "toPrecision": 1
+    },
+    "components/LifeSummary.jsx": {
+      "toLocaleString": 5,
+      "Intl.NumberFormat": 1
+    },
+    "components/LifetimesView.jsx": {
+      "toLocaleString": 6
+    },
+    "components/LsaPanel.jsx": {
+      "toLocaleString": 1
+    },
+    "components/MaintenanceTask.jsx": {
+      "toLocaleString": 1,
+      "typed level": 1
+    },
+    "components/MeasurementTable.jsx": {
+      "toPrecision": 1
+    },
+    "components/MissionAnswers.jsx": {
+      "toLocaleString": 1
+    },
+    "components/MissionPane.jsx": {
+      "toPrecision": 1
+    },
+    "components/ModelCharacteristics.jsx": {
+      "toPrecision": 1
+    },
+    "components/ModelPicker.jsx": {
+      "toPrecision": 2
+    },
+    "components/NewDatasetModal.jsx": {
+      "toLocaleString": 2
+    },
+    "components/OneShotFields.jsx": {
+      "typed level": 1
+    },
+    "components/OperatingPlanPane.jsx": {
+      "toLocaleString": 1
+    },
+    "components/OperationsTable.jsx": {
+      "toLocaleString": 1
+    },
+    "components/OutageHistory.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/PriorFit.jsx": {
+      "typed level": 1
+    },
+    "components/ProbabilityPlot.jsx": {
+      "toLocaleString": 1
+    },
+    "components/ProductSummary.jsx": {
+      "toLocaleString": 2
+    },
+    "components/PublicRbd.jsx": {
+      "toPrecision": 1
+    },
+    "components/RbdBand.jsx": {
+      "toLocaleString": 3,
+      "toPrecision": 3
+    },
+    "components/RbdBlockCosts.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 3
+    },
+    "components/RbdCalculator.jsx": {
+      "toLocaleString": 5,
+      "toPrecision": 8
+    },
+    "components/RbdCheapestDesign.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/RbdCompareDesigns.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/RbdDesignPanel.jsx": {
+      "toLocaleString": 2,
+      "toPrecision": 4
+    },
+    "components/RbdEditor.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RbdFaultTree.jsx": {
+      "toLocaleString": 2,
+      "toPrecision": 1
+    },
+    "components/RbdIntervals.jsx": {
+      "toLocaleString": 2,
+      "toPrecision": 4
+    },
+    "components/RbdMeasures.jsx": {
+      "toLocaleString": 3
+    },
+    "components/RbdNetworkPanel.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RbdNextFailure.jsx": {
+      "toLocaleString": 2,
+      "toPrecision": 1
+    },
+    "components/RbdNodes.jsx": {
+      "toPrecision": 2
+    },
+    "components/RbdPhasesResult.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RbdTargets.jsx": {
+      "toPrecision": 1
+    },
+    "components/RcmFunctionStandards.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RcmImportModal.jsx": {
+      "toLocaleString": 3
+    },
+    "components/RcmModeTasks.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RcmPositionPanel.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RcmStudyWorksheet.jsx": {
+      "toLocaleString": 5
+    },
+    "components/RcmWorksheet.jsx": {
+      "toLocaleString": 4
+    },
+    "components/ReadingEditor.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RecurrentCalculator.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 2
+    },
+    "components/RecurrentData.jsx": {
+      "toLocaleString": 1,
+      "typed level": 4
+    },
+    "components/RecurrentProjection.jsx": {
+      "toLocaleString": 1
+    },
+    "components/RegressionChecks.jsx": {
+      "toLocaleString": 2
+    },
+    "components/SignalSnapshotForm.jsx": {
+      "toLocaleString": 2
+    },
+    "components/SignalStorage.jsx": {
+      "toLocaleString": 1
+    },
+    "components/SignalsPanel.jsx": {
+      "toLocaleString": 2
+    },
+    "components/StandbySettings.jsx": {
+      "toLocaleString": 1
+    },
+    "components/StatusMeanings.jsx": {
+      "toLocaleString": 2
+    },
+    "components/TaskOptimisePane.jsx": {
+      "toPrecision": 1
+    },
+    "components/TaskTreeTable.jsx": {
+      "toLocaleString": 1
+    },
+    "components/TrackedItemsPanel.jsx": {
+      "toLocaleString": 1
+    },
+    "components/TreeControlsMenu.jsx": {
+      "toLocaleString": 2
+    },
+    "components/TreePane.jsx": {
+      "toLocaleString": 3
+    },
+    "components/TreeSummary.jsx": {
+      "toLocaleString": 11
+    },
+    "components/TvcResult.jsx": {
+      "toLocaleString": 2,
+      "toPrecision": 4
+    },
+    "components/TwoClockLife.jsx": {
+      "typed level": 1
+    },
+    "components/TwoClockResult.jsx": {
+      "typed level": 1
+    },
+    "components/WearProcessView.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/WhatToImprove.jsx": {
+      "toLocaleString": 4,
+      "toPrecision": 3
+    },
+    "components/XRangeWarning.jsx": {
+      "toLocaleString": 2
+    },
+    "components/ZeroFailureBound.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/alt/AltData.jsx": {
+      "toLocaleString": 1
+    },
+    "components/alt/AltDiagnostics.jsx": {
+      "toLocaleString": 1
+    },
+    "components/availabilityPrecision.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "components/calcRail.js": {
+      "toPrecision": 1
+    },
+    "components/model/DataTab.jsx": {
+      "toLocaleString": 3
+    },
+    "components/model/Diagnostics.jsx": {
+      "toLocaleString": 2
+    },
+    "components/model/Effects.jsx": {
+      "toLocaleString": 3
+    },
+    "components/useTreeRcm.js": {
+      "toLocaleString": 1
+    },
+    "covariate.js": {
+      "toPrecision": 1
+    },
+    "csv.js": {
+      "toPrecision": 1
+    },
+    "dataModel.js": {
+      "toLocaleString": 1
+    },
+    "datasetFit.js": {
+      "toLocaleString": 2
+    },
+    "datasetPicker.js": {
+      "toLocaleString": 1
+    },
+    "datasetReading.js": {
+      "toLocaleString": 1
+    },
+    "decisionCheck.js": {
+      "toLocaleString": 2
+    },
+    "degradationFrame.js": {
+      "toLocaleString": 2
+    },
+    "evidenceCandidates.js": {
+      "toLocaleString": 2
+    },
+    "explorerMeasurements.js": {
+      "toLocaleString": 2
+    },
+    "explorerMissions.js": {
+      "toLocaleString": 7,
+      "toPrecision": 3
+    },
+    "explorerModels.js": {
+      "toLocaleString": 9,
+      "toPrecision": 3
+    },
+    "explorerOperations.js": {
+      "toLocaleString": 1
+    },
+    "explorerRcm.js": {
+      "toLocaleString": 5
+    },
+    "explorerTasks.js": {
+      "toLocaleString": 5
+    },
+    "failureCosts.js": {
+      "toLocaleString": 2,
+      "toPrecision": 2
+    },
+    "failureRanking.js": {
+      "toLocaleString": 2,
+      "typed level": 1
+    },
+    "failureReports.js": {
+      "toLocaleString": 3
+    },
+    "faultTree.js": {
+      "toPrecision": 1
+    },
+    "fitDialog.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "fleetItemsImport.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "fleetUsage.js": {
+      "toPrecision": 1
+    },
+    "fmea.js": {
+      "toPrecision": 1
+    },
+    "fmeaWorksheet.js": {
+      "toLocaleString": 1
+    },
+    "forecastDetails.js": {
+      "toLocaleString": 4,
+      "typed level": 2
+    },
+    "forecastLines.js": {
+      "toPrecision": 4,
+      "typed level": 6
+    },
+    "howOften.js": {
+      "toLocaleString": 2
+    },
+    "intervalBasis.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "libraryModels.js": {
+      "toLocaleString": 2,
+      "toPrecision": 1
+    },
+    "lifeBound.js": {
+      "toLocaleString": 1
+    },
+    "lifeData.js": {
+      "toLocaleString": 12
+    },
+    "lifeResults.js": {
+      "toLocaleString": 4,
+      "toPrecision": 2
+    },
+    "lifetimes.js": {
+      "toLocaleString": 8
+    },
+    "likeParts.js": {
+      "toLocaleString": 1
+    },
+    "lsaTab.js": {
+      "toLocaleString": 1
+    },
+    "maintainability.js": {
+      "toLocaleString": 1
+    },
+    "maintenanceConditions.js": {
+      "toPrecision": 1
+    },
+    "maintenanceFields.js": {
+      "toLocaleString": 1
+    },
+    "maintenanceForecast.js": {
+      "toLocaleString": 1
+    },
+    "maintenanceItemClasses.js": {
+      "toPrecision": 1
+    },
+    "maintenanceStructure.js": {
+      "toPrecision": 1
+    },
+    "maintenanceText.js": {
+      "toLocaleString": 1
+    },
+    "menuStandard.js": {
+      "toLocaleString": 1
+    },
+    "missionSetup.js": {
+      "toLocaleString": 2,
+      "toPrecision": 1
+    },
+    "modelAdjust.js": {
+      "typed level": 1
+    },
+    "modelFrame.js": {
+      "toLocaleString": 10,
+      "Intl.NumberFormat": 1
+    },
+    "modelNext.js": {
+      "toPrecision": 1
+    },
+    "oneShot.js": {
+      "toPrecision": 3
+    },
+    "operatingContext.js": {
+      "toLocaleString": 4
+    },
+    "operatingPlan.js": {
+      "toLocaleString": 7
+    },
+    "overhaulReplace.js": {
+      "toPrecision": 1
+    },
+    "percent.js": {
+      "toPrecision": 2
+    },
+    "plotTheme.js": {
+      "toLocaleString": 1,
+      "toPrecision": 3
+    },
+    "positionClass.js": {
+      "toLocaleString": 2
+    },
+    "positionForecast.js": {
+      "toLocaleString": 3,
+      "toPrecision": 1
+    },
+    "positionStrategy.js": {
+      "toPrecision": 1
+    },
+    "predictions.js": {
+      "toLocaleString": 1,
+      "Intl.NumberFormat": 1
+    },
+    "products.js": {
+      "toLocaleString": 5
+    },
+    "quickForecast.js": {
+      "toLocaleString": 3,
+      "typed level": 2
+    },
+    "rateCheck.js": {
+      "toPrecision": 1
+    },
+    "rbdAgesNow.js": {
+      "toPrecision": 1
+    },
+    "rbdAtTime.js": {
+      "typed level": 1
+    },
+    "rbdCalcText.js": {
+      "toLocaleString": 3,
+      "toPrecision": 5
+    },
+    "rbdCapacity.js": {
+      "toPrecision": 1
+    },
+    "rbdMaintenancePlan.js": {
+      "toLocaleString": 1,
+      "toPrecision": 6
+    },
+    "rbdMission.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "rbdOwnership.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "rbdPlaceholders.js": {
+      "toLocaleString": 1
+    },
+    "rbdTvc.js": {
+      "toPrecision": 2
+    },
+    "rcmDelete.js": {
+      "toLocaleString": 1
+    },
+    "rcmImport.js": {
+      "toLocaleString": 1
+    },
+    "rcmIntervals.js": {
+      "toLocaleString": 1,
+      "toPrecision": 4
+    },
+    "rcmNotes.js": {
+      "toLocaleString": 2
+    },
+    "rcmStudyWorksheet.js": {
+      "toLocaleString": 9
+    },
+    "rcmTreeRoots.js": {
+      "toLocaleString": 4
+    },
+    "rcmWorksheet.js": {
+      "toLocaleString": 14
+    },
+    "recurrentResults.js": {
+      "toLocaleString": 6
+    },
+    "recurrentStock.js": {
+      "toLocaleString": 1
+    },
+    "redundancy.js": {
+      "toPrecision": 2
+    },
+    "requirement.js": {
+      "toLocaleString": 1
+    },
+    "signals.js": {
+      "toLocaleString": 4,
+      "toPrecision": 1
+    },
+    "sparesForecast.js": {
+      "toLocaleString": 2,
+      "toPrecision": 1
+    },
+    "standbyWords.js": {
+      "toPrecision": 1
+    },
+    "summaryRollup.js": {
+      "toLocaleString": 4
+    },
+    "taskExtras.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "taskMeasurement.js": {
+      "toLocaleString": 1
+    },
+    "taskOptimise.js": {
+      "toLocaleString": 2,
+      "toPrecision": 1
+    },
+    "taskRestoration.js": {
+      "toPrecision": 4
+    },
+    "taskSupport.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1,
+      "typed level": 1
+    },
+    "taskTwins.js": {
+      "toLocaleString": 2
+    },
+    "testPlanning.js": {
+      "toLocaleString": 1,
+      "toPrecision": 1
+    },
+    "treeDelete.js": {
+      "toLocaleString": 1
+    },
+    "treeSheet.js": {
+      "toLocaleString": 3
+    },
+    "tvcData.js": {
+      "toLocaleString": 4,
+      "toPrecision": 1
+    },
+    "twoClocks.js": {
+      "toPrecision": 1
+    },
+    "useOnSeveral.js": {
+      "toLocaleString": 2
+    },
+    "views/AltLibrary.jsx": {
+      "toLocaleString": 1
+    },
+    "views/AssetExplorer.jsx": {
+      "toLocaleString": 3
+    },
+    "views/BillingPage.jsx": {
+      "toLocaleString": 2
+    },
+    "views/DatasetPage.jsx": {
+      "toLocaleString": 3
+    },
+    "views/DatasetsHome.jsx": {
+      "toLocaleString": 1
+    },
+    "views/DegradationNewPage.jsx": {
+      "toLocaleString": 1
+    },
+    "views/FaultTreeEditor.jsx": {
+      "toPrecision": 1
+    },
+    "views/FleetForecastPage.jsx": {
+      "toLocaleString": 2
+    },
+    "views/FleetTrackingHome.jsx": {
+      "toLocaleString": 1
+    },
+    "views/ForecastTool.jsx": {
+      "toLocaleString": 9,
+      "toPrecision": 2,
+      "typed level": 3
+    },
+    "views/JointHome.jsx": {
+      "toLocaleString": 2
+    },
+    "views/JointNewPage.jsx": {
+      "toLocaleString": 2
+    },
+    "views/LibraryPages.jsx": {
+      "toLocaleString": 1
+    },
+    "views/MaintenanceLists.jsx": {
+      "toLocaleString": 1,
+      "toPrecision": 1,
+      "typed level": 1
+    },
+    "views/MaintenancePackage.jsx": {
+      "toLocaleString": 3
+    },
+    "views/MaintenanceWorkOrder.jsx": {
+      "toLocaleString": 1
+    },
+    "views/NewModelPage.jsx": {
+      "toLocaleString": 1
+    },
+    "views/PublicArtifact.jsx": {
+      "toLocaleString": 2
+    },
+    "views/RbdHome.jsx": {
+      "toLocaleString": 2
+    },
+    "views/RbdRunsCompare.jsx": {
+      "toLocaleString": 1
+    },
+    "views/RbdRunsDetail.jsx": {
+      "toLocaleString": 1
+    },
+    "views/RcmHome.jsx": {
+      "toLocaleString": 1
+    },
+    "views/RecurrentLibrary.jsx": {
+      "toLocaleString": 2
+    },
+    "views/RecurrentNewPage.jsx": {
+      "toLocaleString": 1
+    },
+    "views/SettingsPage.jsx": {
+      "toLocaleString": 1
+    },
+    "views/StrategyTracking.jsx": {
+      "toLocaleString": 1
+    }
+  }
+}

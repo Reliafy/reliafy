@@ -2,6 +2,8 @@
 // three significant figures, and no scientific notation for everyday sizes
 // (0.001 up to 10 million). Callers format; components only display.
 
+import { levelPct } from "./levels.js";
+
 const MISSING = "—";
 
 // 4573.2 → "4,570"; 580.28 → "580"; 0.58371 → "0.584"; 12 → "12";
@@ -134,4 +136,80 @@ export function formatCell(cell) {
   if (!Number.isFinite(n) || Number.isInteger(n)) return text;
   const digits = text.replace(/e.*$/i, "").replace(/[-.\s]/g, "").replace(/^0+/, "");
   return digits.length > 4 ? formatNumber(n, { sig: 4 }) : text;
+}
+
+// ---------------------------------------------------------------------------
+// Ranges and bounds: the one wording (design system README, "Bounds"; guideline
+// docs/design-system/components/format.md).
+
+// A bound end as text: a number goes through `fmt`; text someone already
+// formatted passes as it is. null for anything that can't be shown (missing,
+// NaN, ±Infinity, or text that is only a stand-in such as "—").
+function boundPart(v, fmt) {
+  if (v == null || v === "") return null;
+  if (typeof v === "string") {
+    const t = v.trim();
+    return !t || t === MISSING || /^[-+]?(nan|infinity|∞)$/i.test(t) ? null : t;
+  }
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  const s = fmt(n);
+  return s == null || s === "" || s === MISSING ? null : String(s);
+}
+
+// A unit after a shown number: "1 hour" when the number is exactly "1".
+const withUnit = (s, unit) => (unit ? `${s} ${s === "1" ? singularUnit(unit) : unit}` : s);
+
+// A range between two numbers: (980, 1450) → "980–1,450". Either end negative
+// reads "−5 to 3" so the dash can't be taken for a minus. "—" if either end is
+// missing or not finite. `fmt` formats each end (formatNumber by default).
+export function formatRange(lo, hi, fmt = formatNumber) {
+  const a = boundPart(lo, fmt);
+  const b = boundPart(hi, fmt);
+  if (a == null || b == null) return MISSING;
+  return /^[-−]/.test(a) || /^[-−]/.test(b) ? `${a} to ${b}` : `${a}–${b}`;
+}
+
+// The level as shown: 0.9 → "90%"; a percentage (95) is read as one; anything
+// else is the app's one level. levels.js writes the text.
+function levelText(level) {
+  const v = Number(level);
+  if (level == null || level === "" || !Number.isFinite(v)) return levelPct(undefined);
+  return levelPct(v > 1 && v <= 100 ? v / 100 : v);
+}
+
+// A value with its bound, in one of the README's two layouts. `side` is "two"
+// (an interval), "lower" (a one-sided lower bound: a life, a chance of
+// surviving) or "upper" (a one-sided upper bound: a chance of failing).
+// `level` is a fraction (0.9) or percentage (90); the text comes from
+// levels.js. `unit` is written once, after the number or range. `fmt` formats
+// numbers (formatNumber by default); a bound or value already formatted as
+// text passes through as it is.
+//
+//   form "row" (a Panel fact row or table cell; the value sits on its own line):
+//     "980–1,450 h · 90% two-sided", "≥ 980 h · 90% one-sided", "≤ 4% · 90% one-sided"
+//     "" when the side's bound is missing (the value stands alone).
+//   form "sentence" (running text):
+//     "1,200 h (980 to 1,450, 90% two-sided)", "1,200 h (at least 980, 90% one-sided)",
+//     "3% (at most 4%, 90% one-sided)"; the value alone when the bound is missing,
+//     "—" when the value is.
+//
+// A two-sided interval missing an end (or with an infinite end) isn't shown as
+// one-sided: its level would be wrong. The value then stands alone.
+export function formatBound(value, { lower = null, upper = null } = {}, { side = "two", level, unit = "", form = "row", fmt = formatNumber } = {}) {
+  const pct = levelText(level);
+  const lo = boundPart(lower, fmt);
+  const hi = boundPart(upper, fmt);
+  if (form === "sentence") {
+    const v = boundPart(value, fmt);
+    if (v == null) return MISSING;
+    const head = withUnit(v, unit);
+    if (side === "lower") return lo != null ? `${head} (at least ${lo}, ${pct} one-sided)` : head;
+    if (side === "upper") return hi != null ? `${head} (at most ${hi}, ${pct} one-sided)` : head;
+    return lo != null && hi != null ? `${head} (${lo} to ${hi}, ${pct} two-sided)` : head;
+  }
+  if (side === "lower") return lo != null ? `≥ ${withUnit(lo, unit)} · ${pct} one-sided` : "";
+  if (side === "upper") return hi != null ? `≤ ${withUnit(hi, unit)} · ${pct} one-sided` : "";
+  if (lo == null || hi == null) return "";
+  return `${withUnit(formatRange(lo, hi, fmt), unit)} · ${pct} two-sided`;
 }

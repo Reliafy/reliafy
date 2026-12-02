@@ -1,5 +1,6 @@
 // The shared detail Panel's rules (Panel.jsx), kept apart so they can be tested without React.
 // Guideline: docs/design-system/components/panel.md.
+import { formatBound } from "../format.js";
 
 // Where a Panel sits:
 //   side    beside a table, tree or canvas (a click opens it)
@@ -45,16 +46,12 @@ export function visibleFacts(facts) {
   return (facts || []).filter((f) => f && f.value != null && f.value !== "" && f.value !== false);
 }
 
-// The bound under a value, in one rule everywhere: "7,150–9,870 h · 90% two-sided", or for a
-// one-sided bound "≥ 1,640 h · 90% one-sided" (a lower bound on life) / "≤ 4% · 90% one-sided".
-// `lo` and `hi` are already formatted; `level` is a fraction or a percentage.
+// The bound under a value, in the row form: "7,150–9,870 h · 90% two-sided", or for a one-sided
+// bound "≥ 1,640 h · 90% one-sided" (a lower bound on life) / "≤ 4% · 90% one-sided". `lo` and
+// `hi` are already formatted; `level` is a fraction or a percentage. format.js's formatBound
+// writes it (the one bound wording); new code calls formatBound directly.
 export function boundText({ lo = null, hi = null, unit = "", level = 0.9, side = "two" } = {}) {
-  const pct = `${Math.round(level <= 1 ? level * 100 : level)}%`;
-  const u = unit ? ` ${unit}` : "";
-  if (side === "lower" && lo != null) return `≥ ${lo}${u} · ${pct} one-sided`;
-  if (side === "upper" && hi != null) return `≤ ${hi}${u} · ${pct} one-sided`;
-  if (lo != null && hi != null) return `${lo}–${hi}${u} · ${pct} two-sided`;
-  return "";
+  return formatBound(null, { lower: lo, upper: hi }, { side, level, unit, form: "row" });
 }
 
 // A folded section says what's inside ("2 positions · 1 RBD"); open, the body shows instead.

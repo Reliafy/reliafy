@@ -1,0 +1,99 @@
+# Numbers, units and bounds (`format.js`)
+
+Every number a person reads is written by `frontend/src/format.js`, in its one locale (comma thousands, point decimals, whatever the browser's language), and every bound's level by `frontend/src/levels.js`. Callers format; components only display. Tested in `format.test.js`; `formatGuard.test.js` stops number formatting of a file's own from growing (see [Guard](#guard)). Dates are a separate rule: `dates.js` ("1 Nov 2026", "14:05"), guarded by `dates.test.js`.
+
+## Which helper
+
+| The number | Helper | Example |
+|---|---|---|
+| A measured or fitted value | `formatNumber(v, { sig = 3 })` | 4573.2 → "4,570"; 0.58371 → "0.584"; 2.5e8 → "2.5e8" |
+| The same, with its unit | `formatWithUnit(v, unit, opts)` | (4573.2, "hours") → "4,570 hours"; (1, "hours") → "1 hour" |
+| A count (rows, units, failures) | `formatCount(v)` | 12345 → "12,345" (never rounded) |
+| A value someone acts on, never scientific | `formatPlain(v, { sig })` | 2.01e-7 → "0.000000201" |
+| A very small or large constant, for reading | `formatReadable(v)` | "5.16 × 10⁻²⁶" |
+| A fraction as a percentage | `formatPercent(f, { sig = 2 })` | 0.5714 → "57%"; 0.0532 → "5.3%" |
+| A chance near 0 or 100% | `formatChanceSig(f, { sig = 3 })` | 0.99973 → "99.973%" (never rounds up to 100%) |
+| A chance as a whole percentage | `formatChance(f)` | ">99%", "<1%" |
+| A target as typed | `formatTarget(f)` | 0.995 → "99.5%" |
+| A data cell in a preview table | `formatCell(cell)` | long fractions at four figures; ids untouched |
+| **A range** | `formatRange(lo, hi, fmt)` | (980, 1450) → "980–1,450"; (−5, 3) → "-5 to 3" |
+| **A value with its bound** | `formatBound(value, { lower, upper }, { side, level, unit, form, fmt })` | below |
+
+Missing, `NaN` and infinite values never show raw: the helpers give "—" (or leave the bound out).
+
+## Bounds: `formatBound`
+
+The level rule (`levels.js`) picks the side: a life (B-life, mean or median life, life left) and a chance of surviving get a one-sided **lower** bound, a chance of failing a one-sided **upper** bound, everything else (parameters, ratios, rates, forecast ranges, plotted bands) a **two-sided** interval. `ruleBound(fn)` gives the side for a function.
+
+```js
+formatBound(value, { lower, upper }, {
+  side: "two" | "lower" | "upper",   // default "two"
+  level,                              // a fraction (0.9) or percentage (90); default the app's 90%
+  unit,                               // written once
+  form: "row" | "sentence",           // default "row"
+  fmt,                                // formats each number; default formatNumber
+});
+```
+
+- `level` text always comes from `levels.js` (`levelPct`): 0.9 → "90%", 0.955 → "95.5%". Never type "90%" yourself. Pass the result's own level (`ciLevelOf(result)`, a bound's `confidence`) when it has one.
+- `fmt` formats numbers: `(n) => formatNumber(n, { sig: 4 })` to compare close values, `formatPercent` or `formatChanceSig` for chances (the % then goes on every number, so leave `unit` empty). A value or bound passed as text is taken as already formatted.
+
+### Row form
+
+Only where the bound has its own line or cell: a `Panel` fact row (the value on the line above), a table cell. `boundText` in `panel.js` is this form for older callers.
+
+| side | Output |
+|---|---|
+| two | `980–1,450 h · 90% two-sided` |
+| lower | `≥ 980 h · 90% one-sided` |
+| upper | `≤ 4% · 90% one-sided` |
+
+The unit goes once, after the range or number. With the side's bound missing (or a two-sided interval missing an end, or an end infinite) it gives `""`: the value stands alone, and nothing is relabelled one-sided (its level would be wrong).
+
+### Sentence form
+
+Everywhere else: running text, summaries, result sentences.
+
+| side | Output |
+|---|---|
+| two | `1,200 h (980 to 1,450, 90% two-sided)` |
+| lower | `1,200 h (at least 980, 90% one-sided)` |
+| upper | `2.1% (at most 3.4%, 90% one-sided)` |
+
+The unit goes once, after the value. With the bound missing it gives the value alone (`1,200 h`); with the value missing, "—".
+
+### Examples
+
+```js
+import { formatBound, formatChanceSig, formatNumber, formatWithUnit } from "../format.js";
+import { ciLevelOf } from "../levels.js";
+
+// A B10 life in a Panel fact: value on its row, the bound under it.
+{ label: "B10 life", value: formatWithUnit(b10.value, unit),
+  bound: formatBound(b10.value, { lower: b10.lower }, { side: "lower", level: b10.confidence, unit }) || null }
+
+// A parameter's interval in a table cell.
+formatBound(beta, { lower: ci[0], upper: ci[1] }, { level: ciLevelOf(result) })   // "1.38–2 · 90% two-sided" (beta 1.6, ci [1.38, 2.0])
+
+// A chance of surviving in a sentence (four figures).
+formatBound(0.9359, { lower: 0.87109 }, { side: "lower", form: "sentence", fmt: (n) => formatNumber(n, { sig: 4 }) })
+// "0.9359 (at least 0.8711, 90% one-sided)"
+
+// A chance of failing as percentages.
+formatBound(0.021, { upper: 0.034 }, { side: "upper", form: "sentence", fmt: (n) => formatChanceSig(n) })
+// "2.1% (at most 3.4%, 90% one-sided)"
+```
+
+Never write any other wording: no "X (90% two-sided A–B)", "(≥ X at 90%, one-sided)", "at 90%", "≥" in a sentence or "to" in a row.
+
+## Don't
+
+- Call `toLocaleString()` on a number, bare (a German browser shows "1.234" for 1,234) or with a locale of its own ("en-AU", "en-GB", "en-US"). Use `formatNumber` or `formatCount`.
+- Make an `Intl.NumberFormat` outside `format.js`.
+- Call `toPrecision` for display. `formatNumber(v, { sig })` rounds to significant figures with separators.
+- Write a local `sig`, `fmt` or `fmtLife` helper: add a case to `format.js` instead.
+- Type "90%" next to "one-sided" or "two-sided". Use `formatBound`, or `LEVEL_TEXT` / `levelPct` where the text isn't a bound.
+
+## Guard
+
+`frontend/src/formatGuard.test.js` counts, in each file under `frontend/src` (tests and `format.js` aside, comment lines skipped): `toLocaleString(` calls, `Intl.NumberFormat`, `toPrecision(`, and a typed "90%" beside "one-sided" / "two-sided". `formatGuard.baseline.json` holds the counts when the guard came in; a file may never go over its count, and a file not listed must have none. When you move a file onto `format.js`, lower its count in the same PR (or run `UPDATE_FORMAT_BASELINE=1 node --test src/formatGuard.test.js`, which refuses to raise any count). Moving a screen can change how a number rounds: that's an intentional change, listed in What's new.
