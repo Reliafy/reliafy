@@ -5,6 +5,7 @@ import {
 } from "../api.js";
 import { Field, FormModal, today as workspaceToday } from "./MaintenanceParts.jsx";
 import Plot from "./Plot.jsx";
+import Panel from "./Panel.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { usePanelMenu } from "../panelMenu.js";
 import {
@@ -23,7 +24,7 @@ import { Select } from "./ui/Controls.jsx";
 // tab's monthly bars, the dialogs to record a use (Record use…: another date,
 // the cost, a note) and to add a consumable at a position (Add a consumable…:
 // a part from the register, or a new one by name and unit), and a consumable
-// in full in the tab (?consumable=<key>, with "← Measurements" back): "What's
+// in full beside the tab (?consumable=<key>, in the row's Panel): "What's
 // been added over time", monthly bars, every addition with its work order or
 // "by hand" and cost, the year's total, and the LSA's dose beside what was used.
 
@@ -132,10 +133,6 @@ export function AddConsumableModal({ position, onClose, onDone }) {
   );
 }
 
-const Back = ({ onBack }) => (
-  <button type="button" className="link mv-back" onClick={onBack}>← Measurements</button>
-);
-
 // A consumable in full: its key is "<position id>:part:<id>" or "<position id>:name:<name>".
 export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = null }) {
   const confirm = useConfirm();
@@ -153,15 +150,14 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
     c.listing_id ? { id: "retire", label: "Retire…", onSelect: () => confirm({
       title: `Retire ${c.name} here?`, body: `It comes off ${c.position.name}'s parts list. What was added stays in its history.`,
       confirmLabel: "Retire", pendingLabel: "Retiring…", failedWhat: "retire it",
-      run: () => removePositionPart(c.listing_id).then(() => { onBack(); return true; }),
+      run: () => removePositionPart(c.listing_id).then(() => { onBack?.(); return true; }),
     }) } : null,
   ].filter(Boolean) : []);
   const months = useMemo(() => (c ? monthlyTotals(c.uses, today, 12) : []), [c, today]);
-  if (!state.loaded) return <div className="td-tab-page mv-view">{onBack && <Back onBack={onBack} />}<Loading /></div>;
+  if (!state.loaded) return <div className="td-tab-page mv-view"><Loading /></div>;
   if (!c) {
     return (
       <div className="td-tab-page mv-view">
-        {onBack && <Back onBack={onBack} />}
         <div className={"card load-failed" + (state.error ? " error" : "")} role={state.error ? "alert" : "status"}>
           {state.error ? `Couldn't load it: ${state.error}` : "Consumable not found here. It may have been retired."}
         </div>
@@ -171,31 +167,20 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
   const last = c.uses[0];
   const st = consumableState(c, today);
   const lsa = lsaComparison(c, today);
+  const inStock = (c.part?.stock || []).filter((x) => x.on_hand > 0);
   return (
     <div className="td-tab-page mv-view">
-      {onBack && <Back onBack={onBack} />}
-      <h3 className="mv-name">{c.name}</h3>
+      
       <p className="lib-date mv-meta">{["Consumable", c.position.name, c.part?.part_number !== c.name && c.part?.part_number, c.unit].filter(Boolean).join(" · ")}</p>
-      <div className="mp-facts" role="group" aria-label="Latest addition and totals">
-        <div className="mp-fact">
-          <span className="mp-fact-label">Last added</span>
-          <span className="mp-fact-value">{last ? qtyText(last.qty, c.unit) : "Never"}</span>
-          {last && <span className="lib-date">{dayText(last.on)} · {byText(last)}</span>}
-        </div>
-        <div className="mp-fact">
-          <span className="mp-fact-label">Last 90 days</span>
-          <span className="mp-fact-value">{st.label}</span>
-          <span className="lib-date">{st.title}</span>
-        </div>
-        <div className="mp-fact">
-          <span className="mp-fact-label">Stock</span>
-          <span className="mp-fact-value">{c.part ? ((c.part.stock || []).filter((s) => s.on_hand > 0).map((s) => qtyText(s.on_hand, c.unit)).join(" + ") || "None") : "Not kept"}</span>
-          <span className="lib-date">{c.part ? (c.part.stock || []).filter((s) => s.on_hand > 0).map((s) => s.location.name).join(", ") || "a use takes no stock" : "not in the parts register"}</span>
-        </div>
-      </div>
+      <Panel.Facts label="Latest addition and totals" facts={[
+        { key: "last", label: "Last added", value: last ? qtyText(last.qty, c.unit) : "Never", bound: last ? `${dayText(last.on)} · ${byText(last)}` : null },
+        { key: "90", label: "Last 90 days", value: st.label, bound: st.title || null },
+        { key: "stock", label: "Stock",
+          value: c.part ? (inStock.map((s) => qtyText(s.on_hand, c.unit)).join(" + ") || "None") : "Not kept",
+          bound: c.part ? inStock.map((s) => s.location.name).join(", ") || "a use takes no stock" : "not in the parts register" },
+      ]} />
 
-      <section className="mv-section" aria-label="What's been added over time">
-        <h4>What&apos;s been added over time</h4>
+      <Panel.Section className="mv-section" title="What's been added over time">
         <p className="mv-summary">{yearTotal(c, today)}</p>
         {lsa.map((line) => <p key={line} className="lib-date mv-summary">{line}</p>)}
         {c.uses.length > 0 && (
@@ -205,10 +190,9 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
                   yaxis: { title: { text: c.unit || "" }, rangemode: "tozero" } }}
                 download={`${c.name} added by month`} />
         )}
-      </section>
+      </Panel.Section>
 
-      <section className="mv-section" aria-label="Additions">
-        <h4>Additions</h4>
+      <Panel.Section className="mv-section" title="Additions" count={c.uses.length || null}>
         {c.uses.length ? (
           <ul className="mv-changes">
             {c.uses.map((u) => (
@@ -225,7 +209,7 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
         ) : (
           <p className="lib-date">Nothing added yet. <button type="button" className="crumb-link" onClick={() => setModal("use")}>Record the first addition</button>.</p>
         )}
-      </section>
+      </Panel.Section>
       {modal === "use" && <ConsumableUseModal consumable={c} onClose={() => setModal(null)} onDone={(row) => { setState((s) => ({ ...s, row })); setModal(null); }} />}
     </div>
   );

@@ -12,6 +12,8 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import { initialSchedule, scheduleBody, scheduleXMax, tvcPath } from "../tvcData.js";
 import "./Tvc.css";
+import Panel from "./Panel.jsx";
+import "./CalcRail.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
@@ -259,8 +261,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
         </div>
 
         <div className="calc-side-rail">
-          <div className="calc-rail-card calc-eval-card">
-            <div className="gofh">Inputs</div>
+          <Panel mode="inline" compact className="calc-rail-panel" title="Inputs">
             <div className="calc-eval-body">
               <SegmentedControl
                 label="What to calculate" size="sm" className="calc-mode"
@@ -357,13 +358,16 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                 </div>
               )}
             </div>
-          </div>
-          {!fill && !hasGiven && <div className="calc-rail-card calc-rail-params">
-            <div className="gofh">Life on this schedule</div>
-            <div className="gofr"><span className="gk">10% failed by (B10)</span><span className="gv">{fmtTime(b10)}</span></div>
-            <div className="gofr"><span className="gk">Half failed by</span><span className="gv">{median != null ? fmtTime(median) : curves ? `after ${fmtTime(curves.x[curves.x.length - 1])}` : "—"}</span></div>
-            {result.tvc?.mean && <div className="gofr"><span className="gk">Mean life</span><span className="gv">{fmtTime(res?.mean)}</span></div>}
-          </div>}
+          </Panel>
+          {!fill && !hasGiven && (
+            <Panel mode="inline" compact className="calc-rail-panel" title="Life on this schedule"
+                   facts={[
+                     { key: "b10", label: "10% failed by (B10)", value: fmtTime(b10) },
+                     { key: "median", label: "Half failed by",
+                       value: median != null ? fmtTime(median) : curves ? `after ${fmtTime(curves.x[curves.x.length - 1])}` : "—" },
+                     result.tvc?.mean && { key: "mean", label: "Mean life", value: fmtTime(res?.mean) },
+                   ]} />
+          )}
         </div>
       </div>
     </div>

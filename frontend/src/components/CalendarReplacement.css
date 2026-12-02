@@ -15,7 +15,6 @@
 }
 .cal-remove { align-self: center; }
 .cal-advanced { margin-top: var(--space-4); }
-.cal-advanced summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-14); }
 .cal-block { margin-top: var(--space-6); }
 .cal-block h3 { margin: 0 0 var(--space-2); font-size: var(--fs-16); }
 .cal-rule { margin: 0; padding-left: var(--space-5); line-height: 1.6; }

@@ -529,7 +529,6 @@ button.maint-toggle {
 .wor-detail { overflow-wrap: anywhere; }
 .wor-input { width: 9rem; max-width: 100%; }
 .wor-other { margin-top: var(--space-2); }
-.wor-other summary { cursor: pointer; padding: var(--space-1) 0; }
 .wor-taken-head { font-size: var(--fs-16); margin: var(--space-3) 0 var(--space-1); }
 .maint-line-readings { margin-left: var(--space-2); }
 
@@ -630,14 +629,8 @@ button.maint-toggle {
   gap: var(--space-2);
   max-width: 900px;
 }
-.field-report-panel {
-  border-top: 1px solid var(--border);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-}
-.field-report-panel h3 {
-  margin: 0 0 var(--space-2);
-}
+/* The open report: a Panel inline (Panel.jsx) under the table. */
+.field-report-panel { margin-top: var(--space-3); }
 .field-report-name {
   min-width: 200px;
 }
@@ -657,15 +650,6 @@ tr.field-report-open {
 }
 .field-report-sound audio {
   max-width: 100%;
-}
-.field-report-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.field-report-actions .grow {
-  flex: 1;
 }
 
 /* A package group's "Raise this visit" in Due soon: beside its name, wrapping on a phone. */
@@ -726,4 +710,19 @@ tr.field-report-open {
 .maint-card-late {
   color: var(--danger-text);
   font-weight: 500;
+}
+
+/* A record's own page (a position, an item, a part, a work order, a place): one Panel inline at page
+   width (Panel.jsx), bare, drawing no frame of its own; its parts are Panel sections, each a
+   bordered card with a ruled head that folds. A maintenance card on its own (the Classes tab, a
+   class's forecast under Forecasts) is the same Panel section: `maint-card` spaces it as a card. */
+.maint-record.pnl-inline { display: block; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
+.pnl-sec.maint-card, .maint-record > .pnl-sec { margin-top: var(--space-6); box-shadow: var(--shadow-sm); }
+/* A section's own buttons sit on its head's row, and wrap under the title on a phone. */
+.pnl-sec-head > .maint-row { margin: 0; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+/* A wide table in a card scrolls inside it, never the page sideways. */
+.pnl-sec.maint-card > .pnl-sec-body, .maint-record > .pnl-sec > .pnl-sec-body { overflow-x: auto; }
+@media (max-width: 720px) {
+  .pnl-sec.maint-card, .maint-record > .pnl-sec { margin-top: var(--space-4); }
+  .pnl-sec.maint-card > .pnl-sec-head, .maint-record > .pnl-sec > .pnl-sec-head { flex-wrap: wrap; }
 }

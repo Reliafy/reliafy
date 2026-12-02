@@ -15,6 +15,8 @@ import { modelTabs, resolveTab } from "../modelFrame.js";
 import { explorerPath } from "../assetTree.js";
 import { ciPct, levelPct } from "../levels.js";
 import { unitInText } from "./unitText.js";
+import Panel from "./Panel.jsx";
+import "./CalcRail.css";
 
 // A fitted condition and life model in the model frame's five tabs:
 //   Risk now     the running units' risk (highest first) and the chosen unit
@@ -175,9 +177,8 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
   const life = results.survival_new?.remaining_life?.life?.[1];
   return (
     <div className="mf-joint-calc">
-      <div className="calc-rail-card mf-joint-calc-form">
-        <div className="gofh" style={{ padding: "12px 14px" }}>Enter a unit</div>
-        <div className="joint-enter" style={{ padding: "0 14px 14px" }}>
+      <Panel mode="inline" compact className="calc-rail-panel mf-joint-calc-form" title="Enter a unit">
+        <div className="joint-enter calc-eval-body">
           <label className="dist-field">
             <span className="dist-label">Age now{unit ? ` (${unitInText(unit)}, since new)` : " (since new)"}</span>
             <input type="number" inputMode="decimal" min="0" step="any" value={entered.age}
@@ -202,7 +203,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
           {!modelId && <p className="muted-line m-0">{SIGN_IN}</p>}
           {error && <div className="error" role="alert">{error}</div>}
         </div>
-      </div>
+      </Panel>
       <div className="mf-joint-calc-out mf-unit">
         {view ? (
           <>
