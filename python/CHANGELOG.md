@@ -10,6 +10,11 @@ Needs a server on the same release.
   diagram's time, each failing a member with chance `p`) on non-repairable diagrams.
 - **Degrading blocks**: a block's `model` can be `{stages: [{capacity, model}, ...]}` (1 to 6 stages) on
   `change rbd_create` and `rbd_edit`.
+- **Every block shape over the tools**: a block's `model` takes `kind` (`per_demand`, `wear`, `degrading`,
+  `repairable`, `bound`) with each shape's fields (a one-shot's `reliability` and `demands`; a wear block's
+  `process`, `alpha`/`beta` or `mu`/`sigma`, `threshold`, `y0`, `unit`, `level_unit`). Before, `kind` and those
+  fields were dropped. A field the block doesn't take, or a shape missing what it needs, is now refused and named.
+  `get kind rbd` reads a degrading block's stages back.
 - **Shorter maintenance action names** (the operator-only `maintenance` tool, to keep its schema within its
   size limit): `positions.add_many` and `fitments.fit_empty` (were `add_several` and `fit_every_empty`, new in
   this release), `positions.in_service` and `items.in_service` (were `back_in_service`),
