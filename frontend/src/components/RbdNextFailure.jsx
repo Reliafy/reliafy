@@ -77,7 +77,7 @@ export default function RbdNextFailure({ result, unit }) {
               <span className="rbd-avail-bar-track">
                 <span className="rbd-avail-bar-fill" style={{ width: `${Math.round((c.share || 0) * 100)}%` }} />
               </span>
-              <span className="rbd-avail-bar-pct">{fmtPct(c.share)}</span>
+              <span className="rbd-avail-bar-pct text-muted sm">{fmtPct(c.share)}</span>
             </div>
           ))}
         </div>

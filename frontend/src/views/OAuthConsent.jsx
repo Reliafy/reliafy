@@ -212,7 +212,7 @@ export default function OAuthConsent() {
           </>
         )}
 
-        <p className="login-legal">
+        <p className="login-legal text-muted xs">
           See how Reliafy handles your data in the <Link to="/privacy">Privacy Policy</Link>.
         </p>
       </div>

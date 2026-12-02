@@ -72,20 +72,20 @@ export function PerDemandPanel({ result }) {
         <div className="stat">
           <div className="value">{pct(d.p)}</div>
           <div className="name">failure probability / demand</div>
-          {d.ci && <div className="param-ci">{level} two-sided: {pct(d.ci[0])} to {pct(d.ci[1])}</div>}
+          {d.ci && <div className="param-ci text-muted xs">{level} two-sided: {pct(d.ci[0])} to {pct(d.ci[1])}</div>}
         </div>
         <div className="stat">
           <div className="value">{pct(d.reliability)}</div>
           <div className="name">reliability / demand</div>
           {d.reliability_ci && (
-            <div className="param-ci">{level} two-sided: {pct(d.reliability_ci[0])} to {pct(d.reliability_ci[1])}</div>
+            <div className="param-ci text-muted xs">{level} two-sided: {pct(d.reliability_ci[0])} to {pct(d.reliability_ci[1])}</div>
           )}
         </div>
         {exact && d.reliability_lower != null && (
           <div className="stat">
             <div className="value">≥ {pct(d.reliability_lower)}</div>
             <div className="name">reliability, lower bound</div>
-            <div className="param-ci">{c}% one-sided</div>
+            <div className="param-ci text-muted xs">{c}% one-sided</div>
           </div>
         )}
         <div className="stat">

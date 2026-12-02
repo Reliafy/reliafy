@@ -83,7 +83,7 @@ function PlanCard() {
             <ul className="bill-usage">
               <li>
                 <span>MCP calls {mcp.period === "day" ? "today" : "this month"}</span>
-                <span className="bill-usage-n">{n(mcp.calls_used)}{quota}</span>
+                <span className="bill-usage-n text-muted">{n(mcp.calls_used)}{quota}</span>
               </li>
             </ul>
           ) : (

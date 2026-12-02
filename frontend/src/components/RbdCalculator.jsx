@@ -592,7 +592,7 @@ function DowntimeBars({ rows, title, note }) {
           <span className="rbd-avail-bar-track">
             <span className="rbd-avail-bar-fill" style={{ width: `${Math.round((n.share || 0) * 100)}%` }} />
           </span>
-          <span className="rbd-avail-bar-pct">{formatPercentDecimals(n.share || 0, { decimals: 1 })}</span>
+          <span className="rbd-avail-bar-pct text-muted sm">{formatPercentDecimals(n.share || 0, { decimals: 1 })}</span>
         </div>
       ))}
       {note && <p className="text-muted m-0">{note}</p>}
@@ -1376,7 +1376,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
                 </tbody>
               </table>
             </ScrollCue>
-            <ul className="rbd-avail-legend">
+            <ul className="rbd-avail-legend text-muted xs">
               {impCols.map((c) => (
                 <li key={c.key}><b>{c.label}</b> — {c.help}</li>
               ))}
@@ -1449,7 +1449,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         ) : null}
 
         {routes.length > 0 && (
-          <Fold className="rbd-routes" title="How each figure is computed">
+          <Fold className="rbd-routes text-muted xs" title="How each figure is computed">
             <ul>
               {routes.map(([k, r]) => (
                 <li key={k}>

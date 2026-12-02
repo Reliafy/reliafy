@@ -247,7 +247,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                               </div>
                             )}
                             {(d?.summary || d?.reason || d?.artifact_name) && (
-                              <div className="mode-evidence" data-wt="rcm-evidence">
+                              <div className="mode-evidence text-muted xs" data-wt="rcm-evidence">
                                 {d.artifact_name && d.artifact_link_path && (
                                   <Link to={d.artifact_link_path} className="evidence-link">
                                     {d.artifact_name}

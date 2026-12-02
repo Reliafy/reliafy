@@ -26,7 +26,7 @@ function ConnectClaude() {
         <TextInput readOnly value={url} aria-label="MCP address" onFocus={(e) => e.target.select()} />
         <button type="button" onClick={copy}>{copied ? "Copied ✓" : "Copy"}</button>
       </div>
-      <ol className="connect-steps">
+      <ol className="connect-steps text-muted sm">
         <li>In Claude, open Customize → Connectors → Add custom connector.</li>
         <li>Paste the address above and add it.</li>
         <li>Sign in to Reliafy when asked and approve. The app then shows here.</li>

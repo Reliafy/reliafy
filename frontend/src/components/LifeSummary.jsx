@@ -233,7 +233,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
                       <button type="button" className="link" onClick={() => onPick(r.id)}
                               title={`Fit ${r.name} to these data instead`}>{r.name}</button>
                     ) : r.name}
-                    {r.current && <span className="gof-sub"> · this fit</span>}
+                    {r.current && <span className="text-muted xs"> · this fit</span>}
                   </td>
                   <td>{r.k ?? "—"}</td>
                   <td>{formatNumber(r.value, { sig: 5 })}</td>

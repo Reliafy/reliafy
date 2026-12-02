@@ -278,7 +278,7 @@ export default function Landing() {
       <section className="landing-trio">
         <div className="trio-card">
           <h3>Work as a team</h3>
-          <p>
+          <p className="text-muted">
             Shared team workspaces where everyone sees the same models,
             analyses, and diagrams. Viewers are free; editing comes with Pro.
             Or share a single analysis, view-only, with anyone.
@@ -286,7 +286,7 @@ export default function Landing() {
         </div>
         <div className="trio-card">
           <h3>An assistant that does the work</h3>
-          <p>
+          <p className="text-muted">
             Ask in plain language and the assistant acts in the app: fits
             models, builds RBDs, runs replacement calculations and tracks
             degradation — with your data, on your screen.
@@ -294,7 +294,7 @@ export default function Landing() {
         </div>
         <div className="trio-card">
           <h3>Open source at the core</h3>
-          <p>
+          <p className="text-muted">
             The full toolkit is AGPL-licensed and self-hostable with one
             command, built on the open-source{" "}
             <a href="https://github.com/derrynknife/SurPyval" target="_blank" rel="noreferrer">SurPyval</a> and{" "}
@@ -323,7 +323,7 @@ export default function Landing() {
                 {t.price}
                 <span className="price-per">{t.per}</span>
               </div>
-              <p className="price-blurb">{t.blurb}</p>
+              <p className="price-blurb text-muted">{t.blurb}</p>
               <ul className="price-list">
                 {t.features.map((f) => (
                   <li key={f}><CheckIcon />{f}</li>

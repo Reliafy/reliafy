@@ -66,7 +66,7 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
   const p = test.p_value;
   const facts = [
     { key: "stat", label: "Statistic", value: formatAd(test.statistic) },
-    { key: "p", label: <>p-value{test.n_boot ? <span className="gof-sub"> · {test.n_boot} refits</span> : null}</>,
+    { key: "p", label: <>p-value{test.n_boot ? <span className="text-muted xs"> · {test.n_boot} refits</span> : null}</>,
       value: p != null ? (p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })) : "\u2014" },
   ];
   const words = (
@@ -108,7 +108,7 @@ export default function GoodnessOfFit({ gof, n, note, bestFit = false, test = nu
              facts={[
                ...gof.map((g) => ({
                  key: g.id, value: fmt(g.value),
-                 label: <>{g.label}{g.id === "log_likelihood" && <span className="gof-sub"> · higher is better</span>}</>,
+                 label: <>{g.label}{g.id === "log_likelihood" && <span className="text-muted xs"> · higher is better</span>}</>,
                })),
                n != null && { key: "n", label: "Observations", value: formatCount(n) },
              ]} />

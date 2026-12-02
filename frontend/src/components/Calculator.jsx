@@ -1088,7 +1088,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                        value: formatNumber(p.value, { sig: 4 }),
                        bound: p.ci ? paramBound(formatNumber(p.ci[0]), formatNumber(p.ci[1]), ciLabel) : null,
                      }))}>
-                {ciNote ? <p className="param-ci-note">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
+                {ciNote ? <p className="param-ci-note text-muted xs">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
               </Panel>
             )}
             {/* A saved single-distribution model: its stress-strength interference with another. */}

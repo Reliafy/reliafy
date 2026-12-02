@@ -737,7 +737,7 @@ reliafy models list`}</Code>
         {API_DOCS_PAGES.filter((p) => p.slug).map((p) => (
           <Link key={p.slug} className="api-docs-card" to={apiDocsPath(p.slug)}>
             <b>{p.label}</b>
-            <span>{p.slug === "tools" ? count : ""}{p.blurb}</span>
+            <span className="text-muted sm">{p.slug === "tools" ? count : ""}{p.blurb}</span>
           </Link>
         ))}
       </div>
@@ -1271,7 +1271,7 @@ function ApiDocsNav({ page }) {
   return (
     <nav className="api-docs-nav" aria-label="API docs pages">
       <label className="api-docs-select">
-        <span>Page</span>
+        <span className="text-muted sm">Page</span>
         <Select value={apiDocsPath(page)} onChange={(e) => navigate(e.target.value)}>
           {API_DOCS_PAGES.map((p) => (
             <option key={p.slug} value={apiDocsPath(p.slug)}>{p.label}</option>
@@ -1301,13 +1301,13 @@ function PrevNext({ page }) {
     <div className="api-docs-pager">
       {prev ? (
         <Link className="api-docs-prev" to={apiDocsPath(prev.slug)}>
-          <span>Previous</span>
+          <span className="text-muted xs">Previous</span>
           <b>{prev.label}</b>
         </Link>
       ) : <span />}
       {next && (
         <Link className="api-docs-next" to={apiDocsPath(next.slug)}>
-          <span>Next</span>
+          <span className="text-muted xs">Next</span>
           <b>{next.label}</b>
         </Link>
       )}
