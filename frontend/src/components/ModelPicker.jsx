@@ -401,7 +401,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           </div>
           {meanOut?.error && <InlineError>{meanOut.error}</InlineError>}
           {meanOut?.params && (
-            <p className="rbd-dlg-echo">
+            <p className="rbd-dlg-echo text-muted sm">
               {meanOut.params
                 .map((p) => `${paramLabel(meanDistId, p.name, unit)} ${formatNumber(p.value, { sig: 4 })}`)
                 .join(" · ")}
@@ -459,8 +459,8 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             if (!looks) return null;
             const typed = String(pvals[p]);
             return (
-              <p key={`looks-${p}`} className="rbd-dlg-echo is-warn" role="status" data-testid="rate-looks-like-mean">
-                ! {looks.text}{" "}
+              <InlineError warning key={`looks-${p}`} className="rbd-dlg-echo" data-testid="rate-looks-like-mean">
+                {looks.text}{" "}
                 <Button variant="link" size="sm" onClick={() => {
                   const next = { ...pvals, [p]: String(looks.rate) };
                   setPvals(next);
@@ -476,7 +476,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                     }}>Enter {typed} as the mean life</Button>
                   </>
                 )}
-              </p>
+              </InlineError>
             );
           })}
         </>
@@ -544,7 +544,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           {rbdBlock && (
             // Usage counts are phase behaviour: a mission's phases count the second clock; this rate fills in only
             // for answers over time and a phase that counts none.
-            <p className="rbd-dlg-echo">{`In a mission, each phase counts its ${clockWords(value.clocks, value.unit, value.second_unit).second_word}: `
+            <p className="rbd-dlg-echo text-muted sm">{`In a mission, each phase counts its ${clockWords(value.clocks, value.unit, value.second_unit).second_word}: `
               + "this rate is only the fallback, for answers over time and a phase that counts none."}</p>
           )}
         </>

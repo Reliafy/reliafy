@@ -81,7 +81,7 @@ export function BandInterval({ band, interval, life = false, unit = "" }) {
   if (life) {
     const text = lifeBoundText(interval, band.level, unit);
     return text ? (
-      <div className="rbd-band-iv" title="One-sided lower bound from the fitted models' uncertainty: at least this long, at this confidence">
+      <div className="rbd-band-iv text-muted xs" title="One-sided lower bound from the fitted models' uncertainty: at least this long, at this confidence">
         {text}
       </div>
     ) : null;
@@ -89,7 +89,7 @@ export function BandInterval({ band, interval, life = false, unit = "" }) {
   // An interval with an end beyond the axis isn't shown (its level would be wrong).
   const text = formatBound(null, { lower: interval.lower, upper: interval.upper }, { level: band.level, fmt: four });
   return text ? (
-    <div className="rbd-band-iv" title={`${pct(band.level)} two-sided interval from the fitted models' uncertainty`}>
+    <div className="rbd-band-iv text-muted xs" title={`${pct(band.level)} two-sided interval from the fitted models' uncertainty`}>
       {text}
     </div>
   ) : null;
@@ -107,7 +107,7 @@ export function BandNote({ band }) {
     byModel.set(key, [...(byModel.get(key) || []), b.label]);
   }
   return (
-    <div className="rbd-band-note" role="status">
+    <div className="rbd-band-note text-muted sm" role="status">
       {uncertain.length === 0 ? (
         <p>
           <b>No confidence band:</b> no block uses a saved model fitted by maximum likelihood,

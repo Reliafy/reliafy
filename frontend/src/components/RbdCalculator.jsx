@@ -179,7 +179,7 @@ function AnswerAtTime({ result, t, now, survived }) {
 function ImportanceHelp({ structural }) {
   return (
     <Fold className="rbd-imp-help" title="What these columns mean">
-      <dl>
+      <dl className="text-muted sm">
         <dt>Birnbaum</dt>
         <dd>How much the system's reliability moves with this block's. The highest is where an improvement counts most.</dd>
         <dt>Fussell-Vesely</dt>
@@ -215,7 +215,7 @@ const AS_OF_HINT = "Start from today: give each block its age now (or mark it fa
 function AsOfToggle({ checked, onChange }) {
   return (
     <Checkbox className="rbd-asof-toggle" title={AS_OF_HINT} checked={checked} onChange={(e) => onChange(e.target.checked)}
-              label={<span>As of now <small className="rbd-asof-sub">from today's ages</small></span>} />
+              label={<span>As of now <small className="rbd-asof-sub text-muted xs">from today's ages</small></span>} />
   );
 }
 
@@ -267,7 +267,7 @@ function FirstFailureMethod({ result }) {
   if (!ff) return null;
   const sim = result.simulation;
   return (
-    <p className="rbd-bounds-note" role="note">
+    <p className="rbd-bounds-note text-muted sm" role="note">
       <MethodTag method={ff.exact ? "exact" : "simulated"} /> {ff.words}
       {sim && <> From {formatNumber(sim.n_simulations)} histories{sim.quick ? ": a quick estimate" : ""}.</>}
       {sim && sim.mean != null && sim.mean_lower != null && sim.mean_upper != null && (
@@ -394,7 +394,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       {(now || result.as_of_all_new) && <AsOfNote result={result} idToLabel={idToLabel} />}
       <JointAgesNote result={result} />
       <AnswerAtTime result={result} t={t} now={now} survived={cond ? conditionalAge : 0} />
-      {bounds && <p className={"rbd-bounds-note" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
+      {bounds && <p className={"rbd-bounds-note text-muted sm" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
       <FirstFailureMethod result={result} />
       <DesignLife result={result} />
       <div className="params">
@@ -432,12 +432,12 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             {active === "sf" ? "R" : "F"}(t={t ?? "—"}
             {cond ? ` | ${sLabel}` : ""})
           </div>
-          {boundAtT && <div className="rbd-band-iv" title="One-sided bound from the fitted blocks' parameter uncertainty: the cautious side">{reliabilityRow(boundAtT, active)}</div>}
+          {boundAtT && <div className="rbd-band-iv text-muted xs" title="One-sided bound from the fitted blocks' parameter uncertainty: the cautious side">{reliabilityRow(boundAtT, active)}</div>}
         </div>
         <div className="stat" title="The blocks in the diagram (Input, Output and junctions aside); a Series or Parallel (n identical) block counts once, with its units below">
           <div className="value">{counts.blocks}</div>
           <div className="name">{counts.blocks === 1 ? "block" : "blocks"}</div>
-          {counts.text && <div className="rbd-band-iv">{counts.text}</div>}
+          {counts.text && <div className="rbd-band-iv text-muted xs">{counts.text}</div>}
         </div>
       </div>
 
@@ -1133,7 +1133,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       best = (
         <>
           <b>{top.lever.block}</b>: {top.lever.change || top.lever.name}{" "}
-          <span className="rbd-answer-gain">
+          <span className="rbd-answer-gain text-muted">
             {d >= 0 ? "+" : "−"}{formatNumber(Math.abs(d) * 100, { sig: 2 })} pp
             {base != null && ` (${pctOf(base, d)} → ${pctOf(base + d, d)}${windowLabel && top.of !== "window" ? " in the long run" : ""})`}
             {yearGain && d > 0 && ` · −${yearGain} downtime/yr`}
@@ -1170,7 +1170,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           value: (
             <span className="rbd-answer-big">
               <b>{pctOf(a)}</b>
-              <span className="rbd-answer-sub">
+              <span className="text-muted sm">
                 {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year</>}
               </span>
               {result.quick && <QuickTag />}
@@ -1188,7 +1188,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           value: (
             <>
               <b>{pctOf(noStop.value)}</b>
-              <span className="rbd-answer-sub"> chance the system doesn&rsquo;t fail at all{noStop.from === "now" ? ", from the blocks\u2019 states now" : ""}</span>
+              <span className="text-muted sm"> chance the system doesn&rsquo;t fail at all{noStop.from === "now" ? ", from the blocks\u2019 states now" : ""}</span>
             </>
           ),
         },
@@ -1198,7 +1198,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         },
         starts && {
           label: "Starts on demand",
-          value: <>{starts.blocks}<span className="rbd-answer-sub"> · {starts.rule}</span></>,
+          value: <>{starts.blocks}<span className="text-muted sm"> · {starts.rule}</span></>,
         },
         horizonOn && exact.downtime != null && {
           label: `Downtime ${over}`,
@@ -1210,7 +1210,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         },
         horizonOn && steady != null && {
           label: "In the long run",
-          value: <><b>{pctOf(steady)}</b><span className="rbd-answer-sub"> available once it has settled</span></>,
+          value: <><b>{pctOf(steady)}</b><span className="text-muted sm"> available once it has settled</span></>,
         },
         weakest && {
           label: "Weakest link",
@@ -1311,9 +1311,9 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       <ResultDetails>
         {(kpis.length > 0 || windowKpis.length > 0) && <ResultDetailsRows rows={[...kpis, ...windowKpis]} />}
         {/* The method, said once (#313), with the figures it found. */}
-        {!needsSim && <p className="rbd-details-p">{methodLine(result, exactOk, hasSim)}</p>}
+        {!needsSim && <p className="rbd-details-p text-muted sm">{methodLine(result, exactOk, hasSim)}</p>}
         {((result.warnings || []).length > 0 || (result.unit_conversions || []).length > 0) && (
-          <ul className="rbd-details-notes">
+          <ul className="rbd-details-notes text-muted sm">
             {(result.warnings || []).map((w) => <li key={w}>{w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></li>)}
             {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}
             {(result.unit_conversions || []).map((c) => <li key={`${c.id}-${c.repair}`}>{c.note}</li>)}
@@ -1321,7 +1321,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         )}
         {/* Common-cause groups (#226): in every figure here, or left out of them all and why. */}
         {result.common_cause?.included && (
-          <p className="rbd-details-p">
+          <p className="rbd-details-p text-muted sm">
             Includes the diagram's {result.common_cause.groups} common-cause
             group{result.common_cause.groups === 1 ? "" : "s"} in every figure
             {result.common_cause.frequency_left_out ? " but the exact failure frequency" : ""}
@@ -1333,13 +1333,13 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         )}
         {/* #328: with proof tests that take time, only the exact failure frequency (and MUT/MDT) is left out. */}
         {result.common_cause?.included && result.common_cause.frequency_left_out && (
-          <p className="rbd-details-p">
+          <p className="rbd-details-p text-muted sm">
             {result.common_cause.frequency_left_out}
             {result.common_cause.importance_left_out ? ` ${result.common_cause.importance_left_out}` : ""}
           </p>
         )}
         {safety && !result.common_cause?.included && result.common_cause?.availability_with_common_cause != null && (
-          <p className="rbd-details-p">
+          <p className="rbd-details-p text-muted sm">
             {pctOf(result.common_cause.availability_with_common_cause)} with the common-cause groups (1 − PFDavg).
             The availability figures here leave them out.
           </p>
@@ -1396,7 +1396,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         )}
         {!exactOk && <DowntimeBars rows={simPer} title="Simulated share of downtime" />}
         {exactOk && (
-          <p className="rbd-details-p">
+          <p className="rbd-details-p text-muted sm">
             Figures over time are computed {fromNow ? "from the blocks' states now" : "with every block new at the start"}
             {steady != null && chartOk && !pfdChart ? "; the dashed line on the chart is the long-run availability" : ""}
             {pfdChart ? "; the chart is PFD(t) on a log scale over the SIL bands, the dashed line the PFDavg and the dotted one the SIL limit" : ""}
@@ -1404,7 +1404,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             {exact.cost_note ? ` No exact cost: ${exact.cost_note}` : ""}
           </p>
         )}
-        {(exactOk && result.proof_test_note) && <p className="rbd-details-p">{result.proof_test_note}</p>}
+        {(exactOk && result.proof_test_note) && <p className="rbd-details-p text-muted sm">{result.proof_test_note}</p>}
         {pfdChart && sameWindow && <SimulatedChart curve={curve} unit={unit} />}
 
         <DowntimeSplit result={result} unit={unit} />
@@ -1422,7 +1422,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             {exactOk && <DowntimeBars rows={simPer} title="Simulated share of downtime" />}
             {/* With no exact curve the simulated one is the chart above. */}
             {chartOk && !sameWindow && <SimulatedChart curve={curve} unit={unit} />}
-            <p className="rbd-details-p">
+            <p className="rbd-details-p text-muted sm">
               {result.quick ? "Quick estimate: availability" : "Availability"} curve estimated by{" "}
               {formatCount(result.n_simulations)} Monte-Carlo
               replications{result.precision?.antithetic ? " (in antithetic pairs)" : ""}
@@ -1439,7 +1439,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         ) : !needsSim && onSimulate ? (
           <div className="rbd-sim">
             <div className="ds-section-h">Simulation</div>
-            <p className="rbd-details-p">
+            <p className="rbd-details-p text-muted sm">
               A Monte-Carlo simulation adds the spread of outcomes: {noStop?.status === "ok" ? "" : "the chance of no outage, "}percentiles,
               criticality indices (which block trips the system, which restores it) and a confidence band.
               {fromNow && " From now, it also gives the time to the next system failure, its mean residual life and its likely cause."}
@@ -1569,7 +1569,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                   <td>
                     {b.label}
                     {sources[b.id] && (
-                      <small className={"rbd-asof-source" + (sources[b.id].missing || sources[b.id].guessed ? " is-caveat" : "")}>
+                      <small className={"rbd-asof-source" + (sources[b.id].missing || sources[b.id].guessed ? " is-caveat" : " text-muted xs")}>
                         {sources[b.id].text}
                       </small>
                     )}

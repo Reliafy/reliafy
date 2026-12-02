@@ -29,7 +29,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
-import Callout from "../components/ui/Callout.jsx";
+import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 const METHOD_OPTIONS = [
@@ -423,7 +423,7 @@ export default function FleetForecastPage() {
         }
       >
         <div className="fleet-assume-line" data-wt="fleet-assume">
-          <span><span className="fleet-assume-k">Assumes</span> {assumptions.join(" · ")}</span>
+          <span><span className="text-muted">Assumes</span> {assumptions.join(" · ")}</span>
           {!readOnly && noUsage === 0 && (
             <button className="secondary sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
               {editing ? "Hide settings" : "Change settings"}
@@ -576,11 +576,9 @@ export default function FleetForecastPage() {
 
       {/* The answer and its months come first; the items behind it follow. */}
       {!readOnly && (!computed || (forecast.status === "ok" && savedNoUsage > 0)) && (
-        <p className={"fleet-gate" + (computed ? " warn" : "")}>
-          {computed
-            ? `Set the usage per ${settingsWord}, then Save & forecast.`
-            : `Add items and set the usage per ${settingsWord}, then Save & forecast.`}
-        </p>
+        computed
+          ? <InlineError warning className="fleet-gate">{`Set the usage per ${settingsWord}, then Save & forecast.`}</InlineError>
+          : <p className="fleet-gate text-muted">{`Add items and set the usage per ${settingsWord}, then Save & forecast.`}</p>
       )}
 
       {showAnswer && (

@@ -107,7 +107,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
           </Field>
         </div>
       )}
-      {model && <p className="rbd-dlg-echo">{oneShotEcho(model)}</p>}
+      {model && <p className="rbd-dlg-echo text-muted sm">{oneShotEcho(model)}</p>}
       <p className="text-muted">
         A changeover switch that only acts when a spare is switched in belongs in its standby group’s
         Chance a spare starts (multiply the two), not in series.

@@ -233,7 +233,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                               )}
                             </div>
                             {(mode.consequence || mode.effects || mode.notes) && (
-                              <div className="mode-detail">
+                              <div className="mode-detail text-muted xs">
                                 {/* The consequence is plain text: a mode row carries at most two
                                     chips, the decision and its evidence status (#311). */}
                                 {(mode.consequence || mode.effects) && (

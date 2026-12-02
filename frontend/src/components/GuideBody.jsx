@@ -43,13 +43,13 @@ export default function GuideBody({ guide, compact = false }) {
   return (
     <article className={"guide" + (compact ? " guide-compact" : "")}>
       <header className="guide-head">
-        <div className="guide-meta">
+        <div className="guide-meta text-muted sm">
           <span>{guide.minutes} min read</span>
           <span className="guide-cat">{guide.category}</span>
         </div>
         <h1>{guide.title}</h1>
         {guide.prerequisites && (
-          <p className="guide-prereq"><strong>Before you start:</strong> {guide.prerequisites}</p>
+          <p className="text-muted"><strong>Before you start:</strong> {guide.prerequisites}</p>
         )}
       </header>
 
