@@ -2,7 +2,7 @@
  "src/components/CalendarReplacement.css declaration-property-unit-disallowed-list": 1,
  "src/components/Datasets.css declaration-property-unit-disallowed-list": 3,
  "src/components/FitLifeModel.css declaration-property-unit-disallowed-list": 4,
- "src/components/LsaPanel.css declaration-property-value-allowed-list": 4,
+ "src/components/LsaPanel.css declaration-property-value-allowed-list": 3,
  "src/components/MeasurementTable.css declaration-property-unit-disallowed-list": 1,
  "src/components/model/ModelFrame.css declaration-property-unit-disallowed-list": 8,
  "src/components/PredictionPane.css declaration-property-unit-disallowed-list": 2,

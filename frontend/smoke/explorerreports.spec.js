@@ -137,7 +137,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await detail(page).getByRole("textbox", { name: /reference kept elsewhere/i }).fill("WO-77");
   await detail(page).getByRole("button", { name: "Add action" }).click();
   await expect(said(page)).toHaveText("Action added.");
-  const actions = detail(page).locator("table.fr-actions");
+  const actions = detail(page).locator(".fr-actions table");
   await expect(actions).toContainText("Replace the seal and check alignment");
   await expect(actions).toContainText("WO-77");
   await actions.getByRole("button", { name: "Done" }).click();

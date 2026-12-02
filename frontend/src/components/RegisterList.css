@@ -1,28 +1,22 @@
-/* The register landing pages (Assets, Products): the same column rhythm on
-   both. The name takes the room; each number column is the same width,
-   right-aligned in tabular figures. */
-.reg-table .reg-col {
+/* The register landing pages (Assets, Products): the shared table
+   (src/table.css) in a .reg-list box, with the same column rhythm on both.
+   The name takes the room; each number column (num) is the same width. */
+.reg-list .reg-col {
   width: 9.5rem;
 }
 
 /* The row's bin (Delete…), when the page offers it. */
-.reg-table .reg-col-act {
+.reg-list .reg-col-act {
   width: 3rem;
 }
 
-.reg-table .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.reg-table td:first-child {
+.reg-list td:first-child {
   min-width: 11rem;
 }
 
 /* The quiet line under a name (a description, a part number): two lines at
    most, then "…"; the whole text is its tooltip. */
-.reg-table .reg-sub {
+.reg-list .reg-sub {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -31,23 +25,23 @@
 }
 
 /* Assets' last row, the positions at no place. */
-.reg-table .maint-not-placed td {
+.reg-list .maint-not-placed td {
   border-top: 2px solid var(--border);
 }
 
-.reg-table .maint-not-placed td:first-child > a {
+.reg-list .maint-not-placed td:first-child > a {
   font-style: italic;
 }
 
 /* On a phone each row is a block: its name, then the numbers three to a row,
    each labelled (no table to scroll sideways). */
 @media (max-width: 640px) {
-  .reg-table colgroup,
-  .reg-table thead {
+  .reg-list colgroup,
+  .reg-list thead {
     display: none;
   }
 
-  .reg-table tr {
+  .reg-list tr {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--space-1-5) var(--space-3);
@@ -55,53 +49,53 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .reg-table td {
+  .reg-list td {
     display: block;
     padding: 0;
     border: 0;
   }
 
-  .reg-table td:first-child {
+  .reg-list td:first-child {
     grid-column: 1 / -1;
     min-width: 0;
   }
 
-  .reg-table .num {
+  .reg-list .num {
     text-align: left;
   }
 
   /* The bin sits in the card's header row, at the end of the name's line (the
      name keeps room for it), not among the numbers. */
-  .reg-table tr:has(> td.lib-actions) > td:first-child {
+  .reg-list tr:has(> td.lib-actions) > td:first-child {
     grid-row: 1;
     padding-right: 2.75rem;
   }
 
-  .reg-table td.lib-actions {
+  .reg-list td.lib-actions {
     grid-row: 1;
     grid-column: 3;
     justify-self: end;
     align-self: start;
   }
 
-  .reg-table td[data-label]::before {
+  .reg-list td[data-label]::before {
     content: attr(data-label);
     display: block;
     font-size: var(--fs-12);
     color: var(--text-secondary);
   }
 
-  .reg-table .maint-not-placed {
+  .reg-list .maint-not-placed {
     border-top: 2px solid var(--border);
   }
 
-  .reg-table .maint-not-placed td {
+  .reg-list .maint-not-placed td {
     border-top: 0;
   }
 }
 
 /* Assets' "Items of your products" row: it opens in place (a disclosure, not a link). */
-.reg-table .reg-disclose {
+.reg-list .reg-disclose {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -118,19 +112,19 @@
   cursor: pointer;
 }
 
-.reg-table .reg-disclose:hover {
+.reg-list .reg-disclose:hover {
   background: none;
   color: var(--accent-text);
 }
 
-.reg-table .reg-disclose-mark {
+.reg-list .reg-disclose-mark {
   display: inline-block;
   width: 1em;
   color: var(--text-secondary);
 }
 
 /* Its items, one line each, indented under it. */
-.reg-table .reg-child td:first-child {
+.reg-list .reg-child td:first-child {
   padding-left: var(--space-8);
 }
 
@@ -140,33 +134,33 @@
 }
 
 @media (max-width: 640px) {
-  .reg-table .reg-child {
+  .reg-list .reg-child {
     display: block;
   }
 
-  .reg-table .reg-child td:first-child {
+  .reg-list .reg-child td:first-child {
     padding-left: var(--space-4);
   }
 
   /* The found list keeps its headings (Position, Item) on a phone. */
-  .reg-found-table thead {
+  .reg-found-list thead {
     display: block;
     padding: var(--space-2) 0.25rem 0;
   }
 
-  .reg-found-table thead tr {
+  .reg-found-list thead tr {
     display: block;
     padding: 0;
     border: 0;
   }
 
-  .reg-found-table thead th {
+  .reg-found-list thead th {
     display: block;
     padding-left: 0;
     border: 0;
   }
 
-  .reg-found-table tbody tr {
+  .reg-found-list tbody tr {
     display: block;
   }
 }

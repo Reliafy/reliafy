@@ -178,7 +178,7 @@ export function BandTargets({ band, unit, onChange }) {
             <thead><tr><th>Target</th><th>Best estimate</th><th title="B-lives: at least this long. Reliability: at least this likely to survive. Both one-sided.">{pct(band.level)} lower bound</th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.key}><td className="calc-row-label">{r.label}</td><td>{r.value}</td><td>{r.iv}</td></tr>
+                <tr key={r.key}><td>{r.label}</td><td>{r.value}</td><td>{r.iv}</td></tr>
               ))}
             </tbody>
           </table>

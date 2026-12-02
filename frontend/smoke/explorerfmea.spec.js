@@ -274,7 +274,7 @@ test("the print view: one plain worksheet table with the FME(C)A's columns", asy
   const tag = `w${Date.now()}`;
   const p = await plant(request, tag);
   await open(page, `/asset-register/positions/${p.top.id}/fmea`);
-  const sheet = page.locator("table.fm-sheet");
+  const sheet = page.locator(".fm-print table");
   await expect(sheet).toBeVisible();
   await expect(page.getByRole("heading", { name: `Fmea plant ${tag}` })).toBeVisible();
   const heads = (await sheet.getByRole("columnheader").allInnerTexts()).map((t) => t.trim());

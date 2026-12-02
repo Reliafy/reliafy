@@ -91,12 +91,9 @@
 }
 .dm-hint { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
 
-.dm-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
-.dm-table th, .dm-table td { text-align: left; padding: var(--space-1-5) var(--space-3); border-bottom: 1px solid var(--border); white-space: nowrap; }
-.dm-table th { font-size: var(--fs-12); color: var(--text-secondary); font-weight: 500; }
-.dm-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.dm-table tr.dm-hit td { background: var(--accent-subtle); }
-.dm-table tr.dm-sel td { box-shadow: inset 0 -2px 0 var(--accent); }
+/* The table view: the shared table (src/table.css); a search hit is
+   is-highlighted, the picked row is-selected. Its cells stay on one line. */
+.dm-table-card td { white-space: nowrap; }
 .dm-kind { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .dm-type, .dm-mono { font-family: var(--font-mono); font-size: var(--fs-12); }
 .dm-dot { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-full); margin-right: var(--space-1-5); vertical-align: -1px; flex-shrink: 0; }

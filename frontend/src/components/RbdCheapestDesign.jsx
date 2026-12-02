@@ -211,7 +211,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
               <tbody>
                 {(result.design.trains || []).map((t) => (
                   <tr key={`train-${t.name}`} className={t.copies !== 1 ? "changed" : ""}>
-                    <td className="calc-row-label">
+                    <td>
                       {t.name} <small className="muted">(train: {t.blocks.map((b) => b.label).join(" → ")})</small>
                     </td>
                     <td>1</td>
@@ -221,7 +221,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 ))}
                 {result.design.blocks.map((b) => (
                   <tr key={b.id} className={b.copies !== 1 ? "changed" : ""}>
-                    <td className="calc-row-label">{b.label}</td>
+                    <td>{b.label}</td>
                     <td>1</td>
                     <td>{b.copies}</td>
                     <td>{fmtMoney(b.price)}</td>
@@ -236,10 +236,10 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 <tr><th></th><th>As drawn</th><th>Cheapest</th></tr>
               </thead>
               <tbody>
-                <tr><td className="calc-row-label">Total cost over {formatNumber(result.horizon, { sig: 5 })}{unit}{result.discount_rate > 0 && <><br /><small className="muted">present value, {result.discount_rate}% a year</small></>}</td><td>{fmtMoney(result.current.total_cost)}</td><td><b>{fmtMoney(result.design.total_cost)}</b></td></tr>
-                <tr><td className="calc-row-label">Purchase</td><td>{fmtMoney(result.current.acquisition_cost)}</td><td>{fmtMoney(result.design.acquisition_cost)}</td></tr>
-                <tr><td className="calc-row-label">Running cost{unit ? ` /${graph.unit.replace(/s$/, "")}` : " per unit time"}</td><td>{fmtMoney(result.current.cost_rate)}</td><td>{fmtMoney(result.design.cost_rate)}</td></tr>
-                <tr><td className="calc-row-label">Long-run availability</td><td>{pct(result.current.availability)}</td><td>{pct(result.design.availability)}</td></tr>
+                <tr><td>Total cost over {formatNumber(result.horizon, { sig: 5 })}{unit}{result.discount_rate > 0 && <><br /><small className="muted">present value, {result.discount_rate}% a year</small></>}</td><td>{fmtMoney(result.current.total_cost)}</td><td><b>{fmtMoney(result.design.total_cost)}</b></td></tr>
+                <tr><td>Purchase</td><td>{fmtMoney(result.current.acquisition_cost)}</td><td>{fmtMoney(result.design.acquisition_cost)}</td></tr>
+                <tr><td>Running cost{unit ? ` /${graph.unit.replace(/s$/, "")}` : " per unit time"}</td><td>{fmtMoney(result.current.cost_rate)}</td><td>{fmtMoney(result.design.cost_rate)}</td></tr>
+                <tr><td>Long-run availability</td><td>{pct(result.current.availability)}</td><td>{pct(result.design.availability)}</td></tr>
               </tbody>
             </table>
           </ScrollCue>
@@ -253,7 +253,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 <tbody>
                   {result.by_horizon.rows.map((r) => (
                     <tr key={r.endless ? "endless" : r.horizon} className={r.set ? "changed" : ""}>
-                      <td className="calc-row-label">
+                      <td>
                         {horizonWords(r, graph.unit)}
                         {r.set && <small className="muted"> (set)</small>}
                         {r.endless && <small className="muted"> (net present cost)</small>}

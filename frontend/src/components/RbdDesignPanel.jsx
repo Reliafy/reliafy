@@ -640,7 +640,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         <tbody>
           {shown.blocks.map((b) => (
             <tr key={b.id} className={b.copies !== nowCopies[b.id] ? "changed" : ""}>
-              <td className="calc-row-label">{b.label}</td>
+              <td>{b.label}</td>
               <td>{nowCopies[b.id] ?? "—"}</td>
               <td>{arrangement(b)}</td>
               {hasTypes && <td>{b.mix.map((m) => `${m.copies}× ${m.name}`).join(", ")}</td>}

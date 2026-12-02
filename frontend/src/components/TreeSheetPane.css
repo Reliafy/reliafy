@@ -15,9 +15,8 @@
 .ts-done p, .ts-summary { margin: 0; overflow-wrap: anywhere; }
 .ts-lines { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-0-5); }
 .ts-moves ul, .ts-notes ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); overflow-wrap: anywhere; font-size: var(--fs-13); }
-.ts-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
-.ts-table th, .ts-table td { text-align: left; padding: var(--space-1-5) var(--space-2); border-bottom: 1px solid var(--border); vertical-align: top; }
-.ts-table td { overflow-wrap: anywhere; }
+/* The problems found in the file: the shared table (src/table.css); a long one wraps, read from the top. */
+.ts-problems td { overflow-wrap: anywhere; vertical-align: top; }
 .ts-where { white-space: nowrap; font-weight: 600; }
 .ts-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .ts-actions button { min-height: 36px; }

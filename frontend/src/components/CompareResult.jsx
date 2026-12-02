@@ -112,7 +112,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
               const vb = result.b.metrics[m.id];
               return (
                 <tr key={m.id}>
-                  <td className="calc-row-label">{m.label}{m.id === "mttf" && restricted ? " *" : ""}</td>
+                  <td>{m.label}{m.id === "mttf" && restricted ? " *" : ""}</td>
                   <td className={va != null && vb != null && va >= vb ? "strategy-best" : ""}>{withLower(va, result.a.lower?.[m.id])}</td>
                   <td className={va != null && vb != null && vb > va ? "strategy-best" : ""}>{withLower(vb, result.b.lower?.[m.id])}</td>
                 </tr>
@@ -141,7 +141,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
               <tbody>
                 {tests.results.map((r) => (
                   <tr key={r.id}>
-                    <td className="calc-row-label">{r.label}{r.id === tests.primary ? " ★" : ""}</td>
+                    <td>{r.label}{r.id === tests.primary ? " ★" : ""}</td>
                     <td>{fmt(r.statistic)}</td>
                     <td>{r.dof}</td>
                     <td className={r.p_value < tests.alpha ? "strategy-best" : ""}>{fmtP(r.p_value)}</td>

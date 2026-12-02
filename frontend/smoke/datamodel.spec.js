@@ -46,7 +46,7 @@ test("with graph access: the diagram, the table, the three views and the details
 
   // The table, and a kind's details from it.
   await page.getByRole("radio", { name: "Table", exact: true }).click();
-  const table = page.locator(".dm-table");
+  const table = page.locator(".dm-table-card table");
   await expect(table.locator("tbody tr")).toHaveCount(5);
   await expect(table.getByRole("row", { name: /Widget PART_OF Widget 60/ })).toBeVisible();
   await table.getByRole("button", { name: "Box" }).first().click();
@@ -105,7 +105,7 @@ test("on a phone it opens on the table, with nothing wider than the screen", asy
   await stubGraph(page);
   await open(page, "/data-model");
   await expect(page.getByRole("radio", { name: "Table", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator(".dm-table tbody tr")).toHaveCount(5);
+  await expect(page.locator(".dm-table-card table tbody tr")).toHaveCount(5);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(wide).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems, { label: "/data-model (phone)" });

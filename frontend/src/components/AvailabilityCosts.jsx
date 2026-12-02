@@ -50,7 +50,7 @@ function HorizonTable({ table, unit, disc }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.endless ? "endless" : r.horizon} className={r.set ? "changed" : ""}>
-              <td className="calc-row-label">
+              <td>
                 {horizonWords(r, unit)}
                 {r.set && <small className="muted"> (set)</small>}
                 {r.endless && <small className="muted"> (net present cost)</small>}
@@ -180,7 +180,7 @@ export function PlanEffect({ result, unit }) {
             <tbody>
               {e.blocks.map((b) => (
                 <tr key={b.id}>
-                  <td className="calc-row-label">{b.label}</td>
+                  <td>{b.label}</td>
                   <td>{n(b.failures_with_plan)}</td>
                   <td>{n(b.failures_run_to_failure)}</td>
                   <td>{n(b.failures_avoided)}</td>
@@ -285,7 +285,7 @@ export default function AvailabilityCosts({ result, unit }) {
             <tbody>
               {blocks.map((b) => (
                 <tr key={b.id}>
-                  <td className="calc-row-label">{b.label}</td>
+                  <td>{b.label}</td>
                   <td>{fmtMoney(b.rate)}</td>
                   <td>{formatPercent(b.cost_share)}</td>
                   <td>{formatPercent(b.downtime_share)}</td>

@@ -23,6 +23,7 @@ A `table` in a record table can still have a column of figures: mark it `num`. A
 | `table-sticky` | `<table>` | The header stays put while the rows scroll under it (inside a scrolling box). |
 | `num` | `<th>`, `<td>` | A column of figures: right, tabular digits, one line. Put it on the heading too. |
 | `lbl` | `<th>`, `<td>` | A text column in a numbers table that isn't the first: left. |
+| `tfoot` (element) | `<table>` | A totals row ("In all"): bold, a line over it. No class needed. |
 | `th-unit` | `<span>` in a `<th>` | The column's unit (or level) on its own line under the heading: "Failure rate" / "per million hours", "Lower" / "90% two-sided". |
 | `is-clickable` | `<tr>` | A row that opens something: pointer, the hover tint, a keyboard focus ring drawn inside the row. Give it `onClick` (and a link or `tabIndex` for the keyboard). |
 | `is-selected` | `<tr>` | The row picked: `accent-subtle` with the 3px accent bar on its first cell. `aria-current="true"` draws the same. |
@@ -30,6 +31,19 @@ A `table` in a record table can still have a column of figures: mark it `num`. A
 | `table-scroll` | a wrapper `<div>` | A wide table scrolls sideways inside it, never the page (`maint-scroll` and `ScrollCue` do the same with their own extras). |
 
 Only rows marked `is-clickable` take the hover tint: a row that opens nothing doesn't pretend to.
+
+### List cells
+
+A record table's own pieces, also in `table.css`:
+
+| Class | On | What it does |
+|---|---|---|
+| `lib-name` | the name (`a`, `span` or `div`) in the first cell | The row's name at the table's 13px and the row-label weight (500, as a body `th`), its chips wrapping under it. As an `a` it is the row's keyboard link: no link blue, the accent and an underline on hover and focus. |
+| `lib-acts` | a `div` in the last cell | The row's icon actions (Open, Delete…), right-aligned 28px squares with the hover tint; `control-lg` on a phone. |
+| `lib-group` | a `tr` holding one `th colSpan` | A group heading inside the rows (one "Samples" over the shared samples): the header band again. |
+| `lib-opt` | `th` and `td` | A column a phone leaves out (under 720px): the row still opens the record with everything in it. |
+
+A table that needs a rule of its own (a column's width, a phone layout that turns rows into cards, cells that wrap and read from the top) puts it on the box round the table (`.reg-list`, `.rt-list`, `.pk-grid`) or on a cell or `col` class, never a class on the `<table>`: the guard counts those.
 
 ## Look
 

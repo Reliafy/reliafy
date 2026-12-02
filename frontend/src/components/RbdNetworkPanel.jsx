@@ -159,7 +159,7 @@ function NetworkAnswer({ result, unit, name, dim }) {
               <tbody>
                 {result.importance.map((r) => (
                   <tr key={r.id}>
-                    <td className="calc-row-label">{r.label}</td>
+                    <td>{r.label}</td>
                     <td>{formatNumber(r.birnbaum)}</td>
                     <td>{pct(r.reliability)}</td>
                   </tr>

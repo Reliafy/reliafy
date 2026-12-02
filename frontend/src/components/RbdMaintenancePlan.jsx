@@ -208,7 +208,7 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
   return (
     <tbody className={"rbd-plan-block" + (problems.length ? " has-problem" : "")}>
       <tr>
-        <th scope="row" className="calc-row-label rbd-plan-name">{name}</th>
+        <th scope="row" className="rbd-plan-name">{name}</th>
         <td className="rbd-plan-duty-cell">
           <span className="rbd-plan-with-suffix">
             <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
@@ -338,7 +338,7 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
   return (
     <tbody className={"rbd-plan-block is-tree" + (problems.length ? " has-problem" : "")}>
       <tr>
-        <th scope="row" className="calc-row-label rbd-plan-name">
+        <th scope="row" className="rbd-plan-name">
           {name}
           <small className="rbd-plan-from">
             <Link to={treeTaskPath(pos.id)} onClick={(e) => follow(e, treeTaskPath(pos.id))}

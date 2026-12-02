@@ -43,7 +43,7 @@ test("Failure ranking: switch views, rank by unit and mode, open the reports beh
   const views = panel.getByRole("radiogroup", { name: "Failure reports or ranking" });
   await expect(views).toBeVisible();
   await views.getByRole("radio", { name: "Ranking" }).click();
-  const table = panel.locator(".fr-rank-table");
+  const table = panel.locator(".fr-rank-scroll table");
   await expect(table).toBeVisible();
   // Unit A first: 7 failures; the sentence says what it means, never a verdict.
   const first = table.locator("tbody").first();
@@ -85,7 +85,7 @@ test("Failure ranking: switch views, rank by unit and mode, open the reports beh
   const fleetRow = page.getByRole("treeitem", { name: new RegExp(`^Rank fleet ${tag}`) });
   if (!(await page.locator(".fr-panel").count())) await fleetRow.locator(".tp-nm").click();
   await page.locator(".fr-panel").first().getByRole("radio", { name: "Ranking" }).click();
-  await expect(page.locator(".fr-rank-table")).toBeVisible();
+  await expect(page.locator(".fr-rank-scroll table")).toBeVisible();
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide).toBeLessThanOrEqual(1);
   await shot(page, "ranking-phone");

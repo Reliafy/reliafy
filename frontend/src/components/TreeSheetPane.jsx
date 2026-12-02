@@ -120,8 +120,8 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
           {problems.length > 0 && (
             <>
               <h4 className="ts-sub">{report.problem_count === 1 ? "1 problem to fix in the file" : `${report.problem_count} problems to fix in the file`}</h4>
-              <div className="maint-scroll">
-                <table className="ts-table">
+              <div className="maint-scroll ts-problems">
+                <table className="table">
                   <thead><tr><th scope="col">Where</th><th scope="col">What to fix</th></tr></thead>
                   <tbody>
                     {problems.map((p, i) => (

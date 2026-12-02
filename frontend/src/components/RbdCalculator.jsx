@@ -495,7 +495,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             <tbody>
               {impNodes.map((id) => (
                 <tr key={id}>
-                  <td className="calc-row-label">{idToLabel[id] || id}</td>
+                  <td>{idToLabel[id] || id}</td>
                   <td>{fmtImp(importance.birnbaum?.[id])}</td>
                   <td>{fmtImp(importance.fussell_vesely?.[id])}</td>
                   <td>{fmtImp(importance.risk_achievement_worth?.[id])}</td>
@@ -1361,7 +1361,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
                 <tbody>
                   {blocks.map((b) => (
                     <tr key={b.id}>
-                      <td className="calc-row-label">
+                      <td>
                         {b.label}
                         {b.pinned && <span className="rbd-avail-pin">pinned {b.pinned}</span>}
                         {b.note && <span className="rbd-avail-pin">{b.note}</span>}

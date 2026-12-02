@@ -20,6 +20,7 @@
      .is-clickable     a row that opens something (tr): pointer, hover tint
      .is-selected      the row picked (tr; aria-current="true" too)
      .is-highlighted   the row the arrow keys are on in a picker (tr)
+     tfoot             a totals row: bold, a line over it
      .th-unit          a column's unit on its own line under its heading
      .table-scroll     the wrapper a wide table scrolls inside (never the page) */
 
@@ -74,6 +75,9 @@
 .table :where(tbody td, tbody th) { border-bottom: 1px solid var(--table-row-line); }
 .table :where(tbody tr:last-child > td, tbody tr:last-child > th) { border-bottom: 0; }
 
+/* A totals row (tfoot): bold, a line over it. */
+.table :where(tfoot td, tfoot th) { font-weight: 600; border-top: 1px solid var(--table-head-line); }
+
 .table :where(th:first-child, td:first-child) { padding-left: var(--table-cell-pad-first); }
 .table :where(th:last-child, td:last-child) { padding-right: var(--table-cell-pad-first); }
 
@@ -109,6 +113,65 @@
 /* The row picked: the tree table's selected row, its accent bar on the left. */
 .table tr:is(.is-selected, [aria-current="true"]) > :is(td, th) { background: var(--table-selected); }
 .table tr:is(.is-selected, [aria-current="true"]) > :first-child { box-shadow: var(--table-selected-bar); }
+
+/* ---- List cells (a record table's own pieces) ---------------------------- */
+
+/* A row's name: the table's 13px at the row-label weight (a body th's), its
+   chips wrapping under it, flush left. */
+.lib-name {
+  font-weight: 500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-0-5);
+}
+span.lib-name { display: inline-flex; }
+/* A name that is itself the row's link (keyboard reachable): no link blue. */
+a.lib-name { color: inherit; text-decoration: none; }
+a.lib-name:hover, a.lib-name:focus-visible { color: var(--accent-text); text-decoration: underline; }
+
+/* A row's icon actions (Open, Delete), at the right: 28px squares that fit
+   the 30px row, the hover tint behind them (control-lg on a phone, index.css). */
+.lib-acts {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: flex-end;
+  color: var(--text-secondary);
+}
+.lib-acts .act {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: inherit;
+  box-shadow: none;
+  padding: 0;
+}
+.lib-acts .act svg { width: 15px; height: 15px; }
+.lib-acts .act:hover { background: var(--table-hover); color: var(--accent-text); }
+.lib-acts .act.del:hover { background: var(--danger-bg); color: var(--danger-text); }
+
+/* A group heading inside the rows (one "Samples" over the shared samples,
+   after the user's own): the header band again, across the table. */
+.lib-group th {
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
+  font-size: var(--table-head-size);
+  font-weight: var(--table-head-weight);
+  line-height: var(--lh-12);
+  padding-block: var(--table-head-pad-y);
+  text-align: left;
+  border-top: 1px solid var(--table-head-line);
+  border-bottom: 1px solid var(--table-head-line);
+}
+
+/* .lib-opt: a column a phone leaves out (its th and td); the row still opens
+   the record with everything in it (index.css, under 720px). */
 
 /* A column's unit on its own line under the heading ("Failure rate" / "per
    million hours"), so a long unit never looks like a clipped heading. */

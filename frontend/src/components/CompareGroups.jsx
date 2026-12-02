@@ -363,7 +363,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
               const d = diffs[g.group];
               return (
                 <tr key={g.group} className={v.significant && v.better === g.group ? "strategy-best" : ""}>
-                  <td className="calc-row-label">
+                  <td>
                     <span className="combo-dot" style={{ background: colorOf[g.group] }} />
                     {g.group}
                   </td>
@@ -398,7 +398,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
             <tbody>
               {result.tests.map((t) => (
                 <tr key={t.id}>
-                  <td className="calc-row-label">{t.label}{t.id === "log-rank" ? " ★" : ""}</td>
+                  <td>{t.label}{t.id === "log-rank" ? " ★" : ""}</td>
                   <td>{formatNumber(t.statistic)}</td>
                   <td>{t.dof}</td>
                   <td className={t.p_value < result.alpha ? "strategy-best" : ""}>{fmtP(t.p_value)}</td>
@@ -426,7 +426,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
                     <tbody>
                       {result.competing_risks.results.map((r) => (
                         <tr key={r.mode}>
-                          <td className="calc-row-label">{r.mode}</td>
+                          <td>{r.mode}</td>
                           <td>{formatCount(r.failures)}</td>
                           <td>{r.error ? "—" : formatNumber(r.statistic)}</td>
                           <td className={r.significant ? "strategy-best" : ""}>{r.error ? "—" : fmtP(r.p_value)}</td>
