@@ -14,12 +14,14 @@ The one form in a dialog: a [`Modal`](Modal.md) with the form, Cancel and the su
 - **`note`.** What the submit will do, in the footer's note place while nothing is missing ("Adds 2 functions · 4 failure modes."). When the submit is greyed, `missing` takes that place instead.
 - **`submitOnEnter`.** Enter in a one-line field sends it, once (a name-and-go dialog: New study, New forecast). Not in a text area, and not when a dropdown took the Enter.
 - **`className`** goes on the Modal (its width: `modal-sm`, `modal-xl`, or the dialog's own class).
+- **A submit that edits in place.** A block dialog that changes the diagram and asks no server (Add block, Update group, Done) passes an `onSubmit` that returns nothing: it's done at once, with no "Saving…" flash and no lock; a throw still shows in the error place.
+- **`start`.** One quieter action at the footer's start, away from Cancel and the submit: "Remove the phases", which asks with `useConfirm` first. Pass `({busy}) => …` to make it wait while the request runs. Never a second primary; a step's Back is `onBack`.
 - The error scrolls into view when it shows, so a long form's refusal isn't missed.
 - Focus, Escape and the focus trap are the Modal's.
 
 ## Props
 
-`title`, `submitLabel` (the action, never "OK"), `pendingLabel`, `onSubmit` (returns a promise; throw to show a refusal), `onClose`, `canSubmit`, `missing`, `danger`, `onBack` and `backLabel`, `note`, `submitOnEnter`, `className`, children (the fields: `Field` with the shared controls, laid out in a column).
+`title`, `submitLabel` (the action, never "OK"), `pendingLabel`, `onSubmit` (returns a promise, or nothing when it edits in place; throw to show a refusal), `onClose`, `canSubmit`, `missing`, `danger`, `onBack` and `backLabel`, `note`, `submitOnEnter`, `className`, `start`, children (the fields: `Field` with the shared controls, laid out in a column).
 
 ```jsx
 <FormModal title="New product" submitLabel="Create" pendingLabel="Creating…"

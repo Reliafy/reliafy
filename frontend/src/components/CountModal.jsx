@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import Field from "./ui/Field.jsx";
@@ -30,30 +30,19 @@ export function CountField({ kind, value, onChange, autoFocus = false }) {
 
 export default function CountModal({ initial, onClose, onSubmit }) {
   const [n, setN] = useState(String(initial?.n ?? 2));
-  const valid = !countError(n);
+  const problem = countError(n);
   const adding = initial?.mode === "add";
   const kindName = initial?.kind === "series" ? "Series" : "Parallel";
 
-  const footer = (
-    <>
-      <span className="text-muted sm">Change it later in the block's dialog.</span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={() => valid && onSubmit({ n: Number(n) })} disabled={!valid}>
-          {adding ? "Add block" : "Set count"}
-        </button>
-      </div>
-    </>
-  );
-
   return (
-    <Modal title={adding ? `Add a ${kindName.toLowerCase()} block (n identical units)` : `${initial?.label || kindName} — count`}
-           onClose={onClose} footer={footer} className="rbd-block-dlg">
+    <FormModal title={adding ? `Add a ${kindName.toLowerCase()} block (n identical units)` : `${initial?.label || kindName} — count`}
+               submitLabel={adding ? "Add block" : "Set count"} className="rbd-block-dlg" submitOnEnter
+               canSubmit={!problem} missing={problem ? `${n.trim() ? "Fix" : "Enter"} the number of identical units to ${adding ? "add the block" : "set the count"}.` : null}
+               note="Change it later in the block's dialog."
+               onClose={onClose} onSubmit={() => { onSubmit({ n: Number(n) }); }}>
       <Panel.Section>
-        <form onSubmit={(e) => { e.preventDefault(); if (valid) onSubmit({ n: Number(n) }); }}>
-          <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus />
-        </form>
+        <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus />
       </Panel.Section>
-    </Modal>
+    </FormModal>
   );
 }

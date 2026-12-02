@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { unitInText } from "./unitText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
 import { InlineError } from "./ui/Callout.jsx";
@@ -28,7 +28,6 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
   const valid = rateOk && horizonOk && discountOk && calendarOk;
 
   const submit = () => {
-    if (!valid) return;
     const costs = {
       ...(isBlank(rate) ? {} : { downtime_rate: Number(rate) }),
       ...(isBlank(horizon) ? {} : { horizon: Number(horizon) }),
@@ -37,18 +36,10 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
     onSubmit(Object.keys(costs).length ? costs : null);
   };
 
-  const footer = (
-    <>
-      <span className="text-muted sm">Block costs: double-click a block.</span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={submit} disabled={!valid}>Set costs</button>
-      </div>
-    </>
-  );
-
   return (
-    <Modal title="Diagram costs" onClose={onClose} footer={footer}>
+    <FormModal title="Diagram costs" submitLabel="Set costs" canSubmit={valid}
+               missing={valid ? null : "Fix the costs listed above to set them."} note="Block costs: double-click a block."
+               onClose={onClose} onSubmit={submit}>
       <p className="text-muted mt-0">
         Price the system's downtime to weigh repairs, maintenance and spare units against the
         production they save. Costs are in {workspaceCurrency()} (set under Settings › Currency); with a discount rate the total
@@ -76,6 +67,6 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
           )}
         </InlineError>
       )}
-    </Modal>
+    </FormModal>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import { BlockNameField } from "./LifeModelModal.jsx";
@@ -25,7 +25,7 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
   const state = valid && inputs ? voteState(nNum, inputs) : null;
 
   const submit = () => {
-    if (valid) onSubmit({ n: nNum, ...(inputs ? { k: inputs } : {}), label: name.trim() || null });
+    onSubmit({ n: nNum, ...(inputs ? { k: inputs } : {}), label: name.trim() || null });
   };
 
   let line;
@@ -35,22 +35,10 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
   else if (state === "all_must_work") line = `${nNum} of ${inputs}: all must work, so these add no redundancy (it acts as series). Did you mean 1 of ${inputs}?`;
   else line = `${moonText(nNum, inputs)}: at least ${nNum} of the ${inputs} branches wired in must work.`;
 
-  const footer = (
-    <>
-      <span className="text-muted sm">The branches are the wires into it. 1 needed is a plain junction.</span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>
-          Cancel
-        </button>
-        <button onClick={submit} disabled={!valid}>
-          {initial?.mode === "edit" ? "Update" : "Add node"}
-        </button>
-      </div>
-    </>
-  );
-
   return (
-    <Modal title="Voting node (MooN)" onClose={onClose} footer={footer} className="rbd-block-dlg">
+    <FormModal title="Voting node (MooN)" submitLabel={initial?.mode === "edit" ? "Update" : "Add node"} className="rbd-block-dlg"
+               canSubmit={valid} missing={valid ? null : `Set M, the working branches needed, to ${inputs > 1 ? `1–${inputs}` : inputs === 1 ? "1" : "1 or more"} to ${initial?.mode === "edit" ? "update" : "add"} the node.`} note="The branches are the wires into it. 1 needed is a plain junction."
+               onClose={onClose} onSubmit={submit}>
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Level transmitters vote" />
       <Panel.Section>
       {state === "all_must_work" || !valid
@@ -73,6 +61,6 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
         </Field>
       </div>
       </Panel.Section>
-    </Modal>
+    </FormModal>
   );
 }

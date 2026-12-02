@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { openGuide } from "./HelpButton.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import "./RbdBlockOptions.css";
@@ -72,20 +72,17 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
   ];
   const splitWord = useAlpha ? "The alpha factors split" : "β splits";
 
-  const footer = (
-    <>
-      <span className="text-muted sm">{useShocks ? "Shocks add to each block's own failures." : useAlpha ? "Typical α1 is 0.9–0.99." : "Typical β is 1–20%."}</span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={() => valid && onSubmit(answer())} disabled={!valid}>
-          {initial?.groupId ? "Update group" : "Create group"}
-        </button>
-      </div>
-    </>
-  );
+  let missing = null;
+  if (!valid) {
+    missing = useShocks ? shocksOk.message : useAlpha ? alphaOk.message
+      : !validBeta ? "Enter β as a percentage above 0 and below 100." : "Each letter is a probability from 0 to 1.";
+  }
 
   return (
-    <Modal title="Common-cause group" onClose={onClose} footer={footer}>
+    <FormModal title="Common-cause group" submitLabel={initial?.groupId ? "Update group" : "Create group"}
+               canSubmit={valid} missing={missing}
+               note={useShocks ? "Shocks add to each block's own failures." : useAlpha ? "Typical α1 is 0.9–0.99." : "Typical β is 1–20%."}
+               onClose={onClose} onSubmit={() => { onSubmit(answer()); }}>
       <p className="text-muted mt-0">
         These redundant components share a failure cause:{" "}
         <strong>{memberLabels.join(", ")}</strong>.{" "}
@@ -209,6 +206,6 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
           How do I use this?
         </button>
       </p>
-    </Modal>
+    </FormModal>
   );
 }

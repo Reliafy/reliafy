@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
@@ -41,7 +41,6 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
   const setGroup = (i, patch) => setGroups((gs) => gs.map((g, j) => (j === i ? { ...g, ...patch } : g)));
 
   const submit = () => {
-    if (!valid) return;
     const options = {};
     for (const g of groups) {
       if (isBlank(g.setup) && !g.down) continue;
@@ -61,20 +60,11 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
     onSubmit(section === "safety" ? { ...initial, ...safetyFields } : { ...initial, ...crewFields });
   };
 
-  const footer = (
-    <>
-      <span className="text-muted sm">
-        {section === "safety" ? "Proof tests: double-click a block." : "Block priorities and groups: double-click a block."}
-      </span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={submit} disabled={!valid}>Set</button>
-      </div>
-    </>
-  );
-
   return (
-    <Modal title={section === "safety" ? "Safety function" : "Repair crews and groups"} onClose={onClose} footer={footer}>
+    <FormModal title={section === "safety" ? "Safety function" : "Repair crews and groups"} submitLabel="Set" canSubmit={valid}
+               missing={valid ? null : "Fix the numbers listed above to set them."}
+               note={section === "safety" ? "Proof tests: double-click a block." : "Block priorities and groups: double-click a block."}
+               onClose={onClose} onSubmit={submit}>
       {section === "safety" ? (
         <>
           <Checkbox className="rbd-instant-repair" title="A low-demand safety instrumented function: report the average probability of failure on demand (PFDavg) and the SIL band it falls in."
@@ -153,6 +143,6 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
           {!setupOk && <li>A set-up cost must be a non-negative number (charged per stop, in your currency).</li>}
         </InlineError>
       )}
-    </Modal>
+    </FormModal>
   );
 }

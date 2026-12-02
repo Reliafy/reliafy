@@ -26,7 +26,7 @@ import CountModal from "./CountModal.jsx";
 import StandbyModal from "./StandbyModal.jsx";
 import LoadShareModal from "./LoadShareModal.jsx";
 import Select from "./Select.jsx";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import SubsystemModal from "./SubsystemModal.jsx";
 import RbdSaveModal from "./RbdSaveModal.jsx";
 import RbdCalculator from "./RbdCalculator.jsx";
@@ -2816,19 +2816,15 @@ const REPAIRABLE_GREYED = "Not on repairable diagrams yet: each unit is repaired
 // to draw a line to, picked from a searchable list.
 function ConnectToModal({ from, targets, onClose, onConnect }) {
   const [target, setTarget] = useState("");
-  const footer = (
-    <div className="row m-0">
-      <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-      <button type="button" disabled={!target} onClick={() => onConnect(target)}>Connect</button>
-    </div>
-  );
   return (
-    <Modal title={`Connect ${from} to`} onClose={onClose} footer={footer}>
+    <FormModal title={`Connect ${from} to`} submitLabel="Connect" canSubmit={!!target}
+               missing={target ? null : "Choose the block to connect to."}
+               onClose={onClose} onSubmit={() => { onConnect(target); }}>
       <Field label="Block">
         <Select options={targets.map((t) => ({ value: t.id, label: t.label }))} value={target} onChange={setTarget}
                 placeholder="Choose a block" searchable autoFocus />
       </Field>
-    </Modal>
+    </FormModal>
   );
 }
 

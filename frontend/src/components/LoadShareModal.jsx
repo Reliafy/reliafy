@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -30,25 +30,16 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
   const loadNum = Number(load);
   const valid = modelId && Number.isFinite(loadNum) && loadNum > 0 && kk <= nUnits;
 
-  const footer = (
-    <>
-      <span className="text-muted sm">The units share the load; survivors carry more and fail faster.</span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button
-          onClick={() => valid && onSubmit({
-            model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk,
-          })}
-          disabled={!valid}
-        >
-          Set load-sharing
-        </button>
-      </div>
-    </>
-  );
+  let missing = null;
+  if (!modelId) missing = "Pick the load-life model to set load-sharing.";
+  else if (!(Number.isFinite(loadNum) && loadNum > 0)) missing = "Enter the total shared load, more than 0.";
+  else if (kk > nUnits) missing = "Units required (k) can't exceed the number of units.";
 
   return (
-    <Modal title="Load-sharing node" onClose={onClose} footer={footer}>
+    <FormModal title="Load-sharing node" submitLabel="Set load-sharing" canSubmit={!!valid} missing={missing}
+               note="The units share the load; survivors carry more and fail faster."
+               onClose={onClose}
+               onSubmit={() => { onSubmit({ model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk }); }}>
       <Field label="Load-life model" size="compact">
         <Select
           value={modelId}
@@ -82,6 +73,6 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
         type: "loadshare",
         data: { label: initial?.label, model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk },
       } : null} />
-    </Modal>
+    </FormModal>
   );
 }

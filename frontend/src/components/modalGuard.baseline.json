@@ -19,20 +19,7 @@
       "components/Sidebar.jsx": 1,
       "views/MaintainabilityNewPage.jsx": 1
     },
-    "rbds": {
-      "components/CcfModal.jsx": 1,
-      "components/ConditionsModal.jsx": 1,
-      "components/CountModal.jsx": 1,
-      "components/KNodeModal.jsx": 1,
-      "components/LoadShareModal.jsx": 1,
-      "components/RbdCostsModal.jsx": 1,
-      "components/RbdCrewsModal.jsx": 1,
-      "components/RbdEditor.jsx": 1,
-      "components/RbdExcelImportModal.jsx": 1,
-      "components/RbdPhasesModal.jsx": 1,
-      "components/RbdSaveModal.jsx": 1,
-      "components/StandbyModal.jsx": 1
-    },
+    "rbds": {},
     "maintenance": {}
   },
   "reasons": {
@@ -52,19 +39,7 @@
     "components/SaveAnalysisButton.jsx": "stage 2: models-data",
     "components/ShareDialog.jsx": "stage 2: models-data",
     "components/Sidebar.jsx": "stage 2: models-data",
-    "views/MaintainabilityNewPage.jsx": "stage 2: models-data",
-    "components/CcfModal.jsx": "stage 2: rbds",
-    "components/ConditionsModal.jsx": "stage 2: rbds",
-    "components/CountModal.jsx": "stage 2: rbds",
-    "components/KNodeModal.jsx": "stage 2: rbds",
-    "components/LoadShareModal.jsx": "stage 2: rbds",
-    "components/RbdCostsModal.jsx": "stage 2: rbds",
-    "components/RbdCrewsModal.jsx": "stage 2: rbds",
-    "components/RbdEditor.jsx": "stage 2: rbds",
-    "components/RbdExcelImportModal.jsx": "stage 2: rbds",
-    "components/RbdPhasesModal.jsx": "stage 2: rbds",
-    "components/RbdSaveModal.jsx": "stage 2: rbds",
-    "components/StandbyModal.jsx": "stage 2: rbds"
+    "views/MaintainabilityNewPage.jsx": "stage 2: models-data"
   },
   "areas": {
     "models-data": "stage 2: models-data (models, calculators, datasets, libraries, analyses, settings, share, team, nav and search)",
