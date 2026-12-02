@@ -116,7 +116,7 @@ export function DesignLife({ result }) {
             {unit}
           </span>
           {iv && level && lifeBoundSentence(iv, level, result.unit) && (
-            <span className="muted" title="One-sided lower bound from the fitted blocks' parameter uncertainty: at least this long, at this confidence">
+            <span className="text-muted" title="One-sided lower bound from the fitted blocks' parameter uncertainty: at least this long, at this confidence">
               {lifeBoundSentence(iv, level, result.unit)}
             </span>
           )}
@@ -154,12 +154,12 @@ function AnswerAtTime({ result, t, now, survived }) {
       <span className="rbd-answer-name">{result.kind === "first_failure" ? `Chance of no stoppage over ${a.over}` : `Reliability over ${a.over}`}</span>
       <span>
         <b className="rbd-answer-value">{a.reliability}</b>
-        {bound && <span className="muted"> {reliabilitySentence(bound)}</span>}
+        {bound && <span className="text-muted"> {reliabilitySentence(bound)}</span>}
       </span>
       <span className="rbd-answer-words">
         {a.failure}
         {/* The failure probability's bound too, from the same draws (the upper side). */}
-        {bound && 1 - bound.value >= 1e-6 && <span className="muted"> Its bound {failureSentence(bound)}.</span>}
+        {bound && 1 - bound.value >= 1e-6 && <span className="text-muted"> Its bound {failureSentence(bound)}.</span>}
       </span>
       {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
           cumulative wear give different answers) and what is held at the fitted range, by the number. */}
@@ -458,7 +458,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         <div className="rbd-importance">
           <div className="rbd-section-head">
             Importance at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}
-            {impR != null && <span className="muted"> (system reliability {formatReliability(impR)} there)</span>}
+            {impR != null && <span className="text-muted"> (system reliability {formatReliability(impR)} there)</span>}
           </div>
           {impHead && <p className="text-muted rbd-importance-why">{impHead.why.charAt(0).toUpperCase() + impHead.why.slice(1)}. The ranking can change with time.</p>}
           {impOff && (
@@ -751,11 +751,11 @@ function HftValue({ hft }) {
     <>
       <b>{n({ hft: hft.function, at_least: hft.at_least })}</b> for the function
       {hft.subsystems.length > 1 && (
-        <span className="muted">
+        <span className="text-muted">
           {" "}({hft.subsystems.map((s) => `${s.blocks.join(" + ")}: ${n(s)}`).join(" · ")})
         </span>
       )}
-      <div className="muted rbd-hft-note">
+      <div className="text-muted sm rbd-hft-note">
         Failures each part can take and still trip, from the diagram. Safe failure fraction and spurious trip
         rate need each block&rsquo;s safe and detected failure rates, which the blocks don&rsquo;t take yet.
       </div>
@@ -962,7 +962,7 @@ function SimulationActions({ canSimulate, onSimulate, simulating, graph, quick =
             <RbdRunsQuote graph={graph} tMax={tMax} currentState={currentState} rbdId={rbdId} />
           )}
           {canQuick && (
-            <span className="muted">{quick.remaining_today} of {quick.per_day} free runs left today</span>
+            <span className="text-muted sm">{quick.remaining_today} of {quick.per_day} free runs left today</span>
           )}
         </div>
       )}
@@ -1194,7 +1194,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         },
         horizonOn && noStop && noStop.status !== "ok" && {
           label: `No stoppage ${over}`,
-          value: <span className="muted">Only the simulation gives it here. {noStop.reason}</span>,
+          value: <span className="text-muted">Only the simulation gives it here. {noStop.reason}</span>,
         },
         starts && {
           label: "Starts on demand",
@@ -1222,7 +1222,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           ),
         },
         top?.pending
-          ? { label: "Best improvement", value: <span className="muted">Working it out…</span> }
+          ? { label: "Best improvement", value: <span className="text-muted">Working it out…</span> }
           : best && { label: "Best improvement", value: best },
       ]}
       note={caveats.length ? caveats.map((c) => <p key={c}>{c}</p>) : null}
@@ -1504,7 +1504,7 @@ function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick =
           <b>Run a quick {what} — free.</b> This diagram's figures need the simulation. A quick
           one runs for about {seconds} s and reports how many replications it ran and how precise the estimate
           is.{" "}
-          <span className="muted">
+          <span className="text-muted sm">
             {offer.remaining_today} of {offer.per_day} free runs left today.
           </span>{" "}
           Pro runs the full simulation for a tighter estimate.
@@ -1588,7 +1588,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                   </td>
                   <td>
                     {!timed ? (
-                      <span className="muted">—</span>
+                      <span className="text-muted sm">—</span>
                     ) : (
                       <TextInput
                         size="compact" type="number" inputMode="decimal"
@@ -1601,10 +1601,10 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                       />
                     )}
                     {mode === "level" && b.wear && (
-                      <small className="muted"> {b.wear.unit} (limit {b.wear.limit}{b.wear.unit ? ` ${b.wear.unit}` : ""})</small>
+                      <small className="text-muted xs"> {b.wear.unit} (limit {b.wear.limit}{b.wear.unit ? ` ${b.wear.unit}` : ""})</small>
                     )}
                     {timed && mode !== "level" && b.own && (
-                      <small className="muted"> {String(b.own).toLowerCase()}</small>
+                      <small className="text-muted xs"> {String(b.own).toLowerCase()}</small>
                     )}
                   </td>
                 </tr>

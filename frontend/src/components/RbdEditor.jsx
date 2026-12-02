@@ -2416,7 +2416,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
                 placeholder={rbdUnit || "Choose a unit"}
                 options={TIME_UNITS} searchable={false}
                 onChange={(v) => { setRbdUnit(v); setAskUnit(false); setConnectHint(`Times are in ${v.toLowerCase()}. Change it any time in Diagram settings.`); }} />
-        <span className="muted">Every block's times use it; change it any time in Diagram settings.</span>
+        <span className="text-muted sm">Every block's times use it; change it any time in Diagram settings.</span>
         <button type="button" className="ghost sm" onClick={() => setAskUnit(false)}>Keep {unitInText(rbdUnit) || "it"}</button>
       </div>
     )}

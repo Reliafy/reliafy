@@ -1,6 +1,7 @@
 import { readingParts } from "../datasetReading.js";
 import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A fit flow's one line for a saved dataset's reading, in place of the column
 // questions: "x = Age (hours) · c = Status · i = Tag · failure mode = Mode ·
@@ -79,7 +80,7 @@ export function ReadingChange({ name, rd, onDone, fit = true, need = [] }) {
       <ErrorNotice error={rd.error} />
       <div className="row reading-change-foot m-0">
         <button type="button" className="secondary" onClick={rd.cancelChange} disabled={rd.saving}>Cancel</button>
-        {waiting && <span className="text-muted ds-next-why m-0" role="status">{waiting}</span>}
+        {waiting && <InlineError as="span" warning className="ds-next-why">{waiting}</InlineError>}
         {!rd.readOnly && fit && (
           <button type="button" className="secondary" onClick={() => { rd.useOnce(rd.draft); onDone?.(); }}
                   disabled={!!waiting || rd.saving}

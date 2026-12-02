@@ -22,6 +22,8 @@ import {
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
 import "./DegradationResultView.css";
+import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A fitted degradation model in the model frame's five tabs:
 //   Paths                  each item's readings and fitted path against the
@@ -354,8 +356,8 @@ function CharsTab({ r, curves, band, onCalc }) {
                title: `${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`,
              }))}>
         {!rows.length && <p className="text-muted sm mf-pad">This model gives no reliability curve.</p>}
-        {band.busy && <p className="text-muted sm mf-pad">Working…</p>}
-        {band.error && <p className="text-muted sm mf-pad" role="alert">{band.error}</p>}
+        {band.busy && <Loading inline as="p" label="Working…" className="mf-pad" />}
+        {band.error && <InlineError className="mf-pad">{band.error}</InlineError>}
         <p className="text-muted sm mf-pad">
           B10 is the time by which 10% have reached the threshold (90% still in service). The band's lower end is the
           design life. {!band.can && SIGN_IN}

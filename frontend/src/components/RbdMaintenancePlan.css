@@ -8,7 +8,7 @@
 }
 .rbd-plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-3); }
 .rbd-plan-head h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; }
-.rbd-plan-counts { font-size: var(--fs-13); flex: 1 1 200px; }
+.rbd-plan-counts { flex: 1 1 200px; }
 .rbd-plan-btns { display: flex; gap: var(--space-2); align-items: center; margin-left: auto; }
 
 /* Duty, prominently: a one-line explanation that opens to the detail. */
@@ -18,7 +18,7 @@
 
 .rbd-plan-filter { margin: var(--space-1-5) 0; font-size: var(--fs-13); }
 .rbd-plan-filter button.link { font-size: inherit; }
-.rbd-plan-note { font-size: var(--fs-13); margin: var(--space-1-5) 0 var(--space-2); }
+.rbd-plan-note { margin: var(--space-1-5) 0 var(--space-2); }
 
 /* The box the table scrolls in is a size container, so a note under a block wraps at the width
    that's in view (not the table's), and soft shadows at its edges say there's more to the side. */

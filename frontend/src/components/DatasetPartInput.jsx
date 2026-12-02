@@ -81,9 +81,9 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
           <div className="ds-file-line">
             <span className="ds-file-name">{v.file.name}</span>
             {preview && (
-              <span className="muted">{formatCount(preview.nRows)} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</span>
+              <span className="text-muted">{formatCount(preview.nRows)} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</span>
             )}
-            {v.excel?.sheet && <span className="muted">Sheet “{v.excel.sheet}”</span>}
+            {v.excel?.sheet && <span className="text-muted">Sheet “{v.excel.sheet}”</span>}
             <button type="button" className="link" disabled={disabled}
               onClick={() => set({ file: null, excel: null, fileText: null, headerChoice: null })}>
               Choose another file

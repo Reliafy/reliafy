@@ -14,7 +14,6 @@
 .detail-panel .aside.mf-side.cr-side > .mf-scroll-card { flex: 0 1 auto; }
 .detail-panel .aside.mf-side.cr-side-wide { width: 340px; }
 .detail-panel .aside.cr-side .life-reading { margin-top: 0; }
-.mf-pad.cr-warn { color: var(--danger); }
 
 /* The calculator: the table of modes above the chart scrolls inside itself. */
 .cr-calc .cr-calc-scroll { flex: 0 1 auto; min-height: 0; max-height: 34%; overflow: auto; margin-bottom: var(--space-2); }

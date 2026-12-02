@@ -38,6 +38,7 @@ import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
 import { formatDecimals } from "../format.js";
 import Loading from "../components/ui/Loading.jsx";
+import { InlineError } from "../components/ui/Callout.jsx";
 
 // The model families (#65): minimal repair (Poisson processes), covariates on
 // the repair rate, and imperfect repair.
@@ -378,7 +379,7 @@ export default function RecurrentNewPage() {
       <>
         <button className="secondary" onClick={goBack} disabled={loading}>Back</button>
         <button onClick={onFit} disabled={loading || !!fitBlock}>{loading ? "Fitting…" : `Fit ${modelEntry?.short || modelName}`}</button>
-        {fitBlock && !loading && <span className="text-muted ds-next-why m-0" role="status">{fitBlock}</span>}
+        {fitBlock && !loading && <InlineError as="span" warning className="ds-next-why">{fitBlock}</InlineError>}
         {loading && model !== "crow_amsaa" && (
           <span className="text-muted m-0" role="status">
             The fit check refits this model up to 200 times: allow 10–30 seconds.

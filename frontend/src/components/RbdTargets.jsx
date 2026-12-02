@@ -275,7 +275,7 @@ export default function RbdTargets({ graph, onBuild }) {
           {phase === "working" ? "Allocating…" : "Allocate"}
         </button>
       </div>
-      <p className="rbd-targets-about">{about.what} <span className="muted">{about.limits}</span></p>
+      <p className="rbd-targets-about">{about.what} <span className="text-muted">{about.limits}</span></p>
       <MethodHelp methods={methods} />
 
       {columns.length > 0 && (
@@ -412,13 +412,13 @@ function TargetResult({ result, stale, unit }) {
                 <tr key={b.id}>
                   <td className="rbd-design-block">
                     {b.label}
-                    {b.fixed && <span className="muted"> · fixed</span>}
-                    {b.kept && !b.fixed && <span className="muted"> · keeps its own</span>}
+                    {b.fixed && <span className="text-muted sm"> · fixed</span>}
+                    {b.kept && !b.fixed && <span className="text-muted sm"> · keeps its own</span>}
                   </td>
                   <td>{pctNear1(b.current)}</td>
                   <td className={up ? "rbd-targets-up" : ""}>
                     {pctNear1(b.required)}
-                    {down && <span className="muted"> (can fall)</span>}
+                    {down && <span className="text-muted sm"> (can fall)</span>}
                   </td>
                   {showLevers && (
                     <td>{b.mttf == null ? "—" : result.method === "mttf_mttr" || Math.abs(b.mttf - b.current_mttf) > 1e-9 * b.current_mttf

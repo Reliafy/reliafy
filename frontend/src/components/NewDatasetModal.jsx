@@ -24,6 +24,7 @@ import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // ---- structured form fields (SurPyval survival inputs, no covariates) --------
 // One comma-separated value list per field. Canonical column order for the CSV.
@@ -406,7 +407,7 @@ export default function NewDatasetModal({
   ) : split.active ? (
     <>
       {(split.waitingFor || readingWait) && (
-        <span className="text-muted ds-next-why m-0" role="status">{split.waitingFor || readingWait}</span>
+        <InlineError as="span" warning className="ds-next-why">{split.waitingFor || readingWait}</InlineError>
       )}
       <button className="ds-foot-primary" onClick={onSaveSplit}
               disabled={!split.canSave || !!readingWait || (libraryChoice && !libraryChoiceReady(library))}>{split.saveLabel}</button>
@@ -417,9 +418,9 @@ export default function NewDatasetModal({
     <>
       {enter && <button className="secondary" onClick={() => go("upload")} disabled={busy}>Back</button>}
       {needsReading && readingWait && (step === "upload" ? !!picked : true) && (
-        <span className="text-muted ds-next-why m-0" role="status">{readingWait}</span>
+        <InlineError as="span" warning className="ds-next-why">{readingWait}</InlineError>
       )}
-      {typedWait && <span className="text-muted ds-next-why m-0">{typedWait}</span>}
+      {typedWait && <InlineError as="span" warning className="ds-next-why">{typedWait}</InlineError>}
       <button className="ds-foot-primary" onClick={run} disabled={!valid || busy}>
         {busy ? "Creating…" : "Create dataset"}
       </button>
@@ -491,12 +492,12 @@ export default function NewDatasetModal({
               <div className="ds-file-line">
                 <span className="ds-file-name">{picked.file.name}</span>
                 {filePreview && (
-                  <span className="muted">
+                  <span className="text-muted">
                     {formatCount(filePreview.nRows)} row{filePreview.nRows === 1 ? "" : "s"} ·{" "}
                     {filePreview.nCols} column{filePreview.nCols === 1 ? "" : "s"}
                   </span>
                 )}
-                {picked.excel?.sheet && <span className="muted">Sheet “{picked.excel.sheet}”</span>}
+                {picked.excel?.sheet && <span className="text-muted">Sheet “{picked.excel.sheet}”</span>}
                 {picked.excel && (
                   // Another sheet (or header row) of the same workbook: the picker again, the file kept.
                   <button className="link" disabled={busy || split.saving}

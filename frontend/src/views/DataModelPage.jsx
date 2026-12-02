@@ -175,7 +175,7 @@ function DataModel({ header, live, design }) {
                     onKeyDown={pickSearch} aria-describedby="dm-search-result" className="dm-search" />
         <Switch className="dm-check" checked={showCounts} onChange={setShowCounts} label="Show counts" ariaLabel="Show counts" />
       </div>
-      <div id="dm-search-result" className="dm-search-result muted" aria-live="polite">
+      <div id="dm-search-result" className="text-muted xs dm-search-result" aria-live="polite">
         {highlight && (highlight.nodes.size || highlight.edges.size
           ? `${highlight.nodes.size} ${highlight.nodes.size === 1 ? "kind" : "kinds"} and ${highlight.edges.size} ${highlight.edges.size === 1 ? "connection" : "connections"} match. Press Enter to open the first.`
           : "Nothing matches.")}
@@ -186,7 +186,7 @@ function DataModel({ header, live, design }) {
         <p className="dm-note">The graph is still catching up with your latest changes, so some numbers may be a little behind.</p>
       )}
       {hasDesign && view !== "built" && design.updated && (
-        <p className="muted dm-updated">Design last updated {formatDay(design.updated)}.</p>
+        <p className="text-muted xs dm-updated">Design last updated {formatDay(design.updated)}.</p>
       )}
 
       {empty ? (
@@ -207,12 +207,12 @@ function DataModel({ header, live, design }) {
                   <button type="button" className="secondary" onClick={exportArrows}
                     title="A JSON file you can open in arrows.app, Neo4j's drawing tool">Download for Arrows</button>
                 </div>
-                <Suspense fallback={<div className="dm-canvas-wrap"><div className="dm-canvas-note muted">Drawing the diagram…</div></div>}>
+                <Suspense fallback={<div className="dm-canvas-wrap"><div className="text-muted sm dm-canvas-note">Drawing the diagram…</div></div>}>
                   <DataModelDiagram ref={diagram} model={model} showCounts={showCounts} highlight={highlight}
                     selected={selected} onSelect={setSelected}
                     label={`Diagram of ${model.nodes.length} kinds of thing and ${model.edges.length} connections. The Table view lists the same thing for a keyboard or screen reader.`} />
                 </Suspense>
-                <p className="muted dm-hint">Drag a circle to move it, scroll to zoom, drag the background to move around. Click a circle or an arrow for its details.</p>
+                <p className="text-muted xs dm-hint">Drag a circle to move it, scroll to zoom, drag the background to move around. Click a circle or an arrow for its details.</p>
               </div>
             )}
             {display === "table" && (
@@ -284,7 +284,7 @@ function DataModelTable({ model, view, showCounts, highlight, selected, onSelect
                 <td>{kindCell(r.from)}</td>
                 <td>{r.type ? (
                   <button type="button" className="link dm-type" onClick={() => onSelect({ kind: "edge", id: r.id })}>{r.type}</button>
-                ) : <span className="muted">No connections</span>}</td>
+                ) : <EmptyState inline as="span">No connections</EmptyState>}</td>
                 <td>{r.to ? kindCell(r.to) : ""}</td>
                 {showCounts && <td className="num">{countText(r.count)}</td>}
                 {showState && <td>{stateText(r, view)}</td>}
@@ -346,7 +346,7 @@ function Details({ model, view, selected, onSelect }) {
       {n.properties.length > 0 && (
         <Panel.Section title="What each records" count={n.properties.length}>
           <ul className="dm-props">
-            {n.properties.map((p) => <li key={p.key}><code>{p.key}</code>{p.type && <span className="muted"> {p.type.toLowerCase()}</span>}</li>)}
+            {n.properties.map((p) => <li key={p.key}><code>{p.key}</code>{p.type && <span className="text-muted sm"> {p.type.toLowerCase()}</span>}</li>)}
           </ul>
         </Panel.Section>
       )}
@@ -365,14 +365,14 @@ function KindLink({ id, onSelect }) {
 }
 
 function EdgeList({ edges, side, onSelect }) {
-  if (!edges.length) return <p className="muted">None.</p>;
+  if (!edges.length) return <EmptyState inline>None.</EmptyState>;
   return (
     <ul className="dm-edges">
       {edges.map((e) => (
         <li key={e.id}>
           <button type="button" className="link dm-mono" onClick={() => onSelect({ kind: "edge", id: e.id })}>{e.type}</button>
           {" "}{side === "to" ? "→" : "←"} <KindLink id={e[side]} onSelect={onSelect} />
-          {Number.isFinite(e.count) && <span className="muted"> ({formatCount(e.count)})</span>}
+          {Number.isFinite(e.count) && <span className="text-muted sm"> ({formatCount(e.count)})</span>}
         </li>
       ))}
     </ul>

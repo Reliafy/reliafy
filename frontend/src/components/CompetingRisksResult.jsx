@@ -28,7 +28,7 @@ import { ciPct, levelPct } from "../levels.js";
 import { csvFileName } from "../csv.js";
 import "./NonParametric.css";
 import "./CompetingRisks.css";
-import Callout from "./ui/Callout.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 
@@ -244,7 +244,7 @@ function EffectsTab({ result, name }) {
                 : "A ratio multiplies the chance of failing from that mode, with the other modes acting."}{" "}
               Above 1 the mode comes sooner; below 1, later.
             </p>
-            {failed && <p className="text-muted sm cr-warn mf-pad">The fit has no finite maximum: these ratios aren&apos;t estimates.</p>}
+            {failed && <InlineError role={null} className="mf-pad">The fit has no finite maximum: these ratios aren&apos;t estimates.</InlineError>}
           </Panel>
         </>
       )}

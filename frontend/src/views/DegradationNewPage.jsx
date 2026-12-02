@@ -25,6 +25,7 @@ import Field from "../components/ui/Field.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import { InlineError } from "../components/ui/Callout.jsx";
 
 // New degradation model (/models/degradation/new) — a two-step page: (1) pick
 // a saved dataset, or upload a file (saved first as a dataset, with how its
@@ -205,7 +206,7 @@ export default function DegradationNewPage() {
       : !mappingValid ? "First settle what the reading lacks (above)."
         : thresholdBlocks ? "First enter the failure threshold." : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
-      {why && <span className="text-muted ds-next-why m-0" role="status">{why}</span>}
+      {why && <InlineError as="span" warning className="ds-next-why">{why}</InlineError>}
       <button onClick={onFit} disabled={loading || !name.trim() || !!why}>
         {loading ? "Fitting…" : "Fit and save"}
       </button></>);

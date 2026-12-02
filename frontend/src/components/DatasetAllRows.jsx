@@ -50,7 +50,7 @@ export default function DatasetAllRows({ datasetId, part, nRows, types, onClose 
       )}
       {error && <Callout tone="danger">{error}</Callout>}
       <div className="ds-allrows-foot">
-        <span className="muted" role="status">
+        <span className="text-muted sm" role="status">
           {loading && !rows.length ? "Loading the rows…" : `Showing 1–${formatCount(rows.length)} of ${formatCount(nRows)} rows`}
         </span>
         {more > 0 && (

@@ -7,6 +7,7 @@ import { ErrorNotice } from "./StorageCap.jsx";
 import Units from "./Units.jsx";
 import { unitSettled } from "../lifeData.js";
 import { whyCantCreate } from "../newModelWhy.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Build a simple recurrent (repairable-system) model from known parameters —
 // no data. For reliability-growth planning and repair-vs-replace decisions
@@ -99,7 +100,7 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
       <ErrorNotice error={error} />
 
       <div className="fit-flow-foot">
-        {why ? <span className="text-muted ds-next-why m-0" role="status">{why}</span> : <span />}
+        {why ? <InlineError as="span" warning className="ds-next-why">{why}</InlineError> : <span />}
         <div className="row m-0">
           <button className="secondary" onClick={onBack} disabled={busy}>Back</button>
           <button onClick={onSave} disabled={!valid}>{busy ? "Saving…" : "Save model"}</button>

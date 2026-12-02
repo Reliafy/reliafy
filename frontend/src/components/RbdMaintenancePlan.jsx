@@ -76,7 +76,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
     <section className="rbd-plan" aria-label="Maintenance plan" data-wt="rbd-plan">
       <div className="rbd-plan-head">
         <h3>Maintenance plan</h3>
-        <span className="rbd-plan-counts muted">
+        <span className="text-muted sm rbd-plan-counts">
           {counts.planned} of {counts.blocks} block{counts.blocks === 1 ? "" : "s"} with planned work
           {counts.withDuty ? ` · ${counts.withDuty} running part of the time` : ""}
           {counts.problems ? ` · ${counts.problems} to finish` : ""}
@@ -176,7 +176,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
           <datalist id={listId}>{groupNames.map((g) => <option value={g} key={g} />)}</datalist>
         </div>
       )}
-      <p className="muted rbd-plan-note">
+      <p className="text-muted sm rbd-plan-note">
         {restoring(tree)
           ? `Results take every task as leaving the block as good as new until the next library update; the restorations saved in the tree are used then. `
           : "Every task leaves the block as good as new. "}
@@ -213,7 +213,7 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
         <td className="rbd-plan-duty-cell">
           <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
                       onCommit={(v) => onChange(setDuty(data, v))} unit="%" chars={4} />
-          <small className="muted">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
+          <small className="text-muted xs">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
         </td>
         <td className="lbl">
           <Select value={task} aria-label={`${name}: task`} title={TASKS.find((t) => t.id === task)?.help}
@@ -222,7 +222,7 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
           </Select>
         </td>
         <td className="rbd-plan-every">
-          {task === "none" ? <span className="muted">—</span> : (
+          {task === "none" ? <span className="text-muted sm">—</span> : (
             <>
               {/* The interval and its unit as one control (InputGroup): calendar or running hours. */}
               <InputGroup label={`${name}: interval and its unit`} className="rbd-plan-every-group">
@@ -239,13 +239,13 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
                   </Select>
                 ) : u ? <Addon>{u}</Addon> : null}
               </InputGroup>
-              {note && <small className="muted">{note}</small>}
+              {note && <small className="text-muted xs">{note}</small>}
             </>
           )}
         </td>
         <td>
-          {task === "none" ? <span className="muted">—</span> : modelled ? (
-            <span className="muted" title="Set as a distribution (by the assistant or an import). Type a number to replace it.">modelled
+          {task === "none" ? <span className="text-muted sm">—</span> : modelled ? (
+            <span className="text-muted sm" title="Set as a distribution (by the assistant or an import). Type a number to replace it.">modelled
               <DraftInput value="" parse={(t) => parseNumber(t)} placeholder="replace" label={`${name}: takes`}
                           className="rbd-plan-num" onCommit={(v) => v != null && onChange(setScheduleField(data, "duration", v))} />
             </span>
@@ -256,7 +256,7 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
           )}
         </td>
         <td>
-          {task === "none" ? <span className="muted">—</span> : (
+          {task === "none" ? <span className="text-muted sm">—</span> : (
             <DraftInput value={costText(s.cost)} parse={parseCost} placeholder="—" label={`${name}: cost per task`}
                         className="rbd-plan-cost" inputMode="decimal"
                         onCommit={(v) => onChange(setScheduleField(data, "cost", v))} />
@@ -264,11 +264,11 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
         </td>
         <td className="lbl">
           {task === "none" || task === "test"
-            ? <span className="muted" title={task === "test" ? "A test finds hidden failures; the repair that follows restores the block" : undefined}>—</span>
+            ? <span className="text-muted sm" title={task === "test" ? "A test finds hidden failures; the repair that follows restores the block" : undefined}>—</span>
             : <span title="A replacement leaves the block as good as new">{RESTORATIONS.as_new}</span>}
         </td>
         <td className="lbl">
-          {task === "test" ? <span className="muted" title="A proof-tested block can't be in a maintenance group: nobody knows it has failed when the group stops">—</span> : (
+          {task === "test" ? <span className="text-muted sm" title="A proof-tested block can't be in a maintenance group: nobody knows it has failed when the group stops">—</span> : (
             <DraftInput value={data.maintenance_group || ""} parse={(t) => ({ value: t.trim() || null, error: null })}
                         placeholder="—" label={`${name}: maintenance group`} list={listId} type="text" className="rbd-plan-group"
                         onCommit={(v) => onChange(setGroup(data, v))} />
@@ -325,7 +325,7 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
   const follow = (e, path) => onTreeLink?.(e, path);
   const settings = data.tree_settings || {};
   const extras = plan && (plan.task === "condition" || plan.task === "test" || plan.task === "age");
-  const num = (v, suffix = u) => (v == null ? <span className="muted">—</span> : <>{fmt(v)}{suffix ? ` ${suffix}` : ""}</>);
+  const num = (v, suffix = u) => (v == null ? <span className="text-muted sm">—</span> : <>{fmt(v)}{suffix ? ` ${suffix}` : ""}</>);
   const others = tree.tasks.filter((t) => !t.used);
   const pending = tree.pending || [];
   const pendingRestoration = tree.restoration && tree.restoration.kind !== "as_new" && pending.length > 0
@@ -343,40 +343,40 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
         <td className="rbd-plan-duty-cell">
           <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
                       onCommit={(v) => onChange(setDuty(data, v))} unit="%" chars={4} />
-          <small className="muted">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
+          <small className="text-muted xs">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
           <DutyProposal proposal={tree.duty_proposal} data={data} name={name} onChange={onChange} />
         </td>
         <td className="lbl rbd-plan-tree-task">
           {plan ? (
             <>
               <span>{taskLabel(plan.task)}</span>
-              <small className="muted" title={used.kind_words}>“{used.name}”</small>
+              <small className="text-muted xs" title={used.kind_words}>“{used.name}”</small>
             </>
           ) : (
             <>
               <span>Run to failure</span>
-              <small className="muted">no maintenance tasks on {pos.name}</small>
+              <small className="text-muted xs">no maintenance tasks on {pos.name}</small>
             </>
           )}
         </td>
         <td>
-          {!plan ? <span className="muted">—</span> : plan.interval == null ? <span className="muted">not set</span>
+          {!plan ? <span className="text-muted sm">—</span> : plan.interval == null ? <span className="text-muted sm">not set</span>
             : plan.basis === "operating" ? (
               <>
                 {num(plan.interval, basisUnit("operating", u))}
-                <small className="muted">{calendarNote(plan.interval, { ...data, preventive: { basis: "operating" }, inspection: undefined }, u)}</small>
+                <small className="text-muted xs">{calendarNote(plan.interval, { ...data, preventive: { basis: "operating" }, inspection: undefined }, u)}</small>
               </>
             ) : num(plan.interval)}
-          {plan && <small className="muted">{used.interval_words}</small>}
+          {plan && <small className="text-muted xs">{used.interval_words}</small>}
         </td>
-        <td>{!plan ? <span className="muted">—</span> : plan.task === "condition" ? num(settings.duration) : plan.duration == null ? <span className="muted">none</span> : num(plan.duration)}</td>
+        <td>{!plan ? <span className="text-muted sm">—</span> : plan.task === "condition" ? num(settings.duration) : plan.duration == null ? <span className="text-muted sm">none</span> : num(plan.duration)}</td>
         <td>
-          {!plan ? <span className="muted">—</span> : plan.task === "condition" ? (
+          {!plan ? <span className="text-muted sm">—</span> : plan.task === "condition" ? (
             <>
-              {settings.cost == null ? <span className="muted">—</span> : costText(settings.cost)}
-              <small className="muted">inspection {plan.inspection_cost == null ? "—" : fmt(plan.inspection_cost)}</small>
+              {settings.cost == null ? <span className="text-muted sm">—</span> : costText(settings.cost)}
+              <small className="text-muted xs">inspection {plan.inspection_cost == null ? "—" : fmt(plan.inspection_cost)}</small>
             </>
-          ) : plan.cost == null ? <span className="muted">—</span> : fmt(plan.cost)}
+          ) : plan.cost == null ? <span className="text-muted sm">—</span> : fmt(plan.cost)}
         </td>
         <td className="lbl rbd-plan-restores">
           {tree.restoration ? (
@@ -384,11 +384,11 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
               <span title={tree.restoration.note}>{tree.restoration.words || RESTORE_WORDS[tree.restoration.kind] || tree.restoration.kind}</span>
               {pendingRestoration && <small className="rbd-plan-pending" title={PENDING_WORDS}>saved · calculated as new for now</small>}
             </>
-          ) : <span className="muted">—</span>}
+          ) : <span className="text-muted sm">—</span>}
         </td>
         <td className="lbl">
           {plan?.group ? <span title="From the task's work package">{plan.group}</span>
-            : !plan || plan.task === "test" ? <span className="muted">—</span> : (
+            : !plan || plan.task === "test" ? <span className="text-muted sm">—</span> : (
               <DraftInput value={data.maintenance_group || ""} parse={(t) => ({ value: t.trim() || null, error: null })}
                           placeholder="—" label={`${name}: maintenance group`} list={listId} type="text" className="rbd-plan-group"
                           onCommit={(v) => onChange(setGroup(data, v))} />
@@ -421,8 +421,8 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
             <Link to={editPath} onClick={(e) => follow(e, editPath)} className="rbd-plan-edit-tree">
               {used ? "Edit in the tree" : "Add a task in the tree"}
             </Link>
-            {used?.crew ? <span className="muted"> · {used.crew}</span> : null}
-            {others.length > 0 && <span className="muted"> · also on {pos.name}, not modelled: {others.map((t) => t.name).join(", ")}</span>}
+            {used?.crew ? <span className="text-muted sm"> · {used.crew}</span> : null}
+            {others.length > 0 && <span className="text-muted sm"> · also on {pos.name}, not modelled: {others.map((t) => t.name).join(", ")}</span>}
             {[...tree.flags, ...tree.notes.filter((n) => !/a block takes one today/.test(n)), ...(tree.repair_missing ? [tree.repair_missing] : [])]
               .map((t) => <span key={t} className="rbd-plan-flag"> {t}</span>)}
             {pending.map((t) => <span key={t} className="rbd-plan-pending"> {t}</span>)}
@@ -466,13 +466,13 @@ function Shutdowns({ shutdowns, unit, onTreeLink }) {
           return (
             <li key={s.package.id}>
               <Link to={path} onClick={(e) => onTreeLink?.(e, path)}><strong>{s.name}</strong></Link>
-              {" "}<span className="muted">on {s.position.name} · {s.when}{s.next ? ` · next ${s.next}` : ""} · {s.words}</span>
-              <span className="muted">
+              {" "}<span className="text-muted sm">on {s.position.name} · {s.when}{s.next ? ` · next ${s.next}` : ""} · {s.words}</span>
+              <span className="text-muted sm">
                 {" · takes down "}{s.scope ? (s.scope.length ? s.scope.map((b) => b.label).join(", ") : "no block here") : "the whole system"}
                 {s.spec ? ` (${fmt(s.spec.duration)} ${unit} each time)` : ""}
               </span>
               {s.blocks.length > 0 && (
-                <span className="muted"> · done at it: {s.blocks.map((b) => b.label + (b.older_than ? ` (if older than ${b.older_than.value} ${b.older_than.unit})` : "")).join(", ")}</span>
+                <span className="text-muted sm"> · done at it: {s.blocks.map((b) => b.label + (b.older_than ? ` (if older than ${b.older_than.value} ${b.older_than.unit})` : "")).join(", ")}</span>
               )}
               {s.flags.map((f) => <span key={f} className="rbd-plan-flag"> {f}</span>)}
               {s.pending && <span className="rbd-plan-pending"> {s.pending} Until then the results have no shutdowns.</span>}
@@ -495,7 +495,7 @@ function TreeFields({ data, task, name, u, settings, onChange }) {
       <DraftInput value={key === "cost" ? costText(settings[key]) : PERCENT_KEYS.has(key) ? percentText(settings[key]) : String(settings[key] ?? "")} parse={parse}
                   placeholder="—" label={`${name}: ${label.toLowerCase()}`} className="rbd-plan-num"
                   onCommit={(v) => onChange(setTreeSetting(data, key, v))} />
-      {hint && <small className="muted">{hint}</small>}
+      {hint && <small className="text-muted xs">{hint}</small>}
     </label>
   );
   return (
@@ -522,7 +522,7 @@ function ExtraFields({ data, task, name, u, onChange }) {
       <DraftInput value={key === "inspection_cost" ? costText(s[key]) : PERCENT_KEYS.has(key) ? percentText(s[key]) : String(s[key] ?? "")} parse={parse}
                   placeholder="—" label={`${name}: ${label.toLowerCase()}`} className="rbd-plan-num" {...extra}
                   onCommit={(v) => onChange(setScheduleField(data, key, v))} />
-      {hint && <small className="muted">{hint}</small>}
+      {hint && <small className="text-muted xs">{hint}</small>}
     </label>
   );
   return (

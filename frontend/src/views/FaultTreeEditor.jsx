@@ -35,7 +35,7 @@ import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { roundSig } from "../format.js";
-import Callout from "../components/ui/Callout.jsx";
+import Callout, { InlineError } from "../components/ui/Callout.jsx";
 
 const DotsIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -202,7 +202,7 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
                  onK={(k) => onChange(setGate(tree, node.id, "vote", k))} />
         )}
         {node.gate === "vote" && voteWarnings({ nodes: [node] }).map((w) => (
-          <p key={w.id} className="text-muted ft-warn" role="status">{w.msg.charAt(0).toUpperCase() + w.msg.slice(1)}.</p>
+          <InlineError key={w.id} warning>{w.msg.charAt(0).toUpperCase() + w.msg.slice(1)}.</InlineError>
         ))}
         </Panel.Section>
       </Panel>

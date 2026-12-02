@@ -265,7 +265,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
                     <td>
                       {q.diff(diff.estimate, d)}
                       {diff.method !== "exact" && (
-                        <> <span className="muted">({q.diff(diff.lower, d)} to {q.diff(diff.upper, d)})</span></>
+                        <> <span className="text-muted sm">({q.diff(diff.lower, d)} to {q.diff(diff.upper, d)})</span></>
                       )}
                     </td>
                   </tr>

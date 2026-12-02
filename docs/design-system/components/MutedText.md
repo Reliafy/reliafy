@@ -18,11 +18,11 @@ Pick the size for the spot, not the words: the same sentence is `sm` inside a de
 - A spot's own class beside it carries layout only (margin, padding, flex, max-width), never colour or size: `text-muted sm mf-pad` (a model frame panel's padded slot), `text-muted ft-note`. A rule round `.text-muted` in another stylesheet may set its margin or flex, nothing else; the guard checks.
 - `wrap-anywhere` (a utility) lets a long name or path break inside a narrow pane.
 - A code sample or field name in a muted line (`<code>`) breaks rather than widening a phone.
-- **Not muted text:** a field's help is `Field`'s `help`; "nothing here" is `EmptyState inline`; a wait line is `Loading`; an error beside an action is `InlineError`; a warning or a note that needs reading is a `Callout`. A warning-toned line still on `text-muted` with a warning class (`rbd-limit`, `fleet-alert-warn`, `is-warn`) moves to those as its file is touched.
-- Stage 2 moves `lib-date` (used as general grey text) and `muted` onto it. Until then they are counted per file and may only shrink. Note that `muted` has no rule of its own: outside a handful of RBD and dataset rules that colour it, it renders in the normal text colour.
+- **Not muted text:** a field's help is `Field`'s `help`; "nothing here" is `EmptyState inline`; a wait line is `Loading`; an error beside an action is `InlineError`; a warning or a note that needs reading is a `Callout`. Never put a warning class (a `warning-text` colour) on `text-muted`: a warning is `InlineError warning` or a warning `Callout`.
+- Stage 2 moves `lib-date` (used as general grey text) onto it; until then it is counted per file and may only shrink. The old `muted` class is gone (December 2026) and its baseline is empty, so a new use fails.
 
 ## Retired
 
-`muted-line`, `hint`, `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note`, `ds-hint` (December 2026), and their CSS. `frontend/src/components/mutedTextGuard.test.js` fails on any of them in a component or a stylesheet, on a rule round `.text-muted` that sets its colour or size, and on more uses of `lib-date` or `muted`, or more `color: var(--text-secondary)` declarations in a stylesheet, than `mutedTextGuard.baseline.json` allows (it may only shrink).
+`muted-line`, `hint`, `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note`, `ds-hint` and `muted` (December 2026), and their CSS. `frontend/src/components/mutedTextGuard.test.js` fails on any of them in a component or a stylesheet, on a rule round `.text-muted` that sets its colour or size, and on more uses of `lib-date` or `muted`, or more `color: var(--text-secondary)` declarations in a stylesheet, than `mutedTextGuard.baseline.json` allows (it may only shrink).
 
 Source: `frontend/src/text.css`.

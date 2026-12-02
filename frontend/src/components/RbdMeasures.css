@@ -8,4 +8,3 @@
 .rbd-improve-limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-1-5); margin-top: var(--space-1);
   font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-measure-scroll :is(td, th) { vertical-align: top; }
-.rbd-measure-scroll td:first-child .muted { font-size: var(--fs-12); color: var(--text-secondary); }

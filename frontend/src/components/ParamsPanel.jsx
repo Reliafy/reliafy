@@ -10,6 +10,7 @@ import { getDistributions, createModelFromParams } from "../api.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { paramLabel } from "../paramLabels.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Build a model from known parameters — no data. For handbook values, a figure
 // from a report, or a fit done elsewhere. Produces reliability functions and
@@ -159,7 +160,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
       <ErrorNotice error={error} />
 
       <div className="fit-flow-foot">
-        {why ? <span className="text-muted ds-next-why m-0" role="status">{why}</span> : <span />}
+        {why ? <InlineError as="span" warning className="ds-next-why">{why}</InlineError> : <span />}
         <div className="row m-0">
           <button className="secondary" onClick={onCancel} disabled={busy}>Back</button>
           <button onClick={onSave} disabled={!canSave}>{busy ? "Creating…" : "Create model"}</button>

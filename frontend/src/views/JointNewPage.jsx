@@ -26,7 +26,7 @@ import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx"
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
 import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
-import Callout from "../components/ui/Callout.jsx";
+import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 const POLL_MS = 2000;
@@ -434,13 +434,13 @@ export default function JointNewPage() {
 
           <div className="joint-actions">
             {ready && editing && (
-              <span className="text-muted ds-next-why m-0" role="status">First save or cancel the change to the reading.</span>
+              <InlineError as="span" warning className="ds-next-why">First save or cancel the change to the reading.</InlineError>
             )}
             {ready && !editing && issues.length > 0 && (
-              <span className="text-muted ds-next-why m-0" role="status">
+              <InlineError as="span" warning className="ds-next-why">
                 {issues[0].text.replace(/\.\s*$/, "")} ({issues[0].table === "life" ? "life data" : "measurements"}: use its
                 Change the reading{issues.length > 1 ? `; ${issues.length - 1} more note${issues.length === 2 ? "" : "s"} above` : ""}).
-              </span>
+              </InlineError>
             )}
             <button type="button" className="secondary" disabled={!mapped || !!busy} onClick={onCheck}>
               {busy === "check" ? "Checking…" : "Check data"}
@@ -462,7 +462,7 @@ export default function JointNewPage() {
                 {check.n_units} units: {check.n_failed} failed, {check.n_running} still running.{" "}
                 {check.n_readings} readings on {check.n_with_readings} units.
               </p>
-              {(check.notes || []).map((n) => <p key={n} className="muted" style={{ margin: "4px 0 0" }}>{n}</p>)}
+              {(check.notes || []).map((n) => <p key={n} className="text-muted sm" style={{ margin: "4px 0 0" }}>{n}</p>)}
             </div>
           )}
           {job && busy === "fit" && (

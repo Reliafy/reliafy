@@ -23,6 +23,7 @@ import {
 } from "../altGuess.js";
 import { codedStatusNote } from "../readingCodes.js";
 import { fileStem } from "../datasetGuess.js";
+import { InlineError } from "../components/ui/Callout.jsx";
 
 // A thermal model's temperature must be absolute: the unit is asked, and °C or
 // °F are converted to kelvin before the fit.
@@ -245,7 +246,7 @@ export default function AltNewPage() {
       : !mappingValid ? `First settle the note${new Set(stressIssues.map((i) => i.stress)).size === 1 ? "" : "s"} beside the stress${nStress > 1 ? "es" : ""}.`
       : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
-      {why && <span className="text-muted ds-next-why m-0" role="status">{why}</span>}
+      {why && <InlineError as="span" warning className="ds-next-why">{why}</InlineError>}
       <button onClick={() => onFit()} disabled={!mappingValid || loading}>
         {loading ? (isBest ? "Fitting every candidate…" : "Fitting…") : "Fit model"}
       </button></>);

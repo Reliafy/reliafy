@@ -89,7 +89,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
       {error && <p className="rbd-rr-problem" role="alert">! {error}</p>}
       {m && (
         <p className="rbd-rr-model">
-          <b>{m.name}</b> <span className="muted">· {m.form_name}{params ? ` · ${params}` : ""}{u ? ` (${u})` : ""}</span>
+          <b>{m.name}</b> <span className="text-muted sm">· {m.form_name}{params ? ` · ${params}` : ""}{u ? ` (${u})` : ""}</span>
         </p>
       )}
       {info && (
@@ -135,7 +135,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
             {suggested && <Chip tone="accent">Suggested</Chip>}
             {info?.suggestion?.available ? (
               <>
-                <span className="muted">
+                <span className="text-muted sm">
                   {suggested ? info.suggestion.words.replace(/^Suggested: /, "").replace(/^./, (c) => c.toUpperCase())
                     : info.suggestion.words}.
                 </span>
@@ -144,7 +144,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
                 </button>
               </>
             ) : info?.suggestion?.reason && info.rule_required ? (
-              <span className="muted">{info.suggestion.reason}</span>
+              <span className="text-muted sm">{info.suggestion.reason}</span>
             ) : null}
           </div>
         </>
@@ -153,7 +153,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
       {info?.route && (
         <p className="rbd-rr-route">
           <Chip tone={info.route.price === "pro" ? "warning" : "neutral"}>{info.route.words}</Chip>{" "}
-          <span className="muted">
+          <span className="text-muted sm">
             {info.route.price === "pro"
               ? "Its long-run availability is simulated: a repair doesn't make it as good as new."
               : "Its long-run availability is worked out without simulation."}

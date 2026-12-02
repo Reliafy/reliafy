@@ -66,7 +66,7 @@ function Params({ params, level = "90%", unit = "" }) {
                 <td>{jointParamLabel(p, { unit })}</td>
                 <td className="num">{n3(p.value)}</td>
                 <td className="num">{p.lower == null ? "—" : `${n3(p.lower)} to ${n3(p.upper)}`}</td>
-                <td className="muted">{p.meaning}</td>
+                <td className="joint-meaning">{p.meaning}</td>
               </tr>
             ))}
           </tbody>
