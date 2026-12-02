@@ -19,6 +19,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
+import NestedList from "./ui/NestedList.jsx";
 
 // ---- on a location, position or item ----------------------------------------------------------
 
@@ -158,25 +159,17 @@ function ConditionModal({ target, view, entry, onClose, onDone }) {
 
 // ---- the Classes page: the register ---------------------------------------------------------
 
-function ConditionNode({ node, selected, onSelect }) {
-  return (
-    <li>
-      <div className="maint-node">
-        <button className="link maint-node-name" aria-current={selected === node.id ? "true" : undefined} onClick={() => onSelect(node.id)}>
-          {node.name}
-        </button>
-        {node.unit && <span className="maint-badge">{node.unit}</span>}
-        {node.code && <span className="lib-date">{node.code}</span>}
-        <span className="maint-node-item">
-          {node.applied ? `set on ${node.applied}` : "not used yet"}{node.excluded ? ` · excluded on ${node.excluded}` : ""}
-        </span>
-      </div>
-      {node.children.length > 0 && (
-        <ul>{node.children.map((c) => <ConditionNode key={c.id} node={c} selected={selected} onSelect={onSelect} />)}</ul>
-      )}
-    </li>
-  );
-}
+// A condition's line in the tree: its name (picks it), unit, code and where it's set.
+const conditionRow = (onSelect) => (node, { primary }) => (
+  <>
+    <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
+    {node.unit && <span className="maint-badge">{node.unit}</span>}
+    {node.code && <span className="lib-date">{node.code}</span>}
+    <span className="nl-meta">
+      {node.applied ? `set on ${node.applied}` : "not used yet"}{node.excluded ? ` · excluded on ${node.excluded}` : ""}
+    </span>
+  </>
+);
 
 export function ConditionsSection() {
   const [data, setData] = useState(null);
@@ -205,9 +198,8 @@ export function ConditionsSection() {
             inside or under them takes them too. Add them one at a time or import your list (CSV or JSON).
           </p>
         ) : (
-          <ul className="maint-tree">
-            {data.tree.map((n) => <ConditionNode key={n.id} node={n} selected={selected} onSelect={setSelected} />)}
-          </ul>
+          <NestedList nodes={data.tree} label="Conditions" selected={selected} onSelect={(n) => setSelected(n.id)}
+                      renderRow={conditionRow(setSelected)} />
         )}
       </Panel.Section>
       {selected && data && (

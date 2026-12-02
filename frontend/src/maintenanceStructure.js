@@ -38,15 +38,6 @@ export function partsForest(parts = [], maxDepth = 20) {
   return { roots: roots.map((p) => grow(p, null, 0, [])), loose };
 }
 
-// Every node's key in a tree (to expand them all).
-export function treeKeys(node, path = "", out = []) {
-  if (!node) return out;
-  const key = path ? `${path}/${node.id}` : node.id;
-  out.push(key);
-  for (const c of node.children || []) treeKeys(c, key, out);
-  return out;
-}
-
 // The indenture levels found in a structure tree, in the workspace list's order
 // (levels not on it last); "" for parts with none is left out.
 export function levelsIn(tree, list = []) {

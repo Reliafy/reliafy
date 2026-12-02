@@ -73,10 +73,11 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** about 77 heading classes (`mf-card-title`, `lib-h`, `ml-h`, `demo-h`, …); hand-built page headers and breadcrumbs (AltNewPage, RecurrentNewPage, DegradationNewPage, ReliabilityAgent, ApiDocsPage, StrategyAnalysisPage, ComingSoon, PublicLibraryPage); the breadcrumbs `tt-crumb`, `rw-crumbs`, `rsw-crumbs`; `crumb-link` used as a small link button in maintenance files.
 - **Size:** medium.
 
-### 9. Tree views: `planned` (priority 2 for the maintenance trees, then 5)
+### 9. Tree views: `in progress` (priority 2 for the maintenance trees, then 5)
 
-- **Use:** `TreeTable` / `TreePane` (existing) for a tree with columns; `NestedList` (planned, [`components/NestedList.md`](components/NestedList.md)) for a plain editable tree; `PositionTreePicker` (planned, [`components/PositionTreePicker.md`](components/PositionTreePicker.md)) to pick where something moves or merges to.
-- **Retire:** the three copy-paste `maint-node` trees (ItemClasses, Conditions, Structure) first; then the move and merge pickers in PointMoveModal, RcmMoveModal and MergeAssetPane; `RcmTree`; the fault tree outline; the second "open to level" control; the six chevron styles; last, `RcmStudyWorksheet`'s own virtualised tree moves onto `TreeTable`.
+- **Use:** `TreeTable` / `TreePane` (existing) for a tree with columns; `NestedList` (built, [`components/NestedList.md`](components/NestedList.md)) for a plain foldable tree; `PositionTreePicker` (planned, [`components/PositionTreePicker.md`](components/PositionTreePicker.md)) to pick where something moves or merges to.
+- **Done (December 2026):** the three copy-paste `maint-node` trees (item classes, conditions, product structure) are on `NestedList`, a real `role="tree"` with the arrow keys and the outline's one chevron; their CSS is gone. `nestedList.test.js` fails if `maint-tree`, `maint-node`, `maint-node-item` or `maint-toggle` come back.
+- **Left, in this order:** the move and merge pickers in PointMoveModal, RcmMoveModal and MergeAssetPane (onto `PositionTreePicker`, built on `NestedList`); `RcmTree`; the fault tree outline; the second "open to level" control (`NestedList`'s `openToLevel`, not built yet); the other chevron styles; last, `RcmStudyWorksheet`'s own virtualised tree moves onto `TreeTable`. `NestedList` gains `rowActions` and `onAdd` when the first tree that needs them moves.
 - **Size:** small (the maintenance trees) to large (the worksheet).
 
 ### 10. Row actions: `planned` (priority 5)

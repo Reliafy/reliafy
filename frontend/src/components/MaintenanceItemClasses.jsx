@@ -20,6 +20,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
+import NestedList from "./ui/NestedList.jsx";
 
 // ---- pickers ---------------------------------------------------------------------------
 
@@ -245,25 +246,17 @@ export function PartKindModal({ part, kinds, onClose, onDone }) {
 
 // ---- the Classes page: item classes ----------------------------------------------------------
 
-function ClassNode({ node, selected, onSelect }) {
-  return (
-    <li>
-      <div className="maint-node">
-        <button className="link maint-node-name" aria-current={selected === node.id ? "true" : undefined} onClick={() => onSelect(node.id)}>
-          {node.name}
-        </button>
-        {node.code && <span className="maint-badge">{node.code}</span>}
-        {node.level && <span className="lib-date">{node.level}</span>}
-        <span className="maint-node-item">
-          {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
-        </span>
-      </div>
-      {node.children.length > 0 && (
-        <ul>{node.children.map((c) => <ClassNode key={c.id} node={c} selected={selected} onSelect={onSelect} />)}</ul>
-      )}
-    </li>
-  );
-}
+// A class's line in the tree: its name (picks it), code, level and counts.
+const classRow = (onSelect) => (node, { primary }) => (
+  <>
+    <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
+    {node.code && <span className="maint-badge">{node.code}</span>}
+    {node.level && <span className="lib-date">{node.level}</span>}
+    <span className="nl-meta">
+      {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
+    </span>
+  </>
+);
 
 export function ItemClassesSection() {
   const [data, setData] = useState(null);
@@ -298,9 +291,8 @@ export function ItemClassesSection() {
               {data.counts.items_classified} of {data.counts.items} items and {data.counts.parts_classified} of{" "}
               {data.counts.parts} parts have a class. Counts include the classes inside each.
             </p>
-            <ul className="maint-tree">
-              {data.tree.map((n) => <ClassNode key={n.id} node={n} selected={selected} onSelect={setSelected} />)}
-            </ul>
+            <NestedList nodes={data.tree} label="Item classes" selected={selected} onSelect={(n) => setSelected(n.id)}
+                        renderRow={classRow(setSelected)} />
           </>
         )}
       </Panel.Section>

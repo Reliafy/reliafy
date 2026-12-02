@@ -1,0 +1,65 @@
+/* NestedList: a plain foldable tree (docs/design-system/components/NestedList.md).
+   The chevron is the outline's own (.tp-chev, Outline.css): one chevron style. */
+
+.nl-tree,
+.nl-group {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Each level indents space-4 past its parent's chevron, with a quiet guide line
+   down from the chevron's centre. */
+.nl-group {
+  margin-left: calc(var(--space-1) + var(--space-2) + var(--space-0-5));
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.nl-item {
+  outline: none;
+}
+
+.nl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  min-height: var(--space-8);
+}
+
+/* The focused row shows the ring on its own line, not round its whole branch. */
+.nl-item:focus-visible > .nl-row {
+  box-shadow: var(--focus-ring-inset);
+}
+
+.nl-row.is-selected {
+  background: var(--accent-subtle);
+}
+
+.nl-chev {
+  cursor: pointer;
+}
+
+/* A row's name: its link or button, the strongest thing on the line. */
+.nl-name {
+  font-weight: 600;
+}
+
+.nl-row.is-selected .nl-name {
+  color: var(--accent-text);
+}
+
+/* The quieter text after the name (counts, where it's used). */
+.nl-meta {
+  color: var(--text-secondary);
+}
+
+.nl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
