@@ -39,8 +39,8 @@ export function LibrariesProDialog({ onClose }) {
                <Link className="cta cta-solid" to="/billing" onClick={onClose}>See what Pro adds</Link>
              </>
            )}>
-      <p className="rw-fhelp">{LIBRARIES_PRO_TEXT}</p>
-      <p className="rw-fhelp">Datasets and models you’ve already copied from a library stay yours on every plan.</p>
+      <p className="rw-fhelp text-muted xs">{LIBRARIES_PRO_TEXT}</p>
+      <p className="rw-fhelp text-muted xs">Datasets and models you’ve already copied from a library stay yours on every plan.</p>
     </Modal>
   );
 }

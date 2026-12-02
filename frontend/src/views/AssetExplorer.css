@@ -153,8 +153,6 @@
 .tp-status {
   margin: 0;
   padding: 0 0 var(--space-1-5);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
 }
 
 .tp-scroll {
@@ -684,8 +682,6 @@ button.rw-cklink {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
 }
 .tt-rollup { flex: none; display: inline-flex; }
 /* The name wins (Derryn's review, Dec 2026: "REVIEW-…" beside a long rollup line): it keeps its
@@ -710,7 +706,7 @@ button.rw-cklink {
 /* Square: the icon centred in 30 × 30, border included (36 on a phone). */
 .tt-actions button.tp-icon-btn { width: 30px; min-height: 30px; padding: 0; gap: 0; }
 .tt-actions button.tp-icon-btn svg { width: 16px; height: 16px; }
-.tt-kind { flex: none; font-size: var(--fs-12); color: var(--text-secondary); }
+.tt-kind { flex: none; }
 
 /* The Summary tab's heading: the same two slim rows as the RCM tab's (the way
    up over the name, the actions; then the tabs), over the panel. */
@@ -968,9 +964,6 @@ button.rw-cklink {
   .tt-l2 {
     flex: none;
     margin-top: calc(-1 * var(--space-0-5));
-    font-size: var(--fs-12);
-    line-height: var(--lh-12);
-    color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1035,7 +1028,7 @@ button.rw-cklink {
 /* The row menu's look (RowMenu) is shared: it lives in index.css. */
 .row-menu .ovm-item.row-menu-radio { display: flex; align-items: center; gap: var(--space-1-5); }
 .row-menu-tick { display: inline-block; width: 1em; color: var(--accent-text); }
-.row-menu-why { display: block; max-width: 260px; margin-top: var(--space-0-5); font-size: var(--fs-12); color: var(--text-secondary); white-space: normal; line-height: var(--lh-12); }
+.row-menu-why { display: block; max-width: 260px; margin-top: var(--space-0-5); white-space: normal; }
 
 /* The tree's ⋯ menu (TreeControlsMenu), beside the filter box: the levels,
    Close everything, Show only, the pane's other actions; it stays open while you
@@ -1079,7 +1072,7 @@ button.rw-cklink {
   font-weight: 600;
   color: var(--text-secondary);
 }
-.tm-note { margin: 0; padding: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
+.tm-note { margin: 0; padding: var(--space-1-5); }
 /* The levels: the shared segmented look (.seg), inside the menu as menu radios. */
 .tm-menu .tm-seg { width: auto; margin: 0 var(--space-1) var(--space-0-5); }
 .tm-menu .tm-item { display: flex; align-items: center; gap: var(--space-2); min-height: 30px; }
@@ -1199,13 +1192,10 @@ button.rw-cklink {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
 }
 .tp-mini.up { background: transparent; color: var(--text-secondary); border-color: var(--border); font-weight: 500; }
 .tp-mini.up.go { cursor: pointer; }
 .tp-mini.up.go:hover { color: var(--accent-text); border-color: var(--accent-border); }
-.rw-below { color: var(--text-secondary); }
 .rw-below.rw-todo { color: inherit; }
 @media (max-width: 720px) {
   /* Its position is on the row's second line. */
@@ -1351,8 +1341,6 @@ button.rcm-mt-arrow:hover:not(:disabled) { background: var(--bg-subtle); }
 .tp-tabs-wrap { min-width: 0; }
 .tp-tabs-for {
   margin: 0;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

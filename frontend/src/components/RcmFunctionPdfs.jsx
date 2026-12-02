@@ -33,7 +33,7 @@ function PdfChip({ doc, readOnly, onView, onReplace, onRemove, confirming, setCo
     <li className="rw-pdf">
       <span className="rw-pdf-mark" aria-hidden="true">PDF</span>
       <button type="button" className="link rw-pdf-title" onClick={() => onView(doc)} title={doc.title}>{doc.title}</button>
-      <span className="rw-fhelp">{fileSizeText(doc.size)}</span>
+      <span className="rw-fhelp text-muted xs">{fileSizeText(doc.size)}</span>
       {confirming === doc.id ? (
         <span className="rw-pdf-confirm" role="group" aria-label={`Remove ${doc.title}?`}>
           <span>Remove it? The PDF is deleted.</span>
@@ -99,12 +99,12 @@ export default function RcmFunctionPdfs({ r, files, readOnly = false }) {
       <input ref={pdfInput} type="file" hidden accept="application/pdf,.pdf" aria-label="Choose a PDF" onChange={choosePdf} data-testid="basis-pdf" />
       {attach && (
         <div className="rw-basis-attach">
-          <p className="rw-fhelp">
+          <p className="rw-fhelp text-muted xs">
             {attach.replacing ? `Replace “${attach.replacing.title}”. ` : ""}PDF, at most {MAX_DOCUMENT_MB} MB; up to {MAX_PDFS} on a function.
           </p>
           <div className="rw-basis-file">
             <button type="button" className="secondary sm" onClick={() => pdfInput.current?.click()}>{attach.file ? "Choose another…" : "Choose a PDF…"}</button>
-            <span className="rw-fhelp rw-basis-filename">{attach.file ? `${attach.file.name} (${fileSizeText(attach.file.size)})` : "No file chosen"}</span>
+            <span className="rw-fhelp text-muted xs rw-basis-filename">{attach.file ? `${attach.file.name} (${fileSizeText(attach.file.size)})` : "No file chosen"}</span>
           </div>
           <Field label="Title" optional size="compact">
             <TextInput value={attach.title} placeholder="Default: the file name" disabled={busy}

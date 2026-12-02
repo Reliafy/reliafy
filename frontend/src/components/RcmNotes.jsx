@@ -121,7 +121,7 @@ export default function RcmNotes({ r, readOnly = false, onSave, openToken = null
   if (editing) {
     body = (
       <div className="td-ctx-edit">
-        {fn && <p className="rw-fhelp rw-notes-hint">{FUNCTION_NOTES_HINT}</p>}
+        {fn && <p className="rw-fhelp text-muted xs rw-notes-hint">{FUNCTION_NOTES_HINT}</p>}
         <Field label="Notes and rationale" labelHidden error={error || (count.over ? count.message : null)}
                help={error || count.over ? null : fn ? "Markdown is fine: headings, lists, tables, links. Ctrl+Enter saves, Esc cancels."
                  : "Ctrl+Enter saves, Esc cancels."}

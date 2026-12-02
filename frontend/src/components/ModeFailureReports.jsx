@@ -21,7 +21,7 @@ export default function ModeFailureReports({ modeId, positionId }) {
   const link = modeReportsLink(found, positionId);
   if (!link) return null;
   return (
-    <p className="rw-mode-reports">
+    <p className="rw-mode-reports text-muted xs">
       {link.words} · <Link to={explorerPath("positions", link.query)} title={link.title}>Open</Link>
     </p>
   );

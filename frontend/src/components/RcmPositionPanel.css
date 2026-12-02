@@ -8,4 +8,4 @@
 .rp-fn:hover { background: var(--accent-wash); }
 .rp-fn:focus-visible { outline-offset: -2px; }
 .rp-fn-text { font-size: var(--fs-14); color: var(--accent-text); overflow-wrap: anywhere; }
-.rp-fn-meta, .rp-fn-std { font-size: var(--fs-13); color: var(--text-secondary); overflow-wrap: anywhere; }
+.rp-fn-meta, .rp-fn-std { overflow-wrap: anywhere; }

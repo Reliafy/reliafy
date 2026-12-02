@@ -95,15 +95,15 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
       }
       {
         const own = r.sum.modes ? (r.sum.undecided
-          ? <span className="rsw-sum rsw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
-          : <span className="rsw-sum rsw-done">All decided</span>) : null;
+          ? <span className="rsw-sum text-muted xs rsw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
+          : <span className="rsw-sum text-muted xs rsw-done">All decided</span>) : null;
         // A functional failure caused by lower ones (the Explorer): what's decided
         // below, beside its own, never added into it. Short beside its own (the
         // column is narrow); the whole words are in its tooltip.
         const bp = belowOf(r) ? belowPending(r) : false;
         const bb = belowOf(r);
         const below = bb ? (
-          <span className={"rsw-sum rsw-below" + (bp ? " rsw-todo" : "")} title={cellTip(col, r, false)}>
+          <span className={"rsw-sum text-muted xs rsw-below" + (bp ? " rsw-todo" : "")} title={cellTip(col, r, false)}>
             {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowDecisionText(r)}
           </span>
         ) : null;
@@ -113,7 +113,7 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
     case "check":
       if (mode && d?.status === "unevidenced") {
         // Nothing linked yet: quiet, not a warning (most RCM is done from judgement).
-        return <span className="rsw-quiet" title="No evidence linked yet"><span aria-hidden="true">–</span><span className="sr-only">No evidence linked yet</span></span>;
+        return <span className="text-muted sm" title="No evidence linked yet"><span aria-hidden="true">–</span><span className="sr-only">No evidence linked yet</span></span>;
       }
       if (mode) return d?.status ? <RcmStatusBadge status={d.status} /> : null;
       // One kind inside: in words ("4 to check"); more: a mark and a count each.
@@ -142,7 +142,7 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
       if (!text) return null;
       return mode
         ? <span className="rsw-txt rsw-task" title={text}><LevelIcon type="task" className="rsw-ic rsw-ic-task" /><span className="rsw-task-t"><Highlight text={text} query={query} /></span></span>
-        : <span className="rsw-sum">{text}</span>;
+        : <span className="rsw-sum text-muted xs">{text}</span>;
     }
     case "standard": {
       const text = col.text(r);
@@ -160,7 +160,7 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
       if (!text) return null;
       const sum = !mode && (col.id === "consequence" || col.id === "evident");
       const title = sum && col.id === "consequence" ? consequenceWords(r) : text;
-      return <span className={sum ? "rsw-sum" : "rsw-txt"} title={title}>
+      return <span className={sum ? "rsw-sum text-muted xs" : "rsw-txt"} title={title}>
         {col.edit === "text" ? <Highlight text={text} query={query} /> : text}
       </span>;
     }
@@ -270,7 +270,7 @@ export function PhoneStatus({ r }) {
     return s ? <RcmStatusBadge status={s} /> : null;
   }
   if (r.sum.contradicted) return <span className="rsw-ck contradicted">✗{r.sum.contradicted}<span className="sr-only"> contradicted</span></span>;
-  if (r.sum.undecided) return <span className="rsw-sum rsw-todo">{r.sum.undecided} to decide</span>;
+  if (r.sum.undecided) return <span className="rsw-sum text-muted xs rsw-todo">{r.sum.undecided} to decide</span>;
   return null;
 }
 
@@ -310,7 +310,7 @@ function Row({
                     editing={false} onCommit={commitCell("name")} onCancel={onCancel} />
           <span className="rsw-st"><PhoneStatus r={r} /></span>
         </div>
-        <div className="rsw-l2" role="gridcell" style={{ paddingLeft: Math.min(v.depth, 6) * 14 + 46 }}>{phoneLine(r)}</div>
+        <div className="rsw-l2 text-muted xs" role="gridcell" style={{ paddingLeft: Math.min(v.depth, 6) * 14 + 46 }}>{phoneLine(r)}</div>
       </div>
     );
   }
@@ -426,7 +426,7 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
               {field("Decision notes", "dnotes", { area: true })}
               {d.status === "unevidenced" ? (
                 // Nothing linked: a gentle way to link it, not a warning.
-                <p className="rsw-evidence rsw-unlinked">
+                <p className="rsw-evidence rsw-unlinked text-muted sm">
                   No evidence linked yet{readOnly ? "." : ": "}
                   {!readOnly && (
                     <button type="button" className="link" onClick={() => onDecision(r)}
@@ -438,7 +438,7 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
                 {d.status && <RcmStatusBadge status={d.status} />}
                 {d.artifact_name && (d.artifact_link_path
                   ? <Link to={d.artifact_link_path}>{d.artifact_name}</Link> : <span>{d.artifact_name}</span>)}
-                {(d.summary || d.reason) && <p>{d.summary || d.reason}</p>}
+                {(d.summary || d.reason) && <p className="text-muted sm">{d.summary || d.reason}</p>}
               </div>
               )}
             </>
@@ -802,12 +802,12 @@ export default function RcmStudyWorksheet({
         })}
       </div>
       <div className="rsw-sub">
-        <p className="rsw-legend" aria-label="What the icons mean">
+        <p className="rsw-legend text-muted xs" aria-label="What the icons mean">
           {LEVELS.map((l) => <span key={l.type}><LevelIcon type={l.type} /> {l.label}</span>)}
           <span><LevelIcon type="task" /> Task</span>
           {!phone && <span className="rsw-legend-note">A row with things inside it counts them; double-click a cell to edit it.</span>}
         </p>
-        <p className="rsw-status" role="status">
+        <p className="rsw-status text-muted xs" role="status">
           {statusText}
           {message && <span className={"rsw-msg " + message.tone}> · {message.text}</span>}
         </p>

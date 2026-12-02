@@ -21,7 +21,7 @@ function LastDoneReading({ name, lastDone, unit, estimate, mode, value, disabled
       <legend>Its reading when it was last done ({fmtDate(lastDone)})</legend>
       <Radio className="tm-opt" name={`${name}-reading`} checked={mode === "estimate"} disabled={disabled}
              onChange={() => onMode("estimate")}
-             label={<>Work it out from the date{estimate ? `: ${estimate}` : ""} <span className="tm-help">(marked as an estimate)</span></>} />
+             label={<>Work it out from the date{estimate ? `: ${estimate}` : ""} <span className="tm-help text-muted sm">(marked as an estimate)</span></>} />
       <Radio className="tm-opt tm-enter" name={`${name}-reading`} checked={mode === "enter"} disabled={disabled}
              onChange={() => onMode("enter")}
              label={<>
@@ -88,20 +88,20 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
   const unitChanged = !!unit && norm(unit) !== norm(view.unit);
   const Box = compact ? "div" : "fieldset";
   return (
-    <Box className={compact ? "tm-field tm-compact" : "tm-field"} {...(compact ? { role: "group", "aria-label": "Measurement" } : {})}>
+    <Box className={compact ? "tm-field tm-compact text-muted sm" : "tm-field"} {...(compact ? { role: "group", "aria-label": "Measurement" } : {})}>
       {!compact && <legend>Measurement</legend>}
       <p className="tm-counts">
-        {compact ? "Counted on: " : ""}{lines.counts}{relation && <span className="tm-help"> ({relation})</span>}
+        {compact ? "Counted on: " : ""}{lines.counts}{relation && <span className="tm-help text-muted sm"> ({relation})</span>}
         {compact && !editing && !unitChanged && (
           <> · <button type="button" className="link tm-change" disabled={disabled} onClick={() => setEditing(true)}>
             {view.measurement ? "Change…" : "Set one…"}
           </button></>
         )}
       </p>
-      {lines.reads && (!compact || editing) && <p className="tm-help">{lines.reads}</p>}
-      {lines.lastDone && (!compact || editing) && <p className="tm-help">{lines.lastDone}</p>}
+      {lines.reads && (!compact || editing) && <p className="tm-help text-muted sm">{lines.reads}</p>}
+      {lines.lastDone && (!compact || editing) && <p className="tm-help text-muted sm">{lines.lastDone}</p>}
       {unitChanged ? (
-        <p className="tm-help">Save the new unit first, then pick the measurement in it.</p>
+        <p className="tm-help text-muted sm">Save the new unit first, then pick the measurement in it.</p>
       ) : !editing ? (compact ? null : (
         <button type="button" className="link tm-change" disabled={disabled} onClick={() => setEditing(true)}>
           Change the measurement…
@@ -116,7 +116,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
             </Select>
           </label>
           {!view.choices.length && (
-            <p className="tm-help">No other {view.unit} counter on this position, above or below it, or on the fitted item. Add one on the position first.</p>
+            <p className="tm-help text-muted sm">No other {view.unit} counter on this position, above or below it, or on the fitted item. Add one on the position first.</p>
           )}
           {view.last_done && pick !== was && (
             <LastDoneReading name={`tm-${taskId}`} lastDone={view.last_done} unit={view.unit} estimate={atLastDoneText(picked, view.unit)}
@@ -152,7 +152,7 @@ function MoveChoice({ view, there, state, many, disabled, onState }) {
              onChange={() => set("mode")("switch")}
              label={<>Count a measurement on {there} instead</>} />
       {!view.choices.length && (
-        <p className="tm-help tm-sub">{there} has no {view.unit} counter, and nor do the positions above or below it. Add one there first, or choose below.</p>
+        <p className="tm-help text-muted sm tm-sub">{there} has no {view.unit} counter, and nor do the positions above or below it. Add one there first, or choose below.</p>
       )}
       {state.mode === "switch" && view.choices.length > 0 && (
         <div className="tm-sub">
@@ -203,7 +203,7 @@ export function MeasurementMoveModal({ need, onChoose, onCancel }) {
              await onChoose(Object.fromEntries(tasks.map((t) => [t.task_id, choiceBody(states[t.task_id], t)])));
            }}>
       <div className="tm-move">
-        <p className="tm-help">
+        <p className="tm-help text-muted sm">
           A measurement belongs to the position it describes. Say what {many ? "each task" : "the task"} should count once it moves, so
           its next due date stays right.
         </p>

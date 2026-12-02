@@ -75,8 +75,8 @@ export function FmeaGroup({ r, opts, readOnly, saved = {}, onCommit, consequence
         <p className="fm-preview" role="status" aria-live="polite">
           <span>RPN <b>{rpn ?? "—"}</b></span>
           <span>Action priority {ap ? <Chip tone={AP_TONE[ap]} className="rw-ap">{AP_LABEL[ap]}</Chip> : <b>—</b>}</span>
-          {bands && <span className="rw-fhelp">({bands})</span>}
-          {rpn == null && <span className="rw-fhelp">Score all three to get them.</span>}
+          {bands && <span className="rw-fhelp text-muted xs">({bands})</span>}
+          {rpn == null && <span className="rw-fhelp text-muted xs">Score all three to get them.</span>}
         </p>
         {text("Recommended action", "action", { area: true })}
         {text("Owner", "action_owner")}
@@ -128,7 +128,7 @@ export function CriticalityGroup({ r, readOnly, saved = {}, onCommit }) {
         <div className="field">
           <span className="field-label">Mode criticality (Cm)</span>
           <span className="rw-fval"><b>{cm != null ? fmt3(cm) : "—"}</b></span>
-          <p className="rw-fhelp">{cm != null ? cmWords(m) : "Needs the failure rate, mode ratio, loss probability and operating time."}</p>
+          <p className="rw-fhelp text-muted xs">{cm != null ? cmWords(m) : "Needs the failure rate, mode ratio, loss probability and operating time."}</p>
         </div>
         <Field label="Severity class" saved={saved.severity_class} optional>
           {readOnly ? <span className="rw-fval">{CLASS_LABEL[m.severity_class] || "—"}</span> : (
@@ -201,9 +201,9 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
               </table>
             </div>
           ) : (
-            <p className="rw-fhelp">No failure mode {where} has both a severity and an occurrence score yet.</p>
+            <p className="rw-fhelp text-muted xs">No failure mode {where} has both a severity and an occurrence score yet.</p>
           )}
-          <p className="fm-legend rw-fhelp" aria-hidden="true">
+          <p className="fm-legend rw-fhelp text-muted xs" aria-hidden="true">
             {/* Each swatch stays with its word when the line wraps. */}
             <span className="fm-key"><span className="fm-swatch ap-H" /> High</span>
             <span className="fm-key"><span className="fm-swatch ap-M" /> Medium</span>
@@ -245,7 +245,7 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
                 ))}
               </table>
             </div>
-          ) : <p className="rw-fhelp">No failure mode {where} has the four criticality figures (λ, α, β, t) yet.</p>}
+          ) : <p className="rw-fhelp text-muted xs">No failure mode {where} has the four criticality figures (λ, α, β, t) yet.</p>}
         </Panel.Section>
     </Panel>
   );

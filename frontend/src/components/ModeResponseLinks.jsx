@@ -35,7 +35,7 @@ export default function ModeResponseLinks({ modeId, positionId }) {
         {kinds.map((kind) => {
           const line = responseLine(kind, costs.responses?.[kind], costs.used);
           return (
-            <p key={kind} className="mresp-line" data-kind={kind}>
+            <p key={kind} className="mresp-line text-muted sm" data-kind={kind}>
               <span className={line.gap ? "mresp-gap" : undefined}>{line.text}</span>
               {" · "}<Link to={where(kind)} className="mresp-go">{line.action} ›</Link>
             </p>

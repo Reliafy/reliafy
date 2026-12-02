@@ -37,6 +37,7 @@ import { canSupport, COMBINE_HELP, SOURCE_WORD, impactWords, modeSupportBody, su
 import Switch from "./ui/Switch.jsx";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Step 3 of a failure mode's details, "Proactive task or default action" (the
 // Explorer's RCM tab), edited in place like step 2 (Derryn, 9 Nov 2026: the
@@ -568,7 +569,7 @@ function EveryInputs({ interval, unit, onInterval, onUnit, busy, invalid = false
   // One control, the number and its unit (QuantityInput), sized to the number and left-aligned.
   return (
     <span className="rim-every">
-      <span className="rim-every-word" aria-hidden="true">every</span>
+      <span className="text-muted sm" aria-hidden="true">every</span>
       <QuantityInput label="Interval" value={interval} onChange={onInterval} units={units} unit={unit} onUnitChange={onUnit}
                      unitLabel="Interval unit" chars={5} placeholder="e.g. 6" disabled={busy} invalid={invalid} />
     </span>
@@ -728,10 +729,10 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
       ))}
       {(hint || (use === "existing" && scheduled) || failed || (tried && why && !busy)) && (
         <div className="rim-r3">
-          {hint && <p className="rw-fhelp">{hint}</p>}
-          {use === "existing" && scheduled && <p className="rw-fhelp">It keeps its own interval for every failure mode it serves.</p>}
+          {hint && <p className="rw-fhelp text-muted xs">{hint}</p>}
+          {use === "existing" && scheduled && <p className="rw-fhelp text-muted xs">It keeps its own interval for every failure mode it serves.</p>}
           {failed && <p className="field-error" role="alert">{failed}</p>}
-          {tried && why && !busy && <p className="rim-why">{why}</p>}
+          {tried && why && !busy && <p className="rim-why text-muted xs">{why}</p>}
         </div>
       )}
     </form>
@@ -806,7 +807,7 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
       )}
       <div className="rim-r3">
         {task?.shared_with ? (
-          <p className="rw-fhelp">It also serves {plural(task.shared_with, "other failure mode")}: the change applies to all of them.</p>
+          <p className="rw-fhelp text-muted xs">It also serves {plural(task.shared_with, "other failure mode")}: the change applies to all of them.</p>
         ) : null}
         {/* What raises the task is the interval unless asked otherwise: a quiet link swaps
             to an event (a reading past a limit, or a logged event) and back (Derryn, 9 Nov 2026). */}
@@ -824,7 +825,7 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
           <TextArea value={instructions} readOnly={busy} onChange={(e) => setInstructions(e.target.value)} />
         </Field>
         {failed && <p className="field-error" role="alert">{failed}</p>}
-        {why && <p className="rim-why">{why}</p>}
+        {why && <p className="rim-why text-muted xs">{why}</p>}
       </div>
     </form>
   );
@@ -888,7 +889,7 @@ function Instructions({ text }) {
   }, [text, open]);
   return (
     <>
-      <span ref={box} className={"rim-tinst" + (open ? "" : " clamped one")}>{text}</span>
+      <span ref={box} className={"rim-tinst text-muted sm" + (open ? "" : " clamped one")}>{text}</span>
       {(long || open) && (
         <button type="button" className="link rim-tmore" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "Show less" : "Show all"}
@@ -971,7 +972,7 @@ function TaskList({ r, lines, label, onPick, ops = null, can = false, onSaid = n
                 </button>
               ) : <span title={name}>{name}</span>}
             </span>
-            <span className="rim-tl-when">{when || ""}</span>
+            <span className="rim-tl-when text-muted sm">{when || ""}</span>
             <span className="rim-tl-chips">
               {t.shared_with ? <Chip title={taskServesTip(t)}>{taskSharedText(t)}</Chip> : null}
               {t.package && (
@@ -1272,7 +1273,7 @@ function ModeSupport({ task, modeId, can, busy, onSave }) {
                 ariaLabel="Keeps the item on its life for this failure mode (servicing or lubrication)" />
       ) : <span className="rim-tevery">{on ? "Supports this failure mode" : "No"}</span>}
       {on && (
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           {impactWords(s?.impact)}
           {s?.impact ? <> <Chip tone={(s.source || "assumed") === "assumed" ? "warning" : "neutral"}>{SOURCE_WORD[s.source] || "Assumed"}</Chip></> : null}
           {s?.reference ? ` · its life assumes every ${s.reference.value} ${s.reference.unit}` : ""}.
@@ -1280,7 +1281,7 @@ function ModeSupport({ task, modeId, can, busy, onSave }) {
           {" "}<Link to={where}>Set its impact on the task</Link>
         </p>
       )}
-      {!on && <p className="rw-fhelp">For servicing or lubrication: it keeps the part on its life rather than renewing it.</p>}
+      {!on && <p className="rw-fhelp text-muted xs">For servicing or lubrication: it keeps the part on its life rather than renewing it.</p>}
     </div>
   );
 }
@@ -1325,8 +1326,8 @@ function ModeRestoration({ task, modeId, can, busy, onSave }) {
         </InputGroup>
       )}
       {changed && <button type="submit" className="sm" disabled={busy}>{busy ? "Saving…" : "Save"}</button>}
-      {tried && problem && <p className="rim-why" role="alert">{problem}</p>}
-      <p className="rw-fhelp">For this failure mode only. The task serves others too? Each can say its own; an RBD takes the least restoring.</p>
+      {tried && problem && <InlineError className="rim-why">{problem}</InlineError>}
+      <p className="rw-fhelp text-muted xs">For this failure mode only. The task serves others too? Each can say its own; an RBD takes the least restoring.</p>
     </form>
   );
 }
@@ -1372,7 +1373,7 @@ function DueLine({ task, can, busy, onSave }) {
           Count from last done instead
         </button>
       )}
-      {tried && why && <span className="rim-why" role="alert">{why}</span>}
+      {tried && why && <InlineError as="span" className="rim-why">{why}</InlineError>}
     </form>
   );
 }
@@ -1395,7 +1396,7 @@ function IntervalInline({ task, d, busy, onSave }) {
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}>
       <EveryInputs interval={interval} unit={unit} busy={busy} invalid={!!why}
                    onInterval={(v) => { setInterval_(v); setWhy(null); }} onUnit={(u) => { setUnit(u); commit(u); }} />
-      {why && <span className="rim-why" role="alert">{why}</span>}
+      {why && <InlineError as="span" className="rim-why">{why}</InlineError>}
     </span>
   );
 }

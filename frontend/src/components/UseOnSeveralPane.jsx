@@ -86,7 +86,7 @@ export default function UseOnSeveralPane({ position, link, places, phone = false
           </div>
         ) : (
           <>
-            <p className="rw-fhelp">
+            <p className="rw-fhelp text-muted xs">
               {model} on other positions as well as {position.name}: one model, kept once, so its numbers are entered once and
               change everywhere together. Pick the positions, or match their names.
             </p>
@@ -102,11 +102,11 @@ export default function UseOnSeveralPane({ position, link, places, phone = false
                 <li key={p.id}>
                   <Checkbox checked={p.has || picked.has(p.id)} disabled={p.has || busy} onChange={() => toggle(p.id)}
                             label={<><span className="uos-nm">{p.name}</span>
-                              {p.path && <span className="uos-path">{p.path}</span>}
-                              {p.has && <span className="uos-path">uses it already</span>}</>} />
+                              {p.path && <span className="uos-path text-muted xs">{p.path}</span>}
+                              {p.has && <span className="uos-path text-muted xs">uses it already</span>}</>} />
                 </li>
               ))}
-              {!shown.length && <li className="uos-path">No position here has a name like that.</li>}
+              {!shown.length && <li className="uos-path text-muted xs">No position here has a name like that.</li>}
             </ul>
             {error && <p className="field-error" role="alert">{error}</p>}
             <div className="uos-btns">

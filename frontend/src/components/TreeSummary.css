@@ -19,7 +19,6 @@
 }
 
 /* Long text (ClampLines, ui/ClampLines.css): the Summary's description is muted. */
-.td-sum .td-desc .clampl-text { color: var(--text-secondary); font-size: var(--fs-14); line-height: var(--lh-14); }
 /* The status chips sit right under the slim head; the description under them. */
 .td-sum .td-desc { margin-top: calc(-1 * var(--space-2)); }
 
@@ -48,7 +47,7 @@
 .td-row-title { font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
 .td-row-title a { text-decoration: none; }
 .td-row-title a:hover { text-decoration: underline; }
-.td-row-meta { font-size: var(--fs-12); color: var(--text-secondary); overflow-wrap: anywhere; }
+.td-row-meta { overflow-wrap: anywhere; }
 .td-row-chips { flex: 0 1 auto; justify-content: flex-end; margin-top: 1px; }
 .td-row button.td-go { font-size: var(--fs-14); font-weight: 500; color: var(--text); text-align: left; text-decoration: none; padding: 0; overflow-wrap: anywhere; }
 .td-row button.td-go:hover:not(:disabled) { color: var(--accent-text); text-decoration: underline; }

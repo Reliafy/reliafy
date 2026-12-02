@@ -217,7 +217,7 @@ export default function TreeControlsMenu({
               </span>
             </label>
           )}
-          {markNote && chips.some((c) => c.mark) && <p className="tm-note">{markNote}</p>}
+          {markNote && chips.some((c) => c.mark) && <p className="tm-note text-muted xs">{markNote}</p>}
         </div>
       )}
       {actions.length > 0 && (

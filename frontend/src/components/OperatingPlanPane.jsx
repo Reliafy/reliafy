@@ -43,7 +43,7 @@ function Strip({ days }) {
     <ol className="op-strip" aria-label="The next two weeks">
       {days.map((d) => (
         <li key={d.date} className="op-day">
-          <span className="op-day-name">{formatDate(d.date, { weekday: true, year: false })}</span>
+          <span className="op-day-name text-muted sm">{formatDate(d.date, { weekday: true, year: false })}</span>
           <span className="op-bar" role="img" aria-label={`${hoursShort(d.hours)} on ${formatDate(d.date, { weekday: true })}`}>
             {d.runs.map((r, i) => (
               <span key={i} className={`op-run op-l-${r.layer}`} style={{ left: `${(r.from / 24) * 100}%`, width: `${((r.to - r.from) / 24) * 100}%` }} />

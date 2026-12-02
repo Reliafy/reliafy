@@ -259,7 +259,7 @@ function OpenCards({ rows, today }) {
             <Link to={workOrderPath(w.id)} className="maint-card-row">
               <span className="maint-card-title">#{w.number} {w.title}
                 {w.under_warranty && <> <span className="maint-badge">warranty</span></>}</span>
-              <span className="maint-card-meta">
+              <span className="maint-card-meta text-muted sm">
                 <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>
                 {[m.where, w.package?.name, linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
               </span>
@@ -279,7 +279,7 @@ function ClosedCards({ rows }) {
         <li key={w.id}>
           <Link to={workOrderPath(w.id)} className="maint-card-row">
             <span className="maint-card-title">#{w.number} {w.title}</span>
-            <span className="maint-card-meta">
+            <span className="maint-card-meta text-muted sm">
               {[`Closed ${fmtDate(w.closed)}`, doneText(w), w.subject?.name].filter(Boolean).join(" · ")}
             </span>
           </Link>

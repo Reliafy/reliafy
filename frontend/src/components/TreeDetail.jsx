@@ -228,7 +228,7 @@ export function SlimHeader({
         )}
         <div className="tt-name-row">
           <H className="tt-h1"><span ref={headingRef} tabIndex={-1} className="td-title">{p.name || "(no name)"}</span></H>
-          {p.tag && <code className="tt-tag">{p.tag}</code>}
+          {p.tag && <code className="tt-tag text-muted xs">{p.tag}</code>}
           {meta}
         </div>
       </div>
@@ -373,7 +373,7 @@ const TreeDetail = forwardRef(function TreeDetail({
         <div className="td-head">
           <SlimHeader display={display} row={row} onSelect={onSelect} onCrumb={onCrumb || onSelect} above={above}
                       fullScreenButton={fullScreenButton} headingRef={headingRef} heading={heading} menu={menu}
-                      meta={rowKind(row) ? <span className="tt-kind">{rowKind(row)}</span> : null} />
+                      meta={rowKind(row) ? <span className="tt-kind text-muted xs">{rowKind(row)}</span> : null} />
           <HeaderTabs row={row} tab={tab} onTab={onTab} />
         </div>
       )}
