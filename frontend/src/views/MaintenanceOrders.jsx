@@ -29,6 +29,7 @@ import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { plainLoadError } from "../components/loadFailed.js";
 import Loading from "../components/ui/Loading.jsx";
+import Panel from "../components/Panel.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 
@@ -332,16 +333,12 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
     }
   };
   return (
-    <section className="card">
-      <div className="maint-head maint-wrap">
-        <h2>Due in the next {horizon} days{where ? ` in ${where}` : ""}</h2>
-        {plan.total > 0 && (
+    <Panel.Section title={`Due in the next ${horizon} days${where ? ` in ${where}` : ""}`} headingLevel={2} className="maint-card" aside={<>{plan.total > 0 && (
           <div className="maint-create">
             <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
             <span className="lib-date">{createDetail(plan)}</span>
           </div>
-        )}
-      </div>
+        )}</>}>
       {raised && (
         <p className="lib-date" role="status">
           {raised.raised ? "Raised " : "Already open: "}
@@ -410,7 +407,7 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
           </tbody>
         </table></div>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 

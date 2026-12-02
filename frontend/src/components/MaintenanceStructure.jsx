@@ -16,6 +16,7 @@ import {
 } from "../maintenanceStructure.js";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
 
@@ -94,11 +95,7 @@ export function RollupCard({ structure, design = false }) {
   const rows = (structure.rollup || []).filter((r) => every || r.lowest);
   const installed = !design && structure.items > 0;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Quantities rolled up</h2>
-        <Checkbox className="lib-date" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" />
-      </div>
+    <Panel.Section title="Quantities rolled up" headingLevel={2} className="maint-card" aside={<><Checkbox className="lib-date" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" /></>}>
       <p className="lib-date">
         How many of each part go into one {structure.part.part_number}, multiplied down the tree (an SRU inside an LRU
         counts by both quantities). {every ? "Every part below it." : "The lowest level only: tick Every level for assemblies and replaceable units too."}
@@ -120,7 +117,7 @@ export function RollupCard({ structure, design = false }) {
           ))}
         </tbody>
       </table></div>
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -129,8 +126,7 @@ export function RollupCard({ structure, design = false }) {
 export function WhereUsedCard({ used }) {
   const nothing = !used.parents.length && !used.positions.length && !used.items.length;
   return (
-    <section className="card">
-      <div className="maint-head"><h2>Where used</h2></div>
+    <Panel.Section title="Where used" headingLevel={2} className="maint-card">
       {nothing ? <p className="lib-date">Not in any other part's structure, on any position's parts list, or fitted anywhere.</p> : (
         <>
           {used.parents.length > 0 && (
@@ -181,7 +177,7 @@ export function WhereUsedCard({ used }) {
           )}
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -428,13 +424,9 @@ export function ItemPartStructureCard({ part }) {
   }, [part?.id]);
   if (!structure || !(structure.tree.children || []).length) return null;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>What it's made of</h2>
-        <Link to={partLink(part.id)}>{part.part_number}'s structure</Link>
-      </div>
+    <Panel.Section title="What it's made of" headingLevel={2} className="maint-card" aside={<><Link to={partLink(part.id)}>{part.part_number}'s structure</Link></>}>
       <p className="lib-date">As designed: the structure of its part, {part.part_number}. Change it on the part's page.</p>
       <StructureTree tree={structure.tree} showTop={false} />
-    </section>
+    </Panel.Section>
   );
 }

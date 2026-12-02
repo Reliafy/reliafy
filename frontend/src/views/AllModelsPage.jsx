@@ -12,6 +12,8 @@ import { useActivation } from "../components/FirstRun.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import Panel from "../components/Panel.jsx";
+import "./AllModelsPage.css";
 
 export const MODELLING_HELP = { walkthrough: "fit", guide: "fit-your-first-model" };
 
@@ -121,11 +123,7 @@ function LibraryList() {
   const mine = sources.filter((s) => s.mine);
   const published = sources.filter((s) => !s.mine);
   return (
-    <section className="card" aria-labelledby="models-library">
-      <div className="maint-head">
-        <h2 id="models-library">Libraries</h2>
-        <Link to={LIBRARY_PATH}>All libraries</Link>
-      </div>
+    <Panel.Section title="Libraries" headingLevel={2} className="models-libraries" id="models-library" aside={<Link to={LIBRARY_PATH}>All libraries</Link>}>
       <p className="hint">Published failure rates and probabilities with their uncertainty, and libraries of your own data and models.</p>
       {mine.length > 0 && (
         <>
@@ -153,6 +151,6 @@ function LibraryList() {
           </ul>
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }

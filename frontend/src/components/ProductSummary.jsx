@@ -27,6 +27,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import Button from "./ui/Button.jsx";
 import { TimedOut, withTimeout } from "../timeout.js";
+import Panel from "./Panel.jsx";
 
 // How long Make an RBD waits before it gives up and offers Try again.
 const MAKE_WAIT_MS = 60000;
@@ -342,15 +343,11 @@ export function ProductPartsList({ productId }) {
   const empty = !(structure.tree?.children || []).length;
   return (
     <>
-      <section className="card">
-        <div className="maint-head">
-          <h2>Parts list</h2>
-          <Link to={`/asset-register/parts/${part.id}`}>Change it on {part.part_number}'s page</Link>
-        </div>
+      <Panel.Section title="Parts list" headingLevel={2} className="maint-card" aside={<><Link to={`/asset-register/parts/${part.id}`}>Change it on {part.part_number}'s page</Link></>}>
         <p className="lib-date">As designed: the structure of the product's part, {part.part_number} ({part.name}).</p>
         {empty ? <p>Nothing inside {part.part_number} yet: add what goes in it on the part's page, or import a BOM below.</p>
           : <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>}
-      </section>
+      </Panel.Section>
       {!empty && <RollupCard structure={structure} design />}
     </>
   );

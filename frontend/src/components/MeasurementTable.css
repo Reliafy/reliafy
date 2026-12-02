@@ -29,6 +29,3 @@ input.ms-rec-input::placeholder { color: var(--text-secondary); }
 .ms-no-trend { display: inline-block; width: 120px; }
 .tp-ic-meas { color: var(--text-secondary); }
 
-/* The details beside the table carry their own title: the view's is hidden. */
-.mt-pbody .mv-name { display: none; }
-.mt-pbody .mv-meta { margin-top: 0; }

@@ -23,6 +23,7 @@ import { Field, FormModal, flatten, fmtDate } from "./MaintenanceParts.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { EXPLORER_PATH } from "../navigation.js";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
 
 // What the picker can choose from, loaded once per kind when it's first asked for.
 const LOADERS = {
@@ -242,16 +243,12 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
   };
 
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>{title}</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title={title} headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={phoneLink}>Link for a phone</button>
           <button onClick={() => input.current?.click()} disabled={!!busy}>{busy || "Add photos"}</button>
         </div>
         <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden
-               onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} />
-      </div>
+               onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} /></>}>
       {error && <div className="card error">{error}</div>}
       {offer && (
         <div className="maint-ask">
@@ -337,6 +334,6 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
           <p><input readOnly value={link.url} style={{ width: "100%" }} onFocus={(e) => e.target.select()} /></p>
         </Modal>
       )}
-    </section>
+    </Panel.Section>
   );
 }

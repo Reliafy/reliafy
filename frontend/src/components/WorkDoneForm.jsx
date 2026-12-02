@@ -10,6 +10,7 @@ import {
 } from "../maintenanceSubjects.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
 
 // What was done, as a work order's close records it: each action (checked, replaced,
 // repaired, inspected, other; a replacement's failure mode, the part and the new
@@ -94,8 +95,7 @@ export default function WorkDoneForm({
   };
 
   return (
-    <section className="card">
-      <div className="maint-head"><h2>{heading}</h2></div>
+    <Panel.Section title={heading} headingLevel={2} className="maint-card">
       {error && <div className="card error">{error}</div>}
       {atPosition && !lines && (
         <p className="lib-date">
@@ -215,7 +215,7 @@ export default function WorkDoneForm({
       {left.length > 0 && (
         <p className="lib-date">Still to answer under Lines: {left.slice(0, 5).join("; ")}{left.length > 5 ? ` and ${left.length - 5} more` : ""}.</p>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 

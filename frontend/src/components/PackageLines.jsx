@@ -6,6 +6,7 @@ import { subjectPath } from "../maintenanceSubjects.js";
 import { progressText } from "../workOrderReadings.js";
 import { LINE_CHOICES, choiceAsks, groupLines, lineChoice, lineText, markBody } from "../packageLines.js";
 import { Checkbox } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
 
 // A work package's work order: its lines grouped by position, each answered
 // Done, Done with a problem (a note) or Not done (a reason), saved at once.
@@ -13,8 +14,7 @@ export default function PackageLines({ wo, onChanged }) {
   const open = !["closed", "cancelled"].includes(wo.status);
   const lines = wo.lines || [];
   return (
-    <section className="card">
-      <div className="maint-head"><h2>Lines</h2><span className="lib-date">{lines.filter(lineChoice).length} of {lines.length} answered</span></div>
+    <Panel.Section title="Lines" headingLevel={2} className="maint-card" aside={<><span className="lib-date">{lines.filter(lineChoice).length} of {lines.length} answered</span></>}>
       {groupLines(lines).map((g) => (
         <div key={g.key} className="maint-group">
           <h3>{g.subject ? <Link to={subjectPath(g.subject)}>{g.subject.name}</Link> : "Elsewhere"}</h3>
@@ -23,7 +23,7 @@ export default function PackageLines({ wo, onChanged }) {
           </ul>
         </div>
       ))}
-    </section>
+    </Panel.Section>
   );
 }
 
