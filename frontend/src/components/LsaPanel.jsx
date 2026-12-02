@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Section from "./ui/Section.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   addPackageTask, changePackage, createPackage, createPackages, getPackage, getTaskTable, listPackages, proposePackages,
@@ -174,7 +176,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
   return (
     <div className="pk-view pk-packaging" role="region" aria-label="Package the tasks">
       <button type="button" className="link pk-back" onClick={onBack} disabled={send.busy}>← All tasks here</button>
-      <h3 className="pk-view-name">Package the tasks</h3>
+      <CardHeader level={3} className="pk-view-head" title="Package the tasks" />
       <p className="text-muted">
         Groups the tasks {where} that aren&apos;t in a package by how often they&apos;re due and by trade, so each visit raises
         one work order. The longer ones go on some of the visits (the first {dayName(weekday)} of the month for a monthly task).
@@ -562,53 +564,49 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
   return (
     <div className="pk-view">
       {back}
-      <div className="pk-view-head">
-        <div>
-          <h3 className="pk-view-name" tabIndex={headingRef ? -1 : undefined} ref={headingRef}>{pkg.name}</h3>
-          <p className="text-muted pk-sub">
-            {[cadenceWords(pkg), pkg.parent ? `on ${pkg.parent.name}'s visits` : (at || pkg.subject?.name) && `at ${at || pkg.subject.name}`, pkg.trade, tol].filter(Boolean).join(" · ")}
-          </p>
-          {where && <p className="text-muted pk-sub" title="Worked out from where its tasks are: add or take out a task and it moves">{where}</p>}
-          <div className="pk-chips"><StatusChips pkg={pkg} today={today} /><WhenCell pkg={pkg} /></div>
-        </div>
-        {menu.length > 0 && <MoreMenu label={`Actions for ${pkg.name}`} items={menu} />}
-      </div>
+      <CardHeader level={3} className="pk-view-head" title={pkg.name} headingRef={headingRef}
+                  subtitle={<>
+                    {[cadenceWords(pkg), pkg.parent ? `on ${pkg.parent.name}'s visits` : (at || pkg.subject?.name) && `at ${at || pkg.subject.name}`, pkg.trade, tol].filter(Boolean).join(" · ")}
+                    {where && <span className="pk-sub" title="Worked out from where its tasks are: add or take out a task and it moves">{where}</span>}
+                  </>}
+                  actions={menu.length > 0 ? <MoreMenu label={`Actions for ${pkg.name}`} items={menu} /> : null} />
+      <div className="pk-chips"><StatusChips pkg={pkg} today={today} /><WhenCell pkg={pkg} /></div>
       {pkg.parent && <p className="text-muted">A layer: its tasks go on <button type="button" className="link" onClick={() => onOpen(pkg.parent.id)}>{pkg.parent.name}</button>&apos;s work order on the days it visits.</p>}
       {said && <p className="text-muted" role="status">{said}</p>}
-      <h4 className="td-sublabel">Tasks ({pkg.tasks.length})</h4>
-      {pkg.tasks.length === 0 ? (
-        <EmptyState inline>No tasks in it yet. {live ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</EmptyState>
-      ) : (
-        <ul className="pk-members">
-          {pkg.tasks.map((t) => (
-            <li key={t.task_id} className="pk-member">
-              <div className="pk-member-main">
-                {onTask
-                  ? <button type="button" className="link pk-member-name" onClick={() => onTask(t.task_id)} title={`Show ${t.name} in the tree, under ${t.subject?.name || "its position"}`}>{t.name}</button>
-                  : <span className="pk-member-name">{t.name}</span>}
-                <span className="text-muted sm pk-sub">
-                  {[t.subject?.name, visitRuleText(t), t.suppresses?.length ? `covers ${t.suppresses.map((s) => s.name).join(", ")}` : null,
-                    t.next_due ? `next ${fmtDate(t.next_due)}` : null].filter(Boolean).join(" · ")}
+      <Section headingLevel={4} title="Tasks" count={pkg.tasks.length}>
+        {pkg.tasks.length === 0 ? (
+          <EmptyState inline>No tasks in it yet. {live ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</EmptyState>
+        ) : (
+          <ul className="pk-members">
+            {pkg.tasks.map((t) => (
+              <li key={t.task_id} className="pk-member">
+                <div className="pk-member-main">
+                  {onTask
+                    ? <button type="button" className="link pk-member-name" onClick={() => onTask(t.task_id)} title={`Show ${t.name} in the tree, under ${t.subject?.name || "its position"}`}>{t.name}</button>
+                    : <span className="pk-member-name">{t.name}</span>}
+                  <span className="text-muted sm pk-sub">
+                    {[t.subject?.name, visitRuleText(t), t.suppresses?.length ? `covers ${t.suppresses.map((s) => s.name).join(", ")}` : null,
+                      t.next_due ? `next ${fmtDate(t.next_due)}` : null].filter(Boolean).join(" · ")}
+                  </span>
+                </div>
+                <span className="pk-chips">
+                  {t.owed && <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip>}
+                  {t.retired && <Chip>Retired</Chip>}
                 </span>
-              </div>
-              <span className="pk-chips">
-                {t.owed && <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip>}
-                {t.retired && <Chip>Retired</Chip>}
-              </span>
-              {live && <MoreMenu label={`Actions for ${t.name}`} items={[{ id: "remove", label: "Remove from package…", danger: true, onSelect: () => remove(t) }]} />}
-            </li>
-          ))}
-        </ul>
-      )}
+                {live && <MoreMenu label={`Actions for ${t.name}`} items={[{ id: "remove", label: "Remove from package…", danger: true, onSelect: () => remove(t) }]} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
       {pkg.layers?.length > 0 && (
-        <>
-          <h4 className="td-sublabel">Layers</h4>
+        <Section headingLevel={4} title="Layers" count={pkg.layers.length}>
           <ul className="pk-members">
             {pkg.layers.map((l) => (
               <li key={l.id} className="pk-member"><button type="button" className="link" onClick={() => onOpen(l.id)}>{l.name}</button></li>
             ))}
           </ul>
-        </>
+        </Section>
       )}
       <Rollup rollup={pkg.rollup} title="Each visit needs"
               empty={pkg.tasks.length ? <EmptyState inline>No labour, tools or spares set on its tasks yet: open a task on the table to add them.</EmptyState> : null} />

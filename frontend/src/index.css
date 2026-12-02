@@ -769,10 +769,7 @@ h6 {
   white-space: normal;
 }
 
-.demo-h {
-  margin: var(--space-5) 0 var(--space-1-5);
-  font-size: var(--fs-16);
-}
+
 
 .demo-table-wrap {
   overflow-x: auto;
@@ -1808,6 +1805,8 @@ header p {
   margin-bottom: var(--space-4);
 }
 .card-head-text { min-width: 0; }
+/* CardHeader spaced: a later part of a card (after a chart or a table). */
+.card-head.spaced { margin: var(--space-5) 0 var(--space-2); }
 .card .card-title,
 .card-title {
   margin: 0;
@@ -7946,7 +7945,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .trk-readings-h { font-size: var(--fs-13); color: var(--text-secondary); font-weight: 500; }
 .trk-readings-row { display: contents; }
 .trk-readings-row input { min-width: 0; }
-.fleet-assume-h { margin: var(--space-4) 0 var(--space-1); font-size: var(--fs-14); font-weight: 600; }
 .fleet-risk-list { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .fleet-risk-list li { padding: var(--space-1) 0; border-bottom: 1px solid var(--border-subtle); }
 .fleet-risk-list li:last-child { border-bottom: 0; }
@@ -8581,7 +8579,6 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .joint-row > :first-child { flex: 1 1 200px; min-width: 0; }
 .joint-fields { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-end; margin: var(--space-2) 0; }
 .joint-fields > .field { flex: 1 1 180px; min-width: 0; max-width: 280px; }
-.joint-h3 { font-size: var(--fs-16); margin: var(--space-4) 0 var(--space-1-5); }
 .joint-check { display: flex; gap: var(--space-2); align-items: baseline; margin: var(--space-1-5) 0; flex-wrap: wrap; }
 .joint-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-3); }
 .joint-check-out { margin-top: var(--space-3); }

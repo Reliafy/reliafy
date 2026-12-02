@@ -12,7 +12,6 @@
 .pred2-set > .field { flex: 0 1 260px; }
 .pred2-out { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: 0; }
 .pred2-out > * { flex: none; }
-.pred2-out .ml-h { margin: 0; }
 
 .pred2-lines { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
 .pred2-lines th { white-space: nowrap; }

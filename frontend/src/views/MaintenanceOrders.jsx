@@ -12,6 +12,7 @@ import {
   setMaintenanceSettings,
 } from "../api.js";
 import { SectionHeader } from "../components/SectionPage.jsx";
+import Section from "../components/ui/Section.jsx";
 import ListSearch, { matches } from "../components/ListSearch.jsx";
 import NewWorkOrderModal from "../components/NewWorkOrderModal.jsx";
 import Select from "../components/Select.jsx";
@@ -198,17 +199,15 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate }) {
       ) : (
         <>
           {overdue.length > 0 && (
-            <>
-              <h3 className="maint-subhead maint-overdue">Late ({overdue.length})</h3>
+            <Section className="ruled" title={<span className="maint-overdue">Late</span>} label="Late" count={overdue.length}>
               <List rows={overdue} today={today} navigate={navigate} />
-            </>
+            </Section>
           )}
-          {open.length > 0 && (
-            <>
-              {overdue.length > 0 && <h3 className="maint-subhead">Open ({open.length})</h3>}
+          {open.length > 0 && (overdue.length > 0 ? (
+            <Section className="ruled" title="Open" count={open.length}>
               <List rows={open} today={today} navigate={navigate} />
-            </>
-          )}
+            </Section>
+          ) : <List rows={open} today={today} navigate={navigate} />)}
         </>
       )}
     </section>

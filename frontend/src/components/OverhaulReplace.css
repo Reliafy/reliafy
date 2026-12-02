@@ -4,7 +4,6 @@
 .overhaul-replace .or-model { min-width: min(100%, 320px); }
 .overhaul-replace .or-model-fixed { margin: 0; }
 .overhaul-replace .or-downtime { margin: 0; }
-.or-h { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
 .or-scroll > .table { min-width: 520px; }
 .or-scroll tr.or-best > * { font-weight: 600; background: var(--accent-wash); }
 /* On a repairable model's Plan ahead tab: the tab fits the screen, so the tool scrolls inside it. */

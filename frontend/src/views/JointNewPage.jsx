@@ -28,6 +28,7 @@ import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { CardHeader } from "../components/ui/Card.jsx";
 
 const POLL_MS = 2000;
 
@@ -301,7 +302,7 @@ export default function JointNewPage() {
       {ready && (
         <div className="card">
           <h2>2. How the data is read</h2>
-          <h3 className="joint-h3">Life data</h3>
+          <CardHeader level={3} spaced title="Life data" />
           {!editing && (
             <ReadingSummary
               name={dataset.name}
@@ -317,7 +318,7 @@ export default function JointNewPage() {
           {!editing && issueList(lifeIssues, startChange)}
           <ReadingChange name={dataset.name} rd={rd} need={["i"]} />
 
-          <h3 className="joint-h3">Measurements</h3>
+          <CardHeader level={3} spaced title="Measurements" />
           <p className="text-muted m-0">m is what was measured on each item over time: readings, not covariates.</p>
           {!editing && (dataset.combined ? (
             <p className="text-muted m-0">
@@ -351,7 +352,7 @@ export default function JointNewPage() {
             />
           )}
 
-          <h3 className="joint-h3">Covariates (optional)</h3>
+          <CardHeader level={3} spaced title="Covariates (optional)" />
           {covs.length === 0 ? (
             <p className="text-muted">No covariates: the reading's Z has no numeric columns. Change the reading to add some.</p>
           ) : (

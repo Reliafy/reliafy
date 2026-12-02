@@ -10,8 +10,8 @@
 .pk-back { margin: 0 0 var(--space-2); display: inline-block; align-self: flex-start; }
 .pk-view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); }
 .pk-view-head > div { min-width: 0; }
-.pk-view-name { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); overflow-wrap: anywhere; }
-.pk-view-head .pk-chips { margin-top: var(--space-1); gap: var(--space-2); }
+.pk-view-head .card-title { overflow-wrap: anywhere; }
+.pk-view-head + .pk-chips { margin: 0 0 var(--space-2); gap: var(--space-2); }
 .pk-member { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
 .pk-member-main { flex: 1 1 12.5rem; min-width: 0; }
 .pk-dialog-row { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
@@ -25,7 +25,6 @@
 .pk-warn { display: block; color: var(--warning-text); }
 .pk-left-out { margin-top: var(--space-2); font-size: var(--fs-13); }
 /* Package the tasks, in the panel: the heading, then the same fields the drafts need, the two buttons last. */
-.pk-packaging .pk-view-name { margin: 0 0 var(--space-2); }
 .pk-packaging-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .pk-check { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-1) 0; }
 .pk-pick { max-height: 17.5rem; overflow-y: auto; margin-bottom: var(--space-2); }
@@ -83,7 +82,6 @@
 .lsa-modes ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .lsa-total { margin: var(--space-1) 0 var(--space-3); font-weight: 600; }
 .lsa-sec { padding: var(--space-3) 0; border-top: 1px solid var(--border); }
-.lsa-sec-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: baseline; margin: 0 0 var(--space-1); }
 .lsa-state { font-size: var(--fs-12); font-weight: 400; }
 .lsa-saved { color: var(--success-text); }
 .lsa-err { color: var(--danger-text); }

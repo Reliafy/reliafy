@@ -9,13 +9,14 @@ import { PlusIcon } from "../icons.jsx";
 // `tip`: a few words of guidance behind a small "?" by the heading (shown on
 // press, so it works on a phone and from the keyboard), kept out of the way.
 // `aside`: a node between the heading and the action (a sort, "✓ Saved"); `id`
-// on the section, for a link or a scroll to it.
-export default function Section({ title, count = null, action = null, label, className = "", children, headingLevel = 3, tip = null, aside = null, id }) {
+// on the section, for a link or a scroll to it. Any other attribute (data-testid,
+// onBlur) goes on the <section>.
+export default function Section({ title, count = null, action = null, label, className = "", children, headingLevel = 3, tip = null, aside = null, id, ...rest }) {
   const H = `h${headingLevel}`;
   const [tipOpen, setTipOpen] = useState(false);
   const tipId = useId();
   return (
-    <section id={id} className={"psec" + (className ? ` ${className}` : "")} aria-label={label || title}>
+    <section {...rest} id={id} className={"psec" + (className ? ` ${className}` : "")} aria-label={label || title}>
       <div className="psec-head">
         <H className="psec-title">{title}</H>
         {count != null && <span className="psec-count">{count}</span>}

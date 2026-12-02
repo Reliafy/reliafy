@@ -75,8 +75,8 @@
       "why": "Mission pane: block grid phase numbers in the header, an off cell's select, phase result fact keys."
     },
     "components/ModelTable.css": {
-      "n": 2,
-      "why": "Model table: the ml-dl fact-list keys. ml-h (1) is left for role 8."
+      "n": 1,
+      "why": "Model table: the ml-dl fact-list keys."
     },
     "components/OperatingPlanPane.css": {
       "n": 1,
@@ -171,8 +171,8 @@
       "why": "Time to limit: the answer's not-OK state."
     },
     "components/TreeSummary.css": {
-      "n": 3,
-      "why": "Tree summary: fact-list keys, sub-label, row icons."
+      "n": 2,
+      "why": "Tree summary: fact-list keys, row icons."
     },
     "components/Walkthrough.css": {
       "n": 2,
@@ -223,8 +223,8 @@
       "why": "Forecast tool: the sub-row owner's state."
     },
     "views/LibraryPages.css": {
-      "n": 2,
-      "why": "Library about block: its fact-list keys. lib-section (1) is left for role 8."
+      "n": 1,
+      "why": "Library about block: its fact-list keys."
     },
     "views/Maintainability.css": {
       "n": 1,

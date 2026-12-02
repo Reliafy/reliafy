@@ -10,6 +10,11 @@ A white card: the page's unit of content. Forms and results sit directly on it; 
 - `subtitle` (node, optional) — `small` (13/20) in `text-secondary` under it (max 68ch).
 - `actions` (node, optional) — buttons, a select or a figure on the right.
 - `level` — heading level, 2 by default (3 inside a section).
+- `id` — the heading's id (for a section's `aria-labelledby`, or a link to it).
+- `headingRef` — a ref on the heading, which then takes focus (a view that opens in a pane).
+- `spaced` — a heading that starts a later part of a card (after a chart, a table or a form): `space-5` above it, `space-2` below.
+
+Every heading at the top of a card, or of a part of one, is a `CardHeader` (16px, 600); a titled group inside a form or a panel's body, with its content, is a `Section` (14px, 600, with a count, a tip and one small action). Don't give a heading a class of its own for its size or margins: `headingsGuard.test.js` ratchets the ones left.
 
 Consumer provides the children. Don't put a card inside a card; use a `Section` to divide one.
 

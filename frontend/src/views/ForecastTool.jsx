@@ -198,7 +198,7 @@ function NotCounted({ out, view }) {
   if (!gaps.length) return null;
   return (
     <section className="ft-gaps" aria-label="Not counted">
-      <h3 className="ft-h">Not counted</h3>
+      <CardHeader level={3} spaced title="Not counted" />
       <ul>{gaps.map((g) => <li key={g}>{g}</li>)}</ul>
       <p className="text-muted sm mt-1 mb-0">The total is what&apos;s known: it leaves these out rather than guess them.</p>
     </section>
@@ -366,7 +366,7 @@ function FromRecords({ view, from, root }) {
           </div>
           {(out.lines.not_counted || []).length > 0 && (
             <section className="ft-gaps" aria-label="Not counted">
-              <h3 className="ft-h">Not counted</h3>
+              <CardHeader level={3} spaced title="Not counted" />
               <ul>{out.lines.not_counted.map((x, i) => (
                 <li key={i}>{x.text}{x.link && x.fix ? <> · <Link to={x.link}>{x.fix}</Link></> : null}</li>
               ))}</ul>
@@ -599,7 +599,7 @@ function SupportWhatIf({ worth, changes, setChanges, alt, busy }) {
   const set = (id, patch) => setChanges((c) => ({ ...c, [id]: { mode: "", every: "", ...(c[id] || {}), ...patch } }));
   return (
     <section className="ft-whatif" aria-label="Supporting tasks: what if">
-      <h3 className="ft-h">Supporting tasks: what if</h3>
+      <CardHeader level={3} spaced title="Supporting tasks: what if" />
       <ul className="ft-whatif-list">
         {worth.map((w) => {
           const c = changes[w.task_id] || { mode: "", every: "" };

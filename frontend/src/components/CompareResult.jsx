@@ -3,6 +3,7 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { formatBound, formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
+import { CardHeader } from "./ui/Card.jsx";
 
 // Item A and B take the theme's first two series colours (the form uses them too).
 export const COLORS = { a: COLORWAY[0], b: COLORWAY[1] };
@@ -135,7 +136,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
 
         {tested ? (
           <div className="compare-tests">
-            <h3 className="demo-h">Test of difference (log-rank)</h3>
+            <CardHeader level={3} spaced title="Test of difference (log-rank)" />
             <table className="table table-numbers">
               <thead>
                 <tr><th>Test</th><th>χ² statistic</th><th>dof</th><th>p-value</th></tr>

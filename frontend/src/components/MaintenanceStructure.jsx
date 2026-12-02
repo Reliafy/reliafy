@@ -20,6 +20,7 @@ import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import Section from "./ui/Section.jsx";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
 
@@ -112,8 +113,7 @@ export function WhereUsedCard({ used }) {
       {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, or fitted anywhere.</EmptyState> : (
         <>
           {used.parents.length > 0 && (
-            <>
-              <h3 className="maint-sub">In these parts</h3>
+            <Section className="ruled" title="In these parts">
               <ul className="maint-list">
                 {used.assemblies.map((a) => (
                   <li key={a.id}>
@@ -124,11 +124,10 @@ export function WhereUsedCard({ used }) {
                   </li>
                 ))}
               </ul>
-            </>
+            </Section>
           )}
           {used.positions.length > 0 && (
-            <>
-              <h3 className="maint-sub">Positions</h3>
+            <Section className="ruled" title="Positions">
               <ul className="maint-list">
                 {used.positions.map((p, i) => (
                   <li key={`${p.position.id}-${p.how}-${i}`}>
@@ -140,11 +139,10 @@ export function WhereUsedCard({ used }) {
                   </li>
                 ))}
               </ul>
-            </>
+            </Section>
           )}
           {used.items.length > 0 && (
-            <>
-              <h3 className="maint-sub">Items ({used.counts.items})</h3>
+            <Section className="ruled" title="Items" count={used.counts.items}>
               <ul className="maint-list">
                 {used.items.map((it) => (
                   <li key={it.id}>
@@ -155,7 +153,7 @@ export function WhereUsedCard({ used }) {
                   </li>
                 ))}
               </ul>
-            </>
+            </Section>
           )}
         </>
       )}

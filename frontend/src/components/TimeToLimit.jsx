@@ -14,6 +14,7 @@ import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 const GUIDE = "/guides/signal-channels#time-to-the-limit";
 
@@ -128,10 +129,9 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
 
   return (
     <section className="card sg-card ttl" aria-label="Time to the limit">
-      <div className="sg-bar">
-        <h3 className="sg-h">Time to the limit</h3>
+      <CardHeader level={3} title="Time to the limit" actions={<>
         <Link className="sg-help" to={GUIDE}>How this works</Link>
-      </div>
+      </>} />
       <div className="sg-bar">
         <Field label="Band" size="compact">
           <Select value={band.point_id} onChange={(e) => setPointId(e.target.value)}>

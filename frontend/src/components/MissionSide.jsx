@@ -17,6 +17,7 @@ import {
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./MissionSide.css";
 import EmptyState from "./ui/EmptyState.jsx";
+import Section from "./ui/Section.jsx";
 
 // The details beside the Missions tab's tree for the row picked (Derryn, 15 Nov 2026: "I want the
 // mission, and the phases to have their own details panel"), the Modelling tab's pattern: a mission
@@ -157,8 +158,7 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
       {m.out_of_date && <OutOfDate stale={m.out_of_date} busy={busy} onRefresh={viewOnly ? null : () => refresh()} />}
 
       {!plain && (
-      <section aria-labelledby={`msd-ph-${r.key}`}>
-        <h3 className="ml-h" id={`msd-ph-${r.key}`}>Phases, in order</h3>
+      <Section id={`msd-ph-${r.key}`} title="Phases, in order">
         {names.length ? (
           <div className="maint-scroll">
             <table className="table table-compact">
@@ -185,17 +185,16 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
                   title={names.length >= MAX_PHASES ? `A mission has at most ${MAX_PHASES} phases.` : undefined}
                   onClick={() => onAction(r, "mission-phase-add")}>Add a phase</button>
         </div>
-      </section>
+      </Section>
       )}
 
-      <section aria-labelledby={`msd-rbd-${r.key}`}>
-        <h3 className="ml-h" id={`msd-rbd-${r.key}`}>Its RBD</h3>
+      <Section id={`msd-rbd-${r.key}`} title="Its RBD">
         <p className="msd-line">Flies <b>{rbd.name}</b>{rbd.unit ? `, in ${String(rbd.unit).toLowerCase()}` : ""}.{plain ? " Its length and the age it starts at are set in the mission editor." : " Covariates come from the life models in it; node status rules set a block's state in a phase."}</p>
         <div className="msd-actions">
           <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-rbd")}>Open in the RBD builder</button>
           <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-open")}>Open in the mission editor</button>
         </div>
-      </section>
+      </Section>
 
       <form className="msd-form" onSubmit={(e) => {
         e.preventDefault();
@@ -302,8 +301,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
         <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !changed || !name.trim() || !lenOk || !useOk || !callsOk}>Save</button>
       </form>
 
-      <section aria-labelledby={`msd-cov-${r.key}`}>
-        <h3 className="ml-h" id={`msd-cov-${r.key}`}>Covariates in this phase</h3>
+      <Section id={`msd-cov-${r.key}`} title="Covariates in this phase">
         {(settings.covariates || []).length ? (
           <ul className="msd-list">
             {settings.covariates.map((c) => {
@@ -319,10 +317,9 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
             })}
           </ul>
         ) : <p className="text-muted sm wrap-anywhere m-0">None: no life model in the mission&apos;s RBD takes covariates. A proportional-hazards, accelerated life or covariate model adds its own here.</p>}
-      </section>
+      </Section>
 
-      <section aria-labelledby={`msd-rule-${r.key}`}>
-        <h3 className="ml-h" id={`msd-rule-${r.key}`}>Node status rules</h3>
+      <Section id={`msd-rule-${r.key}`} title="Node status rules">
         {(settings.rules || []).length ? (
           <ul className="msd-list">
             {settings.rules.map((x) => (
@@ -348,7 +345,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
                     onClick={() => setAdding(true)}>Add node status rule…</button>
           </div>
         )}
-      </section>
+      </Section>
 
       <div className="msd-actions msd-end">
         <button type="button" className="secondary sm" disabled={!!viewOnly || busy || index === 0} onClick={() => onAction(r, "mission-phase-earlier")}>Move earlier</button>
@@ -478,11 +475,10 @@ function CovDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
           <button type="button" className="secondary" disabled={!!viewOnly || busy || cov.value == null} onClick={() => onAction(r, "mission-cov-clear")}>Clear the value</button>
         </div>
       </form>
-      <section aria-label="What it feeds">
-        <h3 className="ml-h">Feeds</h3>
+      <Section title="Feeds">
         <p className="msd-line">{(cov.feeds || []).join(", ") || "—"}{cov.role ? ` · ${cap(cov.role)} covariate` : ""}</p>
         <p className="text-muted sm wrap-anywhere m-0">It comes from the life models in the mission&apos;s RBD, so it&apos;s listed in every phase and goes when no model uses it. A block&apos;s own value for a phase is set in the mission editor.</p>
-      </section>
+      </Section>
     </>
   );
 }

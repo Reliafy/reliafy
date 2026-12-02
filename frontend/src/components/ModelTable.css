@@ -9,7 +9,6 @@
 .ml-stale { margin: 0; color: var(--warning); }
 /* Most of the answer rests on placeholders: said as a bad verdict (W2). */
 .ml-stale.is-most { color: var(--danger-text); font-weight: 500; }
-.ml-h { font-size: var(--fs-14); margin: var(--space-1) 0 var(--space-1-5); color: var(--text-secondary); text-transform: none; }
 .ml-dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-14); }
 .ml-dl dt { color: var(--text-secondary); }
 .ml-dl dd { margin: 0; }

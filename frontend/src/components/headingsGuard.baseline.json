@@ -1,26 +1,21 @@
 {
-  "note": "One-off heading classes still to move onto CardHeader, Section or Panel.Section (design system role 8). It may only shrink.",
+  "note": "One-off heading classes still to move onto CardHeader, Section or Panel.Section (design system role 8). It may only shrink. Down from 153 uses in 69 files (December 2026).",
+  "reasons": {
+    "lp-pos, lp-sec (FailureLinks)": "sticky group labels inside a scrolling picker list, not card headings; they move with the saved-record picker (role 17)",
+    "help-group-h, guide-group-h (HelpButton, GuidesIndex, ReferenceIndex)": "group labels in the Help drawer's and the public site's guide indexes (article layout)",
+    "ref-entry-h (ReferenceEntry)": "public reference article layout",
+    "mf-plot-title, mf-check-q (model/ModelLayouts)": "the model frame's chart title and its check question: move with the charts consolidation (role 15)",
+    "everything else": "a single one-off pane or card heading not moved yet (each a CardHeader, Section or Panel.Section): next pass"
+  },
   "files": {
-    "components/BoundCovariatesModal.jsx": {
-      "ml-h": 2
-    },
     "components/CalendarReplacement.jsx": {
       "cal-h": 1
     },
     "components/ClassFleet.jsx": {
       "cf-title": 1
     },
-    "components/CompareResult.jsx": {
-      "demo-h": 1
-    },
-    "components/ComparisonPlan.jsx": {
-      "demo-h": 1
-    },
     "components/CounterReadings.jsx": {
       "td-readings-head": 1
-    },
-    "components/DemoTestResult.jsx": {
-      "demo-h": 3
     },
     "components/ExcelSheetPicker.jsx": {
       "xl-inline-title": 1
@@ -29,84 +24,17 @@
       "lp-sec": 1,
       "lp-pos": 3
     },
-    "components/FleetItemsImport.jsx": {
-      "fleet-assume-h": 1
-    },
-    "components/FleetStrategy.jsx": {
-      "fleet-assume-h": 1
-    },
     "components/ForecastDetails.jsx": {
       "fc-enter-title": 2
     },
     "components/HelpButton.jsx": {
       "help-group-h": 1
     },
-    "components/LibraryEntries.jsx": {
-      "lib-h": 1
-    },
     "components/LifeSummary.jsx": {
       "compare-dists-title": 2
     },
-    "components/LifeTestPlan.jsx": {
-      "demo-h": 1
-    },
-    "components/LocalAuthCard.jsx": {
-      "login-h1": 1
-    },
-    "components/LsaPanel.jsx": {
-      "pk-view-name": 2,
-      "td-sublabel": 2
-    },
-    "components/LsaTask.jsx": {
-      "td-sublabel": 1,
-      "lsa-sec-head": 1,
-      "pk-view-name": 1
-    },
-    "components/MaintenanceStocking.jsx": {
-      "maint-sub": 1
-    },
-    "components/MaintenanceStructure.jsx": {
-      "maint-sub": 3
-    },
-    "components/MaintenanceTask.jsx": {
-      "pk-view-name": 1
-    },
     "components/MeasurementsReadingChange.jsx": {
       "reading-change-h": 1
-    },
-    "components/MergeAssetPane.jsx": {
-      "ma-title": 2
-    },
-    "components/MissionBlockGrid.jsx": {
-      "mission-k": 1
-    },
-    "components/MissionPane.jsx": {
-      "mission-k": 7
-    },
-    "components/MissionSide.jsx": {
-      "ml-h": 5
-    },
-    "components/ModelTable.jsx": {
-      "ml-h": 8
-    },
-    "components/OperatingPlanPane.jsx": {
-      "op-sub": 3
-    },
-    "components/OperationsTable.jsx": {
-      "op-sub": 1
-    },
-    "components/OverhaulReplaceResult.jsx": {
-      "heading-xs": 1,
-      "or-h": 1
-    },
-    "components/PackageParts.jsx": {
-      "td-sublabel": 1
-    },
-    "components/Panel.jsx": {
-      "pnl-sec-title": 1
-    },
-    "components/PredictionPane.jsx": {
-      "ml-h": 1
     },
     "components/RbdEditor.jsx": {
       "rbd-pane-title": 1
@@ -123,34 +51,11 @@
     "components/ReferenceEntry.jsx": {
       "ref-entry-h": 1
     },
-    "components/SequentialTestPlan.jsx": {
-      "demo-h": 2
-    },
-    "components/SignalsPanel.jsx": {
-      "sg-fitted-head": 1,
-      "sg-h": 4
-    },
     "components/StrategyPane.jsx": {
       "sp-h": 1
     },
-    "components/TablePane.jsx": {
-      "table-pane-title": 1
-    },
-    "components/TestPlanShared.jsx": {
-      "demo-h": 2
-    },
-    "components/TimeToLimit.jsx": {
-      "sg-h": 1
-    },
-    "components/TreeDetail.jsx": {
-      "tt-h1": 1
-    },
     "components/TreeSheetPane.jsx": {
-      "ts-title": 2,
       "ts-sub": 1
-    },
-    "components/TreeSummary.jsx": {
-      "td-sublabel": 2
     },
     "components/WhatToImprove.jsx": {
       "rbd-improve-q": 1
@@ -165,60 +70,17 @@
       "mf-plot-title": 1,
       "mf-check-q": 1
     },
-    "components/ui/EmptyState.jsx": {
-      "empty-state-title": 1
-    },
-    "views/AllModelsPage.jsx": {
-      "lib-h": 3
-    },
-    "views/FleetForecastPage.jsx": {
-      "fleet-assume-h": 1
-    },
-    "views/ForecastTool.jsx": {
-      "ft-h": 3
-    },
     "views/GuidesIndex.jsx": {
       "guide-group-h": 1
     },
-    "views/JointNewPage.jsx": {
-      "joint-h3": 3
-    },
-    "views/Libraries.jsx": {
-      "lib-section": 2,
-      "lib-h": 2
-    },
-    "views/LibraryPages.jsx": {
-      "lib-h": 15,
-      "lib-h3": 2
-    },
-    "views/Login.jsx": {
-      "login-h1": 1
-    },
-    "views/MaintenanceLists.jsx": {
-      "maint-section": 3,
-      "maint-sub": 3
-    },
-    "views/MaintenanceOrders.jsx": {
-      "maint-subhead": 2,
-      "maint-overdue": 1
-    },
     "views/NewModelPage.jsx": {
       "new-model-sample-h": 1
-    },
-    "views/OAuthConsent.jsx": {
-      "login-h1": 3
-    },
-    "views/PublicLibraryPage.jsx": {
-      "lib-h": 1
     },
     "views/ReferenceIndex.jsx": {
       "guide-group-h": 1
     },
     "views/ReportsPage.jsx": {
       "rc-bar-title": 1
-    },
-    "views/Unsubscribe.jsx": {
-      "login-h1": 5
     }
   }
 }

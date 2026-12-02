@@ -4,7 +4,6 @@
 .ft-views { margin-bottom: var(--space-4); }
 .ft-result { margin-top: var(--space-4); }
 .ft-result.is-busy { opacity: 0.6; }
-.ft-h { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
 .ft-next-list {
   margin: 0;
   padding-left: var(--space-5);

@@ -23,6 +23,8 @@ import { formatCount } from "../format.js";
 import ListSearch from "../components/ListSearch.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { CardHeader } from "../components/ui/Card.jsx";
+import Section from "../components/ui/Section.jsx";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
 // an equipment type in one pooling group, its failure modes together, each with its own page) (Derryn, 9 Nov 2026): the libraries
@@ -249,17 +251,17 @@ export function LibraryComponent() {
       {d && (
         <div className="lib-record">
           <section className="card">
-            <h2 className="lib-h">How its modes combine</h2>
+            <CardHeader title="How its modes combine" />
             <p>{d.how}</p>
             <p className="text-muted sm wrap-anywhere m-0">From {d.citation}. Industry averages, not this equipment’s own data.</p>
           </section>
           <section className="card">
-            <h2 className="lib-h">Try it</h2>
+            <CardHeader title="Try it" />
             <p className="rw-fhelp text-muted xs">The demands, running hours and calendar hours over the period you have in mind (a year is 8,760 hours; a 24-hour mission with one start is 1 demand and 24 running hours).</p>
             <CovariateCalculator recordId={id} inputs={d.inputs} values={values} onChange={setValues} idPrefix="comp" />
           </section>
           <section className="card">
-            <h2 className="lib-h">Its failure modes</h2>
+            <CardHeader title="Its failure modes" />
             <div className="maint-scroll lib-scroll">
               <table className="table">
                 <thead><tr><th>Failure mode</th><th>Set off by</th><th className="num">Mean</th><th>Units</th><th className="num">5–95%</th></tr></thead>
@@ -275,13 +277,12 @@ export function LibraryComponent() {
               </table>
             </div>
             {alts.length > 0 && (
-              <>
-                <h3 className="lib-h3">Listed, not added</h3>
+              <Section className="ruled" title="Listed, not added">
                 <ul>{alts.map((m) => <li key={m.record_id}><Link to={recordPath(m.record_id)}>{m.mode}</Link> ({m.code}): {m.not_added}.</li>)}</ul>
-              </>
+              </Section>
             )}
           </section>
-          {(d.caveats || []).length > 0 && <section className="card"><h2 className="lib-h">Caveats</h2><ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul></section>}
+          {(d.caveats || []).length > 0 && <section className="card"><CardHeader title="Caveats" /><ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul></section>}
         </div>
       )}
       {using && d && <UseAsModelDialog record={{ id, label: d.label, source: source?.short_name || sourceId, kind: "component" }} onClose={() => setUsing(false)} />}
@@ -293,7 +294,7 @@ export function LibraryComponent() {
 function CovariateSourceIntro({ source }) {
   return (
     <section className="card lib-cov-intro" aria-label="About these models">
-      <h2 className="lib-h">Covariate models: base rate × condition factors</h2>
+      <CardHeader title="Covariate models: base rate × condition factors" />
       <p>Each component’s failure rate starts at a base rate and is scaled by factors for the conditions it works in:
         load, speed, temperature, pressure, contamination, material and more. Open a component to see its model in words,
         its factors and the handbook’s limits on every input, and try it with your own conditions. In a reliability
@@ -330,7 +331,7 @@ function RecordTry({ rec, inputs }) {
   const [values, setValues] = useState({});
   return (
     <section className="card">
-      <h2 className="lib-h">Try it</h2>
+      <CardHeader title="Try it" />
       <p className="rw-fhelp text-muted xs">What it needs before it gives a rate (its covariates). The same inputs appear wherever it’s used: Use as a model…, a prior in a fit, a position, an RBD block.</p>
       <CovariateCalculator recordId={rec.id} inputs={inputs} values={values} onChange={setValues} idPrefix="try" />
     </section>
@@ -348,7 +349,7 @@ function CovariateRecord({ rec, d, source }) {
   return (
     <div className="lib-record">
       <section className="card">
-        <h2 className="lib-h">The model in words</h2>
+        <CardHeader title="The model in words" />
         <p>{modelWords(rec)}</p>
         <dl className="ml-dl">
           <dt>Rate</dt><dd>{(rec.units?.as_given || "").replace(/^./, (c) => c.toUpperCase())} ({unitShort(m.rate_unit)}){cov.per_cycle ? ". In a prediction it needs how many cycles it makes an hour." : "."}</dd>
@@ -357,11 +358,10 @@ function CovariateRecord({ rec, d, source }) {
         </dl>
       </section>
       <section className="card">
-        <h2 className="lib-h">The formula</h2>
+        <CardHeader title="The formula" />
         <p className="lib-formula"><code>{m.formula}</code> <span className="text-muted sm wrap-anywhere">(Eq. {m.equation}, p. {m.page})</span></p>
         {(m.modes || []).map((mode) => (
-          <div key={mode.key} className="lib-cov-mode">
-            <h3 className="lib-h3">{mode.name}{mode.symbol ? ` (${mode.symbol})` : ""}{mode.count ? " × how many there are" : ""}</h3>
+          <Section key={mode.key} className="ruled" title={`${mode.name}${mode.symbol ? ` (${mode.symbol})` : ""}${mode.count ? " × how many there are" : ""}`}>
             {mode.uses ? (
               <p>Its own model: <Link to={recordPath(mode.uses)}>{(cov.modes || []).find((x) => x.key === mode.key)?.uses_name || mode.uses}</Link>{mode.note ? `. ${mode.note}` : "."}</p>
             ) : (
@@ -379,22 +379,22 @@ function CovariateRecord({ rec, d, source }) {
               </div>
             )}
             {mode.note && !mode.uses && <p className="text-muted sm wrap-anywhere m-0">{mode.note}</p>}
-          </div>
+          </Section>
         ))}
       </section>
       <section className="card" aria-labelledby="cov-try">
-        <h2 id="cov-try" className="lib-h">Try it</h2>
+        <CardHeader id="cov-try" title="Try it" />
         <p className="text-muted sm wrap-anywhere m-0">Change the conditions to see the rate. Blank inputs take the default shown; the handbook’s limits are under each one.</p>
         <CovariateCalculator recordId={rec.id} inputs={cov.inputs || []} unit={m.rate_unit} values={values} onChange={setValues} idPrefix="try" />
       </section>
       {(rec.failure_modes || []).length > 0 && (
         <section className="card">
-          <h2 className="lib-h">Failure modes it covers</h2>
+          <CardHeader title="Failure modes it covers" />
           <ul>{rec.failure_modes.map((f) => <li key={f}>{f}</li>)}</ul>
         </section>
       )}
       <section className="card">
-        <h2 className="lib-h">Source and licence</h2>
+        <CardHeader title="Source and licence" />
         <p>{cite.title}{cite.report ? ` (${cite.report})` : ""}, {cite.table}, p. {cite.page}, {cite.year}.</p>
         {d.disclaimer && <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {d.disclaimer}</p>}
         {source?.licence && <p className="text-muted sm wrap-anywhere m-0">{source.licence.name}.</p>}
@@ -479,7 +479,7 @@ export function LibraryRecord() {
       {rec && !isCovariate(rec) && (
         <div className="lib-record">
           <section className="card">
-            <h2 className="lib-h">What it is</h2>
+            <CardHeader title="What it is" />
             <p>{rec.name}{rec.failure_mode?.name ? `: ${rec.failure_mode.name}` : ""}{rec.failure_mode?.meaning ? `. ${rec.failure_mode.meaning}` : "."}</p>
             <dl className="ml-dl">
               <dt>Distribution</dt><dd>{life ? lifeWords(rec.distribution, rec.units?.as_given) : distributionWords(rec.distribution)}</dd>
@@ -516,7 +516,7 @@ export function LibraryRecord() {
           </section>
           {pts && (
             <section className="card">
-              <h2 className="lib-h">The distribution</h2>
+              <CardHeader title="The distribution" />
               <Plot data={[{ x: pts.x, y: pts.y, mode: "lines", line: { color: ACCENT, width: 2 }, name: "Density" }]}
                     layout={{ height: 260,
                       // Powers of ten on the log axis (not "1.0000005e-12"); the density in SI prefixes.
@@ -530,13 +530,13 @@ export function LibraryRecord() {
           {(d.covariates || []).length > 0 && <RecordTry rec={rec} inputs={d.covariates} />}
           {(d.components || []).length > 0 && (
             <section className="card">
-              <h2 className="lib-h">Part of {d.components.length === 1 ? "a component" : "these components"}</h2>
+              <CardHeader title={<>Part of {d.components.length === 1 ? "a component" : "these components"}</>} />
               <p className="rw-fhelp text-muted xs">With the component’s other failure modes, for its chance of failing over a period.</p>
               <ul>{d.components.map((c) => <li key={c.id}><Link to={componentPath(c.id)}>{c.label}</Link> ({c.modes} failure modes)</li>)}</ul>
             </section>
           )}
           <section className="card">
-            <h2 className="lib-h">Source and licence</h2>
+            <CardHeader title="Source and licence" />
             {lib ? (
               <>
                 <p>

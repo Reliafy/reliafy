@@ -20,6 +20,7 @@ import { boundText } from "./panel.js";
 import { PARAMS, paramLabel } from "../paramLabels.js";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 // A library's shared pieces, in the app (views/Libraries.jsx) and on the public page
 // (views/PublicLibraryPage.jsx): what the library is (purpose, source, licence, citation) and its
@@ -41,7 +42,7 @@ export function LibraryChips({ lib }) {
 export function LibraryCard({ lib, to }) {
   return (
     <Link to={to} className="card lib-source">
-      <h3 className="lib-h">{lib.name}</h3>
+      <CardHeader level={3} title={lib.name} />
       {lib.description && <p className="lib-card-purpose text-muted">{lib.description}</p>}
       <p className="lib-facts">
         <Chip>{countsText(lib)}</Chip>

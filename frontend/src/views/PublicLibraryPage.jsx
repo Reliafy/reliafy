@@ -11,6 +11,7 @@ import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
+import { CardHeader } from "../components/ui/Card.jsx";
 
 // A public library as anyone sees it, signed out (and the owner's "Preview as public", ?as=public):
 // like a share page (/p/:token), a slim logo bar, "Create free account" when signed out, then the
@@ -68,7 +69,7 @@ export default function PublicLibraryPage({ id, preview = false }) {
               />
               <LibraryAbout lib={lib} />
               <section className="card" aria-labelledby="lib-entries-h">
-                <h2 id="lib-entries-h" className="lib-h">Entries</h2>
+                <CardHeader id="lib-entries-h" title="Entries" />
                 {lib.builtin ? (
                   <p className="text-muted sm m-0">
                     {countsText(lib)}, each cited. <Link to={`/login?next=${encodeURIComponent(libraryPath(lib.id))}`}>Sign in</Link> to

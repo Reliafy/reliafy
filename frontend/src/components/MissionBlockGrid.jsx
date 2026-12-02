@@ -3,6 +3,7 @@ import Chip from "./ui/Chip.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { BLOCK_STATES, STATE_SHORT, blockState, startPctOf, withBlockState, withStartChance } from "../explorerMissions.js";
 import { Select } from "./ui/Controls.jsx";
+import Section from "./ui/Section.jsx";
 
 // Each block's state in each phase of a mission (MissionPane.jsx): a grid with a row per block of
 // the mission's RBD and a column per phase, each cell Working (the default), Standby, Guaranteed
@@ -20,8 +21,7 @@ import { Select } from "./ui/Controls.jsx";
 export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = false, onChange, title = "Blocks in each phase" }) {
   if (!blocks.length) return null;
   return (
-    <section className="mission-grid" aria-labelledby="mission-grid-h">
-      <h3 className="mission-k" id="mission-grid-h">{title}</h3>
+    <Section className="mission-grid" id="mission-grid-h" title={title}>
       {phases.length === 0 ? (
         <p className="text-muted sm wrap-anywhere m-0">Add a phase to set which blocks run, stand by, are guaranteed or aren't needed in it.</p>
       ) : (
@@ -73,7 +73,7 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
           <div key={s.id}><dt>{s.label}</dt><dd>{s.title}.</dd></div>
         ))}
       </dl>
-    </section>
+    </Section>
   );
 }
 
