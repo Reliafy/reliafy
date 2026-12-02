@@ -21,6 +21,7 @@ import {
   adoptConditions, branchPositions, conditionsLabel, isCovariateLine, leftOutKeys, lineChange, lineFromPreview, lineKey, lineMenu, lineMode,
   mergeLines, noPartsText, predictionKey, predictionResult, predictionTitle, quantityTyped, removeQuestion, resultLines,
 } from "../predictionPane.js";
+import Toast from "./ui/Toast.jsx";
 import "./ModelTable.css";
 import "./PredictionPane.css";
 import Loading from "./ui/Loading.jsx";
@@ -134,13 +135,9 @@ export default function PredictionPane({ position, link = null, phone = false, h
   // Read the parts lists again (a part added, removed or its quantity changed), keeping each
   // line's choices.
   const refresh = () => { merging.current = true; setReload((n) => n + 1); };
-  const say = (text, undo = null) => setToast({ text, undo });
-  // The note goes after a while (longer while it offers Undo).
-  useEffect(() => {
-    if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), toast.undo ? 15000 : 8000);
-    return () => clearTimeout(t);
-  }, [toast]);
+  // A note that goes after a while (longer while it offers Undo); `at` starts its clock again
+  // when the same words come twice.
+  const say = (text, undo = null) => setToast({ text, undo, at: Date.now() });
 
   const changed = opened.current != null && lines != null && predictionKey({ environment, mission, lines }) !== opened.current;
   useEffect(() => { onDirty?.(changed); }, [changed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -357,11 +354,9 @@ export default function PredictionPane({ position, link = null, phone = false, h
             </div>
           )}
           {toast && (
-            <div className="pred2-toast" aria-live="polite">
-              <span>{toast.text}</span>
-              {toast.undo && <button type="button" className="secondary sm" onClick={() => { const u = toast.undo; setToast(null); u(); }}>Undo</button>}
-              <button type="button" className="ghost sm" aria-label="Dismiss" onClick={() => setToast(null)}>✕</button>
-            </div>
+            <Toast key={toast.at} placement="inline" message={toast.text} onClose={() => setToast(null)}
+                   duration={toast.undo ? 15000 : 8000}
+                   action={toast.undo ? { label: "Undo", onSelect: () => { const u = toast.undo; setToast(null); u(); } } : null} />
           )}
         </div>
         <div className="pred2-out" role="region" aria-label="The prediction">

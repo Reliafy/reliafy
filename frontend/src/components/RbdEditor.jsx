@@ -63,6 +63,7 @@ import { lazy, Suspense } from "react";
 import { unitInText } from "./unitText.js";
 import { normalizeUnit } from "../unitConvert.js";
 import Chip from "./ui/Chip.jsx";
+import Toast from "./ui/Toast.jsx";
 import Switch from "./ui/Switch.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -996,13 +997,6 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const fixVote = useCallback((id, n) => {
     setNodes((nds) => nds.map((nd) => (nd.id === id ? { ...nd, data: { ...nd.data, n } } : nd)));
   }, [setNodes]);
-
-  // Clear the transient "connected N links" note after a moment.
-  useEffect(() => {
-    if (!connectHint) return undefined;
-    const t = setTimeout(() => setConnectHint(""), 2600);
-    return () => clearTimeout(t);
-  }, [connectHint]);
 
   // "Download as Python": the saved diagram as a standalone SurPyval +
   // RePyability script. Free for every viewer (samples and shared diagrams
@@ -2278,7 +2272,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           <option value={u} key={u} />
         ))}
       </datalist>
-      <div className="rbd-tb-flash" role="status" title={connectHint || undefined}>{connectHint}</div>
+      {/* What an action just did: the toolbar's Toast, gone after a moment. */}
+      <Toast placement="toolbar" message={connectHint} duration={2600} onClose={() => setConnectHint("")} />
       <div className="rbd-toolbar-actions">
         {/* In full screen the page's title is out of sight: the diagram's name shows here. */}
         {full && <span className="rbd-full-name">{(savedRbdName || "").replace(SAMPLE_SUFFIX, "") || "Untitled RBD"}</span>}

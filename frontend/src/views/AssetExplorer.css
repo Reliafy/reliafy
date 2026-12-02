@@ -1381,29 +1381,6 @@ html.rcm-dragging.rcm-nodrop, html.rcm-dragging.rcm-nodrop * { cursor: no-drop !
 .rcm-ghost-plus { font-size: var(--fs-14); font-weight: 600; }
 .rcm-ghost.is-no { border-color: var(--danger); }
 .rcm-ghost.is-no .rcm-ghost-say { color: var(--danger-text); }
-.rcm-toast {
-  position: fixed;
-  z-index: var(--z-toast);
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  /* Its own width (not half the screen's, which is all left: 50% leaves it). */
-  width: max-content;
-  max-width: min(640px, calc(100vw - 32px));
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
-  font-size: var(--fs-13);
-}
-.rcm-toast.error { border-color: var(--danger); color: var(--danger-text); }
-.rcm-toast > span { flex: 1 1 auto; min-width: 0; }
-.rcm-toast button { flex: none; }
-.rcm-toast-x { background: none; border: 0; color: inherit; padding: var(--space-1) var(--space-2); min-height: 32px; cursor: pointer; }
 .rcm-move-say { margin: var(--space-1) 0 0; color: var(--text-secondary); }
 .rcm-move-say.no { color: var(--danger-text); }
 /* The Move to… picker: the tree with the RCM in it, the places it can't go greyed. */

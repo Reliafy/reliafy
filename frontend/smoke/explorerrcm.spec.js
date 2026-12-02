@@ -198,7 +198,7 @@ test("adding from each row's menu grows the tree: a function, its failures and m
   await expect(delMode.getByTestId("delete-counts")).toContainText("Nothing else is under it.");
   await delMode.getByRole("button", { name: "Delete the failure mode" }).click();
   await expect(trow(page, `^Failure mode: Bearing worn ${tag}`)).toHaveCount(0);
-  await page.locator(".rcm-toast").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
   await expect(trow(page, `^Failure mode: Bearing worn ${tag}`)).toHaveCount(1);
   await expectHealthy(page, problems, { label: "tree grows" });
 });

@@ -1,0 +1,70 @@
+/* Toast (Toast.jsx): the one toast. Screen: fixed at the bottom centre, its
+   own width. Inline: a box in a pane's flow. Toolbar: a bold line filling a
+   toolbar's gap, two lines at most, so the toolbar doesn't jump. */
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+
+.toast.is-empty { display: none; }
+
+.toast-msg { flex: 1 1 auto; min-width: 0; }
+
+.toast button { flex: none; }
+
+.toast-x {
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: var(--space-1) var(--space-2);
+  min-height: var(--control-md);
+  cursor: pointer;
+}
+
+.toast-screen,
+.toast-inline {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.toast-screen {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 50%;
+  bottom: var(--space-5);
+  transform: translateX(-50%);
+  /* Its own width (not half the screen's, which is all left: 50% leaves it). */
+  width: max-content;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.toast-inline {
+  flex-wrap: wrap;
+  padding: var(--space-1-5) var(--space-3);
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.toast-inline .toast-msg { flex-basis: 12rem; }
+
+.toast.is-danger { border-color: var(--danger); color: var(--danger-text); }
+
+.toast-toolbar {
+  display: -webkit-box;
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: center;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-align: right;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

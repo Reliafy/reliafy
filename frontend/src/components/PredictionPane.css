@@ -48,9 +48,6 @@ th.pred2-c-ne, td.pred2-c-ne { text-align: center; }
 .pred2-empty { display: flex; flex-direction: column; gap: var(--space-2); }
 .pred2-empty p { margin: 0; }
 .pred2-empty .maint-row { flex-wrap: wrap; gap: var(--space-2); margin: 0; }
-.pred2-toast { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-1-5) var(--space-3); font-size: var(--fs-13);
-  border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); }
-.pred2-toast > span { flex: 1 1 12rem; min-width: 0; }
 
 .pred2-status { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .pred2-big { margin: 0; font-size: var(--fs-14); }

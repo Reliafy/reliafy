@@ -58,7 +58,7 @@ test("Delete a branch: the server's counts, one click, gone; Undo brings it all 
   await expect(row(page, `Zdel propulsion ${tag}`)).toHaveCount(0);
   await expect(row(page, `Zdel motor ${tag}`)).toHaveCount(0);
   await expect(row(page, `Zdel craft ${tag}`)).toHaveAttribute("aria-selected", "true");
-  const toast = page.locator(".rcm-toast");
+  const toast = page.locator(".toast-screen");
   await expect(toast).toContainText(`Deleted Zdel propulsion ${tag} and 2 positions inside it.`);
   await shot(page, "delete-2-toast-1280");
 
@@ -88,9 +88,9 @@ test("Delete from the keyboard, Undo with Ctrl+Z; at 400 px the dialog fits", as
   await expect(dialog.getByTestId("delete-counts")).toContainText("1 open work order: cancelled");
   await dialog.getByRole("button", { name: "Delete the position" }).click();
   await expect(row(page, `Zdel esc ${tag}`)).toHaveCount(0);
-  await expect(page.locator(".rcm-toast")).toContainText(`Deleted Zdel esc ${tag}.`);
+  await expect(page.locator(".toast-screen")).toContainText(`Deleted Zdel esc ${tag}.`);
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(page.locator(".rcm-toast")).toContainText("Undone");
+  await expect(page.locator(".toast-screen")).toContainText("Undone");
   await expect(row(page, `Zdel esc ${tag}`)).toBeVisible();
 
   // A phone: the ⋯ button, Delete…, the dialog fits; Backspace opens it too.
@@ -107,7 +107,7 @@ test("Delete from the keyboard, Undo with Ctrl+Z; at 400 px the dialog fits", as
   await shot(page, "delete-3-dialog-phone-400");
   await dialog.getByRole("button", { name: "Delete 3 positions" }).click();
   await expect(dialog).toHaveCount(0);
-  const toast = page.locator(".rcm-toast");
+  const toast = page.locator(".toast-screen");
   await expect(toast).toContainText(`Deleted Zdel propulsion ${tag}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await shot(page, "delete-4-toast-phone-400");
@@ -132,7 +132,7 @@ test("A location's Delete… takes the places inside it", async ({ page, request
   // The asset opened was the site itself: nothing left to show, so the Assets list, with Undo.
   await expect(page).toHaveURL(/\/asset-register$/);
   await expect(page.getByRole("link", { name: `Zdel site ${tag}` })).toHaveCount(0);
-  await page.locator(".undo-toast").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("link", { name: `Zdel site ${tag}` })).toBeVisible();
   await expectHealthy(page, problems, { label: "delete a location" });
   await request.post(`${M}/locations/${site.id}/retire`, { data: { cascade: true } });

@@ -7,7 +7,7 @@ The one toolbar above the RBD builder's canvas, wherever the builder shows: the 
 Left to right, in three groups. The toolbar is **one row at every width and never wraps** (see Running short):
 
 1. **Tools**: **+ Add block ▾**, the one primary button (building is the job here); **Undo** and **Redo**, ghost icon buttons; the **Diagram settings** trigger; the common-cause chip when the diagram has groups.
-2. **What an action did** ("Added Pump B alongside Pump A", "Undone."): bold `accent-text` words filling the gap, two lines at most. On a narrow builder it floats under the row while it shows, so the row never grows.
+2. **What an action did** ("Added Pump B alongside Pump A", "Undone."): bold `accent-text` words filling the gap, two lines at most. On a narrow builder it floats under the row while it shows, so the row never grows. It is the shared `Toast` with `placement="toolbar"` (`Toast.md`).
 3. **State and the rest**, pushed right: the save status, the check's chip, the explicit **Save** (only when autosave isn't saving this diagram), **Full screen** (an icon; "Exit full screen" is spelt out), **⋯**, and × in the Explorer's pane.
 
 There is nothing floating over the canvas except the common-cause button while blocks are selected. The diagram's name isn't in the toolbar: the page title names it, and beside the tree it is the pane's title over the tabs. In full screen (the title out of sight) it shows at the start of the right-hand group, and gives way on a narrow builder.
