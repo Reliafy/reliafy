@@ -25,7 +25,8 @@ import { unitInText } from "./unitText.js";
 import Chip from "./ui/Chip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import { formatNumber, formatPercentDecimals } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 
@@ -154,26 +155,27 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
         {unit ? ` (${unitInText(unit)})` : ""}; plain numbers are read as times in it.
       </p>
       <div className="outage-import-src">
-        <textarea
-          className="outage-paste"
-          rows={6}
-          placeholder={"asset,down,back up,reason\nPump A,2024-03-14 08:00,2024-03-14 11:30,seal leak"}
-          value={csv}
-          onChange={(e) => { setCsv(e.target.value); setPreview(null); setMapping(null); }}
-          aria-label="Paste the outage log"
-        />
+        <Field label="Paste the outage log" labelHidden className="outage-paste-field">
+          <TextArea
+            className="outage-paste"
+            rows={6}
+            placeholder={"asset,down,back up,reason\nPump A,2024-03-14 08:00,2024-03-14 11:30,seal leak"}
+            value={csv}
+            onChange={(e) => { setCsv(e.target.value); setPreview(null); setMapping(null); }}
+          />
+        </Field>
         <div className="outage-import-side">
           <label className="secondary outage-file">
             Choose a CSV file…
             <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={onFile} hidden />
           </label>
-          <input
-            className="outage-input"
-            placeholder="Name (optional)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Log name"
-          />
+          <Field label="Log name" optional size="compact">
+            <TextInput
+              placeholder="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
           <button type="button" disabled={!csv.trim() || busy} onClick={() => run(null, opts, assetMap)}>
             {preview ? "Check again" : "Read columns"}
           </button>
@@ -212,20 +214,17 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
               </div>
             </div>
             <div className="outage-opts">
-              <label>
-                <span>Window start</span>
-                <input className="outage-input" value={opts.window_start} placeholder="first outage"
+              <Field label="Window start" size="compact">
+                <TextInput value={opts.window_start} placeholder="first outage"
                   onChange={(e) => setOpt("window_start", e.target.value)}
                   onBlur={() => run(mapping, opts, assetMap)} />
-              </label>
-              <label>
-                <span>Window end</span>
-                <input className="outage-input" value={opts.window_end} placeholder="last record"
+              </Field>
+              <Field label="Window end" size="compact">
+                <TextInput value={opts.window_end} placeholder="last record"
                   onChange={(e) => setOpt("window_end", e.target.value)}
                   onBlur={() => run(mapping, opts, assetMap)} />
-              </label>
-              <label>
-                <span>Dates like 03/04</span>
+              </Field>
+              <Field label="Dates like 03/04" size="compact">
                 <Select
                   value={opts.date_order}
                   onChange={(v) => { const o = { ...opts, date_order: v }; setOpts(o); run(mapping, o, assetMap); }}
@@ -235,13 +234,12 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
                     { value: "mdy", label: "Month first" },
                   ]}
                 />
-              </label>
-              <label>
-                <span>Numbers / durations in</span>
-                <input className="outage-input" value={opts.unit} placeholder={unit || "diagram unit"}
+              </Field>
+              <Field label="Numbers / durations in" size="compact">
+                <TextInput value={opts.unit} placeholder={unit || "diagram unit"}
                   onChange={(e) => setOpt("unit", e.target.value)}
                   onBlur={() => run(mapping, opts, assetMap)} />
-              </label>
+              </Field>
             </div>
           </div>
 
@@ -758,16 +756,16 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
           {!readOnly && (
             <div className="outage-window">
               <span className="muted-line">Observation window:</span>
-              <input
-                className="outage-input"
+              <TextInput
+                size="compact" className="outage-input"
                 key={`s-${active.id}`}
                 defaultValue={history.window_dates ? when(history.window_dates.start) : history.window.start}
                 onBlur={(e) => e.target.value !== String(e.target.defaultValue) && moveWindow("window_start", e.target.value)}
                 aria-label="Window start"
               />
               <span className="muted-line">to</span>
-              <input
-                className="outage-input"
+              <TextInput
+                size="compact" className="outage-input"
                 key={`e-${active.id}`}
                 defaultValue={history.window_dates ? when(history.window_dates.end) : history.window.end}
                 onBlur={(e) => e.target.value !== String(e.target.defaultValue) && moveWindow("window_end", e.target.value)}

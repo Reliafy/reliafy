@@ -540,11 +540,10 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
         {detail && !answersMode && (
           <>
             <div className="mission-head">
-              <label className="mission-name">
-                <span>Mission name</span>
-                <input value={name} maxLength={80} disabled={readOnly}
-                       onChange={(e) => { setName(e.target.value); setDirty(true); onDirty?.(true); }} />
-              </label>
+              <Field label="Mission name" className="mission-name-field">
+                <TextInput value={name} maxLength={80} disabled={readOnly}
+                           onChange={(e) => { setName(e.target.value); setDirty(true); onDirty?.(true); }} />
+              </Field>
               {lengthOnly ? (
                 <p className="rim-tquiet mission-on">
                   Runs on <b>{detail.rbd.name}</b>{u ? `, in ${u}` : ""}: the chance its item lasts the mission&apos;s length from the age it starts at.{" "}
@@ -630,11 +629,11 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                               onClick={() => toggle(row.key)} aria-label={`${isOpen ? "Close" : "Open"} phase ${i + 1}, ${row.name || "no name"}`}>
                         <span aria-hidden="true">{isOpen ? "▾" : "▸"}</span> <span className="mission-phase-n">{i + 1}</span>
                       </button>
-                      <label className="mission-phase-name">
-                        <span className="sr-only">Name of phase {i + 1}</span>
-                        <input id={`mission-phase-name-${row.key}`} value={row.name} placeholder="Name" maxLength={80} disabled={readOnly}
-                               onChange={(e) => patch(row.key, { name: e.target.value })} />
-                      </label>
+                      <Field label={`Name of phase ${i + 1}`} labelHidden size="compact" id={`mission-phase-name-${row.key}`}
+                             className="mission-phase-name">
+                        <TextInput value={row.name} placeholder="Name" maxLength={80} disabled={readOnly}
+                                   onChange={(e) => patch(row.key, { name: e.target.value })} />
+                      </Field>
                       <QuantityInput label={`Duration of phase ${i + 1}${u ? ` (${u})` : ""}`} unit={u || null} min="0" size="compact"
                                      value={row.duration} placeholder="Duration" disabled={readOnly}
                                      onChange={(text) => patch(row.key, { duration: text })} />
@@ -678,13 +677,11 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                           )}
                         </section>
                         {votes.map((v) => (
-                          <label key={v.id} className="rbd-phase-vote">
-                            <span>{v.label}: working inputs needed</span>
-                            <input type="number" inputMode="numeric" min="1" max={v.inputs || undefined} step="1" disabled={readOnly}
-                                   value={row.votes[v.id] ?? ""} placeholder={String(v.n)}
-                                   onChange={(e) => patch(row.key, { votes: { ...row.votes, [v.id]: e.target.value } })} />
-                            <small>of {v.inputs}</small>
-                          </label>
+                          <Field key={v.id} label={`${v.label}: working inputs needed`} size="compact">
+                            <QuantityInput inputMode="numeric" min="1" max={v.inputs || undefined} step="1" chars={3} disabled={readOnly}
+                                           unit={`of ${v.inputs}`} value={row.votes[v.id] ?? ""} placeholder={String(v.n)}
+                                           onChange={(text) => patch(row.key, { votes: { ...row.votes, [v.id]: text } })} />
+                          </Field>
                         ))}
                         <button type="button" className="secondary sm" onClick={() => showRbd(row.key)} aria-expanded={shown === row.key}>
                           {shown === row.key ? "Hide the RBD" : "Show the RBD"}

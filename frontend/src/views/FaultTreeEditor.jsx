@@ -33,6 +33,7 @@ import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { roundSig } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 
@@ -538,11 +539,10 @@ export default function FaultTreeEditor() {
         <section className="card ft-outline" aria-label="The tree">
           <div className="ft-outline-head">
             <b>The tree</b>
-            <label className="ft-unit">
-              <span>Time unit</span>
-              <input value={tree.unit || ""} maxLength={40} placeholder="e.g. Hours"
-                     onChange={(e) => edit({ ...tree, unit: e.target.value })} />
-            </label>
+            <Field label="Time unit" size="compact" className="ft-unit">
+              <TextInput value={tree.unit || ""} maxLength={40} placeholder="e.g. Hours"
+                         onChange={(e) => edit({ ...tree, unit: e.target.value })} />
+            </Field>
           </div>
           <p className="hint">Select a row to edit it; its ⋯ menu (or a right-click) adds, moves and deletes.</p>
           <ul className="ft-rows" role="list">
@@ -581,12 +581,11 @@ export default function FaultTreeEditor() {
               <div className={stale ? "ft-stale" : undefined}>
                 {timed && (
                   <form className="ft-controls" onSubmit={(e) => { e.preventDefault(); runAnalysis(tInput); }}>
-                    <label className="calc-t">
-                      <span>Evaluate at t{result.unit ? ` (${result.unit})` : ""}</span>
-                      <input type="number" inputMode="decimal" min="0" step="any" value={tInput}
-                             placeholder={result.t_default != null ? String(roundSig(result.t_default, 4)) : "auto"}
-                             onChange={(e) => setTInput(e.target.value)} />
-                    </label>
+                    <Field label="Evaluate at t">
+                      <QuantityInput unit={result.unit || null} min="0" chars={8} value={tInput}
+                                     placeholder={result.t_default != null ? String(roundSig(result.t_default, 4)) : "auto"}
+                                     onChange={setTInput} />
+                    </Field>
                     <button type="submit" disabled={analysis.phase === "loading"}>
                       {analysis.phase === "loading" ? "Evaluating…" : "Evaluate"}
                     </button>

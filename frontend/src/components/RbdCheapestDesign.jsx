@@ -139,8 +139,8 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
             {trains.map((t, i) => (
               <div className="rbd-train" key={i}>
                 <div className="rbd-train-row">
-                  <input type="text" value={t.name} maxLength={80} aria-label={`Train ${i + 1} name`}
-                         onChange={(e) => updateTrain(i, { name: e.target.value })} />
+                  <TextInput size="compact" className="rbd-train-name" value={t.name} maxLength={80} aria-label={`Train ${i + 1} name`}
+                             onChange={(e) => updateTrain(i, { name: e.target.value })} />
                   <button type="button" className="secondary" onClick={() => setTrains(trains.filter((_, j) => j !== i))}>
                     Remove
                   </button>

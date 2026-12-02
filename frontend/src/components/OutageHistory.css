@@ -5,27 +5,18 @@
 .outage-import { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .outage-import .hint { margin: 0; }
 .outage-import-src { display: flex; gap: var(--space-3); align-items: stretch; flex-wrap: wrap; }
-.outage-paste {
-  flex: 1 1 360px; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12);
-  border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface);
-  color: var(--text); resize: vertical;
-}
+.outage-paste-field { flex: 1 1 360px; }
+.ctl.outage-paste { min-height: calc(6 * var(--lh-12) + 2 * var(--space-2)); font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }
 .outage-import-side { display: flex; flex-direction: column; gap: var(--space-2); flex: 0 1 200px; min-width: 160px; }
 .outage-file {
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: var(--fs-13);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface);
 }
 .outage-file:hover { border-color: var(--accent); color: var(--accent-text); }
-.outage-input {
-  border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-1-5) var(--space-2); font-size: var(--fs-13); min-width: 0;
-  background: var(--bg-surface); color: var(--text);
-}
-.outage-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 
 .outage-mapper { display: flex; flex-direction: column; gap: var(--space-2); }
 .outage-map-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .outage-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
-.outage-opts label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-12); color: var(--text-secondary); }
 
 .outage-check p { margin: 0 0 var(--space-2); }
 .outage-assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-1-5) var(--space-3); }

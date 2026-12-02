@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import { listModels } from "../api.js";
 import RbdMeanCheck from "./RbdMeanCheck.jsx";
 import { RbdUnitContext } from "./RbdNodes.jsx";
@@ -63,21 +64,18 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
         have it yet.
       </p>
       <div className="ls-fields">
-        <label className="login-field">
-          <span>Total shared load</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={load}
-                 onChange={(e) => setLoad(e.target.value)} placeholder="e.g. 3" />
-        </label>
-        <label className="login-field">
-          <span>Number of units</span>
-          <input type="number" inputMode="numeric" min="2" step="1" value={units}
-                 onChange={(e) => setUnits(e.target.value)} />
-        </label>
-        <label className="login-field">
-          <span>Units required (k)</span>
-          <input type="number" inputMode="numeric" min="1" max={nUnits} step="1" value={k}
-                 onChange={(e) => setK(e.target.value)} />
-        </label>
+        <Field label="Total shared load" size="compact">
+          <TextInput type="number" inputMode="decimal" min="0" step="any" value={load}
+                     onChange={(e) => setLoad(e.target.value)} placeholder="e.g. 3" />
+        </Field>
+        <Field label="Number of units" size="compact">
+          <TextInput type="number" inputMode="numeric" min="2" step="1" value={units}
+                     onChange={(e) => setUnits(e.target.value)} />
+        </Field>
+        <Field label="Units required (k)" size="compact">
+          <TextInput type="number" inputMode="numeric" min="1" max={nUnits} step="1" value={k}
+                     onChange={(e) => setK(e.target.value)} />
+        </Field>
       </div>
       {kk > nUnits && <p className="hint">k can't exceed the number of units.</p>}
       <RbdMeanCheck unit={unit} node={valid ? {

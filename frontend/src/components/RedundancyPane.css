@@ -23,11 +23,8 @@
 .redundancy-member small { margin-left: auto; }
 .redundancy-member > .check-label { display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-2); min-width: 0; }
 .redundancy-fields { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); min-width: 0; }
-.redundancy-field { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 12rem; min-width: 0; max-width: 20rem;
-  font-size: var(--fs-13); font-weight: 600; }
-.redundancy-field input, .redundancy-field select, .redundancy-field .sel-trigger { font-weight: 400; max-width: 100%; }
-.redundancy-field input[type="number"] { width: 6rem; }
-.redundancy-field small { font-weight: 400; }
+.redundancy-field { flex: 1 1 12rem; max-width: 20rem; }
+.redundancy-field .ctl.redundancy-k { width: 6rem; }
 .redundancy-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .redundancy-badge { display: inline-block; margin-left: var(--space-1-5); padding: 0 var(--space-1-5); border-radius: var(--radius-full); font-size: var(--fs-12);
   line-height: 18px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; vertical-align: middle; }

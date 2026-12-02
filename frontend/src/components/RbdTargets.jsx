@@ -16,7 +16,9 @@ import { percentApiMessage } from "../percent.js";
 import "./RbdTargets.css";
 import "./RbdDesignPanel.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
 
 // The Targets tab (#53): design to a system target. Enter a target — a
@@ -241,20 +243,18 @@ export default function RbdTargets({ graph, onBuild }) {
         <PercentField label={`Target ${repairable ? "availability" : "reliability"}`} value={targetValue}
           onChange={setTarget} check={targetCheck.checks.target} />
         {!repairable && (
-          <label className="calc-t">
-            <span>Mission time{unit ? ` (${unit.toLowerCase()})` : ""}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={tValue} onChange={(e) => setT(e.target.value)} />
-          </label>
+          <Field label="Mission time">
+            <QuantityInput label={`Mission time${unit ? ` (${unit.toLowerCase()})` : ""}`} unit={unit ? unit.toLowerCase() : null}
+                           min="0" chars={8} value={tValue} onChange={setT} />
+          </Field>
         )}
-        <div className="calc-t rbd-targets-method">
-          <span>Method</span>
+        <Field label="Method" className="rbd-targets-method">
           <Select value={chosen} onChange={setMethod} options={methods.map((m) => ({ value: m.value, label: m.label }))} />
-        </div>
+        </Field>
         {chosen === "availability" && (
-          <div className="calc-t rbd-targets-method">
-            <span>Apportion by</span>
+          <Field label="Apportion by" className="rbd-targets-method">
             <Select value={apportion} onChange={setApportion} options={APPORTION} />
-          </div>
+          </Field>
         )}
         {chosen === "mttf_mttr" && (
           <div className="calc-t">
@@ -300,8 +300,8 @@ export default function RbdTargets({ graph, onBuild }) {
                   const o = opts[n.id] || {};
                   const field = (key, props = {}) => (
                     <td>
-                      <input
-                        className="rbd-design-num" type="number" inputMode="decimal" step="any" min="0" placeholder="—"
+                      <TextInput
+                        size="compact" className="rbd-design-num" type="number" inputMode="decimal" step="any" min="0" placeholder="—"
                         aria-label={`${n.data?.label || n.id}: ${key}`} disabled={o.fixed}
                         value={o[key] ?? ""} onChange={(e) => setOpt(n.id, key, e.target.value)} {...props}
                       />

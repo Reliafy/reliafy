@@ -46,7 +46,6 @@
 .rbd-plan-every-group { display: inline-flex; }
 .rbd-plan-every-group > .rbd-plan-basis { flex: none; }
 .rbd-plan-scroll small { display: block; font-size: var(--fs-12); margin-top: var(--space-0-5); }
-.rbd-plan-scroll input.is-invalid { border-color: var(--danger); }
 /* Duty is the first thing after the name: tinted, so it reads as part of the block. */
 .rbd-plan-scroll td.rbd-plan-duty-cell { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .rbd-plan-block + .rbd-plan-block tr:first-child > * { border-top: 1px solid var(--border); }

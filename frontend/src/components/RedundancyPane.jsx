@@ -5,7 +5,9 @@ import { STANDBY_KINDS, blankDraft, draftBody, draftFrom, draftProblems, setWord
 import { useConfirm } from "./ConfirmProvider.jsx";
 import TablePane from "./TablePane.jsx";
 import "./RedundancyPane.css";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import ChoiceTile from "./ui/ChoiceTile.jsx";
 
@@ -150,43 +152,38 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
                           ]} />
             </div>
             <div className="redundancy-fields">
-              <label className="redundancy-field">
-                <span>{draft.mode === "standby" ? "Running at once" : "Needed at once"}</span>
-                <input type="number" inputMode="numeric" min="1" step="1" max={Math.max(draft.members.length - 1, 1)}
-                       value={draft.k} onChange={set("k")} aria-describedby="redundancy-k-help" />
-                <small id="redundancy-k-help" className="rim-tquiet">
-                  of the {draft.members.length || "ticked"} ({draft.mode === "standby" ? "the rest wait" : "the rest are spare capacity"})
-                </small>
-              </label>
+              <Field label={draft.mode === "standby" ? "Running at once" : "Needed at once"} className="redundancy-field"
+                     help={`of the ${draft.members.length || "ticked"} (${draft.mode === "standby" ? "the rest wait" : "the rest are spare capacity"})`}>
+                <TextInput type="number" inputMode="numeric" min="1" step="1" max={Math.max(draft.members.length - 1, 1)}
+                           className="redundancy-k" value={draft.k} onChange={set("k")} />
+              </Field>
               {draft.mode === "standby" && (
                 <>
-                  <label className="redundancy-field">
-                    <span>While it waits</span>
+                  <Field label="While it waits" className="redundancy-field"
+                         help={STANDBY_KINDS.find((k) => k.value === draft.standby)?.help}>
                     <Select value={draft.standby} onChange={set("standby")}>
                       {STANDBY_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
                     </Select>
-                    <small className="rim-tquiet">{STANDBY_KINDS.find((k) => k.value === draft.standby)?.help}</small>
-                  </label>
+                  </Field>
                   {draft.standby === "cold" && (
-                    <label className="redundancy-field">
-                      <span>Starts when switched in (%)</span>
-                      <input inputMode="decimal" value={draft.start} placeholder="100" onChange={set("start")} />
-                      <small className="rim-tquiet">The chance a waiting one starts. Blank: it always does.</small>
-                    </label>
+                    <Field label="Starts when switched in" className="redundancy-field"
+                           help="The chance a waiting one starts. Blank: it always does.">
+                      <QuantityInput type="text" unit="%" chars={4} value={draft.start} placeholder="100"
+                                     onChange={(v) => edit({ ...draft, start: v })} />
+                    </Field>
                   )}
                   {draft.standby === "warm" && (
-                    <label className="redundancy-field">
-                      <span>Ages while waiting (% of running)</span>
-                      <input inputMode="decimal" value={draft.ages} placeholder="needed" onChange={set("ages")} />
-                      <small className="rim-tquiet">Blank: the RBD draws the set as any {draft.k} of {draft.members.length || "n"}, taking turns.</small>
-                    </label>
+                    <Field label="Ages while waiting" className="redundancy-field"
+                           help={`Blank: the RBD draws the set as any ${draft.k} of ${draft.members.length || "n"}, taking turns.`}>
+                      <QuantityInput type="text" unit="% of running" chars={6} value={draft.ages} placeholder="needed"
+                                     onChange={(v) => edit({ ...draft, ages: v })} />
+                    </Field>
                   )}
                 </>
               )}
-              <label className="redundancy-field">
-                <span>Name (optional)</span>
-                <input value={draft.name} maxLength={200} placeholder="e.g. Duty / standby pumps" onChange={set("name")} />
-              </label>
+              <Field label="Name" optional className="redundancy-field">
+                <TextInput value={draft.name} maxLength={200} placeholder="e.g. Duty / standby pumps" onChange={set("name")} />
+              </Field>
             </div>
             {problems.length > 0 && draft.members.length > 0 && <p className="rim-tquiet" role="status">{problems[0]}</p>}
             {failed && <p className="field-error" role="alert">{failed}</p>}

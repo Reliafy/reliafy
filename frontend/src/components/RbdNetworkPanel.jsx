@@ -12,6 +12,8 @@ import { unitInText } from "./unitText.js";
 import "./RbdMission.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The Calculator tab of a network diagram (#160): an undirected network's
 // two-terminal reliability. The terminals are chosen here (Input and Output
@@ -55,21 +57,18 @@ export default function RbdNetworkPanel({ graph, active, name, onNetworkChange, 
   const setTerminal = (key, value) => onNetworkChange?.({ ...terminals(graph), [key]: value });
   const controls = (
     <div className="calc-controls rbd-calc-inputs rbd-network-controls">
-      <label className="calc-t">
-        <span>From</span>
+      <Field label="From">
         <Select value={source} onChange={(v) => setTerminal("source", v)} title="The first terminal"
                 options={options.map((o) => ({ ...o, disabled: o.value === target }))} />
-      </label>
-      <label className="calc-t">
-        <span>To</span>
+      </Field>
+      <Field label="To">
         <Select value={target} onChange={(v) => setTerminal("target", v)} title="The second terminal"
                 options={options.map((o) => ({ ...o, disabled: o.value === source }))} />
-      </label>
-      <label className="calc-t" title="When to read the connection's reliability (blank: where it's about 90%)">
-        <span>At t{unit ? ` (${unit})` : ""}</span>
-        <input type="number" inputMode="decimal" min="0" step="any" placeholder="auto" value={tText}
-               onChange={(e) => setTText(e.target.value)} aria-invalid={!tOk} />
-      </label>
+      </Field>
+      <Field label="At t" title="When to read the connection's reliability (blank: where it's about 90%)">
+        <QuantityInput unit={unit || null} min="0" chars={8} placeholder="auto" value={tText}
+                       onChange={setTText} invalid={!tOk} />
+      </Field>
     </div>
   );
 

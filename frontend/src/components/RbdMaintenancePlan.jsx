@@ -16,7 +16,7 @@ import { goneText, mergeTreeData, setTreeSetting, treeRowProblems, treeTaskPath 
 import { packagePath } from "../maintenanceOrders.js";
 import "../views/Maintenance.css";
 import "./RbdMaintenancePlan.css";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 
 // The Maintenance plan of a repairable RBD (D5: the one place its planned work is edited): a table
@@ -568,11 +568,11 @@ function DraftInput({ value, parse, onCommit, label, placeholder, className = ""
     );
   }
   return (
-    <input type={type} value={text} placeholder={placeholder} aria-label={label} list={list}
-           inputMode={inputMode || (type === "text" && !list ? "decimal" : undefined)}
-           className={className + (error ? " is-invalid" : "")} aria-invalid={!!error || undefined}
-           title={error || undefined}
-           onFocus={onFocus} onBlur={onBlur}
-           onChange={(e) => change(e.target.value)} />
+    <TextInput size="compact" type={type} value={text} placeholder={placeholder} aria-label={label} list={list}
+               inputMode={inputMode || (type === "text" && !list ? "decimal" : undefined)}
+               className={className || undefined} aria-invalid={error ? "true" : undefined}
+               title={error || undefined}
+               onFocus={onFocus} onBlur={onBlur}
+               onChange={(e) => change(e.target.value)} />
   );
 }

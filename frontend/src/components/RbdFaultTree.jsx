@@ -15,6 +15,8 @@ import { formatCount, formatNumber, formatPercent, formatPercentDecimals, roundS
 import "./RbdFaultTree.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The RBD builder's "Fault tree" tab (#101): a read-only view of the diagram's
 // failure logic. The server converts the diagram with RePyability's
@@ -660,17 +662,14 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
                 load(tInput);
               }}
             >
-              <label className="calc-t">
-                <span>Evaluate at t{unit ? ` (${unit})` : ""}</span>
-                <input
-                  type="number" inputMode="decimal"
-                  min="0"
-                  step="any"
+              <Field label="Evaluate at t">
+                <QuantityInput
+                  unit={unit || null} min="0" chars={8}
                   placeholder={fallbackT != null ? timeText(fallbackT) : result?.t_default != null ? timeText(result.t_default) : "auto"}
                   value={tInput}
-                  onChange={(e) => setTInput(e.target.value)}
+                  onChange={setTInput}
                 />
-              </label>
+              </Field>
               <button type="submit" disabled={phase === "loading"}>
                 {phase === "loading" ? "Evaluating…" : "Evaluate"}
               </button>

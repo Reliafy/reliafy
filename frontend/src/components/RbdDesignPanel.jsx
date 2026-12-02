@@ -17,7 +17,9 @@ import "./RbdDesignPanel.css";
 import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
 
 // "Design for a target" (redundancy allocation, #98): how many copies of each
@@ -31,6 +33,8 @@ import Callout from "./ui/Callout.jsx";
 const DESIGNABLE = new Set(["component", "parallel"]);
 const MAX_COPIES = 8;
 const MAX_TYPES = 3; // alternatives next to the block's own model
+// A block's name, for its table inputs' accessible names.
+const blockName = (n) => n.data?.label || n.id;
 const KIND_NAMES = {
   knode: "k-out-of-n",
   standby: "standby",
@@ -283,10 +287,10 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       </p>
 
       <div className="calc-controls rbd-design-goal">
-        <label className="calc-t">
-          <span>Mission time t{graph.unit ? ` (${graph.unit})` : ""}</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={tValue} onChange={(e) => setT(e.target.value)} />
-        </label>
+        <Field label="Mission time t">
+          <QuantityInput label={`Mission time t${graph.unit ? ` (${graph.unit})` : ""}`} unit={graph.unit ? unitInText(graph.unit) : null} chars={8}
+                         min="0" value={tValue} onChange={setT} />
+        </Field>
         <div className="calc-t">
           <span>Goal</span>
           <SegmentedControl
@@ -300,37 +304,33 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
           />
         </div>
         {goal === "budget" ? (
-          <label className="calc-t">
-            <span title="What the whole design may cost: the blocks as drawn plus any copies added">Total cost of the design</span>
-            <input
+          <Field label="Total cost of the design" title="What the whole design may cost: the blocks as drawn plus any copies added"
+                 help={spendWords(currentCost, Number(budgetCost))}>
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" value={budgetCost}
               onChange={(e) => setBudget((b) => ({ ...b, cost: e.target.value }))}
             />
-            <small className="hint">{spendWords(currentCost, Number(budgetCost))}</small>
-          </label>
+          </Field>
         ) : (
-          <label className="calc-t">
-            <span>Target R(t)</span>
-            <input type="number" inputMode="decimal" min="0" max="1" step="any" value={target} onChange={(e) => setTarget(e.target.value)} />
-          </label>
+          <Field label="Target R(t)">
+            <TextInput type="number" inputMode="decimal" min="0" max="1" step="any" value={target} onChange={(e) => setTarget(e.target.value)} />
+          </Field>
         )}
         {useWeight && (
-          <label className="calc-t">
-            <span>Weight limit</span>
-            <input
+          <Field label="Weight limit">
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" placeholder="none" value={budget.weight}
               onChange={(e) => setBudget((b) => ({ ...b, weight: e.target.value }))}
             />
-          </label>
+          </Field>
         )}
         {useVolume && (
-          <label className="calc-t">
-            <span>Volume limit</span>
-            <input
+          <Field label="Volume limit">
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" placeholder="none" value={budget.volume}
               onChange={(e) => setBudget((b) => ({ ...b, volume: e.target.value }))}
             />
-          </label>
+          </Field>
         )}
       </div>
 
@@ -376,17 +376,17 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                                 </span>} />
                     </td>
                     <td>{n.type === "parallel" ? Math.max(Number(n.data.n) || 1, 1) : 1}</td>
-                    <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} value={r.cost} onChange={(e) => update(n.id, { cost: e.target.value })} /></td>
+                    <td><TextInput size="compact" className="rbd-design-num" aria-label={`${blockName(n)}: unit cost`} type="number" inputMode="decimal" min="0" step="any" disabled={off} value={r.cost} onChange={(e) => update(n.id, { cost: e.target.value })} /></td>
                     {useWeight && (
-                      <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.weight} onChange={(e) => update(n.id, { weight: e.target.value })} /></td>
+                      <td><TextInput size="compact" className="rbd-design-num" aria-label={`${blockName(n)}: weight`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.weight} onChange={(e) => update(n.id, { weight: e.target.value })} /></td>
                     )}
                     {useVolume && (
-                      <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.volume} onChange={(e) => update(n.id, { volume: e.target.value })} /></td>
+                      <td><TextInput size="compact" className="rbd-design-num" aria-label={`${blockName(n)}: volume`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.volume} onChange={(e) => update(n.id, { volume: e.target.value })} /></td>
                     )}
-                    <td><input className="rbd-design-num sm" type="number" inputMode="numeric" min="1" max={MAX_COPIES} step="1" disabled={off} value={r.max} onChange={(e) => update(n.id, { max: e.target.value })} /></td>
+                    <td><TextInput size="compact" className="rbd-design-num sm" aria-label={`${blockName(n)}: max copies`} type="number" inputMode="numeric" min="1" max={MAX_COPIES} step="1" disabled={off} value={r.max} onChange={(e) => update(n.id, { max: e.target.value })} /></td>
                     <td>
-                      <input
-                        className="rbd-design-num sm" type="number" inputMode="numeric" min="1" step="1"
+                      <TextInput
+                        size="compact" className="rbd-design-num sm" aria-label={`${blockName(n)}: copies that must work`} type="number" inputMode="numeric" min="1" step="1"
                         disabled={off || r.strategy !== "active"}
                         title={r.strategy !== "active" ? "Standby spares run one unit at a time" : undefined}
                         value={r.strategy !== "active" ? "1" : r.required}
@@ -404,7 +404,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                         {r.strategy !== "active" && (
                           <label className="rbd-design-switch" title="Chance a spare starts when called (one that fails to start is skipped and the next tried), as on a standby block">
                             <span>starts</span>
-                            <input className="rbd-design-num sm" type="number" inputMode="decimal" min="0" max="1" step="any" disabled={off} value={r.switching} onChange={(e) => update(n.id, { switching: e.target.value })} />
+                            <TextInput size="compact" className="rbd-design-num sm" aria-label={`${blockName(n)}: chance a spare starts`} type="number" inputMode="decimal" min="0" max="1" step="any" disabled={off} value={r.switching} onChange={(e) => update(n.id, { switching: e.target.value })} />
                           </label>
                         )}
                       </div>
@@ -429,19 +429,19 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                     <tr key={`${n.id}-t${i}`} className={"rbd-design-type" + (off ? " off" : "")}>
                       <td className="rbd-design-block">
                         <span className="rbd-design-type-name">
-                          <input value={ty.name} disabled={off} onChange={(e) => updateType(n.id, i, { name: e.target.value })} aria-label="Type name" />
+                          <TextInput size="compact" value={ty.name} disabled={off} onChange={(e) => updateType(n.id, i, { name: e.target.value })} aria-label="Type name" />
                           <button type="button" className="link" disabled={off} onClick={() => setModelFor({ id: n.id, index: i })}>
                             {ty.model ? lifeLine(ty.model, graph.unit) : "Set non-repairable model"}
                           </button>
                         </span>
                       </td>
                       <td />
-                      <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} value={ty.cost} onChange={(e) => updateType(n.id, i, { cost: e.target.value })} /></td>
+                      <td><TextInput size="compact" className="rbd-design-num" aria-label={`${ty.name || `Type ${i + 2}`}: unit cost`} type="number" inputMode="decimal" min="0" step="any" disabled={off} value={ty.cost} onChange={(e) => updateType(n.id, i, { cost: e.target.value })} /></td>
                       {useWeight && (
-                        <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.weight} onChange={(e) => updateType(n.id, i, { weight: e.target.value })} /></td>
+                        <td><TextInput size="compact" className="rbd-design-num" aria-label={`${ty.name || `Type ${i + 2}`}: weight`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.weight} onChange={(e) => updateType(n.id, i, { weight: e.target.value })} /></td>
                       )}
                       {useVolume && (
-                        <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.volume} onChange={(e) => updateType(n.id, i, { volume: e.target.value })} /></td>
+                        <td><TextInput size="compact" className="rbd-design-num" aria-label={`${ty.name || `Type ${i + 2}`}: volume`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.volume} onChange={(e) => updateType(n.id, i, { volume: e.target.value })} /></td>
                       )}
                       <td colSpan={3} className="lbl rbd-design-type-note">alternative type</td>
                       <td className="lbl">

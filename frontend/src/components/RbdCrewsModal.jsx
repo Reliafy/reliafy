@@ -132,8 +132,8 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
                     <tr key={g.name}>
                       <td>{g.name}{!g.used && <span className="muted"> (no blocks)</span>}</td>
                       <td>
-                        <input type="number" inputMode="decimal" min="0" step="any" value={g.setup} placeholder="—"
-                               aria-label={`Set-up cost of ${g.name}`} onChange={(e) => setGroup(i, { setup: e.target.value })} />
+                        <TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={g.setup} placeholder="—"
+                                   aria-label={`Set-up cost of ${g.name}`} onChange={(e) => setGroup(i, { setup: e.target.value })} />
                       </td>
                       <td>
                         <Checkbox checked={g.down} aria-label={`${g.name} stops with the system`}

@@ -10,15 +10,8 @@
   min-width: 16px; line-height: var(--lh-13); color: var(--text-secondary); font-size: var(--fs-13);
   font-variant-numeric: tabular-nums;
 }
-.rbd-phase-name, .rbd-phase-duration { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-phase-name { flex: 1 1 180px; min-width: 0; }
-.rbd-phases-modal input {
-  background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
-  padding: var(--space-2) var(--space-3); font-size: var(--fs-14); font-family: inherit; min-height: 36px;
-}
-.rbd-phases-modal input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
-.rbd-phase-name input { width: 100%; }
-.rbd-phase-duration input { width: 120px; font-variant-numeric: tabular-nums; }
+.ctl.rbd-phase-usage { width: 7rem; font-variant-numeric: tabular-nums; }
 .rbd-phase-tools { display: flex; gap: var(--space-0-5); margin-left: auto; }
 .rbd-phase-tools button { min-width: 32px; justify-content: center; }
 .rbd-phase-needs { margin-top: var(--space-2); font-size: var(--fs-13); }
@@ -26,8 +19,7 @@
 .rbd-phase-k { font-size: var(--fs-12); color: var(--text-secondary); }
 .chip.rbd-need { line-height: 26px; padding: 0 var(--space-2); }
 .chip.rbd-need.is-off { text-decoration: line-through; }
-.rbd-phase-vote { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1-5); color: var(--text-secondary); }
-.rbd-phase-vote input { width: 72px; font-variant-numeric: tabular-nums; }
+.rbd-phase-vote { margin-top: var(--space-1-5); }
 
 /* --- The Calculator's "Phased mission" section --------------------------- */
 .rbd-mission { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
@@ -44,8 +36,7 @@
 .rbd-network .result-summary { margin-bottom: var(--space-3); }
 
 @media (max-width: 640px) {
-  .rbd-phase-duration input { width: 100px; }
-  .rbd-network-controls .calc-t { flex: 1 1 140px; }
+  .rbd-network-controls > .field { flex: 1 1 140px; }
   .rbd-network-controls .sel-trigger { min-width: 0; width: 100%; }
 }
 /* Each block's state and each covariate's value in a phase (the same settings as the Explorer's mission tree). */
@@ -66,8 +57,6 @@
 .mission-pro p { margin: 0 0 var(--space-2); }
 
 /* RbdRepairAvailability.jsx: the Calculator's "Availability with repairs" section. */
-.rbd-repair-period { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
-.rbd-repair-period input { width: 7rem; font-variant-numeric: tabular-nums; }
 .rbd-repair-purpose { margin: 0 0 var(--space-3); }
 .rbd-repair-drivers, .rbd-repair-times { margin-top: var(--space-4); }
 .rbd-repair-drivers h4, .rbd-repair-times h4 { margin: 0 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }

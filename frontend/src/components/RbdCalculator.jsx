@@ -49,7 +49,9 @@ import { importanceRows } from "../rbdImportance.js";
 import ProTag from "./ProTag.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
 import { intervalWords } from "../levels.js";
@@ -1588,8 +1590,8 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                     {!timed ? (
                       <span className="muted">—</span>
                     ) : (
-                      <input
-                        type="number" inputMode="decimal"
+                      <TextInput
+                        size="compact" type="number" inputMode="decimal"
                         min="0"
                         step="any"
                         value={st.value}
@@ -1620,34 +1622,20 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
 // failure). The horizon (``horizon``: the x-axis limit, or a repairable diagram's presets and
 // Custom), the time the answer is read at, the system's age (non-repairable only: ``ageNow``),
 // the design life, the confidence band and "As of now"; then the action.
-function ReliabilityInputs({ horizon, unitLabel, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
+function ReliabilityInputs({ horizon, unitLabel, unitWords = null, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
                              targetCheck, band, onBand, asOf, onAsOf, action, className = "" }) {
   return (
     <div className={"calc-controls rbd-calc-inputs" + (className ? ` ${className}` : "")}>
       {horizon}
-      <label className="calc-t">
-        <span>{evalLabel}{unitLabel}</span>
-        <input
-          type="number" inputMode="decimal"
-          min="0"
-          max={tMax || undefined}
-          step="any"
-          value={evalT}
-          onChange={(e) => onEvalT(e.target.value)}
-        />
-      </label>
+      <Field label={evalLabel}>
+        <QuantityInput label={`${evalLabel}${unitLabel}`} unit={unitWords} chars={8} min="0" max={tMax || undefined}
+                       value={evalT} onChange={onEvalT} />
+      </Field>
       {ageNow && (
-        <label className="calc-t">
-          <span>Age now{unitLabel}</span>
-          <input
-            type="number" inputMode="decimal"
-            min="0"
-            step="any"
-            placeholder="0"
-            value={ageNow.value}
-            onChange={(e) => ageNow.onChange(e.target.value)}
-          />
-        </label>
+        <Field label="Age now">
+          <QuantityInput label={`Age now${unitLabel}`} unit={unitWords} chars={8} min="0" placeholder="0"
+                         value={ageNow.value} onChange={ageNow.onChange} />
+        </Field>
       )}
       <PercentField label="Design life at R" title="The design life: how long system reliability stays at or above this"
         value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />
@@ -1744,6 +1732,7 @@ export default function RbdCalculator({
   const stash = useRef({});
 
   const unitLabel = graph.unit ? ` (${unitInText(graph.unit)})` : "";
+  const unitWords = graph.unit ? unitInText(graph.unit) : null;
   // Calculate validates first when the diagram hasn't been checked (#300), so
   // it's only held back by a check that failed.
   const blocked = !!validation && !checkStale && !validation.can_calculate;
@@ -2265,20 +2254,18 @@ export default function RbdCalculator({
 
   // The horizon of a non-repairable diagram: the x-axis limit.
   const toInput = (
-    <label className="calc-t">
-      <span>To{unitLabel} — x-axis limit</span>
-      <input
-        type="number" inputMode="decimal"
+    <Field label="To — x-axis limit">
+      <QuantityInput
+        label={`To${unitLabel} — x-axis limit`} unit={unitWords} chars={8}
         min="0"
-        step="any"
         placeholder="auto"
         value={tMax}
-        onChange={(e) => {
-          setTMax(e.target.value);
-          setTMaxAuto(e.target.value === "");
+        onChange={(v) => {
+          setTMax(v);
+          setTMaxAuto(v === "");
         }}
       />
-    </label>
+    </Field>
   );
   // A horizon typed or picked in the Reliability view is also the time the answer is read at
   // ("the chance it runs 1 year without a stoppage"); Evaluate at t can still be changed.
@@ -2316,22 +2303,18 @@ export default function RbdCalculator({
         ]}
       />
       {windowPreset === "custom" && (
-        <label className="rbd-window-custom">
-          <input
-            type="number" inputMode="decimal"
-            min="0"
-            step="any"
-            aria-label={`Horizon${unitLabel}`}
-            placeholder={autoWindow ? `auto (${autoWindow})` : "length"}
-            value={tMax === "" || tMaxAuto ? "" : tMax}
-            onChange={(e) => {
-              setTMax(e.target.value);
-              setTMaxAuto(e.target.value === "");
-              answerAtHorizon(e.target.value);
-            }}
-          />
-          {graph.unit && <span>{unitInText(graph.unit)}</span>}
-        </label>
+        <QuantityInput
+          chars={10}
+          min="0"
+          label={`Horizon${unitLabel}`} unit={unitWords}
+          placeholder={autoWindow ? `auto (${autoWindow})` : "length"}
+          value={tMax === "" || tMaxAuto ? "" : tMax}
+          onChange={(v) => {
+            setTMax(v);
+            setTMaxAuto(v === "");
+            answerAtHorizon(v);
+          }}
+        />
       )}
     </>
   );
@@ -2386,6 +2369,7 @@ export default function RbdCalculator({
           horizon={graph.repairable ? windowControl : toInput}
           className={graph.repairable ? "rbd-window" : ""}
           unitLabel={unitLabel}
+          unitWords={unitWords}
           evalT={evalT}
           onEvalT={(v) => {
             setEvalT(v);
@@ -2433,18 +2417,16 @@ export default function RbdCalculator({
               "Availability at" a time. "As of now" beside them; then the action. */}
           <div className="calc-controls rbd-calc-inputs rbd-window">
             {windowControl}
-            <label className="calc-t">
-              <span>Availability at t{unitLabel}</span>
-              <input
-                type="number" inputMode="decimal"
+            <Field label="Availability at t">
+              <QuantityInput
+                unit={unitWords} chars={8}
                 min="0"
-                step="any"
                 placeholder="a time"
-                aria-label={`Availability at t${unitLabel}`}
+                label={`Availability at t${unitLabel}`}
                 value={atT}
-                onChange={(e) => setAtT(e.target.value)}
+                onChange={setAtT}
               />
-            </label>
+            </Field>
             <AsOfToggle checked={asOf} onChange={setAsOf} />
             {!asOf && action}
           </div>

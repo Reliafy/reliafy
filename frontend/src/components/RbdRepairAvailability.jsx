@@ -10,6 +10,9 @@ import { unitInText } from "./unitText.js";
 import { repairSpecFromMean, typedRepairs } from "../rbdRepairAvailability.js";
 import "./RbdMission.css";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The Calculator tab's "Availability with repairs" section, under a non-repairable diagram's
 // results (the RBD Calculator, a mission's diagram, a diagram built from the tree): how much of
@@ -62,13 +65,11 @@ export default function RbdRepairAvailability({ graph, rbdId = null, active, onN
     <section className="rbd-mission rbd-repair-avail" aria-label="Availability with repairs" aria-busy={loading}>
       <div className="rbd-mission-head">
         <h3>Availability with repairs</h3>
-        <label className="rbd-repair-period">
-          <span>Over</span>
-          <input type="number" min="0" step="any" inputMode="decimal" value={period}
-                 placeholder={result?.period?.length ? formatNumber(result.period.length, { sig: 4 }) : "auto"}
-                 aria-label={`Period${unit ? ` (${unitInText(unit)})` : ""}`} onChange={(e) => setPeriod(e.target.value)} />
-          <span>{unit ? unitInText(unit) : ""}</span>
-        </label>
+        <Field label="Over" size="compact">
+          <QuantityInput min="0" chars={7} value={period} unit={unit ? unitInText(unit) : null}
+                         placeholder={result?.period?.length ? formatNumber(result.period.length, { sig: 4 }) : "auto"}
+                         label={`Period${unit ? ` (${unitInText(unit)})` : ""}`} onChange={setPeriod} />
+        </Field>
       </div>
       <p className="muted-line rbd-repair-purpose">
         Reliability says whether it lasts the mission. This says how much of the time it's up when each block is
@@ -206,11 +207,11 @@ function RepairTimes({ result, typed, onType, onKeep }) {
                 <tr key={r.id} className={missing ? "is-missing" : undefined}>
                   <td>{r.label}</td>
                   <td>
-                    <input type="number" min="0" step="any" inputMode="decimal"
-                           aria-label={`${r.label}: mean time to repair (${ru})`}
-                           value={typed[r.id] ?? ""}
-                           placeholder={r.mttr != null ? formatNumber(r.mttr, { sig: 3 }) : "needed"}
-                           onChange={(e) => onType(r.id, e.target.value)} />
+                    <TextInput size="compact" type="number" min="0" step="any" inputMode="decimal"
+                               aria-label={`${r.label}: mean time to repair (${ru})`}
+                               value={typed[r.id] ?? ""}
+                               placeholder={r.mttr != null ? formatNumber(r.mttr, { sig: 3 }) : "needed"}
+                               onChange={(e) => onType(r.id, e.target.value)} />
                   </td>
                   <td className="lbl" title={SOURCE_HINT[r.source] || ""}>
                     {r.pinned ? "Pinned: needs none"

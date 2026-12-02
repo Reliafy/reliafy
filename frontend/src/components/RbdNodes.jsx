@@ -8,6 +8,7 @@ import { blockUnit, lifeLine, repairLine } from "./rbdModelText.js";
 import { jointBlockLine } from "../joint.js";
 import { describeStandby, hasOwnUnits } from "../standbyWords.js";
 import { voteNeed, voteNote, voteState } from "../rbdVotes.js";
+import { TextInput } from "./ui/Controls.jsx";
 
 // The React Flow node components of a reliability block diagram, shared by the
 // builder (interactive) and the public read-only view (/p/:token). Pure
@@ -64,7 +65,7 @@ function NodeTitle({ nodeId, label, className, children }) {
   }, [editing]);
   if (editing) {
     return (
-      <input
+      <TextInput
         ref={ref}
         className="rbd-rename nodrag nopan"
         defaultValue={label || ""}

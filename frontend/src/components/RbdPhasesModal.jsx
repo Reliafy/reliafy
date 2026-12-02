@@ -7,7 +7,8 @@ import { clockWords } from "../twoClocks.js";
 import { BLOCK_STATES, STATE_SHORT, blockState, covValueText, isSchedule, withBlockState } from "../explorerMissions.js";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./RbdMission.css";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 
@@ -146,23 +147,20 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
             <li key={row.key} className="rbd-phase">
               <div className="rbd-phase-head">
                 <span className="rbd-phase-n" aria-hidden="true">{i + 1}</span>
-                <label className="rbd-phase-name">
-                  <span>Name</span>
-                  <input value={row.name} placeholder="Name" maxLength={80}
-                         onChange={(e) => update(row.key, { name: e.target.value })} />
-                </label>
-                <label className="rbd-phase-duration">
-                  <span>Duration{u}</span>
-                  <input type="number" inputMode="decimal" min="0" step="any" value={row.duration} placeholder="—"
-                         onChange={(e) => update(row.key, { duration: e.target.value })} />
-                </label>
+                <Field label="Name" size="compact" className="rbd-phase-name">
+                  <TextInput value={row.name} placeholder="Name" maxLength={80}
+                             onChange={(e) => update(row.key, { name: e.target.value })} />
+                </Field>
+                <Field label="Duration" size="compact">
+                  <QuantityInput label={`Duration${u}`} unit={unit || null} min="0" chars={7} value={row.duration} placeholder="—"
+                                 onChange={(text) => update(row.key, { duration: text })} />
+                </Field>
                 {measures.map((m) => (
-                  <label key={m} className="rbd-phase-duration">
-                    <span>{m}</span>
-                    <input type="number" inputMode="decimal" min="0" step="any" value={row.usage?.[m] ?? ""} placeholder="0"
-                           aria-label={`${m} in ${row.name || `phase ${i + 1}`}`}
-                           onChange={(e) => update(row.key, { usage: { ...(row.usage || {}), [m]: e.target.value } })} />
-                  </label>
+                  <Field key={m} label={m} size="compact">
+                    <TextInput type="number" inputMode="decimal" min="0" step="any" value={row.usage?.[m] ?? ""} placeholder="0"
+                               className="rbd-phase-usage" aria-label={`${m} in ${row.name || `phase ${i + 1}`}`}
+                               onChange={(e) => update(row.key, { usage: { ...(row.usage || {}), [m]: e.target.value } })} />
+                  </Field>
                 ))}
                 <div className="rbd-phase-tools">
                   <button type="button" className="ghost sm" onClick={() => move(i, -1)} disabled={i === 0}
@@ -238,9 +236,9 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                                   {c.choices.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
                                 </Select>
                               ) : (
-                                <input type="number" inputMode="decimal" step="any" aria-label={`${c.name}${c.unit ? ` (${c.unit})` : ""}`} value={isSchedule(v) ? "" : v}
-                                       placeholder={fallback != null ? covValueText(fallback, "") : "needs a value"}
-                                       onChange={(e) => setValue(row, c.name, e.target.value === "" ? "" : Number(e.target.value))} />
+                                <TextInput size="compact" type="number" inputMode="decimal" step="any" aria-label={`${c.name}${c.unit ? ` (${c.unit})` : ""}`} value={isSchedule(v) ? "" : v}
+                                           placeholder={fallback != null ? covValueText(fallback, "") : "needs a value"}
+                                           onChange={(e) => setValue(row, c.name, e.target.value === "" ? "" : Number(e.target.value))} />
                               )} />
                             </div>
                           );
@@ -255,9 +253,9 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                         {shots.map((b) => (
                           <label key={b.id} className="rbd-phase-state">
                             <span title={b.label}>{b.label}</span>
-                            <input type="number" inputMode="numeric" min="0" step="1" value={row.demands?.[b.id] ?? ""}
-                                   placeholder="its own" aria-label={`${b.label}: times called on in ${row.name || `phase ${i + 1}`}`}
-                                   onChange={(e) => update(row.key, { demands: { ...(row.demands || {}), [b.id]: e.target.value } })} />
+                            <TextInput size="compact" type="number" inputMode="numeric" min="0" step="1" value={row.demands?.[b.id] ?? ""}
+                                       placeholder="its own" aria-label={`${b.label}: times called on in ${row.name || `phase ${i + 1}`}`}
+                                       onChange={(e) => update(row.key, { demands: { ...(row.demands || {}), [b.id]: e.target.value } })} />
                           </label>
                         ))}
                       </div>
@@ -265,13 +263,11 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                     </div>
                   )}
                   {votes.map((v) => (
-                    <label key={v.id} className="rbd-phase-vote">
-                      <span>{v.label}: working inputs needed</span>
-                      <input type="number" inputMode="numeric" min="1" max={v.inputs || undefined} step="1" value={row.votes[v.id] ?? ""}
-                             placeholder={String(v.n)}
-                             onChange={(e) => update(row.key, { votes: { ...row.votes, [v.id]: e.target.value } })} />
-                      <small>of {v.inputs}</small>
-                    </label>
+                    <Field key={v.id} label={`${v.label}: working inputs needed`} size="compact" className="rbd-phase-vote">
+                      <QuantityInput inputMode="numeric" min="1" max={v.inputs || undefined} step="1" chars={3} unit={`of ${v.inputs}`}
+                                     value={row.votes[v.id] ?? ""} placeholder={String(v.n)}
+                                     onChange={(text) => update(row.key, { votes: { ...row.votes, [v.id]: text } })} />
+                    </Field>
                   ))}
                 </Fold>
               )}

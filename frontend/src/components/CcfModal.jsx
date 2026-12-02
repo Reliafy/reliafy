@@ -8,6 +8,7 @@ import { alphaCheck, defaultAlphas, everyFromRate, impliedBeta, methodOf, rateFr
 import { unitInText } from "./unitText.js";
 import { formatChanceSig, roundSig } from "../format.js";
 import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The letters after β of the multiple Greek letter model (#84): γ for a group
 // of three, γ and δ for four, …; each the chance a shared failure that takes
@@ -110,13 +111,12 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
             ))}
           </div>
           {!alphaOk.ok && <p className="hint" role="alert">{alphaOk.message}</p>}
-          <label className="login-field">
-            <span>Counted with the members tested</span>
+          <Field label="Counted with the members tested" size="compact">
             <Select value={testing} onChange={(e) => setTesting(e.target.value)}>
               <option value="staggered">One after another (staggered) — most published tables</option>
               <option value="non-staggered">All at once (non-staggered)</option>
             </Select>
-          </label>
+          </Field>
           <p className="hint">
             Use the testing scheme your source gives: the two count a failure of several members differently, so
             the same alpha factors mean a different share of shared failures.
@@ -145,18 +145,14 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
         </div>
       )}
       {!useAlpha && !useShocks && (
-      <label className="login-field">
-        <span>β-factor (%)</span>
+      <Field label="β-factor" size="compact">
         <div className="ccf-slider-row">
           <input type="range" min="1" max="50" step="1" value={validBeta ? Math.min(50, Math.max(1, b * 100)) : 10}
                  onChange={(e) => setPctText(e.target.value)} aria-label="β-factor, percent" />
-          <span className="ccf-beta-pct">
-            <input type="number" inputMode="decimal" min="0.1" max="99.9" step="0.5" value={pctText}
-                   onChange={(e) => setPctText(e.target.value)} className="ccf-beta-num" aria-label="β-factor in percent" />
-            %
-          </span>
+          <QuantityInput label="β-factor in percent" unit="%" chars={4} inputMode="decimal" min="0.1" max="99.9" step="0.5"
+                         value={pctText} onChange={setPctText} />
         </div>
-      </label>
+      </Field>
       )}
       {useMgl && (
         <div className="ccf-model">
@@ -179,13 +175,12 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
         </div>
       )}
       {!repairable && !useShocks && (
-        <label className="login-field">
-          <span>{splitWord} each component's</span>
+        <Field label={`${splitWord} each component's`} size="compact">
           <Select value={basis} onChange={(e) => setBasis(e.target.value)}>
             <option value="rate">Failure rate — holds over the whole life (recommended)</option>
             <option value="probability">Failure probability — short missions only (PRA basic events)</option>
           </Select>
-        </label>
+        </Field>
       )}
       {!repairable && !useShocks && basis === "probability" && (
         <p className="hint">
