@@ -329,11 +329,6 @@
   font-size: var(--fs-13);
 }
 
-.sg-settings summary {
-  cursor: pointer;
-  color: var(--text-secondary);
-}
-
 @media (max-width: 720px) {
   .sg-seg button { min-height: 40px; padding: var(--space-1-5) var(--space-3); }
 }

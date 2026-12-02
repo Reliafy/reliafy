@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Fold from "../components/ui/Fold.jsx";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Select from "../components/Select.jsx";
 import { datasetParts } from "../datasetFit.js";
@@ -396,8 +397,8 @@ export default function JointNewPage() {
             </label>
           </div>
           {pathOpt?.description && <p className="hint">{pathOpt.description}</p>}
-          <details className="deg-advanced joint-advanced">
-            <summary>Advanced (the defaults are fine)</summary>
+          <Fold className="deg-advanced joint-advanced" title="Advanced (the defaults are fine)"
+                summary={link !== "value" && linkOpt ? `The risk follows: ${linkOpt.label}` : ""}>
             <div className="dist-field">
               <span className="dist-label">What the risk follows</span>
               <ChoiceChips
@@ -424,7 +425,7 @@ export default function JointNewPage() {
                 </InputGroup>
               </Field>
             )}
-          </details>
+          </Fold>
           <div className="joint-fields">
             <label className="dist-field">
               <span className="dist-label">What is read</span>

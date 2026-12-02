@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import { LibraryChoice, libraryChoiceReady, resolveLibraryChoice } from "./LibraryParts.jsx";
 import Modal from "./Modal.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
@@ -121,7 +122,9 @@ export default function NewDatasetModal({
   // second step fails the dataset still exists, so the error says so and the
   // button opens it.
   const [measurements, setMeasurements] = useState(EMPTY_PART);
-  const [measOpen, setMeasOpen] = useState(measurementsOpen);
+  // Each fold opens itself once something is in it, until it's opened or closed by hand (null).
+  const [measOpen, setMeasOpen] = useState(measurementsOpen || null);
+  const [moreOpen, setMoreOpen] = useState(null);
   const [created, setCreated] = useState(null);
   // "Also add to library" (``libraryChoice``: the Data section and a library's Upload data…): every
   // dataset made goes into it as a snapshot, in the same save. A new library is made just before.
@@ -353,7 +356,10 @@ export default function NewDatasetModal({
   const lengthsMatch = !active.some(mismatched);
   const formValid = name.trim() && hasValue && rowCount > 0 && lengthsMatch;
   // "More fields" opens by itself when one of them holds something.
-  const moreUsed = ["n", "xl", "xr", "tl", "tr"].some((f) => listLen(vals[f]) > 0);
+  const moreSet = ["n", "xl", "xr", "tl", "tr"].filter((f) => listLen(vals[f]) > 0);
+  const moreUsed = moreSet.length > 0;
+  // Folded with fields filled in, the fold says which ("Count, Observed from").
+  const moreSummary = moreSet.map((f) => FIELDS[f].label).join(", ");
 
   const onForm = async () => {
     setBusy(true); setError(null);
@@ -422,15 +428,15 @@ export default function NewDatasetModal({
 
   // The optional second table: readings on the dataset's units.
   const measurementsBox = withMeasurements && (
-    <details className="ds-more ds-meas" open={measOpen || partHasData(measurements) || undefined}
-             onToggle={(e) => setMeasOpen(e.target.open)}>
-      <summary>Add measurements for these units (optional)</summary>
+    <Fold className="ds-more ds-meas" title="Add measurements for these units (optional)"
+          summary={partHasData(measurements) ? "Readings added" : ""}
+          open={measOpen ?? partHasData(measurements)} onToggle={setMeasOpen}>
       <div className="ds-more-body">
         <p className="hint m-0">{PART_WORDS.measurements.hint}</p>
         <DatasetPartInput value={measurements} onChange={setMeasurements} label="readings"
                           placeholder={PART_WORDS.measurements.placeholder} disabled={busy} />
       </div>
-    </details>
+    </Fold>
   );
 
   const noHeaderBox = (excelNote) => (
@@ -584,8 +590,8 @@ export default function NewDatasetModal({
                          placeholder="1240, 980, 1500, 2100" bad={mismatched("x")} />
               <ListField f="c" v={vals.c} onChange={setVal} placeholder="0 failed · 1 still running (blank: all failed)"
                          bad={mismatched("c")} />
-              <details className="ds-more" open={moreUsed || undefined}>
-                <summary>More fields</summary>
+              <Fold className="ds-more" title="More fields" summary={moreSummary}
+                    open={moreOpen ?? moreUsed} onToggle={setMoreOpen}>
                 <div className="ds-more-body">
                   <ListField f="n" v={vals.n} onChange={setVal} placeholder="blank: one each" bad={mismatched("n")} />
                   <div className="ds-pair">
@@ -600,7 +606,7 @@ export default function NewDatasetModal({
                     <ListField f="tr" v={vals.tr} onChange={setVal} placeholder="optional" broadcast bad={mismatched("tr")} />
                   </div>
                 </div>
-              </details>
+              </Fold>
               {hasValue && !lengthsMatch && (
                 <p className="hint">Each list needs one value per unit: {rowCount} here.</p>
               )}

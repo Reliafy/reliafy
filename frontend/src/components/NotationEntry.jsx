@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import Field from "./ui/Field.jsx";
 import Units from "./Units.jsx";
 import PreviewTable from "./PreviewTable.jsx";
@@ -36,8 +37,7 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
         <textarea className="paste-area ds-notation-text" value={text} spellCheck={false} disabled={disabled}
                   placeholder={NOTATION_PLACEHOLDER} onChange={(e) => onText(e.target.value)} />
       </Field>
-      <details className="ds-more">
-        <summary>What can I type?</summary>
+      <Fold className="ds-more" title="What can I type?">
         <div className="ds-more-body">
           <p className="hint m-0">
             Separate the lives with commas, or put each on its own line. Times are in the unit below.
@@ -55,7 +55,7 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
             450, one still running at 1000.
           </p>
         </div>
-      </details>
+      </Fold>
       <Units value={unit} onChange={onUnit} listId="notation-units" />
       {view.state === "reading" && <Loading inline as="p" label="Reading…" />}
       {view.state === "ok" && (

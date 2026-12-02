@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import Fold from "../components/ui/Fold.jsx";
+import "./ReliabilityAgent.css";
 import { useNavigate } from "react-router-dom";
 import {
   reliabilityAgentInfo,
@@ -62,17 +64,15 @@ function Part({ p, onApprove, approvable }) {
     ) : null;
   if (p.type === "code")
     return (
-      <details className="agent-step">
-        <summary><span className="agent-step-k">$</span> {p.name || "ran code"}</summary>
+      <Fold className="agent-step" title={`$ ${p.name || "ran code"}`}>
         <pre>{p.code}</pre>
-      </details>
+      </Fold>
     );
   if (p.type === "result")
     return (
-      <details className="agent-step">
-        <summary><span className="agent-step-k">»</span> output</summary>
+      <Fold className="agent-step" title="» output">
         <pre>{p.output}</pre>
-      </details>
+      </Fold>
     );
   // The agent invoking a Reliafy tool (the approved load), then its outcome.
   if (p.type === "tool_call")
