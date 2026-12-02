@@ -9,6 +9,8 @@ import { prefixCurrency, workspaceCurrency } from "../money.js";
 import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // "What to improve" on a repairable diagram's availability results (#225):
 // every lever RePyability exposes (a block's mean life and repair time, its
@@ -423,8 +425,8 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                     {priced && <td>{c == null ? "—" : signed(c, money)}</td>}
                     {editCosts && (
                       <td>
-                        <input
-                          type="number" inputMode="decimal"
+                        <TextInput
+                          size="compact" type="number" inputMode="decimal"
                           min="0"
                           step="any"
                           className="rbd-improve-cost"
@@ -510,13 +512,14 @@ function LimitInput({ row, unit, limits, setLimits }) {
   const typed = limits[row.id];
   const value = typed && typed.side === side ? typed.value : (row.limit?.[side] ?? "");
   const timeLike = row.kind === "mean" || row.kind === "time";
+  // A sentence with a field in it ("Can't go below [4 | hours]"): the words before, the number and its unit after.
   return (
-    <label className="rbd-improve-limit">
-      <span>{side === "min" ? "Can't go below" : "Can't go above"}</span>
-      <input type="number" step="any" value={value} placeholder="—"
-             aria-label={`${side === "min" ? "Lowest" : "Highest"} ${row.name} for ${row.block}`}
-             onChange={(e) => setLimits((prev) => ({ ...prev, [row.id]: { side, value: e.target.value } }))} />
-      {timeLike && leverUnit(row, unit) ? <span>{leverUnit(row, unit)}</span> : null}
-    </label>
+    <div className="rbd-improve-limit">
+      <span aria-hidden="true">{side === "min" ? "Can't go below" : "Can't go above"}</span>
+      <QuantityInput size="compact" chars={6} value={value} placeholder="—"
+                     unit={timeLike && leverUnit(row, unit) ? leverUnit(row, unit) : null}
+                     label={`${side === "min" ? "Lowest" : "Highest"} ${row.name} for ${row.block}`}
+                     onChange={(v) => setLimits((prev) => ({ ...prev, [row.id]: { side, value: v } }))} />
+    </div>
   );
 }

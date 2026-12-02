@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Modal from "./Modal.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // Name and save the current RBD — or (``asNew``) a copy of it under a new id.
 // ``initialError``: why a straight save of a named diagram failed (#303) — the
@@ -41,15 +43,15 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
   return (
     <Modal title={asNew ? "Save as new RBD" : "Save RBD"} onClose={onClose} locked={saving} footer={footer}>
       <ErrorNotice error={error} />
-      <input
-        className="save-name"
-        type="text"
-        autoFocus
-        placeholder="RBD name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && submit()}
-      />
+      <Field label="Name">
+        <TextInput
+          autoFocus
+          placeholder="RBD name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+        />
+      </Field>
     </Modal>
   );
 }

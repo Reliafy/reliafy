@@ -18,8 +18,7 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.ft-unit { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); }
-.ft-unit input { width: 120px; }
+.ft-unit .ctl { width: 120px; }
 
 .ft-rows { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
 .ft-row {
@@ -127,7 +126,6 @@
 .ft-results > h2 { margin: 0 0 var(--space-2); }
 /* The time to evaluate at sits above the answer (the shared result summary). */
 .ft-results .ft-controls { margin: 0 0 var(--space-3); flex-wrap: wrap; }
-.ft-results .ft-controls .calc-t input { width: 8em; }
 .ft-stale { opacity: 0.6; transition: opacity 0.2s; }
 
 @media (min-width: 901px) {

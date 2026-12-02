@@ -6,6 +6,7 @@ import { capacityFromRows, capacityRows, capacitySummary } from "../rbdCapacity.
 import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // A block's capacity (#122), its own folded section of the block dialog: the
 // throughput while it works — one value, or levels it works at with the share
@@ -59,17 +60,17 @@ export default function RbdCapacityFold({ initial, onChange }) {
           <div className="rbd-capacity-levels">
             <div className="rbd-capacity-head" aria-hidden="true">
               <span>Capacity</span>
-              <span>Share of up time (%)</span>
+              <span>Share of up time</span>
             </div>
             {rows.map((r, i) => (
               <div className="rbd-capacity-row" key={i}>
-                <input
-                  type="number" inputMode="decimal" min="0" step="any" aria-label={`Level ${i + 1} capacity`}
+                <TextInput
+                  size="compact" type="number" inputMode="decimal" min="0" step="any" aria-label={`Level ${i + 1} capacity`}
                   value={r.value} onChange={(e) => set(i, { value: e.target.value })}
                 />
-                <input
-                  type="number" inputMode="decimal" min="0" max="100" step="any" aria-label={`Level ${i + 1} share of up time (%)`}
-                  value={r.share} onChange={(e) => set(i, { share: e.target.value })}
+                <QuantityInput
+                  size="compact" unit="%" chars={5} min="0" max="100" label={`Level ${i + 1} share of up time (%)`}
+                  value={r.share} onChange={(share) => set(i, { share })}
                 />
                 <button
                   type="button" className="ghost sm" aria-label={`Remove level ${i + 1}`}

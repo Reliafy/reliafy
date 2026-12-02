@@ -10,6 +10,9 @@ import { unitAbbr } from "./rbdModelText.js";
 import "./RbdProduction.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // Production availability (#122), a section of the Calculator tab for a
 // diagram whose blocks carry capacities: the share of the demand the system
@@ -22,21 +25,25 @@ import Callout from "./ui/Callout.jsx";
 // diagram's period); a repairable diagram's window, used when it has no
 // period of its own. ``onProduction(settings)`` updates the diagram's.
 
-function Field({ label, value, onCommit, width = "7rem", type = "number", placeholder = "" }) {
+// A setting that commits on blur or Enter. A number with a unit is a QuantityInput; the unit's own
+// words (type "text") a TextInput.
+function DraftField({ label, value, onCommit, chars = 7, type = "number", unit = null, placeholder = "" }) {
   const [text, setText] = useState(value ?? "");
   useEffect(() => setText(value ?? ""), [value]);
   const commit = () => {
     if (String(text) !== String(value ?? "")) onCommit(text);
   };
+  const onKeyDown = (e) => { if (e.key === "Enter") commit(); };
   return (
-    <label className="calc-t">
-      <span>{label}</span>
-      <input
-        type={type} min="0" step="any" value={text} placeholder={placeholder} style={{ width }}
-        onChange={(e) => setText(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
-      />
-    </label>
+    <Field label={label}>
+      {type === "text" ? (
+        <TextInput value={text} placeholder={placeholder} style={{ width: `${chars + 4}ch` }}
+                   onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
+      ) : (
+        <QuantityInput min="0" chars={chars} value={text} placeholder={placeholder} unit={unit || null}
+                       onChange={setText} onBlur={commit} onKeyDown={onKeyDown} />
+      )}
+    </Field>
   );
 }
 
@@ -93,11 +100,11 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
       <div className="rbd-production-head">
         <h3>Production</h3>
         <div className="rbd-production-fields">
-          <Field label="Demand" value={settings.demand} onCommit={(v) => update("demand", v)} placeholder="none" />
-          <Field label="Unit" type="text" width="5rem" value={settings.unit} placeholder="kW"
-                 onCommit={(v) => update("unit", v)} />
-          <Field
-            label={repairable ? `Period${tu ? ` (${tu})` : ""}` : `At time${tu ? ` (${tu})` : ""}`}
+          <DraftField label="Demand" value={settings.demand} unit={settings.unit} onCommit={(v) => update("demand", v)} placeholder="none" />
+          <DraftField label="Unit" type="text" chars={4} value={settings.unit} placeholder="kW"
+                      onCommit={(v) => update("unit", v)} />
+          <DraftField
+            label={repairable ? "Period" : "At time"} unit={tu}
             value={settings.period} placeholder={t != null ? formatNumber(t) : ""}
             onCommit={(v) => update("period", v)}
           />

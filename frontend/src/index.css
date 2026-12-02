@@ -1560,25 +1560,6 @@ h6 {
   white-space: nowrap;
 }
 
-/* Save-name field (the diagram save dialog) */
-.save-name {
-  flex: 1;
-  min-width: 200px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-16);
-  font-family: inherit;
-}
-
-.save-name:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-
 .back-link {
   background: transparent;
   color: var(--text-secondary);
@@ -3251,31 +3232,9 @@ h1 .chip,
   gap: var(--space-1) var(--space-2);
 }
 
-.rbd-sched input {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-1-5) var(--space-3);
-  font-size: var(--fs-14);
-  font-family: inherit;
-}
-
-.rbd-sched input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-
-.rbd-sched input:disabled {
-  color: var(--text-secondary);
-  background: var(--bg-subtle);
-}
-
-.rbd-sched-expr input {
+.ctl.rbd-sched-expr {
   width: 100%;
   font-family: var(--font-mono);
-  font-size: var(--fs-13);
 }
 
 @media (max-width: 600px) {
@@ -3296,7 +3255,7 @@ h1 .chip,
   width: auto;
 }
 
-.rbd-sched .table input {
+.ctl.rbd-sched-t {
   width: 110px;
 }
 
@@ -3310,18 +3269,6 @@ h1 .chip,
 
 .rbd-sched-table-foot .link {
   font-size: var(--fs-13);
-}
-
-.rbd-sched-period {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-}
-
-.rbd-sched-period input {
-  width: 110px;
 }
 
 .rbd-sched-preview {
@@ -7921,7 +7868,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-asof-panel { display: flex; flex-direction: column; gap: var(--space-1-5); max-width: 560px; }
 .rbd-asof-source { display: block; max-width: 280px; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); white-space: normal; }
 .rbd-asof-source.is-caveat { color: var(--warning-text); }
-.rbd-asof-scroll select, .rbd-asof-scroll input, .rbd-asof-scroll .sel-trigger {
+.rbd-asof-scroll select, .rbd-asof-scroll .sel-trigger {
   background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
   padding: var(--space-1) var(--space-1-5); font: inherit; font-size: var(--fs-13);
 }
@@ -8029,8 +7976,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-ccf-row-x:hover { color: var(--danger-text); }
 .ccf-slider-row { display: flex; align-items: center; gap: var(--space-3); }
 .ccf-slider-row input[type="range"] { flex: 1; }
-.ccf-beta-num { width: 76px; }
-.ccf-beta-pct { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); }
 
 /* CCF impact callout in the RBD results */
 .rbd-ccf-impact {
@@ -8043,7 +7988,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-block.rbd-loadshare { border-color: var(--cat-violet-border); background: var(--cat-violet-bg); }
 .rbd-block.rbd-loadshare .rbd-block-title { color: var(--text); }
 .ls-fields { display: flex; gap: var(--space-3); margin-top: var(--space-2); }
-.ls-fields .login-field { flex: 1; }
+.ls-fields > .field { flex: 1; }
 
 /* ---- Product Guides (task-oriented, screenshot walkthroughs) ---- */
 .guide-group { margin-bottom: var(--space-2); }
@@ -8507,12 +8452,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* A repairable diagram's two answers (Availability, Reliability) above their settings. */
 .rbd-view-switch { margin-bottom: var(--space-2); }
 /* Custom: one number and its unit, level with the presets. */
-.rbd-window-custom { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); }
-.rbd-window-custom input {
-  width: 120px; background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
-  padding: var(--space-2) var(--space-3); font-size: var(--fs-14); font-family: inherit;
-}
-.rbd-window-custom input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 /* A phone: the five window options share the row, tall enough to tap. */
 @media (max-width: 600px) {
   .rbd-window .seg-field, .rbd-window .seg { width: 100%; }
@@ -8539,12 +8478,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-trains-head { display: flex; flex-direction: column; gap: var(--space-0-5); }
 .rbd-train { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .rbd-train-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.rbd-train-row input[type="text"] {
-  flex: 1 1 160px; min-width: 0; max-width: 320px;
-  background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
-  padding: var(--space-2) var(--space-3); font-size: var(--fs-14); font-family: inherit;
-}
-.rbd-train-row input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.rbd-train-name { flex: 1 1 160px; min-width: 0; max-width: 320px; }
 .rbd-train-singles { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-14); }
 .rbd-intervals { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-2); }
 .rbd-intervals > .seg { align-self: flex-start; flex-wrap: wrap; }
@@ -8951,8 +8885,9 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 /* A block's name at the top of its dialog, and renamed in place on the canvas. */
 .rbd-dlg-name { margin: 0 0 var(--space-4); }
 .rbd-dlg-name .ctl { max-width: 360px; }
-input.rbd-rename {
-  width: 100%; box-sizing: border-box; padding: var(--space-0-5) var(--space-1); margin: 0;
+/* The in-node rename box (RbdNodes.jsx): a TextInput drawn at the node's own scale. */
+.ctl.rbd-rename {
+  width: 100%; height: auto; min-height: 0; line-height: inherit; box-sizing: border-box; padding: var(--space-0-5) var(--space-1); margin: 0;
   font: inherit; font-size: calc(var(--fs-14) * var(--node-scale)); font-weight: 600; color: var(--text);
   border: 1px solid var(--accent); border-radius: var(--radius-md); box-shadow: var(--focus-ring); background: var(--bg-surface);
 }

@@ -27,22 +27,10 @@
 .rbd-capacity-head,
 .rbd-capacity-row { display: grid; grid-template-columns: 8rem 9rem 2.25rem; gap: var(--space-2); align-items: center; }
 .rbd-capacity-head { font-size: var(--fs-12); color: var(--text-secondary); }
-.rbd-capacity-row input {
-  width: 100%;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-14);
-  font-family: inherit;
-}
-.rbd-capacity-row input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
-.rbd-capacity-row button { min-height: 36px; }
+.rbd-capacity-row > .ctl { width: 100%; }
 @media (max-width: 640px) {
   .rbd-production-fields { width: 100%; }
-  .rbd-production-fields .calc-t { flex: 1 1 6rem; }
-  .rbd-production-fields .calc-t input { width: 100% !important; }
+  .rbd-production-fields > .field { flex: 1 1 6rem; }
   .rbd-capacity-head,
   .rbd-capacity-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.75rem; width: 100%; }
 }

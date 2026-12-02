@@ -9,16 +9,19 @@
 
 .rbd-design-goal {
   justify-content: flex-start;
+  /* Labels in one line; the budget's help hangs under its box. */
+  align-items: flex-start;
 }
 
-.rbd-design-goal .calc-t input {
+.rbd-design-goal > .field > .ctl {
   width: 9rem;
 }
 
 /* At phone width the goal's two options wrap inside the panel rather than
    push the page wide. */
 .rbd-design-goal .calc-t,
-.rbd-design-goal .calc-t > * {
+.rbd-design-goal .calc-t > *,
+.rbd-design-goal > .field {
   min-width: 0;
   max-width: 100%;
 }
@@ -82,23 +85,14 @@
   font-size: var(--fs-12);
 }
 
-.rbd-design-num {
+.ctl.rbd-design-num {
   width: 6rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-14);
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-.rbd-design-num.sm {
+.ctl.rbd-design-num.sm {
   width: 3.8rem;
-}
-
-.rbd-design-num:disabled {
-  background: var(--bg-subtle);
 }
 
 .rbd-design-strategy {
@@ -128,13 +122,8 @@
   padding-left: var(--space-5);
 }
 
-.rbd-design-type-name input {
+.rbd-design-type-name .ctl {
   width: 8rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-14);
 }
 
 .rbd-design-type-note {
