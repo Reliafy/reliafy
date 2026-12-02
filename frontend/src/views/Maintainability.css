@@ -36,14 +36,13 @@
 .mp-lines table { min-width: 720px; }
 .mp-lines.is-split table { min-width: 1060px; }
 .mp-lines th { white-space: nowrap; }
-.mp-lines th.mp-el { font-weight: 500; color: var(--text-secondary); }
+.mp-lines th.mp-el { font-weight: 500; }
 .mp-lines td { padding: var(--space-1) var(--space-1-5); vertical-align: middle; }
 /* The cell editors are compact TextInputs. */
 .mp-lines td .ctl { width: 100%; }
 .mp-lines td.mp-text .ctl { min-width: 150px; }
 .mp-lines td.mp-cell .ctl { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
 .mp-lines td.mp-cell.mp-qty .ctl { width: 54px; }
-.mp-lines tr.mp-row-total td { color: var(--text-secondary); font-size: var(--fs-13); }
 .mp-lines td.mp-sum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mp-lines .mp-remove { padding: var(--space-0-5) var(--space-1-5); line-height: 1; }
 .mp-add { margin-top: var(--space-2); display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
@@ -55,7 +54,6 @@
   align-items: center;
   margin-top: var(--space-4);
 }
-.mp-compute .compute-why { color: var(--text-secondary); font-size: var(--fs-13); }
 
 .mp-result { margin-top: var(--space-4); }
 .mp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }

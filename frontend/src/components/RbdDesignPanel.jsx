@@ -372,7 +372,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                                 checked={r.include} onChange={(e) => update(n.id, { include: e.target.checked })}
                                 label={<span>
                                   <b>{n.data.label || n.id}</b>
-                                  <small title={modelSummary(n.data.model)}>{lifeLine(n.data.model, graph.unit)}</small>
+                                  <small className="text-muted xs" title={modelSummary(n.data.model)}>{lifeLine(n.data.model, graph.unit)}</small>
                                 </span>} />
                     </td>
                     <td>{n.type === "parallel" ? Math.max(Number(n.data.n) || 1, 1) : 1}</td>
@@ -443,7 +443,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                       {useVolume && (
                         <td><TextInput size="compact" className="rbd-design-num" aria-label={`${ty.name || `Type ${i + 2}`}: volume`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.volume} onChange={(e) => updateType(n.id, i, { volume: e.target.value })} /></td>
                       )}
-                      <td colSpan={3} className="lbl rbd-design-type-note">alternative type</td>
+                      <td colSpan={3} className="lbl rbd-design-type-note text-muted sm">alternative type</td>
                       <td className="lbl">
                         <button
                           type="button" className="link" disabled={off}

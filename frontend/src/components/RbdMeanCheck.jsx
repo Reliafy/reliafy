@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { checkBlockMean } from "../api.js";
 import { unitAbbr } from "./rbdModelText.js";
 import { formatNumber } from "../format.js";
+import { InlineError } from "./ui/Callout.jsx";
 import "./RbdBlockOptions.css";
 
 // "Check by simulation" (#326) on a standby or load-sharing block: the exact
@@ -41,7 +42,7 @@ export default function RbdMeanCheck({ node, unit }) {
           {!r.within && <span className="rbd-mean-check-off"> — outside the interval</span>}
         </p>
       )}
-      {state.status === "error" && <p className="text-muted" role="alert">{state.message}</p>}
+      {state.status === "error" && <InlineError>{state.message}</InlineError>}
     </div>
   );
 }

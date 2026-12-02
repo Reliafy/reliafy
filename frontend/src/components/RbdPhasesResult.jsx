@@ -166,7 +166,7 @@ function MissionAnswer({ result, unit, name, dim }) {
                   <td>
                     {r.name}
                     {(r.not_needed?.length || r.standby?.length || r.votes?.length) ? (
-                      <span className="rbd-mission-needs">
+                      <span className="rbd-mission-needs text-muted xs">
                         {[
                           r.not_needed?.length ? `without ${r.not_needed.join(", ")}` : null,
                           r.standby?.length ? `${r.standby.join(", ")} on standby` : null,
@@ -177,9 +177,9 @@ function MissionAnswer({ result, unit, name, dim }) {
                   </td>
                   <td>
                     {formatNumber(r.duration)}
-                    {usageText(r.usage) && <span className="rbd-mission-needs">{usageText(r.usage)}</span>}
+                    {usageText(r.usage) && <span className="rbd-mission-needs text-muted xs">{usageText(r.usage)}</span>}
                     {(r.demands || []).length > 0 && (
-                      <span className="rbd-mission-needs">{r.demands.map((d) => `${d.label} called on ${d.n}×`).join(" · ")}</span>
+                      <span className="rbd-mission-needs text-muted xs">{r.demands.map((d) => `${d.label} called on ${d.n}×`).join(" · ")}</span>
                     )}
                   </td>
                   <td>{formatNumber(r.end)}</td>
@@ -188,7 +188,7 @@ function MissionAnswer({ result, unit, name, dim }) {
                   <td>{r.conditional_failure == null ? "—" : formatNumber(r.conditional_failure)}</td>
                   <td className="lbl">
                     {r.weakest ? <>{r.weakest.label} ({formatPercent(r.weakest.share, { sig: 2 })} of the phase&apos;s failures)</> : "—"}
-                    {driversText(r) ? <span className="rbd-mission-needs">also {driversText(r)}</span> : null}
+                    {driversText(r) ? <span className="rbd-mission-needs text-muted xs">also {driversText(r)}</span> : null}
                   </td>
                 </tr>
               ))}

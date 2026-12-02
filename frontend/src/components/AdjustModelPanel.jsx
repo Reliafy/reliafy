@@ -77,7 +77,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
         <SegmentedControl label="Adjust by" value={mode} onChange={(v) => { setMode(v); touch(); }}
                           options={[{ value: "hr", label: "By hazard ratio" }, { value: "life", label: "By how long it lasts" }]} />
       ) : (
-        <p className="adj-quiet">
+        <p className="adj-quiet text-muted sm">
           Give a hazard ratio. “Lasts k times as long” is exact only for a Weibull or an exponential with no offset,
           limited failure population or zero inflation, so it isn’t offered for this model.
         </p>
@@ -110,8 +110,8 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
               </tbody>
             </table>
           </div>
-          <p className="adj-quiet">{preview.assumes}</p>
-          {boundsWords(preview).map((w) => <p key={w} className="adj-quiet">{w}</p>)}
+          <p className="adj-quiet text-muted sm">{preview.assumes}</p>
+          {boundsWords(preview).map((w) => <p key={w} className="adj-quiet text-muted sm">{w}</p>)}
         </div>
       )}
       <Field label="Name" optional help="Left blank, it's named after the original and the ratio.">

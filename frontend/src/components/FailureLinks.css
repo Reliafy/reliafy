@@ -1,11 +1,10 @@
 /* A functional failure caused by lower ones: the panel's two sections and the picker. */
 .fl-sec { display: flex; flex-direction: column; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
-.fl-sum, .fl-note { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
+.fl-sum, .fl-note { margin: 0; }
 .fl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .fl-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .fl-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-0-5) var(--space-1-5); min-width: 0; font-size: var(--fs-13); }
 .fl-go { text-align: left; overflow-wrap: anywhere; }
-.fl-on { color: var(--text-secondary); font-size: var(--fs-12); }
 .fl-warn { color: var(--warning-text); font-size: var(--fs-12); }
 .fl-chip { font-size: var(--fs-12); }
 .fl-list .fl-unlink { flex: none; font-size: var(--fs-13); min-height: 28px; }
@@ -13,7 +12,7 @@
 
 .overlay .modal.link-picker { max-width: 640px; }
 .link-picker .modal-body { padding: 0; }
-.lp-sub { margin: 0; padding: var(--space-3) var(--space-4) var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); }
+.lp-sub { margin: 0; padding: var(--space-3) var(--space-4) var(--space-2); }
 .lp-filter { margin: 0 var(--space-4) var(--space-2); }
 .lp-list { border-top: 1px solid var(--border-subtle); max-height: 46vh; overflow-y: auto; }
 .lp-sec { margin: 0; padding: var(--space-2) var(--space-3) var(--space-0-5); font-size: var(--fs-12); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); }
@@ -24,8 +23,7 @@
 .lp-item > .check-label { display: flex; flex: 1 1 auto; align-items: baseline; gap: var(--space-2); min-width: 0; flex-wrap: inherit; }
 .lp-item.linked { color: var(--text-secondary); cursor: default; }
 .lp-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.lp-fn { color: var(--text-secondary); }
-.lp-s { flex: none; font-size: var(--fs-12); color: var(--text-secondary); }
+.lp-s { flex: none; }
 .lp-item.linked .lp-s { color: var(--accent-text); }
 .lp-note { padding: var(--space-1-5) var(--space-3); }
 .lp-note.lp-alone { padding: var(--space-4); text-align: center; }
@@ -35,7 +33,6 @@
 .fl-new h4 { margin: 0; font-size: var(--fs-13); }
 .fl-new .lp-sub { padding: 0 0 var(--space-2); }
 .fl-new-acts { display: flex; gap: var(--space-2); justify-content: flex-end; }
-.lp-keys { font-size: var(--fs-12); color: var(--text-secondary); }
 .lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
 .lp-msg { flex: 1 1 100%; justify-content: flex-end; text-align: right; }
 

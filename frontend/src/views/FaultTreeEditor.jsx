@@ -104,8 +104,8 @@ function OutlineRow({ row, selected, issue, menuAt, onSelect, onMenu, onCloseMen
       <button type="button" className="ft-row-main" onClick={onSelect} aria-current={selected ? "true" : undefined}>
         {gate ? <GateMark node={node} /> : <span className="ft-mark ft-mark-event" aria-hidden="true" />}
         <span className="ft-row-text">
-          <span className="ft-row-label">{node.label}{row.depth === 0 && <span className="ft-row-top"> · top event</span>}</span>
-          <span className="ft-row-sub">
+          <span className="ft-row-label">{node.label}{row.depth === 0 && <span className="text-muted xs"> · top event</span>}</span>
+          <span className="ft-row-sub text-muted xs">
             {gate ? gateSummary(node) : eventSummary(node, actions.unit)}
             {row.repeated && !gate && " · repeated"}
           </span>

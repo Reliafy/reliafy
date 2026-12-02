@@ -117,7 +117,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
     body = (
       <>
         <p className="fr-rank-answer">{data.sentence}</p>
-        <p className="fr-counts">{totalsLine(data.totals)}</p>
+        <p className="fr-counts text-muted sm">{totalsLine(data.totals)}</p>
         <Pareto data={data} />
         <div className="maint-scroll fr-rank-scroll">
           <table className="table" aria-busy={loading || undefined}>
@@ -153,20 +153,20 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
                       {pos && pos !== positionId && onSelect
                         ? <button type="button" className="link" onClick={() => onSelect(pos)}>{r.name}</button>
                         : r.name}
-                      {r.no_fault_found > 0 && <span className="fr-rank-sub">{r.no_fault_found} no fault found (not counted)</span>}
+                      {r.no_fault_found > 0 && <span className="fr-rank-sub text-muted xs">{r.no_fault_found} no fault found (not counted)</span>}
                     </td>
                     <td className="num">{formatCount(r.failures)}</td>
                     <td className="num">{hoursText(r.hours)}</td>
-                    <td className="num">{rateText(r.rate_per_1000h)}<span className="fr-rank-sub">{rangeText(r.rate_per_1000h)}</span></td>
+                    <td className="num">{rateText(r.rate_per_1000h)}<span className="fr-rank-sub text-muted xs">{rangeText(r.rate_per_1000h)}</span></td>
                     <td className="num">{formatNumber(r.expected)}</td>
-                    <td className="num">{downtimeText(r.downtime_hours)}{r.downtime_missing > 0 && r.failures > 0 && <span className="fr-rank-sub">{r.downtime_missing} not set</span>}</td>
-                    <td className="num">{moneyText(r.cost)}{r.cost_missing > 0 && r.failures > 0 && <span className="fr-rank-sub">{r.cost_missing} not set</span>}</td>
-                    <td className="num">{shareText(r.share)}<span className="fr-rank-sub">{shareText(r.cumulative_share)}</span></td>
+                    <td className="num">{downtimeText(r.downtime_hours)}{r.downtime_missing > 0 && r.failures > 0 && <span className="fr-rank-sub text-muted xs">{r.downtime_missing} not set</span>}</td>
+                    <td className="num">{moneyText(r.cost)}{r.cost_missing > 0 && r.failures > 0 && <span className="fr-rank-sub text-muted xs">{r.cost_missing} not set</span>}</td>
+                    <td className="num">{shareText(r.share)}<span className="fr-rank-sub text-muted xs">{shareText(r.cumulative_share)}</span></td>
                     {actions.length ? <RowActions item={{ name: r.name }} actions={actions} /> : <td />}
                   </tr>
                   <tr className="fr-rank-means-row">
                     <td />
-                    <td colSpan={9} className="fr-rank-means">{r.sentence}</td>
+                    <td colSpan={9} className="fr-rank-means text-muted sm">{r.sentence}</td>
                   </tr>
                   </tbody>
                 );
@@ -174,7 +174,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
           </table>
         </div>
         <Fold title="How this is counted">
-          <ul className="fr-rank-notes">
+          <ul className="fr-rank-notes text-muted sm">
             {data.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
         </Fold>

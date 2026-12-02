@@ -66,7 +66,7 @@ export default function MissionCurve({ result, unit = "", name = "Mission" }) {
         }}
         download={`${name} — reliability through the mission`}
       />
-      <figcaption>
+      <figcaption className="text-muted xs">
         The chance the mission is still going at each point; dashed lines mark where each phase begins.
         {lower ? " The shaded band is the simulation's own precision, not the uncertainty in the blocks' models." : ""}
       </figcaption>

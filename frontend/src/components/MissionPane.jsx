@@ -413,7 +413,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                       <td className="num">{row.duration === "" || row.duration == null ? "—" : shownLength(row.duration)}</td>
                       <td className="num">{res?.waiting || (needs.length && !res) ? <Chip tone="warning" title={`Needs a value: ${needs.join(", ")}`}>Needs values</Chip>
                         : res ? pct(phaseCompletes(res)) : <span className="rw-blank">—</span>}</td>
-                      <td>{res?.weakest ? <>{res.weakest.label} <span className="mission-sub">{fmt(res.weakest.share * 100)}% of the phase&apos;s failures</span></> : <span className="rw-blank">—</span>}</td>
+                      <td>{res?.weakest ? <>{res.weakest.label} <span className="text-muted sm">{fmt(res.weakest.share * 100)}% of the phase&apos;s failures</span></> : <span className="rw-blank">—</span>}</td>
                       {!readOnly && (
                         <td className="mission-phase-tools">
                           <button type="button" className="ghost sm" onClick={() => change((rs) => movePhase(rs, i, -1))} disabled={i === 0}
@@ -459,7 +459,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             </Field>
           ))}
         </div>
-        <p className="mission-phase-line">{phaseLine(atRow, { blocks, votes })}</p>
+        <p className="mission-phase-line text-muted xs">{phaseLine(atRow, { blocks, votes })}</p>
         <MissionBlockGrid blocks={blocks} phases={[atRow]} readOnly={readOnly} onChange={patch} title="What runs in this phase" />
         {votes.map((v) => (
           <Field key={v.id} label={`${v.label}: working inputs needed`}>
@@ -484,9 +484,9 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           : atRes?.waiting ? <Chip tone="warning">Needs values: {phaseNeeds(atCovs).join(", ")}</Chip>
           : atRes ? (
             <dl className="mission-phase-result-list">
-              <div><dt>Completes</dt><dd><b>{pct(phaseCompletes(atRes))}</b> <span className="mission-sub">once this phase has started</span></dd></div>
-              <div><dt>Still going</dt><dd><b>{pct(atRes.reliability_at_end)}</b> <span className="mission-sub">at its end, from the mission's start</span></dd></div>
-              {atRes.weakest && <div><dt>Weakest block</dt><dd><b>{atRes.weakest.label}</b> <span className="mission-sub">{fmt(atRes.weakest.share * 100)}% of this phase's failures{driversText(atRes) ? `; also ${driversText(atRes)}` : ""}</span></dd></div>}
+              <div><dt>Completes</dt><dd><b>{pct(phaseCompletes(atRes))}</b> <span className="text-muted">once this phase has started</span></dd></div>
+              <div><dt>Still going</dt><dd><b>{pct(atRes.reliability_at_end)}</b> <span className="text-muted">at its end, from the mission's start</span></dd></div>
+              {atRes.weakest && <div><dt>Weakest block</dt><dd><b>{atRes.weakest.label}</b> <span className="text-muted">{fmt(atRes.weakest.share * 100)}% of this phase's failures{driversText(atRes) ? `; also ${driversText(atRes)}` : ""}</span></dd></div>}
             </dl>
           ) : <p className="text-muted sm wrap-anywhere m-0">{calc.busy ? "Working it out…" : "Calculate to work it out."}</p>}
       </section>
@@ -648,7 +648,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                           <Chip tone="warning" title={`Needs a value: ${needs.join(", ")}`}>Needs values</Chip>
                         ) : res ? (
                           <span title="The chance the mission gets through this phase once it has started; then the chance it's still going at the phase's end">
-                            Completes <b>{pct(done)}</b><span className="mission-sub"> · {pct(res.reliability_at_end)} still going</span>
+                            Completes <b>{pct(done)}</b><span className="text-muted sm"> · {pct(res.reliability_at_end)} still going</span>
                           </span>
                         ) : <span className="rw-blank">—</span>}
                       </span>
@@ -663,7 +663,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                         </span>
                       )}
                     </div>
-                    <p className="mission-phase-line">{phaseLine(row, { blocks, votes })}
+                    <p className="mission-phase-line text-muted xs">{phaseLine(row, { blocks, votes })}
                       {res?.weakest ? <> · {result?.placeholders?.length ? "Weakest with a model" : "Weakest"}: <b>{res.weakest.label}</b> ({fmt(res.weakest.share * 100)}% of this phase's failures){driversText(res) ? `; also ${driversText(res)}` : ""}</> : null}
                     </p>
                     {isOpen && (
@@ -962,7 +962,7 @@ function MissionPlaceholders({ result, readOnly, onOpenRbd, onLeaveOut }) {
         )}
         <li><b>Or one at a time:</b> set a block Not needed in the phases that don't use it, in the grid below.</li>
       </ul>
-      {out.length > 0 && <p className="mission-ph-also">Already left out: {out.join(", ")}.</p>}
+      {out.length > 0 && <p className="mission-ph-also text-muted">Already left out: {out.join(", ")}.</p>}
     </section>
   );
 }
@@ -993,20 +993,20 @@ function CovFeeds({ row, input, phase, own, setOwn, idPrefix, readOnly, onChange
   const pickable = row.blocks.filter((b) => !shown.includes(b));
   return (
     <div className="mission-feeds">
-      <span className="mission-feeds-what">{feedsText(row)}</span>
+      <span className="text-muted xs">{feedsText(row)}</span>
       <ul>
         {rest.length > 0 && same && (
           <li>
             <span className="mission-feed-uses">
               {rest.length === row.blocks.length ? (row.blocks.length > 1 ? "Each uses " : "Uses ") : `The other${rest.length > 1 ? "s use" : " uses"} `}
-              {valueText(common.used, row.unit)}<span className="mission-sub"> ({SOURCE_WORDS[common.source]})</span>
+              {valueText(common.used, row.unit)}<span className="text-muted xs"> ({SOURCE_WORDS[common.source]})</span>
             </span>
           </li>
         )}
         {rest.length > 0 && !same && rest.map((b) => (
           <li key={`${b.id}:${b.key}`}>
             <span className="mission-feed-label">{b.label}</span>
-            <span className="mission-feed-uses">uses {valueText(b.used, row.unit)}<span className="mission-sub"> ({SOURCE_WORDS[b.source]})</span></span>
+            <span className="mission-feed-uses">uses {valueText(b.used, row.unit)}<span className="text-muted xs"> ({SOURCE_WORDS[b.source]})</span></span>
           </li>
         ))}
         {shown.map((b) => (
@@ -1015,7 +1015,7 @@ function CovFeeds({ row, input, phase, own, setOwn, idPrefix, readOnly, onChange
             {b.missing ? (
               <span className="field-error mission-needs">needs a value</span>
             ) : b.source === "override" ? null : b.source === "own" ? (
-              <span className="mission-feed-uses">uses {valueText(b.used, row.unit)}<span className="mission-sub"> ({SOURCE_WORDS.own})</span></span>
+              <span className="mission-feed-uses">uses {valueText(b.used, row.unit)}<span className="text-muted xs"> ({SOURCE_WORDS.own})</span></span>
             ) : null}
             {(b.source === "override" || own.has(`${b.id}:${b.key}`)) && (
               <CovariateInputs bare readOnly={readOnly} idPrefix={`${idPrefix}-${b.id}`}

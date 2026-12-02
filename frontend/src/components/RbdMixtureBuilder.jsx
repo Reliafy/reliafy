@@ -140,7 +140,7 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
                 ) : (
                   <div className="rbd-mix-rest">
                     <span className="rbd-mix-rest-label">Share of units (%)</span>
-                    <output>{validShare ? formatNumber(100 - Number(share)) : "—"}</output>
+                    <output className="text-muted">{validShare ? formatNumber(100 - Number(share)) : "—"}</output>
                   </div>
                 )}
               </div>

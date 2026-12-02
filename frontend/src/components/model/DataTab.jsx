@@ -242,7 +242,7 @@ function Parameters({ result }) {
               const ci = r.part === "coefficients" && coef?.ci ? coef.ci : r.ci;
               return (
                 <tr key={`${r.part}-${r.name}`}>
-                  <td>{parts.length > 1 && <span className="mm-part">{PART[r.part] || r.part} · </span>}{r.name}</td>
+                  <td>{parts.length > 1 && <span className="text-muted sm">{PART[r.part] || r.part} · </span>}{r.name}</td>
                   <td className="mf-num">{formatNumber(r.value, { sig: 4 })}</td>
                   {showRatio && <td className="mf-num">{ratioOf(r) != null ? formatNumber(ratioOf(r), { sig: 4 }) : "—"}</td>}
                   {showSe && <td className="mf-num">{r.se != null ? formatNumber(r.se, { sig: 3 }) : "—"}</td>}
@@ -294,7 +294,7 @@ function Parameters({ result }) {
           })}
           {coefs.map((c) => (
             <tr key={`c-${c.name}`}>
-              <td>{c.name}{c.covariate_unit ? <span className="mm-part"> (per {c.covariate_unit})</span> : null}</td>
+              <td>{c.name}{c.covariate_unit ? <span className="text-muted sm"> (per {c.covariate_unit})</span> : null}</td>
               <td className="mf-num">β {formatNumber(c.value, { sig: 4 })}</td>
               {se(c)}
               <td className="mf-num">{fmtCi(c.ci)}</td>

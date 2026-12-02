@@ -41,7 +41,7 @@ export function DesignReports({ positionId, heading = false }) {
   return (
     <div className="fr-panel pp-rollup">
       {heading && <h2>Failure reports across the items</h2>}
-      <p className="fr-counts">
+      <p className="fr-counts text-muted sm">
         {data.reports_total === 0 ? "No failure reports on the items built from this product here yet."
           : `${data.reports_total} ${data.reports_total === 1 ? "report" : "reports"} across the items, ${data.open_reports} open.`}
       </p>

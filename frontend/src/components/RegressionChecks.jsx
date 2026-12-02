@@ -249,7 +249,7 @@ function ResidualPlots({ path, ph, unit }) {
             return (
               <div className="resid-panel" key={s.covariate}>
                 <p className="resid-name">{s.covariate}</p>
-                <p className="resid-p">
+                <p className="resid-p text-muted xs">
                   Coefficient {formatNumber(s.coef, { sig: 3 })}
                   {p != null && <> · test p {p < 0.001 ? "" : "= "}{fmtP(p)}</>}
                 </p>

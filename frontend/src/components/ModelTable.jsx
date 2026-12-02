@@ -669,7 +669,7 @@ function ParamsFields({ f }) {
       {!link && <Field label="Name"><TextInput value={f.name} onChange={(e) => f.setName(e.target.value)} /></Field>}
       {f.existing && (
         // A name already in Models: offer that model rather than saving a second one with the same name.
-        <p className="ml-existing" role="status">
+        <p className="ml-existing text-muted sm" role="status">
           Models already has “{f.existing.name}”{[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).length
             ? ` (${[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).join(", ")})` : ""}.{" "}
           <button type="button" className="link" onClick={f.useExisting} disabled={f.busy}>Use it here</button>
@@ -700,7 +700,7 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
            footer={(
              <>
                <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               {f.missing && !busy && <span className="ml-why">{f.missing}</span>}
+               {f.missing && !busy && <span className="ml-why text-muted sm">{f.missing}</span>}
                <button type="button" onClick={save} disabled={busy || !ok} aria-busy={busy || undefined}>
                  {busy ? "Saving…" : link ? "Save" : "Save and attach"}
                </button>
@@ -739,7 +739,7 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>
-      {f.missing && !busy && <p className="ml-why">{f.missing}</p>}
+      {f.missing && !busy && <p className="ml-why text-muted sm">{f.missing}</p>}
     </section>
   );
 }

@@ -68,7 +68,7 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
           </table>
         </div>
       )}
-      <dl className="mission-grid-key">
+      <dl className="mission-grid-key text-muted xs">
         {BLOCK_STATES.map((s) => (
           <div key={s.id}><dt>{s.label}</dt><dd>{s.title}.</dd></div>
         ))}
@@ -84,7 +84,7 @@ function StartChance({ phase, id, label, disabled, onChange }) {
   const bad = withStartChance(phase, id, text) == null;
   return (
     <div className="mission-grid-start" title="How often it starts when called on. One that fails to start has failed for the rest of the mission.">
-      <span className="mission-grid-start-k" aria-hidden="true">Chance it starts</span>
+      <span className="text-muted xs" aria-hidden="true">Chance it starts</span>
       <QuantityInput label={label} suffix="%" chars={4} min="0" max="100" value={text} disabled={disabled} invalid={bad}
                      onChange={(t) => {
                        setText(t);

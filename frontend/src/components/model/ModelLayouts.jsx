@@ -80,13 +80,13 @@ export function CheckCard({ question, term, tone, verdict, children, chart = fal
       <div className="mf-check-head">
         <h3 className="mf-check-q">
           {question}
-          {term && <span className="mf-check-term"> ({term})</span>}
+          {term && <span className="text-muted"> ({term})</span>}
         </h3>
         <VerdictChip tone={tone} />
       </div>
-      {verdict && <p className="mf-check-verdict">{verdict}</p>}
+      {verdict && <p className="mf-check-verdict text-muted sm">{verdict}</p>}
       <div className={chart ? "mf-check-plot" : "mf-check-body"}>{children}</div>
-      {footer && <div className="mf-check-foot">{footer}</div>}
+      {footer && <div className="mf-check-foot text-muted xs">{footer}</div>}
     </section>
   );
 }

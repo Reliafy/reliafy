@@ -163,9 +163,8 @@
 }
 .mf-check-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .mf-check-q { margin: 0; font-size: var(--fs-14); font-weight: 600; line-height: var(--lh-14); color: var(--text); }
-.mf-check-term { font-weight: 400; color: var(--text-secondary); }
 .mf-verdict { flex: none; }
-.mf-check-verdict { flex: none; margin: var(--space-1-5) 0 var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.mf-check-verdict { flex: none; margin: var(--space-1-5) 0 var(--space-1); }
 .mf-check-plot { flex: 1 1 auto; min-height: 140px; display: flex; flex-direction: column; }
 .mf-check-plot .plot-fill { min-height: 130px; }
 .mf-check-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: var(--fs-13); }
@@ -174,7 +173,7 @@
    to nothing on a laptop screen. */
 .mf-l3-side > .mf-check { flex: none; }
 .mf-l3-side > .mf-check > .mf-check-body { flex: none; }
-.mf-check-foot { flex: none; padding-top: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
+.mf-check-foot { flex: none; padding-top: var(--space-1-5); }
 .mf-check-foot .text-muted { margin: 0; }
 
 /* L5: a table that scrolls inside its card, a panel beside it. */
@@ -262,13 +261,12 @@
 .calc-cov-row .calc-cov-actions { display: inline-flex; gap: var(--space-1-5); align-items: center; margin-left: auto; }
 .calc-cov-row button.secondary.sm { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); }
 .calc-cov-row > .field-error { flex-basis: 100%; }
-.calc-cov-row .calc-cov-note { flex-basis: 100%; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.calc-cov-row .calc-cov-note { flex-basis: 100%; }
 
 /* Effects: the hazard-ratio chart and the effects in words. */
 .mf-effects-words { list-style: none; margin: 0; padding: 0; }
 .mf-effects-words li { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
 .mf-effects-words li:last-child { border-bottom: none; }
-.mf-effects-words .mf-effect-p { color: var(--text-secondary); }
 .mf-l1 .mf-effects-card { flex: 0 1 auto; max-height: 42%; }
 
 /* Condition and life. Risk now: the risk table and the chosen unit in words
@@ -369,9 +367,8 @@ html.print-layout .app.model-frame { height: auto !important; overflow: visible 
 /* The risk table (RiskTable.jsx): a unit's name and its figures stay on one
    line, so every row is one line high; a row with no risk says why across it. */
 tr.risk-row > td { white-space: nowrap; }
-tr.risk-row > td.joint-risk-why { white-space: normal; min-width: 240px; color: var(--text-secondary); }
+tr.risk-row > td.joint-risk-why { white-space: normal; min-width: 240px; }
 /* A chance's 90% upper bound under it in the risk table. */
-.joint-risk-up { display: block; font-size: var(--fs-12); color: var(--text-secondary); margin-top: var(--space-0-5); }
+.joint-risk-up { display: block; margin-top: var(--space-0-5); }
 /* ModelSetsInterval.jsx: the tasks whose interval rests on this model, a quiet line under the header. */
-.model-frame > .model-sets { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .model-frame > .model-sets .model-sets-moved { color: var(--warning-text); }
