@@ -194,6 +194,28 @@ for **99.73%** of the 72 h, on average.
 Spares that may not start when a running unit fails are a standby group's
 **Chance a spare starts** instead: that one counts at every switch-over.
 
+### How long until it first stops: Reliability
+
+Availability says how much of the time the system is up. The **Reliability** view, beside **Availability** at the
+top of the Calculator, answers the other question: how long until the system first goes down, and the chance it
+runs a chosen time without a stoppage. It's laid out like a non-repairable diagram's Calculator: **Out to** (a
+month, a year, five years, **Auto** or **Custom**) sets the horizon and the time the answer is read at, then the
+**chance of no stoppage** over it, the **mean time to first failure**, the **B10** and **B50** lives, the **design
+life** at the reliability you set, and the curve. **As of now** starts it from today's ages, with any block down
+now counted as in repair for as long as you say.
+
+Repairs count: one pump can fail and be repaired while its partner keeps the system up, so a redundant system
+lasts longer than the same diagram without repairs. In series no repair can come before the first stoppage, so
+the answer is the non-repairable one for the same lives. For example, a pump set (a controller with an MTBF of
+20,000 h and a mean repair of 8 h, then two pumps, either one enough, each with an MTBF of 2,000 h and a mean
+repair of 24 h), the chance of a week with no stoppage is **99.00%** from new, and **97.85%** with pump B 10 h
+into a repair.
+
+The note under the answer says how it was worked out. Blocks in series (any life models) or exponential lives and
+repairs are exact and free. Anything else is simulated, from thousands of histories: that's Pro, and the Free plan
+gets the quick, time-capped run. A confidence band from fitted blocks comes with the exact answer; tick
+**Confidence band** as on a non-repairable diagram.
+
 ## Reading the results
 
 ![Availability results: 99.384% in the long run, the weakest link and the best improvement](/guides/img/availability-07-results.png)

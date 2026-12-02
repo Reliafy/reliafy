@@ -5663,6 +5663,44 @@ def _repair_availability(db, user: dict, rbd, owners: list, repair_times, period
     return {"rbd_id": rbd.id, "name": rbd.name, "url": _url(f"/systems/b/{rbd.id}"), **out}
 
 
+def _first_failure_answer(db, user: dict, rbd, graph: dict, owners: list, head: dict, *, times, t_max,
+                          current_state, simulate, target_reliability, evaluate_at, confidence, b_lives,
+                          summary_only) -> dict[str, Any]:
+    """analyse rbd first_failure: a repairable diagram's time to its first system failure
+    (backend/routers/rbds.py first_failure_payload, the same answer and the same Pro gate as the app's)."""
+    from backend.routers.rbds import first_failure_payload
+    from backend.services.access import PERSONAL, AccessCtx
+
+    uid = user["uid"]
+    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_owners(uid),
+                     list_owners=uid, share_fallback=False)
+    state = ({nid: v.model_dump(exclude_none=True) for nid, v in current_state.items()} if current_state else None)
+    band = ({"level": confidence, "b_lives": b_lives, "times": [t for t in times or [] if t > 0][:8] or None}
+            if confidence is not None else None)
+    # Over MCP the simulation is asked for by calling (Free gets the quick one only with MCP_FREE_QUICK_SIMS).
+    status, payload = first_failure_payload(
+        db, actx, graph, rbd, owners, t_max=t_max, band=band, current_state=state,
+        target_reliability=target_reliability, evaluate_at=evaluate_at, at_times=list(times) if times else None,
+        simulate=simulate, quick=simulate is not False, surface="mcp")
+    if status != 200:
+        plan = user.get("mcp_plan", "pro")
+        if payload.get("code") == "pro_required" and plan != "pro":
+            _soft_refusal("pro_only")
+        return {**head, "kind": "first_failure", "available": False, "code": payload.get("code"),
+                "needs_simulation": bool(payload.get("needs_simulation")), "reason": payload.get("reason"),
+                "message": (_simulation_message(plan) if payload.get("code") == "pro_required" and plan != "pro"
+                            else payload.get("detail"))}
+    out = {**head, "available": True, **_reliability_summary(payload, graph, times), "kind": "first_failure",
+           "first_failure": payload.get("first_failure")}
+    if payload.get("simulation"):
+        out["simulation"] = payload["simulation"]
+    if payload.get("warnings"):
+        out["warnings"] = list(dict.fromkeys([*(head.get("warnings") or []), *payload["warnings"]]))
+    if not summary_only:
+        return out
+    return {**_summary_only(out), "kind": "first_failure", "first_failure": out["first_failure"]}
+
+
 def analyze_rbd(
     ctx: Context,
     rbd_id: Annotated[str, Field(description="An RBD id from list kind rbds or change rbd_create.")],
@@ -5734,6 +5772,12 @@ def analyze_rbd(
     period: Annotated[Optional[float], Field(gt=0, description=(
         "With with_repairs: the period (diagram unit) for the availability and downtime over it. Default: the "
         "mission's length where the diagram has phases, else a year."))] = None,
+    first_failure: Annotated[bool, Field(description=(
+        "Repairable: instead of availability, the reliability: the time to the first system failure (repairs "
+        "of redundant blocks before it count), from new or from current_state, in the non-repairable shape "
+        "(curve, mttf = mean time to first failure, b_life, reliability_at `times`, design_life with "
+        "target_reliability, confidence). first_failure.method: series or markov (exact, free) or simulated "
+        "(Pro)."))] = False,
 ) -> dict[str, Any]:
     """Analyse a saved diagram. Non-repairable: the reliability curve (~21 points; `times` for
     exact values), MTTF, B-lives, importance and cut sets; current_state for the remaining life from now,
@@ -5768,8 +5812,11 @@ def analyze_rbd(
         raise ToolError("conditional_age applies to non-repairable diagrams; this one is repairable "
                         "(analysed for availability). Drop it — t_max sets the window (and the simulated "
                         "horizon); current_state starts it from now.")
-    if graph.get("repairable") and (target_reliability is not None or confidence is not None
-                                    or evaluate_at is not None):
+    if first_failure and not graph.get("repairable"):
+        raise ToolError("first_failure is for repairable diagrams; a non-repairable diagram's reliability already "
+                        "is the time to its first failure. Drop it.")
+    if graph.get("repairable") and not first_failure and (target_reliability is not None or confidence is not None
+                                                          or evaluate_at is not None):
         raise ToolError("target_reliability, confidence and evaluate_at apply to non-repairable diagrams; this "
                         "one is repairable (analysed for availability).")
     if discount_rate is not None and not graph.get("repairable"):
@@ -5782,6 +5829,9 @@ def analyze_rbd(
         return _repair_availability(db, user, rbd, owners, repair_times, period)
     if repair_times or period is not None:
         raise ToolError("repair_times and period go with with_repairs=true (the availability with repairs).")
+    if first_failure and (with_repairs or discount_rate is not None):
+        raise ToolError("first_failure gives the time to the first system failure; with_repairs and discount_rate "
+                        "belong to the availability. Drop them.")
     placeholders = rbd_graph.placeholder_labels(graph)
     head = {"rbd_id": rbd.id, "name": rbd.name, "url": _url(f"/systems/b/{rbd.id}")}
     if placeholders:
@@ -5809,6 +5859,11 @@ def analyze_rbd(
             out["importance"] = out["importance"][:_TOP_BLOCKS]
         return out
     try:
+        if graph.get("repairable") and first_failure:
+            return _first_failure_answer(db, user, rbd, graph, owners, head, times=times, t_max=t_max,
+                                         current_state=current_state, simulate=simulate,
+                                         target_reliability=target_reliability, evaluate_at=evaluate_at,
+                                         confidence=confidence, b_lives=b_lives, summary_only=summary_only)
         if graph.get("repairable"):
             actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid,
                              read_owners=_owners(uid), list_owners=uid, share_fallback=False)

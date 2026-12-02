@@ -9257,6 +9257,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-avail .rs-details-body { display: flex; flex-direction: column; gap: var(--space-4); }
 .rbd-avail .rs-dl + * { margin-top: 0; }
 .rbd-window { gap: var(--space-3) var(--space-4); justify-content: flex-start; }
+/* A repairable diagram's two answers (Availability, Reliability) above their settings. */
+.rbd-view-switch { margin-bottom: var(--space-2); }
 /* Custom: one number and its unit, level with the presets. */
 .rbd-window-custom { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); }
 .rbd-window-custom input {

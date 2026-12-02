@@ -177,3 +177,17 @@ def native_usage_blocks() -> bool:
         except ImportError:
             _USAGE_BLOCKS = False
     return _USAGE_BLOCKS
+
+
+def first_failure_is_series(rbd) -> bool:
+    """Whether a repairable diagram's first system failure is worked out as a
+    series structure (every component alone fails the system, so no repair
+    comes before the first failure): the case where it equals the
+    non-repairable diagram's reliability. False where RePyability has no exact
+    route for it at all (it then refuses ``first_failure_sf``)."""
+    from repyability.rbd import _first_failure
+
+    try:
+        return bool(_first_failure._require_exact(rbd))
+    except NotImplementedError:
+        return False

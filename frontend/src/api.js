@@ -1143,11 +1143,12 @@ export async function reliabilityAgentStream(message, { fileId, sessionId, appro
 // with getRbdJob, whose ``result`` (when done) is the whole payload.
 // Non-repairable (#173): ``currentState`` ({nodeId: {failed: true} | {age}})
 // analyses the diagram as of now; ``targetReliability`` (e.g. 0.9) adds the
-// design life, the time the system reliability falls to it.
+// design life, the time the system reliability falls to it. ``firstFailure`` (repairable): the
+// reliability instead, the time to the first system failure, in the non-repairable result's shape.
 export function analyzeRbd(
   graph, tMax, covariates, conditionalAge,
   { rbdId = null, force = false, band = null, simulate = null, currentState = null, exact = false,
-    targetReliability = null, quick = false, runToken = null, evaluateAt = null, times = null } = {}
+    targetReliability = null, quick = false, runToken = null, evaluateAt = null, times = null, firstFailure = false } = {}
 ) {
   return request("/api/rbds/analyze", {
     method: "POST",
@@ -1168,6 +1169,7 @@ export function analyzeRbd(
       ...(times?.length ? { times } : {}),
       ...(quick ? { quick: true } : {}),
       ...(runToken ? { run_token: runToken } : {}),
+      ...(firstFailure ? { first_failure: true } : {}),
     }),
   });
 }
