@@ -15,5 +15,6 @@ A fold-out part of a form or panel: one quiet line, "› Title", that opens what
 - The summary is the answer, not a description: "1.5 h mechanic", not "Labour is set".
 - The line is `label` type (13/20 at 500) in `text-secondary`; the summary is `text` at 400 beside it, wrapping under the title on a narrow panel. The "›" turns when open. The body is indented `space-4` and its fields sit `space-3` apart.
 - It's a button with `aria-expanded`: Enter and Space open it, and the focus ring is the global one. Open, its body is a region named by the title.
+- Use it, not a native `<details>`, for any fold-out in the app (the native ones are to move onto it; see `../consolidation.md`, role 21).
 - Several folds in a row sit `space-1` apart, under one `Section` or ruled block; don't put a fold inside a fold.
 - A whole section that folds is a `Panel.Section` (see `panel.md`), not a `Fold` around a `Section`.

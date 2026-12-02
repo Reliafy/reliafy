@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import Switch from "./ui/Switch.jsx";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
@@ -806,8 +807,8 @@ function ChannelSettings({ ch, all, onSaved }) {
     }
   };
   return (
-    <details className="sg-settings">
-      <summary>Running speed{ch.rpm ? `: ${fmt(ch.rpm, 4)} rpm` : ""}{ch.speed_channel_id ? " (from a speed channel)" : ""}</summary>
+    <Fold className="sg-settings" title="Running speed"
+          summary={[ch.rpm ? `${fmt(ch.rpm, 4)} rpm` : "", ch.speed_channel_id ? "from a speed channel" : ""].filter(Boolean).join(", ")}>
       <form className="sg-band" onSubmit={save}>
         <label className="sg-field">Fixed speed, rpm
           <input type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} />
@@ -827,6 +828,6 @@ function ChannelSettings({ ch, all, onSaved }) {
           {speedChannels.length === 0 ? " There is no channel in rpm on this workspace yet: add one with the unit rpm." : ""}
         </p>
       </form>
-    </details>
+    </Fold>
   );
 }

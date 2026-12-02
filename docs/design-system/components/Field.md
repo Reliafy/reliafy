@@ -24,4 +24,8 @@ Without a `label`, `Checkbox` is the box alone (`.check-bare`): a row-select box
 
 A long `Select` takes `searchable`: a "Find…" box at the top of the list. Every word typed must appear in an option's name or hint; within each group the closest names come first (exact, then starts with, then holds the phrase), the closest match is highlighted, and Enter takes it (`selectSearch.js`).
 
+## To retire
+
+Every form field is `Field` with a shared control. The one-off field families are to go: `login-field` (used app-wide, not just at sign-in), `param-field`, `dist-field`, `sg-field`, `rbd-cost-field`, `calc-row-label`, `ft-field`, `lsa-field`, `rsw-field`, `ds-field`, `fcd-field`, and raw `<input>` and `<textarea>` in a form. A dense form will use a planned `compact` size, not its own class. A number with a unit is `QuantityInput` (never a hand-made unit span such as `cov-unit`, `xcn-unit` or `rbd-plan-with-suffix`, nor `PercentField`'s own %). Never add a new `*-field` class. See `../consolidation.md` (role 1).
+
 Errors say what to do ("Enter a time above 0."), not what went wrong in code.

@@ -12,6 +12,8 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { parseAdd, reportHref } from "../reportComposer.js";
 import Loading from "../components/ui/Loading.jsx";
+import Panel from "../components/Panel.jsx";
+import "../components/HomePanel.css";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
 const ReportPreview = lazy(() => import("../components/ReportPreview.jsx"));
@@ -44,15 +46,14 @@ const LINK_KIND = {
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function Panel({ id, title, all, children }) {
+// One list on the page: an inline Panel (its title, "All … →" at the right) with the table in a
+// section of its own.
+function ReportsPanel({ title, all, children }) {
   return (
-    <section aria-labelledby={id} className="home-card reports-panel">
-      <div className="recent-models-head">
-        <h2 id={id}>{title}</h2>
-        {all && <Link to={all.to}>{all.label} →</Link>}
-      </div>
-      {children}
-    </section>
+    <Panel mode="inline" className="home-panel reports-panel" title={title} headingLevel={2}
+           aside={all && <Link className="home-panel-all" to={all.to}>{all.label} →</Link>}>
+      <Panel.Section label={title}>{children}</Panel.Section>
+    </Panel>
   );
 }
 
@@ -61,7 +62,7 @@ function Panel({ id, title, all, children }) {
 // A team's reports are the team's: every member sees them.
 function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
   return (
-    <Panel id="reports-own" title={team ? `${team}'s reports` : "Your reports"}>
+    <ReportsPanel title={team ? `${team}'s reports` : "Your reports"}>
       {error ? <LoadFailed what="Couldn't load your reports." error={error} onRetry={onRetry} /> : rows === null ? (
         <Loading card />
       ) : rows.length === 0 ? (
@@ -99,7 +100,7 @@ function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
           </table>
         </div>
       )}
-    </Panel>
+    </ReportsPanel>
   );
 }
 
@@ -114,7 +115,7 @@ function SavedAnalyses() {
   }, [attempt]);
   const open = (id) => navigate(`/strategy/analyses/${id}`);
   return (
-    <Panel id="reports-analyses" title="Saved analyses" all={{ to: "/strategy", label: "Strategy" }}>
+    <ReportsPanel title="Saved analyses" all={{ to: "/strategy", label: "Strategy" }}>
       {error ? <LoadFailed what="Couldn't load your saved analyses." error={error} onRetry={() => setAttempt((n) => n + 1)} />
         : rows === null ? (
         <Loading card />
@@ -148,7 +149,7 @@ function SavedAnalyses() {
           </table>
         </div>
       )}
-    </Panel>
+    </ReportsPanel>
   );
 }
 
@@ -172,7 +173,7 @@ function SharedLinks({ reports, inTeam }) {
     ? (reports || []).find((r) => r.id === l.artifact_id)?.title || "Untitled report"
     : names[`${l.collection}:${l.artifact_id}`] || "Untitled");
   return (
-    <Panel id="reports-links" title="Shared links">
+    <ReportsPanel title="Shared links">
       {error ? <LoadFailed what="Couldn't load your shared links." error={error} onRetry={() => setAttempt((n) => n + 1)} />
         : links === null ? (
         <Loading card />
@@ -223,7 +224,7 @@ function SharedLinks({ reports, inTeam }) {
           </table>
         </div>
       )}
-    </Panel>
+    </ReportsPanel>
   );
 }
 

@@ -41,7 +41,7 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 
 `Panel.Footer`: children (the actions), `status`, `danger` (`{ label, onClick, disabled? }`).
 
-`boundText({ lo, hi, unit, level, side })` writes a bound the one way: "7,150–9,870 h · 90% two-sided", or "≥ 1,640 h · 90% one-sided" for a B-life (a lower bound on life). A bound wraps only at its " · ".
+`boundText({ lo, hi, unit, level, side })` writes a bound in the row form (the README's bound rule; the planned `formatBound` in `format.js` will write it, and the sentence form used in running text): "7,150–9,870 h · 90% two-sided", or "≥ 1,640 h · 90% one-sided" for a B-life (a lower bound on life). A bound wraps only at its " · ".
 
 ## Rules
 
@@ -58,3 +58,6 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 - The Explorer's row panels: the RCM and FME(C)A details, an RCM position, a life model, a measuring point, a mission, a task (its form), a work package, trade rates, and the empty "Pick a row" panel.
 - The model page's side column (`LifeAside`, a compact inline Panel).
 - The calculators' side rails (a compact inline Panel per card: Inputs, Parameters, Life on this schedule, Over a window, Next failure, From now on, Enter a unit, a regression model's Life): `Calculator`, `TvcResult`, `AltCalculator`, `JointResultView`, `RecurrentCalculator`, `RegressionLife`. Their shared rules are in `CalcRail.css` and `calcRail.js`.
+- A library entry's detail, opened in place (a compact inline Panel: its first rows or its parameters; the owner's Update from the original and Remove in the footer).
+- The dataset page's side column, "Models from this dataset" (a compact inline Panel).
+- The lists on Forecasts (Fleets, Position classes) and Reports (Your reports, Saved analyses, Shared links): an inline Panel each, the table in a section.

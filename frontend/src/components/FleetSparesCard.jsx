@@ -1,4 +1,5 @@
 // A fleet forecast's spares answer (#31, #297): the replacement part's lead time
+import Fold from "./ui/Fold.jsx";
 // and service level (saved with the fleet, in its periods) give how many to hold,
 // when to reorder and the chance the stock in hand runs out, read off the
 // forecast's own distribution.
@@ -94,8 +95,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
           />
           {answer.year && <YearAnswer year={answer.year} />}
           <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
-          <details>
-            <summary className="lib-date">Stock to hold by {label.replace(/s$/i, "")}</summary>
+          <Fold className="spares-by-period-fold" title={`Stock to hold by ${label.replace(/s$/i, "")}`}>
             <div className="maint-scroll"><table className="mini-table spares-by-period">
               <thead><tr><th>{label[0].toUpperCase() + label.slice(1).replace(/s$/i, "")}</th><th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
               <tbody>
@@ -105,7 +105,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
                 ))}
               </tbody>
             </table></div>
-          </details>
+          </Fold>
           <div className="mt-2">
             <button className="secondary" onClick={() => saveText(fleetSparesCsv(answer, { fleet: fleet.name, periodLabel: label }),
               fileName(fleet.name))}>Export spares plan (CSV)</button>

@@ -2,6 +2,8 @@
 
 The one chart. Every chart in the app is `components/Plot.jsx` (Plotly's basic build) wearing the shared theme (`frontend/src/plotTheme.js`), so a call site sets only what is particular to its chart: its traces, axis titles and any fixed range. Colours and roles follow **Charts** in the README.
 
+Every trace takes its colour and style from the role helpers in `plotTheme.js`; never a raw trace, a hand-built `tonexty` band, a legend placed by hand or a bar chart drawn in CSS. See `../consolidation.md` (role 15).
+
 ## Props
 
 `data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
