@@ -21,13 +21,13 @@ test("chances read with enough figures near 0 and 100%", () => {
 test("the card's lines: the chance with its one-sided upper bound, none, and the time to it", () => {
   const lines = nextFailureLines(RES, "hours");
   assert.deepEqual(lines[0], { label: "Chance of a failure in the next 1,000 hours", value: "98.8%",
-    bound: "at most 99.63% (90% one-sided)" });
+    bound: "≤ 99.63% · 90% one-sided" });
   assert.equal(lines[1].value, "1.16%");
-  assert.equal(lines[1].bound, "at least 0.371% (90% one-sided)");
+  assert.equal(lines[1].bound, "≥ 0.371% · 90% one-sided");
   assert.equal(lines[2].value, "4.457");
   const med = lines.find((l) => l.label.startsWith("Median"));
   assert.equal(med.value, "159.9 hours");
-  assert.equal(med.bound, "at least 129 hours (90% one-sided)");
+  assert.equal(med.bound, "≥ 129 hours · 90% one-sided");
 });
 
 test("a model with no fit uncertainty gives no bound", () => {

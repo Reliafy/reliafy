@@ -170,7 +170,7 @@ const PATTERNS = {
   infant_mortality: "Early-life failures",
 };
 
-// The usual B-life of a fit, with its stored lower bound: "B10 582 hours (≥ 467 at 90%, one-sided)".
+// The usual B-life of a fit, with its stored lower bound: "B10 582 hours (at least 467, 90% one-sided)".
 // Every B-life says its bound is one-sided (the house rule: life bounds are 90% one-sided).
 function bLifeWords(result, label = "B10") {
   const life = result?.life;

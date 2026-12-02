@@ -2,8 +2,7 @@
 // of a failure within a time ahead and the time to its next failure, from the
 // server's answer (backend.recurrent.next_failure, the same numbers as the
 // analyse next_failure tool). Each line is { label, value, bound?, title? }.
-import { formatNumber } from "./format.js";
-import { levelPct } from "./levels.js";
+import { formatBound, formatNumber } from "./format.js";
 
 // A chance as a percentage with enough figures to read a small one
 // ("1.16%", "98.8%", "99.96%").
@@ -17,7 +16,10 @@ export function chanceText(p) {
 export function nextFailureLines(res, unit = "") {
   if (!res) return [];
   const u = unit ? ` ${unit}` : "";
-  const level = levelPct(res.level ?? 0.9);
+  const level = res.level ?? 0.9;
+  // Each bound in the row form under its value (format.md): "≤ 99.63% · 90% one-sided".
+  const chanceBound = (side, b) => (b != null ? formatBound(null, { [side]: chanceText(b) }, { side, level }) : null);
+  const timeBound = (lo) => (lo != null ? formatBound(null, { lower: lo }, { side: "lower", level, unit, fmt: (n) => formatNumber(n, { sig: 3 }) }) : null);
   const lines = [];
   const w = res.within?.[0];
   if (w) {
@@ -25,12 +27,12 @@ export function nextFailureLines(res, unit = "") {
     lines.push({
       label: `Chance of a failure in the next ${formatNumber(w.time_ahead)}${u}`,
       value: chanceText(w.prob_failure),
-      bound: up != null ? `at most ${chanceText(up)} (${level} one-sided)` : null,
+      bound: chanceBound("upper", up),
     });
     lines.push({
       label: "Chance of none",
       value: chanceText(1 - w.prob_failure),
-      bound: up != null ? `at least ${chanceText(1 - up)} (${level} one-sided)` : null,
+      bound: chanceBound("lower", up != null ? 1 - up : null),
     });
     if (w.expected_failures != null) {
       lines.push({ label: "Expected failures in that time", value: formatNumber(w.expected_failures, { sig: 4 }) });
@@ -41,7 +43,7 @@ export function nextFailureLines(res, unit = "") {
     lines.push({
       label: "Median time to the next failure",
       value: `${formatNumber(med.time_ahead, { sig: 4 })}${u}`,
-      bound: med.time_ahead_lower != null ? `at least ${formatNumber(med.time_ahead_lower, { sig: 3 })}${u} (${level} one-sided)` : null,
+      bound: timeBound(med.time_ahead_lower),
       title: "Half the chance of a failure by then",
     });
   }
@@ -50,7 +52,7 @@ export function nextFailureLines(res, unit = "") {
     lines.push({
       label: "1-in-10 chance of a failure by",
       value: `${formatNumber(b10.time_ahead, { sig: 4 })}${u}`,
-      bound: b10.time_ahead_lower != null ? `at least ${formatNumber(b10.time_ahead_lower, { sig: 3 })}${u} (${level} one-sided)` : null,
+      bound: timeBound(b10.time_ahead_lower),
     });
   }
   if (res.mean_time_to_next_failure != null) {
