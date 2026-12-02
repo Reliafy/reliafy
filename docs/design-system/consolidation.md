@@ -134,10 +134,10 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** `tp-icon-btn` (defined three times), `rw-x` (30px, off the control grid), `rbd-icon-btn`, `chat-iconbtn`, `modal-close` and about 8 more.
 - **Size:** small to medium.
 
-### 19. Toasts: `planned` (priority 2)
+### 19. Toasts: `done`
 
-- **Use:** `Toast` (planned, [`components/Toast.md`](components/Toast.md)), grown from `DeletedToast`.
-- **Retire:** `.rcm-toast` (rule for rule the same as `.undo-toast`), `.undo-toast` as its own class, `pred2-toast`, `rbd-tb-flash`.
+- **Use:** `Toast` (built; see [`components/Toast.md`](components/Toast.md)), with `placement` screen, inline or toolbar. `DeletedToast` is a Toast with the delete's Undo.
+- **Retired:** `.rcm-toast` (rule for rule the same as `.undo-toast`), `.undo-toast` as its own class, `pred2-toast`, `rbd-tb-flash`, and their CSS. `toast.test.js` fails if any of them, or a new `*-toast` class, comes back.
 - **Size:** small.
 
 ### 20. Segmented and toggle groups: `planned` (priority 2)

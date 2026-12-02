@@ -8905,17 +8905,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 }
 .ref-link:hover { color: var(--accent-text); border-color: var(--accent); background: none; }
 
-/* RBD builder: what an action just did ("Added Pump B alongside Pump A, in
-   parallel.", "Saved."), in the toolbar between the settings and the actions,
-   off the canvas so it never covers a block. It fills the gap and wraps to two
-   lines at most, so the toolbar doesn't jump. */
-.rbd-tb-flash {
-  flex: 1 1 0; min-width: 0; align-self: center;
-  font-size: var(--fs-13); font-weight: 600; color: var(--accent-text); line-height: var(--lh-13); text-align: right;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.rbd-tb-flash:empty { display: none; }
-
 /* RBD junction — a k-node with n = 1, drawn as a bare dot rather than a full
    "1-out-of-k voting" block. Same node type and same maths (a perfectly reliable
    gate); it only merges branches, so it needs no room for a non-repairable model. */
@@ -9585,7 +9574,7 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .rbd-builder.is-narrow .rbd-settings-summary { display: none; }
 .rbd-builder.is-narrow .rbd-canvas .react-flow__minimap { display: none; }
 /* What an action did floats under the toolbar's row (the toolbar never wraps). */
-.rbd-builder.is-narrow .rbd-tb-flash {
+.rbd-builder.is-narrow .toast-toolbar {
   position: absolute; top: calc(100% - var(--space-2)); left: 0; right: 0; z-index: calc(var(--z-sticky) + 3); flex: none; text-align: left;
   background: var(--bg-surface); padding: 2px var(--space-2); border-radius: var(--radius-md); pointer-events: none;
 }

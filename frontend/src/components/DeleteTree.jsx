@@ -6,6 +6,7 @@ import {
 } from "../rcmDelete.js";
 import { FormModal } from "./MaintenanceParts.jsx";
 import { hasOpenLayer } from "../fullScreen.js";
+import Toast from "./ui/Toast.jsx";
 import "./DeleteTree.css";
 
 // Delete… on a position or location (the Explorer's row menu, the Assets and
@@ -109,13 +110,6 @@ export function DeletedToast({ deleted, onClose, onRestored }) {
     }
     busy.current = false;
   };
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    if (state.busy) return undefined;
-    const t = setTimeout(() => close.current(), state.text ? 5000 : 12000);
-    return () => clearTimeout(t);
-  }, [state]);
   useEffect(() => {
     if (state.text) return undefined;
     const onKey = (e) => {
@@ -127,13 +121,9 @@ export function DeletedToast({ deleted, onClose, onRestored }) {
     return () => window.removeEventListener("keydown", onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={"undo-toast" + (state.tone === "error" ? " error" : "")} role="status">
-      <span>{state.text || deleted.text}</span>
-      {!state.text && (
-        <button type="button" className="secondary sm" onClick={undo} disabled={state.busy}
-                title="Undo (Ctrl+Z or Cmd+Z)">{state.busy ? "Undoing…" : "Undo"}</button>
-      )}
-      <button type="button" className="undo-toast-x" onClick={onClose} aria-label="Dismiss">✕</button>
-    </div>
+    <Toast message={state.text || deleted.text} onClose={onClose}
+           duration={state.busy ? null : state.text ? 5000 : 12000}
+           tone={state.tone === "error" ? "danger" : null}
+           action={state.text ? null : { label: "Undo", busyLabel: "Undoing…", busy: state.busy, onSelect: undo, title: "Undo (Ctrl+Z or Cmd+Z)" }} />
   );
 }

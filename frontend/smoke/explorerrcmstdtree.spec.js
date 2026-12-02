@@ -272,7 +272,7 @@ test("row menus: add a standard, a failure under it, change a failure's standard
   await expect(high).toHaveCount(0);
   fn = await readFn(request, p.balance.id);
   expect(fn.standards.length).toBe(2);
-  await page.locator(".rcm-toast").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
   await expect(high).toBeVisible();
   fn = await readFn(request, p.balance.id);
   expect(fn.standards.length).toBe(3);

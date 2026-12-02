@@ -162,7 +162,7 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   await expect(dialog).toHaveCount(0);
   await expect(row(page, `Menu heater ${tag}`)).toHaveCount(0);
   await expect(row(page, `Menu heating ${tag}`)).toHaveAttribute("aria-selected", "true");
-  await page.locator(".rcm-toast").getByRole("button", { name: "Dismiss" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Dismiss" }).click();
 
   // Pin this branch still works from the same menu.
   menu = await menuOf(page, `Menu heating ${tag}`);

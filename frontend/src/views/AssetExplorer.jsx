@@ -150,6 +150,7 @@ import "./AssetExplorer.css";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { classFields, classKey } from "../positionClass.js";
 import Loading from "../components/ui/Loading.jsx";
+import Toast from "../components/ui/Toast.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatCount } from "../format.js";
 
@@ -551,6 +552,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     const d = location.state?.deleted;
     if (!d) return;
     setToast({ text: d.text, restore: { kind: d.kind, id: d.id, name: d.name }, at: Date.now() });
+    announce(`${d.text} Press Control Z to undo.`);
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [location.state]); // eslint-disable-line react-hooks/exhaustive-deps
   // So does a few words about what was just added (Products' ready-made product):
@@ -559,7 +561,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     const note = location.state?.note;
     if (!note?.text) return;
     if (note.fade) say(note.text, "ok", { fade: true });
-    else setToast({ text: note.text, stay: true, at: Date.now() });
+    else {
+      setToast({ text: note.text, stay: true, at: Date.now() });
+      announce(note.text);
+    }
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [location.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -664,11 +669,6 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const [measuring, setMeasuring] = useState(null);
   const [spoken, setSpoken] = useState("");
   const announce = useCallback((text) => setSpoken((was) => (was === text ? `${text}\u00a0` : text)), []);
-  useEffect(() => {
-    if (!toast || toast.busy || toast.stay) return undefined; // stay: more to read, there until dismissed
-    const t = setTimeout(() => setToast((x) => (x === toast ? null : x)), toast.undo || toast.restore ? 12000 : 5000);
-    return () => clearTimeout(t);
-  }, [toast]);
   // By Classes: the item-class taxonomy, read with the tree (and again after each change). Until
   // it's in, the tree is empty rather than every position under "No class" for a moment.
   const [classTree, setClassTree] = useState(null);
@@ -4052,14 +4052,14 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
         </div>
       )}
       {toast && (
-        <div className={"rcm-toast" + (toast.tone === "error" ? " error" : "")}>
-          <span>{toast.text}</span>
-          {(toast.undo?.length > 0 || (toast.restore && !toast.undo)) && (
-            <button type="button" className="secondary sm" onClick={undoMove} disabled={toast.busy}
-                    title="Undo (Ctrl+Z or Cmd+Z)">{toast.busy ? "Undoing…" : "Undo"}</button>
-          )}
-          <button type="button" className="rcm-toast-x" onClick={() => setToast(null)} aria-label="Dismiss">✕</button>
-        </div>
+        // The page's own live region (spoken) says what happened, so the toast stays quiet.
+        // Busy, or with more to read (stay), it stays until dismissed; one with Undo stays longer.
+        <Toast key={toast.at} message={toast.text} live={false} onClose={() => setToast(null)}
+               tone={toast.tone === "error" ? "danger" : null}
+               duration={toast.busy || toast.stay ? null : toast.undo || toast.restore ? 12000 : 5000}
+               action={(toast.undo?.length > 0 || (toast.restore && !toast.undo))
+                 ? { label: "Undo", busyLabel: "Undoing…", busy: toast.busy, onSelect: undoMove, title: "Undo (Ctrl+Z or Cmd+Z)" }
+                 : null} />
       )}
       {modelModal?.kind === "library" && (
         <LibraryAttachModal position={modelModal.position} onClose={() => setModelModal(null)}
