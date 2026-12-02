@@ -23,6 +23,7 @@ import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
 
 // ---- on a location, position or item ----------------------------------------------------------
 
@@ -57,16 +58,16 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
               <span className="maint-chip-actions">
                 {e.own ? (
                   <>
-                    <button className="crumb-link" onClick={() => setModal({ entry: e })}>edit</button>
-                    <button className="crumb-link" onClick={() => act({ conditionId: e.condition.id, action: "remove" })}>remove</button>
+                    <Button variant="link" size="sm" onClick={() => setModal({ entry: e })}>edit</Button>
+                    <Button variant="link" size="sm" onClick={() => act({ conditionId: e.condition.id, action: "remove" })}>remove</Button>
                   </>
                 ) : (
                   <>
                     {e.condition.kind === "value" && (
-                      <button className="crumb-link" onClick={() => setModal({ entry: { ...e, own: false } })}>own value</button>
+                      <Button variant="link" size="sm" onClick={() => setModal({ entry: { ...e, own: false } })}>own value</Button>
                     )}
                     {target.kind !== "Interface" && (
-                      <button className="crumb-link" onClick={() => act({ conditionId: e.condition.id, action: "exclude" })}>exclude</button>
+                      <Button variant="link" size="sm" onClick={() => act({ conditionId: e.condition.id, action: "exclude" })}>exclude</Button>
                     )}
                   </>
                 )}
@@ -79,7 +80,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
               <span className="text-muted"><SourceLink entry={e} /></span>
               {e.own && (
                 <span className="maint-chip-actions">
-                  <button className="crumb-link" onClick={() => act({ conditionId: e.condition.id, action: "remove" })}>undo</button>
+                  <Button variant="link" size="sm" onClick={() => act({ conditionId: e.condition.id, action: "remove" })}>undo</Button>
                 </span>
               )}
             </li>
@@ -102,12 +103,12 @@ export function ConnectionConditions({ connection, name, onChanged }) {
       {own.map((e) => (
         <span key={e.condition.id} className="maint-chip maint-chip-small">
           {conditionText(e)}
-          <button className="crumb-link" aria-label={`Remove ${e.condition.name}`}
+          <Button variant="link" size="sm" aria-label={`Remove ${e.condition.name}`}
                   onClick={() => setTargetCondition(connection.id, { conditionId: e.condition.id, action: "remove" })
-                    .then(onChanged).catch(() => onChanged())}>×</button>
+                    .then(onChanged).catch(() => onChanged())}>×</Button>
         </span>
       ))}
-      <button className="crumb-link" onClick={() => setModal(true)}>add condition</button>
+      <Button variant="link" size="sm" onClick={() => setModal(true)}>add condition</Button>
       {modal && <ConditionModal target={target} view={{ conditions: own }} onClose={() => setModal(false)}
                                 onDone={() => { setModal(false); onChanged(); }} />}
     </>

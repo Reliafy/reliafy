@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, sentence } from "../plotTheme.js";
 import Logo from "../components/Logo.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
 import { useAuth } from "../AuthProvider.jsx";
 import ResultView from "../components/ResultView.jsx";
 import JointResultView from "../components/JointResultView.jsx";
@@ -425,12 +426,10 @@ export default function PublicArtifact() {
         )}
         {data && data.collection !== "reports" && data.collection !== "models" && data.collection !== "degradation_models" && data.collection !== "recurrent_models" && (
           <div className="app public-app">
-            <header>
-              <div>
-                <div className="crumb">{KIND_LABEL[data.collection] || "Analysis"} · shared by {data.shared_by}</div>
-                <h1>{data.artifact.name}</h1>
-              </div>
-            </header>
+            <PageHeader
+              title={data.artifact.name}
+              meta={<>{KIND_LABEL[data.collection] || "Analysis"} · shared by {data.shared_by}</>}
+            />
             <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} />
           </div>
         )}

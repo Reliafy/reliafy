@@ -24,6 +24,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDecimals } from "../format.js";
 import LoadFailed from "./LoadFailed.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
 // Consumables (salt added to the pool; acid; a stabiliser): the Measurements
 // tab's monthly bars, the dialogs to record a use (Record use…: another date,
 // the cost, a note) and to add a consumable at a position (Add a consumable…:
@@ -209,7 +210,7 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
             ))}
           </ul>
         ) : (
-          <EmptyState inline>Nothing added yet. <button type="button" className="crumb-link" onClick={() => setModal("use")}>Record the first addition</button>.</EmptyState>
+          <EmptyState inline>Nothing added yet. <Button variant="link" size="sm" onClick={() => setModal("use")}>Record the first addition</Button>.</EmptyState>
         )}
       </Panel.Section>
       {modal === "use" && <ConsumableUseModal consumable={c} onClose={() => setModal(null)} onDone={(row) => { setState((s) => ({ ...s, row })); setModal(null); }} />}

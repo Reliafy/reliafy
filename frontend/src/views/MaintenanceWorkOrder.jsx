@@ -30,6 +30,7 @@ import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Button from "../components/ui/Button.jsx";
 
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
@@ -115,7 +116,7 @@ export default function MaintenanceWorkOrder() {
             </label>
             <span className="text-muted">{wo.assignee ? `Assigned to ${wo.assignee}` : "Not assigned"}
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
-            <button className="crumb-link" onClick={() => setModal("edit")}>Change</button>
+            <Button variant="link" size="sm" onClick={() => setModal("edit")}>Change</Button>
           </div>
         </Panel.Section>
       )}
@@ -351,7 +352,7 @@ function CostsCard({ wo, onChanged }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}><td>{r.what}</td><td className="text-muted sm">{r.detail}</td><td>{money(r.cost)}</td>
-                <td><button className="crumb-link" onClick={() => remove(r.id)}>remove</button></td></tr>
+                <td><Button variant="link" size="sm" onClick={() => remove(r.id)}>remove</Button></td></tr>
             ))}
             <tr><td><strong>Total</strong></td><td className="text-muted sm">{t.hours} h</td><td><strong>{money(t.total)}</strong></td><td /></tr>
           </tbody>

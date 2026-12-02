@@ -48,7 +48,7 @@ export default function StrategyAnalysisPage() {
   if (error) {
     return (
       <div className="app">
-        <header><h1>Saved analysis</h1></header>
+        <PageHeader crumbs={[{ label: "Strategy", to: "/strategy" }]} title="Saved analysis" />
         <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to="/strategy" label="See all saved analyses" />
       </div>
     );

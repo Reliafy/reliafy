@@ -1,0 +1,77 @@
+/* Breadcrumbs (components/ui/Breadcrumbs.jsx; docs/design-system/components/Breadcrumbs.md):
+   the one breadcrumb, above a page title (PageHeader) or alone in a pane. */
+.crumb {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin-bottom: var(--space-2);
+  min-width: 0;
+}
+.crumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0-5) 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.crumb-step, .crumb-lead { display: inline-flex; align-items: baseline; min-width: 0; }
+.crumb-lead { gap: var(--space-1-5); margin-right: var(--space-1-5); }
+.crumb-sep { flex: none; color: var(--text-tertiary); padding: 0 var(--space-1-5); }
+.crumb-here { color: inherit; }
+
+.crumb-link {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  letter-spacing: inherit;
+  text-decoration: none;
+  text-align: left;
+}
+/* Text-link hover: darken + underline, never the global button fill
+   (:not(:disabled) beats that rule). */
+.crumb-link:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* In a pane's heading: 12px, no space under it. */
+.crumb-sm { font-size: var(--fs-12); line-height: var(--lh-12); margin-bottom: 0; }
+
+/* One line ("shrink" and "fold"), clipped so a caller can measure what
+   doesn't fit and fold it into a "…" step; padded for a focus ring. */
+.crumb-shrink, .crumb-fold {
+  overflow: hidden;
+  padding: var(--space-0-5);
+  margin: calc(-1 * var(--space-0-5));
+}
+.crumb-shrink .crumb-list, .crumb-fold .crumb-list { flex-wrap: nowrap; white-space: nowrap; }
+.crumb-shrink .crumb-lead, .crumb-fold .crumb-lead { flex: none; }
+.crumb-shrink :is(.crumb-link, .crumb-here), .crumb-fold :is(.crumb-link, .crumb-here) {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* shrink: each step shrinks (the nearest one last) so every step stays on
+   show and can be clicked; the full name is in its tooltip. */
+.crumb-shrink .crumb-step { flex: 0 4 auto; min-width: 2em; }
+.crumb-shrink .crumb-step:last-child { flex-shrink: 1; min-width: 3em; }
+/* fold: steps keep their whole names; only the nearest is cut short, and the
+   caller folds the ones above into "…" while they don't fit. */
+.crumb-fold .crumb-step { flex: none; max-width: 100%; }
+.crumb-fold .crumb-step:last-child { flex: 0 1 auto; min-width: min(100%, 8em); }
+
+/* The Explorer's 47px heading row can't grow, so its one-line crumbs keep no
+   phone touch padding (as before). */
+.crumb-sm.crumb-shrink .crumb-link { padding-block: 0; margin-block: 0; }

@@ -23,6 +23,7 @@ import Fold from "./ui/Fold.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
 
 // Shared pieces for the Reliafy Maintenance pages.
 
@@ -244,8 +245,8 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                     <button className="sm secondary" onClick={() => setConfirming(null)}>Keep</button>
                   </span>
                 ) : (
-                  <button className="crumb-link" onClick={() => setConfirming(d.id)}
-                          aria-label={`Remove ${d.title}`}>remove</button>
+                  <Button variant="link" size="sm" onClick={() => setConfirming(d.id)}
+                          aria-label={`Remove ${d.title}`}>remove</Button>
                 )}
               </li>
             );
@@ -394,7 +395,7 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
             <td title={unit === "days" ? daysTitle(r) : useLifeTitle(r)}>{daysText(r)}</td>
             <td>{lifeOutcomeText(r, fmtDate)}</td>
             <td className="text-muted sm">{r.failure_mode || "—"}</td>
-            {onFix && <td><button className="crumb-link" onClick={() => onFix(r)}>Fix</button></td>}
+            {onFix && <td><Button variant="link" size="sm" onClick={() => onFix(r)}>Fix</Button></td>}
           </tr>
         ))}
       </tbody>

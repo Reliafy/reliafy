@@ -53,6 +53,7 @@ import { panelMode } from "./panel.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
+import Breadcrumbs from "./ui/Breadcrumbs.jsx";
 
 // The RCM worksheet's pieces, drawn by the Explorer's RCM tab (the asset tree
 // and the RCM as one table, TreePane): the level icons, a cell and its
@@ -1153,17 +1154,15 @@ function Crumbs({ up, onSelect }) {
   }, []);
   const shown = all ? up : up.slice(skip);
   return (
-    <nav ref={box} className={"rw-crumbs" + (all ? " all" : "")} aria-label="Inside" title={path}>
-      <span className="rw-in">in</span>
-      {!all && skip > 0 && (
-        <button type="button" className="link rw-crumb-more" aria-label={`Show the whole way up: ${path}`} onClick={() => setAll(true)}>…</button>
-      )}
-      {shown.map((a) => (
-        <button key={a.key} type="button" className="link" onClick={() => onSelect(a.key)} title={nameOf(a) || undefined}>
-          {nameOf(a) || `(${LEVEL_OF[a.type].label.toLowerCase()})`}
-        </button>
-      ))}
-    </nav>
+    <Breadcrumbs ref={box} label="Inside" title={path} fit={all ? "wrap" : "fold"}
+      lead={<span>in</span>}
+      items={[
+        !all && skip > 0 && { key: "…", label: "…", ariaLabel: `Show the whole way up: ${path}`, onClick: () => setAll(true) },
+        ...shown.map((a) => ({
+          key: a.key, onClick: () => onSelect(a.key), title: nameOf(a) || undefined,
+          label: nameOf(a) || `(${LEVEL_OF[a.type].label.toLowerCase()})`,
+        })),
+      ]} />
   );
 }
 

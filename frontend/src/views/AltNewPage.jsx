@@ -24,6 +24,7 @@ import {
 import { codedStatusNote } from "../readingCodes.js";
 import { fileStem } from "../datasetGuess.js";
 import { InlineError } from "../components/ui/Callout.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
 
 // A thermal model's temperature must be absolute: the unit is asked, and °C or
 // °F are converted to kelvin before the fit.
@@ -264,17 +265,11 @@ export default function AltNewPage() {
 
   return (
     <div className="app">
-      <header>
-        <div>
-          <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Models</button> /{" "}
-            <button className="crumb-link" onClick={() => navigate("/models/alt")}>Accelerated life</button> /{" "}
-            <b>New model</b>
-          </div>
-          <h1>New accelerated-life model</h1>
-          <p>Pick data, choose a distribution, a life-stress relationship and its stresses, then fit and save.</p>
-        </div>
-      </header>
+      <PageHeader
+        crumbs={[{ label: "Models", to: "/models" }, { label: "Accelerated life", to: "/models/alt" }]}
+        title="New accelerated-life model"
+        meta="Pick data, choose a distribution, a life-stress relationship and its stresses, then fit and save."
+      />
 
       <div className="card fit-flow">
         <div className="fit-flow-head">{stepper}</div>

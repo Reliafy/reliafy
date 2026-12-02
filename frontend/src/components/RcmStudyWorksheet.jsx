@@ -20,6 +20,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Breadcrumbs from "./ui/Breadcrumbs.jsx";
 
 // The RCM study's worksheet as an outline grid: the study's hierarchy in the
 // first column (function → functional failure → failure mode: indent, arrow,
@@ -360,14 +361,10 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
     );
   };
   const crumbs = up.length > 0 && (
-    <nav className="rsw-crumbs" aria-label="Inside">
-      {up.map((a) => (
-        <button key={a.key} type="button" className="link" onClick={() => onSelect(a.key)}
-                title={nameOf(a) || undefined}>
-          {nameOf(a) || `(${LEVEL_OF[a.type].label.toLowerCase()})`}
-        </button>
-      ))}
-    </nav>
+    <Breadcrumbs label="Inside" size="sm" items={up.map((a) => ({
+      key: a.key, onClick: () => onSelect(a.key), title: nameOf(a) || undefined,
+      label: nameOf(a) || `(${LEVEL_OF[a.type].label.toLowerCase()})`,
+    }))} />
   );
   // The shared Panel (panel.md): beside the grid, or the whole screen on a phone. Esc closes it
   // from anywhere inside, a field included, as before. Each button acts on its first click only: a

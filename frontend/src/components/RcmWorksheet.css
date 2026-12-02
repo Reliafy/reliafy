@@ -328,19 +328,6 @@
 .rw button.rw-x:hover:not(:disabled) { color: var(--text); }
 .rw button.rw-x:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .rw button.rw-x svg { width: 16px; height: 16px; }
-/* The way up: one muted line, the nearest kept and those above folded into
-   "…" when they don't fit (Crumbs); each cut short with an ellipsis if need be. */
-.rw-crumbs { flex: none; display: flex; flex-wrap: nowrap; align-items: baseline; gap: var(--space-1-5); min-width: 0; overflow: hidden; font-size: var(--fs-13); color: var(--text-secondary); }
-.rw-crumbs.all { flex-wrap: wrap; }
-.rw-crumbs button.link {
-  display: block; flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
-  color: var(--text-secondary); font-weight: 400; text-decoration: none;
-}
-.rw-crumbs button.link:last-child { flex: 0 1 auto; min-width: min(100%, 8em); }
-.rw-crumbs.all button.link { flex: 0 1 auto; min-width: 0; }
-.rw-crumbs button.link:hover:not(:disabled) { color: var(--accent-text); text-decoration: underline; }
-.rw-crumbs button.link:focus-visible {  }
-.rw-crumbs button + button::before { content: "›"; color: var(--text-tertiary); margin-right: var(--space-1-5); }
 .rw-inside { margin: 0; }
 .rw-fields { display: flex; flex-direction: column; gap: var(--space-3); }
 .rw-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
@@ -567,8 +554,6 @@
 /* The head: the kind and its icon buttons; "in ‹the way up›"; the title (the
    description, a click edits it); the status chips. */
 .rw-grab { align-self: center; width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--border); margin: calc(-1 * var(--space-1)) 0 var(--space-0-5); flex: none; }
-.rw-in { flex: none; color: var(--text-secondary); }
-.rw-crumbs .rw-in + button::before { content: none; }
 .rw-title-btn {
   all: unset; box-sizing: border-box; display: block; width: 100%; cursor: text; border-radius: var(--radius-md);
   margin: calc(-1 * var(--space-0-5)) calc(-1 * var(--space-1-5)); padding: var(--space-0-5) var(--space-1-5); width: calc(100% + 12px);

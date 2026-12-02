@@ -39,6 +39,7 @@ import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.j
 import { formatDecimals } from "../format.js";
 import Loading from "../components/ui/Loading.jsx";
 import { InlineError } from "../components/ui/Callout.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
 
 // The model families (#65): minimal repair (Poisson processes), covariates on
 // the repair rate, and imperfect repair.
@@ -398,25 +399,15 @@ export default function RecurrentNewPage() {
 
   return (
     <div className="app">
-      <header>
-        <div>
-          <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Models</button> /{" "}
-            <button className="crumb-link" onClick={() => navigate("/models/recurrent")}>Repairable</button> /{" "}
-            <b>New model</b>
-          </div>
-          <h1>
-            {mode === "data" ? "Fit to event data"
-              : mode === "params" ? "From parameters"
-              : "New repairable model"}
-          </h1>
-          <p>
-            {mode === "data" ? "Pick a repairable fleet's event history, fit a growth model, then review and save."
-              : mode === "params" ? "Build a simple model from known parameters — for repair-vs-replace decisions."
-              : "How do you want to build the model?"}
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        crumbs={[{ label: "Models", to: "/models" }, { label: "Repairable", to: "/models/recurrent" }]}
+        title={mode === "data" ? "Fit to event data"
+          : mode === "params" ? "From parameters"
+          : "New repairable model"}
+        meta={mode === "data" ? "Pick a repairable fleet's event history, fit a growth model, then review and save."
+          : mode === "params" ? "Build a simple model from known parameters — for repair-vs-replace decisions."
+          : "How do you want to build the model?"}
+      />
 
       {mode === null && (
         <div className="card">

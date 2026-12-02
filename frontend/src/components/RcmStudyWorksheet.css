@@ -346,11 +346,6 @@
 
 /* The details panel: the shared Panel (Panel.jsx), beside the grid; the whole screen on a phone. */
 .rsw-pnl.pnl-side { flex: none; width: 340px; min-height: 0; }
-.rsw-crumbs { display: flex; flex-wrap: wrap; gap: var(--space-0-5) var(--space-2); font-size: var(--fs-12); }
-/* A long name is cut short with an ellipsis (the whole of it in its tooltip),
-   never clipped: a block, as the bare button's inline-flex can't ellipsise. */
-.rsw-crumbs button { display: block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.rsw-crumbs button + button::before { content: "›"; color: var(--text-disabled); margin-right: var(--space-2); }
 .rsw-fields { display: flex; flex-direction: column; gap: var(--space-2); }
 .rsw-flabel { font-size: var(--fs-12); font-weight: 600; color: var(--text-secondary); }
 .rsw-fval { font-size: var(--fs-14); overflow-wrap: anywhere; }
