@@ -381,7 +381,7 @@ export default function AltNewPage() {
                   <div className="xcn-row" key={j}>
                     <span className="xcn-key">
                       <span className="xcn-name">Stress {j + 1}</span>
-                      <span className="xcn-words">{temperature ? "the temperature each unit was tested at" : "the stress each unit was tested at"}</span>
+                      <span className="text-muted sm">{temperature ? "the temperature each unit was tested at" : "the stress each unit was tested at"}</span>
                     </span>
                     <div className="xcn-fields alt-stress-fields">
                       <Select value={s.col} className="xcn-pick" ariaLabel={`Stress ${j + 1} column`}

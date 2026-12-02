@@ -226,7 +226,7 @@ export default function Landing() {
           <div className="landing-card" key={f.title}>
             <div className="landing-card-viz">{f.viz}</div>
             <h3>{f.title}</h3>
-            <p>{f.body}</p>
+            <p className="text-muted">{f.body}</p>
           </div>
         ))}
       </section>

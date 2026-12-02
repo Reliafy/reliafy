@@ -69,14 +69,14 @@ function AgentLine() {
   const { mcp } = useAppConfig();
   if (!mcp) {
     return (
-      <p className="first-run-agent">
+      <p className="first-run-agent text-muted sm">
         Work from Claude or another AI agent? The MCP connector is available on request: email{" "}
         <a href={`mailto:${MCP_CONTACT}`}>{MCP_CONTACT}</a>.
       </p>
     );
   }
   return (
-    <p className="first-run-agent">
+    <p className="first-run-agent text-muted sm">
       Work from Claude or another AI agent?{" "}
       <a href="/api-docs/mcp" onClick={() => trackEvent("first_run_agent")}>
         Connect it over MCP
@@ -96,29 +96,29 @@ export function StartHere({ info, sampleModelId = null }) {
   return (
     <section className="first-run" aria-labelledby="first-run-title">
       <h2 id="first-run-title">Start here</h2>
-      {first && <p className="first-run-sub">Nothing saved yet. Pick one to get going.</p>}
+      {first && <p className="first-run-sub text-muted">Nothing saved yet. Pick one to get going.</p>}
       <div className="first-run-starts">
         {starts(ids, { upload: true }).map((s) => (
           <Link key={s.key} className="first-run-start" to={s.to} onClick={s.onClick}>
             <span className="first-run-ic">{s.icon}</span>
             <span className="first-run-start-body">
               <b>{s.title}</b>
-              <span>{s.body}</span>
+              <span className="text-muted">{s.body}</span>
             </span>
             <span className="first-run-cta">{s.cta} →</span>
           </Link>
         ))}
       </div>
-      <p className="first-run-more">
+      <p className="first-run-more text-muted sm">
         Other models:{" "}
         <Link to="/models/recurrent/new">Repairable models</Link> ·{" "}
         <Link to="/models/alt/new">Accelerated life</Link> ·{" "}
         <Link to="/models/degradation">Degradation</Link> ·{" "}
         <Link to="/models/joint/new">Condition and life</Link>
       </p>
-      <p className="first-run-more">Planning a test? <Link to="/strategy/test-planning">Test planning</Link> works out how many units to test, and for how long.</p>
+      <p className="first-run-more text-muted sm">Planning a test? <Link to="/strategy/test-planning">Test planning</Link> works out how many units to test, and for how long.</p>
       {first && (
-        <p className="first-run-more">
+        <p className="first-run-more text-muted sm">
           Take a tour, on a sample:{" "}
           <ShowMeHow id="fit">Fit a model</ShowMeHow> ·{" "}
           <ShowMeHow id="replacement">Optimal replacement</ShowMeHow> ·{" "}

@@ -83,7 +83,7 @@ export default function OAuthConsent() {
         <div className="login-card">
           {brand}
           <h1 className="login-h1">Reliafy's MCP connector isn't switched on</h1>
-          <p className="login-sub">
+          <p className="login-sub text-muted">
             The MCP connector is available on request: email{" "}
             <a href={`mailto:${MCP_CONTACT}`}>{MCP_CONTACT}</a>.
           </p>
@@ -99,7 +99,7 @@ export default function OAuthConsent() {
         <div className="login-card">
           {brand}
           <h1 className="login-h1">This request has expired</h1>
-          <p className="login-sub">
+          <p className="login-sub text-muted">
             Connection requests are valid for 10 minutes and can be used once.
             Go back to the app you were connecting (for example Claude) and
             start again.
@@ -155,7 +155,7 @@ export default function OAuthConsent() {
           )}
         </div>
 
-        <p className="login-sub">
+        <p className="login-sub text-muted">
           {firstParty ? (
             <>This is Reliafy's own app. It uses your account the way the web app does.</>
           ) : info.client_kind === "cimd" && info.client_host ? (

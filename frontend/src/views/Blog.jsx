@@ -76,7 +76,7 @@ export default function Blog() {
             {shown.map((e) => (
               <li key={`${e.kind}-${e.slug}`}>
                 <Link className="blog-card" to={e.href}>
-                  <div className="blog-card-meta">
+                  <div className="blog-card-meta text-muted sm">
                     {e.kind === "learn" ? (
                       <span className="blog-tag">Learn</span>
                     ) : (
@@ -88,7 +88,7 @@ export default function Blog() {
                     <span>{e.minutes} min read</span>
                   </div>
                   <h2>{e.title}</h2>
-                  <p>{e.summary}</p>
+                  <p className="text-muted">{e.summary}</p>
                   <span className="blog-more">Read more →</span>
                 </Link>
               </li>

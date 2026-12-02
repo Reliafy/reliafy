@@ -71,14 +71,14 @@ export default function Unsubscribe() {
         {state === "loading" && (
           <>
             <h1 className="login-h1">Updating your preferences…</h1>
-            <p className="login-sub">One moment.</p>
+            <p className="login-sub text-muted">One moment.</p>
           </>
         )}
 
         {state === "unsubscribed" && (
           <>
             <h1 className="login-h1">You're unsubscribed</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               You've been unsubscribed from Reliafy product updates and tips
               {email ? <> (<strong>{email}</strong>)</> : null}. You'll still get
               emails you trigger yourself, like team invites and shares.
@@ -99,7 +99,7 @@ export default function Unsubscribe() {
         {state === "resubscribed" && (
           <>
             <h1 className="login-h1">You're subscribed again.</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               We'll keep sending Reliafy product updates
               {email ? <> to <strong>{email}</strong></> : null} — a short
               monthly note on what's new. You can turn them off any time in{" "}
@@ -111,7 +111,7 @@ export default function Unsubscribe() {
         {state === "invalid" && (
           <>
             <h1 className="login-h1">This link doesn't work</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               We couldn't match this unsubscribe link to an account — it may be
               incomplete or out of date. Sign in and turn product-update emails
               off in {settingsLink} instead.
@@ -122,7 +122,7 @@ export default function Unsubscribe() {
         {state === "error" && (
           <>
             <h1 className="login-h1">Something went wrong</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               We couldn't update your preferences just now. Try the link again in
               a moment, or sign in and turn product-update emails off in{" "}
               {settingsLink}.

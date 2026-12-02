@@ -340,7 +340,7 @@ function CrCalculator({ result, name, state, setState }) {
         </span>
         <span className="calc-answer-value">
           {r?.time != null ? <b>{at(r.time, unit)}</b> : <b>—</b>}
-          {range && <span className="calc-answer-ci"> — {range}</span>}
+          {range && <span className="calc-answer-ci text-muted"> — {range}</span>}
         </span>
       </div>
     );

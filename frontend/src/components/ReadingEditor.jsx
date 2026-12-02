@@ -126,10 +126,10 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
       <section className="reading-z" aria-label="Covariates (Z)">
         <div className="reading-z-head">
           <code>Z</code>
-          <span className="xcn-words">covariates: every column not used above. A plain life model ignores them; a regression offers them.</span>
+          <span className="text-muted sm">covariates: every column not used above. A plain life model ignores them; a regression offers them.</span>
         </div>
         {zCols.length + off.length === 0 ? (
-          <p className="xcn-words m-0">Every column has a role.</p>
+          <p className="text-muted sm m-0">Every column has a role.</p>
         ) : (
           <ul className="reading-z-list">
             {zCols.map((c) => (
@@ -145,7 +145,7 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
               <li key={c} className="reading-z-item off">
                 <Checkbox className="reading-z-pick" title="Not used: tick to include it as a covariate" checked={false} disabled={disabled}
                           onChange={() => update((cur) => toggleZ(cur, c))} label={c} />
-                <span className="xcn-words">not used: {notUsedReason(c, facts[c], nRows) || "left out"}</span>
+                <span className="text-muted sm">not used: {notUsedReason(c, facts[c], nRows) || "left out"}</span>
               </li>
             ))}
           </ul>

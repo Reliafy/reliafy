@@ -28,11 +28,11 @@ export default function WhatsNew() {
             {updates.map((u) => (
               <li key={u.slug}>
                 <Link className="blog-card" to={`/whats-new/${u.slug}`}>
-                  <div className="blog-card-meta">
+                  <div className="blog-card-meta text-muted sm">
                     <time>{formatDate(u.date)}</time>
                   </div>
                   <h2>{u.title}</h2>
-                  <p>{u.summary}</p>
+                  <p className="text-muted">{u.summary}</p>
                   <span className="blog-more">Read more →</span>
                 </Link>
               </li>

@@ -86,7 +86,7 @@ export default function Login() {
         <h1 className="login-h1">
           {mode === "signin" ? "Sign in" : mode === "signup" ? "Create your account" : "Reset your password"}
         </h1>
-        <p className="login-sub">
+        <p className="login-sub text-muted">
           {mode === "reset"
             ? "Enter your account email and we'll send you a reset link."
             : "Fit reliability models and build RBDs — your work, private to you."}
@@ -130,7 +130,7 @@ export default function Login() {
           </button>
         </form>
 
-        <div className="login-toggle">
+        <div className="login-toggle text-muted sm">
           {mode === "signin" ? (
             <>New to Reliafy?{" "}
               <button type="button" onClick={() => switchMode("signup")}>Create an account</button>

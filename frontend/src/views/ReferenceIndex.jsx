@@ -70,11 +70,11 @@ export default function ReferenceIndex() {
             {families.map((f) => (
               <li key={f.id}>
                 <Link className="blog-card" to={`/reference/${f.id}`}>
-                  <div className="blog-card-meta">
+                  <div className="blog-card-meta text-muted sm">
                     <span>{f.entries.length} models</span>
                   </div>
                   <h3>{f.title}</h3>
-                  <p>{f.description}</p>
+                  <p className="text-muted">{f.description}</p>
                   <span className="blog-more">Open reference →</span>
                 </Link>
               </li>

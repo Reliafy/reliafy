@@ -343,26 +343,26 @@ export default function DegradationNewPage() {
             {/* The model's own inputs: when an item counts as failed, and the path's shape. */}
             <div className="xcn">
               <div className="xcn-row">
-                <span className="xcn-key"><span className="xcn-name">Fixed inputs</span><span className="xcn-words">when an item counts as failed</span></span>
+                <span className="xcn-key"><span className="xcn-name">Fixed inputs</span><span className="text-muted sm">when an item counts as failed</span></span>
                 <div className="xcn-fields">
-                  <span className="xcn-words">Fails when <code>m</code></span>
+                  <span className="text-muted sm">Fails when <code>m</code></span>
                   <SegmentedControl size="sm" label="Which way m goes to failure" value={way} onChange={setDirection}
                                     options={[{ value: "falls", label: "falls to" }, { value: "rises", label: "rises to" }]} />
                   <QuantityInput label="Failure threshold" placeholder="e.g. 3" suffix={measurementUnit || null}
                                  value={threshold} onChange={setThreshold} />
-                  {!measurementUnit && <span className="xcn-words">(in m's unit)</span>}
+                  {!measurementUnit && <span className="text-muted sm">(in m's unit)</span>}
                 </div>
                 {thresholdWhy && <div className="xcn-below"><p className="xcn-issue" role="status">{thresholdWhy}</p></div>}
               </div>
               <div className="xcn-row">
-                <span className="xcn-key"><span className="xcn-name">Path</span><span className="xcn-words">the shape a reading follows on each item</span></span>
+                <span className="xcn-key"><span className="xcn-name">Path</span><span className="text-muted sm">the shape a reading follows on each item</span></span>
                 <div className="xcn-fields">
                   <Select value={path} onChange={setPath} ariaLabel="Degradation path" className="xcn-pick"
                           options={[...(options.paths || []), ...processes].map((o) => ({ value: o.id, label: o.name }))} />
                 </div>
                 {isProcess && (
                   <div className="xcn-below">
-                    <p className="xcn-note-line">
+                    <p className="xcn-note-line text-muted sm">
                       A wear process doesn’t fit a path per item: the whole population shares two numbers, read off
                       the steps between each item’s readings, and an item fails the first time its wear reaches the
                       threshold. Its saved model plugs straight into an RBD wear block.
@@ -372,11 +372,11 @@ export default function DegradationNewPage() {
               </div>
               {isProcess && (
                 <div className="xcn-row">
-                  <span className="xcn-key"><span className="xcn-name">New part</span><span className="xcn-words">its reading when new (optional)</span></span>
+                  <span className="xcn-key"><span className="xcn-name">New part</span><span className="text-muted sm">its reading when new (optional)</span></span>
                   <div className="xcn-fields">
                     <QuantityInput label="A new part's reading" placeholder="e.g. 0" suffix={measurementUnit || null}
                                    value={y0} onChange={setY0} />
-                    <span className="xcn-words">
+                    <span className="text-muted sm">
                       {measurementUnit ? "Every" : "(in m's unit): every"} item then starts there at
                       time 0, so that first step counts too. Blank: estimated from the readings.
                     </span>
