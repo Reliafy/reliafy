@@ -200,7 +200,7 @@ test("a function's text is kept to 200 characters where it's typed; one saved lo
   const panel = page.locator("aside.rw-panel");
   await expect(panel).toBeVisible();
   // The heading: two lines at most, the whole text in its tooltip.
-  const title = panel.locator(".rw-panel-title");
+  const title = panel.locator(".pnl-title");
   await expect(title).toHaveAttribute("title", long);
   expect(await title.evaluate((h) => h.getBoundingClientRect().height)).toBeLessThan(50);
   // The title is the description: editing it shows the same counter, red, and the nudge.

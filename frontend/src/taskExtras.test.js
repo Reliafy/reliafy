@@ -113,11 +113,11 @@ test("an RCM task's kind, failure modes and reason aren't editable in the Mainte
   assert.doesNotMatch(readFileSync(new URL("./components/TaskSchedule.jsx", import.meta.url), "utf8"), /ChoiceChips/);
 });
 
-test("one compact title line for a task on the RCM and Maintenance tabs (PanelKind)", () => {
+test("one compact title line for a task on the RCM and Maintenance tabs (the Panel's kind line)", () => {
   const rcm = readFileSync(new URL("./components/RcmWorksheet.jsx", import.meta.url), "utf8");
   const side = readFileSync(new URL("./components/TaskTreeTable.jsx", import.meta.url), "utf8");
-  assert.match(rcm, /<PanelKind type=\{r\.type\}>/);
-  assert.match(side, /<PanelKind type="task"/);
+  assert.match(rcm, /kind=\{level\.label\} kindIcon=\{<LevelIcon type=\{r\.type\} \/>\}/);
+  assert.match(side, /kindIcon: rates \? null : <LevelIcon type="task" \/>/);
 });
 
 // A task's own reference (a manual's section) and a supporting task's reference interval were one

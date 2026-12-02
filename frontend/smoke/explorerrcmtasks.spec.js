@@ -45,7 +45,7 @@ const trow = (page, name) => table(page).getByRole("row", { name: new RegExp(nam
 const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
 const panel = (page) => page.getByRole("complementary", { name: "Details" });
 const tasksOf = (page) => panel(page).getByRole("region", { name: "Proactive task or default action" });
-const chipsOf = (page) => panel(page).locator(".rw-chips-row");
+const chipsOf = (page) => panel(page).locator(".pnl-status");
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 // Step 3's dashed add row, and the form it opens in place.
 const addRow = (tasks) => tasks.getByRole("button", { name: "Add a task", exact: true });
@@ -55,8 +55,8 @@ const listOf = (tasks) => tasks.getByRole("list", { name: "The decision's tasks"
 const lines = (tasks) => listOf(tasks).getByRole("listitem");
 const goTask = (tasks, name) => listOf(tasks).getByRole("button", { name, exact: true });
 // The task's own details (its row picked): the kind, the title, its sections.
-const kindOf = (page) => panel(page).locator(".rw-panel-kind");
-const titleOf = (page) => panel(page).locator(".rw-panel-title");
+const kindOf = (page) => panel(page).locator(".pnl-kind");
+const titleOf = (page) => panel(page).locator(".pnl-title");
 const section = (page, name) => panel(page).getByRole("region", { name, exact: true });
 const settled = async (page) => {
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});

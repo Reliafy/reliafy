@@ -87,7 +87,7 @@ import { saveText } from "../sparesPlan.js";
 import { lsaCsv } from "../lsaTab.js";
 import { RollupBadges } from "../components/RcmStatusBadge.jsx";
 import { ColumnChooser, Details, EDITABLE } from "../components/RcmWorksheet.jsx";
-import { ShrinkIcon } from "../components/icons.jsx";
+import Panel from "../components/Panel.jsx";
 import Tabs from "../components/ui/Tabs.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import useTreeRcm from "../components/useTreeRcm.js";
@@ -3469,16 +3469,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   ) : wideDetails && (
     // Expanded with a position picked: the room says what to pick (the tree beside it).
     <div className="rw tt-side">
-      <aside className="rw-panel rw-panel-empty is-expanded" aria-label="Details"
-             onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); collapseDetails(); } }}>
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">Details</div>
-          <div className="rw-panel-btns">
-            <button type="button" className="ghost sm rw-x" onClick={collapseDetails} aria-label="Back to table" title="Back to table (Esc)"><ShrinkIcon /></button>
-          </div>
-        </div>
+      {/* Only "Back to table" (and Esc): there's nothing to close. (onExpand is never offered here.) */}
+      <Panel mode="wide" className="rw-panel-empty" ariaLabel="Details" kind="Details" onExpand={() => {}} onCollapse={collapseDetails}>
         <p className="rw-inside">{fmeaOn ? "Pick a function or failure mode in the tree to see it here." : "Pick a function, performance standard, functional failure or failure mode in the tree to see it here."}</p>
-      </aside>
+      </Panel>
     </div>
   );
   // On a phone the tabs over the tree say which row they're for (the row

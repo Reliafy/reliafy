@@ -174,8 +174,9 @@ test("a double-click on a work package opens its details across the table, with 
   assert.match(src, /<PackageSide [^>]*\n\s*expanded=\{wideDetails\} onExpand=\{expandDetails\} onCollapse=\{collapseDetails\}/);
   const side = readFileSync(new URL("./components/TaskTreeTable.jsx", import.meta.url), "utf8");
   const pkg = side.slice(side.indexOf("export function PackageSide"));
-  assert.match(pkg, /expanded && onCollapse\) onCollapse\(\); else onClose\(\)/);
-  assert.match(pkg, /aria-label="Back to table"/);
+  // The shared Panel: Expand / Back to table on its kind line, Esc collapsing before it closes (panel.test.js).
+  assert.match(pkg, /<Panel mode=\{panelMode\(\{ phone, expanded \}\)\}/);
+  assert.match(pkg, /onCollapse=\{onExpand && onCollapse \? onCollapse : null\}/);
   // TreePane asks the one rule, not its own list of kinds.
   assert.match(readFileSync(new URL("./components/TreePane.jsx", import.meta.url), "utf8"), /onDoubleClick: table && !phone && table\.onOpen && opensWide\(r\)/);
 });

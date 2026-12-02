@@ -11,3 +11,7 @@ A section of a panel or form: a 14px heading (`psec-title`), a count pill, and o
 - `label`, `id`, `className`, children.
 
 `AddRow` (same file) is the dashed "+ Add …" row that ends a list.
+
+## In a Panel
+
+Inside the shared detail `Panel`, use `Panel.Section` (see `panel.md`): the same props, drawn as its own bordered card with a ruled head, and it folds, saying what's inside while folded (`summary`). `Section` stays for forms and pages that aren't a record's details.

@@ -1,0 +1,176 @@
+/* The shared detail Panel (Panel.jsx): ruled rows. A white head over a hairline; the key facts in
+   one bordered box of rows (label left, value right over its bound); each section its own bordered
+   card with a ruled head; a white footer last. Guideline: docs/design-system/components/panel.md.
+   Tokens and roles only. */
+
+/* ---- the frame ---------------------------------------------------------- */
+/* .pnl.rw-panel beats the Explorer frame's own padding and gap (RcmWorksheet.css): the parts below
+   carry their own spacing. */
+.pnl {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  background: var(--bg-canvas); font-size: var(--fs-14);
+}
+.pnl.rw-panel { padding: 0; gap: 0; border-radius: var(--radius-lg); background: var(--bg-canvas); }
+.pnl.rw-panel.is-expanded { padding: 0; gap: 0; }
+.pnl-side, .pnl-wide { border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: auto; }
+.pnl-inline { border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; background: var(--bg-canvas); }
+
+/* A phone: the whole screen, its footer kept in reach. */
+.pnl.rw-panel.sheet, .pnl-sheet {
+  position: fixed; inset: 0; width: auto; max-height: none; z-index: var(--z-sheet);
+  border: 0; border-radius: 0; box-shadow: none; overflow: auto;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+/* ---- the head ----------------------------------------------------------- */
+/* A header element: the page header's own rule (index.css `header`) is undone here. */
+.pnl-head {
+  flex: none; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--bg-surface); border-bottom: 1px solid var(--border);
+}
+.pnl-kindrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-sm); }
+.pnl-kind {
+  display: flex; align-items: center; gap: var(--space-1-5); min-width: 0;
+  font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; color: var(--text-secondary);
+}
+.pnl-kind-name { white-space: nowrap; }
+.pnl-where { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pnl-tools { display: flex; gap: var(--space-0-5); flex: none; }
+button.pnl-tool, .pnl-tool.more-btn {
+  width: var(--control-sm); height: var(--control-sm); min-height: 0; padding: 0;
+  justify-content: center; color: var(--text-secondary);
+}
+button.pnl-tool:hover:not(:disabled) { color: var(--text); }
+button.pnl-tool svg { width: var(--icon-md); height: var(--icon-md); }
+
+button.pnl-back {
+  align-self: flex-start; min-height: var(--control-lg); margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2);
+  font-size: var(--fs-14); font-weight: 500; color: var(--accent-text); gap: var(--space-1);
+}
+.pnl-titlerow { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-1) var(--space-3); min-width: 0; }
+.pnl-titlerow > :first-child { min-width: 0; flex: 1 1 8rem; }
+/* The name: two lines at most beside a table (three across it); the whole of it in its tooltip. */
+.pnl-title {
+  margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; outline: none; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.pnl-wide .pnl-title { font-size: var(--fs-20); line-height: var(--lh-20); -webkit-line-clamp: 3; line-clamp: 3; }
+.pnl-sheet .pnl-title { -webkit-line-clamp: 3; line-clamp: 3; }
+.pnl-titleaside { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.pnl-sub { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.pnl-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
+.pnl-answer { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.pnl-answer b, .pnl-answer strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pnl-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+
+/* ---- key facts: one ruled box of rows ----------------------------------- */
+.pnl-facts {
+  flex: none; margin: var(--space-3) var(--space-3) 0; padding: 0;
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden;
+}
+.pnl-fact {
+  position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-13); line-height: var(--lh-13);
+}
+.pnl-fact:last-child { border-bottom: 0; }
+.pnl-fact-k { flex: 1 1 auto; color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; }
+.pnl-fact-v { margin: 0; flex: 0 1 auto; max-width: 72%; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.pnl-v { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--text); }
+.pnl-b { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+/* A bound wraps only at its " · ": the range and the kind of bound each stay whole. */
+.pnl-b-part { white-space: nowrap; }
+/* The way deeper on the row: the value is the button, its hit area the whole row. */
+.pnl-fact.is-link:hover { background: var(--accent-wash); }
+button.pnl-fact-go {
+  all: unset; cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent-text); text-align: right;
+}
+button.pnl-fact-go::after { content: ""; position: absolute; inset: 0; }
+button.pnl-fact-go:focus-visible { outline: none; }
+.pnl-fact.is-link:has(> dd > button:focus-visible) { box-shadow: var(--focus-ring-inset); }
+
+/* ---- the body and its sections ------------------------------------------ */
+.pnl-head p { max-width: none; }
+.pnl-sec-bare:empty { display: none; }
+.pnl-body { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); min-width: 0; }
+.pnl-sec {
+  min-width: 0; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.pnl-sec-bare { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.pnl-sec-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); min-height: var(--control-md); }
+.pnl-sec.is-open > .pnl-sec-head { border-bottom: 1px solid var(--border-subtle); }
+.pnl-sec-label {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-0-5) var(--space-1-5);
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-md);
+}
+.pnl-sec.is-open > .pnl-sec-head > .pnl-sec-label:has(button.pnl-sec-toggle), .pnl-sec.is-folded > .pnl-sec-head > .pnl-sec-label { cursor: pointer; }
+.pnl-sec-label:has(button.pnl-sec-toggle):hover { background: var(--accent-wash); }
+button.pnl-sec-toggle {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-1-5);
+  border-radius: var(--radius-sm);
+}
+button.pnl-sec-toggle:focus-visible { box-shadow: var(--focus-ring); }
+.pnl-chev { color: var(--text-secondary); transition: transform 0.15s; display: inline-block; width: var(--space-3); text-align: center; }
+.pnl-sec.is-open .pnl-chev { transform: rotate(90deg); }
+.pnl-sec-title { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
+.pnl-count {
+  display: inline-grid; place-items: center; min-width: var(--space-5); height: var(--space-5); padding: 0 var(--space-1-5);
+  border-radius: var(--radius-full); background: var(--bg-subtle); color: var(--text-secondary);
+  font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; font-variant-numeric: tabular-nums;
+}
+/* Folded, what's inside, under the title. */
+.pnl-sec-sum { flex-basis: 100%; padding-left: var(--space-5); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+button.pnl-sec-tip { width: var(--space-5); height: var(--space-5); min-height: 0; padding: 0; justify-content: center; border-radius: var(--radius-full); font-size: var(--fs-12); color: var(--text-secondary); }
+button.pnl-sec-act { flex: none; color: var(--accent-text); font-size: var(--fs-13); }
+button.pnl-sec-act:hover:not(:disabled) { color: var(--accent-text); background: var(--accent-wash); }
+.pnl-sec-tiptext { margin: 0; padding: var(--space-2) var(--space-4) 0; }
+.pnl-sec-body { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+
+/* ---- the footer ---------------------------------------------------------- */
+.pnl-foot {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); background: var(--bg-surface); border-top: 1px solid var(--border);
+  position: sticky; bottom: 0; z-index: var(--z-sticky);
+}
+.pnl-foot-main, .pnl-foot-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.pnl-foot-end { margin-left: auto; }
+.pnl-saved { font-size: var(--fs-13); color: var(--text-secondary); }
+button.pnl-danger, .pnl-foot button.rw-del { color: var(--danger-text); border-color: var(--danger-border); }
+button.pnl-danger:hover:not(:disabled), .pnl-foot button.rw-del:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger-text); }
+
+/* ---- across the table: a readable width ---------------------------------- */
+.pnl-wide > .pnl-head > *, .pnl-wide > .pnl-facts, .pnl-wide > .pnl-body > * { max-width: 47.5rem; box-sizing: border-box; }
+.pnl-wide > .pnl-facts { width: calc(100% - 2 * var(--space-3)); }
+
+/* ---- inline: a card on a page ------------------------------------------- */
+.pnl-inline > .pnl-head { padding: var(--space-3) var(--space-4); }
+.pnl-inline > .pnl-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+.pnl-inline > .pnl-facts > .pnl-fact { flex-direction: column; border-bottom: 0; border-right: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-4); }
+.pnl-inline > .pnl-facts > .pnl-fact:last-child { border-right: 0; }
+.pnl-inline > .pnl-facts .pnl-fact-k { flex: none; }
+.pnl-inline > .pnl-facts .pnl-fact-v { align-items: flex-start; text-align: left; }
+.pnl-inline > .pnl-facts .pnl-v { font-size: var(--fs-16); line-height: var(--lh-16); }
+/* Compact (a side column on a page, the model page's): one card, its facts flush under the head,
+   one per row, as the cards beside a chart always were. */
+.pnl-compact { background: var(--bg-surface); box-shadow: none; }
+.pnl-compact > .pnl-head { padding: var(--space-3) var(--space-4); border-bottom-color: var(--border-subtle); gap: var(--space-1); }
+.pnl-compact > .pnl-head .pnl-title { font-size: var(--fs-14); line-height: var(--lh-14); }
+.pnl-compact > .pnl-facts { display: block; margin: 0; border: 0; border-radius: 0; }
+.pnl-compact > .pnl-facts > .pnl-fact { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-4); align-items: center; }
+.pnl-compact > .pnl-facts > .pnl-fact:last-child { border-bottom: 0; }
+.pnl-compact > .pnl-facts .pnl-fact-v { align-items: flex-end; text-align: right; }
+.pnl-compact > .pnl-facts .pnl-v { font-size: var(--fs-13); line-height: var(--lh-13); }
+.pnl-compact > .pnl-body { padding: 0; gap: 0; }
+
+/* ---- a phone: touch sizes ------------------------------------------------ */
+@media (max-width: 720px) {
+  button.pnl-tool, .pnl-tool.more-btn { width: var(--control-lg); height: var(--control-lg); }
+  .pnl-sec-head { min-height: var(--control-touch); }
+  button.pnl-fact-go { min-height: var(--control-lg); display: inline-flex; align-items: center; }
+  .pnl-inline > .pnl-facts { grid-template-columns: 1fr; }
+  .pnl-inline:not(.pnl-compact) > .pnl-facts > .pnl-fact { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .pnl-inline:not(.pnl-compact) > .pnl-facts .pnl-fact-v { align-items: flex-end; text-align: right; }
+}
+.pnl-sec-body > .pnl-facts, .pnl-sec-bare > .pnl-facts { margin: 0; }
+/* A body moved into a card: its first block needs no rule above it. */
+.pnl-sec-bare > :first-child { border-top: 0; padding-top: 0; margin-top: 0; }

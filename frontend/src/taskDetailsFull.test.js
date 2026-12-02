@@ -19,8 +19,9 @@ test("opening a task row (double-click, Enter, Open…) expands the details acro
 
 test("the task side offers Back to table and Esc returns before it closes", () => {
   const side = read("components/TaskTreeTable.jsx");
-  assert.match(side, /expanded && onCollapse\) onCollapse\(\); else onClose\(\)/);
-  assert.match(side, /aria-label="Back to table"/);
+  // The shared Panel draws Back to table and Esc's collapse-then-close (panel.test.js).
+  assert.match(side, /<Panel mode=\{mode\} className="mt-panel mt-task-panel"/);
+  assert.match(side, /onCollapse: canExpand \? onCollapse : null/);
   assert.match(read("views/AssetExplorer.jsx"), /<TaskSide [^>]*\n\s*expanded=\{wideDetails\} onExpand=\{expandDetails\} onCollapse=\{collapseDetails\}/);
 });
 
@@ -30,13 +31,13 @@ test("the task panel is built from the shared title, Field, Section and footer",
   const task = read("components/MaintenanceTask.jsx");
   const side = read("components/TaskTreeTable.jsx");
   assert.doesNotMatch(side, /"Maintenance task" : "Add a task"/); // no generic h2 over the task's name
-  assert.match(task, /<h2 className="rw-panel-title"[^>]*>\{title\}<\/h2>/);
+  assert.match(task, /<PanelHead mode="inline" \{\.\.\.\(head \|\| \{\}\)\} title=\{title\}/);
   assert.doesNotMatch(task, /<h3 className="pk-view-name">\{adding/);
   assert.match(task, /import Field from "\.\/ui\/Field\.jsx"/);
   assert.doesNotMatch(task, /<fieldset className="mt-(how|restore|modes)"/);
   assert.doesNotMatch(task, /type="checkbox"/);
-  assert.match(task, /className="rw-panel-acts mt-acts"/);
-  assert.match(task, /className="ghost rw-del"[^\n]*>Retire…</);
+  assert.match(task, /<PanelFooter className="mt-acts"/);
+  assert.match(task, /danger=\{!adding && !rcm \? \{ label: "Retire…", onClick: retire/);
   assert.match(task, /<LoadFailed /);
   assert.match(task, /<Loading shape="fields"/);
   assert.match(task, /\$\{money\(lsaCost\)\} from its LSA/);

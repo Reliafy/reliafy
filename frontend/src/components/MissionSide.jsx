@@ -5,7 +5,8 @@ import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { saveErrorText } from "../confirm.js";
 import {
   BLOCK_STATES, MAX_PHASES, changedPhases, startText, completesText, modelsChangedText, covStatus, covValueText, isCovRow, isPhaseRow, isRuleRow, lengthText, missionLengthText,
@@ -101,36 +102,18 @@ export default function MissionSide({ r, phone, expanded, onExpand, onCollapse, 
 
   const props = { r, m, rbd, busy, viewOnly, savePhases, refreshMission, atPhase, onAction, onSelect };
   return (
-    <aside className={"rw-panel mt-panel msd-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, .sel-trigger, .sel-menu")) return;
-             e.stopPropagation();
-             if (expanded) onCollapse(); else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">{kind}</div>
-          <div className="rw-panel-btns">
-            {!phone && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{r.ref.name || "(no name)"}</h2>
-        <p className="rw-sum msd-where">{where}</p>
-      </div>
-      <div className="rw-pbody msd-body" aria-busy={busy || undefined}>
+    <Panel mode={panelMode({ phone, expanded })} className="mt-panel msd-panel" ariaLabel="Details" kind={kind}
+           title={r.ref.name || "(no name)"} headingRef={headingRef} sub={where}
+           onExpand={onExpand} onCollapse={onCollapse} onClose={onClose} busy={busy}>
+      <Panel.Section className="msd-body">
         {viewOnly && <p className="rim-tquiet">{viewOnly}</p>}
         {error && <p className="field-error" role="alert">Not saved: {error}</p>}
         {isCovRow(r) ? <CovDetails {...props} />
           : isRuleRow(r) ? <RuleDetails {...props} />
             : isPhaseRow(r) ? <PhaseDetails {...props} addRule={addRule} />
               : <MissionDetails {...props} />}
-      </div>
-    </aside>
+      </Panel.Section>
+    </Panel>
   );
 }
 

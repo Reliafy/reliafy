@@ -2,6 +2,7 @@ import { useState } from "react";
 import Modal from "./Modal.jsx";
 import GoodnessOfFit from "./GoodnessOfFit.jsx";
 import Chip from "./ui/Chip.jsx";
+import Panel from "./Panel.jsx";
 import ModelNextSteps, { ReplacementLink } from "./ModelNextSteps.jsx";
 import { openGuide } from "./HelpButton.jsx";
 import { paramMeaning } from "../paramMeaning.js";
@@ -63,6 +64,14 @@ const shapeFmt = new Intl.NumberFormat("en-US", { minimumSignificantDigits: 3, m
 const fmtShape = (v) => (Math.abs(v) >= 0.001 && Math.abs(v) < 1e7 ? shapeFmt.format(v) : formatNumber(v));
 
 const HOW_CI = "90% intervals (two-sided). A positive parameter's interval is taken on the log scale, so it stays above zero.";
+
+// What kind of interval a parameter's bound is, said beside it: a Bayesian update's are credible
+// intervals (bayes_life.py), never confidence bounds; a library entry's are its source's.
+function boundWords(result) {
+  if (result.method === "bayesian_update") return `${Math.round((result.credible_level || 0.9) * 100)}% credible`;
+  if (result.method === "library") return "source's 5–95%";
+  return `${ciPct(result)} two-sided`;
+}
 
 // What the fit says, as a short title and one line: the failure pattern when
 // the shape says one (Weibull, exponential), otherwise the median life.
@@ -292,40 +301,56 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   const nonparametric = result.kind === "nonparametric";
   return (
     <div className="aside">
-      <div className="gof-card">
-        {nonparametric ? (
-          // No parameters to name (#85): the estimator and the data.
-          <>
-            <div className="gofh">Estimate</div>
-            <div className="gofr">
-              <span className="gk">Method</span>
-              <span className="gv">{result.distribution}</span>
-            </div>
-          </>
-        ) : (
-          <div className="gofh life-card-head">
-            <span>Parameters</span>
-            <span className="life-head-actions">
-              {/* #292: the guide to reading a fit, in the help drawer. */}
-              <button type="button" className="link life-help" aria-expanded={meanings.length ? meaningOpen : undefined}
-                      onClick={() => (meanings.length ? setMeaningOpen((o) => !o) : openGuide("fit-your-first-model"))}>
-                {meaningOpen ? "Hide what these mean" : "What do these mean?"}
-              </button>
-              {params.length > 0 && (
-                <CsvButton what="the parameters" filename={csvFileName(name || result.distribution, "parameters")}
-                           rows={() => paramsCsvRows({
-                             params: [
-                               ...params.map((p) => ({ ...p, label: paramView(result, p).label })),
-                               ...(result.extra_params || []).map((p) => ({
-                                 ...p, label: extraParamView(p.name, p.value, result.unit, formatNumber).label,
-                               })),
-                             ],
-                             ciLabel: intervalLevel(result).label,
-                           })} />
-              )}
-            </span>
-          </div>
-        )}
+      {/* The side column's card: a compact inline Panel, its figures as ruled rows (label left,
+          value right over its bound). */}
+      <Panel mode="inline" compact className="life-params" title={nonparametric ? "Estimate" : "Parameters"}
+             headingLevel={3}
+             aside={nonparametric ? null : (
+               <span className="life-head-actions">
+                 {/* #292: the guide to reading a fit, in the help drawer. */}
+                 <button type="button" className="link life-help" aria-expanded={meanings.length ? meaningOpen : undefined}
+                         onClick={() => (meanings.length ? setMeaningOpen((o) => !o) : openGuide("fit-your-first-model"))}>
+                   {meaningOpen ? "Hide what these mean" : "What do these mean?"}
+                 </button>
+                 {params.length > 0 && (
+                   <CsvButton what="the parameters" filename={csvFileName(name || result.distribution, "parameters")}
+                              rows={() => paramsCsvRows({
+                                params: [
+                                  ...params.map((p) => ({ ...p, label: paramView(result, p).label })),
+                                  ...(result.extra_params || []).map((p) => ({
+                                    ...p, label: extraParamView(p.name, p.value, result.unit, formatNumber).label,
+                                  })),
+                                ],
+                                ciLabel: intervalLevel(result).label,
+                              })} />
+                 )}
+               </span>
+             )}
+             sub={result.method === "bayesian_update" && result.bayes?.label
+               ? <span className="life-bayes" title={result.bayes.words || undefined}>{result.bayes.label}. {result.bayes.words}</span> : null}
+             facts={[
+               nonparametric && { key: "method", label: "Method", value: result.distribution },
+               ...params.map((p) => {
+                 const v = paramView(result, p);
+                 const shape = id === "weibull" && p.name === "beta";
+                 const ci = shape && p.ci ? `${fmtShape(p.ci[0])}–${fmtShape(p.ci[1])}` : v.ci;
+                 return {
+                   key: p.name, label: v.label, value: shape ? fmtShape(p.value) : v.value,
+                   bound: ci ? `${ci} · ${boundWords(result)}` : null, title: result.ci_note || HOW_CI,
+                 };
+               }),
+               ...(result.extra_params || []).map((p) => {
+                 const v = extraParamView(p.name, p.value, result.unit, formatNumber);
+                 return { key: p.name, label: v.label, value: v.value };
+               }),
+               // What the fit says, one quiet row; its reading in words opens on click.
+               reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),
+                            ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. What this means` },
+               data && { key: "data", label: "Data", value: data },
+               aic && { key: "aic", label: "Fit statistics", value: `AIC ${formatNumber(aic.value, { sig: 5 })}`,
+                        onClick: () => (onStats ? onStats() : setStatsOpen(true)),
+                        ariaLabel: onStats ? `Fit statistics: AIC ${formatNumber(aic.value, { sig: 5 })}. Open Diagnostics` : undefined },
+             ]}>
         {meaningOpen && meanings.length > 0 && (
           <div className="life-meanings">
             <dl>
@@ -336,55 +361,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
             <button type="button" className="link" onClick={() => openGuide("fit-your-first-model")}>Read the guide to reading a fit</button>
           </div>
         )}
-        {result.method === "bayesian_update" && result.bayes?.label && (
-          <p className="muted life-bayes" title={result.bayes.words || undefined}>{result.bayes.label}. {result.bayes.words}</p>
-        )}
-        {params.map((p) => {
-          const v = paramView(result, p);
-          return (
-            <div className="gofr" key={p.name}>
-              <span className="gk">{v.label}</span>
-              <span className="gv-col">
-                <span className="gv">{id === "weibull" && p.name === "beta" ? fmtShape(p.value) : v.value}</span>
-                {/* A Bayesian update's are credible intervals (bayes_life.py), never confidence bounds. */}
-                {v.ci && <span className="param-ci" title={result.ci_note || HOW_CI}>
-                  {result.method === "bayesian_update" ? `${Math.round((result.credible_level || 0.9) * 100)}% credible`
-                    : result.method === "library" ? "Source's 5–95%" : ciPct(result)} {v.ci}</span>}
-              </span>
-            </div>
-          );
-        })}
-        {(result.extra_params || []).map((p) => {
-          const v = extraParamView(p.name, p.value, result.unit, formatNumber);
-          return (
-            <div className="gofr" key={p.name}>
-              <span className="gk">{v.label}</span>
-              <span className="gv">{v.value}</span>
-            </div>
-          );
-        })}
-        {/* What the fit says, one quiet row; its reading in words opens on click. */}
-        {reading && (
-          <button type="button" className="gofr gofr-link life-reading-row" onClick={() => setReadingOpen(true)}
-                  aria-haspopup="dialog" aria-label={`${reading.label}: ${reading.short}. What this means`}>
-            <span className="gk">{reading.label}</span>
-            <span className="gv">{reading.short} ›</span>
-          </button>
-        )}
-        {data && (
-          <div className="gofr">
-            <span className="gk">Data</span>
-            <span className="gv">{data}</span>
-          </div>
-        )}
-        {aic && (
-          <button type="button" className="gofr gofr-link" onClick={() => (onStats ? onStats() : setStatsOpen(true))}
-                  aria-label={onStats ? `Fit statistics: AIC ${formatNumber(aic.value, { sig: 5 })}. Open Diagnostics` : undefined}>
-            <span className="gk">Fit statistics</span>
-            <span className="gv">AIC {formatNumber(aic.value, { sig: 5 })} ›</span>
-          </button>
-        )}
-      </div>
+      </Panel>
       {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
       {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with
           no spread): beside the numbers, not only on Diagnostics. */}

@@ -3117,7 +3117,7 @@ h1 .chip,
 /* A card's heading with a control or a note at its right, and rows of a
    value with its bound (a recurrent model's MTBF, a failure mode's share). */
 /* "What do these mean?": the parameters in plain words, folded open under the heading. */
-.life-meanings { padding: var(--space-2) var(--space-3) var(--space-3); border-bottom: 1px solid var(--border-subtle);
+.life-meanings { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle);
   font-size: var(--fs-13); line-height: var(--lh-13); }
 .life-meanings dl { margin: 0 0 var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
 .life-meanings dt { font-weight: 600; }

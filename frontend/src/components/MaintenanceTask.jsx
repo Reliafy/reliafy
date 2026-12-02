@@ -10,6 +10,7 @@ import { today as workspaceToday, useSendOnce } from "./MaintenanceParts.jsx";
 import Field from "./ui/Field.jsx";
 import { Checkbox, Select as NativeSelect, TextInput } from "./ui/Controls.jsx";
 import Section from "./ui/Section.jsx";
+import { PanelFooter, PanelHead } from "./Panel.jsx";
 import Select from "./Select.jsx";
 import { formatDate } from "../dates.js";
 import LoadFailed from "./LoadFailed.jsx";
@@ -40,7 +41,7 @@ import Chip from "./ui/Chip.jsx";
 // "Add task" (?addtask=<the row>), a task opened from the table (?mtask=<id>), and a failure mode's
 // response added from a row's menu (?respond=failure|found&fm=<mode>). It draws the panel's title
 // (the task's name), its body and the footer with Save, Cancel and Retire…; TaskSide gives it the
-// panel's head (PanelKind: the spanner, "Task · <where>"; × and Expand are the way out).
+// panel's head (PanelHead props: the spanner, "Task · <where>"; × and Expand are the way out).
 //
 // In order (Derryn, 23 Nov 2026, "way too confusing"):
 //   Kind of task, then What's done (the action alone, "Replace the seal": how it's done is its LSA),
@@ -308,13 +309,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
 
   // The panel's title: the task's name (as saved), or what's being added; under it, where it's from.
   const top = (title, sub = null) => (
-    <div className="rw-panel-top">
-      {head}
-      {/* On a page of its own (no panel head, so no ×): the way back to the list. */}
-      {!head && onBack && <button type="button" className="link pk-back" onClick={onBack} disabled={send.busy}>← All tasks here</button>}
-      <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{title}</h2>
-      {sub && <p className="rw-inside mt-from">{sub}</p>}
-    </div>
+    <PanelHead mode="inline" {...(head || {})} title={title} headingRef={headingRef}
+               sub={sub ? <span className="mt-from">{sub}</span> : null}
+               path={!head && onBack ? <button type="button" className="link pk-back" onClick={onBack} disabled={send.busy}>← All tasks here</button> : null} />
   );
   const named = task?.name || taskName || "Maintenance task";
   const addTitle = resp ? (resp === "failure" ? "Add what's done if it fails" : "Add what's done when it's found")
@@ -323,11 +320,11 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     return (
       <div className="mt-form">
         {top(twinCheck.name)}
-        <div className="rw-pbody pk-panel mt-pane">
+        <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
           <p className="field-help" role="status">Saved {twinCheck.name}.</p>
           <TaskTwins {...twinCheck}
                      onDone={(said) => onDone(said ? `Saved ${twinCheck.name}. ${said}` : `Saved ${twinCheck.name}.`, twinCheck.taskId)} />
-        </div>
+        </div></div>
       </div>
     );
   }
@@ -335,10 +332,10 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     return (
       <div className="mt-form">
         {top(adding ? addTitle : named)}
-        <div className="rw-pbody pk-panel mt-pane">
+        <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
           <LoadFailed what={adding ? "Couldn't load this position's failure modes." : "Couldn't load the task."} error={loaded.error}
                       onRetry={() => setAttempt((n) => n + 1)} />
-        </div>
+        </div></div>
       </div>
     );
   }
@@ -346,9 +343,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     return (
       <div className="mt-form">
         {top(adding ? addTitle : named)}
-        <div className="rw-pbody pk-panel mt-pane">
+        <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
           <Loading shape="fields" rows={4} label={adding ? "Loading…" : "Loading the task…"} />
-        </div>
+        </div></div>
       </div>
     );
   }
@@ -395,7 +392,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     <form className="mt-form" aria-label={adding ? (resp ? addTitle : "Add a task") : `Task: ${task.name}`}
           onSubmit={(e) => { e.preventDefault(); send.submit(); }}>
       {top(adding ? addTitle : task.name, sub)}
-      <div className="rw-pbody pk-panel mt-pane">
+      <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
         {/* 1. Kind of task: the RCM's own is in the line under the title (edited in RCM only). */}
         {resp ? (
           <Field label="Kind of task">
@@ -544,15 +541,13 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         {respProblem && f.name.trim() && <p className="field-error" role="alert">{respProblem}</p>}
         {uses}
         {send.error && <p className="field-error" role="alert">{send.error}</p>}
-      </div>
-      {/* The shared footer: Save and Cancel; Retire… as red text at the right (it asks first). */}
-      <div className="rw-panel-acts mt-acts">
-        <span className="mt-acts-main">
-          <button type="submit" disabled={!can || send.busy}>{send.busy ? "Saving…" : adding ? (resp ? "Add" : "Add task") : "Save"}</button>
-          <button type="button" className="secondary" onClick={onBack} disabled={send.busy}>Cancel</button>
-        </span>
-        {!adding && !rcm && <button type="button" className="ghost rw-del" onClick={(e) => { if (e.detail < 2) retire(); }} disabled={send.busy}>Retire…</button>}
-      </div>
+      </div></div>
+      {/* The shared footer: Save and Cancel; Retire… last, in outline (it asks first). */}
+      <PanelFooter className="mt-acts"
+                   danger={!adding && !rcm ? { label: "Retire…", onClick: retire, disabled: send.busy } : null}>
+        <button type="submit" disabled={!can || send.busy}>{send.busy ? "Saving…" : adding ? (resp ? "Add" : "Add task") : "Save"}</button>
+        <button type="button" className="secondary" onClick={onBack} disabled={send.busy}>Cancel</button>
+      </PanelFooter>
     </form>
   );
 }

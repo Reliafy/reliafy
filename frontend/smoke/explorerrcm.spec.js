@@ -508,7 +508,7 @@ test("at 400 px the dialogs a sheet opens come up on top of it", async ({ page, 
   await which.getByRole("radio", { name: "No task is worth doing" }).click();
   await sheet.getByRole("radiogroup", { name: "What's done instead" }).getByRole("radio", { name: "Run to failure" }).click();
   await sheet.getByRole("radiogroup", { name: "Why run to failure?" }).getByRole("radio", { name: "Failures are random" }).click();
-  await expect(sheet.locator(".rw-chips-row")).toContainText("Run to failure");
+  await expect(sheet.locator(".pnl-status")).toContainText("Run to failure");
   expect((await overflow(page)).side).toBe(0);
   await check("Link evidence…", "link-evidence");
   await check(/^Delete this failure mode/, "delete");
@@ -969,7 +969,7 @@ test("one click on a function, failure or mode picks that row first time: with a
       else await hit.click();
       await expect(row, `${t.label}: ${name}`).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("complementary", { name: "Details" }), `${t.label}: ${name}`).toBeVisible();
-      await expect(page.getByRole("complementary", { name: "Details" }).locator(".rw-panel-title")).toHaveText(name.replace(/^[^:]+: /, ""));
+      await expect(page.getByRole("complementary", { name: "Details" }).locator(".pnl-title")).toHaveText(name.replace(/^[^:]+: /, ""));
       await page.waitForTimeout(300); // nothing takes the pick away after
       await expect(row, `${t.label}: ${name}, a moment later`).toHaveAttribute("aria-selected", "true");
       await ctx.close();

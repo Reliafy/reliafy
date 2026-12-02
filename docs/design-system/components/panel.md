@@ -1,0 +1,59 @@
+# Panel
+
+One component for every place that shows one record, or groups a record's figures: a row's details beside a table, the same details across it, a card on a page, a phone sheet. The look is **ruled rows**: a white head over a hairline; the key facts in one bordered box of rows (label left, value right over its bound); each section its own bordered card with a ruled head; a white footer last. Files: `frontend/src/components/Panel.jsx`, `Panel.css`, and its rules in `panel.js` (tested in `panel.test.js`).
+
+## Anatomy, always in this order
+
+1. **Head.** A kind line: the kind's icon, the kind in words, and where it is after a "·" ("Failure mode", "Life model · Weibull"), with Expand ⤢ (or Back to table ⤡), More ⋯ and Close × on the same row. Under it: the name, a status (chips), the answer in one sentence, then one primary action (and at most one secondary).
+2. **Key facts.** Three to five figures, each a ruled row: the label left in `text-secondary`, the value right in tabular numerals at 600, its bound under it in 12/16 `text-secondary`. A way deeper sits on the row itself ("AIC 412.6 ›"), never as a row of buttons.
+3. **Sections.** Each is a bordered card with a ruled head: the title, a count, an optional "?", one small action. Sections fold; folded, the head says what's inside ("2 positions · 1 RBD"). The body is a table (the shared table styles), a chart or a form.
+4. **Footer.** The record's own actions at the left, a save status where it autosaves ("✓ Saved"), and one destructive action last, in outline (`danger-text` on a `danger-border` outline, never a red fill). It stays in view at the panel's foot.
+
+Leave out what isn't needed; never draw a part by hand.
+
+## Modes
+
+`panelMode({ phone, expanded, inline })` (in `panel.js`) gives the mode from what the caller knows.
+
+- **side**: beside a table, tree or canvas; a click opens it.
+- **wide**: across the table, the tree kept beside it; a double-click, Enter or Expand opens it, "Back to table" or Esc returns. Its content keeps a readable width (47.5rem).
+- **inline**: a card on a page. No kind line and no ×; the key facts run across. `compact` puts the facts flush in one card, one per row: the model page's side column.
+- **sheet**: a phone. The whole screen, with "‹ Back" first; never an Expand.
+
+Never a modal. Opening, closing and Expand are the caller's, as before: the Panel only draws them and runs Esc (collapse a wide panel first, then close; never from a field, a dialog the panel opened, or once something else handled it).
+
+## Props
+
+`Panel`:
+
+- `mode`, `ariaLabel` (the region's name: "Details" beside a table).
+- Head: `kind`, `kindIcon` (`LevelIcon` from `PanelKind.jsx` for RCM and task rows), `where`, `title` (an `h2` with `headingRef`, `h3` inline) or `heading` (a node of your own: the RCM's editable title), `path` (a line above the name: the way up), `sub` (a quiet line under it), `status`, `answer`, `actions`, `aside` (at the right of the title row), `more` (items for ⋯, as `MoreMenu`'s) with `moreLabel`.
+- Tools: `onExpand` and `onCollapse` (both, or neither), `onClose` and `closeLabel`.
+- `facts`: `[{ key?, label, value, bound?, onClick?, ariaLabel?, title? }]`; null and blank entries drop out, so `cond && {…}` works.
+- `footer`: a `Panel.Footer`.
+- `escIgnore`: the fields whose Esc is their own (default: inputs, textareas, selects and the shared Select); `""` for none.
+- `bare`: the children are the whole panel (a form that draws its own `Panel.Head`, `.pnl-body` and `Panel.Footer`, so its submit sits in the footer: a task).
+- `compact`, `className`, `bodyClassName`, `busy`.
+
+`Panel.Section` takes `Section`'s props (`title`, `count`, `action`, `tip`, `aside`, `label`, `id`, `headingLevel`) plus `summary` (said while folded), `fold` (default on), `defaultOpen` (default open), and `open` / `onToggle` to control it. With no `title` it's a plain card, for a body with its own structure.
+
+`Panel.Facts` and `Panel.Fact` are the key-fact rows on their own, for a section that holds figures (an FME(C)A position's item criticality).
+
+`Panel.Footer`: children (the actions), `status`, `danger` (`{ label, onClick, disabled? }`).
+
+`boundText({ lo, hi, unit, level, side })` writes a bound the one way: "7,150–9,870 h · 90% two-sided", or "≥ 1,640 h · 90% one-sided" for a B-life (a lower bound on life). A bound wraps only at its " · ".
+
+## Rules
+
+- **Tables are not the Panel's.** A table inside a section keeps the shared table styles; rows, columns, sorting, filters and the tree are unchanged.
+- The answer first: the key facts are what someone came to read, each with its unit and its bound named.
+- One primary action in the head. Everything else is secondary, or in ⋯.
+- Don't nest a grey panel in a section; divide with rows or a second section.
+- The heading holds the fold's button (`<h3><button aria-expanded>`), so a section keeps its heading for screen readers.
+- On a phone (720px and under) every tool is 40px (`control-lg`), a section head 44px (`control-touch`).
+- `.rw-panel` stays on the side, wide and sheet panels as the Explorer frame's layout hook (its width, the inputs' look) until `TablePane` moves over.
+
+## What uses it
+
+- The Explorer's row panels: the RCM and FME(C)A details, an RCM position, a life model, a measuring point, a mission, a task (its form), a work package, trade rates, and the empty "Pick a row" panel.
+- The model page's side column (`LifeAside`, a compact inline Panel).

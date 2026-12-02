@@ -5,8 +5,9 @@ import Select from "./Select.jsx";
 import TablePane from "./TablePane.jsx";
 import MaintenanceTask, { TradeRates } from "./MaintenanceTask.jsx";
 import RbdTaskUses from "./RbdTaskUses.jsx";
-import PanelKind from "./PanelKind.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import { LevelIcon } from "./PanelKind.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { useSendOnce } from "./MaintenanceParts.jsx";
 import { AddPackageDialog, PackageTasks, PackageView, overdueNote } from "./LsaPanel.jsx";
 import { latestOnly } from "../explorerMissions.js";
@@ -126,45 +127,32 @@ export function taskPhoneRow(r, rollup) {
 // `needs`: open the form's What it needs section (?needs=1: an old address, or a link to it).
 export function TaskSide({ holder, taskId = null, taskName = "", rates = false, needs = false, section = null, respond = null, phone, expanded = false, onExpand, onCollapse, headingRef, onClose, onDone, onChanged, onOptimise = null }) {
   const title = rates ? "Trade rates" : taskId ? (taskName || "Maintenance task") : respond ? "Add a response" : "Add a task";
-  // The compact title line the RCM's task panel has too (PanelKind): the spanner, "Task · <where>".
-  const head = (
-    <div className="rw-panel-head">
-      {rates ? <div className="rw-panel-kind">{holder?.ref?.name || "Maintenance"}</div>
-        : <PanelKind type="task" where={holder?.ref?.name || ""}>{taskId ? "Task" : "New task"}</PanelKind>}
-      <div className="rw-panel-btns">
-        {!phone && taskId && onExpand && (expanded ? (
-          <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-        ) : (
-          <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-        ))}
-        <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label={`Close ${rates ? "trade rates" : taskId ? "the task" : "add a task"}`} title="Close (Esc)"><CloseIcon /></button>
-      </div>
-    </div>
-  );
+  // The compact title line the RCM's task panel has too: the spanner, "Task · <where>". The task's
+  // form draws the head itself (PanelHead), with these, so its Save sits in the panel's footer.
+  const mode = panelMode({ phone, expanded });
+  const canExpand = !!(taskId && onExpand && onCollapse);
+  const head = {
+    mode,
+    kind: rates ? (holder?.ref?.name || "Maintenance") : taskId ? "Task" : "New task",
+    kindIcon: rates ? null : <LevelIcon type="task" />,
+    where: rates ? "" : holder?.ref?.name || "",
+    onExpand: canExpand ? onExpand : null, onCollapse: canExpand ? onCollapse : null, onClose,
+    closeLabel: `Close ${rates ? "trade rates" : taskId ? "the task" : "add a task"}`,
+  };
   return (
-    <aside className={"rw-panel mt-panel mt-task-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label={title}
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select")) return;
-             e.stopPropagation();
-             if (expanded && onCollapse) onCollapse(); else onClose();
-           }}>
+    <Panel mode={mode} className="mt-panel mt-task-panel" ariaLabel={title} escIgnore="input, textarea, select" bare={!rates}
+           {...(rates ? { ...head, title, headingRef } : { onExpand: head.onExpand, onCollapse: head.onCollapse, onClose })}>
       {rates ? (
-        <>
-          <div className="rw-panel-top">
-            {head}
-            <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{title}</h2>
-          </div>
-          <div className="rw-pbody pk-panel">
-            <TradeRates onChanged={onChanged} />
-          </div>
-        </>
+        <Panel.Section className="pk-panel">
+          <TradeRates onChanged={onChanged} />
+        </Panel.Section>
       ) : holder && (
         <MaintenanceTask key={`${holder.key}:${taskId || (respond ? `resp:${respond.kind}:${respond.mode || ""}` : "new")}`} row={holder} taskId={taskId} taskName={taskName}
                          section={section} respond={respond}
                          head={head} headingRef={headingRef} onBack={onClose} onDone={onDone} onOptimise={taskId ? onOptimise : null} needsOpen={needs}
                          uses={taskId ? <RbdTaskUses taskIds={[taskId]} /> : null} />
       )}
-    </aside>
+    </Panel>
   );
 }
 
@@ -172,29 +160,14 @@ export function TaskSide({ holder, taskId = null, taskName = "", rates = false, 
 // and the parts for its next visit, beside the table (?mpkg=). The head is the other panels'.
 export function PackageSide({ id, name = "", where = "", at = null, today, phone, expanded = false, onExpand = null, onCollapse = null, headingRef, onClose, onOpen, onChanged, onTask = null }) {
   return (
-    <aside className={"rw-panel mt-panel mt-task-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label={name || "Work package"}
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select")) return;
-             e.stopPropagation();
-             if (expanded && onCollapse) onCollapse(); else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind" title={where || undefined}>Work package</div>
-          <div className="rw-panel-btns">
-            {!phone && onExpand && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the package" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-      </div>
-      <div className="rw-pbody pk-panel">
+    <Panel mode={panelMode({ phone, expanded })} className="mt-panel mt-task-panel" ariaLabel={name || "Work package"}
+           escIgnore="input, textarea, select" kind="Work package" kindTitle={where || undefined}
+           onExpand={onExpand && onCollapse ? onExpand : null} onCollapse={onExpand && onCollapse ? onCollapse : null}
+           onClose={onClose} closeLabel="Close the package">
+      <Panel.Section className="pk-panel">
         <PackageView key={id} id={id} today={today} onOpen={onOpen} onChanged={onChanged} onTask={onTask} headingRef={headingRef} at={at} where={where} />
-      </div>
-    </aside>
+      </Panel.Section>
+    </Panel>
   );
 }
 
