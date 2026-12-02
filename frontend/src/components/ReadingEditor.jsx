@@ -150,7 +150,7 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
             ))}
           </ul>
         )}
-        <p className="reading-z-line" role="status">{zLine(reading)}</p>
+        <p className="reading-z-line text-muted sm" role="status">{zLine(reading)}</p>
       </section>
     </div>
   );

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { searchAssets } from "../api.js";
 import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Loading from "./ui/Loading.jsx";
 import { itemPagePath } from "../products.js";
 import { itemHitText, matchesText, positionHitText } from "../maintenanceAssets.js";
 
@@ -30,14 +32,14 @@ export default function AssetSearchResults({ query, shown }) {
     return <LoadFailed what="Couldn't search the positions and items inside your assets." error={state.error}
                        onRetry={() => { setState({ q: null, found: null, error: null }); setAttempt((n) => n + 1); }} />;
   }
-  if (!found) return <p className="section-nomatch" aria-live="polite">Searching positions and items…</p>;
+  if (!found) return <Loading inline as="p" className="section-nomatch" label="Searching positions and items…" />;
   const count = matchesText(found);
   if (!count) {
     return (
-      <p className="section-nomatch" aria-live="polite">
+      <EmptyState inline status className="section-nomatch">
         {shown ? "No position or item matches either."
           : `Nothing matches “${query}”. Search by an asset's name, a position's name or tag (P-101), or an item's serial.`}
-      </p>
+      </EmptyState>
     );
   }
   return (

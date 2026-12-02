@@ -6,7 +6,7 @@ import { libraryPath } from "../libraries.js";
 export default function FromLibrary({ from, className = "" }) {
   if (!from?.library_id) return null;
   return (
-    <p className={"from-library" + (className ? ` ${className}` : "")}>
+    <p className={"from-library text-muted sm" + (className ? ` ${className}` : "")}>
       From the library <Link to={libraryPath(from.library_id)}>{from.library_name || "a library"}</Link>
       {from.version ? ` (version ${from.version})` : ""}
     </p>

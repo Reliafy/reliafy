@@ -48,7 +48,7 @@ export default function FriendlyUnitSwitch({ unit, value, className }) {
           title: u === calendarUnit(unit) ? "The model's own unit: nothing extra" : undefined,
         }))}
       />
-      <span className="friendly-unit-note">{FRIENDLY_CONVENTION}</span>
+      <span className="friendly-unit-note text-muted xs">{FRIENDLY_CONVENTION}</span>
     </div>
   );
 }

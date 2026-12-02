@@ -34,7 +34,7 @@ export default function RbdMeanCheck({ node, unit }) {
         {state.status === "running" ? "Checking…" : "Check by simulation"}
       </button>
       {state.status === "done" && r && (
-        <p className="rbd-dlg-echo" role="status">
+        <p className="rbd-dlg-echo text-muted sm" role="status">
           Exact mean <b>{withU(r.exact_mean)}</b> · simulated <b>{withU(r.simulated.estimate)}</b>{" "}
           ({Math.round(r.simulated.confidence * 100)}% interval {n4(r.simulated.lower)} to{" "}
           {withU(r.simulated.upper)}, {formatNumber(r.simulated.n_samples)} lives)

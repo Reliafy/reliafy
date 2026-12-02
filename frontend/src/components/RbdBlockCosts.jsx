@@ -227,7 +227,7 @@ function CostField({ label, hint, cost, onChange, title }) {
         <span className="rbd-range-inputs">
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.min} placeholder="min" aria-label={`${label} minimum`}
                      onChange={(e) => onChange({ ...cost, min: e.target.value })} />
-          <span aria-hidden="true">–</span>
+          <span className="text-muted" aria-hidden="true">–</span>
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.max} placeholder="max" aria-label={`${label} maximum`}
                      onChange={(e) => onChange({ ...cost, max: e.target.value })} />
         </span>

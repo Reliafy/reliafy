@@ -105,7 +105,7 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
                     {busy === s ? "Opening…" : STEP_LABELS[s]}
                     <span aria-hidden="true"> ›</span>
                   </span>
-                  <span className="use-model-step-what">{STEP_WHAT[s]}</span>
+                  <span className="use-model-step-what text-muted sm">{STEP_WHAT[s]}</span>
                 </button>
               </li>
             ))}

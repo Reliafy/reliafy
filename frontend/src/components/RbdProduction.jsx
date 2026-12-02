@@ -182,16 +182,16 @@ function ProductionDetails({ p, cu }) {
           </tbody>
         </table>
       </ScrollCue>
-      <p className="rbd-details-p">
+      <p className="rbd-details-p text-muted sm">
         Exact, from each block's capacity and availability: blocks in series pass the least of their capacities,
         blocks in parallel add up. The production availability is the expected share of the demand delivered;
         the plain availability counts any output as up.
       </p>
       {p.uncapped?.length > 0 && (
-        <p className="rbd-details-p">Blocks with no capacity, which limit nothing: {p.uncapped.join(", ")}.</p>
+        <p className="rbd-details-p text-muted sm">Blocks with no capacity, which limit nothing: {p.uncapped.join(", ")}.</p>
       )}
       {(p.notes || []).length > 0 && (
-        <ul className="rbd-details-notes">{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        <ul className="rbd-details-notes text-muted sm">{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>
       )}
     </>
   );

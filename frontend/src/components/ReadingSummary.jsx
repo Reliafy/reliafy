@@ -24,7 +24,7 @@ export default function ReadingSummary({
   return (
     <div className={"reading-summary" + (guessed ? " guessed" : "")} data-wt="reading-summary">
       <div className="reading-summary-line">
-        <span className="reading-summary-lead">{name ? <>How “{name}” is read:</> : "How the columns are read:"}</span>
+        <span className="text-muted">{name ? <>How “{name}” is read:</> : "How the columns are read:"}</span>
         <span className="reading-summary-parts">
           {parts.map((p, i) => (
             <span key={p.key} className={"reading-part" + (used(p.key) ? "" : " unused")}>
@@ -51,7 +51,7 @@ export default function ReadingSummary({
           {onChange && <button type="button" className="link" onClick={onChange}>Change</button>}
         </span>
       </div>
-      {note && <p className="reading-summary-note">{note}</p>}
+      {note && <p className="reading-summary-note text-muted sm">{note}</p>}
     </div>
   );
 }

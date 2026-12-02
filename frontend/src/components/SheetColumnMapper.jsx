@@ -67,7 +67,7 @@ export default function SheetColumnMapper({
                     onChange={(v) => set(f.id, v)}
                     options={[{ value: "", label: "— none —" }, ...columns]}
                   />
-                  {f.help && <span className="xl-map-help">{f.help}</span>}
+                  {f.help && <span className="text-muted xs">{f.help}</span>}
                 </label>
               );
             })}

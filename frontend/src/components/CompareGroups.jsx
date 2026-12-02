@@ -365,15 +365,15 @@ function CompareGroupsResult({ result, reference, onReference }) {
                   <td>{formatCount(g.units)}</td>
                   <td>{formatCount(g.failures)}</td>
                   <td>{g.median == null ? "not reached" : formatNumber(g.median)}</td>
-                  <td>{formatNumber(g.rmst)} <span className="cg-ci">({formatRange(g.rmst_lower, g.rmst_upper)})</span></td>
+                  <td>{formatNumber(g.rmst)} <span className="text-muted sm">({formatRange(g.rmst_lower, g.rmst_upper)})</span></td>
                   <td>
                     {d ? (
                       <>
                         {d.difference > 0 ? "+" : ""}{formatNumber(d.difference)}{" "}
-                        <span className="cg-ci">({formatRange(d.lower, d.upper)})</span>
+                        <span className="text-muted sm">({formatRange(d.lower, d.upper)})</span>
                       </>
                     ) : (
-                      <span className="cg-ci">reference</span>
+                      <span className="text-muted sm">reference</span>
                     )}
                   </td>
                 </tr>
@@ -443,7 +443,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
         )}
 
         {result.notes?.length > 0 && (
-          <ul className="cg-notes">
+          <ul className="cg-notes text-muted sm">
             {result.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
         )}

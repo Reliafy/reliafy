@@ -118,7 +118,7 @@ export default function RegisterList({
                 {!query && after}
               </tbody>
             </table>
-            {!visible.length && (query || kept.length !== all.length) && !found && <p className="section-nomatch">No {one} matches.</p>}
+            {!visible.length && (query || kept.length !== all.length) && !found && <EmptyState inline className="section-nomatch">No {one} matches.</EmptyState>}
           </div>}
           {query.trim() && found && found(query.trim(), visible.length)}
         </>

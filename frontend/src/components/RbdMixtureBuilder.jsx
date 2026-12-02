@@ -148,7 +148,7 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
           ))}
           {!validShare && <p className="text-muted">The first mode's share must be between 0 and 100%.</p>}
           {mean != null && (
-            <p className="rbd-dlg-echo">Mean life {formatNumber(mean)}{u ? ` ${u}` : ""}</p>
+            <p className="rbd-dlg-echo text-muted sm">Mean life {formatNumber(mean)}{u ? ` ${u}` : ""}</p>
           )}
         </>
       )}

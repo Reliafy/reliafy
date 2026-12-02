@@ -110,7 +110,7 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
         </Field>
       </div>
       {model?.error && <InlineError>{model.error}</InlineError>}
-      {model && !model.error && <p className="rbd-dlg-echo">{wearEcho(model)}</p>}
+      {model && !model.error && <p className="rbd-dlg-echo text-muted sm">{wearEcho(model)}</p>}
       {!onPosition && (
         <p className="text-muted">
           Its wear measured today goes in the Calculator’s As of now (Measured): its life is then from that

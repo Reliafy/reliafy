@@ -403,7 +403,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                       {a == null ? "—" : safety ? (
                         <>
                           {signed(-a, two)}
-                          {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
+                          {r.effect_basis === "linear" && <span className="rbd-improve-approx text-muted sm" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
                             <div className="text-muted xs rbd-improve-iv">
                               {formatBound(null, { lower: signed(-iv[1], two), upper: signed(-iv[0], two) })}
@@ -413,7 +413,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                       ) : (
                         <>
                           {signed(a * 100, two)}
-                          {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
+                          {r.effect_basis === "linear" && <span className="rbd-improve-approx text-muted sm" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
                             <div className="text-muted xs rbd-improve-iv">
                               {formatBound(null, { lower: signed(iv[0] * 100, two), upper: signed(iv[1] * 100, two) })}

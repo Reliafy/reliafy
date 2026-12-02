@@ -53,7 +53,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
             />
           </label>
         ) : (
-          <span className="xl-sheet-name">
+          <span className="xl-sheet-name text-muted">
             {sheetLabel}: <b>{current.name}</b>
           </span>
         )}
@@ -61,7 +61,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
           <span>Header row</span>
           <Select value={String(header)} onChange={(v) => setHeader(Number(v))} options={rowOptions} />
         </label>
-        <span className="xl-dim">
+        <span className="text-muted sm">
           {formatCount(current.rows)} non-blank row{current.rows === 1 ? "" : "s"} · {current.cols} column{current.cols === 1 ? "" : "s"}
         </span>
       </div>

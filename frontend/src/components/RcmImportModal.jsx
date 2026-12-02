@@ -292,7 +292,7 @@ function ValueMap({ title, items, choices, map, setMap }) {
     <div className="xl-valuemap">
       <div className="ds-section-h">
         {title}
-        {unmappedCount > 0 && <span className="xl-dim"> · {unmappedCount} not mapped</span>}
+        {unmappedCount > 0 && <span className="text-muted sm"> · {unmappedCount} not mapped</span>}
       </div>
       <div className="xl-valuemap-grid">
         {items.map((it) => {
@@ -301,7 +301,7 @@ function ValueMap({ title, items, choices, map, setMap }) {
           return (
             <div key={it.value} className={"xl-value" + (value ? "" : " unset")}>
               <span className="xl-value-raw" title={it.value}>
-                {it.value} <span className="xl-dim">×{it.count}</span>
+                {it.value} <span className="text-muted sm">×{it.count}</span>
               </span>
               <Select value={value} onChange={(v) => setMap((m) => ({ ...m, [it.value]: v }))} options={options} />
               {auto && <span className="xl-auto">Auto</span>}
@@ -328,25 +328,25 @@ function PositionResult({ preview, summary, name, plan = false }) {
           : <>Adds {summary.adds.map((t, i) => <span key={t}>{i ? " · " : ""}<b>{t}</b></span>)}</>}
       </p>
       {summary.there.length > 0 && (
-        <p className="xl-dim">Already there, left as they are: {summary.there.join(" · ")}.</p>
+        <p className="text-muted sm">Already there, left as they are: {summary.there.join(" · ")}.</p>
       )}
       {!plan && preview.functions.length > 0 && (
         <ul className="xl-tree">
           {preview.functions.slice(0, 4).map((f, i) => (
             <li key={i}>
-              <b>{f.text}</b>{!f.new && <span className="xl-dim"> (there already)</span>}
+              <b>{f.text}</b>{!f.new && <span className="text-muted sm"> (there already)</span>}
               <ul>
                 {f.failures.slice(0, 3).map((x, j) => (
                   <li key={j}>
                     {x.text}
-                    <span className="xl-dim"> — {x.modes ? `${x.modes} new failure mode${x.modes === 1 ? "" : "s"}` : "no new failure modes"}</span>
+                    <span className="text-muted sm"> — {x.modes ? `${x.modes} new failure mode${x.modes === 1 ? "" : "s"}` : "no new failure modes"}</span>
                   </li>
                 ))}
-                {f.failures.length > 3 && <li className="xl-dim">+ {f.failures.length - 3} more</li>}
+                {f.failures.length > 3 && <li className="text-muted sm">+ {f.failures.length - 3} more</li>}
               </ul>
             </li>
           ))}
-          {preview.functions.length > 4 && <li className="xl-dim">+ {preview.functions.length - 4} more functions</li>}
+          {preview.functions.length > 4 && <li className="text-muted sm">+ {preview.functions.length - 4} more functions</li>}
         </ul>
       )}
       {preview.tasks?.length > 0 && (
@@ -355,11 +355,11 @@ function PositionResult({ preview, summary, name, plan = false }) {
           <ul className="xl-tree" data-testid="rcm-import-tasks">
             {preview.tasks.slice(0, 6).map((t) => (
               <li key={t.row}>
-                {t.reference ? <span className="xl-dim">{t.reference} · </span> : null}{t.name}
-                <span className="xl-dim"> — every {formatDecimals(t.interval)} {t.unit}{t.new ? "" : " (there already)"}</span>
+                {t.reference ? <span className="text-muted sm">{t.reference} · </span> : null}{t.name}
+                <span className="text-muted sm"> — every {formatDecimals(t.interval)} {t.unit}{t.new ? "" : " (there already)"}</span>
               </li>
             ))}
-            {preview.tasks.length > 6 && <li className="xl-dim">+ {preview.tasks.length - 6} more</li>}
+            {preview.tasks.length > 6 && <li className="text-muted sm">+ {preview.tasks.length - 6} more</li>}
           </ul>
         </>
       )}
