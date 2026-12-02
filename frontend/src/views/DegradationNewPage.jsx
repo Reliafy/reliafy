@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Fold from "../components/ui/Fold.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
 import { ErrorNotice } from "../components/StorageCap.jsx";
@@ -206,6 +207,11 @@ export default function DegradationNewPage() {
       </button></>);
   }
 
+  // Folded, Advanced says what was changed from its defaults (Weibull, method of moments).
+  const advancedSummary = [
+    distribution !== "weibull" && (options.distributions.find((o) => o.id === distribution)?.name || distribution),
+    populationMethod !== "moments" && (options.population_methods.find((o) => o.id === populationMethod)?.name || populationMethod),
+  ].filter(Boolean).join(" · ");
   const select = (label, value, onChange, opts, disabledIds = []) => (
     <label className="login-field" style={{ flex: 1 }}>
       <span>{label}</span>
@@ -375,8 +381,7 @@ export default function DegradationNewPage() {
                 </div>
               )}
             </div>
-            {!isProcess && <details className="deg-advanced mt-3">
-              <summary>Advanced (the defaults are fine)</summary>
+            {!isProcess && <Fold className="deg-advanced mt-3" title="Advanced (the defaults are fine)" summary={advancedSummary}>
               <div className="row gap-3">
                 {select("Life distribution", distribution, setDistribution, options.distributions)}
                 {select("Population method", populationMethod, setPopulationMethod, options.population_methods)}
@@ -385,7 +390,7 @@ export default function DegradationNewPage() {
                 <li><b>Life distribution</b>: the shape of the spread in when items reach the threshold.</li>
                 <li><b>Population method</b>: how the items' paths are pooled into one model for the whole population.</li>
               </ul>
-            </details>}
+            </Fold>}
           </>
         )}
 

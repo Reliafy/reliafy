@@ -57,3 +57,6 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 
 - The Explorer's row panels: the RCM and FME(C)A details, an RCM position, a life model, a measuring point, a mission, a task (its form), a work package, trade rates, and the empty "Pick a row" panel.
 - The model page's side column (`LifeAside`, a compact inline Panel).
+- A library entry's detail, opened in place (a compact inline Panel: its first rows or its parameters; the owner's Update from the original and Remove in the footer).
+- The dataset page's side column, "Models from this dataset" (a compact inline Panel).
+- The lists on Forecasts (Fleets, Position classes) and Reports (Your reports, Saved analyses, Shared links): an inline Panel each, the table in a section.

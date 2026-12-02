@@ -13,12 +13,16 @@ import {
   usedLinks,
 } from "../libraries.js";
 import "../views/LibraryPages.css";
+import "./LibraryEntries.css";
 import Loading from "./ui/Loading.jsx";
+import Panel from "./Panel.jsx";
+import { boundText } from "./panel.js";
+import { PARAMS, paramLabel } from "../paramLabels.js";
 
 // A library's shared pieces, in the app (views/Libraries.jsx) and on the public page
 // (views/PublicLibraryPage.jsx): what the library is (purpose, source, licence, citation) and its
-// entries, each opening in place to its detail, with Use this data / Use this model and, for the
-// owner, Update from the original and Remove.
+// entries, each opening in place to its detail (a compact inline Panel), with Use this data / Use
+// this model and, in the detail's footer for the owner, Update from the original and Remove.
 
 // The library's visibility and licence, as chips.
 export function LibraryChips({ lib }) {
@@ -65,29 +69,27 @@ export function LibraryAbout({ lib }) {
   );
 }
 
-// A model's parameters, rounded, each with its bounds when it has them.
-function ParamsTable({ params }) {
-  if (!params?.length) return null;
-  return (
-    <div className="maint-scroll lib-scroll">
-      <table className="lib-table">
-        <thead><tr><th>Parameter</th><th className="num">Value</th><th className="num">90% bounds</th></tr></thead>
-        <tbody>
-          {params.map((p) => (
-            <tr key={p.name}>
-              <td>{p.name}</td>
-              <td className="num">{sig(p.value)}</td>
-              <td className="num">{Array.isArray(p.ci) && p.ci.length === 2 ? `${sig(p.ci[0])} – ${sig(p.ci[1])}` : "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+// A library model's distribution as the shared parameter labels know it ("Weibull" → weibull).
+function distKey(distribution) {
+  const name = String(distribution || "").toLowerCase();
+  return Object.keys(PARAMS).find((k) => name === k || name.replace(/[^a-z]/g, "") === k) || null;
 }
 
-// An entry's detail, opened in place: a data preview (first rows) or a model's parameters.
-function EntryDetail({ libraryId, entry }) {
+// A model's parameters as key-fact rows: the plain label (Scale η, Shape β), the value rounded,
+// its bound under it in the Panel's one wording.
+export function paramFacts(m) {
+  const dist = distKey(m?.distribution);
+  return (m?.params || []).map((p) => ({
+    key: p.name,
+    label: paramLabel(dist, p.name, m.unit),
+    value: sig(p.value),
+    bound: Array.isArray(p.ci) && p.ci.length === 2 ? boundText({ lo: sig(p.ci[0]), hi: sig(p.ci[1]) }) : null,
+  }));
+}
+
+// An entry's detail, opened in place: a compact inline Panel. Data shows its first rows; a model its
+// parameters as ruled rows. The owner's actions sit in its footer, Remove last.
+function EntryDetail({ libraryId, entry, id, canEdit, onChanged, onRemoved }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
@@ -95,30 +97,27 @@ function EntryDetail({ libraryId, entry }) {
     getLibraryEntry(libraryId, entry.id).then((x) => live && setD(x), (e) => live && setError(e.message));
     return () => { live = false; };
   }, [libraryId, entry.id, entry.version]);
-  if (error) return <p className="field-error" role="alert">{error}</p>;
-  if (!d) return <Loading />;
-  if (d.type === "data") {
-    const preview = d.data?.preview;
-    return (
-      <div className="lib-detail">
-        {preview?.rows?.length ? (
-          <>
-            <div className="maint-scroll lib-scroll"><PreviewTable columns={preview.columns} rows={preview.rows} /></div>
-            <p className="lib-quiet">
-              {previewRowsText(preview.rows.length, d.data.n_rows)}
-            </p>
-          </>
-        ) : <p className="lib-quiet">No rows to show.</p>}
-      </div>
-    );
-  }
-  const m = d.model || {};
+  const isData = entry.type === "data";
+  const m = d?.model || {};
+  const preview = d?.data?.preview;
+  const footer = canEdit ? <OwnerActions libraryId={libraryId} entry={entry} onChanged={onChanged} onRemoved={onRemoved} /> : null;
+  const facts = !isData && d && m.params?.length ? paramFacts(m) : null;
+  const sub = !d ? null : isData
+    ? (preview?.rows?.length ? previewRowsText(preview.rows.length, d.data.n_rows) : null)
+    : [m.kind_label, m.distribution, m.unit && `times in ${m.unit}`].filter(Boolean).join(" · ") || null;
   return (
-    <div className="lib-detail">
-      <p className="lib-detail-line">
-        {[m.kind_label, m.distribution, m.unit && `times in ${m.unit}`].filter(Boolean).join(" · ")}
-      </p>
-      {m.params?.length ? <ParamsTable params={m.params} /> : <p className="lib-quiet">No parameters to show.</p>}
+    <div id={id} className="lib-detail">
+      <Panel mode="inline" compact className="lib-detail-panel" headingLevel={4}
+             title={isData ? "First rows" : "Parameters"} ariaLabel={`${entry.name}: details`}
+             sub={sub} facts={facts} footer={footer} busy={!d && !error}>
+        {error ? <p className="field-error lib-detail-note" role="alert">{error}</p>
+          : !d ? <div className="lib-detail-note"><Loading /></div>
+          : isData ? (
+            preview?.rows?.length
+              ? <div className="maint-scroll lib-scroll"><PreviewTable columns={preview.columns} rows={preview.rows} /></div>
+              : <p className="lib-quiet lib-detail-note">No rows to show.</p>
+          ) : !facts ? <p className="lib-quiet lib-detail-note">No parameters to show.</p> : null}
+      </Panel>
     </div>
   );
 }
@@ -174,7 +173,8 @@ function UseEntry({ libraryId, entry, signedIn }) {
   );
 }
 
-// The owner's actions on an entry: where its original is, Update from the original, Remove.
+// The owner's actions on an entry, in its detail Panel's footer: where its original is, Update from
+// the original, and Remove last, in outline.
 function OwnerActions({ libraryId, entry, onChanged, onRemoved }) {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(null);
@@ -212,22 +212,19 @@ function OwnerActions({ libraryId, entry, onChanged, onRemoved }) {
     }
   };
   return (
-    <div className="lib-owner">
+    <Panel.Footer className="lib-owner" danger={{ label: "Remove…", onClick: remove, disabled: !!busy }}>
       <span className="lib-quiet">
         {origin?.exists && origin.url ? <>Original: <Link to={origin.url}>open it</Link></> : origin ? "The original was deleted." : null}
         {origin && " · "}Version {entry.version}
       </span>
-      <span className="lib-actions">
-        {origin?.exists && (
-          <button type="button" className="secondary sm" onClick={refresh} disabled={!!busy} aria-busy={busy === "refresh" || undefined}>
-            {busy === "refresh" ? "Updating…" : "Update from the original"}
-          </button>
-        )}
-        <button type="button" className="secondary sm danger" onClick={remove} disabled={!!busy}>Remove…</button>
-      </span>
+      {origin?.exists && (
+        <button type="button" className="secondary sm" onClick={refresh} disabled={!!busy} aria-busy={busy === "refresh" || undefined}>
+          {busy === "refresh" ? "Updating…" : "Update from the original"}
+        </button>
+      )}
       {note && <p className="lib-made" role="status">{note}</p>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
-    </div>
+    </Panel.Footer>
   );
 }
 
@@ -269,8 +266,10 @@ function EntryRow({ libraryId, entry, open, onToggle, onJump, signedIn, canEdit,
       <div className="lib-entry-actions">
         <UseEntry libraryId={entry.library_id || libraryId} entry={entry} signedIn={signedIn} />
       </div>
-      {canEdit && <OwnerActions libraryId={libraryId} entry={entry} onChanged={onChanged} onRemoved={onRemoved} />}
-      {open && <div id={detailId}><EntryDetail libraryId={entry.library_id || libraryId} entry={entry} /></div>}
+      {open && (
+        <EntryDetail id={detailId} libraryId={entry.library_id || libraryId} entry={entry}
+                     canEdit={canEdit} onChanged={onChanged} onRemoved={onRemoved} />
+      )}
     </li>
   );
 }

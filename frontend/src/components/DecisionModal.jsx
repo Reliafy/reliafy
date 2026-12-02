@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import Modal from "./Modal.jsx";
 import EvidencePicker from "./EvidencePicker.jsx";
 import Select from "./Select.jsx";
@@ -433,8 +434,8 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               {check.extraErrors?.[i] && (
                 <p className="field-error decision-interval-error" id={`${id}-x-${x.key}-error`}>{check.extraErrors[i]}</p>
               )}
-              <details className="decision-extra-evidence" open={!!x.evidence}>
-                <summary>Evidence for this task (optional){x.evidence ? ": linked" : ""}</summary>
+              <Fold className="decision-extra-evidence" title="Evidence for this task (optional)"
+                    summary={x.evidence ? "Linked" : ""} defaultOpen={!!x.evidence}>
                 <p className="option-hint">
                   Only when the decision's evidence (step 4) doesn't cover this task: a replacement analysis for a
                   fixed-interval task, say, beside a degradation model for the inspection.
@@ -446,7 +447,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                   onChange={(e) => setExtra(x.key, { evidence: e })}
                   workings={workings}
                 />
-              </details>
+              </Fold>
             </div>
           ))}
         </div>
