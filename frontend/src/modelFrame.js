@@ -7,7 +7,7 @@
 // line, actions), one row of tabs and the tab's body filling the height left.
 // The same tab name means the same thing on every kind of model, and a tab
 // that doesn't apply is left out, never greyed.
-import { formatNumber, formatPercent } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatPercent } from "./format.js";
 import { hasMeanLife, meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
 import { anyAt } from "./competingRisks.js";
@@ -69,7 +69,7 @@ const regressionChars = (r) => !!(r.functions?.curves || r.functions?.life_path)
 // Bayesian update's data were added to a prior, so a bare 0 or 1 would mislead.
 export function listN(m) {
   if (m?.params_only) return { text: "—", title: "Made from parameters, not fitted to data" };
-  const n = Number(m?.n ?? 0).toLocaleString("en-US");
+  const n = formatCount(Number(m?.n ?? 0));
   if (m?.method === "bayesian_update") return { text: `${n} + prior`, title: "A Bayesian update: these observations moved a prior" };
   return { text: n, title: undefined };
 }
@@ -151,18 +151,19 @@ export function nextTabIndex(key, index, count) {
 // ---- The answer line -------------------------------------------------------
 
 const withUnit = (v, unit) => `${formatNumber(v)}${unit ? ` ${unitInText(unit)}` : ""}`;
-const range = (lo, hi) => `${formatNumber(lo)}–${formatNumber(hi)}`;
+// A credible interval says so after its level: "(2.33 to 3.93, 90% two-sided credible)".
+const credibleTail = (text, credible) => (credible ? text.replace(/-sided\)$/, "-sided credible)") : text);
 
 // "30 failed", "18 failed, 7 running".
 export function dataWords(result, split = null) {
   const s = split || result?.split;
   if (s && Number.isFinite(s.failed)) {
-    const parts = [`${s.failed.toLocaleString("en-US")} failed`];
-    if (s.running) parts.push(`${s.running.toLocaleString("en-US")} running`);
-    if (s.other) parts.push(`${s.other.toLocaleString("en-US")} other censored`);
+    const parts = [`${formatCount(s.failed)} failed`];
+    if (s.running) parts.push(`${formatCount(s.running)} running`);
+    if (s.other) parts.push(`${formatCount(s.other)} other censored`);
     return parts.join(", ");
   }
-  if (result?.n != null) return `${Number(result.n).toLocaleString("en-US")} observations`;
+  if (result?.n != null) return `${formatCount(Number(result.n))} observations`;
   return null;
 }
 
@@ -181,9 +182,9 @@ function bLifeWords(result, label = "B10") {
   if (!b || !Number.isFinite(Number(b.value))) return null;
   // No bound (a fit method without one): said, so its absence isn't read as certainty.
   if (b.lower == null && life.bounds_note) return `${label} ${withUnit(b.value, result.unit)} (no bound with this fit)`;
-  const bound = b.lower != null && Number.isFinite(Number(b.lower)) && life.confidence
-    ? ` (≥ ${formatNumber(b.lower)} at ${Math.round(life.confidence * 100)}%${intervalLevel(result).credible ? " credible" : ""}, one-sided)` : "";
-  return `${label} ${withUnit(b.value, result.unit)}${bound}`;
+  if (!(b.lower != null && Number.isFinite(Number(b.lower)) && life.confidence)) return `${label} ${withUnit(b.value, result.unit)}`;
+  const text = formatBound(b.value, { lower: b.lower }, { side: "lower", level: life.confidence, unit: unitInText(result.unit), form: "sentence" });
+  return `${label} ${credibleTail(text, intervalLevel(result).credible)}`;
 }
 
 function meanWords(result) {
@@ -198,14 +199,14 @@ function meanWords(result) {
 
 // A Weibull shape keeps three figures ("2.50", not "2.5"): the verdict turns
 // on which side of 1 it falls.
-const SHAPE = new Intl.NumberFormat("en-US", { minimumSignificantDigits: 3, maximumSignificantDigits: 3 });
-const shape3 = (v) => (Math.abs(v) >= 0.001 && Math.abs(v) < 1e7 ? SHAPE.format(v) : formatNumber(v));
+const shape3 = (v) => formatNumber(v, { sig: 3, keepZeros: true });
 
 function shapeWords(result) {
   const beta = (result.params || []).find((p) => p.name === "beta");
   if (String(result.distribution_id) !== "weibull" || !beta) return null;
-  const ci = beta.ci ? ` (${intervalLevel(result).label} ${shape3(beta.ci[0])}–${shape3(beta.ci[1])})` : "";
-  return `β ${shape3(beta.value)}${ci}`;
+  const lv = intervalLevel(result);
+  const text = formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3 });
+  return `β ${credibleTail(text, lv.credible)}`;
 }
 
 // The covariate with the largest effect, in a few words: "temp_C: ×1.15 per °C".
@@ -214,8 +215,8 @@ function strongestEffect(result) {
   if (!rows.length) return null;
   const top = rows.reduce((a, b) => (Math.abs(Math.log(b.ratio)) > Math.abs(Math.log(a.ratio)) ? b : a));
   const per = top.unit ? ` per ${top.unit}` : "";
-  const ci = top.lo != null && top.hi != null ? ` (${range(top.lo, top.hi)})` : "";
-  return `${top.label || top.name}: ${result.ratio_label || "ratio"} ${formatNumber(top.ratio)}${per}${ci}`;
+  const value = formatBound(`${formatNumber(top.ratio)}${per}`, { lower: top.lo, upper: top.hi }, { level: ciLevelOf(result), form: "sentence" });
+  return `${top.label || top.name}: ${result.ratio_label || "ratio"} ${value}`;
 }
 
 // A regression on one grouping column also carries the log-rank test of
@@ -236,12 +237,11 @@ export function answerParts(result, { split = null, saved = null } = {}) {
   switch (r.kind) {
     case "per_demand": {
       const d = r.per_demand || {};
-      add(d.p != null && `failure probability ${formatPercent(d.p, { sig: 3 })} per demand`
-        + (d.ci ? ` (${d.method === "exact" ? Math.round((d.confidence ?? 0.95) * 100) : 95}% two-sided `
-          + `${formatPercent(d.ci[0], { sig: 2 })}–${formatPercent(d.ci[1], { sig: 2 })})` : ""));
+      add(d.p != null && `failure probability per demand ${formatBound(formatPercent(d.p, { sig: 3 }), { lower: d.ci?.[0], upper: d.ci?.[1] },
+        { level: d.method === "exact" ? (d.confidence ?? 0.95) : 0.95, form: "sentence", fmt: (n) => formatPercent(n, { sig: 2 }) })}`);
       // Near 100%, four figures: "99.25%", not "99%".
       add(d.reliability != null && `reliability ${formatNumber(d.reliability * 100, { sig: 4 })}%`);
-      add(d.demands != null && `${d.failures} failed in ${Number(d.demands).toLocaleString("en-US")} demands`);
+      add(d.demands != null && `${d.failures} failed in ${formatCount(Number(d.demands))} demands`);
       break;
     }
     case "two_clock": {
@@ -255,7 +255,7 @@ export function answerParts(result, { split = null, saved = null } = {}) {
     }
     case "joint": {
       add(r.n_items != null && `${r.n_items} units (${r.n_events} failed, ${r.n_running} running)`);
-      add(r.n_readings != null && `${Number(r.n_readings).toLocaleString("en-US")} readings of ${r.marker || "the reading"}`);
+      add(r.n_readings != null && `${formatCount(Number(r.n_readings))} readings of ${r.marker || "the reading"}`);
       add(r.link && r.link !== "value" && `risk follows its ${String(r.link_label || "rate of change").toLowerCase()}`);
       // The horizon and order the Risk now table ranks by (rankColumn), in its words: "> 99.9%", never "100%".
       const labels = r.horizons?.labels || [];
@@ -273,18 +273,15 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       const top = causes.reduce((a, b) => ((b.at?.cif || 0) > (a?.at?.cif || 0) ? b : a), null);
       const when = r.horizon != null ? withUnit(r.horizon, r.unit) : null;
       if (top?.at?.cif != null && when) {
-        const ci = top.at.lower != null && top.at.upper != null
-          ? ` (${ciPct(r)} two-sided ${formatPercent(top.at.lower)}–${formatPercent(top.at.upper)})` : "";
-        add(`${top.name} ${formatPercent(top.at.cif)} of units by ${when}${ci}`);
+        const pctBound = (text, at) => formatBound(text, { lower: at.lower, upper: at.upper }, { level: ciLevelOf(r), form: "sentence", fmt: formatPercent });
+        add(`${top.name} ${pctBound(`${formatPercent(top.at.cif)} of units by ${when}`, top.at)}`);
         const any = anyAt(r, r.horizon);
         if (causes.length > 1 && any.cif != null) {
-          const anyCi = any.lower != null && any.upper != null
-            ? ` (${ciPct(r)} two-sided ${formatPercent(any.lower)}–${formatPercent(any.upper)})` : "";
-          add(`any mode ${formatPercent(any.cif)}${anyCi}`);
+          add(`any mode ${pctBound(formatPercent(any.cif), any)}`);
         }
       }
       if (r.failed != null) {
-        add(`${Number(r.failed).toLocaleString("en-US")} failed${r.running ? `, ${Number(r.running).toLocaleString("en-US")} running` : ""}`);
+        add(`${formatCount(Number(r.failed))} failed${r.running ? `, ${formatCount(Number(r.running))} running` : ""}`);
       }
       break;
     }
@@ -334,7 +331,7 @@ export function plainAnswer(result) {
     const p = r.per_demand?.p;
     if (!Number.isFinite(Number(p)) || p <= 0) return null;
     const oneIn = Math.round(1 / p);
-    return `About ${formatPercent(p, { sig: 2 })} of demands fail${oneIn >= 2 ? ` (about one in ${oneIn.toLocaleString("en-US")})` : ""}.`;
+    return `About ${formatPercent(p, { sig: 2 })} of demands fail${oneIn >= 2 ? ` (about one in ${formatCount(oneIn)})` : ""}.`;
   }
   if (["regression", "competing_risks", "joint"].includes(r.kind)) return null;
   const b = (r.life?.b_lives || []).find((x) => x.label === "B10");
@@ -343,11 +340,10 @@ export function plainAnswer(result) {
   if (b?.between) {
     lead = `One in ten is expected to have failed between ${formatNumber(b.between[0])} and ${withUnit(b.between[1], r.unit)}`;
   } else if (b && Number.isFinite(Number(b.value))) {
-    const lower = Number(b.lower);
-    const bound = b.lower != null && Number.isFinite(lower) && r.life?.confidence
-      ? ` (at least ${withUnit(lower, r.unit)} with ${Math.round(r.life.confidence * 100)}% ${intervalLevel(r).credible ? "credibility" : "confidence"})`
-      : "";
-    lead = `One in ten is expected to have failed by about ${withUnit(b.value, r.unit)}${bound}`;
+    const life = r.life?.confidence
+      ? credibleTail(formatBound(b.value, { lower: b.lower }, { side: "lower", level: r.life.confidence, unit: unitInText(r.unit), form: "sentence" }), intervalLevel(r).credible)
+      : withUnit(b.value, r.unit);
+    lead = `One in ten is expected to have failed by about ${life}`;
   }
   if (!lead) return pattern ? `${pattern.charAt(0).toUpperCase()}${pattern.slice(1)}.` : null;
   return `${lead}${pattern ? `; ${pattern}` : ""}.`;

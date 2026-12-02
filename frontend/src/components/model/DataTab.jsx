@@ -11,7 +11,7 @@ import { paramView } from "../LifeSummary.jsx";
 import { ScrollCard, TablePanel } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { getDataset } from "../../api.js";
-import { formatNumber, formatPercent } from "../../format.js";
+import { formatCount, formatNumber, formatPercent } from "../../format.js";
 import { bestFitSentence, compareRows } from "../../lifeResults.js";
 import { dataWords, intervalLevel, ratioSign } from "../../modelFrame.js";
 import { ciPct, levelPct } from "../../levels.js";
@@ -64,7 +64,7 @@ function howWords(result) {
   if (result.interval_censored) out.push("Inspection data: each failure lies between two inspections.");
   if (result.late_entry?.units) {
     const n = result.late_entry.units;
-    out.push(`${n.toLocaleString()} ${n === 1 ? "unit" : "units"} entered late (observed from “${result.late_entry.column}”): accounted for, so ${n === 1 ? "it counts" : "they count"} only from when ${n === 1 ? "it was" : "they were"} first seen.`);
+    out.push(`${formatCount(n)} ${n === 1 ? "unit" : "units"} entered late (observed from “${result.late_entry.column}”): accounted for, so ${n === 1 ? "it counts" : "they count"} only from when ${n === 1 ? "it was" : "they were"} first seen.`);
   }
   switch (result.kind) {
     case "nonparametric":
@@ -102,7 +102,7 @@ function Counts({ result, split, datasetId }) {
     <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
            aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
            facts={[
-             ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: Number(v).toLocaleString() })),
+             ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
              result.unit && { key: "unit", label: "Time unit", value: unitInText(result.unit) },
            ]}>
       {!rows.length && <p className="mf-note">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}
@@ -122,7 +122,7 @@ export function DatasetRows({ datasetId }) {
   }, [datasetId]);
   if (!datasetId) return null;
   return (
-    <ScrollCard title="The data" sub={ds ? `first ${ds.preview?.length || 0} of ${Number(ds.n_rows).toLocaleString()} rows` : null}>
+    <ScrollCard title="The data" sub={ds ? `first ${ds.preview?.length || 0} of ${formatCount(Number(ds.n_rows))} rows` : null}>
       {error ? <p className="mf-note">Couldn't load the data: {error}</p>
         : !ds ? <Loading />
         : <PreviewTable columns={ds.preview_columns} rows={ds.preview} />}

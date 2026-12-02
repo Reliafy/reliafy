@@ -4,6 +4,7 @@
 // name, tag or summary. Every dataset is listed (no "newest five"): a sample
 // seeded after a user's upload must never push it out of reach.
 import { usableFor } from "./datasetFit.js";
+import { formatCount } from "./format.js";
 
 // Why a dataset doesn't suit a fit, in one line (null when it does).
 const WHY_NOT = {
@@ -75,4 +76,4 @@ export function shortDate(iso) {
   return `${t.getUTCDate()} ${months[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
 }
 
-export const rowsWords = (n) => `${(n ?? 0).toLocaleString("en-GB")} row${n === 1 ? "" : "s"}`;
+export const rowsWords = (n) => `${formatCount(n ?? 0)} row${n === 1 ? "" : "s"}`;

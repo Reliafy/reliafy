@@ -11,6 +11,7 @@ import {
   summaryText, timeRange,
 } from "../lifetimes.js";
 import "./LifetimesView.css";
+import { formatCount } from "../format.js";
 
 // The chart's margins (px); the plot scrolls inside its card past 480 px (LifetimesView.css).
 const MARGIN = { l: 56, r: 24, t: 8, b: 44 };
@@ -77,7 +78,7 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
       autorange: false, range: [shown.length - 0.5, -0.5], showgrid: false, zeroline: false,
       tickmode: ids ? "array" : undefined, tickvals: ids ? shown.map((_, y) => y) : [],
       ticktext: ids ? shown.map((l) => lineName(l, mode)) : [], showticklabels: ids,
-      title: { text: ids ? "" : `${shown.length.toLocaleString()} ${noun}, top to bottom` },
+      title: { text: ids ? "" : `${formatCount(shown.length)} ${noun}, top to bottom` },
     },
   }), [height, ids, unit, shown, payload, mode, noun]);
 
@@ -118,7 +119,7 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
             <p className="muted-line lt-note">
               {sampled && (
                 <>
-                  Showing {shown.length.toLocaleString()} of {sorted.length.toLocaleString()} {noun}, an even sample
+                  Showing {formatCount(shown.length)} of {formatCount(sorted.length)} {noun}, an even sample
                   across the order; the counts above are of every one.{" "}
                   <button type="button" className="link" onClick={() => setShowAll(true)}>Show all</button>
                 </>
@@ -126,8 +127,8 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
               {!sampled && showAll && sorted.length > SAMPLE_LINES && (
                 <button type="button" className="link" onClick={() => setShowAll(false)}>Show a sample</button>
               )}
-              {payload.sampled && ` The chart holds an even sample of ${sorted.length.toLocaleString()} of ${total.toLocaleString()} ${noun}.`}
-              {payload.left_out > 0 && ` ${payload.left_out.toLocaleString()} row${payload.left_out === 1 ? " has" : "s have"} no number in the time column and ${payload.left_out === 1 ? "isn't" : "aren't"} drawn.`}
+              {payload.sampled && ` The chart holds an even sample of ${formatCount(sorted.length)} of ${formatCount(total)} ${noun}.`}
+              {payload.left_out > 0 && ` ${formatCount(payload.left_out)} row${payload.left_out === 1 ? " has" : "s have"} no number in the time column and ${payload.left_out === 1 ? "isn't" : "aren't"} drawn.`}
               {(payload.notes || []).map((n) => ` ${n}`)}
             </p>
           )}

@@ -1,5 +1,6 @@
 import Fold from "./ui/Fold.jsx";
 import "./XRangeWarning.css";
+import { formatCount } from "../format.js";
 
 // Rows that give x and a range (xl to xr) both are left out of the fit: said
 // loudly on the Data step's x row, never blocking Next. ``reading``: the
@@ -13,12 +14,12 @@ export default function XRangeWarning({ reading }) {
   return (
     <div className="xcn-warning" role="alert">
       <b>
-        {both.count.toLocaleString()} {one ? "row has" : "rows have"} x and a range (xl–xr) both filled,
+        {formatCount(both.count)} {one ? "row has" : "rows have"} x and a range (xl–xr) both filled,
         so {one ? "it is" : "they are"} left out of the fit.
       </b>
       <Fold className="xcn-which" title="Which rows">
         <span>
-          {one ? "Row" : "Rows"} {both.rows.join(", ")}{more > 0 ? ` and ${more.toLocaleString()} more` : ""}, counted
+          {one ? "Row" : "Rows"} {both.rows.join(", ")}{more > 0 ? ` and ${formatCount(more)} more` : ""}, counted
           from the first row under the headings. Clear x or the range on each to use {one ? "it" : "them"}.
         </span>
       </Fold>

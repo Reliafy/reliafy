@@ -6,10 +6,10 @@
 // plot (each tested level on probability paper), Calculator (the model at a
 // use stress), Diagnostics (can I trust it?) and Data (what it was fitted
 // to, and every parameter).
-import { formatNumber } from "./format.js";
+import { formatBound, formatCount, formatNumber, roundSig } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { stressName, withUnit as nameWithUnit } from "./components/stressName.js";
-import { ciPct } from "./levels.js";
+import { ciLevelOf } from "./levels.js";
 import { stressExtrapolation } from "./extrapolation.js";
 
 export const ALT_TAB_LABELS = {
@@ -134,13 +134,12 @@ export function lifeLineFor(along, which, testedLives = null) {
   return { line, points };
 }
 
-// "β 0.78 (90% two-sided 0.63–0.96)".
+// "β 0.78 (0.63 to 0.96, 90% two-sided)".
 export function shapeWords(results) {
   const s = shapeParam(results);
   if (!s || !Number.isFinite(Number(s.value))) return null;
-  const ci = Array.isArray(s.ci) && s.ci.every((v) => Number.isFinite(Number(v)))
-    ? ` (${ciPct(results, 0.9)} two-sided ${formatNumber(s.ci[0])}–${formatNumber(s.ci[1])})` : "";
-  return `${s.symbol} ${formatNumber(s.value)}${ci}`;
+  const ci = Array.isArray(s.ci) ? s.ci.map(Number) : [];
+  return `${s.symbol} ${formatBound(s.value, { lower: ci[0], upper: ci[1] }, { level: ciLevelOf(results, 0.9), form: "sentence" })}`;
 }
 
 // ---- A temperature given in °C or °F ------------------------------------------
@@ -150,7 +149,7 @@ export function shapeWords(results) {
 // and asks the model in kelvin.
 
 export const enteredUnit = (s) => (s?.entered_unit === "°C" || s?.entered_unit === "°F" ? s.entered_unit : "");
-const tidy = (v) => Number(Number(v).toPrecision(12));
+const tidy = (v) => roundSig(Number(v), 12);
 export function fromKelvin(v, unit) {
   const k = Number(v);
   if (!Number.isFinite(k)) return k;
@@ -257,9 +256,9 @@ export function failureWords(results) {
   const r = results || {};
   if (Number.isFinite(r.n_failures)) {
     const running = Number.isFinite(r.n) ? r.n - r.n_failures : 0;
-    return `${r.n_failures.toLocaleString("en-US")} failed${running > 0 ? `, ${running.toLocaleString("en-US")} still running` : ""}`;
+    return `${formatCount(r.n_failures)} failed${running > 0 ? `, ${formatCount(running)} still running` : ""}`;
   }
-  return Number.isFinite(r.n) ? `${r.n.toLocaleString("en-US")} observations` : null;
+  return Number.isFinite(r.n) ? `${formatCount(r.n)} observations` : null;
 }
 
 // The line under the model's name: the model, its shape, how far the life

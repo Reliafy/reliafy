@@ -5,7 +5,7 @@ import { withUnit } from "./stressName.js";
 import { unitInText } from "./unitText.js";
 import { evaluateAt } from "../api.js";
 import { COLORWAY, bandPair, pointMarker, referenceShape } from "../plotTheme.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import { boundWords, timeAtValue } from "../lifeResults.js";
 import { AUTO_BOUND, boundOptions, effectiveBound } from "../levels.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -63,7 +63,7 @@ export function initTvcState(result) {
     rows,
     nextId: rows.length,
     active: "sf",
-    t: last > 0 ? Number((last * 1.25).toPrecision(2)) : Number((xEnd / 2).toPrecision(2)),
+    t: last > 0 ? roundSig(last * 1.25, 2) : roundSig(xEnd / 2, 2),
     // The safe side by default: lower on reliability and lives, upper on a
     // chance of failing and the cumulative hazard.
     bound: result.tvc?.bounds ? AUTO_BOUND : "none",
@@ -97,7 +97,7 @@ export function useTvcEvaluation(result, state, { on, given = null, at = null, r
   // The axis reaches the age asked about.
   const reach = Math.max(a ?? 0, g ?? 0);
   const xMax0 = scheduleXMax(rows, xEnd);
-  const xMax = reach > (xMax0 ?? xEnd) ? Number((reach * 1.15).toPrecision(3)) : xMax0;
+  const xMax = reach > (xMax0 ?? xEnd) ? roundSig(reach * 1.15, 3) : xMax0;
   const key = JSON.stringify([body.schedule, active, alpha, sent, xMax, g, a, reliability]);
   const [data, setData] = useState({ key: null, res: null, error: null });
   useEffect(() => {
@@ -158,7 +158,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
     ? boundWords(levelNum, life.bound, life.lower, life.upper, fmtTime) : "";
   const b10 = curves && !hasGiven ? timeAtValue(curves.x, curves.sf, 0.9) : null;
   const median = curves && !hasGiven ? timeAtValue(curves.x, curves.sf, 0.5) : null;
-  const ageWords = (v) => `${Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : "—"}${unitWord}`;
+  const ageWords = (v) => `${formatDecimals(v, { max: 6 })}${unitWord}`;
   // [new unit, given survived to an age, the word before the later age].
   const QUESTION = {
     sf: ["Reliability R(t) at", "Chance of surviving from", "to"],
@@ -171,7 +171,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
   const setValue = (id, name, v) => setRow(id, { values: { ...rows.find((r) => r.id === id).values, [name]: v } });
   const addRow = () => {
     const last = rows[rows.length - 1];
-    const step = Number((xEnd / 4).toPrecision(1));
+    const step = roundSig(xEnd / 4, 1);
     set({ rows: [...rows, { id: state.nextId, t: (Number(last.t) || 0) + step, values: { ...last.values } }],
           nextId: state.nextId + 1 });
   };
@@ -224,7 +224,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
             <div className="calc-answer">
               <span>
                 Age when {hasGiven ? <>the chance of surviving from <b>{ageWords(gNum)}</b></> : "reliability"} falls to{" "}
-                <b>{rOk ? `${rCheck.percent.toLocaleString(undefined, { maximumFractionDigits: 6 })}%` : "—"}</b>
+                <b>{rOk ? `${formatDecimals(rCheck.percent, { max: 6 })}%` : "—"}</b>
                 {rOk && !hasGiven && Number.isInteger(Math.round((100 - rCheck.percent) * 1e6) / 1e6) ? ` (the B${100 - rCheck.percent} life)` : ""} on this schedule:
               </span>
               <span className="calc-answer-value">

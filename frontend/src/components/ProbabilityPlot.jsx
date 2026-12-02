@@ -2,6 +2,7 @@ import Plot from "./Plot.jsx";
 import { GRID, band, dataPoints, fitLine, probabilityHoverText as hoverText, legendBg } from "../plotTheme.js";
 import { levelPct } from "../levels.js";
 import { valueAxisTitle } from "../lifeData.js";
+import { formatDecimals } from "../format.js";
 
 // Renders a probability plot from the backend payload. The backend has already
 // linearised both axes with the distribution's own probability-paper
@@ -12,7 +13,7 @@ import { valueAxisTitle } from "../lifeData.js";
 // A tick label of digits gets its thousands separator ("1200" → "1,200"),
 // like every other number on the page.
 const thousands = (label) => (/^-?\d{4,}(\.\d+)?$/.test(String(label).trim())
-  ? Number(label).toLocaleString("en-US", { maximumFractionDigits: 6 }) : label);
+  ? formatDecimals(Number(label), { max: 6 }) : label);
 
 // Hover in the axes' units (plotTheme.probabilityHoverText), or none.
 const hover = (text, name) => (text

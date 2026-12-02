@@ -4,7 +4,7 @@ import RegressionLife from "./RegressionLife.jsx";
 import { useTvcEvaluation } from "./TvcResult.jsx";
 import { AUTO_BOUND } from "../levels.js";
 import { lifeAt } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatBound, formatNumber, formatRange, roundSig } from "../format.js";
 import { boundWords, timeAtValue } from "../lifeResults.js";
 import { boundUnavailable, meanLevels, meanLifeAnswer, medianOf } from "../meanLife.js";
 import { unitInText } from "./unitText.js";
@@ -18,7 +18,6 @@ import CsvButton from "./CsvButton.jsx";
 import { csvFileName } from "../csv.js";
 import { bLivesCsvRows, paramsCsvRows } from "../modelCsv.js";
 import Panel from "./Panel.jsx";
-import { boundText } from "./panel.js";
 import "./ModelCharacteristics.css";
 
 // The Model characteristics tab's mean life: the MTTF with its one-sided
@@ -79,7 +78,7 @@ function useMeanLife(result, level, tau) {
 // The horizon of a non-parametric mean life (#85), typed in place: sent when
 // it is a time above zero; the answer refetches after a pause.
 function HorizonInput({ tau, unit, onChange }) {
-  const show = (v) => (v != null ? String(+Number(v).toPrecision(6)) : "");
+  const show = (v) => (v != null ? String(roundSig(Number(v), 6)) : "");
   const [text, setText] = useState(show(tau));
   const [prev, setPrev] = useState(tau);
   if (tau !== prev) {
@@ -105,7 +104,7 @@ function HorizonInput({ tau, unit, onChange }) {
 // A one-sided lower bound in the Panel's form: "≥ 467 hours · 90% one-sided" (a Bayesian
 // update's: "… one-sided credible").
 const lowerBound = (lo, level, credible = false) =>
-  `${boundText({ lo, level, side: "lower" })}${credible ? " credible" : ""}`;
+  `${formatBound(null, { lower: lo }, { side: "lower", level })}${credible ? " credible" : ""}`;
 
 // The usual B-lives: the time by which 1%, 5%, 10% and half have failed.
 const B_LABELS = [["B1", 0.01], ["B5", 0.05], ["B10", 0.1], ["B50", 0.5]];
@@ -206,7 +205,7 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
     const lower = spreadLife
       ? (spreadLife.upper == null
         ? `≥ ${withUnit(spreadLife.lower)} · ${SPREAD_LABEL}`
-        : `${formatNumber(spreadLife.lower)}–${withUnit(spreadLife.upper)} · ${SPREAD_LABEL}`)
+        : `${formatRange(spreadLife.lower, spreadLife.upper)}${unit ? ` ${unit}` : ""} · ${SPREAD_LABEL}`)
       : answer.lower != null ? lowerBound(`${withUnit(answer.lower)}${also(answer.lower)}`, shownLevel, lv.credible) : pending ? "…" : null;
     rows = [[
       "mean",

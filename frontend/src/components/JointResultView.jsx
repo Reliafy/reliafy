@@ -14,7 +14,7 @@ import { JointEffects } from "./model/Effects.jsx";
 import { JointDiagnostics } from "./model/Diagnostics.jsx";
 import { modelTabs, resolveTab } from "../modelFrame.js";
 import { explorerPath } from "../assetTree.js";
-import { ciPct, levelPct } from "../levels.js";
+import { LEVEL_TEXT, ciPct, levelPct } from "../levels.js";
 import { unitInText } from "./unitText.js";
 import Panel from "./Panel.jsx";
 import "./CalcRail.css";
@@ -217,7 +217,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
               A new unit with typical covariates{life != null ? <>: half fail by <b>{medianText({ median_remaining: life, median_reached: true }, unit)}</b></> : ""}.
               {" "}Enter a unit's age and readings to see its own.
             </p>
-            <p className="hint m-0">The shaded band is a 90% two-sided range; a life bound is 90% one-sided.</p>
+            <p className="hint m-0">The shaded band is a {LEVEL_TEXT} two-sided range; a life bound is {LEVEL_TEXT} one-sided.</p>
             <PlotCard title="A new unit's survival">
               <SurvivalChart fill curve={results.survival_new} unit={unit} name={name} title="new unit survival"
                              alpha={1 - (results.confidence ?? 0.9)} />

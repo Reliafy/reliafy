@@ -4,7 +4,7 @@
 import { Link } from "react-router-dom";
 import { ScrollCard, TablePanel } from "../model/ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
-import { formatNumber, formatReadable } from "../../format.js";
+import { formatCount, formatNumber, formatReadable } from "../../format.js";
 import { shapeParam, stressName } from "../../altFrame.js";
 import { unitInText } from "../unitText.js";
 import { ciPct } from "../../levels.js";
@@ -89,7 +89,7 @@ export default function AltData({ results, datasetId }) {
           <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
                  aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
                  facts={[
-                   ...counts.filter(([, v]) => Number.isFinite(v)).map(([k, v]) => ({ key: k, label: k, value: Number(v).toLocaleString() })),
+                   ...counts.filter(([, v]) => Number.isFinite(v)).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
                    ...(r.stresses || []).map((s, j) => ({
                      key: `s-${s.key || j}`, label: `Stress ${j + 1}`,
                      value: <>{stressName(s)}{s.column && s.column !== s.label ? <span className="gof-sub"> · column {s.column}</span> : null}</>,

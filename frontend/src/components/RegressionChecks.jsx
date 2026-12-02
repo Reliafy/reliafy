@@ -5,7 +5,7 @@ import Plot from "./Plot.jsx";
 import Chip from "./ui/Chip.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { getModelDiagnostics, getResiduals } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import "./RegressionChecks.css";
@@ -280,7 +280,7 @@ function ResidualPlots({ path, ph, unit }) {
       )}
       {res.source_note && <p className="muted-line">{res.source_note}</p>}
       {res.n > res.martingale.x.length && kind !== "schoenfeld" && (
-        <p className="muted-line">{res.martingale.x.length.toLocaleString()} of {res.n.toLocaleString()} units shown, spread evenly.</p>
+        <p className="muted-line">{formatCount(res.martingale.x.length)} of {formatCount(res.n)} units shown, spread evenly.</p>
       )}
     </>
   );

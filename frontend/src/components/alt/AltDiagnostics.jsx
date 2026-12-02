@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import Plot from "../Plot.jsx";
 import { CheckCard, ChecksGrid } from "../model/ModelLayouts.jsx";
 import { diagnoseAlt } from "../../api.js";
-import { formatNumber } from "../../format.js";
+import { formatCount, formatNumber } from "../../format.js";
 import { ACCENT, BAND_FILL, DATA_INK, INK, SURFACE } from "../../plotTheme.js";
 import {
   compareCheck, distanceCheck, distanceWords, levelWords, lifeCheck, shapeCheck, shapeParam,
@@ -291,7 +291,7 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
                      {diag && <p className="muted-line">Lower AIC is better; under 2 apart, the data can't tell two models apart.</p>}
                      {stats.length > 0 && (
                        <p className="muted-line alt-fit-stats">
-                         This model: {stats.join(" · ")}{r.n != null ? ` · ${Number(r.n).toLocaleString()} observations` : ""}.
+                         This model: {stats.join(" · ")}{r.n != null ? ` · ${formatCount(Number(r.n))} observations` : ""}.
                        </p>
                      )}
                      {noteLines(notes.filter((n) => !/common-shape|life-stress test/.test(n)))}

@@ -8,10 +8,10 @@ import { paramView } from "../LifeSummary.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { ACCENT, DATA_INK, logTicks, referenceShape } from "../../plotTheme.js";
-import { formatNumber } from "../../format.js";
+import { formatBound, formatCount, formatNumber } from "../../format.js";
 import { SHARED_SHAPE_NOTE, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
 import { fmtP } from "../RegressionChecks.jsx";
-import { LEVEL_TEXT, ciPct, levelPct } from "../../levels.js";
+import { LEVEL_TEXT, ciLevelOf, ciPct } from "../../levels.js";
 import { unitInText } from "../unitText.js";
 
 const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -133,8 +133,8 @@ function EffectsPanel({ result, split }) {
   const params = result.params || [];
   const base = baseOf(result);
   const data = result.tvc
-    ? `${result.tvc.items?.toLocaleString()} items over ${result.tvc.rows?.toLocaleString()} rows`
-      + (result.tvc.failures != null ? `, ${result.tvc.failures.toLocaleString()} failures` : "")
+    ? `${formatCount(result.tvc.items)} items over ${formatCount(result.tvc.rows)} rows`
+      + (result.tvc.failures != null ? `, ${formatCount(result.tvc.failures)} failures` : "")
     : dataWords(result, split);
   const f = result.frailty;
   return (
@@ -144,7 +144,7 @@ function EffectsPanel({ result, split }) {
              facts={[
                ...params.map((p) => {
                  const v = paramView(base, p);
-                 return { key: p.name, label: v.label, value: v.value, bound: v.ci ? `${v.ci} · ${ciPct(result)} two-sided` : null };
+                 return { key: p.name, label: v.label, value: v.value, bound: formatBound(null, { lower: p.ci?.[0], upper: p.ci?.[1] }, { level: ciLevelOf(result) }) || null };
                }),
                !params.length && { key: "baseline", label: "Baseline", value: "none (semi-parametric)" },
                data && { key: "data", label: "Data", value: data },
@@ -154,7 +154,7 @@ function EffectsPanel({ result, split }) {
                facts={[
                  { key: "by", label: "Grouped by", value: `${f.group_column} · ${f.n_groups} groups` },
                  { key: "theta", label: <span title="How much the groups' hidden multipliers vary">Spread θ</span>, value: formatNumber(f.theta),
-                   bound: f.theta_ci ? `${formatNumber(f.theta_ci[0])}–${formatNumber(f.theta_ci[1])} · ${levelPct(f.theta_ci_level ?? 0.95)} two-sided` : null },
+                   bound: f.theta_ci ? formatBound(null, { lower: f.theta_ci[0], upper: f.theta_ci[1] }, { level: f.theta_ci_level ?? 0.95 }) || null : null },
                ]}>
           {f.reading && <p className="mf-note">{f.reading}</p>}
         </Panel>

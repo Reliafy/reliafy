@@ -4,7 +4,7 @@ import { CheckCard } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import { fitLine, referenceLine, legendBg } from "../plotTheme.js";
 import { degradationInducedLife } from "../api.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
 import { routesVerdict } from "../degradationFrame.js";
 import { unitInText } from "./unitText.js";
 
@@ -33,7 +33,7 @@ export function useInducedLife(modelId) {
       .then((d) => {
         if (!live) return null;
         if (d.median == null) return d;
-        const start = Number(d.median.toPrecision(2)); // a round time near the median
+        const start = roundSig(d.median, 2); // a round time near the median
         return degradationInducedLife(modelId, { times: [start], reliability: [0.9] });
       })
       .then((d) => {
@@ -103,7 +103,7 @@ export function InducedLifeCheck({ induced, unit, name }) {
                tone={v?.tone} verdict={verdict}
                footer={data?.available && (
                  <p className="muted-line">
-                   Solid: {Number(data.n_samples || 0).toLocaleString("en-US")} paths drawn from the fitted population, each
+                   Solid: {formatCount(Number(data.n_samples || 0))} paths drawn from the fitted population, each
                    run to the threshold. Dashed: the life model fitted to the items' own crossing times.
                    {data.curve?.beyond > 0 && <> The chart stops at {formatNumber(data.curve.x[data.curve.x.length - 1])}{unit ? ` ${unitInText(unit)}` : ""}: {formatPercent(data.curve.beyond)} of the drawn paths cross later or never.</>}
                  </p>

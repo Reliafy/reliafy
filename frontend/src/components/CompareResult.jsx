@@ -1,7 +1,7 @@
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { formatBound, formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
 
 // Item A and B take the theme's first two series colours (the form uses them too).
@@ -9,8 +9,8 @@ export const COLORS = { a: COLORWAY[0], b: COLORWAY[1] };
 
 // Lives to 4 significant figures (1,479, not 1479.4).
 const fmt = (v) => (v == null ? "—" : formatNumber(v, { sig: 4 }));
-// A life with its 90% one-sided lower bound, where the saved model gives one.
-const withLower = (v, lo) => (lo != null && v != null ? `${fmt(v)} (≥ ${fmt(lo)})` : fmt(v));
+// A life with its one-sided lower bound, where the saved model gives one.
+const withLower = (v, lo) => (v == null ? "—" : formatBound(v, { lower: lo }, { side: "lower", form: "sentence", fmt }));
 
 const METRICS = [
   { id: "b10", label: "B10 life" },
@@ -121,7 +121,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
           </tbody>
         </table>
         {(result.a.lower || result.b.lower) && (
-          <p className="rs-note">≥: the 90% one-sided lower bound, from the saved model&apos;s own fit.</p>
+          <p className="rs-note">Lower bounds come from the saved model&apos;s own fit.</p>
         )}
         {restricted && (
           <p className="rs-note">

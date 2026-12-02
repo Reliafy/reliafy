@@ -31,7 +31,7 @@ test("faultsReading: the faults left first, with the range and the testing to 95
   assert.equal(r.title, "Faults left");
   assert.match(r.text, /^About 3\.02 faults are left \(1 to 9\.1, 90% two-sided\), of 48 expected in all\./);
   assert.match(r.text, /45 found by 400 hours \(94% of the expected total\)\./);
-  assert.match(r.text, /Testing to 433 hours \(298 to 617 hours, 90% two-sided\) would find 95% of all faults: 33 hours more\./);
+  assert.match(r.text, /Testing to 433 hours \(298 to 617, 90% two-sided\) would find 95% of all faults: 33 hours more\./);
   assert.doesNotMatch(r.text, /NaN|undefined/);
 });
 
@@ -52,7 +52,7 @@ test("software growth: no overhaul interval, the answer line names the faults le
   assert.deepEqual(planViews(GO, { modelId: "m1" }).map((p) => p.value), ["projection"]);
   assert.deepEqual(planViews({ ...GO, model: { id: "crow_amsaa" } }, { modelId: "m1" }).map((p) => p.value),
     ["projection", "overhaul", "replace"]);
-  assert.match(recurrentAnswer(GO).join(" · "), /about 3\.02 faults left \(90% two-sided range 1–9\.1\)/);
+  assert.match(recurrentAnswer(GO).join(" · "), /about 3\.02 faults left \(1 to 9\.1, 90% two-sided\)/);
 });
 
 test("growthCurve: the closed forms, past the end of the test", () => {

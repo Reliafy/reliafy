@@ -14,6 +14,7 @@ import { ciPct } from "../levels.js";
 import { windowText } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatCount, formatNumber, formatRange } from "../format.js";
 
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
@@ -25,12 +26,6 @@ import { Checkbox } from "./ui/Controls.jsx";
 const COLORS = COLORWAY;
 const NARROW = "(max-width: 640px)";
 
-const fmt = (v) =>
-  v == null || !Number.isFinite(v)
-    ? "—"
-    : Math.abs(v) >= 1000
-    ? Math.round(v).toLocaleString()
-    : Number(v.toPrecision(3)).toString();
 const fmtP = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : p < 0.01 ? p.toFixed(3) : p.toFixed(2));
 
 // Where to fit a model to rows that are unit histories, not one row per unit.
@@ -236,7 +231,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
           ) : null}
           {readAs && (
             <p className="muted-line cg-read-as">
-              Read as: <b>{readAs.failed.toLocaleString()} failed</b>, <b>{readAs.running.toLocaleString()} still running</b>
+              Read as: <b>{formatCount(readAs.failed)} failed</b>, <b>{formatCount(readAs.running)} still running</b>
             </p>
           )}
           {!censorCol && !causeCol && (
@@ -317,22 +312,22 @@ function CompareGroupsResult({ result, reference, onReference }) {
           // Two groups: each one's average life over the window; more are in
           // the table.
           result.groups.length === 2
-            ? result.groups.map((g) => ({ label: `Average life, ${g.group}`, value: `${fmt(g.rmst)}${u}` }))
+            ? result.groups.map((g) => ({ label: `Average life, ${g.group}`, value: `${formatNumber(g.rmst)}${u}` }))
             : []
         }
       />
 
       {result.read_as && (
         <p className="muted-line cg-read-as">
-          Read as {result.read_as.failed.toLocaleString()} failed, {result.read_as.running.toLocaleString()} still
+          Read as {formatCount(result.read_as.failed)} failed, {formatCount(result.read_as.running)} still
           running{result.read_as.status_column ? ` (from “${result.read_as.status_column}”)`
             : result.read_as.cause_column ? ` (a blank “${result.read_as.cause_column}” is still running)` : ": every row counted as a failure"}.
         </p>
       )}
       <Plot data={traces} layout={layout} />
 
-      <div className="ds-section-h cg-h">Groups · average life over the first {fmt(result.tau)}{u}</div>
-      <p className="muted-line cg-window" data-testid="cg-window">{windowText(result, fmt(result.tau) + u)}</p>
+      <div className="ds-section-h cg-h">Groups · average life over the first {formatNumber(result.tau)}{u}</div>
+      <p className="muted-line cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
       <div className="demo-table-wrap">
         <table className="calc-table cg-table cg-wide">
           <thead>
@@ -370,15 +365,15 @@ function CompareGroupsResult({ result, reference, onReference }) {
                     <span className="combo-dot" style={{ background: colorOf[g.group] }} />
                     {g.group}
                   </td>
-                  <td>{g.units.toLocaleString()}</td>
-                  <td>{g.failures.toLocaleString()}</td>
-                  <td>{g.median == null ? "not reached" : fmt(g.median)}</td>
-                  <td>{fmt(g.rmst)} <span className="cg-ci">({fmt(g.rmst_lower)} – {fmt(g.rmst_upper)})</span></td>
+                  <td>{formatCount(g.units)}</td>
+                  <td>{formatCount(g.failures)}</td>
+                  <td>{g.median == null ? "not reached" : formatNumber(g.median)}</td>
+                  <td>{formatNumber(g.rmst)} <span className="cg-ci">({formatRange(g.rmst_lower, g.rmst_upper)})</span></td>
                   <td>
                     {d ? (
                       <>
-                        {d.difference > 0 ? "+" : ""}{fmt(d.difference)}{" "}
-                        <span className="cg-ci">({fmt(d.lower)} – {fmt(d.upper)})</span>
+                        {d.difference > 0 ? "+" : ""}{formatNumber(d.difference)}{" "}
+                        <span className="cg-ci">({formatRange(d.lower, d.upper)})</span>
                       </>
                     ) : (
                       <span className="cg-ci">reference</span>
@@ -402,7 +397,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
               {result.tests.map((t) => (
                 <tr key={t.id}>
                   <td className="calc-row-label">{t.label}{t.id === "log-rank" ? " ★" : ""}</td>
-                  <td>{fmt(t.statistic)}</td>
+                  <td>{formatNumber(t.statistic)}</td>
                   <td>{t.dof}</td>
                   <td className={t.p_value < result.alpha ? "strategy-best" : ""}>{fmtP(t.p_value)}</td>
                 </tr>
@@ -430,8 +425,8 @@ function CompareGroupsResult({ result, reference, onReference }) {
                       {result.competing_risks.results.map((r) => (
                         <tr key={r.mode}>
                           <td className="calc-row-label">{r.mode}</td>
-                          <td>{r.failures.toLocaleString()}</td>
-                          <td>{r.error ? "—" : fmt(r.statistic)}</td>
+                          <td>{formatCount(r.failures)}</td>
+                          <td>{r.error ? "—" : formatNumber(r.statistic)}</td>
                           <td className={r.significant ? "strategy-best" : ""}>{r.error ? "—" : fmtP(r.p_value)}</td>
                           <td>{r.error ? "could not test" : r.significant ? "differ" : "no clear difference"}</td>
                         </tr>

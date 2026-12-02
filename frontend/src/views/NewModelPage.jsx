@@ -5,6 +5,7 @@ import ParamsPanel from "../components/ParamsPanel.jsx";
 import PerDemandPanel from "../components/PerDemandPanel.jsx";
 import { listDatasets } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
+import { formatCount } from "../format.js";
 
 // Built-in sample datasets worth putting in front of a first-time visitor,
 // in display order, with a one-line hook each. Anything else flagged
@@ -139,7 +140,7 @@ export default function NewModelPage() {
                         <span className="recent-name">{d.name.replace(/\s*\(sample\)\s*$/i, "")}</span>
                         {d.blurb && <span className="sample-pick-blurb">{d.blurb}</span>}
                       </span>
-                      <span className="recent-meta">{d.n_rows.toLocaleString()} rows</span>
+                      <span className="recent-meta">{formatCount(d.n_rows)} rows</span>
                     </button>
                   ))
                 )}

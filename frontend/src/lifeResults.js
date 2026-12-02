@@ -2,8 +2,9 @@
 // the distribution comparison and its verdicts, the best-fit sentence, a
 // confidence bound in words, and the time at a reliability read off a curve.
 // Pure functions, so `node --test` covers them.
+import { formatDecimals, formatNumber, formatPercent, roundSig, singularUnit } from "./format.js";
 
-import { formatNumber, formatPercent, singularUnit } from "./format.js";
+import { levelPct } from "./levels.js";
 import { unitInText } from "./components/unitText.js";
 import { calendarUnit, convertTime } from "./friendlyTime.js";
 import { ungroup } from "./typedNumber.js";
@@ -89,7 +90,7 @@ export function bestFitSentence(rows) {
 // A confidence bound in words: "we're 90% sure it's at least 38%". ``fmt``
 // formats the values; ``noun`` names the quantity ("it" by default).
 export function boundWords(level, bound, lower, upper, fmt = String, noun = "it") {
-  const lv = `${Number(level).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  const lv = levelPct(Number(level) / 100);
   if (bound === "two-sided" && lower != null && upper != null)
     return `we're ${lv} sure ${noun}'s between ${fmt(lower)} and ${fmt(upper)}`;
   if (bound === "lower" && lower != null) return `we're ${lv} sure ${noun}'s at least ${fmt(lower)}`;
@@ -151,7 +152,7 @@ export function precisePercent(fraction) {
 export function timeInWords(value, unit) {
   const n = Number(value);
   if (value == null || value === "" || !Number.isFinite(n)) return "—";
-  const s = n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const s = formatDecimals(n, { max: 6 });
   const u = unitInText(unit);
   return u ? `${s} ${s === "1" ? singularUnit(u) : u}` : s;
 }
@@ -165,7 +166,7 @@ export function windowWords(age, further, unit) {
   const t = Number(further);
   if (age == null || age === "" || further == null || further === "") return null;
   if (!Number.isFinite(a) || !Number.isFinite(t) || a <= 0 || t < 0) return null;
-  const n = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const n = (v) => formatDecimals(v, { max: 6 });
   const u = unitInText(unit);
   return `${n(a)} → ${n(a + t)}${u ? ` ${u}` : ""}`;
 }
@@ -201,7 +202,7 @@ const sameWord = (a, b) => singularUnit(String(a ?? "").trim().toLowerCase())
 export function checkTime(text, { optional = false, example = null, unit = null } = {}) {
   const raw = ungroup(String(text ?? "").trim());
   const eg = example != null && Number.isFinite(Number(example)) && Number(example) > 0
-    ? `, e.g. ${Number(example).toLocaleString("en-US", { maximumFractionDigits: 6 })}` : "";
+    ? `, e.g. ${formatDecimals(Number(example), { max: 6 })}` : "";
   if (raw === "") {
     return optional ? { ok: true, value: 0, message: null }
       : { ok: false, value: null, message: `Enter a time${eg}.` };
@@ -246,7 +247,7 @@ export function checkTime(text, { optional = false, example = null, unit = null 
 // (``times``), else the B10 life read off the reliability curve, else the
 // middle of the curve's grid. ``from`` says which, for the words beside it.
 export function startingTime(curves, times) {
-  const round = (v) => Number(Number(v).toPrecision(2));
+  const round = (v) => roundSig(Number(v), 2);
   const fails = (times || []).map(Number).filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
   if (fails.length) {
     const k = Math.floor(fails.length / 2);
@@ -289,7 +290,7 @@ export function stretchTo(reach) {
   const want = r * 1.1;
   const decade = 10 ** Math.floor(Math.log10(want));
   for (const m of [1, 2, 5, 10]) {
-    if (m * decade >= want) return Number((m * decade).toPrecision(12));
+    if (m * decade >= want) return roundSig(m * decade, 12);
   }
   return 10 * decade;
 }

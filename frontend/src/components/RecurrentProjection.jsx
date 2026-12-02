@@ -6,13 +6,14 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import Loading from "./ui/Loading.jsx";
+import { formatNumber, formatPlain } from "../format.js";
 
 const fmt = (v, d = 4) =>
   v == null || !Number.isFinite(v)
     ? "—"
     : Math.abs(v) >= 1e-6 || v === 0
-    ? Number(v).toLocaleString(undefined, { maximumSignificantDigits: d })
-    : Number(v).toExponential(2);
+    ? formatPlain(v, { sig: d })
+    : formatNumber(v, { sig: 3 });
 
 const KIND_OPTIONS = [
   { value: "A", label: "A — not fixed" },

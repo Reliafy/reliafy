@@ -21,6 +21,7 @@ import { useUploadReading } from "../useUploadReading.js";
 import { emptyReading, readingPayload, withoutColumn } from "../datasetReading.js";
 import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // ---- structured form fields (SurPyval survival inputs, no covariates) --------
 // One comma-separated value list per field. Canonical column order for the CSV.
@@ -248,7 +249,7 @@ export default function NewDatasetModal({
       )}
       {leftOut && (
         <p className="muted-line" role="status">
-          ✓ Left out {leftOut.n === 1 ? "1 row" : `${leftOut.n.toLocaleString("en-US")} rows`} with no value in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
+          ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with no value in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
         </p>
       )}
     </section>
@@ -492,7 +493,7 @@ export default function NewDatasetModal({
                 <span className="ds-file-name">{picked.file.name}</span>
                 {filePreview && (
                   <span className="muted">
-                    {filePreview.nRows.toLocaleString()} row{filePreview.nRows === 1 ? "" : "s"} ·{" "}
+                    {formatCount(filePreview.nRows)} row{filePreview.nRows === 1 ? "" : "s"} ·{" "}
                     {filePreview.nCols} column{filePreview.nCols === 1 ? "" : "s"}
                   </span>
                 )}

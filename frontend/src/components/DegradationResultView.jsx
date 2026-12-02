@@ -6,13 +6,13 @@ import { COLORWAY, DANGER, DATA_INK, bandPair, dataPoints, fitLine, optimumMarke
 import { degradationReliability } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
+import { levelPct } from "../levels.js";
 import { meanLevels } from "../meanLife.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel, VerdictChip } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
 import Panel from "./Panel.jsx";
-import { boundText } from "./panel.js";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
   PATH_FORMULAS, POPULATION_METHODS, bLives, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
@@ -45,6 +45,7 @@ const SIGN_IN = "Sign in to a copy of this model to change the confidence.";
 const SMALL = { margin: { t: 6, r: 10, b: 40, l: 56 } };
 
 const pct = (v) => formatNumber(v, { sig: 3 });
+const pctOf = (v) => formatPercent(v, { sig: 3 });
 
 // Each item's measurements and fitted path against the failure threshold.
 function pathTraces(r, xTitle, yTitle, tUnit, mUnit) {
@@ -118,10 +119,9 @@ function relTraces(curves, xTitle, rel, life, atTime) {
 }
 
 // "3,210–3,950 hours" (or "—").
-const spanText = (lo, hi, u) => (lo != null && hi != null ? `${formatNumber(lo)}–${formatNumber(hi)}${u}` : "—");
+const spanText = (lo, hi, u) => (lo != null && hi != null ? `${formatRange(lo, hi)}${u}` : "—");
 // A band as a Panel bound: "1,200–1,900 h · 90% two-sided"; null with no band.
-const bandBound = (lo, hi, u, level) => (lo != null && hi != null
-  ? boundText({ lo: formatNumber(lo), hi: formatNumber(hi), unit: u.trim(), level }) : null);
+const bandBound = (lo, hi, u, level) => formatBound(null, { lower: lo, upper: hi }, { level, unit: u.trim() }) || null;
 
 // The model's life model, parameters by their plain names (shape before scale).
 function lifeParams(r) {
@@ -163,7 +163,7 @@ function PathsTab({ r, name, design, onDiag, onCalc }) {
                    ...lifeParams(r).map((p) => ({ key: `p-${p.name}`, label: p.label, value: p.value })),
                    mean.kind === "mean" && { key: "mean", label: "Mean life", value: `${formatNumber(mean.value)}${tUnit}` },
                    { key: "data", label: "Data",
-                     value: `${(r.n_units ?? units.length).toLocaleString("en-US")} items${never ? `, ${never} not at the threshold` : ""}` },
+                     value: `${formatCount(r.n_units ?? units.length)} items${never ? `, ${never} not at the threshold` : ""}` },
                    best && onDiag && { key: "paths", label: "Path comparison", value: `AICc ${formatNumber(best.aicc, { sig: 4 })}`, onClick: onDiag,
                                        ariaLabel: `Path comparison: ${best.name} has the lowest AICc. Open Diagnostics` },
                  ]} />
@@ -189,7 +189,7 @@ function DesignLife({ design, onCalc }) {
       <div className="life-reading-title">Design life</div>
       {life?.lower != null ? (
         <div>
-          <b>{formatNumber(life.lower)}{u}</b>: the B{pct(100 - relPct)} lower bound ({os}%, one-sided). We're {os}% sure
+          <b>{formatNumber(life.lower)}{u}</b>: the B{pct(100 - relPct)} life's {levelPct(lifeLevel / 100)} one-sided lower bound. We're {os}% sure
           at least {pct(relPct)}% survive this long{life.value != null ? <>; the best estimate is {formatNumber(life.value)}{u}</> : null}.
         </div>
       ) : life?.value != null ? (
@@ -244,7 +244,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
                    facts={[
                      // The bound under the estimate is the design life: the cautious figure to plan with.
                      { key: "best", label: "Best estimate", value: life?.value != null ? `${formatNumber(life.value)}${u}` : "—",
-                       bound: life?.lower != null ? boundText({ lo: `${formatNumber(life.lower)}${u}`, level: os, side: "lower" }) : null,
+                       bound: formatBound(null, { lower: life?.lower }, { side: "lower", level: os, unit: u.trim() }) || null,
                        title: "The design life: a one-sided lower bound on the time to this reliability" },
                      { key: "band", label: `${pct(level)}% band`, value: spanText(life?.bandLower, life?.upper, u) },
                    ]} />
@@ -254,8 +254,8 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
                        key: "rel", label: "Best estimate", value: formatPercent(at.value, { sig: 3 }),
                        // A chance of surviving: its one-sided lower bound (the app's rule); curves from
                        // before it have only the plotted band, shown two-sided as it is.
-                       bound: at.bound != null ? boundText({ lo: formatPercent(at.bound, { sig: 3 }), level: os, side: "lower" })
-                         : at.lower != null ? boundText({ lo: formatPercent(at.lower, { sig: 3 }), hi: formatPercent(at.upper, { sig: 3 }), level }) : null,
+                       bound: (at.bound != null ? formatBound(null, { lower: at.bound }, { side: "lower", level: os, fmt: pctOf })
+                         : formatBound(null, { lower: at.lower, upper: at.upper }, { level, fmt: pctOf })) || null,
                        title: at.bound != null ? "At least this likely to survive to that time: a one-sided lower bound" : undefined,
                      }]}>
                 {at.beyond && <p className="mf-note">Past the curve's end, where 99% have failed.</p>}
@@ -331,7 +331,7 @@ function CharsTab({ r, curves, band, onCalc }) {
                // The design life is B10's one-sided lower bound (or the band's lower end, for a model saved before).
                b10?.lower != null && {
                  key: "b10", label: "B10 (design life)", value: b10.value != null ? `${formatNumber(b10.value)}${u}` : "—",
-                 bound: boundText({ lo: `${formatNumber(b10.lower)}${u}`, level: os, side: "lower" }),
+                 bound: formatBound(null, { lower: b10.lower }, { side: "lower", level: os, unit: u.trim() }),
                  title: curves?.life_lower ? "The design life: B10's one-sided lower bound" : `The design life: the ${pct(level)}% band's lower end`,
                },
                median?.value != null && {
@@ -490,7 +490,7 @@ function DataTab({ r, datasetId }) {
           <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
                  aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
                  facts={[
-                   ...counts.map(([k, n]) => ({ key: k, label: k, value: Number(n).toLocaleString("en-US") })),
+                   ...counts.map(([k, n]) => ({ key: k, label: k, value: formatCount(Number(n)) })),
                    r.unit && { key: "unit", label: "Time unit", value: unitInText(r.unit) },
                    r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
                  ]} />

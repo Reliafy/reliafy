@@ -1,3 +1,4 @@
+import { formatCount, formatReadable } from "./format.js";
 // The built-in handbooks under Libraries (Derryn, 9 Nov 2026: "the records are published rates
 // and distributions, so models with their uncertainty, not datasets"; moved from Models to
 // Libraries 13 Nov 2026), three levels: the libraries (/libraries), one handbook's records
@@ -100,7 +101,7 @@ export const methodWords = (m) => ({ mle: "fitted by maximum likelihood", bayes:
 export function evidenceWords(e) {
   if (!e) return null;
   const parts = [];
-  if (e.n != null) parts.push(`${Number(e.n).toLocaleString("en-AU")} observations`);
+  if (e.n != null) parts.push(`${formatCount(Number(e.n))} observations`);
   const split = [e.failures != null && `${e.failures} failed`, e.suspensions ? `${e.suspensions} running` : null].filter(Boolean);
   if (split.length) parts.push(split.join(", "));
   const how = methodWords(e.method);
@@ -108,14 +109,8 @@ export function evidenceWords(e) {
   return parts.length ? parts.join(" · ") : null;
 }
 
-// A number to 3 significant figures, small ones in scientific form.
-export function sig(v) {
-  const x = Number(v);
-  if (v == null || !Number.isFinite(x)) return "—";
-  if (x !== 0 && (Math.abs(x) < 0.001 || Math.abs(x) >= 1e7)) return x.toExponential(2).replace("e-", "e−");
-  // Three figures however small: 0.0037 stays "0.0037", not "0.004".
-  return Number(x.toPrecision(3)).toLocaleString("en-AU", { maximumSignificantDigits: 3 });
-}
+// A number to 3 significant figures, very small ones for reading: "9.13 × 10⁻⁵".
+export const sig = (v) => formatReadable(v);
 export const rangeText = (r) => (r?.p05 != null && r?.p95 != null ? `${sig(r.p05)} – ${sig(r.p95)}` : "—");
 
 // What the units mean for a record.

@@ -83,7 +83,7 @@ test("the arrow keys move between tabs and wrap round", () => {
 
 test("the answer line gives the pattern, the shape, B10 with its bound, the mean and the data", () => {
   assert.deepEqual(answerParts(weibull, { saved: "saved 3 min ago" }), [
-    "Wear-out", "β 2.50 (95% 1.88–3.32)", "B10 582 hours (≥ 467 at 90%, one-sided)", "mean 1,270 hours", "30 failed",
+    "Wear-out", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours", "30 failed",
     "saved 3 min ago",
   ]);
 });
@@ -95,7 +95,7 @@ test("no mean life where it can be infinite", () => {
 
 test("other kinds answer in their own terms", () => {
   assert.deepEqual(answerParts({ kind: "per_demand", per_demand: { p: 0.0075, ci: [0.00155, 0.0218], reliability: 0.9925,
-    demands: 400, failures: 3 } }), ["failure probability 0.75% per demand (95% two-sided 0.16%–2.2%)", "reliability 99.25%", "3 failed in 400 demands"]);
+    demands: 400, failures: 3 } }), ["failure probability per demand 0.75% (0.16% to 2.2%, 95% two-sided)", "reliability 99.25%", "3 failed in 400 demands"]);
   const joint = answerParts({ kind: "joint", n_items: 40, n_events: 22, n_running: 18, n_readings: 300,
     marker: "vibration", risk: [{ id: "P6", risk: [0.1, 0.92] }], horizons: { labels: ["7 days", "30 days"] }, fit_ok: true });
   assert.deepEqual(joint, ["40 units (22 failed, 18 running)", "300 readings of vibration",
@@ -114,7 +114,7 @@ test("other kinds answer in their own terms", () => {
     coefficients: [{ name: "temp_C", value: 0.138, ci: [0.093, 0.183] }, { name: "load", value: 0.5, ci: [-1, 2] }],
     validation: { available: true, concordance: { value: 0.868 } }, n: 32 });
   assert.equal(reg[0], "Weibull PH");
-  assert.match(reg[1], /^load: hazard ratio 1.65 \(0.368–7.39\)$/);
+  assert.match(reg[1], /^load: hazard ratio 1.65 \(0.368 to 7.39, 95% two-sided\)$/);
   assert.equal(reg[2], "ranking 0.87 (Harrell's C)");
   assert.equal(reg[3], "32 observations");
   assert.deepEqual(answerParts({ kind: "nonparametric", distribution: "Kaplan-Meier", unit: "Months",
@@ -130,7 +130,7 @@ test("other kinds answer in their own terms", () => {
     curves: { x: [0, 5000], all: [0, 0.69], all_lower: [0, 0.57], all_upper: [0, 0.8] },
   };
   assert.deepEqual(answerParts(cr), [
-    "2 failure modes", "bearing wear 40% of units by 5,000 hours (90% two-sided 28%–52%)", "any mode 69% (90% two-sided 57%–80%)",
+    "2 failure modes", "bearing wear 40% of units by 5,000 hours (28% to 52%, 90% two-sided)", "any mode 69% (57% to 80%, 90% two-sided)",
     "50 failed, 22 running",
   ]);
   const crReg = answerParts({ ...cr, regression: { model: "Fine-Gray" } });
@@ -227,8 +227,8 @@ test("a Bayesian update: credible intervals at its level, Model characteristics,
   // Saved before it carried its life figures: the tab still shows (they come from the life path).
   assert.ok(labels(modelTabs({ ...bayes, life: undefined })).includes("Model characteristics"));
   const parts = answerParts(bayes);
-  assert.ok(parts.includes("β 3.03 (90% credible 2.33–3.93)"), parts.join(" | "));
-  assert.ok(parts.some((p) => /B10 .* at 90% credible, one-sided\)/.test(p)), parts.join(" | "));
+  assert.ok(parts.includes("β 3.03 (2.33 to 3.93, 90% two-sided credible)"), parts.join(" | "));
+  assert.ok(parts.some((p) => /B10 .* \(at least .*, 90% one-sided credible\)/.test(p)), parts.join(" | "));
 });
 
 test("the model list's n: none for a model made from parameters, data plus prior for an update", () => {
@@ -283,7 +283,7 @@ test("a category's base level is named, from the payload or the calculator's lev
 
 test("a share page's plain answer: one in ten, its bound in words, then the pattern", () => {
   assert.equal(plainAnswer(weibull),
-    "One in ten is expected to have failed by about 582 hours (at least 467 hours with 90% confidence); "
+    "One in ten is expected to have failed by about 582 hours (at least 467, 90% one-sided); "
     + "failures become more likely with age.");
   // No bound with this fit: no bound said.
   const noBound = { ...weibull, life: { ...weibull.life, b_lives: [{ label: "B10", value: 582.37 }] } };
@@ -295,7 +295,7 @@ test("a share page's plain answer: one in ten, its bound in words, then the patt
     "One in ten is expected to have failed between 400 and 600 hours; failures are about as likely at any age.");
   // A Bayesian update's bound is credible, not confidence.
   const bayes = { ...weibull, method: "bayesian_update", credible_level: 0.9 };
-  assert.match(plainAnswer(bayes), /with 90% credibility/);
+  assert.match(plainAnswer(bayes), /, 90% one-sided credible\)/);
   // Per demand: the share of demands, and "one in N".
   assert.equal(plainAnswer({ kind: "per_demand", per_demand: { p: 0.015 } }), "About 1.5% of demands fail (about one in 67).");
   // Kinds whose answer isn't one B-life say nothing here.

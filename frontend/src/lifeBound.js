@@ -2,6 +2,9 @@
 // life (the time left, the crossing time). A degradation item's prediction carries a
 // two-sided interval at 1 - alpha_ci (equal tails), so its lower end is a one-sided
 // lower bound at 1 - alpha_ci / 2: an 80% interval's lower end is the 90% bound.
+import { formatBound } from "./format.js";
+
+import { levelPct } from "./levels.js";
 
 // The one-sided level a stored two-sided interval's lower end has: 0.2 → 0.9.
 export function oneSidedLevel(alpha, fallback = 0.05) {
@@ -17,20 +20,15 @@ export const atLevel = (pred, level) => pred?.alpha_ci != null
   && Math.abs(oneSidedLevel(pred.alpha_ci) - Number(level)) < 1e-6;
 
 // "90%", "97.5%".
-export const levelText = (level) => `${Number((Number(level) * 100).toFixed(1))}%`;
+export const levelText = (level) => levelPct(level);
 
-const fmt = (v) => (v == null || !Number.isFinite(Number(v)) ? "—"
-  : Number(v).toLocaleString("en-AU", { maximumFractionDigits: 0 }));
-
-// A tracked item's life left: "4,585 hours (at least 4,290, 90%)". Never the interval's upper
+// A tracked item's life left: "4,590 hours (at least 4,290, 90% one-sided)". Never the interval's upper
 // end: life bounds are lower bounds.
 export function rulBoundText(pred, unit = "") {
   if (!pred || pred.method === "error" || pred.rul == null) return "—";
-  const u = unit ? ` ${unit}` : "";
-  const base = `${fmt(pred.rul)}${u}`;
   const lo = (pred.rul_interval || [])[0];
-  if (lo == null) return base;
-  return `${base} (at least ${fmt(Math.max(0, lo))}, ${levelText(oneSidedLevel(pred.alpha_ci))})`;
+  return formatBound(pred.rul, { lower: lo == null ? null : Math.max(0, lo) },
+    { side: "lower", level: oneSidedLevel(pred.alpha_ci), unit, form: "sentence" });
 }
 
 // The crossing in words: "Expected to cross the limit at 6,585 hours. With 90% confidence it

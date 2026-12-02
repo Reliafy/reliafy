@@ -12,8 +12,9 @@
 // Pure logic, tested in percent.test.js; PercentField.jsx shows it.
 
 import { ungroup } from "./typedNumber.js";
+import { roundSig } from "./format.js";
 
-const trimNum = (n) => String(Number(n.toPrecision(6)));
+const trimNum = (n) => String(roundSig(n, 6));
 
 export const RANGE_MESSAGE = "Enter a percentage between 0 and 100, e.g. 95.";
 
@@ -48,7 +49,7 @@ export function checkPercent(text, { optional = false, fractionCheck = true, all
     }
     return { state: "confirm", message: `Is ${trimNum(v)}% right? This field is a percentage.`, suggestion: null };
   }
-  return { state: "ok", fraction: Number((v / 100).toPrecision(12)), percent: v };
+  return { state: "ok", fraction: roundSig(v / 100, 12), percent: v };
 }
 
 // The fraction for a field's text, or null when it isn't usable yet (blank,

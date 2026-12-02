@@ -7,6 +7,7 @@ import { SPREADSHEET_ACCEPT, isSpreadsheetFile, pasteDatasetPart, uploadDatasetP
 import { firstRowIsData, parsePreview } from "../datasetGuess.js";
 import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // One table for a dataset's part (its measurements, or life data for a
 // dataset of readings alone): a file dropped or chosen (CSV or an Excel
@@ -78,7 +79,7 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
           <div className="ds-file-line">
             <span className="ds-file-name">{v.file.name}</span>
             {preview && (
-              <span className="muted">{preview.nRows.toLocaleString()} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</span>
+              <span className="muted">{formatCount(preview.nRows)} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</span>
             )}
             {v.excel?.sheet && <span className="muted">Sheet “{v.excel.sheet}”</span>}
             <button type="button" className="link" disabled={disabled}

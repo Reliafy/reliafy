@@ -21,6 +21,7 @@ import MeasurementsReadingChange from "../components/MeasurementsReadingChange.j
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Select from "../components/Select.jsx";
+import { formatCount } from "../format.js";
 
 // New degradation model (/models/degradation/new) — a two-step page: (1) pick
 // a saved dataset, or upload a file (saved first as a dataset, with how its
@@ -291,7 +292,7 @@ export default function DegradationNewPage() {
         {step === 2 && detail && (
           <>
             <p className="muted-line mt-0">
-              {sourceName} · {(csv?.n_rows ?? 0).toLocaleString()} {hasPart ? "readings (its measurements)" : "rows"}
+              {sourceName} · {formatCount(csv?.n_rows ?? 0)} {hasPart ? "readings (its measurements)" : "rows"}
             </p>
             {!rd.editing && !measEditing && (
               <ReadingSummary

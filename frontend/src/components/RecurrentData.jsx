@@ -4,11 +4,11 @@ import { Link } from "react-router-dom";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import { DatasetRows } from "./model/DataTab.jsx";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import {
   boundsWords, ciText, familyOf, fitSystemsHref, orderedParams, pct, ratioCiText, ratioText, scaledParam, terminationText, endNumber,
 } from "../recurrentResults.js";
-import { ciPct } from "../levels.js";
+import { LEVEL_TEXT, ciPct } from "../levels.js";
 
 const sig = (v) => formatNumber(v, { sig: 4 });
 
@@ -34,8 +34,8 @@ export function howWords(r) {
   if (r.bounds_method) {
     out.push(r.bounds_method === "chi_square" ? r.bounds_text
       : r.bounds_method === "crow"
-      ? "Rate bounds: Crow's exact bounds (MIL-HDBK-189C), as the test design allows: 90% two-sided intervals, and a 90% one-sided lower bound on the MTBF now."
-      : "Rate bounds: Wald (delta method): 90% two-sided intervals, and a 90% one-sided lower bound on the MTBF now.");
+      ? `Rate bounds: Crow's exact bounds (MIL-HDBK-189C), as the test design allows: ${LEVEL_TEXT} two-sided intervals, and a ${LEVEL_TEXT} one-sided lower bound on the MTBF now.`
+      : `Rate bounds: Wald (delta method): ${LEVEL_TEXT} two-sided intervals, and a ${LEVEL_TEXT} one-sided lower bound on the MTBF now.`);
   }
   if (r.windows) {
     out.push(`Observed in ${r.windows.windows} windows; ${r.windows.systems_with_gaps} system${r.windows.systems_with_gaps === 1 ? " has" : "s have"} gaps (${formatNumber(r.windows.gap_time)}${r.unit ? ` ${String(r.unit).toLowerCase()}` : ""} not observed).`);
@@ -69,7 +69,7 @@ function Counts({ r, datasetId }) {
 // (imperfect repair) with its age and time since its last failure; with its
 // downtime and cost when the data has a column for each (``system_costs``).
 // A saved model's rows link to fitting that system by itself.
-const money = (v) => (v == null ? "—" : `$${Math.round(v).toLocaleString("en-US")}`);
+const money = (v) => (v == null ? "—" : `$${formatCount(v)}`);
 const hours = (v) => (v == null ? "—" : formatNumber(v, { sig: 4 }));
 
 function FitAlone({ modelId, system }) {

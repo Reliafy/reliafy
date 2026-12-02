@@ -1,3 +1,4 @@
+import { formatCount } from "./format.js";
 // What a dataset can be fitted with, from its tags (#261), usual fit first:
 // the Data list's row menu. A dataset stands alone: every fit takes this one
 // dataset, condition and life included (its life data with its measurements,
@@ -113,7 +114,7 @@ export function datasetParts(d) {
 // The page's headline count: "40 rows · 4 columns · 314 readings".
 export function datasetMeta(d) {
   const parts = datasetParts(d);
-  const n = (x) => (x ?? 0).toLocaleString();
+  const n = (x) => formatCount(x ?? 0);
   const words = [];
   if (parts.life) words.push(`${n(parts.life.n_rows)} row${parts.life.n_rows === 1 ? "" : "s"} · ${n(parts.life.n_columns)} column${parts.life.n_columns === 1 ? "" : "s"}`);
   if (parts.measurements) words.push(`${n(parts.measurements.n_rows)} reading${parts.measurements.n_rows === 1 ? "" : "s"}`);
@@ -123,7 +124,7 @@ export function datasetMeta(d) {
 // The one sentence the split notice says about a combined table.
 export function splitText(plan) {
   if (!plan) return "";
-  const n = (x) => (x ?? 0).toLocaleString();
+  const n = (x) => formatCount(x ?? 0);
   let text = `This table holds life data and readings together: ${n(plan.n_units)} unit${plan.n_units === 1 ? "" : "s"}, `
     + `${n(plan.n_readings)} reading${plan.n_readings === 1 ? "" : "s"}. `
     + `Split it into Life data (${[plan.unit, plan.age, plan.censor, ...(plan.life_columns || [])].join(", ")}) `

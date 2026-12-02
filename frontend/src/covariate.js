@@ -4,6 +4,7 @@
 // record page's Try it and a prediction line's Conditions… (CovariateCalculator.jsx). The
 // arithmetic is the server's (backend/library/covariate.py); these only read and shape it.
 import { sig } from "./libraryModels.js";
+import { roundSig } from "./format.js";
 
 export const COVARIATE_SOURCE = "nswc-11";
 export const isCovariate = (rec) => rec?.kind === "covariate_model";
@@ -43,7 +44,7 @@ const fmtNum = (v) => {
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
   if (n !== 0 && (Math.abs(n) >= 1e6 || Math.abs(n) < 1e-3)) return sig(n);
-  return String(Number(n.toPrecision(6)));
+  return String(roundSig(n, 6));
 };
 
 // One limit in words: "at least 0", "60 to 260 °C".

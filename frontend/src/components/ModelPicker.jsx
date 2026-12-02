@@ -10,7 +10,7 @@ import WearFields from "./WearFields.jsx";
 import { paramLabel } from "../paramLabels.js";
 import { unitInText } from "./unitText.js";
 import { blockConversion } from "../unitConvert.js";
-import { formatNumber, formatPlain } from "../format.js";
+import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
@@ -111,7 +111,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
   const [expEntry, setExpEntry] = useState(() => {
     const r = value?.source === "params" && value.distribution_id === "exponential"
       ? Number((value.params || []).find((p) => p.name === "failure_rate")?.value) : NaN;
-    return { value: r > 0 ? String(Number((1 / r).toPrecision(6))) : "", as: "mtbf" };
+    return { value: r > 0 ? String(roundSig(1 / r, 6)) : "", as: "mtbf" };
   });
   const [savedId, setSavedId] = useState(
     value?.source === "saved" ? (value.kind === "repairable" ? REP : "") + value.modelId : initialSavedId || ""
@@ -228,7 +228,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     }
     rbdBlockModel({ distribution_id: id, params: names.map((p) => ({ name: p, value: Number(pvals[p]) })) })
       .then((out) => {
-        const m = out.mean != null ? String(Number(out.mean.toPrecision(6))) : "";
+        const m = out.mean != null ? String(roundSig(out.mean, 6)) : "";
         setMeanVal(m);
         emitMean(id, m, nextGiven);
       })

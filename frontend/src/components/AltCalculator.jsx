@@ -10,19 +10,16 @@ import { PlotCard } from "./model/ModelLayouts.jsx";
 import { enteredUnit, fromKelvin, inputStressName, kelvinWords, meanAtUse, toKelvin, useForModel, useRangeWarning } from "../altFrame.js";
 import ProTag from "./ProTag.jsx";
 import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
-import { formatReadable } from "../format.js";
+import { formatBound, formatChanceSig, formatRange, formatReadable } from "../format.js";
+import { levelPct } from "../levels.js";
 import { Checkbox } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import { missionPlaceholder } from "./calcRail.js";
 import "./CalcRail.css";
 
-const fmt = (v) =>
-  v == null || !Number.isFinite(v)
-    ? "—"
-    : Math.abs(v) >= 1e-4 || v === 0
-      ? Number(v).toLocaleString(undefined, { maximumSignificantDigits: 4 })
-      : formatReadable(v, { sig: 3 });
-const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toPrecision(4).replace(/\.?0+$/, "")}%`);
+// Four figures; very small or large values as "5.16 × 10⁻²⁶".
+const fmt = (v) => formatReadable(v, { sig: 4 });
+const pct = (v) => formatChanceSig(v, { sig: 4 });
 
 const FUNCS = [
   { id: "sf", label: "Reliability R(t)", y: "Reliability" },
@@ -187,7 +184,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const band = bounds?.band;
   const showBand = band && (active === "sf" || active === "ff");
   const conf = bounds?.confidence ?? st.confidence;
-  const levelText = `${Math.round(conf * 100)}%`;
+  const levelText = levelPct(conf);
 
   const traces = useMemo(() => {
     const out = [];
@@ -218,7 +215,8 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const mb = bounds?.mission;
   const u = unit ? ` ${unitInText(unit)}` : "";
   // B-life and mission bounds are one-sided lower bounds; the life's range is two-sided.
-  const lower = (b) => (b && b.lower != null ? <small className="alt-lower">≥ {fmt(b.lower)} ({levelText} one-sided)</small> : null);
+  const lower = (b) => (b && b.lower != null
+    ? <small className="alt-lower">{formatBound(null, { lower: b.lower }, { side: "lower", level: conf, unit: unitInText(unit), fmt })}</small> : null);
   // The answer on screen is for another use stress than the one entered now.
   const stale = res && JSON.stringify(useForModel(results, use)) !== JSON.stringify(res.use_stress);
   const inKelvin = kelvinWords(results, use);
@@ -236,14 +234,14 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             <div className="alt-metrics" role="status" aria-live="polite">
               <div className="alt-metric">
                 <span className="k">Characteristic life</span><span className="v">{fmt(m.characteristic_life)}{u}</span>
-                {lifeCi && <small className="alt-lower">{fmt(lifeCi[0])}–{fmt(lifeCi[1])} ({levelText} two-sided)</small>}
+                {lifeCi && <small className="alt-lower">{formatBound(null, { lower: lifeCi[0], upper: lifeCi[1] }, { level: conf, unit: unitInText(unit), fmt })}</small>}
               </div>
               {mean && (
                 <div className="alt-metric">
                   <span className="k">Mean life (MTTF)</span><span className="v">{fmt(mean.value)}{u}</span>
                   {mean.ci && (
                     <small className="alt-lower" title="Wald (the delta method on the log of the mean), whichever bounds method is chosen">
-                      {fmt(mean.ci[0])}–{fmt(mean.ci[1])} ({Math.round(mean.level * 100)}% two-sided)
+                      {formatBound(null, { lower: mean.ci[0], upper: mean.ci[1] }, { level: mean.level, unit: unitInText(unit), fmt })}
                     </small>
                   )}
                 </div>
@@ -255,7 +253,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 <div className="alt-metric">
                   <span className="k">R({fmt(m.mission_time)}{u})</span>
                   <span className="v">{pct(m.mission_reliability)}</span>
-                  {mb && mb.lower != null && <small className="alt-lower">≥ {pct(mb.lower)} ({levelText} one-sided)</small>}
+                  {mb && mb.lower != null && <small className="alt-lower">{formatBound(null, { lower: mb.lower }, { side: "lower", level: conf, fmt: pct })}</small>}
                 </div>
               )}
               {af && (
@@ -376,7 +374,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                     <tr key={c.name}>
                       <td>{c.name} <span className="muted">({c.kind === "shape" ? "shape" : "life-stress"})</span></td>
                       <td>{fmt(c.value)}</td>
-                      <td>{c.ci ? `${fmt(c.ci[0])} – ${fmt(c.ci[1])}` : "—"}</td>
+                      <td>{c.ci ? formatRange(c.ci[0], c.ci[1], fmt) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>

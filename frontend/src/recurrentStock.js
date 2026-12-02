@@ -3,11 +3,11 @@
 // uncertainty), the expected number's own narrower range, the stock to hold
 // for a chosen chance of not running out (spares in parts; the dollars are
 // worked out elsewhere), and the same stretch at the record's average rate.
-import { formatNumber } from "./format.js";
+import { formatCount, formatNumber } from "./format.js";
 import { riskText } from "./sparesPlan.js";
 
 const n3 = (v) => formatNumber(v, { sig: 3 });
-const whole = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("en-US"));
+const whole = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : formatCount(Number(v)));
 
 // "4–15", or null when the range is missing.
 export function countRange(ci) {

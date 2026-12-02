@@ -1,7 +1,7 @@
 // Reliability prediction (a parts count from handbook base rates): the
 // addresses, the words the pages use, reading a pasted parts list, and the
 // numbers as shown. Pure functions; the pages only display.
-import { formatNumber, formatPercent } from "./format.js";
+import { formatCount, formatNumber, formatPercent, formatPlain } from "./format.js";
 import { toCsv } from "./csv.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 
@@ -214,7 +214,7 @@ export function fmtPerHour(v) {
 export function fmtHours(v) {
   if (v == null || !Number.isFinite(Number(v))) return "—";
   const n = Number(v);
-  if (n >= 1e7) return new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3 }).format(n);
+  if (n >= 1e7) return formatPlain(n, { sig: 3 });
   return formatNumber(n, { sig: n >= 1000 ? 3 : 4 });
 }
 // Reliability as a percentage with enough figures to tell 99.9 from 99.99.
@@ -229,7 +229,7 @@ export const fmtShare = (s) => (s == null ? "—" : formatPercent(s));
 export function fmtQuantity(q) {
   const n = Number(q);
   if (!Number.isFinite(n)) return "—";
-  return Number.isInteger(n) ? n.toLocaleString("en-US") : formatNumber(n, { sig: 4 });
+  return Number.isInteger(n) ? formatCount(n) : formatNumber(n, { sig: 4 });
 }
 
 // The one-line answer: "112 failures per million hours (1.12e-4 per hour) ·

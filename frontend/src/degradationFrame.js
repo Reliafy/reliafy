@@ -7,7 +7,7 @@
 // reliability curve with its two-sided confidence band, the life model's
 // mean, the path comparison (AICc) and each reading's residual about its
 // item's fitted path. Nothing is resampled or refitted.
-import { formatNumber, formatPercent } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "./format.js";
 import { TAB_LABELS, resolveTab } from "./modelFrame.js";
 import { bestFitSentence, compareRows, timeAtValue } from "./lifeResults.js";
 import { meanLifeAnswer } from "./meanLife.js";
@@ -125,9 +125,11 @@ export function bLives(curves) {
 }
 
 const withUnit = (v, unit) => `${formatNumber(v)}${unit ? ` ${unitInText(unit)}` : ""}`;
-const span = (lo, hi) => `${formatNumber(lo)}–${formatNumber(hi)}`;
+const span = (lo, hi) => formatRange(lo, hi);
+// A B-life with its one-sided lower bound, in a sentence: "100 hours (at least 80, 90% one-sided)".
+const lifeWithBound = (life, level, unit) => formatBound(life.value, { lower: life.lower }, { side: "lower", level, unit: unit ? unitInText(unit) : "", form: "sentence" });
 
-// "90% band 3,210–3,950" (or "≥ 3,210 at 95%" with only the lower end).
+// "90% band 3,210–3,950" (or "≥ 3,210 · 95% one-sided" with only the lower end).
 export function bandWords(life, level) {
   if (!life) return "";
   const lo = life.bandLower !== undefined ? life.bandLower : life.lower;
@@ -148,12 +150,10 @@ export function lifeBoundLevel(curves) {
   return oneSidedLevel(bandLevel(curves));
 }
 
-// A life's lower bound as the other model pages say it: "≥ 3,210 at 90%, one-sided".
+// A life's lower bound on a line of its own: "≥ 3,210 · 90% one-sided" ("" with none).
 // ``level`` is the one-sided level (%).
 export function lowerBoundWords(life, level) {
-  if (life?.lower == null) return "";
-  // A no-break space keeps "≥" with its number when the line wraps.
-  return `≥\u00a0${formatNumber(life.lower)} at ${formatNumber(level)}%, one-sided`;
+  return formatBound(null, { lower: life?.lower }, { side: "lower", level });
 }
 
 // The life model's mean in the shape the shared mean-life words take.
@@ -175,8 +175,8 @@ export function itemsWords(r) {
   const units = r?.units || [];
   const n = r?.n_units ?? units.length;
   if (!n) return null;
-  const parts = [`${Number(n).toLocaleString("en-US")} item${n === 1 ? "" : "s"}`];
-  if (r?.n_measurements != null) parts.push(`${Number(r.n_measurements).toLocaleString("en-US")} readings`);
+  const parts = [`${formatCount(Number(n))} item${n === 1 ? "" : "s"}`];
+  if (r?.n_measurements != null) parts.push(`${formatCount(Number(r.n_measurements))} readings`);
   const never = units.filter((u) => u.censored).length;
   if (never) parts.push(`${never} not yet at the threshold`);
   return parts.join(", ");
@@ -198,8 +198,7 @@ export function processAnswer(r, saved = null) {
   const parts = [`${processLabel(r)} to ${thresholdText(r)}`];
   const b10 = processBLife(r, 0.1);
   if (b10?.value != null) {
-    const bound = b10.lower != null ? lowerBoundWords(b10, Math.round((b10.level || 0.9) * 100)) : "";
-    parts.push(`B10 ${withUnit(b10.value, r.unit)}${bound ? ` (${bound})` : ""}`);
+    parts.push(`B10 ${lifeWithBound(b10, b10.level || 0.9, r.unit)}`);
   }
   if (r.life?.mean != null) parts.push(`mean ${withUnit(r.life.mean, r.unit)}`);
   if (saved) parts.push(saved);
@@ -216,8 +215,7 @@ export function degradationAnswer(results, { saved = null } = {}) {
   const curves = curvesOf(r);
   const b10 = timeAtReliability(curves, 0.9);
   if (b10?.value != null) {
-    const bound = lowerBoundWords(b10, lifeBoundLevel(curves));
-    add(`B10 ${withUnit(b10.value, r.unit)}${bound ? ` (${bound})` : ""}`);
+    add(`B10 ${lifeWithBound(b10, lifeBoundLevel(curves), r.unit)}`);
   }
   const mean = meanAnswer(r);
   if (mean.kind === "mean") add(`mean ${withUnit(mean.value, r.unit)}`);
