@@ -28,7 +28,7 @@ export default function SetPassword() {
   if (gone) {
     return (
       <LocalAuthCard title="This link doesn't work" sub={gone}>
-        <p className="login-toggle"><Link to="/login">Go to sign in</Link></p>
+        <p className="login-toggle text-muted sm"><Link to="/login">Go to sign in</Link></p>
       </LocalAuthCard>
     );
   }

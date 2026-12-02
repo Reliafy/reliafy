@@ -149,7 +149,7 @@ export default function ColumnMapper({
   const key = (role, text) => (
     <span className="xcn-key">
       <code>{LABELS[role] || role}</code>
-      {text && <span className="xcn-words">{text}</span>}
+      {text && <span className="text-muted sm">{text}</span>}
     </span>
   );
   const say = (role) => words[role] ?? WORDS[role];
@@ -159,7 +159,7 @@ export default function ColumnMapper({
   const codesOnly = cCol && statusCodesOnly(facts[cCol]?.values);
   const codes = () => {
     if (!cCol || !codesOnly || !invertible) {
-      return cCol && showMeanings && !codesOnly ? null : <span className="xcn-words">{codeWords}</span>;
+      return cCol && showMeanings && !codesOnly ? null : <span className="text-muted sm">{codeWords}</span>;
     }
     // The reading in effect, with each code's rows (so a flipped column shows
     // in the counts), and a nudge when the header doesn't say which way round.
@@ -167,7 +167,7 @@ export default function ColumnMapper({
     const unsure = flagHeaderMeaning(cCol) === null;
     return (
       <>
-        <span className="xcn-words" role="status">
+        <span className="text-muted sm" role="status">
           {read || (mapping.c_invert ? "1 = failed, 0 = running" : codeWords)}
           {unsure && <> · “{cCol}” doesn&apos;t say which way round: check the counts</>}
         </span>
@@ -182,7 +182,7 @@ export default function ColumnMapper({
     if (!cCol || codesOnly || !showMeanings || !facts[cCol]) return null;
     return (
       <div className="xcn-sub">
-        <span className="xcn-words">How each value is read:</span>
+        <span className="text-muted sm">How each value is read:</span>
         <StatusMeanings compact column={cCol} values={facts[cCol]?.values} blanks={facts[cCol]?.blanks || 0}
                         mapping={mapping} onChange={(m) => onChange(m, { meanings: true })} />
       </div>
@@ -204,7 +204,7 @@ export default function ColumnMapper({
               {key("xl", "where the row starts")}
               <div className="xcn-fields">
                 {pick("xl", "— pick a column —", "Start of the row")}
-                <code>xr</code><span className="xcn-words">where it ends</span>
+                <code>xr</code><span className="text-muted sm">where it ends</span>
                 {pick("xr", "— pick a column —", "End of the row")}
               </div>
             </>
@@ -242,17 +242,17 @@ export default function ColumnMapper({
         </div>
         {range && (
           <div className="xcn-sub xcn-range">
-            <span className="xcn-words">where x is blank, a range:</span>
+            <span className="text-muted sm">where x is blank, a range:</span>
             <span className="xcn-pair">
               <code>xl</code>{pick("xl", "— none —", "xl, the last value it was seen working")}
-              <span className="xcn-words">to</span>
+              <span className="text-muted sm">to</span>
               <code>xr</code>{pick("xr", "— none —", "xr, the value it was found failed")}
             </span>
-            <span className="xcn-words xcn-hint">xl: last seen working · xr: found failed (blank: still running)</span>
+            <span className="xcn-hint text-muted xs">xl: last seen working · xr: found failed (blank: still running)</span>
           </div>
         )}
         {perRow?.note && (
-          <p className="xcn-note-line">
+          <p className="xcn-note-line text-muted sm">
             {perRow.note}{" "}
             <button type="button" className="link" onClick={() => onChange({ ...mapping, u: "" })}>Don't convert</button>
           </p>
@@ -294,7 +294,7 @@ export default function ColumnMapper({
         {key("tl", say("tl"))}
         <div className="xcn-fields">
           {pick("tl", none.tl || "— none —", "tl")}
-          {val("tl") && facts[val("tl")] && <span className="xcn-words">{lateEntryWords(val("tl"), facts)}</span>}
+          {val("tl") && facts[val("tl")] && <span className="text-muted sm">{lateEntryWords(val("tl"), facts)}</span>}
         </div>
         {below("tl")}
       </div>
@@ -304,7 +304,7 @@ export default function ColumnMapper({
         {key("tr", say("tr"))}
         <div className="xcn-fields">
           {pick("tr", none.tr || "— none —", "tr")}
-          {val("tr") && <span className="xcn-words">same unit as x; a blank is no limit on that row</span>}
+          {val("tr") && <span className="text-muted sm">same unit as x; a blank is no limit on that row</span>}
         </div>
         {below("tr")}
       </div>
@@ -315,7 +315,7 @@ export default function ColumnMapper({
         <div className="xcn-fields">
           {pick("e", none.e || "— none —", "Failure mode")}
           {val("e") && facts[val("e")]?.blanks > 0 && (
-            <span className="xcn-words">a blank mode is a unit still running</span>
+            <span className="text-muted sm">a blank mode is a unit still running</span>
           )}
         </div>
         {below("e")}
@@ -354,7 +354,7 @@ export default function ColumnMapper({
       {shown.map((r) => ROW[r]())}
       {more.length > 0 && (
         <ResultDetails open={moreInUse}
-                       summary={<>More columns <span className="xcn-words">{more.map((r) => MORE_WORDS[r] || r).join(", ")}</span></>}>
+                       summary={<>More columns <span className="text-muted sm">{more.map((r) => MORE_WORDS[r] || r).join(", ")}</span></>}>
           <div className="xcn">{more.map((r) => ROW[r]())}</div>
         </ResultDetails>
       )}

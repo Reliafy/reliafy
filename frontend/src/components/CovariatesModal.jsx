@@ -122,7 +122,7 @@ export default function CovariatesModal({
             return (
               <div className="rbd-cov-row" key={c.name}>
                 <div className="rbd-cov-row-head">
-                  <span className="rbd-cov-name">{withUnit(c.name, c.unit)}</span>
+                  <span className="text-muted sm">{withUnit(c.name, c.unit)}</span>
                   <SegmentedControl
                     size="sm"
                     label={`${c.name}: constant or schedule`}

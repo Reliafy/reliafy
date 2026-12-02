@@ -1072,7 +1072,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           <div className="fit-save-cta">
             <div className="fit-save-cta-text">
               <b>This fit isn't saved yet.</b>
-              <span>
+              <span className="text-muted sm">
                 {file
                   ? "Save the model and the data it was fitted to, to come back to them."
                   : "Save the model to come back to it."}

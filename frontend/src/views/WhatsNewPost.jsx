@@ -29,7 +29,7 @@ export default function WhatsNewPost({ includeFuture = false }) {
       <article className="blog-article">
         <Link className="blog-back" to="/whats-new">← What's new</Link>
         <header className="blog-article-head">
-          <div className="blog-card-meta">
+          <div className="blog-card-meta text-muted sm">
             <time>{formatDate(update.date)}</time>
           </div>
           <h1>{update.title}</h1>

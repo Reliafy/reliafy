@@ -204,13 +204,13 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
             <span className="calc-answer-value">
               <b>{rocof ? rocof.value : fmt(yv)}{active === "mtbf" && yv != null && ut ? ` ${ut}` : ""}</b>
               {rocof?.per && (
-                <span className="calc-answer-ci"> {rocof.per}</span>
+                <span className="calc-answer-ci text-muted"> {rocof.per}</span>
               )}
               {yv != null && rangeText(scaled(yci)) && (
-                <span className="calc-answer-ci"> · {formatBound(null, { lower: scaled(yci)[0], upper: scaled(yci)[1] }, { fmt })}</span>
+                <span className="calc-answer-ci text-muted"> · {formatBound(null, { lower: scaled(yci)[0], upper: scaled(yci)[1] }, { fmt })}</span>
               )}
               {yv != null && ylower != null && (
-                <span className="calc-answer-ci"> · {formatBound(null, { lower: ylower }, { side: "lower", unit: ut, fmt })}</span>
+                <span className="calc-answer-ci text-muted"> · {formatBound(null, { lower: ylower }, { side: "lower", unit: ut, fmt })}</span>
               )}
             </span>
           </div>

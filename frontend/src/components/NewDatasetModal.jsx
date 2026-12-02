@@ -78,7 +78,7 @@ function ListField({ f, v, onChange, disabled, placeholder, broadcast, bad }) {
   // The count sits at the label's end (aria-hidden there) and is read with the box.
   return (
     <Field id={id} className="ds-fieldwrap" label={FIELDS[f].label} title={FIELDS[f].title}
-           count={count ? <span id={`${id}-count`} className={"ds-listcount" + (bad ? " bad" : "")}>{count}</span> : null}>
+           count={count ? <span id={`${id}-count`} className={"ds-listcount text-muted xs" + (bad ? " bad" : "")}>{count}</span> : null}>
       <TextInput className="ds-listinput" value={v || ""} disabled={disabled}
                  placeholder={placeholder} spellCheck={false} aria-invalid={bad || undefined}
                  aria-describedby={count ? `${id}-count` : undefined}

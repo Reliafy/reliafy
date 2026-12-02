@@ -187,14 +187,14 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
         <Select value={value} onChange={onChange} options={selectOptions} />
       </Field>
       {isMixture && (
-        <p className="dist-blurb">
+        <p className="dist-blurb text-muted">
           Several copies of one distribution fitted at once, for data holding more
           than one failure mode — the case that curves on probability paper. Pick
           the distribution and how many components under Advanced fit options.
         </p>
       )}
       {!isMixture && blurb && (
-        <p className="dist-blurb">
+        <p className="dist-blurb text-muted">
           {value === "best" && opts.include_mixtures
             ? "Fits every distribution and two-mode Weibull and LogNormal mixtures. The best mixture wins only if its BIC beats the best single distribution’s."
             : blurb}

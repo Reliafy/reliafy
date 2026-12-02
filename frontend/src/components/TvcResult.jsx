@@ -233,8 +233,8 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               </span>
               <span className="calc-answer-value">
                 <b aria-live="polite">{life?.time != null ? fmtTime(life.time) : res && data.key === key ? "it doesn't fall that far on this schedule" : "—"}</b>
-                {life?.further != null && <span className="calc-answer-ci"> (a further {fmtTime(life.further)})</span>}
-                {lifeWords && <span className="calc-answer-ci"> — {lifeWords}</span>}
+                {life?.further != null && <span className="calc-answer-ci text-muted"> (a further {fmtTime(life.further)})</span>}
+                {lifeWords && <span className="calc-answer-ci text-muted"> — {lifeWords}</span>}
               </span>
             </div>
           ) : (
@@ -245,7 +245,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               </span>
               <span className="calc-answer-value">
                 <b aria-live="polite">{fmtFn(active, value)}</b>
-                {words && <span className="calc-answer-ci"> — {words}</span>}
+                {words && <span className="calc-answer-ci text-muted"> — {words}</span>}
               </span>
             </div>
           )}

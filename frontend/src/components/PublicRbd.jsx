@@ -83,7 +83,7 @@ export default function PublicRbd({ a, token, unlock }) {
               </div>
               <FullScreenButton ref={fullBtnRef} full={full} onClick={toggle} shortcut="" compact />
             </div>
-            <div className="public-rbd-meta">
+            <div className="public-rbd-meta text-muted">
               <span>Time unit: <b>{unit || "unspecified"}</b></span>
               <span><b>{repairable ? "Repairable" : "Non-repairable"}</b> — {repairable ? "analysed for availability" : "analysed for reliability"}</span>
               <span><b>{nComponents}</b> block{nComponents === 1 ? "" : "s"}</span>

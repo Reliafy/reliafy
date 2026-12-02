@@ -30,7 +30,7 @@ export default function BlogPost({ includeFuture = false }) {
       <article className="blog-article">
         <Link className="blog-back" to="/blog">← Blog</Link>
         <header className="blog-article-head">
-          <div className="blog-card-meta">
+          <div className="blog-card-meta text-muted sm">
             <time>{formatDate(post.date)}</time>
             <span className="blog-dot">·</span>
             <span>{post.readingMinutes} min read</span>

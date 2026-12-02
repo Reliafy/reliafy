@@ -30,7 +30,7 @@ export default function LearnArticle() {
       <article className="blog-article">
         <Link className="blog-back" to="/blog">← Articles</Link>
         <header className="blog-article-head">
-          <div className="blog-card-meta">
+          <div className="blog-card-meta text-muted sm">
             <span>{article.readingMinutes} min read</span>
           </div>
           <h1>{article.title}</h1>
