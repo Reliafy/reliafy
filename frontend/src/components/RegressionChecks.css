@@ -6,7 +6,7 @@
 .rl-card .rl-dot { display: inline-block; margin: 0 var(--space-1-5) 0 0; vertical-align: -1px; }
 
 /* Why there's no band (Cox PH), in the inputs card. */
-.calc-note { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.calc-note { margin: 0; }
 
 /* The Validation tab: "How good is this model?" and "Does it hold?" side by side. */
 .validation-grid { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
@@ -17,7 +17,7 @@
 .validation-card .vval { font-weight: 500; font-variant-numeric: tabular-nums; }
 
 .checks-verdict { display: flex; flex-direction: column; gap: var(--space-1); }
-.checks-verdict .vread { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.checks-verdict .vread { margin: 0; }
 .checks-section .checks-verdict { margin-bottom: var(--space-2); }
 .checks-verdict .checks-title { font-size: var(--fs-14); font-weight: 600; color: var(--text); display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .checks-actions { padding: var(--space-3) var(--space-4) var(--space-3); display: flex; gap: var(--space-2); flex-wrap: wrap; }
@@ -27,7 +27,7 @@
 .resid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-3); }
 .resid-grid .resid-panel { min-width: 0; }
 .resid-panel .resid-name { font-size: var(--fs-13); font-weight: 600; color: var(--text); margin: 0 0 var(--space-0-5); }
-.resid-panel .resid-p { font-size: var(--fs-12); color: var(--text-secondary); margin: 0; font-variant-numeric: tabular-nums; }
+.resid-panel .resid-p { margin: 0; font-variant-numeric: tabular-nums; }
 .checks-wrap td.flag { color: var(--warning-text); font-weight: 600; }
 .checks-wrap tr.global td { font-weight: 600; border-top: 1px solid var(--border); }
 .checks-section + .checks-section { margin-top: var(--space-5); }

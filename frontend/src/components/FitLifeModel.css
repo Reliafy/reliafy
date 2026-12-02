@@ -11,7 +11,7 @@
 .fit2-out { display: flex; flex-direction: column; gap: var(--space-2); }
 .fit2-grid.rw-sg { grid-template-columns: 96px minmax(0, 1fr); }
 .fit2-grid .rw-sc { gap: var(--space-1-5); }
-.fit2-sum { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); }
+.fit2-sum { margin: 0; }
 .fit2-hist { max-height: 220px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
 .fit2-hist .table { font-size: var(--fs-12); }
 .fit2-hist .table th, .fit2-hist .table td { padding: var(--space-1) var(--space-1-5); white-space: nowrap; }
@@ -22,7 +22,7 @@
 .fit2-for-btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fit2-for-list { margin-top: var(--space-1-5); padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface);
   display: flex; flex-direction: column; gap: var(--space-0-5); max-height: 240px; overflow: auto; }
-.fit2-sub { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
+.fit2-sub { margin: 0; }
 .fit2-age { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-13); }
 .fit2-age input { width: 8rem; }
 .fit2-age-r { font-weight: 600; }
@@ -59,11 +59,11 @@
 /* New model's Model step (FitFlow.jsx): the Method choice, and the prior asked as the Explorer asks it. */
 .fit-method { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
 .fit-method-l { font-weight: 600; font-size: var(--fs-13); }
-.fit-method-note { color: var(--text-secondary); font-size: var(--fs-13); flex: 1 1 260px; min-width: 0; }
+.fit-method-note { flex: 1 1 260px; min-width: 0; }
 .fit-prior.fit2-grid.rw-sg { max-width: 760px; }
 .fit-prior-wanting { grid-column: 1 / -1; margin: var(--space-2) 0 0; }
 .fit-prior-out { overflow: visible; padding: 0; }
-.fit2-unit-fixed { align-self: center; color: var(--text-secondary); font-size: var(--fs-13); }
+.fit2-unit-fixed { align-self: center; }
 @media (max-width: 640px) {
   .fit-prior.fit2-grid.rw-sg { grid-template-columns: minmax(0, 1fr); }
 }

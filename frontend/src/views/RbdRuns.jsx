@@ -140,13 +140,13 @@ export default function RbdRuns() {
                     {!rbdId && <td className="rbd-runs-name">{r.rbd_name || "Unsaved diagram"}</td>}
                     <td className="lib-n">
                       {a.value}
-                      {a.interval && <span className="rbd-runs-ci"> {a.interval}</span>}
+                      {a.interval && <span className="rbd-runs-ci text-muted sm"> {a.interval}</span>}
                     </td>
                     <td className="lib-opt">{r.method.label}</td>
                     <td className="lib-opt lib-n">{runtimeText(r.runtime_s)}</td>
                     <td className="lib-opt">
                       {byText(r)}
-                      <span className="rbd-runs-via"> · {viaText(r)}</span>
+                      <span className="text-muted sm"> · {viaText(r)}</span>
                     </td>
                     <td className="lib-actions">
                       {r.status !== "done" && <Chip tone={chip.tone}>{chip.label}</Chip>}
@@ -161,7 +161,7 @@ export default function RbdRuns() {
 
       {/* How long runs are kept: 7 days free, 90 on Pro (#282). */}
       {kept && (
-        <p className="rbd-runs-kept">
+        <p className="rbd-runs-kept text-muted sm">
           {kept.text}
           {kept.upgrade && <>{" "}<Link to="/billing">Upgrade to Pro</Link></>}
         </p>

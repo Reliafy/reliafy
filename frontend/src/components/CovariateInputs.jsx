@@ -39,7 +39,7 @@ export default function CovariateInputs({
       {groups.map((g) => (
         <fieldset key={g.role} className="cov-group">
           {!bare && <legend className="cov-legend">{g.label}</legend>}
-          {g.what && <p className="cov-what">{g.what}</p>}
+          {g.what && <p className="cov-what text-muted xs">{g.what}</p>}
           <div className="cov-grid">
             {g.inputs.map((i) => {
               const id = `${idPrefix}-${i.key.replace(/[^A-Za-z0-9_-]/g, "-")}`;

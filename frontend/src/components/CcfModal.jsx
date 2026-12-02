@@ -8,6 +8,7 @@ import { alphaCheck, defaultAlphas, everyFromRate, impliedBeta, methodOf, rateFr
 import { unitInText } from "./unitText.js";
 import { formatChanceSig, roundSig } from "../format.js";
 import Field from "./ui/Field.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The letters after β of the multiple Greek letter model (#84): γ for a group
@@ -110,7 +111,7 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
               </Field>
             ))}
           </div>
-          {!alphaOk.ok && <p className="text-muted" role="alert">{alphaOk.message}</p>}
+          {!alphaOk.ok && <InlineError>{alphaOk.message}</InlineError>}
           <Field label="Counted with the members tested" size="compact">
             <Select value={testing} onChange={(e) => setTesting(e.target.value)}>
               <option value="staggered">One after another (staggered) — most published tables</option>
@@ -135,12 +136,12 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
                          onChange={(e) => setShockPct(e.target.value)} />
             </Field>
           </div>
-          {!shocksOk.ok && <p className="text-muted" role="alert">{shocksOk.message}</p>}
+          {!shocksOk.ok && <InlineError>{shocksOk.message}</InlineError>}
           {repairable && (
-            <p className="text-muted" role="alert">
+            <Callout tone="warning">
               A repairable diagram's figures don't follow shocks yet, so it won't calculate with this group. Use a
               beta factor here, or work the shocks out on a non-repairable diagram.
-            </p>
+            </Callout>
           )}
         </div>
       )}

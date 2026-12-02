@@ -318,7 +318,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     <div className="fr-panel">
       {switcher && <div className="fr-head">{switcher}</div>}
       <div className="fr-head">
-        <p className="fr-counts">{data ? countsSentence(counts, data.scope, { kind: row.type }) : " "}</p>
+        <p className="fr-counts text-muted sm">{data ? countsSentence(counts, data.scope, { kind: row.type }) : " "}</p>
         {designAdd}
       </div>
       {!none && (

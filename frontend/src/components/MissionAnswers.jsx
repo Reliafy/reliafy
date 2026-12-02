@@ -95,7 +95,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           {chance?.value != null && (
             <p className="mission-figure">
               <b>{pct(chance.value)}</b>
-              <span className="mission-figure-sub">{chanceOf(answers.clock)}. {boundText(chance)}</span>
+              <span className="text-muted sm">{chanceOf(answers.clock)}. {boundText(chance)}</span>
             </p>
           )}
           {/* As today with no age to read (a product's design has no items): said beside the figure (#990). */}
@@ -118,7 +118,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           {failures?.expected != null && (
             <p className="mission-figure">
               <b>{fmt(failures.expected)}</b>
-              <span className="mission-figure-sub">
+              <span className="text-muted sm">
                 {failures.range ? rangeShort(failures.range) : "part failures, each replaced like new"}
               </span>
             </p>
@@ -132,7 +132,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           )}
         </Card>
       </div>
-      <ul className="mission-assumed" aria-label="What it assumed">
+      <ul className="mission-assumed text-muted sm" aria-label="What it assumed">
         <li>
           {answers.clock?.kind === "calendar" ? `Calendar time: ${answers.clock.words}` : `Operating time: ${answers.clock ? missionLength(answers.clock) : lengthText(length, unit)}, no calendar needed`}
           {` in ${answers.phases} phase${answers.phases === 1 ? "" : "s"}`}{answers.calendar ? ` · ${calendarText(answers.calendar)}` : ""}.

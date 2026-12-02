@@ -244,7 +244,7 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
         )}
       </span>
       {series.map((s) => s.error && <InlineError as="span" key={s.id}>{s.error}</InlineError>)}
-      {note && <span className="calc-cov-note">{note}</span>}
+      {note && <span className="calc-cov-note text-muted xs">{note}</span>}
     </div>
   );
 }
@@ -1061,10 +1061,10 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 )}
                 {/* A Bayesian update's bounds are credible intervals: say so beside the level. */}
                 {spread && !confidencePath && (
-                  <p className="calc-note">Shaded: {SPREAD_LABEL.toLowerCase()}, not a confidence band.</p>
+                  <p className="calc-note text-muted xs">Shaded: {SPREAD_LABEL.toLowerCase()}, not a confidence band.</p>
                 )}
                 {(!confidencePath || credible) && functions.bands_note && (
-                  <p className="calc-note">{functions.bands_note}</p>
+                  <p className="calc-note text-muted xs">{functions.bands_note}</p>
                 )}
                 <div className="calc-axis">
                   <button type="button" className="secondary calc-axis-btn" onClick={() => setAxisOpen(true)}

@@ -37,20 +37,20 @@ export function CausedBySection({ r, where, readOnly, links, onSelect }) {
   return (
     <section className="fl-sec" aria-label="Caused by">
       <div className="psec-head"><h3 className="psec-title">Caused by</h3><span className="psec-count">{causes.length}</span></div>
-      {causes.length > 0 && <p className="fl-sum">{summary}</p>}
+      {causes.length > 0 && <p className="fl-sum text-muted sm">{summary}</p>}
       {r.ref.explained_below && !own && (
-        <p className="fl-note">
+        <p className="fl-note text-muted sm">
           Explained by its causes: the failure-mode questions for this failure are answered where they are.
           Add failure modes here only for causes that belong to {where || "this position"} itself.
         </p>
       )}
-      {causes.length === 0 && <p className="fl-sum">Nothing linked yet. A failure on a position inside {where || "this one"}, beside it or on it can be its cause.</p>}
+      {causes.length === 0 && <p className="fl-sum text-muted sm">Nothing linked yet. A failure on a position inside {where || "this one"}, beside it or on it can be its cause.</p>}
       <ul className="fl-list">
         {causes.map((c) => (
           <li key={c.id}>
             <span className="fl-main">
               <button type="button" className="link fl-go" onClick={() => onSelect(c.id)} title={`${c.text}: go to it`}>{c.text}</button>
-              <span className="fl-on">on {c.position?.name}</span>
+              <span className="text-muted xs">on {c.position?.name}</span>
               {c.inside === false ? (
                 <span className="fl-warn">On another tree now, so it doesn&apos;t count.</span>
               ) : !c.covered && <span className="rw-todo fl-chip">{c.chain?.undecided ? `${c.chain.undecided} to decide` : "not finished"}</span>}
@@ -74,14 +74,14 @@ export function CausesSection({ r, where, readOnly, links, onSelect }) {
     <section className="fl-sec" aria-label="Causes">
       <div className="psec-head"><h3 className="psec-title">Causes</h3><span className="psec-count">{effects.length}</span></div>
       {effects.length === 0 && (
-        <p className="fl-sum">Not linked to an effect yet. A failure above {where || "it"}, beside it or on it can be one.</p>
+        <p className="fl-sum text-muted sm">Not linked to an effect yet. A failure above {where || "it"}, beside it or on it can be one.</p>
       )}
       <ul className="fl-list">
         {effects.map((e) => (
           <li key={e.id}>
             <span className="fl-main">
               <button type="button" className="link fl-go" onClick={() => onSelect(e.id)} title={`${e.text}: go to it`}>{e.text}</button>
-              <span className="fl-on">on {e.position?.name}</span>
+              <span className="text-muted xs">on {e.position?.name}</span>
               {e.inside === false && <span className="fl-warn">On another tree now, so it doesn&apos;t count.</span>}
             </span>
             {!readOnly && <button type="button" className="link fl-unlink" onClick={() => links.onUnlink(e.id, r.ref.id)}
@@ -197,7 +197,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
            className="link-picker"
            footer={(
              <>
-               <span className="lp-keys">↑↓ move · Space ticks · Enter links</span>
+               <span className="lp-keys text-muted xs">↑↓ move · Space ticks · Enter links</span>
                <div className="lp-foot">
                  {error && <InlineError id={`${id}-err`} className="lp-msg">{error}</InlineError>}
                  <button type="button" className="secondary" onClick={() => onClose(0)} disabled={busy}>Cancel</button>
@@ -209,7 +209,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
              </>
            )}>
       <div onKeyDown={onKeyDown}>
-        <p className="lp-sub">
+        <p className="lp-sub text-muted sm">
           {up
             ? `Functional failures on ${where} and the positions above it first, then the rest of the tree. Tick the ones it causes.`
             : `Functional failures on ${where} and the positions inside it first, then the rest of the tree. Tick the ones that cause it.`}
@@ -226,8 +226,8 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
                           checked={it.linked || ticked.has(it.id)} disabled={it.linked || busy}
                           onChange={(e) => tick(it.id, e.target.checked)}
                           label={<>
-                            <span className="lp-t"><span className="lp-fn">{shorter(it.function, 40)} ›</span> {it.text}</span>
-                            <span className="lp-s">{it.linked ? "linked" : it.summary}</span>
+                            <span className="lp-t"><span className="text-muted sm">{shorter(it.function, 40)} ›</span> {it.text}</span>
+                            <span className="lp-s text-muted xs">{it.linked ? "linked" : it.summary}</span>
                           </>} />
               ))}
             </div>
@@ -246,8 +246,8 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
               {made.map((m) => (
                 <Checkbox key={m.id} className="lp-item" checked={ticked.has(m.id)} disabled={busy} onChange={(e) => tick(m.id, e.target.checked)}
                           label={<>
-                            <span className="lp-t"><span className="lp-fn">{m.position} › {shorter(m.function_text, 40)} ›</span> {m.text}</span>
-                            <span className="lp-s">new <button type="button" className="link" onClick={(e) => { e.preventDefault(); drop(m.id); }}
+                            <span className="lp-t"><span className="text-muted sm">{m.position} › {shorter(m.function_text, 40)} ›</span> {m.text}</span>
+                            <span className="lp-s text-muted xs">new <button type="button" className="link" onClick={(e) => { e.preventDefault(); drop(m.id); }}
                                                                 disabled={busy} aria-label={`Don't add ${m.text}`}>Remove</button></span>
                           </>} />
               ))}
@@ -293,7 +293,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
               <button type="button" className="secondary" onClick={() => setForm(null)} disabled={busy}>Cancel</button>
               <button type="button" onClick={addNew} disabled={!formOk || busy}>Add to the list</button>
             </div>
-            <p className="lp-sub">It is written, with its function, when you press Link.</p>
+            <p className="lp-sub text-muted sm">It is written, with its function, when you press Link.</p>
           </div>
         ) : (
           <div className="lp-newrow">

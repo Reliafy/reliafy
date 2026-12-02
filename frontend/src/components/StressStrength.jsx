@@ -10,6 +10,7 @@ import { latestOnly } from "../modelNext.js";
 import { answerFacts, answerSentence, checkLoads, requestBody } from "../stressStrength.js";
 import { unitInText } from "./unitText.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // The Calculator's Stress-strength (a non-repairable model's side rail): the open model is the
 // strength (or the stress), the user picks the other side as a saved model (or types it), and the
@@ -58,7 +59,7 @@ export default function StressStrength({ modelId, unit = "" }) {
   return (
     <Panel mode="inline" compact className="calc-rail-panel ss-panel" title="Stress-strength">
       <div className="calc-eval-body">
-        <p className="calc-note">
+        <p className="calc-note text-muted xs">
           The chance a part's strength beats the stress it sees. Both models must be in the same
           unit{u ? `: this one is in ${u}` : ""}.
         </p>
@@ -85,7 +86,7 @@ export default function StressStrength({ modelId, unit = "" }) {
                help="1 for a single load. The strength stays the same; each load is drawn afresh.">
           <TextInput inputMode="numeric" autoComplete="off" value={loads} onChange={(e) => setLoads(e.target.value)} />
         </Field>
-        {busy && !result && <p className="calc-note">Working…</p>}
+        {busy && !result && <Loading inline as="p" label="Working…" />}
         {error && <InlineError>{error}</InlineError>}
         {result && !error && <p className="ss-answer" data-testid="ss-answer">{answerSentence(result)}</p>}
       </div>
@@ -93,8 +94,8 @@ export default function StressStrength({ modelId, unit = "" }) {
         <>
           <Panel.Facts label="Stress-strength figures" facts={answerFacts(result)} />
           <div className="calc-eval-body">
-            {result.bound_note && <p className="calc-note">{result.bound_note}</p>}
-            {result.unit_note && <p className="calc-note">{result.unit_note}</p>}
+            {result.bound_note && <p className="calc-note text-muted xs">{result.bound_note}</p>}
+            {result.unit_note && <p className="calc-note text-muted xs">{result.unit_note}</p>}
             <Button variant="secondary" size="sm" onClick={download}>Download as Python</Button>
           </div>
         </>

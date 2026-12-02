@@ -8,7 +8,7 @@
 /* Life-stress: the use stress and the figures beside the chart(s). */
 .alt-use-box { padding: var(--space-2) var(--space-4) var(--space-1-5); display: flex; flex-direction: column; gap: var(--space-1-5); border-bottom: 1px solid var(--border-subtle); }
 .alt-use-inputs { display: flex; flex-direction: column; gap: var(--space-2); }
-.alt-use-hint { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); }
+.alt-use-hint { margin: 0; }
 /* The figures under the use stress: the Panel's ruled rows, flush in the compact card. */
 .alt-use-card .pnl-facts.alt-use-facts { margin: 0; border: 0; border-radius: 0; }
 .alt-use-card .alt-use-facts > .pnl-fact { padding: var(--space-3) var(--space-4); align-items: center; }

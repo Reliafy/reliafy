@@ -186,8 +186,8 @@ function Side({ results, modelId, use, onUse, edited, state }) {
         {modelId && (
           <div className="alt-use-box">
             <UseInputs results={r} use={use} onUse={onUse} />
-            {!edited && <p className="alt-use-hint">The mildest tested level: enter your own.</p>}
-            {kelvinWords(r, use) && <p className="alt-use-hint">{kelvinWords(r, use)}, as the model reads it.</p>}
+            {!edited && <p className="alt-use-hint text-muted xs">The mildest tested level: enter your own.</p>}
+            {kelvinWords(r, use) && <p className="alt-use-hint text-muted xs">{kelvinWords(r, use)}, as the model reads it.</p>}
             {state?.error && <InlineError>{state.error}</InlineError>}
           </div>
         )}

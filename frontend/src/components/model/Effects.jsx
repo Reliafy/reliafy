@@ -91,7 +91,7 @@ function EffectWords({ rows, ratioLabel, readings }) {
       {items.map((it) => (
         <li key={it.key}>
           {it.text}
-          {it.p != null && <span className="mf-effect-p"> p {it.p < 0.001 ? "" : "= "}{fmtP(it.p)}.</span>}
+          {it.p != null && <span className="text-muted sm"> p {it.p < 0.001 ? "" : "= "}{fmtP(it.p)}.</span>}
         </li>
       ))}
     </ul>

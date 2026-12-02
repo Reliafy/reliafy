@@ -146,7 +146,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
           return (
             <li key={row.key} className="rbd-phase">
               <div className="rbd-phase-head">
-                <span className="rbd-phase-n" aria-hidden="true">{i + 1}</span>
+                <span className="rbd-phase-n text-muted sm" aria-hidden="true">{i + 1}</span>
                 <Field label="Name" size="compact" className="rbd-phase-name">
                   <TextInput value={row.name} placeholder="Name" maxLength={80}
                              onChange={(e) => update(row.key, { name: e.target.value })} />
@@ -175,7 +175,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                 <Fold className="rbd-phase-needs" title="In this phase" summary={summary}>
                   {blocks.length > 0 && (
                     <div className="rbd-phase-blocks">
-                      <span className="rbd-phase-k">Each block in this phase</span>
+                      <span className="text-muted xs">Each block in this phase</span>
                       <div className="rbd-phase-states">
                         {blocks.map((b) => {
                           const state = blockState(row, b.id);
@@ -220,7 +220,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                   )}
                   {covs.length > 0 && (
                     <div className="rbd-phase-blocks">
-                      <span className="rbd-phase-k">Covariate values in this phase</span>
+                      <span className="text-muted xs">Covariate values in this phase</span>
                       <div className="rbd-phase-states">
                         {covs.map((c) => {
                           const choice = c.kind === "choice" && (c.choices || []).length;
@@ -248,7 +248,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                   )}
                   {shots.length > 0 && (
                     <div className="rbd-phase-blocks">
-                      <span className="rbd-phase-k">One-shot blocks: times called on in this phase</span>
+                      <span className="text-muted xs">One-shot blocks: times called on in this phase</span>
                       <div className="rbd-phase-states">
                         {shots.map((b) => (
                           <label key={b.id} className="rbd-phase-state">

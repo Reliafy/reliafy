@@ -258,7 +258,7 @@ export default function MaintainabilityNewPage() {
           <button onClick={run} disabled={!!problem || busy} aria-describedby={problem ? "mp-why" : undefined}>
             {busy && !saving ? "Computing…" : "Compute"}
           </button>
-          {problem && <span id="mp-why" className="compute-why">{problem}</span>}
+          {problem && <span id="mp-why" className="compute-why text-muted sm">{problem}</span>}
         </div>
 
         {error && <Callout tone="danger">{error}</Callout>}

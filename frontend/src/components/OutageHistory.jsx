@@ -264,7 +264,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
                 ))}
               </div>
               {preview.notes?.length > 0 && (
-                <ul className="outage-notes">
+                <ul className="outage-notes text-muted sm">
                   {preview.notes.map((n, i) => <li key={i}>{n}</li>)}
                 </ul>
               )}
@@ -611,7 +611,7 @@ function HistoryView({ history, labels }) {
       <OutageTable history={history} />
       <Ranking history={history} />
       {history.notes?.length > 0 && (
-        <ul className="outage-notes">
+        <ul className="outage-notes text-muted sm">
           {history.notes.map((n, i) => <li key={i}>{n}</li>)}
         </ul>
       )}

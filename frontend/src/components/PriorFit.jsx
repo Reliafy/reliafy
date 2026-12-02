@@ -49,7 +49,7 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
                              record = null, libCov = null, onPickRecord, pickArea = null, unit = null }) {
   const dist = state.distribution === "best" ? "weibull" : state.distribution;
   const unitField = unit
-    ? <span className="fit2-unit-fixed">in {unit}</span>
+    ? <span className="fit2-unit-fixed text-muted sm">in {unit}</span>
     : <Select aria-label="Unit" value={state.unit} onChange={(e) => set("unit", e.target.value)}>{UNITS.map((x) => <option key={x} value={x}>{x}</option>)}</Select>;
   return (
     <>
@@ -67,8 +67,8 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
           <div ref={pickArea} className="fit2-pick">
             <PickedRecord record={state.recordId ? record || { id: state.recordId } : null} onPick={onPickRecord} />
           </div>
-          {state.recordId ? <p className="fit2-sum">{libraryPriorWords(state.distribution, record)}</p> : (
-            <p className="fit2-sum">
+          {state.recordId ? <p className="fit2-sum text-muted xs">{libraryPriorWords(state.distribution, record)}</p> : (
+            <p className="fit2-sum text-muted xs">
               Most library records are rates (per hour, or per demand), not life models: either works. A rate per hour
               becomes a prior on life; a chance per demand takes how many demands a year first. The B10 then follows.
             </p>

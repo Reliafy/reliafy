@@ -196,8 +196,8 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
             </>
           )}
           <Fold className="ttl-assume" title="What this assumes">
-            <p>{result.assumption}</p>
-            <p>This is the time to the limit you chose, not to failure. If the part was renewed or the load changed, start the
+            <p className="text-muted sm">{result.assumption}</p>
+            <p className="text-muted sm">This is the time to the limit you chose, not to failure. If the part was renewed or the load changed, start the
               readings after that with "Readings from".</p>
           </Fold>
         </>

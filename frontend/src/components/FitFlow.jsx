@@ -973,7 +973,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               options={METHOD_CHOICES.map((o) => (o.value === "bayes" && priorBlock
                 ? { ...o, disabled: true, title: priorBlock } : o))}
             />
-            <span className="fit-method-note">{priorBlock && method !== "bayes" ? priorBlock : METHOD_LINE[bayes ? "bayes" : "mle"]}</span>
+            <span className="fit-method-note text-muted sm">{priorBlock && method !== "bayes" ? priorBlock : METHOD_LINE[bayes ? "bayes" : "mle"]}</span>
           </div>
           {bayes ? (
             <div className="fit-prior rw-sg rw-steps-first fit2-grid">

@@ -515,7 +515,7 @@ function LimitInput({ row, unit, limits, setLimits }) {
   // A sentence with a field in it ("Can't go below [4 | hours]"): the words before, the number and its unit after.
   return (
     <div className="rbd-improve-limit">
-      <span aria-hidden="true">{side === "min" ? "Can't go below" : "Can't go above"}</span>
+      <span className="text-muted xs" aria-hidden="true">{side === "min" ? "Can't go below" : "Can't go above"}</span>
       <QuantityInput size="compact" chars={6} value={value} placeholder="—"
                      unit={timeLike && leverUnit(row, unit) ? leverUnit(row, unit) : null}
                      label={`${side === "min" ? "Lowest" : "Highest"} ${row.name} for ${row.block}`}

@@ -15,7 +15,7 @@ export default function RedundancyAsk({ sets, answers, onChange, disabled = fals
   const set = (s, patch) => onChange({ ...answers, [setKey(s)]: { ...(answers[setKey(s)] || {}), ...patch } });
   return (
     <div className="rask" role="group" aria-label="How look-alike positions work together">
-      <p className="rask-lede">These look like units of one job. Say how they work together, so the diagram
+      <p className="rask-lede text-muted sm">These look like units of one job. Say how they work together, so the diagram
         isn't wired as if every one were needed.</p>
       {sets.map((s) => {
         const a = answers[setKey(s)] || {};
@@ -34,7 +34,7 @@ export default function RedundancyAsk({ sets, answers, onChange, disabled = fals
                         onChange={(v) => set(s, { k: Number(v) })} />
               </Field>
             )}
-            {onlyKText(s, a) && <p className="rask-k" role="status">{onlyKText(s, a)}</p>}
+            {onlyKText(s, a) && <p className="rask-k text-muted sm" role="status">{onlyKText(s, a)}</p>}
           </div>
         );
       })}

@@ -64,7 +64,7 @@ function RiskCells({ row, n = 3 }) {
     return (
       <td key={i} className="num">
         <Chip tone={riskTone(row.risk?.[i])}>{riskText(row.risk?.[i])}</Chip>
-        {up && <span className="joint-risk-up" title="90% upper bound: at most this">{up}</span>}
+        {up && <span className="joint-risk-up text-muted xs" title="90% upper bound: at most this">{up}</span>}
       </td>
     );
   });
@@ -122,12 +122,12 @@ export function RiskTable({
                   <td className="num">
                     {medianText({ ...r, life_level: null }, unit)}
                     {medianLowerText(r, unit) && (
-                      <span className="joint-risk-up" title="90% lower bound: at least this">{medianLowerText(r, unit)}</span>
+                      <span className="joint-risk-up text-muted xs" title="90% lower bound: at least this">{medianLowerText(r, unit)}</span>
                     )}
                   </td>
                 </>
               ) : why ? (
-                <td colSpan={labels.length + 1} className="joint-risk-why">{why}</td>
+                <td colSpan={labels.length + 1} className="joint-risk-why text-muted sm">{why}</td>
               ) : (
                 <>
                   {labels.map((l) => <td key={l} className="num">—</td>)}
