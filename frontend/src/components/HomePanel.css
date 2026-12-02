@@ -4,8 +4,15 @@
 .home-panel { margin-top: var(--space-6); }
 .home-panel a.home-panel-all { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--accent-text); text-decoration: none; white-space: nowrap; }
 .home-panel a.home-panel-all:hover { text-decoration: underline; }
-/* The table sits flush in its section: the section is the card. */
-.home-panel .pnl-sec-bare { padding: var(--space-1) var(--space-3) var(--space-2); }
+/* The list sits flush in the Panel, under the head's hairline: no padded body, and the bare
+   section draws no box of its own (no card inside the card). */
+.home-panel > .pnl-body { padding: 0; gap: 0; }
+.home-panel > .pnl-body > .pnl-sec-bare { border: 0; border-radius: 0; background: var(--bg-surface); padding: var(--space-1) var(--space-4) var(--space-2); }
 .home-panel .pnl-sec-bare > .lib { margin-top: 0; }
-/* An empty or loading state is the section's own body, not a card inside a card. */
+/* An empty or loading state is one compact line, not a tall box. */
 .home-panel .pnl-sec-bare > .card { margin: 0; border: 0; box-shadow: none; background: transparent; }
+.home-panel .pnl-sec-bare .empty { padding: var(--space-4) var(--space-2); }
+.home-panel .pnl-sec-bare .empty p { margin: 0 auto; }
+.home-panel .pnl-sec-bare .empty > button { margin-top: var(--space-3); }
+/* The class forecast opened under the list keeps the body's spacing. */
+.home-panel > .pnl-body > .class-forecast-open { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
