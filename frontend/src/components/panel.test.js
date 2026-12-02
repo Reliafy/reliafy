@@ -45,6 +45,12 @@ test("bounds read one way everywhere: two-sided, or a one-sided lower bound on l
   assert.equal(boundText({ hi: "4%", side: "upper", level: 95 }), "≤ 4% · 95% one-sided");
   assert.equal(boundText({ lo: "1.38", hi: "2.00", level: 0.8 }), "1.38–2.00 · 80% two-sided");
   assert.equal(boundText({}), "");
+  // Written by format.js's formatBound since it came in: a level with a decimal keeps it, a
+  // level that isn't one reads the app's 90%, and a stand-in for a missing end shows nothing.
+  assert.equal(boundText({ lo: "1", hi: "2", level: 0.955 }), "1–2 · 95.5% two-sided");
+  assert.equal(boundText({ lo: "1", hi: "2", level: Number.NaN }), "1–2 · 90% two-sided");
+  assert.equal(boundText({ lo: "—", side: "lower" }), "");
+  assert.equal(boundText({ lo: "1", unit: "hours", side: "lower" }), "≥ 1 hour · 90% one-sided");
 });
 
 test("a folded section says what's inside; open, it doesn't", () => {

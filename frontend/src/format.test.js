@@ -130,3 +130,59 @@ test("formatCount: whole counts in full with separators, one locale", async () =
   assert.equal(formatCount(""), "—");
   assert.equal(formatCount(NaN), "—");
 });
+
+test("formatRange: an en dash between the ends, 'to' when either is negative, '—' when one is missing", async () => {
+  const { formatRange } = await import("./format.js");
+  assert.equal(formatRange(980, 1450), "980–1,450");
+  assert.equal(formatRange(980.4, 1450.2, (n) => formatNumber(n, { sig: 4 })), "980.4–1,450");
+  assert.equal(formatRange(-5, 3), "-5 to 3");
+  assert.equal(formatRange("1.38", "2.00"), "1.38–2.00");
+  assert.equal(formatRange(null, 3), "—");
+  assert.equal(formatRange(1, Infinity), "—");
+  assert.equal(formatRange(NaN, 3), "—");
+});
+
+test("formatBound row form: the Panel's bound line", async () => {
+  const { formatBound } = await import("./format.js");
+  assert.equal(formatBound(1200, { lower: 980, upper: 1450 }, { unit: "h" }), "980–1,450 h · 90% two-sided");
+  assert.equal(formatBound(1200, { lower: 980 }, { side: "lower", unit: "h" }), "≥ 980 h · 90% one-sided");
+  assert.equal(formatBound(0.03, { upper: "4%" }, { side: "upper" }), "≤ 4% · 90% one-sided");
+  // #1322's survival bound, four significant figures.
+  const sig4 = (n) => formatNumber(n, { sig: 4 });
+  assert.equal(formatBound(0.9359, { lower: 0.87109 }, { side: "lower", fmt: sig4 }), "≥ 0.8711 · 90% one-sided");
+  // The level: a fraction or a percentage, its text from levels.js; anything else is the app's 90%.
+  assert.equal(formatBound(null, { lower: 1, upper: 2 }, { level: 0.95 }), "1–2 · 95% two-sided");
+  assert.equal(formatBound(null, { lower: 1, upper: 2 }, { level: 80 }), "1–2 · 80% two-sided");
+  assert.equal(formatBound(null, { lower: 1, upper: 2 }, { level: 0.955 }), "1–2 · 95.5% two-sided");
+  assert.equal(formatBound(null, { lower: 1, upper: 2 }, { level: "nonsense" }), "1–2 · 90% two-sided");
+  // The unit once, singular for exactly one.
+  assert.equal(formatBound(null, { lower: 1 }, { side: "lower", unit: "hours" }), "≥ 1 hour · 90% one-sided");
+});
+
+test("formatBound row form: a missing, NaN or infinite bound leaves the value alone", async () => {
+  const { formatBound } = await import("./format.js");
+  assert.equal(formatBound(1200, {}, { unit: "h" }), "");
+  assert.equal(formatBound(1200, { lower: 980, upper: Infinity }), "");
+  assert.equal(formatBound(1200, { lower: NaN, upper: 3 }), "");
+  assert.equal(formatBound(1200, { upper: 3 }, { side: "lower" }), "");
+  assert.equal(formatBound(1200, { lower: "—" }, { side: "lower" }), "");
+  assert.equal(formatBound(1200, { lower: "NaN" }, { side: "lower" }), "");
+  assert.equal(formatBound(1200, { upper: -Infinity }, { side: "upper" }), "");
+});
+
+test("formatBound sentence form: value (bound, level side)", async () => {
+  const { formatBound } = await import("./format.js");
+  const S = { form: "sentence" };
+  assert.equal(formatBound(1200, { lower: 980, upper: 1450 }, { ...S, unit: "h" }), "1,200 h (980 to 1,450, 90% two-sided)");
+  assert.equal(formatBound(1200, { lower: 980 }, { ...S, side: "lower", unit: "h" }), "1,200 h (at least 980, 90% one-sided)");
+  assert.equal(formatBound("2.1%", { upper: "3.4%" }, { ...S, side: "upper" }), "2.1% (at most 3.4%, 90% one-sided)");
+  const sig4 = (n) => formatNumber(n, { sig: 4 });
+  assert.equal(formatBound(0.9359, { lower: 0.87109 }, { ...S, side: "lower", fmt: sig4 }), "0.9359 (at least 0.8711, 90% one-sided)");
+  // Missing bounds: the value alone; a missing value: "—", never NaN or Infinity.
+  assert.equal(formatBound(1200, {}, { ...S, unit: "h" }), "1,200 h");
+  assert.equal(formatBound(1200, { lower: 980, upper: Infinity }, { ...S, unit: "h" }), "1,200 h");
+  assert.equal(formatBound(1, { lower: 0.5 }, { ...S, side: "lower", unit: "hours" }), "1 hour (at least 0.5, 90% one-sided)");
+  assert.equal(formatBound(NaN, { lower: 1, upper: 2 }, S), "—");
+  assert.equal(formatBound(Infinity, { lower: 1, upper: 2 }, S), "—");
+  assert.equal(formatBound(null, { lower: 1, upper: 2 }, S), "—");
+});

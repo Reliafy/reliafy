@@ -41,7 +41,7 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 
 `Panel.Footer`: children (the actions), `status`, `danger` (`{ label, onClick, disabled? }`).
 
-`boundText({ lo, hi, unit, level, side })` writes a bound in the row form (the README's bound rule; the planned `formatBound` in `format.js` will write it, and the sentence form used in running text): "7,150–9,870 h · 90% two-sided", or "≥ 1,640 h · 90% one-sided" for a B-life (a lower bound on life). A bound wraps only at its " · ".
+`boundText({ lo, hi, unit, level, side })` writes a bound in the row form, through `formatBound` in `format.js` (the one bound wording; see [`format.md`](format.md)): "7,150–9,870 h · 90% two-sided", or "≥ 1,640 h · 90% one-sided" for a B-life (a lower bound on life). New code calls `formatBound(value, { lower, upper }, { side, level, unit })` directly. A bound wraps only at its " · ".
 
 ## Rules
 

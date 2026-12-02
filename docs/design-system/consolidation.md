@@ -52,10 +52,12 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** hand-written "Loading …" paragraphs styled with `lib-date`, `muted-line`, `rim-tquiet`, `dsp-quiet`, `sg-note`, `card empty`, `chat-empty-head`; the `rbd-save-spin` spinner.
 - **Size:** small.
 
-### 6. Number, unit and bound formatting: `planned` (priority 1, correctness)
+### 6. Number, unit and bound formatting: `in progress` (priority 1, correctness)
 
-- **Use:** `format.js` for every number shown (`formatNumber`, `formatPercent`, `formatChanceSig`, `formatWithUnit`, …), in its one locale; `levels.js` for the level (`LEVEL_TEXT`, `levelPct`, `ciPct`, `ruleBound`). Two helpers are planned in `format.js`: `formatBound(value, {lower, upper}, {side, level, unit})` and `formatRange(lo, hi, fmt)`, which write the README's two bound layouts (the row form in `Panel` fact rows and table cells, the sentence form everywhere else). `formatBound` takes over from `Panel`'s `boundText`.
+- **Use:** `format.js` for every number shown (`formatNumber`, `formatPercent`, `formatChanceSig`, `formatWithUnit`, …), in its one locale; `levels.js` for the level (`LEVEL_TEXT`, `levelPct`, `ciPct`, `ruleBound`). `formatBound(value, {lower, upper}, {side, level, unit, form, fmt})` and `formatRange(lo, hi, fmt)` in `format.js` (built; guideline [`components/format.md`](components/format.md)) write the README's two bound layouts (the row form in `Panel` fact rows and table cells, the sentence form everywhere else). `Panel`'s `boundText` now calls `formatBound`.
 - **Retire:** direct `toPrecision(` calls; the local `sig`, `fmt`, `fmtT`, `fmtLife`, `num` helpers (about 40); every `toLocaleString` with "en-AU", "en-GB", "en-US" or no locale at all (a German browser shows "1.234" for one thousand two hundred and thirty-four); hard-coded "90%" where `LEVEL_TEXT` exists; every other bound wording ("X (90% two-sided A–B)", "(≥ X at 90%, one-sided)", "X (two-sided A–B)", …).
+- **Guard:** `frontend/src/formatGuard.test.js` counts, per file, `toLocaleString(` calls, `Intl.NumberFormat` and `toPrecision(` outside `format.js`, and a typed "90%" beside "one-sided" / "two-sided"; `formatGuard.baseline.json` holds the counts when it came in (December 2026: 432, 3, 158 and 34 in 238 files) and may only shrink. Dates were already one rule (`dates.js`, guarded by `dates.test.js`).
+- **Moves, in order:** models; RBDs; forecasts and maintenance; the rest. Each batch lowers the baseline and lists any rounding change in What's new as intentional.
 - **Size:** medium.
 
 ### 7. Muted text: `planned` (priority 5)
