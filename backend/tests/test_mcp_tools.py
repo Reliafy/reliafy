@@ -96,6 +96,8 @@ NEW_ACTIONS = {
     ("analyse", "model_export_python"),
     # The Anderson-Darling p-value on asking, never inside a fit (Dec 2026).
     ("analyse", "model_gof_test"),
+    # Stress-strength interference of two non-repairable models, as the Calculator's (Dec 2026).
+    ("analyse", "stress_strength"),
     # Things the app does that agents couldn't (Nov 2026): fit and save a degradation model, add an RCM worksheet
     # or task plan from CSV, save an optimal-replacement analysis.
     ("change", "model_fit_degradation"), ("change", "import_rcm"), ("change", "optimal_replacement_save"),
@@ -112,7 +114,9 @@ NEW_TEXT = {"get.maintainability_prediction", "list.maintainability_predictions"
             # A mission's and its phases' names, the blocks' labels.
             "analyse.rbd_mission",
             # Every kind's names (and a part's or a position's words) in one list.
-            "list.search"}
+            "list.search",
+            # The two models' names.
+            "analyse.stress_strength"}
 
 # The earlier tools' sets (to 1 Nov 2026), by their old keys: the new sets must be these, renamed.
 OLD_PRO_ONLY = {"life_data_analysis.fit", "models.fit", "models.fit_alt", "models.fit_recurrent", "list.fleets",
@@ -268,7 +272,8 @@ def test_the_listed_tools_are_small(env):
     and optimal_replacement_save, after shortening the get, list, change and report_problem intros and three
     required lines; 7,987 with change model_adjust; 7,987 with analyse forecast, after shortening four one-of
     lines to "model_id|params"); 7,996 with analyse zero_failure, after shortening three one-of lines; 7,990
-    with analyse model_gof_test, after writing every one-of line's "or" as "|") and
+    with analyse model_gof_test, after writing every one-of line's "or" as "|"; 7,994 with analyse stress_strength,
+    after shortening the get and guide intros) and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 

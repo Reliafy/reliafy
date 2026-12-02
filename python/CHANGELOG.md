@@ -20,6 +20,11 @@ Needs a server on the same release.
   builder's "Never fails"; or `failed`) on `change rbd_create` and `change rbd_edit` `update_node` (`clear:
   ["state"]` unpins it); a mission phase's `guaranteed` is documented beside it, and a phase's `usage_rates`
   sets a two-clock block's starts per hour in that phase.
+- **Stress-strength interference**: `reliafy analyse stress_strength --model-id STRENGTH --other-model-id STRESS`
+  (`POST /api/v1/analyse/stress_strength`) gives the chance a part's strength beats the stress it sees, `R`, over
+  `n_loads` loads in a row, with its 90% one-sided lower bound; `model_is: "stress"` swaps the roles, and
+  `distribution` with `params` types the other side in. Both models must be in the same unit. `python: true` adds
+  the script that reproduces it.
 - **Wear blocks over the API**: an RBD block takes a saved wear process as `model: {wear_model_id}`, and
   `analyse rbd` / `analyse rbd_mission` take a block's measured wear as `current_state: {id: {level}}`.
 

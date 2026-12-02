@@ -482,6 +482,25 @@ reads them in detail.
 
 ![The model calculator, reading reliability off the fitted curve](/guides/img/fit-03-calculator.png)
 
+### Stress-strength: a strength against the load it sees
+
+When a model isn't a life but a **strength** (brackets pulled to failure, in
+kN), the Calculator's **Stress-strength** card sets it against the **stress**
+the part sees: pick the loads as a second saved model (fit logged peak loads
+the same way, as a distribution of values), or type its parameters. If the open
+model is the load, switch **This model is the** to **Stress** and pick the
+strength. **Loads in a row** asks about a part that must survive many loads
+(its strength stays the same; each load is drawn afresh).
+
+The answer comes first in words: *A part survives one load with a chance of
+99.9725% (at least 99.89%, 90% one-sided). It fails at about 1 in 3,640
+loads.* That is the whole-distribution answer, not a safety factor of the
+means. The bound is a 90% one-sided lower bound on the chance of surviving (an
+upper bound on failing), from both fits' parameter uncertainty; a model typed
+in has none, and the card says so. Both models must be in the **same unit**:
+the card shows each model's unit and refuses two different ones. **Download as
+Python** gives a RePyability script that prints the same numbers.
+
 ## No data yet: a model from the data library
 
 The reliability data library's handbooks are under **Libraries**

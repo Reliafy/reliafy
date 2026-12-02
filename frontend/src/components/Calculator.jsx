@@ -3,6 +3,7 @@ import Modal from "./Modal.jsx";
 import { withUnit } from "./stressName.js";
 import CiNote from "./CiNote.jsx";
 import Panel from "./Panel.jsx";
+import StressStrength from "./StressStrength.jsx";
 import { paramLabel as sharedParamLabel } from "../paramLabels.js";
 import { paramBound } from "./calcRail.js";
 import "./CalcRail.css";
@@ -252,7 +253,8 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
 // (paramLabels.js: "Scale η (hours)", "Shape β"), never SurPyval's raw name.
 export default function Calculator({ functions, unit, params, state, setState, nextIdRef, name = null,
                                      paramLabel = null, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
-                                     credible = false, spread = null, bases = {}, dataRange = null }) {
+                                     credible = false, spread = null, bases = {}, dataRange = null,
+                                     stressStrengthId = null }) {
   const { meta, evaluate_path: evaluatePath } = functions;
   const labelOfParam = (p) => (paramLabel ? paramLabel(p) : sharedParamLabel(distribution, p.name, unit));
   const tLabel = unit ? `t (${unitInText(unit)})` : "t";
@@ -1092,7 +1094,8 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 {ciNote ? <p className="param-ci-note">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
               </Panel>
             )}
-
+            {/* A saved single-distribution model: its stress-strength interference with another. */}
+            {stressStrengthId && <StressStrength modelId={stressStrengthId} unit={unit} />}
           </div>
       </div>
 
