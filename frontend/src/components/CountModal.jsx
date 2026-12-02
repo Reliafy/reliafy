@@ -21,7 +21,7 @@ export function countError(value) {
 export function CountField({ kind, value, onChange, autoFocus = false }) {
   const error = String(value).trim() === "" ? null : countError(value);
   return (
-    <Field label="Identical units (n)" help={countWords(kind)} error={error}>
+    <Field label="Identical units (n)" size="compact" help={countWords(kind)} error={error}>
       <TextInput type="number" inputMode="numeric" min="1" step="1" value={value} autoFocus={autoFocus}
                  onChange={(e) => onChange(e.target.value)} />
     </Field>

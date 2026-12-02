@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { createSignalChannel } from "../api.js";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import "./SignalsPanel.css";
 
 // Add a signal channel (a sensor that sends snapshots) on a position or an
@@ -31,12 +33,12 @@ export default function NewChannel({ target, onDone, onCancel }) {
     <form className="card sg-new" onSubmit={submit}>
       <h3>Add a signal channel</h3>
       <div className="sg-grid">
-        <label className="sg-field">Name<input value={f.name} onChange={set("name")} required maxLength={200} placeholder="DE bearing" /></label>
-        <label className="sg-field">Unit<input value={f.unit} onChange={set("unit")} required maxLength={20} placeholder="g, mm/s, kPa" /></label>
-        <label className="sg-field">Axes (optional)<input value={f.axes} onChange={set("axes")} placeholder="X, Y, Z" /></label>
-        <label className="sg-field">Sample rate, Hz (optional)<input type="number" inputMode="decimal" min="0" step="any" value={f.sample_rate} onChange={set("sample_rate")} /></label>
-        <label className="sg-field">Running speed, rpm (optional)<input type="number" inputMode="decimal" min="0" step="any" value={f.rpm} onChange={set("rpm")} /></label>
-        <label className="sg-field">Tag the device sends<input value={f.tag} onChange={set("tag")} maxLength={200} placeholder="pump.vib" /></label>
+        <Field label="Name" size="compact"><TextInput value={f.name} onChange={set("name")} required maxLength={200} placeholder="DE bearing" /></Field>
+        <Field label="Unit" size="compact"><TextInput value={f.unit} onChange={set("unit")} required maxLength={20} placeholder="g, mm/s, kPa" /></Field>
+        <Field label="Axes (optional)" size="compact"><TextInput value={f.axes} onChange={set("axes")} placeholder="X, Y, Z" /></Field>
+        <Field label="Sample rate, Hz (optional)" size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.sample_rate} onChange={set("sample_rate")} /></Field>
+        <Field label="Running speed, rpm (optional)" size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.rpm} onChange={set("rpm")} /></Field>
+        <Field label="Tag the device sends" size="compact"><TextInput value={f.tag} onChange={set("tag")} maxLength={200} placeholder="pump.vib" /></Field>
       </div>
       {err && <p className="sg-note sg-bad" role="alert">{err}</p>}
       <div className="sg-actions">

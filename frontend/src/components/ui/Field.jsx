@@ -14,6 +14,11 @@ import { InlineError } from "./Callout.jsx";
 //   count     a node at the label's end (e.g. <CharCount>), aria-hidden
 //   saved     a number that changes on each save: "✓ Saved" shows for 2 s
 //   as        "div" (default) or "fieldset" for a group (comparator + value + unit)
+//   title     a tooltip on the whole field (label and control)
+//   size      "md" (default) or "compact": a dense panel's field (an RBD block, a settings
+//             rail). The label stays above; the control is control-sm (28 px) and the label,
+//             gap and help tighten to match. TextInput, TextArea, Select and QuantityInput
+//             inside it take the size from the field.
 //
 // The control is the child. TextInput, TextArea and Select read the field's
 // ids from context; a bare <input>, <select> or <textarea> child gets them
@@ -36,19 +41,21 @@ export function SavedMark({ saved }) {
 const NATIVE = new Set(["input", "select", "textarea"]);
 
 export default function Field({
-  label, optional = false, help = null, error = null, count = null, saved = 0, as = "div", className = "", id: forced, children, labelHidden = false,
+  label, optional = false, help = null, error = null, count = null, saved = 0, as = "div", className = "", id: forced, children, labelHidden = false, size = "md", title,
 }) {
   const auto = useId();
   const id = forced || `f${auto}`;
   const helpId = `${id}-help`;
   const describedBy = error || help ? helpId : undefined;
   // A group (fieldset) names its controls itself: they don't take its id.
-  const ctx = { id: as === "fieldset" ? undefined : id, describedBy, invalid: !!error };
+  const compact = size === "compact";
+  const ctx = { id: as === "fieldset" ? undefined : id, describedBy, invalid: !!error, size: compact ? "compact" : "md" };
   const kids = Children.map(children, (c) => (isValidElement(c) && typeof c.type === "string" && NATIVE.has(c.type)
     ? cloneElement(c, {
       id: c.props.id || ctx.id,
       "aria-describedby": c.props["aria-describedby"] || describedBy,
       "aria-invalid": c.props["aria-invalid"] ?? (error ? "true" : undefined),
+      ...(compact && c.props.className?.split(" ").includes("ctl") ? { className: `${c.props.className} ctl-sm` } : {}),
     })
     : c));
   const Tag = as === "fieldset" ? "fieldset" : "div";
@@ -56,8 +63,8 @@ export default function Field({
   return (
     <FieldContext.Provider value={ctx}>
       {/* A group takes its name from its label (the legend sits inside the head, so it's named by id). */}
-      <Tag className={"field" + (error ? " has-error" : "") + (className ? ` ${className}` : "")}
-           aria-labelledby={as === "fieldset" ? `${id}-label` : undefined}>
+      <Tag className={"field" + (compact ? " field-compact" : "") + (error ? " has-error" : "") + (className ? ` ${className}` : "")}
+           aria-labelledby={as === "fieldset" ? `${id}-label` : undefined} title={title}>
         <span className={"field-head" + (labelHidden ? " sr-only" : "")}>
           <span className="field-name">
             <Label className="field-label" id={as === "fieldset" ? `${id}-label` : undefined} htmlFor={as === "fieldset" ? undefined : id}>{label}</Label>

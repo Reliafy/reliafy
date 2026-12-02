@@ -14,31 +14,34 @@ const wire = (field, props) => ({
   "aria-invalid": props["aria-invalid"] ?? (field?.invalid ? "true" : undefined),
 });
 const cls = (base, className) => base + (className ? ` ${className}` : "");
+// The compact size (control-sm, 28 px): asked for with size="compact", or taken from the Field round it.
+export const sizeClass = (field, size) => ((size ?? field?.size) === "compact" ? " ctl-sm" : "");
 
-export const TextInput = forwardRef(function TextInput({ className, ...props }, ref) {
+export const TextInput = forwardRef(function TextInput({ className, size, ...props }, ref) {
   const field = useField();
   // A date or a time: the shared fields, day first and 24-hour whatever the browser's language.
   if (props.type === "date") return <DateInput ref={ref} {...props} type={undefined} className={className} />;
   if (props.type === "time") return <TimeInput ref={ref} {...props} type={undefined} className={className} />;
-  return <input ref={ref} type="text" {...props} {...wire(field, props)} className={cls("ctl", className)} />;
+  return <input ref={ref} type="text" {...props} {...wire(field, props)} className={cls("ctl" + sizeClass(field, size), className)} />;
 });
 
 // Starts at one line and grows with its text; no resize handle.
-export const TextArea = forwardRef(function TextArea({ className, rows = 1, value, ...props }, ref) {
+export const TextArea = forwardRef(function TextArea({ className, rows = 1, value, size, ...props }, ref) {
   const field = useField();
   const grow = useAutoGrow(value, ref);
-  return <textarea ref={grow} rows={rows} value={value} {...props} {...wire(field, props)} className={cls("ctl ctl-area", className)} />;
+  return <textarea ref={grow} rows={rows} value={value} {...props} {...wire(field, props)} className={cls("ctl ctl-area" + sizeClass(field, size), className)} />;
 });
 
 // A form's drop-down: the shared Select (components/Select.jsx) written like a
 // native <select>, with <option> children and an onChange that gets
 // { target: { value, name } }, so form code reads the same as for TextInput.
-export const Select = forwardRef(function Select({ className, onChange, name, ...props }, ref) {
+export const Select = forwardRef(function Select({ className, onChange, name, size, ...props }, ref) {
+  const field = useField();
   const change = onChange && ((value) => {
     const target = { value, name };
     onChange({ target, currentTarget: target });
   });
-  return <SharedSelect ref={ref} {...props} onChange={change} className={cls("ctl ctl-sel", className)} />;
+  return <SharedSelect ref={ref} {...props} onChange={change} className={cls("ctl ctl-sel" + sizeClass(field, size), className)} />;
 });
 
 // A checkbox with its label beside it (.check in index.css): for a form field that waits

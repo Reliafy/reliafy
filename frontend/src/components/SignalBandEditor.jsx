@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { updateSignalBand } from "../api.js";
 import { fmt } from "../signals.js";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 
 // Change a watch band: its name, its range and its levels (warn and alarm, above
 // and below). A new range does not rewrite the past: the band keeps what it
@@ -46,29 +47,29 @@ export default function SignalBandEditor({ band, rpm, onSaved, onCancel }) {
     <form className="sg-edit" onSubmit={submit} aria-label={`Edit ${band.name}`}>
       <h4>Edit “{band.name}”</h4>
       <div className="sg-grid">
-        <label className="sg-field">Name<input value={f.name} onChange={set("name")} required maxLength={200} /></label>
+        <Field label="Name" size="compact"><TextInput value={f.name} onChange={set("name")} required maxLength={200} /></Field>
         {isBand && (
           <>
-            <label className="sg-field">From ({f.unit === "orders" ? "× speed" : "Hz"})
-              <input type="number" inputMode="decimal" min="0" step="any" value={f.low} onChange={set("low")} required />
-            </label>
-            <label className="sg-field">To ({f.unit === "orders" ? "× speed" : "Hz"})
-              <input type="number" inputMode="decimal" min="0" step="any" value={f.high} onChange={set("high")} required />
-            </label>
+            <Field label={`From (${f.unit === "orders" ? "× speed" : "Hz"})`} size="compact">
+              <TextInput type="number" inputMode="decimal" min="0" step="any" value={f.low} onChange={set("low")} required />
+            </Field>
+            <Field label={`To (${f.unit === "orders" ? "× speed" : "Hz"})`} size="compact">
+              <TextInput type="number" inputMode="decimal" min="0" step="any" value={f.high} onChange={set("high")} required />
+            </Field>
             {(rpm || band.rule.in === "orders") && (
-              <label className="sg-field">Follows
+              <Field label="Follows" size="compact">
                 <Select value={f.unit} onChange={set("unit")}>
                   <option value="Hz">These Hz</option>
                   <option value="orders">Running speed</option>
                 </Select>
-              </label>
+              </Field>
             )}
           </>
         )}
-        <label className="sg-field">Warn above ({u})<input type="number" inputMode="decimal" step="any" value={f.warn_above} onChange={set("warn_above")} /></label>
-        <label className="sg-field">Alarm above ({u})<input type="number" inputMode="decimal" step="any" value={f.alarm_above} onChange={set("alarm_above")} /></label>
-        <label className="sg-field">Warn below ({u})<input type="number" inputMode="decimal" step="any" value={f.warn_below} onChange={set("warn_below")} /></label>
-        <label className="sg-field">Alarm below ({u})<input type="number" inputMode="decimal" step="any" value={f.alarm_below} onChange={set("alarm_below")} /></label>
+        <Field label={`Warn above (${u})`} size="compact"><TextInput type="number" inputMode="decimal" step="any" value={f.warn_above} onChange={set("warn_above")} /></Field>
+        <Field label={`Alarm above (${u})`} size="compact"><TextInput type="number" inputMode="decimal" step="any" value={f.alarm_above} onChange={set("alarm_above")} /></Field>
+        <Field label={`Warn below (${u})`} size="compact"><TextInput type="number" inputMode="decimal" step="any" value={f.warn_below} onChange={set("warn_below")} /></Field>
+        <Field label={`Alarm below (${u})`} size="compact"><TextInput type="number" inputMode="decimal" step="any" value={f.alarm_below} onChange={set("alarm_below")} /></Field>
       </div>
       <p className="sg-hint">
         Leave a level empty for none. A warning only draws a line on the chart; an alarm also opens an inspection when the

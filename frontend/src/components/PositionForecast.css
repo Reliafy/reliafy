@@ -28,7 +28,6 @@
 /* The forecast details (ForecastDetails.jsx): the controls wrap; the bars are chart-1 with radius-sm
    corners on a chart-grid baseline (design system, Charts); the table scrolls inside its card. */
 .fcd-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
-.fcd-controls .fcd-field { margin: 0; }
 .fcd-range { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .fcd-reading .ctl { width: 8em; }
 .fcd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }

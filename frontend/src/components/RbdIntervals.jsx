@@ -11,9 +11,10 @@ import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
 import "./RbdIntervals.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
 
 // Maintenance and proof-test intervals chosen together (#172, #228), on the
 // Design tab of a repairable diagram: RePyability's
@@ -322,8 +323,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
       )}
 
       <div className="param-fields rbd-cheapest-inputs">
-        <label className="param-field rbd-cost-field">
-          <span>Choose for</span>
+        <Field label="Choose for" size="compact">
           <Select value={target} onChange={(e) => {
             const t = e.target.value;
             setTarget(t);
@@ -335,34 +335,33 @@ export default function RbdIntervals({ graph, onApply, onView }) {
             {safety && <option value="sil">Lowest cost, reaching SIL</option>}
             <option value="budget">Most available within a cost rate</option>
           </Select>
-        </label>
+        </Field>
         {target === "availability" && (
-          <PercentField className="param-field rbd-cost-field" label="Minimum availability" value={value}
+          <PercentField size="compact" label="Minimum availability" value={value}
             onChange={setValue} check={availPct.checks.availability} hint="e.g. 99.9" />
         )}
         {target !== "cost" && target !== "availability" && (
-          <label className="param-field rbd-cost-field">
-            <span>{{ availability: "Minimum availability", pfd: "Maximum PFDavg", sil: "Target SIL", budget: "Maximum cost rate" }[target]}</span>
+          <Field label={{ availability: "Minimum availability", pfd: "Maximum PFDavg", sil: "Target SIL", budget: "Maximum cost rate" }[target]}
+                 help={{ availability: "% (e.g. 99.9)", pfd: "e.g. 0.001", sil: "PFDavg below the band's top", budget: `${per(unit).trim()}` }[target]}
+                 size="compact">
             {target === "sil" ? (
               <Select value={value} onChange={(e) => setValue(e.target.value)}>
                 {[1, 2, 3, 4].map((s) => <option key={s} value={String(s)}>SIL {s}</option>)}
               </Select>
             ) : (
-              <input type="number" inputMode="decimal" step="any" min="0" value={value} onChange={(e) => setValue(e.target.value)} />
+              <TextInput type="number" inputMode="decimal" step="any" min="0" value={value} onChange={(e) => setValue(e.target.value)} />
             )}
-            <small>{{ availability: "% (e.g. 99.9)", pfd: "e.g. 0.001", sil: "PFDavg below the band's top", budget: `${per(unit).trim()}` }[target]}</small>
-          </label>
+          </Field>
         )}
         {kind === "proof_test" && (
-          <label className="param-field rbd-cost-field rbd-intervals-allowed"
-                 title="The test intervals each block chooses from, separated by commas.">
-            <span>Intervals to choose from</span>
-            <input type="text" value={allowedText} onChange={(e) => setAllowedText(e.target.value)}
-                   placeholder={cal ? "monthly … four-yearly" : "e.g. 100, 250, 500"} />
-            <small>{cal ? `${unit || "time"} · blank: ${cal.map((v) => formatNumber(v, { sig: 4 })).join(", ")} and each block's own` : unit || "time"}
-              {found.proof_test.some((n) => intervalBasis(n.data) === "operating")
-                ? " · a test counted in running hours reads these as running hours (blank: the same calendar at its Runs share)" : ""}</small>
-          </label>
+          <Field label="Intervals to choose from" className="rbd-intervals-allowed" size="compact"
+                 title="The test intervals each block chooses from, separated by commas."
+                 help={<>{cal ? `${unit || "time"} · blank: ${cal.map((v) => formatNumber(v, { sig: 4 })).join(", ")} and each block's own` : unit || "time"}
+                   {found.proof_test.some((n) => intervalBasis(n.data) === "operating")
+                     ? " · a test counted in running hours reads these as running hours (blank: the same calendar at its Runs share)" : ""}</>}>
+            <TextInput type="text" value={allowedText} onChange={(e) => setAllowedText(e.target.value)}
+                       placeholder={cal ? "monthly … four-yearly" : "e.g. 100, 250, 500"} />
+          </Field>
         )}
       </div>
       {kind === "proof_test" && tested > 1 && (

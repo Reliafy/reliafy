@@ -3,6 +3,7 @@ import Fold from "./ui/Fold.jsx";
 import { Link } from "react-router-dom";
 import { CloseIcon } from "./icons.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
 import {
@@ -210,11 +211,8 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
       <tr>
         <th scope="row" className="rbd-plan-name">{name}</th>
         <td className="rbd-plan-duty-cell">
-          <span className="rbd-plan-with-suffix">
-            <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
-                        onCommit={(v) => onChange(setDuty(data, v))} className="rbd-plan-num rbd-plan-pct" />
-            <span aria-hidden="true">%</span>
-          </span>
+          <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
+                      onCommit={(v) => onChange(setDuty(data, v))} unit="%" chars={4} />
           <small className="muted">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
         </td>
         <td className="lbl">
@@ -252,12 +250,9 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
                           className="rbd-plan-num" onCommit={(v) => v != null && onChange(setScheduleField(data, "duration", v))} />
             </span>
           ) : (
-            <span className="rbd-plan-with-suffix">
-              <DraftInput value={String(s.duration ?? "")} parse={(t) => parseNumber(t)} placeholder="none"
-                          label={`${name}: takes`} className="rbd-plan-num"
-                          onCommit={(v) => onChange(setScheduleField(data, "duration", v || null))} />
-              <span>{u}</span>
-            </span>
+            <DraftInput value={String(s.duration ?? "")} parse={(t) => parseNumber(t)} placeholder="none"
+                        label={`${name}: takes`} unit={u} chars={5}
+                        onCommit={(v) => onChange(setScheduleField(data, "duration", v || null))} />
           )}
         </td>
         <td>
@@ -346,11 +341,8 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
           </small>
         </th>
         <td className="rbd-plan-duty-cell">
-          <span className="rbd-plan-with-suffix">
-            <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
-                        onCommit={(v) => onChange(setDuty(data, v))} className="rbd-plan-num rbd-plan-pct" />
-            <span aria-hidden="true">%</span>
-          </span>
+          <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
+                      onCommit={(v) => onChange(setDuty(data, v))} unit="%" chars={4} />
           <small className="muted">{hasDuty(data) && data.duty < 1 ? dutyWords(data.duty, unit).replace(/^Runs \S+ of the time · /, "") : "all the time"}</small>
           <DutyProposal proposal={tree.duty_proposal} data={data} name={name} onChange={onChange} />
         </td>
@@ -549,7 +541,7 @@ function ExtraFields({ data, task, name, u, onChange }) {
 
 // An input that keeps what's being typed and commits only what parses ("300–" isn't a cost yet).
 // It follows the value from outside unless it has the focus.
-function DraftInput({ value, parse, onCommit, label, placeholder, className = "", type = "text", list, inputMode }) {
+function DraftInput({ value, parse, onCommit, label, placeholder, className = "", type = "text", list, inputMode, unit, chars }) {
   const [text, setText] = useState(value);
   const [error, setError] = useState(null);
   const focused = useRef(false);
@@ -559,19 +551,28 @@ function DraftInput({ value, parse, onCommit, label, placeholder, className = ""
       setError(null);
     }
   }, [value]);
+  const onFocus = () => { focused.current = true; };
+  const onBlur = () => { focused.current = false; if (!error) setText(value); };
+  const change = (t) => {
+    setText(t);
+    const p = parse(t);
+    setError(p.error);
+    if (!p.error) onCommit(p.value);
+  };
+  // With a unit ("%", "h"): the number and its unit as one control (QuantityInput); "" shows no unit.
+  if (unit !== undefined) {
+    return (
+      <QuantityInput type="text" size="compact" value={text} placeholder={placeholder} label={label} unit={unit} chars={chars}
+                     inputMode={inputMode || "decimal"} invalid={!!error || undefined} title={error || undefined}
+                     onFocus={onFocus} onBlur={onBlur} onChange={change} />
+    );
+  }
   return (
     <input type={type} value={text} placeholder={placeholder} aria-label={label} list={list}
            inputMode={inputMode || (type === "text" && !list ? "decimal" : undefined)}
            className={className + (error ? " is-invalid" : "")} aria-invalid={!!error || undefined}
            title={error || undefined}
-           onFocus={() => { focused.current = true; }}
-           onBlur={() => { focused.current = false; if (!error) setText(value); }}
-           onChange={(e) => {
-             const t = e.target.value;
-             setText(t);
-             const p = parse(t);
-             setError(p.error);
-             if (!p.error) onCommit(p.value);
-           }} />
+           onFocus={onFocus} onBlur={onBlur}
+           onChange={(e) => change(e.target.value)} />
   );
 }

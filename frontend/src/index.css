@@ -868,7 +868,7 @@ h6 {
 .strategy-saved-list li > a { font-weight: 500; overflow-wrap: anywhere; }
 .strategy-saved-result { color: var(--text-secondary); flex: 1 1 12rem; min-width: 0; }
 
-.strategy-costs input[type="text"] {
+.strategy-costs input[type="text"]:not(.ctl) {
   background: var(--bg-surface);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
@@ -1227,6 +1227,9 @@ h6 {
   gap: var(--space-2);
 }
 
+/* The stacked picker's selects (model, distribution, a two-clock rate) stay select-wide, not panel-wide. */
+.picker:not(.picker-grid) > .field { max-width: 320px; }
+
 .picker-label {
   font-size: var(--fs-13);
   font-weight: 500;
@@ -1263,36 +1266,8 @@ h6 {
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
-
-.param-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-}
-
-.param-field span {
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.param-field input {
-  width: 150px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-14);
-  font-family: inherit;
-}
-
-.param-field input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
+/* A row of a model's parameters (compact Fields): each about 150px, shrinking on a phone. */
+.param-fields > .field { flex: 0 1 150px; min-width: 0; }
 
 /* Handles are quiet until a block is hovered or selected (then the accent:
    where to drag from). */
@@ -2120,6 +2095,20 @@ select.ctl { padding-right: var(--space-8); }
 .field-aside { display: inline-flex; align-items: baseline; gap: var(--space-2); font-size: var(--fs-12); color: var(--text-secondary); flex: none; }
 .field-saved { color: var(--success-text); font-weight: 500; }
 .field-help { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+/* The compact size (Field size="compact"): a dense panel's field. The label stays above; the
+   control is control-sm (28px) and the label, gap and help tighten with it. On a phone the touch
+   rule still makes the control control-lg. */
+.field-compact { gap: var(--space-0-5); }
+.field-compact .field-label, .field-compact .field-opt { font-size: var(--fs-12); line-height: var(--lh-12); }
+.ctl.ctl-sm { min-height: var(--control-sm); padding: var(--space-0-5) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.ctl.ctl-sm:not(textarea) { height: var(--control-sm); }
+.sel-trigger.ctl-sm { min-height: var(--control-sm); height: var(--control-sm); padding: var(--space-0-5) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.ctl-group.ctl-group-sm > .ctl { min-height: calc(var(--control-sm) - 2px); height: calc(var(--control-sm) - 2px); }
+.ctl-group.ctl-group-sm > .ctl-addon { padding: 0 var(--space-2); font-size: var(--fs-13); }
+@media (max-width: 720px) {
+  .ctl.ctl-sm:not(textarea), .sel-trigger.ctl-sm { height: var(--control-lg); }
+  .ctl-group.ctl-group-sm > .ctl { min-height: calc(var(--control-lg) - 2px); height: calc(var(--control-lg) - 2px); }
+}
 /* One error style: 12 px, 500, red, a round "!" before it. */
 .field-error {
   display: flex; align-items: flex-start; gap: var(--space-1-5); margin: 0;
@@ -2928,8 +2917,6 @@ h1 .chip,
 .rec-map-row { margin-bottom: var(--space-3); }
 .rec-map-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .rec-map-cov { margin-bottom: var(--space-3); }
-.rec-map-windows textarea { width: 100%; font: inherit; font-size: var(--fs-13); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-control);
-  border-radius: var(--radius-md); resize: vertical; box-sizing: border-box; }
 .mapper button.link.rec-map-link { font-size: var(--fs-13); padding: 0; align-self: flex-start; min-height: 0; }
 .rec-map-note { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
 @media (max-width: 720px) {
@@ -3036,32 +3023,11 @@ h1 .chip,
   gap: var(--space-2);
 }
 
-.dist-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-  max-width: 320px;
-}
-
-.dist-label {
-  font-size: var(--fs-13);
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-/* The distribution select gets a visible border (unlike the mapper selects,
-   which sit inside a bordered group). */
-.dist-field .select-wrap select {
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3);
-  font-size: var(--fs-16);
-}
-
-.dist-field .select-wrap select:focus {
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
+/* The fit forms' fields: no wider than a model's name needs. */
+.dist-picker > .field, .fitopts-body .field:not(fieldset) { max-width: 320px; }
+.fitopts-mixture > .field, .fitopts-mpp > .field { flex: 0 1 280px; min-width: 0; }
+.cox-opts > .field { width: 240px; }
+.fitopts-fixed-row > .field { flex: 0 1 120px; min-width: 0; }
 
 .dist-blurb {
   margin: 0;
@@ -4264,11 +4230,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 .cov-units { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-3); align-items: center; margin-top: var(--space-2); }
 .map-help { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
 .cov-units .map-help { flex: 1 0 100%; }
-.cov-unit { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-14); color: var(--text); }
-.cov-unit input {
-  width: 6.5rem; max-width: 100%; background: var(--bg-surface); border: 1px solid var(--border-control);
-  border-radius: var(--radius-md); color: var(--text); padding: var(--space-1) var(--space-2); font-size: var(--fs-14); font-family: inherit;
-}
+.cov-units > .field { flex: 0 1 8rem; }
 
 /* Result header */
 .result-head {
@@ -4504,7 +4466,6 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   gap: var(--space-3) var(--space-4);
   align-items: start;
 }
-.ds-field { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .ds-label { font-size: var(--fs-13); font-weight: 500; color: var(--text); }
 .ds-hint { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
 .ds-unit .units-input { width: 100%; max-width: 240px; padding: var(--space-2) var(--space-3); }
@@ -4593,9 +4554,12 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 .xcn-pair { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .xcn-pair .xcn-pick { width: 12rem; }
 .xcn-hint { flex-basis: 100%; font-size: var(--fs-12); }
-.xcn-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); margin-left: auto; }
-.xcn-unit .units-input { width: 11rem; max-width: 100%; padding: var(--space-1-5) var(--space-3); font-size: var(--fs-13); }
-.xcn-unit .ds-unitless { min-height: 28px; font-size: var(--fs-12); }
+/* A row with a labelled field (a unit, a use stress): its pickers line up with the field's box,
+   and the unit sits at the row's end. */
+.xcn-fields:has(> .field) { align-items: flex-end; }
+.xcn-fields > .xcn-end { margin-left: auto; }
+.xcn-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.xcn-inline .ds-unitless { font-size: var(--fs-12); }
 .xcn-tick { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-13); min-height: 32px; }
 .xcn-note-line { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
 .xcn-below { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -4624,7 +4588,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   .xcn-row { grid-template-columns: minmax(0, 1fr); }
   .xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 1; }
   .xcn-pick, .xcn-pair .xcn-pick { width: 100%; }
-  .xcn-unit { margin-left: 0; }
+  .xcn-fields > .xcn-end { margin-left: 0; }
   .xcn-tick, .ds-status-pair .seg-btn { min-height: 44px; }
 }
 
@@ -8655,19 +8619,17 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-maint-head button.link { font-size: var(--fs-13); }
 .rbd-costs-h { font-size: var(--fs-12); font-weight: 600; color: var(--text); margin-top: var(--space-1); }
 .rbd-costs-h .muted { font-weight: 400; color: var(--text-secondary); }
-.rbd-cost-field input { width: 116px; }
-.rbd-cost-field span { font-family: inherit; }
-.rbd-cost-field small { color: var(--text-secondary); font-size: var(--fs-12); }
 /* Costs as ranges (#100) */
 .rbd-cost-label { display: flex; align-items: baseline; gap: var(--space-1-5); }
 .rbd-range-toggle {
   background: none; border: none; box-shadow: none; padding: 0; margin: 0; cursor: pointer;
+  min-height: 0; line-height: var(--lh-12);
   font-size: var(--fs-12); font-weight: 600; color: var(--accent-text); text-transform: none;
 }
 .rbd-range-toggle:hover:not(:disabled), .rbd-range-toggle:focus { text-decoration: underline; background: none; outline: none; box-shadow: none; }
 .rbd-range-toggle:focus-visible {  }
 .rbd-range-inputs { display: flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); }
-.rbd-cost-field .rbd-range-inputs input { width: 66px; padding-left: var(--space-2); padding-right: var(--space-1-5); -moz-appearance: textfield; appearance: textfield; }
+.rbd-range-inputs .ctl { width: 66px; padding-left: var(--space-2); padding-right: var(--space-1-5); -moz-appearance: textfield; appearance: textfield; }
 .rbd-range-inputs input::-webkit-outer-spin-button,
 .rbd-range-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 /* A block's chips (#314): one neutral style with an icon each, overhanging
@@ -8772,7 +8734,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-intervals > .seg { align-self: flex-start; flex-wrap: wrap; }
 .rbd-intervals .param-fields { margin: 0; }
 .rbd-intervals .rbd-intervals-allowed { flex: 1 1 240px; max-width: 420px; }
-.rbd-intervals .rbd-intervals-allowed input { width: 100%; box-sizing: border-box; }
 .rbd-intervals-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-14); max-width: 760px; }
 .rbd-intervals-check input { margin-top: var(--space-1); flex: none; }
 .rbd-intervals .table td .muted { font-size: var(--fs-12); font-weight: 400; }
@@ -9173,12 +9134,8 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 
 /* ---- RBD builder usability (#289, #298, #299) --------------------------- */
 /* A block's name at the top of its dialog, and renamed in place on the canvas. */
-.rbd-dlg-name { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-4); font-size: var(--fs-13); font-weight: 500; color: var(--text-secondary); }
-.rbd-dlg-name input {
-  width: 100%; max-width: 360px; box-sizing: border-box; padding: var(--space-2) var(--space-3); font: inherit; font-size: var(--fs-14);
-  color: var(--text); background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md);
-}
-.rbd-dlg-name input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.rbd-dlg-name { margin: 0 0 var(--space-4); }
+.rbd-dlg-name .ctl { max-width: 360px; }
 input.rbd-rename {
   width: 100%; box-sizing: border-box; padding: var(--space-0-5) var(--space-1); margin: 0;
   font: inherit; font-size: calc(var(--fs-14) * var(--node-scale)); font-weight: 600; color: var(--text);
@@ -9261,8 +9218,7 @@ input.rbd-rename {
 .joint-new-row { display: flex; justify-content: flex-end; margin: var(--space-1) 0 var(--space-3); }
 .joint-row > :first-child { flex: 1 1 200px; min-width: 0; }
 .joint-fields { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-end; margin: var(--space-2) 0; }
-.joint-fields .dist-field { flex: 1 1 180px; min-width: 0; max-width: 280px; }
-.joint-fields .dist-field input { width: 100%; box-sizing: border-box; }
+.joint-fields > .field { flex: 1 1 180px; min-width: 0; max-width: 280px; }
 .joint-h3 { font-size: var(--fs-16); margin: var(--space-4) 0 var(--space-1-5); }
 .joint-check { display: flex; gap: var(--space-2); align-items: baseline; margin: var(--space-1-5) 0; flex-wrap: wrap; }
 .joint-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-3); }
@@ -9277,25 +9233,18 @@ input.rbd-rename {
 .joint-hr li { margin: var(--space-1) 0; }
 .joint-unit { display: flex; flex-direction: column; gap: var(--space-3); }
 .joint-enter { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-end; }
-.joint-enter .dist-field { flex: 1 1 160px; min-width: 0; max-width: 240px; }
-.joint-enter .dist-field input { width: 100%; box-sizing: border-box; }
+.joint-enter > .field { flex: 1 1 160px; min-width: 0; max-width: 240px; }
 .joint-readings { flex-basis: 100% !important; max-width: 360px !important; }
-.joint-readings textarea { width: 100%; box-sizing: border-box; font-family: var(--font-mono, monospace); }
+.joint-readings textarea { font-family: var(--font-mono, monospace); }
 .joint-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-4); }
 .joint-charts > div { min-width: 0; }
 .joint-block-src { display: flex; flex-direction: column; gap: var(--space-2); }
+.joint-block-src > .field { max-width: 320px; }
 .rbd-joint-note { margin: var(--space-1) 0; }
 /* Wide tables scroll on their own on a phone (as .maint-scroll in Maintenance.css,
    which these pages don't load). */
 .joint-result .maint-scroll, .joint-new .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 .joint-result > section, .joint-result > .card { min-width: 0; }
-.joint-fields .dist-field input, .joint-enter .dist-field input, .joint-readings textarea {
-  background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
-  padding: var(--space-2) var(--space-3); font-size: var(--fs-14);
-}
-.joint-fields .dist-field input:focus, .joint-enter .dist-field input:focus, .joint-readings textarea:focus {
-  outline: none; border-color: var(--accent); box-shadow: var(--focus-ring);
-}
 
 /* One template for every section's pages (components/SectionPage.jsx). */
 .section-tablebar { flex-wrap: wrap; }

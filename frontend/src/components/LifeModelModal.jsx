@@ -21,7 +21,7 @@ import RbdRepairsReplacement from "./RbdRepairsReplacement.jsx";
 import RbdCapacityFold from "./RbdCapacityFields.jsx";
 import RbdDegradingStages from "./RbdDegradingStages.jsx";
 import { isDegrading } from "../rbdDegrading.js";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { startChanceValue, startPctError } from "../rbdStartChance.js";
@@ -59,16 +59,15 @@ export function MeanEcho({ model, unit, label = "Mean" }) {
 // calls it. Blank keeps the name it had.
 export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump A" }) {
   return (
-    <label className="rbd-dlg-name">
-      <span>Name</span>
-      <input
+    <Field label="Name" size="compact" className="rbd-dlg-name">
+      <TextInput
         value={value}
         placeholder={placeholder}
         maxLength={80}
         onChange={(e) => onChange(e.target.value)}
         aria-label="Block name"
       />
-    </label>
+    </Field>
   );
 }
 
@@ -338,7 +337,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       )}
       {startsOn && (
         <Panel.Section title="Start on demand" fold={false}>
-          <Field label="Chance it starts" optional error={startPctError(startPct)}
+          <Field label="Chance it starts" size="compact" optional error={startPctError(startPct)}
                  help="When the window starts with a demand (the mains fail): counted once, then. One that fails to start goes straight into repair; after a repair it’s taken to start. Blank: it always starts.">
             <QuantityInput label="Chance it starts" suffix="%" chars={4} min="0" max="100" value={startPct}
                            placeholder="100" onChange={setStartPct} />

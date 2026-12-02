@@ -6,7 +6,8 @@ import { levelPct } from "../levels.js";
 import { BAND_FILL } from "../plotTheme.js";
 import { lifeBoundText, reliabilityBoundText, reliabilityIntervalText } from "../rbdCalcText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 
 // Confidence band on a non-repairable RBD's reliability (#103): the spread of
 // the system reliability, MTTF and B-lives over draws of the fitted blocks'
@@ -186,15 +187,12 @@ export function BandTargets({ band, unit, onChange }) {
       )}
       {onChange && (
         <div className="param-fields rbd-band-target-inputs">
-          <label className="param-field rbd-cost-field">
-            <span>B-lives (% failed)</span>
-            <input type="text" value={bText} onChange={(e) => setBText(e.target.value)} placeholder="1, 10, 50" />
-          </label>
-          <label className="param-field rbd-cost-field">
-            <span>Reliability at times</span>
-            <input type="text" value={tText} onChange={(e) => setTText(e.target.value)} placeholder="e.g. 500, 1000" />
-            <small>{unit || "time"} · up to 8</small>
-          </label>
+          <Field label="B-lives (% failed)" size="compact">
+            <TextInput type="text" value={bText} onChange={(e) => setBText(e.target.value)} placeholder="1, 10, 50" />
+          </Field>
+          <Field label="Reliability at times" help={`${unit || "time"} · up to 8`} size="compact">
+            <TextInput type="text" value={tText} onChange={(e) => setTText(e.target.value)} placeholder="e.g. 500, 1000" />
+          </Field>
           <button type="button" className="secondary" disabled={!ok} style={{ alignSelf: "flex-start", marginTop: 22 }}
                   onClick={() => onChange({ b_lives: b, times: ts })}>
             Update

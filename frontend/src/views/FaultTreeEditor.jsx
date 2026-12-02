@@ -31,7 +31,8 @@ import { ErrorNotice } from "../components/StorageCap.jsx";
 import "../components/RbdFaultTree.css";
 import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox } from "../components/ui/Controls.jsx";
+import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
+import Field from "../components/ui/Field.jsx";
 import { roundSig } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 
@@ -139,17 +140,18 @@ function VoteK({ node, n, readOnly, onK }) {
   const v = Number(text);
   const bad = text !== "" && !(Number.isInteger(v) && v >= 1);
   return (
-    <label className="ft-field ft-k">
-      <span>Occurs when at least</span>
-      <input type="number" min="1" max={Math.max(n, 1)} step="1" inputMode="numeric" disabled={readOnly}
-             aria-invalid={bad || undefined} value={text}
-             onChange={(e) => {
-               setText(e.target.value);
-               const k = Number(e.target.value);
-               if (e.target.value !== "" && Number.isInteger(k) && k >= 1) onK(k);
-             }} />
-      <span>of its {n} input{n === 1 ? "" : "s"} occur</span>
-    </label>
+    <Field label="Occurs when at least" size="compact">
+      <span className="ft-k">
+        <TextInput type="number" min="1" max={Math.max(n, 1)} step="1" inputMode="numeric" disabled={readOnly}
+                   aria-invalid={bad || undefined} value={text}
+                   onChange={(e) => {
+                     setText(e.target.value);
+                     const k = Number(e.target.value);
+                     if (e.target.value !== "" && Number.isInteger(k) && k >= 1) onK(k);
+                   }} />
+        <span>of its {n} input{n === 1 ? "" : "s"} occur</span>
+      </span>
+    </Field>
   );
 }
 
@@ -181,15 +183,14 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
                </Panel.Footer>
              ) : null}>
         <Panel.Section className="ft-panel">
-        <label className="ft-field">
-          <span>{isTop ? "Top event" : "Name"}</span>
-          <input value={node.label} disabled={readOnly} maxLength={120}
-                 onChange={(e) => onChange(rename(tree, node.id, e.target.value))} />
-          {isTop && <span className="hint">What must not happen, e.g. “Loss of thrust in flight”.</span>}
-        </label>
+        <Field label={isTop ? "Top event" : "Name"} size="compact"
+               help={isTop ? "What must not happen, e.g. “Loss of thrust in flight”." : null}>
+          <TextInput value={node.label} disabled={readOnly} maxLength={120}
+                     onChange={(e) => onChange(rename(tree, node.id, e.target.value))} />
+        </Field>
         </Panel.Section>
         <Panel.Section title="Gate type" fold={false} bodyClassName="ft-panel">
-        <div className="ft-field">
+        <div>
           <SegmentedControl label="Gate type" size="sm" value={node.gate}
             options={["or", "and", "vote"].map((g) => ({ value: g, label: GATE_LABELS[g], title: GATE_WORDS[g], disabled: readOnly }))}
             onChange={(g) => onChange(setGate(tree, node.id, g))} />
@@ -214,14 +215,13 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
            title={node.label || "(no name yet)"} answer={eventSummary(node, unit)}
            status={node.placeholder ? <Chip title="Guessed data: replace before relying on the results">Placeholder</Chip> : null}>
       <Panel.Section className="ft-panel">
-      <label className="ft-field">
-        <span>Name</span>
-        <input value={node.label} disabled={readOnly} maxLength={120}
-               onChange={(e) => onChange(rename(tree, node.id, e.target.value))} />
-      </label>
+      <Field label="Name" size="compact">
+        <TextInput value={node.label} disabled={readOnly} maxLength={120}
+                   onChange={(e) => onChange(rename(tree, node.id, e.target.value))} />
+      </Field>
       </Panel.Section>
       <Panel.Section title="Failure data" fold={false} bodyClassName="ft-panel">
-      <div className="ft-field">
+      <div>
         <SegmentedControl label="Failure data" size="sm" value={source}
           options={[
             { value: "model", label: "Life model", title: "A saved model, a failure rate or Weibull parameters", disabled: readOnly },
@@ -241,18 +241,17 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
         </fieldset>
       )}
       {source === "fixed" && (
-        <label className="ft-field">
-          <span>Probability it has occurred (q, 0 to 1)</span>
-          <input type="number" inputMode="decimal" min="0" max="1" step="any" value={qText} disabled={readOnly}
+        <Field label="Probability it has occurred (q, 0 to 1)" size="compact"
+               error={qBad ? "Enter a probability between 0 and 1." : null}
+               help="The same at every time: a demand failure or an unavailability.">
+          <TextInput type="number" inputMode="decimal" min="0" max="1" step="any" value={qText} disabled={readOnly}
                  aria-invalid={qBad || undefined}
                  onChange={(e) => {
                    setQText(e.target.value);
                    const v = Number(e.target.value);
                    if (e.target.value !== "" && Number.isFinite(v) && v >= 0 && v <= 1) setData({ probability: v });
                  }} />
-          {qBad && <span className="field-error" role="alert">Enter a probability between 0 and 1.</span>}
-          <span className="hint">The same at every time: a demand failure or an unavailability.</span>
-        </label>
+        </Field>
       )}
       {source === "none" && <p className="hint">Set its data before analysing: a model, a rate or a probability. A guess is fine if you mark it.</p>}
       {source !== "none" && (

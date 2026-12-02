@@ -3,7 +3,8 @@ import Select from "./Select.jsx";
 import RefLink from "./RefLink.jsx";
 import { CRITERION_CHOICES, CRITERION_HELP, FRAILTY_FAMILIES, MORE_DESCRIPTIONS, familyApplies,
   pickerGroups } from "../moreModels.js";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import { paramLabel } from "../paramLabels.js";
 // Short blurbs shown under the dropdown for context (keyed by distribution id).
 const DESCRIPTIONS = {
@@ -182,10 +183,9 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
 
   return (
     <div className="dist-picker">
-      <div className="dist-field">
-        <span className="dist-label">Model</span>
+      <Field label="Model">
         <Select value={value} onChange={onChange} options={selectOptions} />
-      </div>
+      </Field>
       {isMixture && (
         <p className="dist-blurb">
           Several copies of one distribution fitted at once, for data holding more
@@ -202,43 +202,34 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
         </p>
       )}
       {selected?.frailty && onGroup && (
-        <div className="dist-field">
-          <span className="dist-label">Group by (site or batch)</span>
+        <Field label="Group by (site or batch)"
+               help="Units in one group share a hidden risk; the fit says how much the groups differ.">
           <Select
             value={group || ""}
             onChange={onGroup}
             placeholder="Choose a column"
             options={columns.filter((c) => !usedColumns?.has(c) || c === group).map((c) => ({ value: c, label: c }))}
           />
-          <span className="muted-line">
-            Units in one group share a hidden risk; the fit says how much the groups differ.
-          </span>
-        </div>
+        </Field>
       )}
       {familyApplies(selected) && (
-        <div className="dist-field">
-          <span className="dist-label">Frailty distribution</span>
+        <Field label="Frailty distribution"
+               help="How the hidden group risk varies. Log-normal lets a few very frail groups stand out without dragging the rest.">
           <Select
             value={opts.frailty_family || "gamma"}
             onChange={(v) => setOpt("frailty_family", v === "gamma" ? "" : v)}
             options={FRAILTY_FAMILIES}
           />
-          <span className="muted-line">
-            How the hidden group risk varies. Log-normal lets a few very frail groups stand out without
-            dragging the rest.
-          </span>
-        </div>
+        </Field>
       )}
       {(value === "best" || value === "best_discrete") && (
-        <div className="dist-field">
-          <span className="dist-label">Rank by</span>
+        <Field label="Rank by" help={CRITERION_HELP[opts.criterion || "aic"]}>
           <Select
             value={opts.criterion || "aic"}
             onChange={(v) => setOpt("criterion", v === "aic" ? "" : v)}
             options={CRITERION_CHOICES}
           />
-          <span className="muted-line">{CRITERION_HELP[opts.criterion || "aic"]}</span>
-        </div>
+        </Field>
       )}
       {value === "best" && (
         <Checkbox
@@ -266,8 +257,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
             <div className="fitopts-body">
               {isMixture && (
                 <div className="fitopts-mixture">
-                  <div className="dist-field" style={{ width: 220 }}>
-                    <span className="dist-label">Distribution to mix</span>
+                  <Field label="Distribution to mix">
                     <Select
                       value={opts.mixture_distribution || "weibull"}
                       onChange={(v) => setOpt("mixture_distribution", v)}
@@ -275,15 +265,14 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                         value: d.id, label: d.name,
                       }))}
                     />
-                  </div>
-                  <div className="dist-field" style={{ width: 150 }}>
-                    <span className="dist-label">Components</span>
+                  </Field>
+                  <Field label="Components">
                     <Select
                       value={String(opts.mixture || 2)}
                       onChange={(v) => setOpt("mixture", Number(v))}
                       options={[2, 3, 4].map((m) => ({ value: String(m), label: String(m) }))}
                     />
-                  </div>
+                  </Field>
                   <p className="muted-line" style={{ margin: "0.4rem 0 0", width: "100%" }}>
                     More components always fit better, so compare the AIC against a
                     single fit and keep the simplest that clearly wins. A mixture's
@@ -293,8 +282,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
               )}
               {!isMixture && fitMethods.length > 0 && (
                 <div className="fitopts-method">
-                  <div className="dist-field" style={{ width: 280 }}>
-                    <span className="dist-label">Fit method</span>
+                  <Field label="Fit method">
                     <Select
                       value={how}
                       onChange={(v) => setOpt("how", v === "MLE" ? "" : v)}
@@ -305,7 +293,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                         hint: methodBlockers[m.id] || m.hint,
                       }))}
                     />
-                  </div>
+                  </Field>
                   <p className="muted-line" style={{ margin: "0.3rem 0 0" }}>
                     {methodBlockers[how]
                       || fitMethods.find((m) => m.id === how)?.hint}
@@ -313,24 +301,22 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                   {/* A probability-plot fit: which plotting positions, and which way the line is regressed. */}
                   {how === "MPP" && value !== "best" && mppChoices?.positions?.length > 0 && (
                     <div className="fitopts-mpp">
-                      <div className="dist-field" style={{ width: 280 }}>
-                        <span className="dist-label">Plotting position</span>
+                      <Field label="Plotting position">
                         <Select
                           ariaLabel="Plotting position"
                           value={opts.heuristic || mppChoices.positions[0].id}
                           onChange={(v) => setOpt("heuristic", v === mppChoices.positions[0].id ? "" : v)}
                           options={mppChoices.positions.map((m) => ({ value: m.id, label: m.name, hint: m.hint }))}
                         />
-                      </div>
-                      <div className="dist-field" style={{ width: 280 }}>
-                        <span className="dist-label">Regression</span>
+                      </Field>
+                      <Field label="Regression">
                         <Select
                           ariaLabel="Regression direction"
                           value={opts.rr || mppChoices.directions[0].id}
                           onChange={(v) => setOpt("rr", v === mppChoices.directions[0].id ? "" : v)}
                           options={mppChoices.directions.map((m) => ({ value: m.id, label: m.name, hint: m.hint }))}
                         />
-                      </div>
+                      </Field>
                       <p className="muted-line" style={{ margin: "0.3rem 0 0", width: "100%" }}>
                         {mppChoices.directions.find((m) => m.id === (opts.rr || mppChoices.directions[0].id))?.hint}
                       </p>
@@ -338,44 +324,43 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                   )}
                 </div>
               )}
-              <span className="dist-label">Model adjustments (optional)</span>
-              {(selected.offsetable || isMixture) && (
+              <Field as="fieldset" className="fitopts-adjust" label="Model adjustments (optional)">
+                {(selected.offsetable || isMixture) && (
+                  <Checkbox
+                    className="fitopts-row"
+                    title={OPTION_HELP.offset}
+                    checked={!!opts.offset}
+                    disabled={isMixture || mixturesOn}
+                    onChange={(e) => setOpt("offset", e.target.checked)}
+                    label={<span><b>Offset (3-parameter)</b> — failure-free period γ</span>}
+                  />
+                )}
                 <Checkbox
                   className="fitopts-row"
-                  title={OPTION_HELP.offset}
-                  checked={!!opts.offset}
-                  disabled={isMixture || mixturesOn}
-                  onChange={(e) => setOpt("offset", e.target.checked)}
-                  label={<span><b>Offset (3-parameter)</b> — failure-free period γ</span>}
+                  title={zilfpBlocked || OPTION_HELP.lfp}
+                  checked={!!opts.lfp}
+                  disabled={isMixture || mixturesOn || Boolean(zilfpBlocked)}
+                  onChange={(e) => setOpt("lfp", e.target.checked)}
+                  label={<span><b>Limited failure population</b> — a fraction p never fails</span>}
                 />
-              )}
-              <Checkbox
-                className="fitopts-row"
-                title={zilfpBlocked || OPTION_HELP.lfp}
-                checked={!!opts.lfp}
-                disabled={isMixture || mixturesOn || Boolean(zilfpBlocked)}
-                onChange={(e) => setOpt("lfp", e.target.checked)}
-                label={<span><b>Limited failure population</b> — a fraction p never fails</span>}
-              />
-              <Checkbox
-                className="fitopts-row"
-                title={ziBlocked || OPTION_HELP.zi}
-                checked={!!opts.zi}
-                disabled={isMixture || mixturesOn || Boolean(ziBlocked)}
-                onChange={(e) => setOpt("zi", e.target.checked)}
-                label={<span><b>Zero-inflated</b> — a fraction f₀ failed at t = 0</span>}
-              />
+                <Checkbox
+                  className="fitopts-row"
+                  title={ziBlocked || OPTION_HELP.zi}
+                  checked={!!opts.zi}
+                  disabled={isMixture || mixturesOn || Boolean(ziBlocked)}
+                  onChange={(e) => setOpt("zi", e.target.checked)}
+                  label={<span><b>Zero-inflated</b> — a fraction f₀ failed at t = 0</span>}
+                />
+              </Field>
 
               {!isMixture && (selected.params || []).length > 0 && (
-                <div className="fitopts-fixed">
-                  <span className="dist-label" title={fixedBlocked || undefined}>
-                    Fix parameters (optional)
-                  </span>
+                <Field as="fieldset" className="fitopts-fixed" title={fixedBlocked || undefined}
+                       label="Fix parameters (optional)"
+                       help="A fixed parameter is held at the given value while the rest are estimated — e.g. fix β = 2 for a known wear-out slope.">
                   <div className="fitopts-fixed-row">
                     {selected.params.map((p) => (
-                      <label key={p} className="login-field" style={{ width: 120 }}>
-                        <span>{paramLabel(selected.id, p)}</span>
-                        <input
+                      <Field key={p} label={paramLabel(selected.id, p)}>
+                        <TextInput
                           type="number"
                           step="any"
                           placeholder="free"
@@ -384,14 +369,10 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                           title={fixedBlocked || undefined}
                           onChange={(e) => setFixed(p, e.target.value)}
                         />
-                      </label>
+                      </Field>
                     ))}
                   </div>
-                  <p className="muted-line" style={{ margin: "0.3rem 0 0" }}>
-                    A fixed parameter is held at the given value while the rest
-                    are estimated — e.g. fix β = 2 for a known wear-out slope.
-                  </p>
-                </div>
+                </Field>
               )}
             </div>
           )}

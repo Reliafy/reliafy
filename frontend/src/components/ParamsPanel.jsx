@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ErrorNotice } from "./StorageCap.jsx";
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
 import Units from "./Units.jsx";
 import { unitSettled } from "../lifeData.js";
 import { whyCantCreate } from "../newModelWhy.js";
@@ -86,17 +87,18 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
                onChange={(e) => setName(e.target.value)} />
       </label>
 
-      <div className="dist-field mt-3">
-        <span className="dist-label">Distribution</span>
-        <Select
-          ariaLabel="Distribution"
-          value={distribution}
-          onChange={(v) => (v === "__perdemand" ? onPerDemand?.() : setDistribution(v))}
-          options={[
-            ...(onPerDemand ? [{ value: "__perdemand", label: "Per-demand (Binomial)" }] : []),
-            ...dists.map((d) => ({ value: d.id, label: d.name })),
-          ]}
-        />
+      <div className="mt-3" style={{ maxWidth: 320 }}>
+        <Field label="Distribution">
+          <Select
+            ariaLabel="Distribution"
+            value={distribution}
+            onChange={(v) => (v === "__perdemand" ? onPerDemand?.() : setDistribution(v))}
+            options={[
+              ...(onPerDemand ? [{ value: "__perdemand", label: "Per-demand (Binomial)" }] : []),
+              ...dists.map((d) => ({ value: d.id, label: d.name })),
+            ]}
+          />
+        </Field>
       </div>
 
       {/* The unit before the numbers: their labels say it ("MTBF (mean flight hours between failures)"). */}

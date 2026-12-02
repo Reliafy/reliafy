@@ -19,6 +19,8 @@ import { unitInText } from "./unitText.js";
 import Panel from "./Panel.jsx";
 import "./CalcRail.css";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextArea, TextInput } from "./ui/Controls.jsx";
 
 // A fitted condition and life model in the model frame's five tabs:
 //   Risk now     the running units' risk (highest first) and the chosen unit
@@ -183,23 +185,20 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
     <div className="mf-joint-calc">
       <Panel mode="inline" compact className="calc-rail-panel mf-joint-calc-form" title="Enter a unit">
         <div className="joint-enter calc-eval-body">
-          <label className="dist-field">
-            <span className="dist-label">Age now{unit ? ` (${unitInText(unit)}, since new)` : " (since new)"}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={entered.age}
-                   onChange={(e) => setEntered({ ...entered, age: e.target.value })} />
-          </label>
+          <Field size="compact" label={`Age now${unit ? ` (${unitInText(unit)}, since new)` : " (since new)"}`}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={entered.age}
+                       onChange={(e) => setEntered({ ...entered, age: e.target.value })} />
+          </Field>
           {covNames.map((c) => (
-            <label className="dist-field" key={c}>
-              <span className="dist-label">{fieldLabel(c)}</span>
-              <input type="number" inputMode="decimal" step="any" value={entered.covariates[c] ?? ""}
-                     onChange={(e) => setEntered({ ...entered, covariates: { ...entered.covariates, [c]: e.target.value } })} />
-            </label>
+            <Field size="compact" key={c} label={fieldLabel(c)}>
+              <TextInput type="number" inputMode="decimal" step="any" value={entered.covariates[c] ?? ""}
+                         onChange={(e) => setEntered({ ...entered, covariates: { ...entered.covariates, [c]: e.target.value } })} />
+            </Field>
           ))}
-          <label className="dist-field joint-readings">
-            <span className="dist-label">Readings so far: age and value, one per line</span>
-            <textarea rows={5} value={entered.readings} placeholder={"0 2.1\n20 2.6\n40 3.0"}
+          <Field size="compact" className="joint-readings" label="Readings so far: age and value, one per line">
+            <TextArea rows={5} value={entered.readings} placeholder={"0 2.1\n20 2.6\n40 3.0"}
                       onChange={(e) => setEntered({ ...entered, readings: e.target.value })} />
-          </label>
+          </Field>
           <div>
             <button type="button" onClick={onPredict} disabled={busy || !modelId}
                     title={modelId ? undefined : SIGN_IN}>{busy ? "Working…" : "Predict"}</button>

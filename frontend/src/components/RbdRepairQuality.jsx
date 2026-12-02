@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Panel from "./Panel.jsx";
 import "./RbdBlockOptions.css";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // How good a repairable block's repairs are (#68): as good as new (the
 // default), or imperfect by Kijima's virtual age — I: a repair takes away
@@ -61,16 +63,14 @@ export default function RbdRepairQuality({ initial, onChange }) {
         {imperfect && (
           <>
             <div className="param-fields">
-              <label className="param-field" title="0 as good as new, 1 as bad as old (a minimal repair).">
-                <span>Restoration factor q</span>
-                <input type="number" inputMode="decimal" step="any" min="0" max="1" value={q} aria-label="Restoration factor q"
-                       onChange={(e) => setQ(e.target.value)} />
-              </label>
-              <label className="param-field" title="Replace the unit, as new, at this failure since it was renewed. Leave blank to always repair.">
-                <span>Replace at failure no.</span>
-                <input type="number" inputMode="numeric" step="1" min="1" value={n} placeholder="Never" aria-label="Replace at failure number"
-                       onChange={(e) => setN(e.target.value)} />
-              </label>
+              <Field label="Restoration factor q" title="0 as good as new, 1 as bad as old (a minimal repair)." size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" max="1" value={q} aria-label="Restoration factor q"
+                           onChange={(e) => setQ(e.target.value)} />
+              </Field>
+              <Field label="Replace at failure no." title="Replace the unit, as new, at this failure since it was renewed. Leave blank to always repair." size="compact">
+                <TextInput type="number" inputMode="numeric" step="1" min="1" value={n} placeholder="Never" aria-label="Replace at failure number"
+                           onChange={(e) => setN(e.target.value)} />
+              </Field>
             </div>
             {!validQ && <p className="hint">q must be from 0 to 1.</p>}
             {validQ && (

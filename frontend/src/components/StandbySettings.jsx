@@ -7,8 +7,9 @@ import { lifeLine } from "./rbdModelText.js";
 import { standbyRoute } from "../api.js";
 import { describeStandby, MAX_OWN_UNITS, standbyUnits, tidyOwn } from "../standbyWords.js";
 import "./RbdBlockOptions.css";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import Field from "./ui/Field.jsx";
 
 // The standby settings of a standby block (#84, #363: standby as plants run
 // it): how many units run (k), how many spares, how they wait (cold, warm at
@@ -197,27 +198,23 @@ export default function StandbySettings({ initial, model, repairable = false, un
         </div>
       )}
       <div className="param-fields">
-        <label className="param-field" title="How many units must run at once: 2 running and 1 spare is a 2-of-3 duty/standby train.">
-          <span>Units running</span>
-          <input type="number" inputMode="numeric" min="1" step="1" value={running} onChange={(e) => setRunning(e.target.value)} />
-        </label>
-        <label className="param-field">
-          <span>Spares</span>
-          <input type="number" inputMode="numeric" min="1" step="1" value={spares} onChange={(e) => setSpares(e.target.value)} />
-        </label>
+        <Field label="Units running" title="How many units must run at once: 2 running and 1 spare is a 2-of-3 duty/standby train." size="compact">
+          <TextInput type="number" inputMode="numeric" min="1" step="1" value={running} onChange={(e) => setRunning(e.target.value)} />
+        </Field>
+        <Field label="Spares" size="compact">
+          <TextInput type="number" inputMode="numeric" min="1" step="1" value={spares} onChange={(e) => setSpares(e.target.value)} />
+        </Field>
         {kind === "warm" && (
-          <label className="param-field" title="How fast an idle spare ages relative to a running one: 0 is cold, 1 is hot. 0.3 ages a waiting spare at 30% of the running rate.">
-            <span>Dormancy factor</span>
-            <input type="number" inputMode="decimal" step="any" min="0" max="1" value={dormancy}
-                   onChange={(e) => setDormancy(e.target.value)} />
-          </label>
+          <Field label="Dormancy factor" title="How fast an idle spare ages relative to a running one: 0 is cold, 1 is hot. 0.3 ages a waiting spare at 30% of the running rate." size="compact">
+            <TextInput type="number" inputMode="decimal" step="any" min="0" max="1" value={dormancy}
+                       onChange={(e) => setDormancy(e.target.value)} />
+          </Field>
         )}
         {takesStart && (
-          <label className="param-field" title="The chance a spare starts when it's switched in. A spare that fails to start is skipped and the next one is tried. 1 means every spare starts; 0.99 is one failed start in 100.">
-            <span>Chance a spare starts</span>
-            <input type="number" inputMode="decimal" step="any" min="0" max="1" value={startProb}
-                   onChange={(e) => setStartProb(e.target.value)} />
-          </label>
+          <Field label="Chance a spare starts" title="The chance a spare starts when it's switched in. A spare that fails to start is skipped and the next one is tried. 1 means every spare starts; 0.99 is one failed start in 100." size="compact">
+            <TextInput type="number" inputMode="decimal" step="any" min="0" max="1" value={startProb}
+                       onChange={(e) => setStartProb(e.target.value)} />
+          </Field>
         )}
       </div>
       {!validRunning && <p className="hint rbd-limit" role="alert">Units running must be a whole number, 1 or more.</p>}

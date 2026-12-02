@@ -6,6 +6,8 @@ import { BlockNameField } from "./LifeModelModal.jsx";
 import { moonText } from "./RbdNodes.jsx";
 import { voteState } from "../rbdVotes.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // Set a voting node (MooN): the system through this node works if at least
 // M of the N branches wired into it work. N is the wires coming in (counted, never
@@ -60,16 +62,15 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
         </p>
       )}
       <div className="param-fields">
-        <label className="param-field">
-          <span>M — working branches needed{inputs ? ` (of ${inputs} wired in)` : ""}</span>
-          <input
+        <Field label={`M — working branches needed${inputs ? ` (of ${inputs} wired in)` : ""}`} size="compact">
+          <TextInput
             type="number" inputMode="decimal"
             min="1"
             max={inputs || undefined}
             value={n}
             onChange={(e) => setN(e.target.value)}
           />
-        </label>
+        </Field>
       </div>
       </Panel.Section>
     </Modal>

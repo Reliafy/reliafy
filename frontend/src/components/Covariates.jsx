@@ -1,4 +1,5 @@
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 // Covariate selection for proportional-hazards models. Two modes:
 //   - simple: tick CSV columns to use as covariates (Z)
 //   - advanced: write a formula (e.g. "load + speed + site")
@@ -77,16 +78,14 @@ export default function Covariates({
         <div className="cov-units">
           <span className="map-help">Units (optional) — shown with each covariate's input and coefficient.</span>
           {selected.map((col) => (
-            <label className="cov-unit" key={col}>
-              <span>{col}</span>
-              <input
-                type="text"
+            <Field key={col} label={col}>
+              <TextInput
                 maxLength={24}
                 placeholder="e.g. °C"
                 value={(units || {})[col] || ""}
                 onChange={(e) => onSetUnit(col, e.target.value)}
               />
-            </label>
+            </Field>
           ))}
         </div>
       )}

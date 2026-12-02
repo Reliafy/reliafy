@@ -39,14 +39,12 @@
 .rbd-plan-scroll input, .rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { font-size: var(--fs-13); padding: var(--space-1) var(--space-1-5); min-height: 32px; margin: 0; }
 .rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { max-width: 12rem; }
 .rbd-plan-num { width: 5.5rem; }
-.rbd-plan-pct { width: 3.6rem; }
 .rbd-plan-cost { width: 7rem; }
 .rbd-plan-group { width: 8rem; }
 .rbd-plan-basis { min-width: 8.5rem; }
 /* The interval and its unit (InputGroup): as wide as its two controls, not the cell. */
 .rbd-plan-every-group { display: inline-flex; }
 .rbd-plan-every-group > .rbd-plan-basis { flex: none; }
-.rbd-plan-with-suffix { display: inline-flex; align-items: center; gap: var(--space-1); }
 .rbd-plan-scroll small { display: block; font-size: var(--fs-12); margin-top: var(--space-0-5); }
 .rbd-plan-scroll input.is-invalid { border-color: var(--danger); }
 /* Duty is the first thing after the name: tinted, so it reads as part of the block. */

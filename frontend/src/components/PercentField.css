@@ -1,16 +1,4 @@
-/* PercentField: a "%" inside the input, and the "Did you mean…?" line. */
-.pct-field > label { color: inherit; font-weight: inherit; }
-.pct-input { position: relative; display: inline-flex; align-items: center; width: fit-content; }
-.calc-t .pct-input input,
-.param-field .pct-input input,
-.login-field .pct-input input { padding-right: var(--space-6); }
-.pct-suffix {
-  position: absolute;
-  right: 0.6rem;
-  color: var(--text-secondary);
-  font-size: var(--fs-14);
-  pointer-events: none;
-}
+/* PercentField: the "Did you mean…?" line under its QuantityInput (the "%" is the QuantityInput's). */
 .pct-msg {
   display: flex;
   flex-direction: column;
@@ -20,6 +8,5 @@
   font-size: var(--fs-13);
   font-weight: 400;
 }
-.pct-msg-error { color: var(--danger-text); }
 .pct-actions { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .pct-btn { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); min-height: 32px; }

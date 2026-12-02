@@ -4,6 +4,8 @@ import Panel from "./Panel.jsx";
 import "./RbdProduction.css";
 import { capacityFromRows, capacityRows, capacitySummary } from "../rbdCapacity.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // A block's capacity (#122), its own folded section of the block dialog: the
 // throughput while it works — one value, or levels it works at with the share
@@ -47,13 +49,12 @@ export default function RbdCapacityFold({ initial, onChange }) {
           ]}
         />
         {mode === "one" ? (
-          <label className="param-field rbd-capacity-one">
-            <span>Capacity while it works</span>
-            <input
+          <Field label="Capacity while it works" size="compact">
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" placeholder="none" aria-label="Capacity while it works"
               value={rows[0].value} onChange={(e) => set(0, { value: e.target.value })}
             />
-          </label>
+          </Field>
         ) : (
           <div className="rbd-capacity-levels">
             <div className="rbd-capacity-head" aria-hidden="true">

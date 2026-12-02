@@ -138,7 +138,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
         <SegmentedControl size="sm" showLabel label="Basis" value={shownBasis} onChange={(v) => setBasis(v)} options={BASES} />
         {shownBasis === "calendar" ? (
           <>
-            <Field label="Horizon" as="fieldset" className="fcd-field">
+            <Field label="Horizon" as="fieldset">
               <ChoiceChips label="Horizon" value={ctl.months} onChange={(v) => v && set("months")(v)} options={CAL_HORIZONS} />
             </Field>
             {ctl.months === "custom" && (
@@ -151,11 +151,11 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           </>
         ) : (
           <>
-            <Field label="Horizon" as="fieldset" className="fcd-field">
+            <Field label="Horizon" as="fieldset">
               <ChoiceChips label="Horizon" value={ctl.hours} onChange={(v) => v && set("hours")(v)} options={HOURS_HORIZONS} />
             </Field>
             <SegmentedControl size="sm" showLabel label="Group every" value={ctl.every} onChange={set("every")} options={everyFor(ctl.hours)} />
-            <Field label="Meter now" optional help="The hours reading to count from; blank: the latest recorded" className="fcd-field fcd-reading">
+            <Field label="Meter now" optional help="The hours reading to count from; blank: the latest recorded" className="fcd-reading">
               <TextInput inputMode="decimal" value={ctl.reading} placeholder={d?.reading != null ? sig(d.reading) : ""}
                          onChange={(e) => set("reading")(e.target.value.replace(/[^0-9.]/g, ""))} />
             </Field>

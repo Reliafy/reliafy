@@ -1,6 +1,6 @@
 # Field
 
-A form field: the label, an "optional" marker beside it, a slot at the label's right end (a character counter, or "✓ Saved" for 2 s after a save), the control, then ONE line under it: an error (red, with a round "!" and `role="alert"`) or else the help. Never both.
+A form field: the label **above** its control (always: settings panels too; there is no label-left field layout), an "optional" marker beside it, a slot at the label's right end (a character counter, or "✓ Saved" for 2 s after a save), the control, then ONE line under it: an error (red, with a round "!" and `role="alert"`) or else the help. Never both.
 
 ## Props
 
@@ -11,6 +11,12 @@ A form field: the label, an "optional" marker beside it, a slot at the label's r
 - `count` — a node at the label's end (e.g. `<CharCount>`).
 - `saved` — a number that changes on each save: "✓ Saved" shows for 2 s.
 - `as` — "div" (default) or "fieldset" for a group (comparator + value + unit, a list of checkboxes); the group is named by its label.
+- `size` — "md" (default) or `"compact"` for a dense panel (an RBD block dialog, a side panel, a settings rail). The label stays above; the control is `control-sm` (28px) in 13/20 text, the label and "optional" drop to 12/16 and the gap under the label to `space-0-5`. `TextInput`, `TextArea`, `Select` (both) and `QuantityInput` inside take the size from the field (or their own `size="compact"`). On a phone the touch rule still makes every control `control-lg`.
+- `title` — a tooltip on the whole field (label and control), for the longer "why" behind a short label.
+
+Wiring: the label's `for` is the control's id (`useId`, or `id`); the help or error line has `<id>-help` and the control's `aria-describedby` points at it; an error marks the control `aria-invalid` and renders an `InlineError` (`role="alert"`).
+
+Read-only facts in a detail panel ("Mean life 10,800 h") are not fields: they're `Panel.Facts` rows, label left.
 
 The control is the child: `TextInput`, `TextArea` (starts at one line and grows) and `Select` render `.ctl` — `bg-surface`, a 1px `border-control` (3:1, so the box is visible), `control-md` tall, `fs-14` (16px on a phone so iOS doesn't zoom), the `focus-ring` ring, `danger` border, `danger-bg` fill and `danger-text` message on an error.
 
@@ -24,8 +30,11 @@ Without a `label`, `Checkbox` is the box alone (`.check-bare`): a row-select box
 
 A long `Select` takes `searchable`: a "Find…" box at the top of the list. Every word typed must appear in an option's name or hint; within each group the closest names come first (exact, then starts with, then holds the phrase), the closest match is highlighted, and Enter takes it (`selectSearch.js`).
 
-## To retire
+## Retired, and what's left
 
-Every form field is `Field` with a shared control. The one-off field families are to go: `login-field` (used app-wide, not just at sign-in), `param-field`, `dist-field`, `sg-field`, `rbd-cost-field`, `calc-row-label`, `ft-field`, `lsa-field`, `rsw-field`, `ds-field`, `fcd-field`, and raw `<input>` and `<textarea>` in a form. A dense form will use a planned `compact` size, not its own class. A number with a unit is `QuantityInput` (never a hand-made unit span such as `cov-unit`, `xcn-unit` or `rbd-plan-with-suffix`, nor `PercentField`'s own %). Never add a new `*-field` class. See `../consolidation.md` (role 1).
+Every form field is `Field` with a shared control; a dense form uses `size="compact"`, never its own class. A number with a unit is `QuantityInput`; a percentage is `PercentField` (a `Field` round `QuantityInput unit="%"`, with percent.js's checks and its "Did you mean 99%?" line). Never add a new `*-field` class.
+
+- **Retired (stage 1, December 2026):** the families `param-field`, `dist-field` (and `dist-label`), `sg-field`, `rbd-cost-field`, `calc-row-label`, `ft-field`, `lsa-field`, `rsw-field`, `ds-field`, `fcd-field`; the hand-made unit spans `cov-unit`, `xcn-unit`, `rbd-plan-with-suffix`; `PercentField`'s own suffix (`pct-input`, `pct-suffix`). `frontend/src/components/fieldGuard.test.js` fails on any of them in a component or a stylesheet.
+- **Left for stage 2:** `login-field` (used app-wide, not just at sign-in) and raw `<input>` / `<textarea>` outside `components/ui/` (checkbox, radio, file, hidden, range and colour inputs aren't counted). `fieldGuard.baseline.json` counts them per file and may only shrink. See `../consolidation.md` (role 1).
 
 Errors say what to do ("Enter a time above 0."), not what went wrong in code.

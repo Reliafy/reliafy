@@ -6,6 +6,8 @@ import { costLabel, workspaceCurrency } from "../money.js";
 import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
 import { formatChanceSig, formatNumber } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // A repairable block's costs and maintenance (#99, #100, #156, #157). The block
 // dialog edits its costs and crew priority here; its planned work (schedule,
@@ -195,46 +197,45 @@ export function applyBlockExtras(data, extras) {
   return out;
 }
 
-function Field({ label, hint, value, onChange, title, min = "0", max }) {
+function NumberField({ label, hint, value, onChange, title, min = "0", max }) {
   return (
-    <label className="param-field rbd-cost-field" title={title}>
-      <span>{label}</span>
-      <input type="number" step="any" min={min} max={max} value={value} placeholder="—" aria-label={label}
-             onChange={(e) => onChange(e.target.value)} />
-      {hint && <small>{hint}</small>}
-    </label>
+    <Field label={label} title={title} help={hint || null} size="compact">
+      <TextInput type="number" step="any" min={min} max={max} value={value} placeholder="—" aria-label={label}
+                 onChange={(e) => onChange(e.target.value)} />
+    </Field>
   );
 }
 
-// A cost that may be a single value or a min–max range (drawn uniformly).
+// A cost that may be a single value or a min–max range (drawn uniformly). A group: the
+// legend carries the single/range switch, and each box names itself.
 function CostField({ label, hint, cost, onChange, title }) {
   const mean = cost.range && !costProblem(cost, label) && !costBlank(cost)
     ? (Number(cost.min) + Number(cost.max)) / 2 : null;
+  const help = [hint, mean != null ? `uniform, mean ${formatNumber(mean, { sig: 4 })}` : null].filter(Boolean).join(" · ");
   return (
-    <div className="param-field rbd-cost-field" title={title}>
-      <span className="rbd-cost-label">
-        {label}
-        <button type="button" className="rbd-range-toggle" onClick={() => onChange(toggleRange(cost))}
-                title={cost.range ? "Enter a single amount" : "Enter a range (min–max): drawn uniformly at each action"}>
-          {cost.range ? "single" : "range"}
-        </button>
-      </span>
+    <Field as="fieldset" title={title} size="compact" help={help || null}
+           label={(
+             <span className="rbd-cost-label">
+               {label}
+               <button type="button" className="rbd-range-toggle" onClick={() => onChange(toggleRange(cost))}
+                       title={cost.range ? "Enter a single amount" : "Enter a range (min–max): drawn uniformly at each action"}>
+                 {cost.range ? "single" : "range"}
+               </button>
+             </span>
+           )}>
       {cost.range ? (
         <span className="rbd-range-inputs">
-          <input type="number" inputMode="decimal" step="any" min="0" value={cost.min} placeholder="min" aria-label={`${label} minimum`}
-                 onChange={(e) => onChange({ ...cost, min: e.target.value })} />
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.min} placeholder="min" aria-label={`${label} minimum`}
+                     onChange={(e) => onChange({ ...cost, min: e.target.value })} />
           <span aria-hidden="true">–</span>
-          <input type="number" inputMode="decimal" step="any" min="0" value={cost.max} placeholder="max" aria-label={`${label} maximum`}
-                 onChange={(e) => onChange({ ...cost, max: e.target.value })} />
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.max} placeholder="max" aria-label={`${label} maximum`}
+                     onChange={(e) => onChange({ ...cost, max: e.target.value })} />
         </span>
       ) : (
-        <input type="number" inputMode="decimal" step="any" min="0" value={cost.value} placeholder="—" aria-label={label}
-               onChange={(e) => onChange({ ...cost, value: e.target.value })} />
+        <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.value} placeholder="—" aria-label={label}
+                   onChange={(e) => onChange({ ...cost, value: e.target.value })} />
       )}
-      {(hint || mean != null) && (
-        <small>{[hint, mean != null ? `uniform, mean ${formatNumber(mean, { sig: 4 })}` : null].filter(Boolean).join(" · ")}</small>
-      )}
-    </div>
+    </Field>
   );
 }
 
@@ -272,7 +273,7 @@ export function CostFields({ ctl, unit = "" }) {
             <CostField key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={c.per} title={c.help}
                        cost={s.costs[c.key]} onChange={(v) => setCost(c.key, v)} />
           ) : (
-            <Field key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={c.per.replace("{u}", u)} title={c.help}
+            <NumberField key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={c.per.replace("{u}", u)} title={c.help}
                    value={s.costs[c.key].value} onChange={(v) => setCost(c.key, { ...s.costs[c.key], value: v })} />
           )
         )}
@@ -286,7 +287,7 @@ export function PriorityField({ ctl }) {
   const { s, update } = ctl;
   return (
     <div className="param-fields">
-      <Field label="Repair-crew priority" hint="higher is repaired first · blank = 0" min={undefined}
+      <NumberField label="Repair-crew priority" hint="higher is repaired first · blank = 0" min={undefined}
              title="When every repair crew is busy, waiting jobs are taken highest priority first, then in the order they fell due."
              value={s.priority} onChange={(v) => update({ priority: v })} />
     </div>

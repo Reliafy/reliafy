@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
 import Chip from "./ui/Chip.jsx";
+import Field from "./ui/Field.jsx";
+import { TextArea } from "./ui/Controls.jsx";
 // What repairable data can carry beyond its columns' selectors (ColumnMapper:
 // i, x, c, n, tl, tr and the failure mode, as "mode"): covariates for
 // proportional intensity, and observation gaps — window columns, or windows
@@ -19,8 +21,7 @@ export default function RecurrentMore({ columns, mapping, onChange, windows = ""
     <div className="mapper ds-mapper">
       <div className="map-group">
         <div className="ds-row rec-map-row">
-          <div className="ds-field">
-            <span className="ds-label">Observation windows</span>
+          <Field as="fieldset" label="Observation windows">
             <div className="rec-map-pair">
               <Select value={mapping.ws || ""} onChange={(v) => setField("ws", v)}
                       options={[{ value: "", label: "Start: none" }, ...columns]} title="Each window's start"
@@ -29,10 +30,10 @@ export default function RecurrentMore({ columns, mapping, onChange, windows = ""
                       options={[{ value: "", label: "End: none" }, ...columns]} title="Each window's end"
                       ariaLabel="Observation window end" />
             </div>
-          </div>
+          </Field>
         </div>
-        {covariates && <div className="ds-field rec-map-cov">
-          <span className="ds-label">Covariates <span className="gof-sub">for proportional intensity</span></span>
+        {covariates && <Field as="fieldset" className="rec-map-cov"
+                                label={<>Covariates <span className="gof-sub">for proportional intensity</span></>}>
           {covariateCols.length > 0 ? (
             <span className="chip-row">
               {covariateCols.map((c) => (
@@ -43,14 +44,14 @@ export default function RecurrentMore({ columns, mapping, onChange, windows = ""
               ))}
             </span>
           ) : <span className="muted-line m-0">No other columns.</span>}
-        </div>}
+        </Field>}
         {onWindowsChange && (
           typing ? (
-            <label className="ds-field rec-map-windows">
-              <span className="ds-label">Windows by hand <span className="gof-sub">one a line: system, start, end</span></span>
-              <textarea rows={3} value={windows} placeholder={"P-01, 0, 3000\nP-01, 4000, 8760"}
+            <Field className="rec-map-windows"
+                   label={<>Windows by hand <span className="gof-sub">one a line: system, start, end</span></>}>
+              <TextArea rows={3} value={windows} placeholder={"P-01, 0, 3000\nP-01, 4000, 8760"}
                         onChange={(e) => onWindowsChange(e.target.value)} />
-            </label>
+            </Field>
           ) : (
             <button type="button" className="link rec-map-link" onClick={() => setTyping(true)}>
               Type in observation windows instead

@@ -725,7 +725,7 @@ async function main() {
     { file: "replacement-02-calendar.png", url: "/strategy/replacement?mode=calendar", settle: 1800,
       async act(page) {
         await press(page, /^Parameters$/); await wait(400);
-        const params = page.locator(".picker .param-field input");
+        const params = page.locator(".picker .field input");
         await params.nth(0).fill("365");
         await params.nth(1).fill("2");
         await chooseOption(page, "Model time unit", /^Days$/);
@@ -765,7 +765,7 @@ async function main() {
       async act(page) {
         await press(page, /^Parameters$/); await wait(400);
         await chooseOption(page, "Distribution", /^Exponential$/);
-        await page.locator(".picker .param-field input").first().fill("0.000114155");
+        await page.locator(".picker .field input").first().fill("0.000114155");
         await page.getByLabel("Unit of the model's times").fill("Hours");
         await page.getByRole("button", { name: /^Compute$/ }).click();
         await page.getByText(/Test every/).first().waitFor({ timeout: 20000 }); await wait(800);

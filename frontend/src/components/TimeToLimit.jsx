@@ -10,7 +10,8 @@ import { PROCESSES, dateText, datasetName, daysText, measurementsOf, percent, us
 import "./TimeToLimit.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Fold from "./ui/Fold.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 
 const GUIDE = "/guides/signal-channels#time-to-the-limit";
 
@@ -130,23 +131,23 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
         <Link className="sg-help" to={GUIDE}>How this works</Link>
       </div>
       <div className="sg-bar">
-        <label className="sg-field">Band
+        <Field label="Band" size="compact">
           <Select value={band.point_id} onChange={(e) => setPointId(e.target.value)}>
             {live.map((b) => <option key={b.point_id} value={b.point_id}>{b.name}</option>)}
           </Select>
-        </label>
-        <label className="sg-field">Model
+        </Field>
+        <Field label="Model" size="compact">
           <Select value={process} onChange={(e) => setProcess(e.target.value)} title={PROCESSES.find((p) => p.id === process).hint}>
             {PROCESSES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </Select>
-        </label>
-        <label className="sg-field">Limit ({band.unit})
-          <input type="number" step="any" value={limit} onChange={(e) => setLimit(e.target.value)}
-                 placeholder={band.alarm_above ?? band.alarm_below ?? "needed"} />
-        </label>
-        <label className="sg-field">Readings from
+        </Field>
+        <Field label={`Limit (${band.unit})`} size="compact">
+          <TextInput type="number" step="any" value={limit} onChange={(e) => setLimit(e.target.value)}
+                     placeholder={band.alarm_above ?? band.alarm_below ?? "needed"} />
+        </Field>
+        <Field label="Readings from" size="compact">
           <DateInput value={since} onChange={(e) => setSince(e.target.value)} />
-        </label>
+        </Field>
       </div>
 
       {error && <p className="sg-note sg-bad" role="alert">{error}</p>}

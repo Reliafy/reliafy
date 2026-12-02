@@ -6,6 +6,8 @@ import { getJointModel, listJointModels } from "../api.js";
 import { formatNumber } from "../format.js";
 import { jointBlockModel, parseReadings, readingsText } from "../joint.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextArea, TextInput } from "./ui/Controls.jsx";
 
 // An RBD block that is one unit of a condition and life (joint) model: a
 // running unit of the fit, or one entered (its age now, readings, covariates).
@@ -81,8 +83,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
   const running = detail?.running_units || [];
   return (
     <div className="joint-block-src">
-      <label className="dist-field" style={{ maxWidth: 320 }}>
-        <span className="dist-label">Model</span>
+      <Field label="Model" size="compact">
         <Select
           value={modelId}
           onChange={(id) => { setModelId(id); setUnitId(""); }}
@@ -90,7 +91,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
           ariaLabel="Condition and life model"
           options={[{ value: "", label: "— choose —" }, ...(models || []).map((m) => ({ value: m.id, label: m.name, hint: m.marker }))]}
         />
-      </label>
+      </Field>
       {detail && (
         <>
           <SegmentedControl
@@ -99,8 +100,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
           />
           {mode === "fitted" ? (
             running.length ? (
-              <label className="dist-field" style={{ maxWidth: 320 }}>
-                <span className="dist-label">Unit</span>
+              <Field label="Unit" size="compact">
                 <Select
                   value={unitId}
                   onChange={setUnitId}
@@ -111,25 +111,22 @@ export default function JointBlockSource({ value, onChange, repairable = false }
                     hint: `age ${formatNumber(u.age)}${unit ? ` ${unit.toLowerCase()}` : ""}`,
                   }))]}
                 />
-              </label>
+              </Field>
             ) : <p className="muted-line">This model has no running units: enter one.</p>
           ) : (
             <div className="param-fields">
-              <label className="param-field">
-                <span>Age now{unit ? ` (${unit.toLowerCase()}, since new)` : " (since new)"}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={age} onChange={(e) => setAge(e.target.value)} />
-              </label>
+              <Field label={`Age now${unit ? ` (${unit.toLowerCase()}, since new)` : " (since new)"}`} size="compact">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={age} onChange={(e) => setAge(e.target.value)} />
+              </Field>
               {(detail.results?.covariates || []).map((c) => (
-                <label className="param-field" key={c}>
-                  <span>{c}</span>
-                  <input type="number" inputMode="decimal" step="any" value={covs[c] ?? ""}
-                         onChange={(e) => setCovs({ ...covs, [c]: e.target.value })} />
-                </label>
+                <Field label={c} size="compact" key={c}>
+                  <TextInput type="number" inputMode="decimal" step="any" value={covs[c] ?? ""}
+                             onChange={(e) => setCovs({ ...covs, [c]: e.target.value })} />
+                </Field>
               ))}
-              <label className="param-field joint-readings">
-                <span>Readings: age and value, one per line</span>
-                <textarea rows={3} value={readings} placeholder={"0 2.1\n20 2.6"} onChange={(e) => setReadings(e.target.value)} />
-              </label>
+              <Field label="Readings: age and value, one per line" size="compact" className="joint-readings">
+                <TextArea rows={3} value={readings} placeholder={"0 2.1\n20 2.6"} onChange={(e) => setReadings(e.target.value)} />
+              </Field>
             </div>
           )}
           <p className="hint mb-0">

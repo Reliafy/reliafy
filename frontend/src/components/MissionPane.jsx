@@ -561,15 +561,11 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             {simple && (
               <section className="mission-simple" aria-label="Length and starting age">
                 {lengthOnly && (
-                  <label className="mission-simple-length">
-                    <span>Length</span>
-                    <span className="mission-simple-input">
-                      <input type="number" inputMode="decimal" min="0" step="any" value={rows[0]?.duration ?? ""} placeholder="e.g. 200"
-                             disabled={readOnly} aria-invalid={tried && phaseErrors.length ? "true" : undefined}
-                             onChange={(e) => setLength(e.target.value)} />
-                      {u && <span className="cov-unit">{u}</span>}
-                    </span>
-                  </label>
+                  <Field label="Length" size="compact">
+                    <QuantityInput label="Length" unit={u || null} chars={8} min="0" value={rows[0]?.duration ?? ""} placeholder="e.g. 200"
+                                   disabled={readOnly} invalid={tried && phaseErrors.length ? true : undefined}
+                                   onChange={(text) => setLength(text)} />
+                  </Field>
                 )}
                 <div className="mission-simple-start">
                   <ChoiceChips label="Starts at" disabled={readOnly} value={start.mode}
@@ -581,12 +577,9 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                                  { value: "age", label: "An age", title: "An age you give, in the model's unit" },
                                ]} />
                   {start.mode === "age" && (
-                    <label className="mission-simple-age">
-                      <span className="sr-only">Age it starts at{u ? ` (${u})` : ""}</span>
-                      <input type="number" inputMode="decimal" min="0" step="any" value={start.age} placeholder="Age" disabled={readOnly}
-                             aria-invalid={startBad && tried ? "true" : undefined} onChange={(e) => pickStart({ age: e.target.value })} />
-                      {u && <span className="cov-unit">{u}</span>}
-                    </label>
+                    <QuantityInput label={`Age it starts at${u ? ` (${u})` : ""}`} unit={u || null} chars={8} min="0" size="compact"
+                                   value={start.age} placeholder="Age" disabled={readOnly}
+                                   invalid={startBad && tried ? true : undefined} onChange={(text) => pickStart({ age: text })} />
                   )}
                   {start.mode === "now" && !fitted && (
                     <span className="rim-tquiet">{detail?.age_now?.reason ? `Its age can't be read (${detail.age_now.reason}), so it's worked out from new.` : "Its age can't be read here, so it's worked out from new."}</span>
@@ -642,20 +635,13 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                         <input id={`mission-phase-name-${row.key}`} value={row.name} placeholder="Name" maxLength={80} disabled={readOnly}
                                onChange={(e) => patch(row.key, { name: e.target.value })} />
                       </label>
-                      <label className="mission-phase-duration">
-                        <span className="sr-only">Duration of phase {i + 1}{u ? ` (${u})` : ""}</span>
-                        <input type="number" inputMode="decimal" min="0" step="any" value={row.duration} placeholder="Duration" disabled={readOnly}
-                               onChange={(e) => patch(row.key, { duration: e.target.value })} />
-                        {u && <span className="cov-unit">{u}</span>}
-                      </label>
+                      <QuantityInput label={`Duration of phase ${i + 1}${u ? ` (${u})` : ""}`} unit={u || null} min="0" size="compact"
+                                     value={row.duration} placeholder="Duration" disabled={readOnly}
+                                     onChange={(text) => patch(row.key, { duration: text })} />
                       {measures.map((ms) => (
-                        <label key={ms} className="mission-phase-duration">
-                          <span className="sr-only">{ms} in phase {i + 1}</span>
-                          <input type="number" inputMode="decimal" min="0" step="any" value={row.usage?.[ms] ?? ""} placeholder="0" disabled={readOnly}
-                                 aria-label={`${ms} in ${row.name || `phase ${i + 1}`}`}
-                                 onChange={(e) => patch(row.key, { usage: { ...(row.usage || {}), [ms]: e.target.value } })} />
-                          <span className="cov-unit">{ms.toLowerCase()}</span>
-                        </label>
+                        <QuantityInput key={ms} label={`${ms} in ${row.name || `phase ${i + 1}`}`} unit={ms.toLowerCase()} min="0" size="compact"
+                                       value={row.usage?.[ms] ?? ""} placeholder="0" disabled={readOnly}
+                                       onChange={(text) => patch(row.key, { usage: { ...(row.usage || {}), [ms]: text } })} />
                       ))}
                       <span className="mission-phase-result">
                         {res?.waiting || (needs.length && !res) ? (

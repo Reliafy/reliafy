@@ -23,7 +23,8 @@ import { usePanelMenu } from "../panelMenu.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./SignalsPanel.css";
 import Loading from "./ui/Loading.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 
@@ -144,11 +145,11 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
       {list.length > 0 && !adding && (
         <div className="sg-bar">
           {list.length > 1 ? (
-            <label className="sg-field">Channel
+            <Field label="Channel" size="compact">
               <Select value={channel.id} onChange={(e) => setPicked(e.target.value)}>
                 {list.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
-            </label>
+            </Field>
           ) : <strong className="sg-name">{channel.name}</strong>}
           <button type="button" className="secondary sm" onClick={() => setAdding(true)}>Add a channel</button>
           <Link className="sg-help" to={GUIDE}>Guide</Link>
@@ -553,22 +554,22 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
           <div className="sg-bar">
             <h3 className="sg-h">Spectrum</h3>
             {axes.length > 1 && (
-              <label className="sg-field">Axis
+              <Field label="Axis" size="compact">
                 <Select value={axis} onChange={(e) => setAxis(e.target.value)}>{axes.map((a) => <option key={a}>{a}</option>)}</Select>
-              </label>
+              </Field>
             )}
-            <label className="sg-field">Add a snapshot
+            <Field label="Add a snapshot" size="compact">
               <Select value="" onChange={(e) => e.target.value && setPicked((p) => (p.includes(e.target.value) ? p : [...p, e.target.value].slice(-8)))}>
                 <option value="">Choose…</option>
                 {[...withSpectrum].reverse().map((s) => <option key={s.id} value={s.id}>{fmtWhen(s.t)}{s.running === false ? " (stopped)" : ""}</option>)}
               </Select>
-            </label>
-            <label className="sg-field">Baseline
+            </Field>
+            <Field label="Baseline" size="compact">
               <Select value={baseline || ""} onChange={(e) => setBaseline(e.target.value || null)}>
                 <option value="">None</option>
                 {withSpectrum.map((s) => <option key={s.id} value={s.id}>{fmtWhen(s.t)}</option>)}
               </Select>
-            </label>
+            </Field>
           </div>
           <div className="sg-toggles">
             {canOrders && (
@@ -608,12 +609,12 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
         <section className="card sg-card" aria-label="Level over time">
           <div className="sg-bar">
             <h3 className="sg-h">Level over time</h3>
-            <label className="sg-field">Band
+            <Field label="Band" size="compact">
               <Select value={bandSel} onChange={(e) => setBandSel(e.target.value)}>
                 <option value="preview">{range ? "The range picked above (not saved)" : "Pick a range above"}</option>
                 {bands.map((b) => <option key={b.point_id} value={b.point_id}>{b.name}</option>)}
               </Select>
-            </label>
+            </Field>
           </div>
           {bandSeries && bandSeries.length > 0 ? (
             <Plot data={bandTraces}
@@ -707,16 +708,16 @@ function BandForm({ range, setRange, rpm, onSave, axis, xUnit }) {
   };
   return (
     <form className="sg-band" onSubmit={submit}>
-      <label className="sg-field">From ({orders ? "× speed" : "Hz"})<input type="number" inputMode="decimal" min="0" step="any" value={low} onChange={set("low")} /></label>
-      <label className="sg-field">To ({orders ? "× speed" : "Hz"})<input type="number" inputMode="decimal" min="0" step="any" value={high} onChange={set("high")} /></label>
-      <label className="sg-field">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder={suggested || "Band name"} maxLength={200} /></label>
+      <Field label={`From (${orders ? "× speed" : "Hz"})`} size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={low} onChange={set("low")} /></Field>
+      <Field label={`To (${orders ? "× speed" : "Hz"})`} size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={high} onChange={set("high")} /></Field>
+      <Field label="Name" size="compact"><TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder={suggested || "Band name"} maxLength={200} /></Field>
       {rpm && !orders ? (
-        <label className="sg-field">Follow
+        <Field label="Follow" size="compact">
           <Select value={unit} onChange={(e) => setUnit(e.target.value)}>
             <option value="Hz">These Hz</option>
             <option value="orders">Running speed ({fmt(rpm, 4)} rpm)</option>
           </Select>
-        </label>
+        </Field>
       ) : null}
       <button type="submit" disabled={!valid || busy}>{busy ? "Saving…" : "Watch this range"}</button>
       {range && <button type="button" className="ghost" onClick={() => setRange(null)}>Clear</button>}
@@ -739,11 +740,11 @@ function Player({ times, withSpectrum, head, playing, loop, setLoop, speed, setS
       <input type="range" min={0} max={n - 1} value={shown} onChange={(e) => onScrub(Number(e.target.value))}
              aria-label="Snapshot" aria-valuetext={fmtWhen(withSpectrum[shown].t)} />
       <output className="sg-date" aria-live="off">{fmtWhen(withSpectrum[shown].t)}</output>
-      <label className="sg-field sg-inline">Speed
+      <Field label="Speed" size="compact">
         <Select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
           {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
         </Select>
-      </label>
+      </Field>
       <Switch className="sg-check" checked={loop} onChange={setLoop} label="Loop" />
       <Switch className="sg-check" checked={fade} onChange={setFade} label="Smooth transition (display only)" />
       {cue && <span className="sg-cue" role="status">↺ Back to the first snapshot</span>}
@@ -764,7 +765,7 @@ function ScalarSeries({ ch, axis, axes, setAxis }) {
       <div className="sg-bar">
         <h3 className="sg-h">Readings</h3>
         {axes.length > 1 && (
-          <label className="sg-field">Axis<Select value={axis} onChange={(e) => setAxis(e.target.value)}>{axes.map((a) => <option key={a}>{a}</option>)}</Select></label>
+          <Field label="Axis" size="compact"><Select value={axis} onChange={(e) => setAxis(e.target.value)}>{axes.map((a) => <option key={a}>{a}</option>)}</Select></Field>
         )}
       </div>
       <Plot data={[{ type: "scatter", mode: "lines+markers", x: rows.map((r) => r.t), y: rows.map((r) => r.v),
@@ -804,15 +805,15 @@ function ChannelSettings({ ch, all, onSaved }) {
     <Fold className="sg-settings" title="Running speed"
           summary={[ch.rpm ? `${fmt(ch.rpm, 4)} rpm` : "", ch.speed_channel_id ? "from a speed channel" : ""].filter(Boolean).join(", ")}>
       <form className="sg-band" onSubmit={save}>
-        <label className="sg-field">Fixed speed, rpm
-          <input type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} />
-        </label>
-        <label className="sg-field">Or take the speed from
+        <Field label="Fixed speed, rpm" size="compact">
+          <TextInput type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} />
+        </Field>
+        <Field label="Or take the speed from" size="compact">
           <Select value={src} onChange={(e) => setSrc(e.target.value)}>
             <option value="">No speed channel</option>
             {speedChannels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-        </label>
+        </Field>
         <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
         {err && <p className="sg-note sg-bad" role="alert">{err}</p>}
         <p className="sg-hint sg-full">

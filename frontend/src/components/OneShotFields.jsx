@@ -60,7 +60,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
   return (
     <div className="picker">
       {savedList.length > 0 && (
-        <Field label="Chance from" help={bound ? `Fitted from ${bound.demands ?? "its"} demands: `
+        <Field size="compact" label="Chance from" help={bound ? `Fitted from ${bound.demands ?? "its"} demands: `
           + `${formatBound(saved.reliability, { lower: bound.reliability_lower }, { side: "lower", level: bound.confidence, form: "sentence", fmt: chanceText })}, `
           + "carried into the system's answer." : "Type it, or pick a per-demand model fitted from test counts."}>
           <Select value={savedId} onChange={pickSaved} ariaLabel="Chance from"
@@ -69,38 +69,38 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
         </Field>
       )}
       {!saved && (
-        <Field label="Chance it works per demand (%)" error={chanceBad ? "Enter a chance above 0 and at most 100%, e.g. 99.95." : null}
+        <Field size="compact" label="Chance it works per demand (%)" error={chanceBad ? "Enter a chance above 0 and at most 100%, e.g. 99.95." : null}
                help="Each time it is called on, it works or it doesn't, however long the mission.">
           <TextInput inputMode="decimal" value={chance} placeholder="e.g. 99.95"
                      onChange={(e) => { setChance(e.target.value); emit({ chance: e.target.value }); }} />
         </Field>
       )}
-      <Field label="Called on" as="fieldset">
+      <Field size="compact" label="Called on" as="fieldset">
         <ChoiceChips label="Called on" value={how}
                      onChange={(v) => { const h = v || "once"; setHow(h); emit({ how: h }); }}
                      options={[{ value: "once", label: "Once" }, { value: "count", label: "A number of times" },
                        { value: "rate", label: "At a rate" }, { value: "per", label: "Once per…" }]} />
       </Field>
       {how === "per" && (
-        <Field label="Once per" help="In a mission, each phase's count of it is the block's demands there (a phase can still set its own).">
+        <Field size="compact" label="Once per" help="In a mission, each phase's count of it is the block's demands there (a phase can still set its own).">
           <Select value={per} ariaLabel="Called on once per"
                   onChange={(u) => { setPer(u); emit({ per: u }); }}
                   options={perOptions.map((u) => ({ value: u, label: u.replace(/s$/, "").toLowerCase() }))} />
         </Field>
       )}
       {how === "count" && (
-        <Field label="Demands over the mission" help="Works on all of them: its chance to the power of this number.">
+        <Field size="compact" label="Demands over the mission" help="Works on all of them: its chance to the power of this number.">
           <TextInput inputMode="numeric" value={count} placeholder="e.g. 42"
                      onChange={(e) => { setCount(e.target.value); emit({ count: e.target.value }); }} />
         </Field>
       )}
       {how === "rate" && (
         <div className="param-fields">
-          <Field label="Demands">
+          <Field size="compact" label="Demands">
             <TextInput inputMode="decimal" value={rate} placeholder="e.g. 40"
                        onChange={(e) => { setRate(e.target.value); emit({ rate: e.target.value }); }} />
           </Field>
-          <Field label="Per">
+          <Field size="compact" label="Per">
             <Select value={rateUnit} ariaLabel="Demands per"
                     onChange={(u) => { setRateUnit(u); emit({ rateUnit: u }); }}
                     options={units.map((u) => ({ value: u, label: u.replace(/s$/, "").toLowerCase() }))} />

@@ -10,9 +10,10 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
 
 // The Design tab for a repairable diagram (#99): how many copies of each block
 // with a purchase price own the system at the lowest total cost over a
@@ -114,21 +115,17 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
       {priced.length > 0 && (
         <>
           <div className="param-fields rbd-cheapest-inputs">
-            <label className="param-field rbd-cost-field" title="How long the system is owned: purchase prices plus running cost over this long.">
-              <span>Ownership horizon</span>
-              <input type="number" inputMode="decimal" step="any" min="0" value={horizon} placeholder="e.g. 87600"
-                     onChange={(e) => setHorizon(e.target.value)} />
-              <small>{graph.unit || "time"}</small>
-            </label>
-            <PercentField className="param-field rbd-cost-field" title="Only designs at least this available (long run). Blank: no floor."
+            <Field label="Ownership horizon" title="How long the system is owned: purchase prices plus running cost over this long." help={graph.unit || "time"} size="compact">
+              <TextInput type="number" inputMode="decimal" step="any" min="0" value={horizon} placeholder="e.g. 87600"
+                         onChange={(e) => setHorizon(e.target.value)} />
+            </Field>
+            <PercentField size="compact" title="Only designs at least this available (long run). Blank: no floor."
               label="Minimum availability" value={floor} onChange={setFloor} placeholder="optional"
               check={floorPct.checks.floor} hint="e.g. 99.95" />
-            <label className="param-field rbd-cost-field" title="Makes the totals present values: copies bought now, running costs and the downtime they save discounted over the horizon. Blank or 0: undiscounted.">
-              <span>Discount rate</span>
-              <input type="number" inputMode="decimal" step="any" min="0" max="100" value={discount} placeholder="optional"
-                     onChange={(e) => setDiscount(e.target.value)} />
-              <small>% a year (e.g. 7)</small>
-            </label>
+            <Field label="Discount rate" title="Makes the totals present values: copies bought now, running costs and the downtime they save discounted over the horizon. Blank or 0: undiscounted." help="% a year (e.g. 7)" size="compact">
+              <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={discount} placeholder="optional"
+                         onChange={(e) => setDiscount(e.target.value)} />
+            </Field>
           </div>
           <div className="rbd-trains">
             <div className="rbd-trains-head">

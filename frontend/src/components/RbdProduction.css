@@ -22,7 +22,7 @@
 .rbd-production-levels { max-width: 360px; }
 
 .rbd-capacity .seg { align-self: flex-start; }
-.rbd-capacity-one input { width: 10rem; }
+.rbd-capacity > .field { max-width: 10rem; }
 .rbd-capacity-levels { display: flex; flex-direction: column; gap: var(--space-1-5); align-items: flex-start; }
 .rbd-capacity-head,
 .rbd-capacity-row { display: grid; grid-template-columns: 8rem 9rem 2.25rem; gap: var(--space-2); align-items: center; }

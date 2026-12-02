@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Select from "../components/Select.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
 import RefLink from "../components/RefLink.jsx";
 import { getEntry } from "../reference.js";
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
@@ -332,20 +335,22 @@ export default function AltNewPage() {
             {dataValid && !rd.editing && (
               <>
             <div className="alt-model-pick">
-              <div className="dist-field" style={{ width: 260 }}>
-                <span className="dist-label">Life distribution</span>
-                <Select value={distribution} onChange={setDistribution} ariaLabel="Life distribution"
-                        options={[...dists.map((d) => ({ value: d.id, label: d.name })),
-                                  { value: "best", label: "The best fit of these" }]} />
+              <div style={{ width: 260 }}>
+                <Field label="Life distribution">
+                  <Select value={distribution} onChange={setDistribution} ariaLabel="Life distribution"
+                          options={[...dists.map((d) => ({ value: d.id, label: d.name })),
+                                    { value: "best", label: "The best fit of these" }]} />
+                </Field>
               </div>
-              <div className="dist-field" style={{ width: 320 }}>
-                <span className="dist-label">Life-stress relationship</span>
-                <Select value={lifeModel} onChange={setLifeModel} ariaLabel="Life-stress relationship"
-                        options={[
-                          ...lifeModels.map((m) => ({ value: m.id, label: `${m.name} · ${m.n_stress} stress${m.n_stress > 1 ? "es" : ""}` })),
-                          { value: "best1", label: "The best fit of these · 1 stress" },
-                          { value: "best2", label: "The best fit of these · 2 stresses" },
-                        ]} />
+              <div style={{ width: 320 }}>
+                <Field label="Life-stress relationship">
+                  <Select value={lifeModel} onChange={setLifeModel} ariaLabel="Life-stress relationship"
+                          options={[
+                            ...lifeModels.map((m) => ({ value: m.id, label: `${m.name} · ${m.n_stress} stress${m.n_stress > 1 ? "es" : ""}` })),
+                            { value: "best1", label: "The best fit of these · 1 stress" },
+                            { value: "best2", label: "The best fit of these · 2 stresses" },
+                          ]} />
+                </Field>
               </div>
             </div>
             {isBest && (
@@ -377,32 +382,29 @@ export default function AltNewPage() {
                       <span className="xcn-name">Stress {j + 1}</span>
                       <span className="xcn-words">{temperature ? "the temperature each unit was tested at" : "the stress each unit was tested at"}</span>
                     </span>
-                    <div className="xcn-fields">
+                    <div className="xcn-fields alt-stress-fields">
                       <Select value={s.col} className="xcn-pick" ariaLabel={`Stress ${j + 1} column`}
                               onChange={(v) => { setStressTouched(true); setStressAt(j, { col: v }); }}
                               options={[{ value: "", label: "— pick a column —" }, ...stressOptions]} />
-                      <span className="xcn-unit">
-                        <span className="xcn-words">unit</span>
+                      <Field label="Unit">
                         {temperature ? (
                           <Select value={TEMPERATURE_OPTIONS.some((o) => o.value === s.unit) ? s.unit : ""}
                                   onChange={(v) => setStressAt(j, { unit: v })} options={TEMPERATURE_OPTIONS}
                                   placeholder="°C, K or °F" ariaLabel={`Stress ${j + 1} unit`} />
                         ) : (
                           <>
-                            <input className="units-input" type="text" list={`alt-units-${j}`} maxLength={24}
-                                   aria-label={`Stress ${j + 1} unit`} placeholder="V, kV, MPa…"
-                                   value={s.unit || ""} onChange={(e) => setStressAt(j, { unit: e.target.value })} />
+                            <TextInput list={`alt-units-${j}`} maxLength={24}
+                                       aria-label={`Stress ${j + 1} unit`} placeholder="V, kV, MPa…"
+                                       value={s.unit || ""} onChange={(e) => setStressAt(j, { unit: e.target.value })} />
                             <datalist id={`alt-units-${j}`}>{STRESS_UNITS.map((u) => <option value={u} key={u} />)}</datalist>
                           </>
                         )}
-                      </span>
-                      <label className="xcn-unit">
-                        <span className="xcn-words">use stress</span>
-                        <input className="units-input alt-use-in" type="number" step="any" inputMode="decimal"
-                               aria-label={`Stress ${j + 1} use stress`} value={useStress[j] ?? ""}
-                               onChange={(e) => setUseStress((u) => u.map((v, k) => (k === j ? e.target.value : v)))} />
-                        <span className="xcn-words">{s.unit ? `in ${s.unit}` : "in that unit"}</span>
-                      </label>
+                      </Field>
+                      <Field label="Use stress">
+                        <QuantityInput label={`Stress ${j + 1} use stress`} suffix={s.unit || null} chars={8}
+                                       value={useStress[j] ?? ""}
+                                       onChange={(text) => setUseStress((u) => u.map((v, k) => (k === j ? text : v)))} />
+                      </Field>
                     </div>
                     {(issues.length > 0 || many) && (
                       <div className="xcn-below">

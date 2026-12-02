@@ -71,7 +71,7 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
   return (
     <div className="picker">
       {saved.length > 0 && (
-        <Field label="From a saved model" optional
+        <Field size="compact" label="From a saved model" optional
                help="A gamma or Wiener wear process fitted on the Degradation page. The block follows it if it is refitted.">
           <Select value={linked?.id || ""} onChange={pickSaved} placeholder="Type the numbers below, or pick one"
                   options={[{ value: "", label: "None: type the numbers below" },
@@ -80,31 +80,31 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
       )}
       {linked && <p className="muted-line">Linked to “{linked.name}”: its numbers fill the fields below. Change one to use your own instead.</p>}
       {pickError && <InlineError>{pickError}</InlineError>}
-      <Field label="How it wears" as="fieldset">
+      <Field size="compact" label="How it wears" as="fieldset">
         <ChoiceChips label="How it wears" value={process}
                      onChange={(v) => { const p = v || "gamma"; setProcess(p); emit({ process: p }); }}
                      options={[{ value: "gamma", label: "Only grows (gamma)" }, { value: "wiener", label: "Can dip (Wiener)" }]} />
       </Field>
       <div className="param-fields">
-        <Field label={gamma ? `Shape per ${per} (α)` : `Drift per ${per} (μ)`}>
+        <Field size="compact" label={gamma ? `Shape per ${per} (α)` : `Drift per ${per} (μ)`}>
           <TextInput inputMode="decimal" value={a} placeholder={gamma ? "e.g. 1.2" : "e.g. 0.3"}
                      onChange={(e) => { setA(e.target.value); emit({ a: e.target.value }); }} />
         </Field>
-        <Field label={gamma ? `Rate per ${lu} (β)` : `Spread (σ)`}>
+        <Field size="compact" label={gamma ? `Rate per ${lu} (β)` : `Spread (σ)`}>
           <TextInput inputMode="decimal" value={b} placeholder={gamma ? "e.g. 4" : "e.g. 0.2"}
                      onChange={(e) => { setB(e.target.value); emit({ b: e.target.value }); }} />
         </Field>
       </div>
       <div className="param-fields">
-        <Field label="Fails at (wear limit)">
+        <Field size="compact" label="Fails at (wear limit)">
           <TextInput inputMode="decimal" value={threshold} placeholder="e.g. 12"
                      onChange={(e) => { setThreshold(e.target.value); emit({ threshold: e.target.value }); }} />
         </Field>
-        <Field label="Wear unit" optional>
+        <Field size="compact" label="Wear unit" optional>
           <TextInput value={levelUnit} placeholder="e.g. mm" maxLength={20}
                      onChange={(e) => { setLevelUnit(e.target.value); emit({ levelUnit: e.target.value }); }} />
         </Field>
-        <Field label="A new part's wear" optional>
+        <Field size="compact" label="A new part's wear" optional>
           <TextInput inputMode="decimal" value={y0} placeholder="0"
                      onChange={(e) => { setY0(e.target.value); emit({ y0: e.target.value }); }} />
         </Field>

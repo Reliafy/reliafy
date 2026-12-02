@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
 import { createRecurrentFromParams } from "../api.js";
 import { ErrorNotice } from "./StorageCap.jsx";
 import Units from "./Units.jsx";
@@ -67,10 +68,11 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
       </label>
 
       <div className="row" style={{ gap: "0.7rem", flexWrap: "wrap", marginTop: "0.8rem", alignItems: "flex-end" }}>
-        <label className="dist-field" style={{ width: 200 }}>
-          <span className="dist-label">Model</span>
-          <Select value={model} onChange={setModel} options={MODELS} />
-        </label>
+        <div style={{ width: 200 }}>
+          <Field label="Model">
+            <Select value={model} onChange={setModel} options={MODELS} />
+          </Field>
+        </div>
         <label className="login-field" style={{ width: 120 }}>
           <span>α (alpha)</span>
           <input type="number" step="any" value={alpha} placeholder="scale" onChange={(e) => setAlpha(e.target.value)} />

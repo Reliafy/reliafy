@@ -164,7 +164,7 @@ export default function PerDemandPanel({ onCreated, onBack }) {
       )}
 
       <div className="mt-3">
-        <PercentField className="login-field" label="Confidence" value={conf} onChange={setConf} check={confCheck} />
+        <PercentField label="Confidence" value={conf} onChange={setConf} check={confCheck} />
       </div>
 
       {entered && (rLower != null ? (

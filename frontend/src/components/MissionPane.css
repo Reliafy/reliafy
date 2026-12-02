@@ -14,8 +14,6 @@
 .mission-phase-n { font-weight: 600; }
 .mission-phase-name { flex: 1 1 10rem; min-width: 0; }
 .mission-phase-name input { width: 100%; }
-.mission-phase-duration { display: inline-flex; align-items: center; gap: var(--space-1-5); flex: 0 1 9rem; min-width: 0; }
-.mission-phase-duration input { width: 6.5rem; min-width: 0; }
 .mission-phase-result { flex: 1 1 12rem; font-size: var(--fs-13); font-variant-numeric: tabular-nums; min-width: 0; }
 .mission-phase-tools { display: inline-flex; gap: var(--space-0-5); margin-left: auto; }
 .mission-phase-tools button { min-width: 36px; min-height: 36px; }
@@ -67,9 +65,6 @@
 .mission-grid-scroll tbody th .chip { margin-left: var(--space-1); font-weight: 400; }
 /* A plain life model's mission: its length and the age it starts at, then the answer. */
 .mission-simple { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-6); min-width: 0; }
-.mission-simple-length { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-13); font-weight: 500; }
-.mission-simple-input, .mission-simple-age { display: inline-flex; align-items: center; gap: var(--space-1-5); font-weight: 400; }
-.mission-simple-input input, .mission-simple-age input { width: 8rem; min-width: 0; }
 .mission-simple-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 
 
