@@ -82,6 +82,33 @@ A note on symmetry: the β-factor model assumes the grouped units are
 *identical*. If their non-repairable models differ, Reliafy flags it when you validate —
 give them the same model for a result that means anything.
 
+## Or give alpha factors from your data
+
+If your common-cause data comes as **alpha factors** — as most published
+common-cause databases give it — pick **Alpha factors** as the group's model
+instead of the beta factor. You give one number per member: α1 is the share of
+the group's failure events that failed one member alone, α2 the share that
+failed exactly two together, and so on up to all of them. They add up to 1;
+a rounded table that adds up to within 1% of it is scaled, as RePyability
+does. The dialog starts from a table of its own (95% one alone) for you to
+replace.
+
+Say what testing scheme the factors were counted under: **one after another
+(staggered)**, which most tables use, or **all at once (non-staggered)**. The
+two count a failure of several members differently, so the same factors mean a
+different share of shared failures. The dialog shows that share as it goes,
+and the group's chip keeps it as its β (5% for factors of 0.95, 0.035 and
+0.015, staggered).
+
+For example, take a 2-out-of-3 level trip whose transmitters each fail 0.4% on
+demand. Independent, the trip fails on 0.0048% of demands. With multiple Greek
+letter factors β 8% and γ 0.35 it fails on 0.046%, and with alpha factors 0.95,
+0.035 and 0.015 on 0.031%. Set the group to split each component's failure
+probability for one demand like this.
+
+The fault tree draws beta-factor groups only. A group with alpha factors (or
+MGL letters) is worked out on the Calculator tab.
+
 ## Read the impact
 
 Grouped components carry a **⚭ β** chip with the group's β, and the toolbar

@@ -4,6 +4,8 @@
 
 Needs a server on the same release.
 
+- **Alpha factors on common-cause groups**: `change rbd_edit` `add_ccf` takes `alpha` (alpha_1 … alpha_m, one per
+  member, adding up to 1) and `testing` (`staggered`, the default, or `non-staggered`) instead of `beta`.
 - **Shorter maintenance action names** (the operator-only `maintenance` tool, to keep its schema within its
   size limit): `positions.add_many` and `fitments.fit_empty` (were `add_several` and `fit_every_empty`, new in
   this release), `positions.in_service` and `items.in_service` (were `back_in_service`),

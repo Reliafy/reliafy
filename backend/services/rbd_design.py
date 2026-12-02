@@ -193,7 +193,8 @@ def _parse_blocks(graph: dict, raw_blocks) -> list[dict]:
         if not data.get("model"):
             raise DesignError(f"“{label}” has no non-repairable model — set one to design it.")
         group = groups.get(bid)
-        if group is not None and ((graph.get("ccf_groups") or [])[group] or {}).get("mgl"):
+        if group is not None and (((graph.get("ccf_groups") or [])[group] or {}).get("mgl")
+                                  or ((graph.get("ccf_groups") or [])[group] or {}).get("alpha")):
             # Its letters fix the group's size (#84): a copy can't join it.
             raise DesignError(
                 f"“{label}” is in a common-cause group with the multiple Greek letter model, whose letters "
@@ -644,7 +645,7 @@ def _common_cause(graph: dict, rbd, labels: dict, reliabilities: dict, designed:
             continue
         out.append({
             "id": g.get("id") or f"group-{i + 1}",
-            "beta": float(g.get("beta")),
+            "beta": rbd_analysis._group_beta(g),
             "basis": rbd_analysis.ccf_basis(g),
             "members": [labels[m] for m in members],
             "designed": [labels[m] for m in members if m in designed],

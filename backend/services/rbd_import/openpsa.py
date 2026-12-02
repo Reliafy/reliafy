@@ -595,6 +595,11 @@ def _ccf_groups(conv: _Converter, used: set[str]) -> list[dict]:
             continue
         model = (g.get("model") or "").lower()
         factors = [c for c in g.iter() if _tag(c) == "factor"]
+        if model == "alpha-factor":
+            group = _alpha_group(conv, name, members, factors, used)
+            if group is not None:
+                out.append(group)
+            continue
         if model == "mgl" and len(set(members)) > 2:
             # The multiple Greek letter model (#84): a factor per level, 2 to n.
             group = _mgl_group(conv, name, members, factors, used)
@@ -604,8 +609,8 @@ def _ccf_groups(conv: _Converter, used: set[str]) -> list[dict]:
         # An MGL group of two has one factor, its beta: a beta-factor group (#229).
         pair_mgl = model == "mgl" and len(set(members)) == 2 and len(factors) == 1
         if model != "beta-factor" and not pair_mgl:
-            conv.warn(f"Common-cause group “{name}” uses the {g.get('model')} model; only beta-factor "
-                      "and MGL groups are imported, so this one was skipped.")
+            conv.warn(f"Common-cause group “{name}” uses the {g.get('model')} model; only beta-factor, "
+                      "MGL and alpha-factor groups are imported, so this one was skipped.")
             continue
         if len(factors) != 1:
             conv.warn(f"Common-cause group “{name}”: expected one beta factor; skipped.")
@@ -651,6 +656,40 @@ def _mgl_group(conv: _Converter, name: str, members: list, factors: list, used: 
                   "skipped.")
         return None
     return {"name": name, "members": [m for m in members if m in used], "beta": letters[0], "mgl": letters[1:]}
+
+
+def _alpha_group(conv: _Converter, name: str, members: list, factors: list, used: set) -> Optional[dict]:
+    """An alpha-factor group: a factor per level from 1 to n (the share of
+    the group's failure events that failed exactly that many), adding up to 1."""
+    from backend.services import rbd_ccf_models
+
+    count = len(set(members))
+
+    def level(f):
+        try:
+            return int(f.get("level"))
+        except (TypeError, ValueError):
+            return None
+
+    levels = [level(f) for f in factors]
+    if None in levels or sorted(levels) != list(range(1, count + 1)):
+        conv.warn(f"Common-cause group “{name}”: an alpha-factor group of {count} members needs a factor for each "
+                  f"level from 1 to {count}; skipped.")
+        return None
+    values = []
+    for f in sorted(factors, key=level):
+        kids = _children(f)
+        values.append(conv.num(kids[0], name) if kids else float("nan"))
+    try:
+        alpha = rbd_ccf_models.alphas({"alpha": values}, f"Common-cause group “{name}”")
+    except Exception as exc:  # noqa: BLE001 - its own words
+        conv.warn(f"{exc} Skipped.")
+        return None
+    beta = rbd_ccf_models.implied_beta(alpha)
+    if not 0 < beta < 1:
+        conv.warn(f"Common-cause group “{name}”: alpha_1 is 1, so no failure is shared; skipped.")
+        return None
+    return {"name": name, "members": [m for m in members if m in used], "beta": beta, "alpha": alpha}
 
 
 def _roots(model: _Model) -> list[str]:

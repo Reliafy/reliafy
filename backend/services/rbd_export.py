@@ -948,14 +948,13 @@ class _Script:
             members = list(dict.fromkeys(members))
             if len(members) < 2:
                 continue
-            try:
-                beta = float(g.get("beta"))
-            except (TypeError, ValueError):
-                continue
-            if 0.0 < beta < 1.0:
+            from backend.services import rbd_ccf_models
+
+            beta = rbd_analysis._group_beta(g)
+            if beta is not None and 0.0 < beta < 1.0:
                 # As the app builds it (#210): the rate basis by default; the
-                # beta factor or the multiple Greek letter model (#84).
-                ccf.append((members, {"beta": beta, "mgl": g.get("mgl")}, rbd_analysis.ccf_basis(g)))
+                # beta factor, the multiple Greek letter model (#84) or the alpha factors.
+                ccf.append((members, rbd_ccf_models.model_fields(g), rbd_analysis.ccf_basis(g)))
         return {
             "edges": edges,
             "rel": rel,
@@ -2116,7 +2115,7 @@ def _ccf_imports(ccf) -> set:
     """The names a script's common-cause groups need (#84: MGL as well)."""
     from backend.services import rbd_ccf_models
 
-    return {"CCFGroup"} | {"MGL" if isinstance(g, dict) and rbd_ccf_models.is_mgl(g) else "BetaFactor"
+    return {"CCFGroup"} | {rbd_ccf_models.class_name(g) if isinstance(g, dict) else "BetaFactor"
                            for _, g, _ in ccf}
 
 
@@ -2198,12 +2197,11 @@ def _repairable_ccf(graph: dict, nodes: set) -> list:
     out = []
     for g in graph.get("ccf_groups") or []:
         members = list(dict.fromkeys(m for m in g.get("members") or [] if m in nodes))
-        try:
-            beta = float(g.get("beta"))
-        except (TypeError, ValueError):
-            continue
-        if len(members) >= 2 and 0.0 < beta < 1.0:
-            out.append((members, {"beta": beta, "mgl": g.get("mgl")}, rbd_analysis.ccf_basis(g, repairable=True)))
+        from backend.services import rbd_ccf_models
+
+        beta = rbd_analysis._group_beta(g)
+        if len(members) >= 2 and beta is not None and 0.0 < beta < 1.0:
+            out.append((members, rbd_ccf_models.model_fields(g), rbd_analysis.ccf_basis(g, repairable=True)))
     return out
 
 

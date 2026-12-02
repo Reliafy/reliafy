@@ -1065,7 +1065,10 @@ class _Converter:
             # RePyability's default basis is the probability (a file leaves it out).
             basis = model.get("basis", "probability")
             if letters is None or basis not in ("probability", "rate"):
-                self.note("A common-cause group that isn't a beta-factor or MGL model isn't imported.")
+                self.note("A common-cause group that isn't a beta-factor, MGL or alpha-factor model isn't imported.")
+                continue
+            if letters.get("alpha") and len(letters["alpha"]) != len(set(members)):
+                self.note("An alpha-factor common-cause group whose members aren't all plain blocks isn't imported.")
                 continue
             if letters.get("mgl") and len(letters["mgl"]) != len(set(members)) - 2:
                 self.note("A multiple Greek letter common-cause group whose members aren't all plain blocks "
@@ -1078,6 +1081,10 @@ class _Converter:
             group = {"id": f"ccf-{len(self.ccf) + 1}", "members": list(dict.fromkeys(members)), "beta": beta}
             if letters.get("mgl"):
                 group["mgl"] = letters["mgl"]
+            if letters.get("alpha"):
+                group["alpha"] = letters["alpha"]
+                if letters.get("testing"):
+                    group["testing"] = letters["testing"]
             # Reliafy's default (#210) is the rate for lifetime analysis and the
             # probability in a repairable diagram: the basis is kept only
             # where it differs, so a file Reliafy wrote reads back unchanged.

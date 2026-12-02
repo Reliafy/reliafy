@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { alphaCheck, defaultAlphas, groupWith, impliedBeta, methodOf, methodTag } from "./ccfModels.js";
+
+test("a starting table of alpha factors adds up to 1, one per member", () => {
+  for (const n of [2, 3, 4, 6]) {
+    const a = defaultAlphas(n);
+    assert.equal(a.length, n);
+    assert.ok(Math.abs(a.reduce((s, x) => s + x, 0) - 1) < 1e-9, `${n}: ${a}`);
+    assert.equal(a[0], 0.95);
+  }
+  assert.deepEqual(defaultAlphas(3), [0.95, 0.0333, 0.0167]);
+  assert.deepEqual(defaultAlphas(1), []);
+});
+
+test("alpha factors are checked as the backend checks them", () => {
+  assert.equal(alphaCheck([0.95, 0.035, 0.015], 3).ok, true);
+  assert.equal(alphaCheck([0.95, 0.035, 0.0151], 3).ok, true); // a rounded table, scaled
+  assert.match(alphaCheck([0.95, 0.05], 3).message, /needs 3/);
+  assert.match(alphaCheck([0.9, 0.2, 0.1], 3).message, /add up to 1\.2.*must add up to 1/);
+  assert.match(alphaCheck([0.95, -0.05, 0.1], 3).message, /from 0 to 1/);
+  assert.match(alphaCheck([0.95, "", 0.05], 3).message, /from 0 to 1/);
+  assert.match(alphaCheck([1, 0, 0], 3).message, /no failure is shared/);
+});
+
+test("the beta the alpha factors imply, by testing scheme", () => {
+  assert.ok(Math.abs(impliedBeta([0.95, 0.035, 0.015]) - 0.05) < 1e-12);
+  assert.ok(Math.abs(impliedBeta([0.95, 0.035, 0.015], "non-staggered") - (1 - 0.95 / 1.065)) < 1e-12);
+  assert.ok(Number.isNaN(impliedBeta([])));
+});
+
+test("the group keeps only its own model's settings", () => {
+  const mgl = { id: "g", members: ["a", "b", "c"], beta: 0.1, mgl: [0.3], basis: "probability" };
+  const alpha = groupWith(mgl, { beta: 0.05, basis: "rate", alpha: [0.95, 0.035, 0.015], testing: "non-staggered" });
+  assert.deepEqual(alpha, { id: "g", members: ["a", "b", "c"], beta: 0.05, alpha: [0.95, 0.035, 0.015], testing: "non-staggered" });
+  assert.equal(methodOf(alpha), "alpha");
+  assert.equal(methodTag(alpha), " · alpha factors");
+  const back = groupWith(alpha, { beta: 0.1, basis: "probability", mgl: [0.3] });
+  assert.deepEqual(back, mgl);
+  assert.equal(methodTag(back), " · MGL");
+  const plain = groupWith(back, { beta: 0.1, basis: "rate" });
+  assert.deepEqual(plain, { id: "g", members: ["a", "b", "c"], beta: 0.1 });
+  assert.equal(methodOf(plain), "beta");
+  // Staggered is the default, so it isn't stored.
+  assert.equal("testing" in groupWith(plain, { beta: 0.05, basis: "rate", alpha: [0.95, 0.05] }), false);
+});

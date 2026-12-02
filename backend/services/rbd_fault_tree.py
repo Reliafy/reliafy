@@ -268,9 +268,10 @@ def _develop(
         if not hasattr(group.model, "beta"):
             # A multiple Greek letter group (#84) has a shared cause per set of
             # members, which this tree's one shared event per group can't draw.
+            kind = "alpha factors" if type(group.model).__name__ == "AlphaFactor" else "the multiple Greek letter model"
             raise AnalysisError(
-                "Common-cause group (" + ", ".join(labels.get(m, str(m)) for m in members) + ") uses the multiple "
-                "Greek letter model, which the fault tree doesn't draw yet: it draws beta-factor groups. Its "
+                "Common-cause group (" + ", ".join(labels.get(m, str(m)) for m in members) + f") uses {kind}, "
+                "which the fault tree doesn't draw yet: it draws beta-factor groups. Its "
                 "reliability, with the group, is on the Calculator tab.")
         beta, basis = group.model.beta, group.model.basis
         shared = f"{prefix}ccf:{i}"
