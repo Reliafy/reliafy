@@ -1039,6 +1039,22 @@
         {
           "id": "cox_lewis",
           "name": "Cox-Lewis (log-linear NHPP)"
+        },
+        {
+          "id": "goel_okumoto",
+          "name": "Goel-Okumoto (NHPP)"
+        },
+        {
+          "id": "yamada_delayed_s",
+          "name": "Yamada delayed S-shaped (NHPP)"
+        },
+        {
+          "id": "inflection_s",
+          "name": "Inflection S-shaped (NHPP)"
+        },
+        {
+          "id": "musa_okumoto",
+          "name": "Musa-Okumoto (NHPP)"
         }
       ]
     }
@@ -1070,5 +1086,5 @@
       "applies_to": "Plain continuous distributions, 2-4 components"
     }
   ],
-  "total": 79
+  "total": 83
 }

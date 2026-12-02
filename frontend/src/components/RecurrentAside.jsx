@@ -8,7 +8,8 @@ import { boundText } from "./panel.js";
 import "./RecurrentAside.css";
 import {
   endNumber,
-  ciText, dataText, familyOf, growthReading, pct, perUnit, ratioText, repairTitle, restoresRange, scaledParam,
+  ciText, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, repairTitle, restoresRange,
+  scaledParam,
 } from "../recurrentResults.js";
 
 const sig = (v, n = 3) => formatNumber(v, { sig: n });
@@ -40,12 +41,15 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
     reading = { title: "Repair effectiveness", text: rest.sentence };
   } else if (r.renewal) {
     reading = { title: "As good as new", text: <>{r.renewal.sentence} {r.renewal.method}</> };
+  } else if (r.faults) {
+    reading = faultsReading(r);
   } else {
     reading = growthReading(r);
   }
 
   return (
     <>
+      {r.faults?.finite && <FaultsCard r={r} unit={unit} />}
       {fam !== "renewal" && r.mtbf != null && <NowCard r={r} unit={unit} />}
       {fam === "renewal" && rest && <RepairCard rest={rest} level={ciPct(r)} />}
       {fam === "renewal" && r.next_failure?.units?.length > 0 && <NextCard nf={r.next_failure} unit={unit} onNext={onNext} />}
@@ -103,6 +107,33 @@ function NowCard({ r, unit }) {
              {
                key: "rate", label: "Failure rate", value: `${sig(r.rocof)}${unit ? ` per ${perUnit(unit)}` : ""}`,
                bound: twoSided(r.rocof_ci, r),
+             },
+           ]} />
+  );
+}
+
+// A software growth model's faults: how many are left and expected in all
+// (each with its 90% two-sided interval), how many were found, and the
+// testing that would find 95% of them.
+function FaultsCard({ r, unit }) {
+  const f = r.faults;
+  const to = f.to_share || {};
+  const each = f.per_system ? ", per system" : "";
+  const share = pct(to.share ?? f.share);
+  return (
+    <Panel mode="inline" compact className="life-card" title="Faults"
+           sub={`after ${endNumber(f.at)}${unit ? ` ${unit}` : ""} of testing${each}`}
+           facts={[
+             { key: "left", label: "Left", value: sig(f.remaining), bound: twoSided(f.remaining_ci, r),
+               title: "The faults expected to be left: the expected total less those expected by the end of the test." },
+             { key: "total", label: "Expected in all", value: sig(f.total), bound: twoSided(f.total_ci, r) },
+             { key: "found", label: "Found", value: formatNumber(f.found, { sig: f.per_system ? 3 : 6 }),
+               bound: f.share_found != null ? `${pct(f.share_found)} of the expected total` : null },
+             to.at != null && {
+               key: "to", label: `${share} found by${unit ? ` (${unit})` : ""}`, value: sig(to.at),
+               bound: twoSided(to.ci, r) || (to.reached ? "inside the test" : null),
+               title: to.reached ? `${share} of all faults were expected to be found within the test.`
+                 : `${formatNumber(to.more, { sig: 3 })}${unit ? ` ${unit}` : ""} more testing than so far.`,
              },
            ]} />
   );

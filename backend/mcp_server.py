@@ -1255,8 +1255,24 @@ def _recurrent_evidence(r: dict) -> dict:
         out["systems_vs_model"] = [
             {"system": row["system"], "failures": _sig(row["failures"]), "expected": _sig(row["expected"])}
             for row in rows[:_RESIDUAL_SYSTEMS]]
+    if r.get("faults"):
+        out["faults"] = _faults_evidence(r["faults"])
     out.update(_recurrent_extras(r))
     return out
+
+
+def _faults_evidence(f: dict) -> dict:
+    """A software growth model's faults: the total and those left, each with
+    its 90% two-sided interval, and the testing that finds 95% of them."""
+    if not f.get("finite"):
+        return {"reason": f.get("reason")}
+    to = f.get("to_share") or {}
+    sig_all = lambda v: [_sig(x) for x in v] if v else None  # noqa: E731
+    return {"found": _sig(f.get("found")), "total": _sig(f.get("total")), "total_ci": sig_all(f.get("total_ci")),
+            "remaining": _sig(f.get("remaining")), "remaining_ci": sig_all(f.get("remaining_ci")),
+            "share_found": _sig(f.get("share_found")), "at": _sig(f.get("at")),
+            "time_to_95pct_found": _sig(to.get("at")), "time_to_95pct_ci": sig_all(to.get("ci")),
+            "more_testing_to_95pct": _sig(to.get("more")), "per_system": f.get("per_system")}
 
 
 _CAUSES_LISTED = 12
@@ -8302,7 +8318,9 @@ def fit_recurrent_model(
     ctx: Context,
     model: Annotated[Literal[_RECURRENT_MODEL_IDS], Field(description=(
         "Minimal repair (each repair leaves the system as bad as old): crow_amsaa (power law, the "
-        "reliability-growth model), duane, hpp (constant rate), cox_lewis (log-linear). Covariates on the repair "
+        "reliability-growth model), duane, hpp (constant rate), cox_lewis (log-linear). Software growth (faults "
+        "found in testing; adds faults left): goel_okumoto, yamada_delayed_s, inflection_s, musa_okumoto (no "
+        "faults-left total). Covariates on the repair "
         "rate: pi_nhpp (proportional intensity; needs covariates). Imperfect repair (each repair restores part "
         "of the age; Weibull time to failure): grp_i / grp_ii (generalized renewal, Kijima I / II), ara, ari, "
         "g1. renewal: every repair as good as new, the times between failures from one distribution (dist). "

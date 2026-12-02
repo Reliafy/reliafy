@@ -20,6 +20,12 @@ const NAMES = {
   duane: { alpha: ["Growth shape α"], b: ["Rate constant b"] },
   hpp: { lambda: ["Failure rate λ", "rate"] },
   cox_lewis: { alpha: ["Log-rate intercept α"], beta: ["Log-linear slope β", "rate"] },
+  // Software reliability growth: a, the faults expected in all; b, the rate each is found at.
+  goel_okumoto: { a: ["Faults expected in all a"], b: ["Rate each fault is found b", "rate"] },
+  yamada_delayed_s: { a: ["Faults expected in all a"], b: ["Rate faults are found b", "rate"] },
+  inflection_s: { a: ["Faults expected in all a"], b: ["Rate faults are found b", "rate"],
+    psi: ["Inflection ψ (faults found only once others are fixed)"] },
+  musa_okumoto: { lambda0: ["Failure rate at the start λ₀", "rate"], theta: ["Drop in the rate per failure θ"] },
   renewal: { alpha: ["Scale α", "time"], beta: ["Shape β"], q: ["Share of age kept q (a repair restores 1 − q)"],
     rho: ["Repair efficiency ρ"] },
   g1: { alpha: ["Scale α", "time"], beta: ["Shape β"], q: ["Gap factor q"] },
@@ -325,7 +331,8 @@ export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.len
 // a growth test's is the projection.
 export function planViews(r, { modelId = null, paramsOnly = false } = {}) {
   const projection = modelId && !paramsOnly && !r?.from_params && "projection";
-  const overhaul = modelId && familyOf(r) === "nhpp" && "overhaul";
+  // A software growth model's failures only slow down: no overhaul to time.
+  const overhaul = modelId && familyOf(r) === "nhpp" && !isSoftwareGrowth(r) && "overhaul";
   // Overhaul every X, replace after N (Strategy › Overhaul and replace, the same tool): beside the overhaul interval.
   const replace = overhaul && "replace";
   const ids = [
@@ -434,6 +441,10 @@ export function recurrentAnswer(r, { saved = null } = {}) {
   } else {
     add(r?.model?.id === "hpp" || r?.baseline?.id === "hpp" ? "Constant failure rate" : r?.model?.name);
     add(fam === "regression" ? strongestCoefficient(r) : shapeWords(r));
+    if (r?.faults?.finite && r.faults.remaining != null) {
+      add(`about ${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`
+        + `${ciText(r.faults.remaining_ci) ? ` (${ciPct(r)} two-sided range ${ciText(r.faults.remaining_ci)})` : ""}`);
+    }
     add(mtbfWords(r));
   }
   const ranked = r?.selection?.candidates?.length;
@@ -551,4 +562,72 @@ export function systemsCheck(r) {
     words: `Largest excess: ${top.system}, ${what} (${pw}: how often that many or more arise by chance for one system; `
       + `with ${n} systems to pick from, compare it with ${formatNumber(0.05 / n, { sig: 2 })}).`,
   };
+}
+
+// The software reliability growth models (faults found in testing): their
+// result carries ``faults``. Goel-Okumoto and the S-shaped ones have a
+// finite number of faults; Musa-Okumoto's failures go on, only slower.
+export const SOFTWARE_GROWTH = ["goel_okumoto", "yamada_delayed_s", "inflection_s", "musa_okumoto"];
+export const isSoftwareGrowth = (r) => familyOf(r) === "nhpp" && SOFTWARE_GROWTH.includes(r?.model?.id);
+
+// A count or a time with its sentence-form interval: "3.02 (1 to 9.1, 90% two-sided)".
+function withRange(v, ci, level, unit = "") {
+  const u = unit ? ` ${unit}` : "";
+  const value = formatNumber(v, { sig: 3 });
+  if (!ci || !Number.isFinite(ci[0]) || !Number.isFinite(ci[1])) return `${value}${u}`;
+  return `${value}${u} (${formatNumber(ci[0], { sig: 3 })} to ${formatNumber(ci[1], { sig: 3 })}${u}, ${levelPct(level)} two-sided)`;
+}
+
+// A software growth model's faults in words, the answer first: how many are
+// left of how many in all, how many were found by the end of the test, and
+// the testing that would find 95% of them. { title, text }, or null for a
+// result without ``faults``.
+export function faultsReading(r) {
+  const f = r?.faults;
+  if (!f) return null;
+  if (!f.finite) return { title: "Faults left", text: f.reason || "This model has no total number of faults." };
+  const unit = String(r?.unit || "").trim().toLowerCase();
+  const level = f.level ?? r?.ci_level;
+  const each = f.per_system ? " per system" : "";
+  const found = f.per_system ? formatNumber(f.found, { sig: 3 }) : formatNumber(f.found, { sig: 4 });
+  const at = `${formatNumber(f.at, { sig: 4 })}${unit ? ` ${unit}` : ""}`;
+  const parts = [
+    `About ${formatNumber(f.remaining, { sig: 3 })} faults are left${each}`
+      + `${ciText(f.remaining_ci) ? ` (${formatNumber(f.remaining_ci[0], { sig: 3 })} to ${formatNumber(f.remaining_ci[1], { sig: 3 })}, ${levelPct(level)} two-sided)` : ""}`
+      + `, of ${formatNumber(f.total, { sig: 3 })} expected in all.`,
+    `${found} found${each} by ${at}${f.share_found != null ? ` (${pct(f.share_found)} of the expected total)` : ""}.`,
+  ];
+  const to = f.to_share;
+  if (to?.at != null) {
+    const share = pct(to.share ?? f.share);
+    parts.push(to.reached
+      ? `${share} of all faults were expected to be found by ${withRange(to.at, to.ci, level, unit)}, inside the test.`
+      : `Testing to ${withRange(to.at, to.ci, level, unit)} would find ${share} of all faults: ${formatNumber(to.more, { sig: 3 })}${unit ? ` ${unit}` : ""} more.`);
+  }
+  return { title: "Faults left", text: parts.join(" ") };
+}
+
+// A software growth model's expected failures N(t) and failure rate λ(t) in
+// closed form, from its parameters (SurPyval's forms), so the Calculator
+// reads them past the end of the test too. null for any other model.
+export function growthCurve(r) {
+  if (!isSoftwareGrowth(r)) return null;
+  const p = Object.fromEntries((r.params || []).map((q) => [q.name, Number(q.value)]));
+  const id = r.model.id;
+  if (id === "goel_okumoto" && p.a > 0 && p.b > 0) {
+    return { mcf: (t) => -p.a * Math.expm1(-p.b * t), rocof: (t) => p.a * p.b * Math.exp(-p.b * t) };
+  }
+  if (id === "yamada_delayed_s" && p.a > 0 && p.b > 0) {
+    return { mcf: (t) => p.a * (1 - (1 + p.b * t) * Math.exp(-p.b * t)), rocof: (t) => p.a * p.b * p.b * t * Math.exp(-p.b * t) };
+  }
+  if (id === "inflection_s" && p.a > 0 && p.b > 0 && p.psi > -1) {
+    return {
+      mcf: (t) => (p.a * -Math.expm1(-p.b * t)) / (1 + p.psi * Math.exp(-p.b * t)),
+      rocof: (t) => { const e = Math.exp(-p.b * t); return (p.a * p.b * (1 + p.psi) * e) / ((1 + p.psi * e) ** 2); },
+    };
+  }
+  if (id === "musa_okumoto" && p.lambda0 > 0 && p.theta > 0) {
+    return { mcf: (t) => Math.log1p(p.lambda0 * p.theta * t) / p.theta, rocof: (t) => p.lambda0 / (1 + p.lambda0 * p.theta * t) };
+  }
+  return null;
 }

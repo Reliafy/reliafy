@@ -63,6 +63,10 @@ const MODEL_DESC = {
   duane: "Duane growth model — cumulative MTBF against time as a power law. Fitted by maximum likelihood (not a straight line through the Duane plot), so its curve matches Crow-AMSAA's.",
   hpp: "Homogeneous Poisson — a constant failure rate with no trend; the null model.",
   cox_lewis: "Cox-Lewis log-linear NHPP — the rate changes by a fixed proportion per unit time. β above 0: failures come faster over time; below 0, slower.",
+  goel_okumoto: "Goel-Okumoto software reliability growth — a finite number of faults, each found at the same rate as testing goes on. Gives the faults left and the testing to find 95% of them.",
+  yamada_delayed_s: "Yamada delayed S-shaped software growth — faults are found slowly at first, then faster, then tail off. Gives the faults left.",
+  inflection_s: "Inflection S-shaped software growth — between Goel-Okumoto and an S-shaped curve, with one more parameter. Gives the faults left; needs more failures found.",
+  musa_okumoto: "Musa-Okumoto software growth — each failure fixed lowers the rate by the same proportion, and failures never quite stop. Gives the failure rate now, but no faults-left total.",
 };
 
 const STEPS = ["Source", "Model", "Result"];
@@ -470,7 +474,7 @@ export default function RecurrentNewPage() {
               ) : (
                 <span className="dz-big">Drop a CSV or Excel file here or <strong>click to browse</strong></span>
               )}
-              <span className="dz-hint">one row per failure: system · its age at the failure · optional end of record</span>
+              <span className="dz-hint">one row per failure (or fault found): system · its age or test time at the failure · optional end of record</span>
               <input ref={inputRef} type="file" accept={`.csv,text/csv,${SPREADSHEET_ACCEPT}`} hidden
                      onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
