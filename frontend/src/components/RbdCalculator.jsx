@@ -42,7 +42,7 @@ import { AT_TIME_NOTE, atTimeLead } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
-import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundSentence, timeInWords, upDownSplit } from "../rbdCalcText.js";
+import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundSentence, reliabilityBoundOf, reliabilityRow, reliabilitySentence, failureSentence, timeInWords, upDownSplit } from "../rbdCalcText.js";
 import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { importanceRows } from "../rbdImportance.js";
@@ -148,9 +148,10 @@ function AnswerAtTime({ result, t, now, survived }) {
   const r = interp(result.time, result.system.sf, Number(t));
   const a = answerAtTime({ r, t, unit: result.unit, now, survived });
   if (!a) return null;
+  // The stated chance of surviving gets its one-sided lower bound (the app's rule: the complement of
+  // a chance of failing); the failure probability the matching upper one. The band drawn stays two-sided.
   const band = result.band;
-  const lo = hasBand(band) ? interp(result.time, band.sf_lower, Number(t)) : null;
-  const hi = hasBand(band) ? interp(result.time, band.sf_upper, Number(t)) : null;
+  const bound = hasBand(band) ? reliabilityBoundOf(band, (ys) => interp(result.time, ys, Number(t))) : null;
   // A per-demand fit's one-sided bound carried through (rbd_one_shot): its own line.
   const shot = result.one_shot_bound;
   const shotLow = shot?.sf_lower ? interp(result.time, shot.sf_lower, Number(t)) : null;
@@ -159,17 +160,12 @@ function AnswerAtTime({ result, t, now, survived }) {
       <span className="rbd-answer-name">{result.kind === "first_failure" ? `Chance of no stoppage over ${a.over}` : `Reliability over ${a.over}`}</span>
       <span>
         <b className="rbd-answer-value">{a.reliability}</b>
-        {lo != null && hi != null && band.level && (
-          <span className="muted"> ({formatReliability(lo)} to {formatReliability(hi)}, {Math.round(band.level * 100)}% two-sided)</span>
-        )}
+        {bound && <span className="muted"> ({reliabilitySentence(bound)})</span>}
       </span>
       <span className="rbd-answer-words">
         {a.failure}
-        {/* The failure probability's range too, from the same band (it was shown without one). */}
-        {lo != null && hi != null && band.level && 1 - lo >= 1e-6 && (
-          <span className="muted"> Its range: {formatProbability(1 - hi)} to {formatProbability(1 - lo)},{" "}
-            {Math.round(band.level * 100)}% two-sided.</span>
-        )}
+        {/* The failure probability's bound too, from the same draws (the upper side). */}
+        {bound && 1 - bound.value >= 1e-6 && <span className="muted"> Its bound: {failureSentence(bound)}.</span>}
       </span>
       {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
           cumulative wear give different answers) and what is held at the fitted range, by the number. */}
@@ -328,12 +324,9 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const sysAtT = t == null ? null : interp(x, sysY, Number(t));
   // Confidence band (#103), when asked for: shaded under the system curve.
   const band = result.band || null;
-  const bandAtT =
-    hasBand(band) && t != null
-      ? (active === "sf"
-          ? { lower: interp(x, band.sf_lower, Number(t)), upper: interp(x, band.sf_upper, Number(t)) }
-          : { lower: 1 - interp(x, band.sf_upper, Number(t)), upper: 1 - interp(x, band.sf_lower, Number(t)) })
-      : null;
+  // R(t)'s one-sided lower bound (F(t)'s upper one), the app's rule for a chance of surviving or failing.
+  const boundAtT = hasBand(band) && t != null && t !== ""
+    ? reliabilityBoundOf(band, (ys) => interp(x, ys, Number(t))) : null;
 
   // System curve plus a faint dotted curve per node.
   const traces = [
@@ -445,7 +438,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             {active === "sf" ? "R" : "F"}(t={t ?? "—"}
             {cond ? ` | ${sLabel}` : ""})
           </div>
-          <BandInterval band={band} interval={bandAtT} />
+          {boundAtT && <div className="rbd-band-iv" title="One-sided bound from the fitted blocks' parameter uncertainty: the cautious side">{reliabilityRow(boundAtT, active)}</div>}
         </div>
         <div className="stat" title="The blocks in the diagram (Input, Output and junctions aside); a Series or Parallel (n identical) block counts once, with its units below">
           <div className="value">{counts.blocks}</div>

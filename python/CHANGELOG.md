@@ -4,6 +4,11 @@
 
 Needs a server on the same release.
 
+- **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
+  `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
+  one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`
+  with `confidence` adds `lower_bound` to each `reliability_at` row (the diagram's results carry `band.sf_bound`);
+  `analyse predict_joint` adds `survival_lower` (with `survival_lower_level`) beside the two-sided `survival_ci`.
 - **Time to the first system failure of a repairable diagram**: `analyse rbd` takes `first_failure` (with
   `times`, `target_reliability`, `confidence`, `b_lives` and `current_state`, as for a non-repairable diagram):
   the reliability instead of the availability, repairs of redundant blocks before the first failure counted.

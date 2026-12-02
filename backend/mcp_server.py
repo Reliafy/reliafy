@@ -2574,36 +2574,37 @@ def _cb_pairs(cb) -> list:
 
 
 def _reliability_bounds(db, m, ts: list[float], owners, ev: dict, confidence: float):
-    """``(reliability_bounds, failure_bounds, note)`` at ``ts`` — both lists of
-    ``[lower, upper]``, or both None with the note saying why."""
+    """``(reliability_bounds, failure_bounds, one_sided, note)`` at ``ts``: the two-sided intervals as
+    lists of ``[lower, upper]`` and ``one_sided`` = ``(reliability_lower, failure_upper)``, the bounds to
+    quote by the app's rule; all None with the note saying why."""
     level = f"{confidence * 100:g}%"
     results = m.results or {}
     dist_id = results.get("distribution_id") or m.distribution_id
     if dist_id == fitting.MIXTURE_ID:
-        return None, None, f"No {level} bounds: a mixture fit has no covariance matrix to base them on."
+        return None, None, None, f"No {level} bounds: a mixture fit has no covariance matrix to base them on."
     if m.kind == "nonparametric":
-        return None, None, (f"No {level} bounds: this is a non-parametric model, whose values here are "
+        return None, None, None, (f"No {level} bounds: this is a non-parametric model, whose values here are "
                             "interpolated on its stored curve, so bounds at exactly these times wouldn't match "
                             "them. The app's calculator draws its pointwise band.")
     if (m.spec or {}).get("params_only"):
-        return None, None, (f"No {level} bounds: this model was saved from parameters alone, without the data "
+        return None, None, None, (f"No {level} bounds: this model was saved from parameters alone, without the data "
                             "they were fitted to, so there's no covariance matrix to base them on. Save it "
                             "with its data (or fit it in Reliafy) for bounds.")
     if m.kind not in ("distribution", "discrete", "regression", fitting.more_models.FLEXIBLE_KIND) \
             or ev["method"] != "exact":
-        return None, None, f"No {level} bounds: confidence bounds aren't available for this {m.kind} model."
+        return None, None, None, f"No {level} bounds: confidence bounds aren't available for this {m.kind} model."
     try:
         entry = fitting._MODEL_STORE.get(models_service._live_cache_id(db, m.id, owners))
     except (models_service.ModelNotFound, fitting.ModelNotFound, FitError):
         entry = None
     live = (entry or {}).get("model")
     if live is None:
-        return None, None, (f"No {level} bounds: the data this model was fitted to is no longer available, "
+        return None, None, None, (f"No {level} bounds: the data this model was fitted to is no longer available, "
                             "so its covariance can't be recovered.")
     if m.kind == "regression" and not regression_bands.has_bands(live):
-        return None, None, f"No {level} bounds. {regression_bands.no_bands_note(results) or ''}".strip()
+        return None, None, None, f"No {level} bounds. {regression_bands.no_bands_note(results) or ''}".strip()
     if not hasattr(live, "cb"):
-        return None, None, (f"No {level} bounds: this model type ({results.get('distribution') or dist_id}) "
+        return None, None, None, (f"No {level} bounds: this model type ({results.get('distribution') or dist_id}) "
                             "doesn't provide covariance-based confidence bounds.")
     t = np.asarray(ts, dtype=float)
     alpha = 1.0 - confidence
@@ -2614,16 +2615,22 @@ def _reliability_bounds(db, m, ts: list[float], owners, ev: dict, confidence: fl
         with np.errstate(all="ignore"):
             r = _cb_pairs(live.cb(*args, on="sf", alpha_ci=alpha, bound="two-sided"))
             f = _cb_pairs(live.cb(*args, on="ff", alpha_ci=alpha, bound="two-sided"))
+            # The bounds to quote (the app's rule): a chance of surviving one-sided lower, of failing upper.
+            r1 = [_finite(v) for v in np.ravel(np.asarray(live.cb(*args, on="sf", alpha_ci=alpha, bound="lower"),
+                                                          dtype=float))]
+            f1 = [_finite(v) for v in np.ravel(np.asarray(live.cb(*args, on="ff", alpha_ci=alpha, bound="upper"),
+                                                          dtype=float))]
     except Exception as exc:  # noqa: BLE001 - e.g. no covariance (singular fit), non-MLE fit
         reason = str(exc).strip() or type(exc).__name__
-        return None, None, f"No {level} bounds: SurPyval can't compute them for this fit ({reason})."
-    note = (f"reliability_bounds / failure_bounds are two-sided {level} Fisher-matrix (Wald / delta-method) "
-            "confidence bounds from the fit's covariance — the same method as the app's confidence band — "
-            "computed at exactly these times.")
+        return None, None, None, f"No {level} bounds: SurPyval can't compute them for this fit ({reason})."
+    note = (f"Quote reliability_lower (a {level} one-sided lower bound: at least this likely to survive) and "
+            f"failure_upper ({level} one-sided upper), the app's rule; reliability_bounds / failure_bounds are "
+            f"the two-sided {level} intervals (the app's plotted band). All Fisher-matrix (Wald / delta-method) "
+            "from the fit's covariance, at exactly these times.")
     if m.kind == "regression":
         note += (" For this regression model they're at the covariate values used, as the app's calculator "
                  "draws its band.")
-    return r, f, note
+    return r, f, (r1, f1), note
 
 
 def _reliability_along(db, m, times, owners, schedule, covariates, conditional_age, confidence) -> dict:
@@ -2756,10 +2763,10 @@ def reliability_at(
         description="Proportional-hazards models only: covariate values by name (see get kind model). Any not "
                     "given use the fit's default (the training-data mean); the response says which.")] = None,
     confidence: Annotated[Optional[float], Field(
-        gt=0, lt=1, description="Optional two-sided confidence level, e.g. 0.9 or 0.95. Adds reliability_bounds "
-                                "and failure_bounds [lower, upper] at each time (the app's Fisher-matrix "
-                                "confidence bounds); null, with bounds_note saying why, where the model has "
-                                "none.")] = None,
+        gt=0, lt=1, description="Optional confidence level, e.g. 0.9. Adds at each time reliability_lower (one-sided "
+                                "lower: quote this) and failure_upper (one-sided upper), plus the two-sided "
+                                "reliability_bounds and failure_bounds [lower, upper] (the app's Fisher-matrix "
+                                "bounds); null, with bounds_note saying why, where the model has none.")] = None,
     covariate_schedule: Annotated[Optional[list[dict[str, Any]]], Field(
         min_length=1, max_length=50,
         description="Regression models only: covariates that change over time, as change-points "
@@ -2774,8 +2781,8 @@ def reliability_at(
 ) -> dict[str, Any]:
     """A saved non-repairable model at given times: R(t), F(t), hazard, cumulative hazard and density;
     conditional_age adds the chance a unit that age survives a further t. Parametric models are exact,
-    non-parametric and mixtures interpolated (method says which). confidence adds two-sided bounds on R(t) and
-    F(t) (null with bounds_note where a model has none). Regression models take covariates (or a
+    non-parametric and mixtures interpolated (method says which). confidence adds R(t)'s one-sided lower bound
+    and F(t)'s upper one, with the two-sided intervals (null with bounds_note where a model has none). Regression models take covariates (or a
     covariate_schedule that changes over time) and add `life` at them: B-lives with lower bounds and the MTTF."""
     user, db = _caller(ctx), _db()
     owners = _owners(user["uid"])
@@ -2870,9 +2877,12 @@ def reliability_at(
                          "categorical one). Pass `covariates` to evaluate other conditions.")
     out["note"] = " ".join(notes)
     if confidence is not None:
-        r_bounds, f_bounds, bounds_note = _reliability_bounds(
+        r_bounds, f_bounds, one_sided, bounds_note = _reliability_bounds(
             db, m, ts, owners, ev, float(confidence))
+        r_low, f_up = one_sided or (None, None)
         for i, p in enumerate(points):
+            p["reliability_lower"] = r_low[i] if r_low else None
+            p["failure_upper"] = f_up[i] if f_up else None
             p["reliability_bounds"] = r_bounds[i] if r_bounds else None
             p["failure_bounds"] = f_bounds[i] if f_bounds else None
         out["confidence"] = float(confidence)
@@ -3532,7 +3542,7 @@ def predict_joint(
     unit_covariates: Annotated[Optional[dict[str, float]], Field(description=(
         "Instead of unit_id: the unit's covariates, {name: value}."))] = None,
 ) -> dict[str, Any]:
-    """A unit's updating risk from a saved joint model: survival over the model's horizons with 90% bounds, and
+    """A unit's updating risk from a saved joint model: survival over the model's horizons (survival_lower: 90% one-sided), and
     median remaining life ('not reached' when it never falls to a half — never a mean)."""
     user, db = _caller(ctx), _db()
     m = _joint_model(db, model_id, _owners(user["uid"]))
@@ -3564,6 +3574,11 @@ def predict_joint(
         "unit": (m.results or {}).get("unit"), "age_now": v.get("age"), "covariates": v.get("covariates"),
         "n_readings": len(v.get("markers") or []),
         "survival": dict(zip(h.get("labels") or [], v.get("survival") or [])),
+        # The bound to quote on a chance of surviving (the app's rule): 90% one-sided lower, the horizon's
+        # risk_upper turned round; survival_ci is the plotted band's two-sided 90% interval.
+        "survival_lower": ({label: _finite(1.0 - u) for label, u in zip(h.get("labels") or [], v["risk_upper"])
+                            if u is not None} if v.get("risk_upper") else None),
+        "survival_lower_level": 0.9 if v.get("risk_upper") else None,
         "survival_ci": band or None,
         "survival_ci_level": 0.9 if band else None,
         "median_remaining_life": v.get("median_remaining") if v.get("median_reached") else "not reached",
@@ -5254,6 +5269,14 @@ def _downsample(xs, ys, n: int = 21) -> list[dict]:
     return [{"t": _finite(xs[i]), "reliability": _finite(ys[i])} for i in idx]
 
 
+def _band_at(xs, ys, t) -> float | None:
+    """A band's value at ``t``, read off its grid (None where the band has no value there)."""
+    pts = [(float(x), float(y)) for x, y in zip(xs, ys) if x is not None and y is not None]
+    if not pts or t is None:
+        return None
+    return _finite(np.interp(float(t), [p[0] for p in pts], [p[1] for p in pts]))
+
+
 def _labelled(values: dict, labels: dict) -> dict:
     return {labels.get(k, k): v for k, v in (values or {}).items()}
 
@@ -5294,6 +5317,12 @@ def _reliability_summary(result: dict, graph: dict, times: list[float] | None,
         # Evaluated exactly at each time by the analysis (not read off the curve).
         at = result["at"]
         out["reliability_at"] = [{"t": x, "reliability": _finite(y)} for x, y in zip(at["t"], at["sf"])]
+        bound = (result.get("band") or {}).get("sf_bound")
+        if bound and len(bound) == len(t):
+            # The fitted blocks' one-sided lower bound at `confidence.level` (the app's rule for a chance of
+            # surviving), read off the band's grid: "at least this likely".
+            for row in out["reliability_at"]:
+                row["lower_bound"] = _band_at(t, bound, row["t"])
     if result.get("conditional_age"):
         out["conditional_age"] = result["conditional_age"]
     if result.get("ccf"):
@@ -5323,7 +5352,7 @@ def _as_of_now_summary(result: dict, labels: dict) -> dict:
             "level": band.get("level"), "n_draws": band.get("n_draws"),
             # Lives (MTTF, B-lives, design life): quote `bound`, the one-sided lower bound at `level`.
             "lives": "quote bound (one-sided lower at level); lower-upper is the two-sided interval. "
-                     "targets.reliability carries a one-sided lower bound too",
+                     "A reliability (reliability_at.lower_bound, targets.reliability bound) is one-sided lower too",
             "method": "the values are exact; each bound comes from n_draws draws of the fitted blocks' "
                       "parameters, each draw worked out exactly",
             "mttf": band.get("mttf"), "b_life": band.get("blife"),

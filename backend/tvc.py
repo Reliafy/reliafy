@@ -706,7 +706,12 @@ def evaluate_points(model, fields: list, schedule, times, *, conditional_age: Op
         alpha = 1.0 - float(confidence)
         r, note = _bounds(model, t, sched, "sf", alpha, "two-sided")
         f, _ = _bounds(model, t, sched, "ff", alpha, "two-sided")
+        # The bounds to quote (the app's rule): a chance of surviving one-sided lower, of failing one-sided upper.
+        r1, _ = _bounds(model, t, sched, "sf", alpha, "lower")
+        f1, _ = _bounds(model, t, sched, "ff", alpha, "upper")
         for k, p in enumerate(points):
+            p["reliability_lower"] = r1["lower"][k] if r1 and r1["lower"] else None
+            p["failure_upper"] = f1["upper"][k] if f1 and f1["upper"] else None
             p["reliability_bounds"] = [r["lower"][k], r["upper"][k]] if r else None
             p["failure_bounds"] = [f["lower"][k], f["upper"][k]] if f else None
         out["bounds_note"] = note

@@ -189,12 +189,13 @@ def _fit_on(m, db, p, position_id, data, method, prior, distribution, modes, tex
     if method == "mle":
         result, model = _mle(p, rows, counts, distribution, unit, data, cls)
         c = result.get("curves") or {}
+        live_id = result.pop("_live_id", None)
         if age and c.get("x") and c.get("sf"):
-            # Reliability at the age asked, read off the fitted curve (and its 90% band).
+            # Reliability at the age asked, read off the fitted curve, with its 90% one-sided lower bound at
+            # exactly that age (the app's rule for a chance of surviving; the plotted band stays two-sided).
             t = float(age)
-            at = lambda ys: float(np.interp(t, c["x"], ys)) if ys else None  # noqa: E731
-            result["at_age"] = {"age": t, "reliability": at(c["sf"]), "lower": at(c.get("sf_lower")),
-                                "upper": at(c.get("sf_upper"))}
+            result["at_age"] = {"age": t, "reliability": float(np.interp(t, c["x"], c["sf"])),
+                                "lower": _sf_lower_at(live_id, t), "upper": None, "bound": "lower"}
     else:
         if prior.get("kind") == "class":
             # The class's other positions: this one's own history is the data, so it isn't in the prior too.
@@ -318,6 +319,21 @@ def _class_prior(sp, distribution: str, class_rows: list[dict], trust: str, cls:
     return base, priors, extra
 
 
+def _sf_lower_at(live_id, t: float):
+    """The 90% one-sided lower bound on the reliability at ``t`` (SurPyval's ``cb``, bound="lower"), or
+    None where the fit has none."""
+    from backend import fitting
+
+    if not live_id:
+        return None
+    try:
+        lower = fitting.confidence_bounds(live_id, on="sf", bound="lower", at=[t]).get("lower")
+    except Exception:  # noqa: BLE001 - the answer stands without its bound
+        return None
+    v = lower[0] if lower else None
+    return float(v) if v is not None and np.isfinite(v) else None
+
+
 def _mle(p, rows: list[dict], counts: dict, distribution: str, unit: str, data: str, cls):
     """A plain fit (maximum likelihood) in the shape the dialog shows, with 90% confidence bounds."""
     import pandas as pd
@@ -378,6 +394,7 @@ def _mle(p, rows: list[dict], counts: dict, distribution: str, unit: str, data: 
         "mean": {"point": mttf.get("value"), "lower": mttf.get("lower"), "upper": None, "bound": "lower",
                  "level": life.get("confidence"), "kind": "confidence"} if mttf else None,
         "curves": out_curves, "words": words, "can_save": True,
+        "_live_id": (res.get("functions") or {}).get("model_id"),
         "label": f"{p['name']}: plain fit to {_words_for_data(data, cls)}",
     }
     return result, None

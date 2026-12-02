@@ -589,6 +589,15 @@ def _interval(values: np.ndarray, level: float, life: bool = False) -> dict:
     return out
 
 
+def sf_bound(drawn, level: float) -> list:
+    """The one-sided lower bound at ``level`` on the reliability at each time, from RePyability's
+    summary of its draws (``drawn``, an ``UncertaintyResult``): the draws' ``1 - level`` percentile,
+    read the same way as its two-sided ``interval``, so it is exactly the lower end of the two-sided
+    interval at ``2 * level - 1`` (90% one-sided = the 80% band's lower end)."""
+    with np.errstate(all="ignore"):
+        return ra._clean(drawn.percentile(100.0 * (1.0 - level)))
+
+
 def system_band(
     graph: dict,
     rbd,
@@ -644,6 +653,8 @@ def system_band(
         "fixed": collector.fixed,
         "sf_lower": None,
         "sf_upper": None,
+        "sf_bound": None,
+        "sf_bound_side": LIFE_BOUND,
         "mttf": None,
         "blife": None,
         **({"design_life": None} if target is not None else {}),
@@ -656,6 +667,9 @@ def system_band(
     lower, upper = band.interval(level)
     out["sf_lower"] = ra._clean(lower)
     out["sf_upper"] = ra._clean(upper)
+    # The stated answer's bound (the app's rule): a chance of surviving gets a one-sided lower bound at
+    # ``level`` — "at least this likely to survive" — while the band drawn stays two-sided.
+    out["sf_bound"] = sf_bound(band, level)
 
     # MTTF / B-lives per draw, over a grid long enough for the draws to decay.
     life = _life_grid(drawn, float(grid[-1]) if grid[-1] > 0 else 1.0, s, n)

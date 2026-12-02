@@ -64,7 +64,8 @@ export function bandTraces(band, x, active) {
     {
       x, y: upper, mode: "lines", type: "scatter", line: { width: 0 },
       fill: "tonexty", fillcolor: BAND_FILL,
-      name: `${pct(band.level)} ${bandWord(band)} band`, hoverinfo: "skip",
+      // The band drawn is two-sided (the stated answers carry their one-sided bound), and says so.
+      name: `${pct(band.level)} ${bandWord(band)} band (two-sided)`, hoverinfo: "skip",
     },
   ];
 }
@@ -111,11 +112,12 @@ export function BandNote({ band }) {
         </p>
       ) : (
         <p>
-          <b>Shaded: {pct(band.level)} {bandWord(band)} band</b> from {band.n_draws?.toLocaleString()} draws of
+          <b>Shaded: {pct(band.level)} two-sided {bandWord(band)} band</b> from {band.n_draws?.toLocaleString()} draws of
           the fitted models' parameters ({band.kind === "credible" ? "from each Bayesian update's posterior"
             : band.kind === "mixed" ? "from each fit's covariance, and each Bayesian update's posterior"
             : "from each fit's covariance"}). Blocks using the same saved
-          model share each draw. The values shown are exact; each bound is read off the draws, each draw worked
+          model share each draw. The stated reliability and lives take the band's cautious side instead: a one-sided
+          lower bound at {pct(band.level)} (at least this likely to survive, at least this long). The values shown are exact; each bound is read off the draws, each draw worked
           out exactly, so it can move a little from run to run with a different seed. Carrying uncertainty:{" "}
           {[...byModel].map(([model, labels]) => `${labels.join(", ")} (${model})`).join(" · ")}.
         </p>

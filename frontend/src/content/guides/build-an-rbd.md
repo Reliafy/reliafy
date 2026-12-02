@@ -355,8 +355,12 @@ the box holds the automatic time), a note above the table says so, with a
 
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
-least that long, 90% sure), as on a model's page, and the reliability curve a
-two-sided 90% band. Say a drive train is a bearing and a motor, each fitted to
+least that long, 90% sure), as on a model's page. So does the reliability
+over the time in **Evaluate at t**, a chance of surviving: "Reliability over the
+first 2,000 hours 0.9359 (at least 0.8921, 90% one-sided)", and the R(t) card
+shows "≥ 0.8921 · 90% one-sided" (switched to F(t), "≤ 0.108 · 90% one-sided",
+the cautious side of a chance of failing). The shaded band on the curve is
+two-sided 90%, and its legend says so. Say a drive train is a bearing and a motor, each fitted to
 its own lives, and a coupling from a supplier's MTBF: its B10 life is 2,657
 hours, and the B10 card adds "≥ 1,880 hours · 90% one-sided", because the
 bearing and motor fits are uncertain. The coupling, typed in by hand, is held

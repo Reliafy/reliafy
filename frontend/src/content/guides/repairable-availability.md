@@ -214,7 +214,9 @@ into a repair.
 The note under the answer says how it was worked out. Blocks in series (any life models) or exponential lives and
 repairs are exact and free. Anything else is simulated, from thousands of histories: that's Pro, and the Free plan
 gets the quick, time-capped run. A confidence band from fitted blocks comes with the exact answer; tick
-**Confidence band** as on a non-repairable diagram.
+**Confidence band** as on a non-repairable diagram. The chance of no stoppage then gets a 90% one-sided
+lower bound (at least this likely to run the time without a stoppage), and the lives theirs; the shaded
+band on the curve is two-sided 90%.
 
 ## Reading the results
 

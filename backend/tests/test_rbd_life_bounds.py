@@ -118,3 +118,33 @@ def test_reliability_at_a_time_gets_its_one_sided_lower_bound(result, package):
     assert row["lower"] < row["bound"] < row["value"] < row["upper"]
     pkg = package.sf_uncertainty(2000.0, n_draws=4000, seed=1)
     assert row["bound"] == pytest.approx(float(np.ravel(pkg.percentile(10))[0]), abs=0.01)
+
+
+def test_the_reliability_curve_carries_its_one_sided_lower_bound(result):
+    """The R(t) answer the Calculator states (Evaluate at t) takes the one-sided lower bound along the
+    curve, ``sf_bound``: the draws' 10th percentile, the 80% two-sided band's lower end; the band drawn
+    stays 90% two-sided."""
+    band = result["band"]
+    assert band["sf_bound_side"] == "lower"
+    bound, lo, hi = (np.asarray(band[k], dtype=float) for k in ("sf_bound", "sf_lower", "sf_upper"))
+    sf = np.asarray(result["system"]["sf"], dtype=float)
+    assert bound.shape == sf.shape
+    # Above the old two-sided 90% lower end (a 95% one-sided bound), below the point value.
+    assert np.all(lo <= bound + 1e-12) and np.all(bound <= sf + 1e-9) and np.all(sf <= hi + 1e-9)
+    # The same draws' target row at 2,000 h agrees with the curve read there (the grid is fine).
+    row = band["targets"]["reliability"][0]
+    assert float(np.interp(2000.0, result["time"], bound)) == pytest.approx(row["bound"], abs=3e-3)
+    # One-sided 90% = the two-sided 80% band's lower end (the same seed, so the same draws).
+    eighty = analyze(_train(), resolve_model=_resolve, band={"level": 0.8})["band"]
+    assert np.asarray(eighty["sf_lower"], dtype=float) == pytest.approx(bound, abs=1e-12)
+    # And a real move: at 2,000 h the stated bound is above the old two-sided lower end.
+    assert float(np.interp(2000.0, result["time"], bound)) > float(np.interp(2000.0, result["time"], lo)) + 1e-3
+
+
+def test_mcp_reliability_at_reads_the_one_sided_bound(result):
+    from backend.mcp_server import _reliability_summary
+
+    res = {**result, "at": {"t": [2000.0], "sf": [result["band"]["targets"]["reliability"][0]["value"]]}}
+    row = _reliability_summary(res, _train(), [2000.0])["reliability_at"][0]
+    assert row["lower_bound"] == pytest.approx(float(np.interp(2000.0, result["time"], result["band"]["sf_bound"])))
+    assert row["lower_bound"] < row["reliability"]
