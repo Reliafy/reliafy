@@ -7,6 +7,7 @@ import {
 } from "../taskMeasurement.js";
 import "./TaskMeasurement.css";
 import { Radio, Select } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Loading from "./ui/Loading.jsx";
 
 const CALENDAR_UNITS = ["days", "weeks", "months", "years"];
@@ -27,9 +28,8 @@ function LastDoneReading({ name, lastDone, unit, estimate, mode, value, disabled
                <span>Enter it</span>
                {mode === "enter" && (
                  <span className="tm-num">
-                   <input type="number" className="ctl" inputMode="decimal" step="any" value={value} disabled={disabled} autoFocus
-                          aria-label={`Reading when it was last done, in ${unit}`} onChange={(e) => onValue(e.target.value)} />
-                   <span>{unit}</span>
+                   <QuantityInput label={`Reading when it was last done, in ${unit}`} suffix={unit || null} chars={8} value={value}
+                                  disabled={disabled} autoFocus onChange={onValue} />
                  </span>
                )}
              </>} />
@@ -174,11 +174,9 @@ function MoveChoice({ view, there, state, many, disabled, onState }) {
       {state.mode === "calendar" && (
         <div className="tm-sub tm-num">
           <span>Every</span>
-          <input type="number" className="ctl" inputMode="decimal" min="0" step="any" value={state.interval} disabled={disabled} autoFocus
-                 aria-label={`How often ${view.name} falls due`} onChange={(e) => set("interval")(e.target.value)} />
-          <Select value={state.calendarUnit} disabled={disabled} aria-label="Calendar unit" onChange={(e) => set("calendarUnit")(e.target.value)}>
-            {CALENDAR_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-          </Select>
+          <QuantityInput label={`How often ${view.name} falls due`} unitLabel="Calendar unit" min="0" value={state.interval}
+                         disabled={disabled} autoFocus onChange={set("interval")}
+                         units={CALENDAR_UNITS} unit={state.calendarUnit} onUnitChange={set("calendarUnit")} />
         </div>
       )}
     </fieldset>

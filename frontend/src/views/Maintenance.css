@@ -453,7 +453,6 @@
 .wor-label { display: flex; flex-direction: column; min-width: 0; flex: 1 1 14rem; }
 .wor-name { font-weight: 500; overflow-wrap: anywhere; }
 .wor-detail { overflow-wrap: anywhere; }
-.wor-input { width: 9rem; max-width: 100%; }
 .wor-other { margin-top: var(--space-2); }
 .wor-taken-head { font-size: var(--fs-16); margin: var(--space-3) 0 var(--space-1); }
 .maint-line-readings { margin-left: var(--space-2); }

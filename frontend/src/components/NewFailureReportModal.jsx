@@ -7,7 +7,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import { FailureModePicker, Field, FormModal } from "./MaintenanceParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Radio } from "./ui/Controls.jsx";
+import { Radio, TextArea, TextInput } from "./ui/Controls.jsx";
 
 // A new failure report at a position (the tree's row menu "Add failure
 // report…", or the Failure reports tab's button), or the same fields on one
@@ -81,10 +81,10 @@ export default function NewFailureReportModal({ positionId, positionName, today,
                pendingLabel={editing ? "Saving…" : "Reporting…"} canSubmit={canSubmit} onClose={onClose} onSubmit={submit}>
       <p className="lib-date fr-modal-where">At <strong>{positionName || position?.name || "this position"}</strong></p>
       <Field label="What happened" text={title} max={SHORT_TEXT} hint={DESCRIPTION_HINT}>
-        <input autoFocus value={title} placeholder="e.g. Seal leaking at the drive end" onChange={(e) => setTitle(e.target.value)} />
+        <TextInput autoFocus value={title} placeholder="e.g. Seal leaking at the drive end" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label="Details (optional)">
-        <textarea rows={3} value={description} placeholder="What was seen, what was running, what was done at the time"
+        <TextArea rows={3} value={description} placeholder="What was seen, what was running, what was done at the time"
                   onChange={(e) => setDescription(e.target.value)} />
       </Field>
       <div className="fr-modal-row">
@@ -92,7 +92,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
           <DateInput value={occurredOn} max={today || undefined} onChange={(e) => setOccurredOn(e.target.value)} />
         </Field>
         <Field label="Who found it" text={foundBy} max={SHORT_TEXT}>
-          <input value={foundBy} placeholder="A name" onChange={(e) => setFoundBy(e.target.value)} />
+          <TextInput value={foundBy} placeholder="A name" onChange={(e) => setFoundBy(e.target.value)} />
         </Field>
       </div>
       <Field label="Item involved">

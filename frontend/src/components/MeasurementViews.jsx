@@ -22,6 +22,7 @@ import "../views/Maintenance.css";
 import "./MeasurementViews.css";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
@@ -74,16 +75,16 @@ export function LimitsModal({ point, onClose, onDone }) {
       {kind === "setting" && (
         <>
           <p className="lib-date">A value someone sets. It holds until the next change: no alarm, never due. The range only catches typing mistakes.</p>
-          <Field label={`Lowest allowed${u}`}><input type="number" inputMode="decimal" step="any" value={lo} onChange={(e) => setLo(e.target.value)} /></Field>
-          <Field label={`Highest allowed${u}`}><input type="number" inputMode="decimal" step="any" value={hi} onChange={(e) => setHi(e.target.value)} /></Field>
+          <Field label={`Lowest allowed${u}`}><QuantityInput label={`Lowest allowed${u}`} suffix={point.unit || null} value={lo} onChange={setLo} /></Field>
+          <Field label={`Highest allowed${u}`}><QuantityInput label={`Highest allowed${u}`} suffix={point.unit || null} value={hi} onChange={setHi} /></Field>
           {badRange && <p className="lib-date" role="alert">The lowest allowed must not be above the highest.</p>}
         </>
       )}
       {kind === "condition" && (
         <>
           <p className="lib-date">An alarm when a reading goes past either limit. Leave one blank for no limit on that side.</p>
-          <Field label={`Alarm above${u}`}><input type="number" inputMode="decimal" step="any" autoFocus value={above} onChange={(e) => setAbove(e.target.value)} /></Field>
-          <Field label={`Alarm below${u}`}><input type="number" inputMode="decimal" step="any" value={below} onChange={(e) => setBelow(e.target.value)} /></Field>
+          <Field label={`Alarm above${u}`}><QuantityInput label={`Alarm above${u}`} suffix={point.unit || null} autoFocus value={above} onChange={setAbove} /></Field>
+          <Field label={`Alarm below${u}`}><QuantityInput label={`Alarm below${u}`} suffix={point.unit || null} value={below} onChange={setBelow} /></Field>
           {badAlarm && <p className="lib-date" role="alert">The low alarm must be below the high alarm.</p>}
         </>
       )}

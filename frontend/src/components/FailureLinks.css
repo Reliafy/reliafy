@@ -34,7 +34,6 @@
 .fl-new { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-1); border-top: 1px solid var(--border-subtle); }
 .fl-new h4 { margin: 0; font-size: var(--fs-13); }
 .fl-new .lp-sub { padding: 0 0 var(--space-2); }
-.fl-f { display: flex; flex-direction: column; gap: var(--space-0-5); font-size: var(--fs-12); color: var(--text-secondary); }
 .fl-new-acts { display: flex; gap: var(--space-2); justify-content: flex-end; }
 .lp-keys { font-size: var(--fs-12); color: var(--text-secondary); }
 .lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }

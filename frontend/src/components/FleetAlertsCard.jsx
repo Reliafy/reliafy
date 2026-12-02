@@ -6,6 +6,8 @@ import { CardHeader } from "./ui/Card.jsx";
 import Switch from "./ui/Switch.jsx";
 import { PlusIcon } from "./LibRows.jsx";
 import { Radio } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDecimals } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 
@@ -178,30 +180,26 @@ export default function FleetAlertsCard({ fleetId, version }) {
           </div>
           <div className="row fleet-alert-fields">
             {kind === "above" && (
-              <label className="login-field" style={{ width: 170 }}>
-                <span>Expected failures (N)</span>
-                <input type="number" inputMode="decimal" min="0" step="any" required value={threshold}
-                       placeholder={fmt(data.current_value)} onChange={(e) => setThreshold(e.target.value)} />
-              </label>
+              <Field label="Expected failures (N)">
+                <QuantityInput label="Expected failures (N)" suffix="failures" min="0" required value={threshold}
+                               placeholder={fmt(data.current_value)} onChange={setThreshold} />
+              </Field>
             )}
             {kind === "change" && (
-              <label className="login-field" style={{ width: 150 }}>
-                <span>Percent (P)</span>
-                <input type="number" inputMode="decimal" min="0.1" max="1000" step="any" required value={percent}
-                       onChange={(e) => setPercent(e.target.value)} />
-              </label>
+              <Field label="Percent (P)">
+                <QuantityInput label="Percent (P)" suffix="%" chars={5} min="0.1" max="1000" required value={percent}
+                               onChange={setPercent} />
+              </Field>
             )}
             {kind === "within" && (
               <>
-                <label className="login-field" style={{ width: 130 }}>
-                  <span>Failures (X)</span>
-                  <input type="number" inputMode="decimal" min="0.01" step="any" required value={x} onChange={(e) => setX(e.target.value)} />
-                </label>
-                <label className="login-field" style={{ width: 150 }}>
-                  <span>Within (Y {label})</span>
-                  <input type="number" inputMode="decimal" min="0.1" max={data.periods || undefined} step="any" required value={y}
-                         onChange={(e) => setY(e.target.value)} />
-                </label>
+                <Field label="Failures (X)">
+                  <QuantityInput label="Failures (X)" suffix="failures" min="0.01" required value={x} onChange={setX} />
+                </Field>
+                <Field label={`Within (Y ${label})`}>
+                  <QuantityInput label={`Within (Y ${label})`} suffix={label} chars={4} min="0.1" max={data.periods || undefined} required value={y}
+                                 onChange={setY} />
+                </Field>
               </>
             )}
             <button type="submit" disabled={busy}>{busy ? "Adding…" : "Add alert"}</button>

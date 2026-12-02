@@ -15,6 +15,8 @@ import { useRoles } from "../RolesProvider.jsx";
 import WatchedBandsNote from "../components/WatchedBandsNote.jsx";
 import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
 
 
 const fmt = (v) => formatCount(v);
@@ -216,19 +218,16 @@ export default function FleetTrackingHome() {
         >
           {createError && <Callout tone="danger">{createError}</Callout>}
           <div className="rcm-form">
-            <label className="login-field">
-              <span>Fleet name</span>
-              <input
-                type="text"
+            <Field label="Fleet name">
+              <TextInput
                 autoFocus
                 value={name}
                 placeholder="e.g. Sydney trucks — brake pads"
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && startTracking()}
               />
-            </label>
-            <label className="login-field">
-              <span>Degradation model</span>
+            </Field>
+            <Field label="Degradation model">
               <Select
                 value={pickedId}
                 onChange={setPickedId}
@@ -239,7 +238,7 @@ export default function FleetTrackingHome() {
                   hint: `${m.path_model || ""} · threshold ${m.threshold}${m.measurement_unit ? " " + m.measurement_unit : ""}`,
                 }))}
               />
-            </label>
+            </Field>
             {fromModel && (
               <p className="muted-line">
                 Nothing is tracked against this model yet. A fleet holds the items in service now, with their

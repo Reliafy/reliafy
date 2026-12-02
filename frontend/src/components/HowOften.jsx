@@ -6,7 +6,8 @@ import {
 } from "../howOften.js";
 import "./HowOften.css";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // "How often": one control for a task and for a work package (howOften.js holds the logic). Pick the
 // type (ChoiceChips), then a short sentence with pickers that wraps on a phone:
@@ -31,6 +32,8 @@ import { Select } from "./ui/Controls.jsx";
 export default function HowOften({ value, onChange, units, withAlso = false, patterns = true, shutdowns = false, preview = null,
   dates = null, datesNote = "", datesLead = "Next", datesAfter = "", problem = null, disabled = false, label = "How often" }) {
   const set = (key) => (e) => onChange({ ...value, [key]: e.target.value });
+  // A QuantityInput hands over the text (the number) or the unit's value, not an event.
+  const put = (key) => (v) => onChange({ ...value, [key]: v });
   const types = typesFor(units, { patterns, shutdowns });
   const type = types.some((t) => t.value === value.type) ? value.type : types[0]?.value;
   const setType = (t) => {
@@ -55,11 +58,9 @@ export default function HowOften({ value, onChange, units, withAlso = false, pat
         <div className="ho-line">
           <span className="ho-keep">
             <span className="ho-word">Every</span>
-            <input className="ctl ho-num" type="number" inputMode="decimal" min="0" step="any" value={value.every}
-                   onChange={set("every")} disabled={disabled} aria-label="How many" />
-            <Select value={value.unit} onChange={set("unit")} disabled={disabled} aria-label="Unit">
-              {(type === "hours" ? useUnits : calUnits).map((u) => <option key={u} value={u}>{unitWord(u, n)}</option>)}
-            </Select>
+            <QuantityInput label="How many" unitLabel="Unit" chars={5} min="0" value={value.every} onChange={put("every")}
+                           units={(type === "hours" ? useUnits : calUnits).map((u) => ({ value: u, label: unitWord(u, n) }))}
+                           unit={value.unit} onUnitChange={put("unit")} disabled={disabled} />
           </span>
           {type === "interval" && <span className="ho-word">after it was last done</span>}
         </div>
@@ -69,11 +70,10 @@ export default function HowOften({ value, onChange, units, withAlso = false, pat
         <div className="ho-line">
           <span className="ho-word">At the first planned shutdown</span>
           <span className="ho-keep">
-            <input className="ctl ho-num" type="number" inputMode="numeric" min="1" step="1" value={value.every}
-                   onChange={set("every")} disabled={disabled} aria-label="How long after it was last done" />
-            <Select value={value.unit} onChange={set("unit")} disabled={disabled} aria-label="Unit">
-              {calUnits.map((u) => <option key={u} value={u}>{unitWord(u, n)}</option>)}
-            </Select>
+            <QuantityInput label="How long after it was last done" unitLabel="Unit" chars={4} inputMode="numeric" min="1" step="1"
+                           value={value.every} onChange={put("every")}
+                           units={calUnits.map((u) => ({ value: u, label: unitWord(u, n) }))}
+                           unit={value.unit} onUnitChange={put("unit")} disabled={disabled} />
           </span>
           <span className="ho-word">after it was last done</span>
         </div>
@@ -82,11 +82,10 @@ export default function HowOften({ value, onChange, units, withAlso = false, pat
         <div className="ho-line ho-also">
           <span className="ho-keep">
             <span className="ho-word">or every</span>
-            <input className="ctl ho-num" type="number" inputMode="decimal" min="0" step="any" value={value.also} placeholder="—"
-                   onChange={set("also")} disabled={disabled} aria-label="Second limit (optional)" />
-            <Select value={value.alsoUnit} onChange={set("alsoUnit")} disabled={disabled} aria-label="Second limit's unit">
-              {units.map((u) => <option key={u} value={u}>{unitWord(u, Number(value.also) || 2)}</option>)}
-            </Select>
+            <QuantityInput label="Second limit (optional)" unitLabel="Second limit's unit" chars={5} min="0" placeholder="—"
+                           value={value.also} onChange={put("also")}
+                           units={units.map((u) => ({ value: u, label: unitWord(u, Number(value.also) || 2) }))}
+                           unit={value.alsoUnit} onUnitChange={put("alsoUnit")} disabled={disabled} />
           </span>
           <span className="ho-word">whichever comes first <span className="ho-opt">optional</span></span>
         </div>
@@ -138,8 +137,8 @@ export function RuleLine({ value, onChange, set, disabled, stepUnit }) {
       )}
       {!weeks && value.pattern === "day" && (
         <label className="ho-inline">day
-          <input className="ctl ho-num ho-day" type="number" inputMode="numeric" min="1" max="31" step="1" value={value.day}
-                 onChange={set("day")} disabled={disabled} aria-label="Day of the month" />
+          <TextInput className="ho-day" type="number" inputMode="numeric" min="1" max="31" step="1" value={value.day}
+                     onChange={set("day")} disabled={disabled} aria-label="Day of the month" />
         </label>
       )}
       {stepUnit === "years" && (

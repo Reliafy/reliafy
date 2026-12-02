@@ -9,6 +9,8 @@ import { ShowMe } from "./SectionPage.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // Spares for the year: one row per part that a failure or a task uses, here and inside it, worked out
 // on read by the server (backend/maintenance/spares_year.py; maintenance get.spares_year over MCP).
@@ -84,16 +86,14 @@ export default function SparesYear({ id, root = null, name = "", design = false,
       </div>
       {unbuilt && (
         <form className="sy-fleet" onSubmit={(e) => { e.preventDefault(); setAsked(fleet); }}>
-          <label className="login-field">
-            <span>Planned fleet size</span>
-            <input type="number" inputMode="numeric" min="1" step="1" value={fleet.size} placeholder="e.g. 5"
-                   onChange={(e) => setFleet({ ...fleet, size: e.target.value })} />
-          </label>
-          <label className="login-field">
-            <span>Hours a day each (lives by use)</span>
-            <input type="number" inputMode="decimal" min="0" max="24" step="any" value={fleet.hours} placeholder="e.g. 24"
-                   onChange={(e) => setFleet({ ...fleet, hours: e.target.value })} />
-          </label>
+          <Field label="Planned fleet size">
+            <QuantityInput label="Planned fleet size" suffix="items" chars={4} inputMode="numeric" min="1" step="1" value={fleet.size}
+                           placeholder="e.g. 5" onChange={(text) => setFleet({ ...fleet, size: text })} />
+          </Field>
+          <Field label="Hours a day each (lives by use)">
+            <QuantityInput label="Hours a day each (lives by use)" suffix="h a day" chars={4} min="0" max="24" value={fleet.hours}
+                           placeholder="e.g. 24" onChange={(text) => setFleet({ ...fleet, hours: text })} />
+          </Field>
           <button type="submit" className="secondary">Work it out</button>
         </form>
       )}

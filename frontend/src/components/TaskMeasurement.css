@@ -19,7 +19,6 @@
 .tm-enter > .check-label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); }
 .tm-sub { margin: var(--space-0-5) 0 var(--space-1-5) var(--space-6); }
 .tm-num { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); }
-.tm-num input[type="number"] { width: 7rem; min-height: 32px; }
 .tm-move { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--fs-14); }
 .tm-edit > .link { font-size: var(--fs-14); }
 .tm-opt input:focus-visible, .tm-field select:focus-visible, .tm-task select:focus-visible,

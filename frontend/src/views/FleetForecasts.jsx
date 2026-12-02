@@ -22,7 +22,8 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox } from "../components/ui/Controls.jsx";
+import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
+import Field from "../components/ui/Field.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months", or why there isn't one.
@@ -336,19 +337,16 @@ export default function FleetForecasts() {
         >
           {createError && <Callout tone="danger">{createError}</Callout>}
           <div className="rcm-form">
-            <label className="login-field">
-              <span>Name</span>
-              <input
-                type="text"
+            <Field label="Name">
+              <TextInput
                 autoFocus
                 value={name}
                 placeholder="e.g. Delivery trucks — bearings, next 12 months"
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && onCreate()}
               />
-            </label>
-            <div className="login-field">
-              <span>What happens when one fails</span>
+            </Field>
+            <Field as="fieldset" label="What happens when one fails">
               <ChoiceChips
                 label="What happens when one fails"
                 value={modelKind}
@@ -358,16 +356,15 @@ export default function FleetForecasts() {
                   { value: "recurrent", label: "Repaired", title: "Each item is repaired and fails again: every repeat failure counted (a repairable model)." },
                 ]}
               />
-            </div>
-            <label className="login-field">
-              <span>{modelKind === "recurrent" ? "Repairable model to forecast with" : "Life model to forecast with"}</span>
+            </Field>
+            <Field label={modelKind === "recurrent" ? "Repairable model to forecast with" : "Life model to forecast with"}>
               <Select
                 value={modelId}
                 onChange={setModelId}
                 placeholder="Choose a saved model…"
                 options={modelKind === "recurrent" ? recurrentModels : models}
               />
-            </label>
+            </Field>
             <p className="muted-line">
               {modelKind === "recurrent"
                 ? `The forecast counts each item's repeat failures from its age (time since new) under this model — fit one under Modelling › Models › Repairable first if you don't have one yet.${hiddenCovariate ? ` ${hiddenCovariate} covariate model${hiddenCovariate === 1 ? " isn't" : "s aren't"} listed: a forecast can't use one yet, as items carry no covariate values.` : ""} Name items as the model's systems to use each one's own history.`

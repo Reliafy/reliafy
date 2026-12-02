@@ -7,6 +7,7 @@ import { fmtDate } from "./MaintenanceParts.jsx";
 import Panel from "./Panel.jsx";
 import Fold from "./ui/Fold.jsx";
 import Callout from "./ui/Callout.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // A work order's "Readings and settings" (workOrderReadings.js): a value box for
 // each point it asks for (its tasks' tools, trigger and counter, the settings
@@ -51,11 +52,12 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
         <span className="wor-name">{boxLabel(r)}</span>
         <span className="lib-date wor-detail">{rowDetail(r)}</span>
       </label>
-      <input id={`wor-${r.id}`} type="number" inputMode="decimal" step="any" className="wor-input"
-             value={values[r.id]?.value ?? ""} placeholder={r.last != null ? `last: ${r.last}` : ""}
-             min={r.range[0] ?? undefined} max={r.range[1] ?? undefined}
-             aria-invalid={problem ? "true" : undefined} aria-describedby={problem ? `wor-${r.id}-why` : undefined}
-             onChange={(e) => set(r.id, e.target.value)} />
+      {/* A row of a list: named by the label beside it (its name, unit and why it's asked). */}
+      <QuantityInput id={`wor-${r.id}`} className="wor-input" chars={9} suffix={r.unit || null}
+                     value={values[r.id]?.value ?? ""} placeholder={r.last != null ? `last: ${r.last}` : ""}
+                     min={r.range[0] ?? undefined} max={r.range[1] ?? undefined}
+                     invalid={problem ? true : undefined} aria-describedby={problem ? `wor-${r.id}-why` : undefined}
+                     onChange={(text) => set(r.id, text)} />
       {problem && <p className="field-error wor-problem" id={`wor-${r.id}-why`} role="alert">{problem}</p>}
     </div>
     );

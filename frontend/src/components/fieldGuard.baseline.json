@@ -1,45 +1,11 @@
 {
-  "login-field": {
-    "components/FleetAlertsCard.jsx": 4,
-    "components/FleetItemsImport.jsx": 3,
-    "components/FleetSparesCard.jsx": 2,
-    "components/FleetStrategy.jsx": 3,
-    "components/SparesYear.jsx": 2,
-    "components/TrackedItemsPanel.jsx": 4,
-    "views/FleetForecastPage.jsx": 10,
-    "views/FleetForecasts.jsx": 3,
-    "views/FleetTrackingHome.jsx": 2,
-    "views/StrategyTracking.jsx": 2
-  },
+  "login-field": {},
   "input": {
-    "components/ConsumableViews.jsx": 6,
-    "components/FailureLinks.jsx": 2,
-    "components/FailureReportDetail.jsx": 10,
-    "components/FleetAlertsCard.jsx": 4,
-    "components/FleetSparesCard.jsx": 1,
-    "components/FleetStrategy.jsx": 2,
     "components/GlobalSearch.jsx": 1,
-    "components/HowOften.jsx": 4,
-    "components/ListSearch.jsx": 1,
-    "components/MeasurementViews.jsx": 4,
-    "components/NewFailureReportModal.jsx": 2,
-    "components/ReadingEditor.jsx": 1,
-    "components/ReadingsTable.jsx": 2,
-    "components/SparesWhatIf.jsx": 1,
-    "components/SparesYear.jsx": 2,
-    "components/TaskMeasurement.jsx": 2,
-    "components/TrackedItemsPanel.jsx": 5,
-    "components/WorkOrderReadings.jsx": 1,
-    "views/FleetForecastPage.jsx": 14,
-    "views/FleetForecasts.jsx": 1,
-    "views/FleetTrackingHome.jsx": 1,
-    "views/StrategyTracking.jsx": 2
+    "components/ListSearch.jsx": 1
   },
   "textarea": {
     "components/ChatPanel.jsx": 1,
-    "components/FailureReportDetail.jsx": 1,
-    "components/FleetItemsImport.jsx": 1,
-    "components/NewFailureReportModal.jsx": 1,
     "views/ReliabilityAgent.jsx": 1
   }
 }

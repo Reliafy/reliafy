@@ -18,7 +18,7 @@ import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Radio, Select } from "./ui/Controls.jsx";
+import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import usePhone from "../usePhone.js";
@@ -112,7 +112,7 @@ function Investigation({ report, editable, onSave, busy }) {
   return (
     <div className="rcm-form fr-form">
       <Field label="What was found">
-        <textarea rows={3} value={notes} placeholder="What was inspected, measured or taken apart, and what it showed"
+        <TextArea rows={3} value={notes} placeholder="What was inspected, measured or taken apart, and what it showed"
                   onChange={(e) => setNotes(e.target.value)} />
       </Field>
       <div className="fr-modal-row">
@@ -123,7 +123,7 @@ function Investigation({ report, editable, onSave, busy }) {
           </Select>
         </Field>
         <Field label="Root cause" text={rootCause} max={SHORT_TEXT}>
-          <input value={rootCause} placeholder="e.g. Misaligned coupling after the last overhaul" onChange={(e) => setRootCause(e.target.value)} />
+          <TextInput value={rootCause} placeholder="e.g. Misaligned coupling after the last overhaul" onChange={(e) => setRootCause(e.target.value)} />
         </Field>
       </div>
       <fieldset className="fr-whys">
@@ -131,8 +131,8 @@ function Investigation({ report, editable, onSave, busy }) {
         <ol>
           {whys.map((w, i) => (
             <li key={i}>
-              <input value={w} aria-label={`Why ${i + 1}`} placeholder={i === 0 ? "Why did it fail?" : "Why was that?"}
-                     onChange={(e) => setWhy(i, e.target.value)} />
+              <TextInput value={w} aria-label={`Why ${i + 1}`} placeholder={i === 0 ? "Why did it fail?" : "Why was that?"}
+                         onChange={(e) => setWhy(i, e.target.value)} />
               {whys.length > 1 && (
                 <button type="button" className="secondary sm" aria-label={`Remove why ${i + 1}`}
                         onClick={() => setWhys((x) => x.filter((_, j) => j !== i))}>✕</button>
@@ -243,11 +243,11 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
       {editable && (
         <div className="rcm-form fr-form fr-add-action">
           <Field label="What will be done" text={what} max={SHORT_TEXT}>
-            <input value={what} placeholder="e.g. Replace the coupling and align to 0.05 mm" onChange={(e) => setWhat(e.target.value)} />
+            <TextInput value={what} placeholder="e.g. Replace the coupling and align to 0.05 mm" onChange={(e) => setWhat(e.target.value)} />
           </Field>
           <div className="fr-modal-row fr-row-3">
             <Field label="Owner" text={owner} max={SHORT_TEXT}>
-              <input value={owner} placeholder="A name" onChange={(e) => setOwner(e.target.value)} />
+              <TextInput value={owner} placeholder="A name" onChange={(e) => setOwner(e.target.value)} />
             </Field>
             <Field label="Due (optional)">
               <DateInput value={due} onChange={(e) => setDue(e.target.value)} />
@@ -262,7 +262,7 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
             )}
           </div>
           <Field label={workOrders ? "Or a reference kept elsewhere (optional)" : "A reference kept elsewhere (optional)"} text={ref} max={SHORT_TEXT}>
-            <input value={ref} placeholder="A number or link in another system" onChange={(e) => setRef(e.target.value)} />
+            <TextInput value={ref} placeholder="A number or link in another system" onChange={(e) => setRef(e.target.value)} />
           </Field>
           <div className="fr-form-foot">
             <button type="button" onClick={add} disabled={busy || !what.trim() || tooLong(what) || tooLong(owner) || tooLong(ref)}>
@@ -303,7 +303,7 @@ function Verification({ report, editable, today, onSave, busy }) {
               <DateInput value={on} max={today || undefined} onChange={(e) => setOn(e.target.value)} />
             </Field>
             <Field label="Notes (optional)">
-              <input value={notes} placeholder="What was checked, and how" onChange={(e) => setNotes(e.target.value)} />
+              <TextInput value={notes} placeholder="What was checked, and how" onChange={(e) => setNotes(e.target.value)} />
             </Field>
           </div>
           <div className="fr-form-foot">
@@ -330,7 +330,7 @@ function Close({ report, user, today, onClose, busy }) {
     <div className="rcm-form fr-form">
       <p className="lib-date">Signed off by <strong>{who}</strong> on {fmtDate(today)}.</p>
       <Field label="Sign-off note (optional)">
-        <input value={note} placeholder="e.g. Coupling replaced and aligned; no leak in 60 days" onChange={(e) => setNote(e.target.value)} />
+        <TextInput value={note} placeholder="e.g. Coupling replaced and aligned; no leak in 60 days" onChange={(e) => setNote(e.target.value)} />
       </Field>
       {block && <p className="fr-block" role="note">{block}</p>}
       <div className="fr-form-foot">
@@ -354,7 +354,7 @@ function Reject({ report, onReject, busy }) {
   return (
     <div className="rcm-form fr-form">
       <Field label="Why it's rejected">
-        <input value={reason} placeholder="e.g. Not a failure: the trip was a test" onChange={(e) => setReason(e.target.value)} />
+        <TextInput value={reason} placeholder="e.g. Not a failure: the trip was a test" onChange={(e) => setReason(e.target.value)} />
       </Field>
       <Field label="A duplicate of (optional)">
         <Select value={duplicateOf} onChange={(e) => setDuplicateOf(e.target.value)}>
@@ -379,10 +379,10 @@ function NoFaultFound({ onSave, busy }) {
     <div className="rcm-form fr-form">
       <p className="lib-date">Kept as a removal: it doesn't count as a failure in the life data, so a life it ended is counted as still working when it came off.</p>
       <Field label="What the test found">
-        <input value={finding} placeholder="e.g. Passed every test, no fault found" onChange={(e) => setFinding(e.target.value)} />
+        <TextInput value={finding} placeholder="e.g. Passed every test, no fault found" onChange={(e) => setFinding(e.target.value)} />
       </Field>
       <Field label="How it was tested (optional)" text={tested} max={SHORT_TEXT}>
-        <input value={tested} placeholder="e.g. Depot test set TS-2, with thermal soak" onChange={(e) => setTested(e.target.value)} />
+        <TextInput value={tested} placeholder="e.g. Depot test set TS-2, with thermal soak" onChange={(e) => setTested(e.target.value)} />
       </Field>
       <div className="fr-form-foot">
         <button type="button" className="secondary" disabled={busy || !finding.trim() || tooLong(tested)}
