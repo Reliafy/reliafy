@@ -104,7 +104,7 @@ export default function RcmHome() {
       {onTree?.length > 0 && (
         <div className="card rcm-on-tree">
           <h2 className="card-title">On your asset tree</h2>
-          <p className="lib-date">
+          <p className="text-muted">
             RCM done on the asset tree sets the positions&apos; maintenance tasks directly. Open an asset to carry on there.
           </p>
           <div className="lib maint-scroll reg-list rcm-on-tree-list">
@@ -123,10 +123,10 @@ export default function RcmHome() {
                     <tr key={r.id} className="is-clickable" onClick={rowOpen(navigate, to)}>
                       <td>
                         <RowLink to={to} className="lib-name">{r.name || "Unnamed position"}</RowLink>
-                        {r.path && <div className="lib-date reg-sub" title={r.path}>{r.path}</div>}
+                        {r.path && <div className="text-muted sm reg-sub" title={r.path}>{r.path}</div>}
                       </td>
                       <td className="num" data-label="Positions with RCM">{formatCount(r.positions)}</td>
-                      <td className={"num" + (r.modes ? "" : " lib-date")} data-label="Failure modes decided">{rcmDecidedText(r)}</td>
+                      <td className={"num" + (r.modes ? "" : " text-muted sm")} data-label="Failure modes decided">{rcmDecidedText(r)}</td>
                     </tr>
                   );
                 })}
@@ -161,15 +161,15 @@ export default function RcmHome() {
                 {itemName(s)}
               </div>
             </td>
-            <td className="lib-date lib-opt">{s.system || "—"}</td>
+            <td className="text-muted sm lib-opt">{s.system || "—"}</td>
             <td>
               {s.rollup?.decided ? (
                 <RollupBadges rollup={s.rollup} />
               ) : (
-                <span className="lib-date">{s.rollup?.modes ? `${s.rollup.modes} modes` : "Empty"}</span>
+                <span className="text-muted sm">{s.rollup?.modes ? `${s.rollup.modes} modes` : "Empty"}</span>
               )}
             </td>
-            <td className="lib-date lib-opt">{relativeTime(s.updated_at || s.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(s.updated_at || s.created_at)}</td>
             <RowActions item={s} onOpen={() => open(s.id)} onDelete={() => onDelete(s)} />
           </tr>
         )}
@@ -193,7 +193,7 @@ export default function RcmHome() {
         >
           {createError && <Callout tone="danger">{createError}</Callout>}
           {onTree !== null && (
-            <p className="lib-date">
+            <p className="text-muted">
               A study here stands on its own. To tie the RCM to your equipment (its tasks then go on the positions), start it on the
               asset tree instead: <Link to={explorerPath("positions", { tab: "rcm" })}>open the asset tree&apos;s RCM</Link>.
             </p>

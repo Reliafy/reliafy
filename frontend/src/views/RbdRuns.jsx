@@ -134,7 +134,7 @@ export default function RbdRuns() {
                         onChange={() => toggle(r.run_id)}
                       />
                     </td>
-                    <td className="lib-date" title={r.created_at ? formatDateTime(r.created_at) : ""}>
+                    <td className="text-muted sm" title={r.created_at ? formatDateTime(r.created_at) : ""}>
                       <RowLink to={`/systems/runs/${r.run_id}`} aria-label={`Open the run from ${relativeTime(r.created_at)}`}>{relativeTime(r.created_at)}</RowLink>
                     </td>
                     {!rbdId && <td className="rbd-runs-name">{r.rbd_name || "Unsaved diagram"}</td>}

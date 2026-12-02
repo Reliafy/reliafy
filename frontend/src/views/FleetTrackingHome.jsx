@@ -23,14 +23,14 @@ const fmt = (v) => formatCount(v);
 
 // Health-chip strip for one tracked fleet (mirrors the item badges).
 function HealthChips({ tracking }) {
-  if (!tracking) return <span className="lib-date">—</span>;
+  if (!tracking) return <span className="text-muted sm">—</span>;
   const parts = [
     ["replace", tracking.replace, "danger", "replace now"],
     ["plan", tracking.plan, "warning", "plan replacement"],
     ["healthy", tracking.healthy, "success", "healthy"],
     ["monitoring", tracking.monitoring, "neutral", "monitoring"],
   ].filter(([, n]) => n > 0);
-  if (!parts.length) return <span className="lib-date">No items yet</span>;
+  if (!parts.length) return <span className="text-muted sm">No items yet</span>;
   return (
     <span className="chip-row">
       {parts.map(([key, n, tone, label]) => (
@@ -185,7 +185,7 @@ export default function FleetTrackingHome() {
                 {f.shared_by && <Chip title={`Shared by ${f.shared_by}`}>Shared</Chip>}
               </div>
             </td>
-            <td className="lib-date lib-opt">
+            <td className="text-muted sm lib-opt">
               {f.model_name
                 ? itemName({ name: f.model_name, is_sample: f.is_sample || String(f.model_id).startsWith("sample-") })
                 : "—"}
@@ -197,7 +197,7 @@ export default function FleetTrackingHome() {
                 ? `${fmt(f.tracking.next_crossing)}${f.unit ? ` ${unitInText(f.unit)}` : ""}`
                 : "—"}
             </td>
-            <td className="lib-date lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
             <RowActions item={f} to={pathOf(f.id)} onDelete={() => onDelete(f)} />
           </tr>
         )}

@@ -66,7 +66,7 @@ const fmtValue = (v) => (typeof v === "number" ? roundSig(v, 4) : v);
 export function Trend({ point, values = null }) {
   const rs = values || recentValues(point, 12);
   if (rs.length < 2) {
-    return <span className="lib-date ms-no-trend" title={rs.length ? "One reading so far" : "No readings yet"}>—</span>;
+    return <span className="text-muted sm ms-no-trend" title={rs.length ? "One reading so far" : "No readings yet"}>—</span>;
   }
   const W = TREND_W, H = TREND_H;
   const vals = rs.map((r) => r.value).concat([point.alarm_above, point.alarm_below].filter((v) => v != null));
@@ -100,7 +100,7 @@ export function RecordBox({ row, onSaved }) {
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   if (!row.canRecord) {
-    return <span className="lib-date ms-rec-none" title={row.type === "channel" ? "Its sensor sends the values" : "Read by a feed"}>—</span>;
+    return <span className="text-muted sm ms-rec-none" title={row.type === "channel" ? "Its sensor sends the values" : "Read by a feed"}>—</span>;
   }
   const save = async () => {
     const got = checkValue(text, p);

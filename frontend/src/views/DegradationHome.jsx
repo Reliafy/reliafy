@@ -96,7 +96,7 @@ export default function DegradationHome() {
             <td className="lib-n lib-opt">{m.threshold}{m.measurement_unit ? ` ${m.measurement_unit}` : ""}</td>
             <td className="lib-n lib-opt">{m.n_units}</td>
             <td className="lib-n lib-opt">{m.n_items}</td>
-            <td className="lib-date lib-opt">{relativeTime(m.updated_at || m.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(m.updated_at || m.created_at)}</td>
             <RowActions item={m} to={pathOf(m.id)} onDelete={() => onDelete(m)} />
           </tr>
         )}

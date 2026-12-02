@@ -3,6 +3,7 @@ import { deleteMaintenanceItem } from "../api.js";
 import { ITEM_DELETE_NOTE, itemDeleteButton, itemDeleteLines } from "../itemDelete.js";
 import { FormModal } from "./MaintenanceParts.jsx";
 import "./DeleteTree.css";
+import Loading from "./ui/Loading.jsx";
 
 // Delete… on an item's page. The dialog asks the server first (a dry run): what goes
 // with it (a built item's tree, its own tasks), or why it can't go yet (fitted
@@ -23,7 +24,7 @@ export default function DeleteItemModal({ item, onClose, onDone }) {
                canSubmit={!!plan} onClose={onClose}
                onSubmit={async () => onDone(await deleteMaintenanceItem(item.id, { dryRun: false }))}>
       {refused && <p className="field-warning" role="alert">{refused}</p>}
-      {!plan && !refused && <p className="lib-date" aria-live="polite">Checking what goes with it…</p>}
+      {!plan && !refused && <Loading inline as="p" label="Checking what goes with it…" />}
       {plan && (
         <div className="td-body" data-testid="delete-counts">
           {lines.length > 0 ? (
@@ -32,7 +33,7 @@ export default function DeleteItemModal({ item, onClose, onDone }) {
               <ul className="td-list">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
             </>
           ) : <p>Only the item goes.</p>}
-          <p className="lib-date">{ITEM_DELETE_NOTE}</p>
+          <p className="text-muted">{ITEM_DELETE_NOTE}</p>
         </div>
       )}
     </FormModal>

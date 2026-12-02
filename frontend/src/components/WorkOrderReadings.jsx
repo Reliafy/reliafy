@@ -50,7 +50,7 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
     <div key={r.id} className="wor-row">
       <label className="wor-label" htmlFor={`wor-${r.id}`}>
         <span className="wor-name">{boxLabel(r)}</span>
-        <span className="lib-date wor-detail">{rowDetail(r)}</span>
+        <span className="text-muted wor-detail">{rowDetail(r)}</span>
       </label>
       {/* A row of a list: named by the label beside it (its name, unit and why it's asked). */}
       <QuantityInput id={`wor-${r.id}`} className="wor-input" chars={9} suffix={r.unit || null}
@@ -64,11 +64,11 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
   };
 
   return (
-    <Panel.Section title="Readings and settings" headingLevel={2} className="maint-card" aside={<>{single && <span className="lib-date">{progressText(single)}</span>}</>} label="Readings and settings">
+    <Panel.Section title="Readings and settings" headingLevel={2} className="maint-card" aside={<>{single && <span className="text-muted sm">{progressText(single)}</span>}</>} label="Readings and settings">
       {error && <Callout tone="danger">{error}</Callout>}
       {open && (
         <>
-          <p className="lib-date">Fill in what was read or set; an empty box records nothing. They're recorded when you close the
+          <p className="text-muted">Fill in what was read or set; an empty box records nothing. They're recorded when you close the
             work order, or now with Record, and each one's history names this work order.</p>
           {asked.map(box)}
           {other.length > 0 && (
@@ -90,7 +90,7 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
             {taken.map((r) => (
               <li key={r.id}>
                 <Link to={pointPagePath(r.point)}>{takenText(r)}</Link>
-                <span className="lib-date"> · {fmtDate(r.on)}{r.task ? ` · ${r.task.name}` : ""}</span>
+                <span className="text-muted sm"> · {fmtDate(r.on)}{r.task ? ` · ${r.task.name}` : ""}</span>
               </li>
             ))}
           </ul>

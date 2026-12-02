@@ -28,11 +28,11 @@ import Callout from "../components/ui/Callout.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months", or why there isn't one.
 function expectedCell(f) {
-  if (!f.n_items) return <span className="lib-date">No items yet</span>;
-  if (f.forecast_status !== "ok") return <span className="lib-date">{f.headline}</span>;
+  if (!f.n_items) return <span className="text-muted sm">No items yet</span>;
+  if (f.forecast_status !== "ok") return <span className="text-muted sm">{f.headline}</span>;
   // Items with no usage don't age: the forecast's 0 isn't an answer.
   if (!f.expected && !(Number(f.settings?.default_rate) > 0)) {
-    return <span className="lib-date">Usage not set</span>;
+    return <span className="text-muted sm">Usage not set</span>;
   }
   const periods = f.settings?.periods ?? 12;
   const label = String(f.settings?.period_label || "months");
@@ -310,7 +310,7 @@ export default function FleetForecasts() {
               </td>
               <td className="lib-n lib-opt">{f.n_items}</td>
               <td className="lib-n">{expectedCell(f)}</td>
-              <td className="lib-date lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
+              <td className="text-muted sm lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
               <RowActions item={f} to={pathOf(f.id)} onDelete={() => onDelete(f)} />
             </tr>
           )}

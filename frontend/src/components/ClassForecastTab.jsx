@@ -86,7 +86,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
                 <tr key={r.position.id}>
                   <td><button type="button" className="link cf-pos" title="Show this position in the tree"
                               onClick={() => onSelect?.(r.position.id)}>{r.position.name || "(no name)"}</button></td>
-                  <td className="lib-date">{r.label}</td>
+                  <td className="text-muted sm">{r.label}</td>
                   <td>{r.item?.name || "—"}</td>
                   <td className="num">{formatPercent(r.prob_next_period)}</td>
                   <td className="num">≈ {formatNumber(r.expected_failures, { sig: 2 })}</td>
@@ -97,14 +97,14 @@ export function ClassForecastTab({ row, display, onSelect }) {
         </section>
       )}
       {missing.length > 0 && (
-        <div className="lib-date">
+        <div className="text-muted">
           {byReason(missing).map(([reason, names]) => (
             <p key={reason}>Not forecast: {names.slice(0, 8).join(", ")}{names.length > 8 ? ` and ${names.length - 8} more` : ""}. {reason}</p>
           ))}
         </div>
       )}
       {/* Forecasts lists the position classes with a fitted model: link those alone. */}
-      {groups.some((g) => reads[g.key]?.n_forecast) && <p className="lib-date">
+      {groups.some((g) => reads[g.key]?.n_forecast) && <p className="text-muted">
         On Forecasts:{" "}
         {groups.filter((g) => reads[g.key]?.n_forecast).map((g, i) => (
           <span key={g.key}>{i > 0 && " · "}<Link to={forecastsPath(g.key)}>{g.label}</Link></span>
@@ -132,7 +132,7 @@ export function ClassSparesTab({ row, display }) {
         ))}
       </Suspense>
       {none.length > 0 && (
-        <p className="lib-date">Left out, with no position class: {none.slice(0, 12).map((p) => p.name || "(no name)").join(", ")}
+        <p className="text-muted">Left out, with no position class: {none.slice(0, 12).map((p) => p.name || "(no name)").join(", ")}
           {none.length > 12 ? ` and ${none.length - 12} more` : ""}.</p>
       )}
     </div>

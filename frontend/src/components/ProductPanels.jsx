@@ -11,6 +11,7 @@ import { consequenceShort, isOpen, statusLabel } from "../failureReports.js";
 import { buildProblem, itemPagePath, itemTreePath, revText } from "../products.js";
 import { nameMissing } from "../maintenanceText.js";
 import Loading from "./ui/Loading.jsx";
+import LoadFailed from "./LoadFailed.jsx";
 
 // Where one report is: its item's tree, on the Failure reports tab, opened on it.
 export function reportPath(r) {
@@ -33,7 +34,7 @@ export function DesignReports({ positionId, heading = false }) {
     getDesignRollup(positionId).then((d) => live && setData(d)).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [positionId]);
-  if (error) return <p className="lib-date">Couldn't load the failure reports: {error}</p>;
+  if (error) return <LoadFailed error={error} what="Couldn't load the failure reports." />;
   if (!data) return <Loading />;
   const reports = data.reports || [];
   const items = data.items || [];
@@ -44,7 +45,7 @@ export function DesignReports({ positionId, heading = false }) {
         {data.reports_total === 0 ? "No failure reports on the items built from this product here yet."
           : `${data.reports_total} ${data.reports_total === 1 ? "report" : "reports"} across the items, ${data.open_reports} open.`}
       </p>
-      <p className="lib-date">
+      <p className="text-muted">
         A report is about an item: pick one of the items built from this product to add one.
         {items.length > 0 && <>{" "}{items.map((it, i) => (
           <span key={it.top_position_id}>{i > 0 && " · "}
@@ -62,11 +63,11 @@ export function DesignReports({ positionId, heading = false }) {
                 return (
                   <tr key={r.id}>
                     <td>{to ? <Link to={to} state={{ treeDetail: r.position?.id || r.unit?.top_position_id }}>{r.label}</Link> : r.label}
-                      <div className="lib-date">{[r.title, r.consequence && consequenceShort(r.consequence)].filter(Boolean).join(" · ")}</div></td>
+                      <div className="text-muted sm">{[r.title, r.consequence && consequenceShort(r.consequence)].filter(Boolean).join(" · ")}</div></td>
                     <td data-label="Item">{r.unit?.item_id ? <Link to={itemPagePath(r.unit.item_id)}>{r.unit.serial || "(no serial)"}</Link> : (r.unit?.serial || "—")}</td>
                     <td data-label="Where in the design">{[...(r.level || [])].join(" › ") || data.design_position?.name}</td>
-                    <td data-label="Status"><span className={isOpen(r.status) ? "maint-badge" : "lib-date"}>{statusLabel(r.status)}</span></td>
-                    <td data-label="Occurred" className="lib-date">{fmtDate(r.occurred_on)}</td>
+                    <td data-label="Status"><span className={isOpen(r.status) ? "maint-badge" : "text-muted sm"}>{statusLabel(r.status)}</span></td>
+                    <td data-label="Occurred" className="text-muted sm">{fmtDate(r.occurred_on)}</td>
                   </tr>
                 );
               })}
@@ -92,7 +93,7 @@ export function NewProductModal({ onClose, onDone }) {
         <TextInput value={number} onChange={(e) => setNumber(e.target.value)} />
       </Field>
       <Field label="Revision" help="Such as A or 2.1."><TextInput value={rev} onChange={(e) => setRev(e.target.value)} /></Field>
-      <p className="lib-date">Then add its functional structure (what each part of it does) on its page, and build items from it.</p>
+      <p className="text-muted">Then add its functional structure (what each part of it does) on its page, and build items from it.</p>
     </FormModal>
   );
 }
@@ -127,7 +128,7 @@ export function BuildItemModal({ product, onClose, onDone }) {
       <Field label="Revision"><TextInput value={rev} onChange={change(setRev)} /></Field>
       {!unknown && <RoughDateField label="Built on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
-      <p className="lib-date">The item is fitted new on this day and its positions start then, so its age and its tasks count from it.</p>
+      <p className="text-muted">The item is fitted new on this day and its positions start then, so its age and its tasks count from it.</p>
       {preview ? (
         <div className="pp-preview" aria-live="polite">
           <p><strong>{preview.name}</strong>{preview.rev ? ` · ${revText(preview.rev)}` : ""}: {c.positions} {c.positions === 1 ? "position" : "positions"},
@@ -136,10 +137,10 @@ export function BuildItemModal({ product, onClose, onDone }) {
           <ul className="pp-paths">
             {preview.positions.map((p) => <li key={p.design_position_id}>{p.path}</li>)}
           </ul>
-          {c.positions > preview.positions.length && <p className="lib-date">and {c.positions - preview.positions.length} more.</p>}
+          {c.positions > preview.positions.length && <p className="text-muted">and {c.positions - preview.positions.length} more.</p>}
         </div>
       ) : (
-        <p className="lib-date">Check first: it lists the positions it will make. Nothing is built until you press Build item.</p>
+        <p className="text-muted">Check first: it lists the positions it will make. Nothing is built until you press Build item.</p>
       )}
     </FormModal>
   );

@@ -84,16 +84,16 @@ export default function ReliabilityPredictions() {
               <div className="lib-name">
                 <RowLink to={predictionPath(p.id)}>{itemName(p)}</RowLink>
               </div>
-              {p.product?.name && <div className="lib-date">{p.product.name}</div>}
+              {p.product?.name && <div className="text-muted sm">{p.product.name}</div>}
             </td>
             <td className="lib-opt">{p.environment_name ? `${p.environment_name} (${p.environment})` : p.environment}</td>
             <td className="num lib-opt">
               {p.lines}
-              {p.assigned != null && p.assigned !== p.lines && <div className="lib-date">{p.assigned} with a part type</div>}
+              {p.assigned != null && p.assigned !== p.lines && <div className="text-muted sm">{p.assigned} with a part type</div>}
             </td>
-            <td className="num">{p.failure_rate_per_million_hours ? fmtPerMillion(p.failure_rate_per_million_hours) : <span className="lib-date">—</span>}</td>
-            <td className="num">{p.mtbf_hours ? fmtHours(p.mtbf_hours) : <span className="lib-date">—</span>}</td>
-            <td className="lib-date lib-opt">{relativeTime(p.updated_at || p.created_at)}</td>
+            <td className="num">{p.failure_rate_per_million_hours ? fmtPerMillion(p.failure_rate_per_million_hours) : <span className="text-muted sm">—</span>}</td>
+            <td className="num">{p.mtbf_hours ? fmtHours(p.mtbf_hours) : <span className="text-muted sm">—</span>}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(p.updated_at || p.created_at)}</td>
             <RowActions item={p} to={predictionPath(p.id)} onDelete={() => onDelete(p)} />
           </tr>
         )}

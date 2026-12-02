@@ -91,13 +91,13 @@ function BuiltItems({ product, version, onBuild }) {
                 {rows.map((r) => (
                   <tr key={r.top_position_id}>
                     <td>{r.item ? <Link to={itemPagePath(r.item.id)}>{r.serial || "(no serial)"}</Link> : (r.serial || "(no serial)")}
-                      <div className="lib-date"><Link to={itemTreePath(r.top_position_id)}>Its tree</Link>
+                      <div className="text-muted sm"><Link to={itemTreePath(r.top_position_id)}>Its tree</Link>
                         {r.built_on && ` · built ${fmtDate(r.built_on)}`}</div></td>
-                    <td data-label="Revision">{r.rev || <span className="lib-date">—</span>}</td>
+                    <td data-label="Revision">{r.rev || <span className="text-muted sm">—</span>}</td>
                     <td className="num" data-label="Hours">{hoursText(r.hours)}</td>
-                    <td data-label="Where" className="lib-date">{r.location?.display || "Not at a location"}</td>
+                    <td data-label="Where" className="text-muted sm">{r.location?.display || "Not at a location"}</td>
                     <td className="num" data-label="Open failure reports">{r.open_reports > 0
-                      ? <Link to={`${itemTreePath(r.top_position_id)}&tab=reports`}>{r.open_reports}</Link> : <span className="lib-date">0</span>}</td>
+                      ? <Link to={`${itemTreePath(r.top_position_id)}&tab=reports`}>{r.open_reports}</Link> : <span className="text-muted sm">0</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -241,14 +241,14 @@ function Analyses({ product }) {
         <ul className="pp-links">
           {rbds.map((r) => (
             <li key={r.id}><Link to={`/systems/b/${r.id}`}>{r.name}</Link>
-              {r.updated_at && <span className="lib-date"> · updated {fmtDate(r.updated_at)}</span>}</li>
+              {r.updated_at && <span className="text-muted sm"> · updated {fmtDate(r.updated_at)}</span>}</li>
           ))}
         </ul>
       )}
       {found && (
         <div className="pp-existing" role="group" aria-label="An RBD from this structure exists">
           <p>An RBD was made from this structure before: <Link to={`/systems/b/${found.rbd_id}`}>{found.name}</Link>
-            {found.updated_at && <span className="lib-date"> · updated {fmtDate(found.updated_at)}</span>}.
+            {found.updated_at && <span className="text-muted"> · updated {fmtDate(found.updated_at)}</span>}.
             {" "}Open it to keep your edits, or make a new copy beside it.</p>
           <div className="maint-row">
             <button type="button" className="sm" onClick={() => navigate(`/systems/b/${found.rbd_id}`)}>
@@ -343,7 +343,7 @@ export function ProductPartsList({ productId }) {
   return (
     <>
       <Panel.Section title="Parts list" headingLevel={2} className="maint-card" aside={<><Link to={`/asset-register/parts/${part.id}`}>Change it on {part.part_number}'s page</Link></>}>
-        <p className="lib-date">As designed: the structure of the product's part, {part.part_number} ({part.name}).</p>
+        <p className="text-muted">As designed: the structure of the product's part, {part.part_number} ({part.name}).</p>
         {empty ? <p>Nothing inside {part.part_number} yet: add what goes in it on the part's page, or import a BOM below.</p>
           : <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>}
       </Panel.Section>

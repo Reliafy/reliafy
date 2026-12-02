@@ -235,8 +235,8 @@ export default function TeamSettingsPage() {
             {team.members.map((m) => (
               <tr key={m.uid} className="is-clickable">
                 <td><div className="lib-name">{m.name || "—"}{m.uid === user?.uid ? " (you)" : ""}</div></td>
-                <td className="lib-date">{m.email || "—"}</td>
-                <td className="lib-date">
+                <td className="text-muted sm">{m.email || "—"}</td>
+                <td className="text-muted sm">
                   {m.role}
                   {m.can_edit === false && (
                     <Chip style={{ marginLeft: 8 }} title="Free account — can view the workspace; editing needs Pro.">
@@ -258,8 +258,8 @@ export default function TeamSettingsPage() {
             {team.invites.map((i) => (
               <tr key={i.email} className="is-clickable">
                 <td><div className="lib-name" style={{ fontStyle: "italic" }}>Invited</div></td>
-                <td className="lib-date">{i.email}</td>
-                <td className="lib-date">
+                <td className="text-muted sm">{i.email}</td>
+                <td className="text-muted sm">
                   <Chip title="They join when they accept the invitation.">Pending</Chip>
                 </td>
                 <td className="lib-actions">

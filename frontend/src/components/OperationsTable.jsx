@@ -10,6 +10,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import "./OperationsTable.css";
 import { formatDecimals } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The Explorer's Operations tab (explorerOperations.js): the read of every position's operations,
 // a position row's cells, its phone line, and the shutdowns section of its details (the operating
@@ -109,7 +110,7 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
           {windows.map((w, i) => (
             <li key={`${w.kind}:${w.package_id || w.source?.id}:${w.start}:${i}`} className="op-hist-row ops-win">
               <span>{windowText(w, { from: false })}</span>
-              <span className="lib-date">
+              <span className="text-muted sm">
                 {w.own ? "Set here" : `From ${w.source?.name || "above"}`}
                 {w.kind === "shutdown" && w.cost != null ? ` · costs ${formatDecimals(w.cost)} each time` : ""}
                 {w.rule ? ` · ${w.rule}` : ""}
@@ -121,7 +122,7 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
           ))}
         </ul>
       ) : (
-        <p className="lib-date">None planned here or above it. A shutdown is a work package (Maintenance tab) that takes its position off-line; an outage is set here.</p>
+        <EmptyState inline>None planned here or above it. A shutdown is a work package (Maintenance tab) that takes its position off-line; an outage is set here.</EmptyState>
       )}
       {failed && <p className="field-error" role="alert">{failed}</p>}
       {!readOnly && !form && (
@@ -144,7 +145,7 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
             <TextInput id="ops-reason" className="op-name" value={form.reason} maxLength={200} placeholder="e.g. Rebuild" disabled={saving}
                        onChange={(e) => setForm({ ...form, reason: e.target.value })} />
           </div>
-          <p className="lib-date op-text">Its tasks, and those of everything inside it, aren&apos;t due meanwhile. Leave the date blank for today.</p>
+          <p className="text-muted op-text">Its tasks, and those of everything inside it, aren&apos;t due meanwhile. Leave the date blank for today.</p>
           <div className="op-actions">
             <button type="submit" disabled={saving}>{saving ? "Saving…" : "Save the outage"}</button>
             <button type="button" className="secondary" onClick={() => setForm(null)} disabled={saving}>Cancel</button>

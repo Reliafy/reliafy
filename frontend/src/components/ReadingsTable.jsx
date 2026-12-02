@@ -94,8 +94,8 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                 <td className="rt-note">
                   {row.chip && <Chip tone={row.chip.tone} className="rt-chip">{row.chip.label}</Chip>}
                   {row.note && <span className="rt-note-text">{row.note}</span>}
-                  {row.detail && <span className="lib-date rt-detail">{row.detail}</span>}
-                  {!row.note && !row.detail && !row.chip && <span className="lib-date rt-none" aria-label="No note">—</span>}
+                  {row.detail && <span className="text-muted xs rt-detail">{row.detail}</span>}
+                  {!row.note && !row.detail && !row.chip && <span className="text-muted sm rt-none" aria-label="No note">—</span>}
                 </td>
                 {editable && (
                   <td className="rt-menu-cell">
@@ -129,7 +129,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                                      onChange={set("reason")} />
                         </Field>
                       </div>
-                      <p className="lib-date rt-edit-hint">
+                      <p className="text-muted sm rt-edit-hint">
                         {edit.mode === "void"
                           ? "It stays listed, struck out, and is left out of rates, due dates and alarms."
                           : "The original stays listed, struck out, beside the corrected one."}

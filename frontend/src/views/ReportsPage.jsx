@@ -87,10 +87,10 @@ function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
                     <button type="button" className="linkish lib-name" onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}>
                       {r.title || "Untitled report"}
                     </button>
-                    {r.author && <div className="lib-date">{r.author}</div>}
+                    {r.author && <div className="text-muted sm">{r.author}</div>}
                   </td>
-                  <td className="lib-date">{plural((r.sections || []).length, "item")}</td>
-                  <td className="lib-date lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
+                  <td className="text-muted sm">{plural((r.sections || []).length, "item")}</td>
+                  <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -138,8 +138,8 @@ function SavedAnalyses() {
                     </Link>
                   </td>
                   <td className="lib-opt">{ANALYSIS_KIND[a.kind] || a.kind}</td>
-                  <td className="lib-date">{a.headline}</td>
-                  <td className="lib-date lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
+                  <td className="text-muted sm">{a.headline}</td>
+                  <td className="text-muted sm lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
                 </tr>
               )} />
             </tbody>
@@ -199,14 +199,14 @@ function SharedLinks({ reports, inTeam }) {
                         {inApp ? <Link to={inApp}>{nameOf(l)}</Link> : nameOf(l)}
                         {l.protected && <Chip>Password</Chip>}
                       </div>
-                      {l.label && <div className="lib-date">{l.label}</div>}
+                      {l.label && <div className="text-muted sm">{l.label}</div>}
                     </td>
                     <td className="lib-opt">{LINK_KIND[l.collection] || l.collection}</td>
                     <td>
                       <a href={l.path} target="_blank" rel="noreferrer">Open the shared page</a>
-                      {l.expires_at && <div className="lib-date">until {formatDate(l.expires_at)}</div>}
+                      {l.expires_at && <div className="text-muted sm">until {formatDate(l.expires_at)}</div>}
                     </td>
-                    <td className="lib-date lib-opt">{relativeTime(l.created_at)}</td>
+                    <td className="text-muted sm lib-opt">{relativeTime(l.created_at)}</td>
                   </tr>
                 );
               })}

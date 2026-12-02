@@ -84,11 +84,11 @@ export default function MaintainabilityHome() {
                 <RowLink to={pathOf(p.id)}>{itemName(p)}</RowLink>
                 {p.shared_by && <Chip title={`Shared by ${p.shared_by}`}>Shared</Chip>}
               </div>
-              <div className="lib-date">{p.lines} {p.lines === 1 ? "line" : "lines"}</div>
+              <div className="text-muted sm">{p.lines} {p.lines === 1 ? "line" : "lines"}</div>
             </td>
-            <td className="lib-opt lib-date">{p.product?.name || "—"}</td>
-            <td className="lib-date">{plainHeadline(p.headline)}</td>
-            <td className="lib-date lib-opt">{relativeTime(p.updated_at || p.created_at)}</td>
+            <td className="lib-opt text-muted sm">{p.product?.name || "—"}</td>
+            <td className="text-muted sm">{plainHeadline(p.headline)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(p.updated_at || p.created_at)}</td>
             <RowActions item={p} to={pathOf(p.id)} onDelete={() => onDelete(p)} />
           </tr>
         )}

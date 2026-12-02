@@ -4,8 +4,9 @@
 // (docs/design-system/components/MutedText.md). No other class sets muted text.
 // This fails, naming the file:
 //   - when a component or stylesheet uses one of the retired small classes again:
-//     `muted-line`, `hint`, `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note`, `ds-hint`;
-//   - when a file uses `lib-date` or `muted` (the two big families, moved in stage 2)
+//     `muted-line`, `hint`, `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note`, `ds-hint`,
+//     and `lib-date` (moved onto text-muted in stage 2, December 2026);
+//   - when a file uses `muted` (moved in stage 2)
 //     more often than mutedTextGuard.baseline.json allows;
 //   - when a stylesheet other than text.css has more `color: var(--text-secondary)`
 //     declarations than the baseline allows. The ones there are component parts
@@ -22,8 +23,8 @@ import { fileURLToPath } from "node:url";
 const SRC = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const BASELINE = JSON.parse(readFileSync(new URL("./mutedTextGuard.baseline.json", import.meta.url), "utf8"));
 
-export const RETIRED = ["muted-line", "hint", "rim-tquiet", "td-quiet", "mf-note", "rs-note", "ds-hint"];
-export const RATCHETED = ["lib-date", "muted"];
+export const RETIRED = ["muted-line", "hint", "rim-tquiet", "td-quiet", "mf-note", "rs-note", "ds-hint", "lib-date"];
+export const RATCHETED = ["muted"];
 const SHARED_SHEET = "text.css";
 
 // Class strings: className="…", className={'…'}, className={`…`}, and the quoted
@@ -68,7 +69,7 @@ function files(dir, ext, out = []) {
 }
 const rel = (p) => p.slice(SRC.length + 1);
 
-/** Per-file counts now: {"lib-date": {file: n}, "muted": {…}, "secondary-colour": {file: n}}. */
+/** Per-file counts now: {"muted": {file: n}, "secondary-colour": {file: n}}. */
 export function countsNow() {
   const counts = Object.fromEntries([...RATCHETED, "secondary-colour"].map((k) => [k, {}]));
   for (const f of [...files(SRC, ".jsx"), ...files(SRC, ".js")]) {
@@ -122,7 +123,7 @@ test("only text.css sets the muted size modifiers on text-muted", () => {
   assert.deepEqual(over, [], "a rule round text-muted carries layout only; pick the size with sm / xs");
 });
 
-test("lib-date, muted and text-secondary colour rules only shrink (mutedTextGuard.baseline.json)", () => {
+test("muted and text-secondary colour rules only shrink (mutedTextGuard.baseline.json)", () => {
   const now = countsNow();
   const problems = [];
   for (const [kind, perFile] of Object.entries(now)) {

@@ -71,11 +71,11 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
                   label="Repairable: failed ones are repaired and come back" />
         {sp.repairable && field("turnaround", `Repair turnaround (${label})`, {}, label)}
       </div>
-      {dirty && runWord && <p className="lib-date">{runWord} to update the answer.</p>}
+      {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (
-        <p className="lib-date">Set the replacement part’s lead time{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
+        <p className="text-muted">Set the replacement part’s lead time{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
       )}
-      {answer && !ok && <p className="lib-date">{answer.summary || answer.reason}</p>}
+      {answer && !ok && <p className="text-muted">{answer.summary || answer.reason}</p>}
       {ok && (
         <>
           <ResultSummary

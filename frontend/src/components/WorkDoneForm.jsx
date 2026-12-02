@@ -99,7 +99,7 @@ export default function WorkDoneForm({
     <Panel.Section title={heading} headingLevel={2} className="maint-card">
       {error && <Callout tone="danger">{error}</Callout>}
       {atPosition && !lines && (
-        <p className="lib-date">
+        <p className="text-muted">
           Fitted now{wo.position && wo.subject?.kind !== "position" ? ` at ${wo.position.name}` : ""}:{" "}
           {wo.fitted ? <strong>{wo.fitted.item?.name}</strong> : "nothing"}
           {wo.fitted?.item?.serial && ` (${wo.fitted.item.serial})`}
@@ -188,10 +188,10 @@ export default function WorkDoneForm({
             </Field>
           </div>
           {a.kind === "replace" && atPosition && (
-            <p className="lib-date" role="status">{replaceRecordText(a, target, modeName(target, a.mode))}</p>
+            <p className="text-muted" role="status">{replaceRecordText(a, target, modeName(target, a.mode))}</p>
           )}
           {a.kind === "inspect" && a.finding === "found_failed" && atPosition && (
-            <p className="lib-date" role="status">{foundFailedText(target)}</p>
+            <p className="text-muted" role="status">{foundFailedText(target)}</p>
           )}
           {actions.length > 1 && <button className="secondary" onClick={() => removeAt(i)}>Remove this action</button>}
         </div>
@@ -203,7 +203,7 @@ export default function WorkDoneForm({
       <div className="rcm-form">
         <Field label="Done on"><DateInput value={on} onChange={(e) => setOn(e.target.value)} /></Field>
         {readings.length > 0 && (
-          <p className="lib-date">Closing also records {readings.length === 1 ? "the value" : `the ${readings.length} values`} filled in under Readings and settings.</p>
+          <p className="text-muted">Closing also records {readings.length === 1 ? "the value" : `the ${readings.length} values`} filled in under Readings and settings.</p>
         )}
         <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
@@ -211,10 +211,10 @@ export default function WorkDoneForm({
         <button onClick={submit} disabled={busy || !!blocker}>
           {busy ? busyLabel : blocker || submitLabel}
         </button>
-        {back && wo.subject && <Link to={subjectPath(wo.subject)} className="lib-date">Back to {wo.subject.name}</Link>}
+        {back && wo.subject && <Link to={subjectPath(wo.subject)} className="text-muted">Back to {wo.subject.name}</Link>}
       </div>
       {left.length > 0 && (
-        <p className="lib-date">Still to answer under Lines: {left.slice(0, 5).join("; ")}{left.length > 5 ? ` and ${left.length - 5} more` : ""}.</p>
+        <p className="text-muted">Still to answer under Lines: {left.slice(0, 5).join("; ")}{left.length > 5 ? ` and ${left.length - 5} more` : ""}.</p>
       )}
     </Panel.Section>
   );

@@ -22,6 +22,7 @@ import "./PositionForecast.css";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
 import Loading from "./ui/Loading.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The one forecast view (Derryn, 23 Nov 2026): a task's or a package's Forecast row opened, and a
 // level's Forecast… (that position and everything inside it), the same component. Choose the basis
@@ -78,7 +79,7 @@ function WhenNext({ d }) {
   return (
     <section className="fcd-next" aria-label="When next">
       <h3 className="fc-enter-title">When next</h3>
-      {!p.total ? <p className="lib-date">Nothing falls due in {horizonText(d)}.</p> : (
+      {!p.total ? <EmptyState inline>Nothing falls due in {horizonText(d)}.</EmptyState> : (
         <>
           <ol className="td-rows fc-list fcd-next-list" start={p.from}>
             {p.items.map((o, i) => (
@@ -86,12 +87,12 @@ function WhenNext({ d }) {
                 <span className="fcd-when">{whenText(d, o)}</span>
                 {o.overdue && <span className="pk-overdue"> · overdue, done first</span>}
                 <div>{whatText(o)}{d.by_position?.length > 1 || (o.position && d.position && o.position.id !== d.position.id)
-                  ? <span className="lib-date"> · {o.position.name}</span> : null}</div>
+                  ? <span className="text-muted sm"> · {o.position.name}</span> : null}</div>
               </li>
             ))}
           </ol>
           <div className="fcd-pager">
-            <span className="lib-date" aria-live="polite">{formatCount(p.from)}–{formatCount(p.to)} of {formatCount(p.total)}{d.occurrences_cut ? " (the first 5,000)" : ""}</span>
+            <span className="text-muted sm" aria-live="polite">{formatCount(p.from)}–{formatCount(p.to)} of {formatCount(p.total)}{d.occurrences_cut ? " (the first 5,000)" : ""}</span>
             <button type="button" className="secondary sm" disabled={p.page === 0} onClick={() => setPage(p.page - 1)}>Previous</button>
             <button type="button" className="secondary sm" disabled={p.page >= p.pages - 1} onClick={() => setPage(p.page + 1)}>Next</button>
           </div>
@@ -143,7 +144,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
             </Field>
             {ctl.months === "custom" && (
               <div className="fcd-range">
-                <span className="lib-date">From today{d?.today ? `, ${dayText(d.today)}` : ""}, to</span>
+                <span className="text-muted">From today{d?.today ? `, ${dayText(d.today)}` : ""}, to</span>
                 <DateInput value={ctl.end} min={d?.today || undefined} onChange={(e) => set("end")(e.target.value)} aria-label="Last day of the forecast" />
               </div>
             )}
@@ -167,7 +168,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           {bar}
         </div>
       </div>
-      {waiting && <p className="lib-date">Pick the last day of the forecast.</p>}
+      {waiting && <p className="text-muted">Pick the last day of the forecast.</p>}
       {error && <Callout tone="danger">Couldn&apos;t work out the forecast: {error}</Callout>}
       {!d && !error && !waiting && <Loading card label="Working out the forecast…" />}
       {d && (
@@ -215,18 +216,18 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
             </table>
           </div>
           {emptyColumns(d).length > 0 && d.rows.some((r) => r.tasks) && (
-            <p className="lib-date">No {emptyColumns(d).join(", ")} in this forecast: set them in each task&apos;s What it needs (labour, spares and consumables, at the trade rates) or a package&apos;s visit cost.</p>
+            <p className="text-muted">No {emptyColumns(d).join(", ")} in this forecast: set them in each task&apos;s What it needs (labour, spares and consumables, at the trade rates) or a package&apos;s visit cost.</p>
           )}
-          {d.totals?.probability != null && <p className="lib-date">{formatChance(d.totals.probability)} chance of at least one failure in {horizonText(d)}.</p>}
+          {d.totals?.probability != null && <p className="text-muted">{formatChance(d.totals.probability)} chance of at least one failure in {horizonText(d)}.</p>}
           <WhenNext d={d} />
           {left.length > 0 && (
             <ResultDetails summary={`Not placed (${left.length})`} open={left.length <= 4}>
               <ul className="td-rows fc-list">
                 {left.map((x) => (x.life ? (
-                  <li key={`m-${x.link_id}-${x.position.id}`}><strong>{x.position.name}</strong>: {x.name}<div className="lib-date">Failures not forecast: {x.reason}.</div></li>
+                  <li key={`m-${x.link_id}-${x.position.id}`}><strong>{x.position.name}</strong>: {x.name}<div className="text-muted sm">Failures not forecast: {x.reason}.</div></li>
                 ) : (
-                  <li key={`t-${x.task.id}`}><strong>{x.task.name}</strong> <span className="lib-date">· {x.position.name}</span>
-                    <div className="lib-date">{x.reason}{x.link ? <> · <Link to={x.link}>Set a duty</Link></> : null}</div></li>
+                  <li key={`t-${x.task.id}`}><strong>{x.task.name}</strong> <span className="text-muted sm">· {x.position.name}</span>
+                    <div className="text-muted sm">{x.reason}{x.link ? <> · <Link to={x.link}>Set a duty</Link></> : null}</div></li>
                 )))}
               </ul>
             </ResultDetails>
@@ -236,13 +237,13 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
               {groups.map((g) => (
                 <section key={g.id} className="fc-enter-group" aria-label={g.title}>
                   <h3 className="fc-enter-title">{g.title}</h3>
-                  <p className="lib-date">{g.lead}</p>
+                  <p className="text-muted">{g.lead}</p>
                   <ul className="td-rows fc-list">
                     {g.items.map((x) => (
                       <li key={x.key}>
-                        <strong>{x.name}</strong> <span className="lib-date">· {x.where}</span>
+                        <strong>{x.name}</strong> <span className="text-muted sm">· {x.where}</span>
                         {x.link && <> · <Link to={x.link}>{x.action}</Link></>}
-                        <div className="lib-date">{x.why}</div>
+                        <div className="text-muted sm">{x.why}</div>
                       </li>
                     ))}
                   </ul>
@@ -251,7 +252,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
             </ResultDetails>
           )}
           <ResultDetails summary={`Failures: the life models used (${(d.models || []).length})`}>
-            {!(d.models || []).length && <p className="lib-date">No life model counted here. Attach one in {tabPlace("models")}{subject.kind !== "level" ? ", on a failure mode this task serves" : ""}.</p>}
+            {!(d.models || []).length && <EmptyState inline>No life model counted here. Attach one in {tabPlace("models")}{subject.kind !== "level" ? ", on a failure mode this task serves" : ""}.</EmptyState>}
             <ul className="td-rows fc-list">
               {(d.models || []).map((m) => (
                 <li key={`${m.link_id}-${m.position.id}`}>
@@ -262,7 +263,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
                     {m.probability != null ? ` · ${formatChance(m.probability)} chance of at least one` : ""}
                     {m.assumes_24h ? ` · ${ASSUMES_24H}` : ""}
                   </div>
-                  <div className="lib-date">{m.rests_on}</div>
+                  <div className="text-muted sm">{m.rests_on}</div>
                 </li>
               ))}
             </ul>
@@ -291,7 +292,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
               </div>
             </ResultDetails>
           )}
-          {(d.notes || []).length > 0 && <ul className="lib-date fc-notes">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+          {(d.notes || []).length > 0 && <ul className="text-muted fc-notes">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         </div>
       )}
     </section>

@@ -20,6 +20,7 @@ import "./OperatingPlanPane.css";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatCount } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // A position's operating plan, in the Explorer's table area beside the tree (?plan=<position id>,
 // from the Measurements tab's row menu and the Summary's "Operating plan" line; no modal): how it
@@ -68,14 +69,14 @@ function RunsBox({ label, hint, value, onChange, disabled }) {
   return (
     <div className="op-runs">
       <label className="op-label" htmlFor="op-runs-text">{label}</label>
-      <p className="lib-date op-hint">{hint}</p>
+      <p className="text-muted op-hint">{hint}</p>
       <TextArea id="op-runs-text" rows={4} value={value} disabled={disabled} spellCheck={false} className="op-runs-text"
                 placeholder={"For example:\n2026-11-14 12:31, 2026-11-15 03:27\n2026-11-15 12:30, 2026-11-16 03:30"}
                 onChange={(e) => onChange(e.target.value)} />
       <div className="op-runs-foot">
         <button type="button" className="link" onClick={() => file.current?.click()} disabled={disabled}>Import a CSV…</button>
         <input ref={file} type="file" accept=".csv,.txt,text/csv,text/plain" hidden onChange={read} />
-        <span className="lib-date">{parsed.runs.length ? `${parsed.runs.length} run${parsed.runs.length === 1 ? "" : "s"}` : ""}</span>
+        <span className="text-muted sm">{parsed.runs.length ? `${parsed.runs.length} run${parsed.runs.length === 1 ? "" : "s"}` : ""}</span>
       </div>
     </div>
   );
@@ -83,7 +84,7 @@ function RunsBox({ label, hint, value, onChange, disabled }) {
 
 function KindForm({ form, set, disabled }) {
   if (!form.kind) return null;
-  if (form.kind === "continuous") return <p className="lib-date">It runs around the clock, every day.</p>;
+  if (form.kind === "continuous") return <p className="text-muted">It runs around the clock, every day.</p>;
   if (form.kind === "rate") {
     return (
       <div className="op-row">
@@ -169,11 +170,11 @@ export function PlanKind({ form, set, disabled, fresh = false }) {
                      options={PLAN_KINDS.map(([value, label, title]) => ({ value, label, title }))}
                      onChange={(k) => k && set({ kind: k })} />
         {form.kind ? (
-          <p className="lib-date op-hint">
+          <p className="text-muted op-hint">
             {PLAN_KINDS.find(([k]) => k === form.kind)?.[2]}.
             {fresh && form.kind !== "continuous" ? " The values below are a starting point: change them to how it runs." : ""}
           </p>
-        ) : <p className="lib-date op-hint">Pick one to start.</p>}
+        ) : <p className="text-muted op-hint">Pick one to start.</p>}
       </div>
       <KindForm form={form} set={set} disabled={disabled} />
     </>
@@ -218,8 +219,8 @@ function EveryDay({ onAdd, disabled }) {
           {ready ? `Add ${formatCount(got.n)} run${got.n === 1 ? "" : "s"}` : "Add the runs"}
         </button>
       </div>
-      {started && !ready && <p className="lib-date op-hint">{got.problem}</p>}
-      {ready && v.stop < v.start && <p className="lib-date op-hint">Each run ends at {v.stop} the next morning.</p>}
+      {started && !ready && <p className="text-muted op-hint">{got.problem}</p>}
+      {ready && v.stop < v.start && <p className="text-muted op-hint">Each run ends at {v.stop} the next morning.</p>}
     </div>
   );
 }
@@ -227,9 +228,9 @@ function EveryDay({ onAdd, disabled }) {
 // A stop before its start ends the next morning: said with the times entered, only when one does.
 function Overnight({ form }) {
   const times = overnightTimes(form);
-  if (!times.length) return <p className="lib-date op-hint">A stop time before the start time ends the next morning.</p>;
+  if (!times.length) return <p className="text-muted op-hint">A stop time before the start time ends the next morning.</p>;
   return (
-    <p className="lib-date op-hint">
+    <p className="text-muted op-hint">
       {times.map(([a, b]) => `${a} to ${b}`).join(" and ")} {times.length === 1 ? "runs" : "run"} past midnight, ending the next morning.
     </p>
   );
@@ -325,15 +326,15 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   {plan.hours_per_week != null && <> · {hoursWords(plan.hours_per_week)}</>}
                 </p>
                 {data.inherited_from ? (
-                  <p className="lib-date">From {data.inherited_from.name}: it has no plan of its own, so it runs as that does.</p>
+                  <p className="text-muted">From {data.inherited_from.name}: it has no plan of its own, so it runs as that does.</p>
                 ) : (
-                  <p className="lib-date">Its own plan, since {formatDate(plan.from)}{plan.name ? ` (${plan.name})` : ""}. Times are {plan.time_zone || "the site's"} clock times.</p>
+                  <p className="text-muted">Its own plan, since {formatDate(plan.from)}{plan.name ? ` (${plan.name})` : ""}. Times are {plan.time_zone || "the site's"} clock times.</p>
                 )}
                 {data.days?.length > 0 && (
                   <>
                     <h3 className="op-sub">The next two weeks · {hoursShort(data.days.reduce((t, d) => t + d.hours, 0))}</h3>
                     <Strip days={data.days} />
-                    <p className="lib-date">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Usage tasks go on dates from these hours.</p>
+                    <p className="text-muted">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Usage tasks go on dates from these hours.</p>
                   </>
                 )}
                 {data.against_actual && (
@@ -343,13 +344,13 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                     {data.against_actual.proposal && (
                       own && !readOnly ? (
                         <p className="op-row op-wrap">
-                          <span className="lib-date">{data.against_actual.proposal.text}</span>
+                          <span className="text-muted">{data.against_actual.proposal.text}</span>
                           <button type="button" className="secondary sm" disabled={saving} onClick={() => applyUtilisation(data.against_actual.proposal.utilisation)}>
                             Use {Math.round(data.against_actual.proposal.utilisation * 100)}%
                           </button>
                         </p>
                       ) : (
-                        <p className="lib-date">The plan is {data.inherited_from ? `${data.inherited_from.name}'s` : "not its own"}: give this its own plan to set how much of it runs here.</p>
+                        <p className="text-muted">The plan is {data.inherited_from ? `${data.inherited_from.name}'s` : "not its own"}: give this its own plan to set how much of it runs here.</p>
                       )
                     )}
                   </section>
@@ -365,7 +366,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 )}
               </>
             ) : (
-              <p className="lib-date">No operating plan here or above it.</p>
+              <EmptyState inline>No operating plan here or above it.</EmptyState>
             )}
           </section>
         )}
@@ -375,14 +376,14 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               {!plan && (
                 <>
                   <p className="op-answer op-text"><strong>No operating plan here or above it.</strong></p>
-                  <p className="lib-date op-text">Say how {position.name} runs. Tasks that fall due by operating hours go on dates from it. Nothing is saved until you press Save.</p>
+                  <p className="text-muted op-text">Say how {position.name} runs. Tasks that fall due by operating hours go on dates from it. Nothing is saved until you press Save.</p>
                 </>
               )}
-              {plan && data.inherited_from && <p className="lib-date op-text">Starting from {data.inherited_from.name}&apos;s plan: change what differs here.</p>}
+              {plan && data.inherited_from && <p className="text-muted op-text">Starting from {data.inherited_from.name}&apos;s plan: change what differs here.</p>}
               <PlanKind form={form} set={set} disabled={saving} fresh={!plan} />
               <div className="op-kinds op-use" role="group" aria-labelledby="op-use-label">
                 <span className="op-label" id="op-use-label">Other use <span className="field-opt">optional</span></span>
-                <p className="lib-date op-hint op-text">Distance or counts it does in a day, week, month or year, so a model in km or cycles can be read against dates.</p>
+                <p className="text-muted op-hint op-text">Distance or counts it does in a day, week, month or year, so a model in km or cycles can be read against dates.</p>
                 <div className="op-row">
                   <span>About</span>
                   <TextInput className="op-num" type="number" min="0" step="any" inputMode="decimal" value={form.use.amount}
@@ -420,12 +421,12 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   {" · "}{hoursShort(total)} in the next two weeks
                 </p>
                 <Strip days={days} />
-                <p className="lib-date op-legend">
+                <p className="text-muted op-legend">
                   <span className="op-key op-specific-key" aria-hidden="true" /> set runs
                   <span className="op-key op-background-key" aria-hidden="true" /> the plan
                   {form.kind === "rate" && <><span className="op-key op-spread-key" aria-hidden="true" /> a rate, spread over the day</>}
                 </p>
-                <p className="lib-date op-text">A quick preview in clock hours; once saved, the hours are worked out in the site&apos;s time zone (daylight saving counted).</p>
+                <p className="text-muted op-text">A quick preview in clock hours; once saved, the hours are worked out in the site&apos;s time zone (daylight saving counted).</p>
               </section>
             )}
             <div className="op-actions">
@@ -442,7 +443,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               {[...data.own].reverse().map((p) => (
                 <li key={p.id} className="op-hist-row">
                   <span>{planWords(p.plan)}</span>
-                  <span className="lib-date">
+                  <span className="text-muted sm">
                     {p.status === "planned" ? `From ${formatDate(p.from)}` : `${formatDate(p.from)} to ${p.until ? formatDate(p.until) : "now"}`}
                     {p.status === "current" ? ` · ${STATUS.current}` : ""}
                   </span>

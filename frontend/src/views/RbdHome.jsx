@@ -192,7 +192,7 @@ export default function RbdHome() {
                 <tr key={i} className={d.graph ? "is-clickable" : undefined} onClick={d.graph ? () => openImported(d) : undefined}>
                   <td><div className="lib-name">{d.name}</div></td>
                   <td className="lib-n">{d.graph ? `${d.n_nodes} nodes` : ""}</td>
-                  <td className="lib-date">
+                  <td className="text-muted sm">
                     {d.error ? d.error : d.warnings?.length ? `${d.warnings.length} note${d.warnings.length > 1 ? "s" : ""}` : ""}
                   </td>
                 </tr>
@@ -240,7 +240,7 @@ export default function RbdHome() {
             </td>
             <td className="lib-n lib-opt">{formatCount(r.n_nodes ?? 0)}</td>
             <td className="lib-n lib-opt">{formatCount(r.n_edges ?? 0)}</td>
-            <td className="lib-date lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
             <RowActions item={r} to={pathOf(r.id)} onDelete={() => onDelete(r)} actions={[
               { id: "duplicate", label: "Duplicate", disabled: duplicating === r.id, onSelect: () => onDuplicate(r) },
               !r.read_only && { id: "rename", label: "Rename…", onSelect: () => onRename(r) },

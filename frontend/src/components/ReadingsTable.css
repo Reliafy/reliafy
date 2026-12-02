@@ -14,7 +14,7 @@
 .rt-note { overflow-wrap: anywhere; }
 .rt-note-text { white-space: pre-line; }
 .rt-chip { margin-right: var(--space-1-5); vertical-align: 1px; }
-.rt-detail { display: block; font-size: var(--fs-12); margin-top: var(--space-0-5); }
+.rt-detail { display: block; margin-top: var(--space-0-5); }
 .rt-unit { display: none; }
 .rt-struck .rt-date, .rt-struck .rt-value-text, .rt-struck .rt-unit, .rt-struck .rt-note-text {
   color: var(--text-secondary);

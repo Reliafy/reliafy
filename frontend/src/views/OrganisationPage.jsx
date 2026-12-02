@@ -158,7 +158,7 @@ export default function OrganisationPage() {
                           {roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                         </Select>
                       </td>
-                      <td className="lib-opt lib-date">{u.last_login ? relativeTime(u.last_login) : "Never"}</td>
+                      <td className="lib-opt text-muted sm">{u.last_login ? relativeTime(u.last_login) : "Never"}</td>
                       <td className="lib-actions">
                         <div className="lib-acts">
                           <MoreMenu label={`Actions for ${u.name || u.email}`} items={[

@@ -26,6 +26,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A measuring point, or a sensor channel, open in full inside the Explorer's
 // Measurements tab (?tab=measurements&point=<id> or &channel=<id>): the tree
@@ -74,21 +75,21 @@ export function LimitsModal({ point, onClose, onDone }) {
       )}
       {kind === "setting" && (
         <>
-          <p className="lib-date">A value someone sets. It holds until the next change: no alarm, never due. The range only catches typing mistakes.</p>
+          <p className="text-muted">A value someone sets. It holds until the next change: no alarm, never due. The range only catches typing mistakes.</p>
           <Field label={`Lowest allowed${u}`}><QuantityInput label={`Lowest allowed${u}`} suffix={point.unit || null} value={lo} onChange={setLo} /></Field>
           <Field label={`Highest allowed${u}`}><QuantityInput label={`Highest allowed${u}`} suffix={point.unit || null} value={hi} onChange={setHi} /></Field>
-          {badRange && <p className="lib-date" role="alert">The lowest allowed must not be above the highest.</p>}
+          {badRange && <InlineError>The lowest allowed must not be above the highest.</InlineError>}
         </>
       )}
       {kind === "condition" && (
         <>
-          <p className="lib-date">An alarm when a reading goes past either limit. Leave one blank for no limit on that side.</p>
+          <p className="text-muted">An alarm when a reading goes past either limit. Leave one blank for no limit on that side.</p>
           <Field label={`Alarm above${u}`}><QuantityInput label={`Alarm above${u}`} suffix={point.unit || null} autoFocus value={above} onChange={setAbove} /></Field>
           <Field label={`Alarm below${u}`}><QuantityInput label={`Alarm below${u}`} suffix={point.unit || null} value={below} onChange={setBelow} /></Field>
-          {badAlarm && <p className="lib-date" role="alert">The low alarm must be below the high alarm.</p>}
+          {badAlarm && <InlineError>The low alarm must be below the high alarm.</InlineError>}
         </>
       )}
-      {kind === "counter" && <p className="lib-date">A counter counts use and only goes up. Pick another kind to change it.</p>}
+      {kind === "counter" && <p className="text-muted">A counter counts use and only goes up. Pick another kind to change it.</p>}
     </FormModal>
   );
 }
@@ -183,8 +184,8 @@ export function PointView({ id, onMenu = null, onChanged }) {
   return (
     <div className="td-tab-page mv-view">
       
-      <p className="lib-date mv-meta">{pointMeta(point)}</p>
-      {moved && <p className="lib-date" role="status">{moved}</p>}
+      <p className="text-muted mv-meta">{pointMeta(point)}</p>
+      {moved && <p className="text-muted" role="status">{moved}</p>}
       {error && <Callout tone="danger">{error}</Callout>}
 
       {/* The figures as the Panel's key-fact rows (label left, value right over its line). */}
@@ -222,14 +223,14 @@ export function PointView({ id, onMenu = null, onChanged }) {
                   <span className="mv-change-text">{c.text}</span>
                   {c.workOrder && !workOrders ? null
                     : c.workOrder
-                    ? <> · <Link to={`/maintenance/work-orders/${c.workOrder.id}`}>WO {c.workOrder.number}</Link>{c.task && <span className="lib-date"> · {c.task.name}</span>}</>
-                    : <span className="lib-date"> · by hand</span>}
-                  {c.held && <span className="lib-date mv-held"> · {c.held}</span>}
+                    ? <> · <Link to={`/maintenance/work-orders/${c.workOrder.id}`}>WO {c.workOrder.number}</Link>{c.task && <span className="text-muted sm"> · {c.task.name}</span>}</>
+                    : <span className="text-muted sm"> · by hand</span>}
+                  {c.held && <span className="text-muted sm mv-held"> · {c.held}</span>}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="lib-date">
+            <p className="text-muted">
               Not set yet. {readable ? <button type="button" className="crumb-link" onClick={() => setModal("read")}>Record the value it&apos;s set to</button> : "Record the value it's set to"}{workOrders ? ", or record it from the work order that sets it." : "."}
             </p>
           )}
@@ -239,7 +240,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
       <Panel.Section className="mv-section" title={isSetting(point) ? "Every recorded value" : "Readings"} count={point.readings?.length || null}>
         {point.readings?.length ? (
           <>
-            <p className="lib-date mp-intro">
+            <p className="text-muted mp-intro">
               {isSetting(point) ? "Each value as recorded, newest first. Correct or void one from its ⋯; a voided value stays listed, struck out."
                 : canEditReadings(point) ? READINGS_INTRO : "The latest readings from its feed, newest first."}
             </p>
@@ -293,7 +294,7 @@ export function ChannelPane({ id, onMenu = null }) {
   return (
     <div className="td-tab-page mv-view">
       
-      <p className="lib-date mv-meta">{meta}</p>
+      <p className="text-muted mv-meta">{meta}</p>
       <div className="sg">
         <SignalStorage refresh={tick} />
         <ChannelView key={ch.id} summary={ch} all={all} focusBands={hash === "#bands"}

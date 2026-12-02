@@ -204,12 +204,12 @@ export default function ApiAccessPanel() {
                 {tokens.map((t) => (
                   <tr key={t.id} className="is-clickable">
                     <td>{t.name}</td>
-                    <td className="lib-date"><code>{t.prefix}…</code></td>
-                    <td className="lib-date">
+                    <td className="text-muted sm"><code>{t.prefix}…</code></td>
+                    <td className="text-muted sm">
                       {(t.scopes || []).map((s) => SCOPE_LABEL[s] || s).join(", ")}
                     </td>
-                    <td className="lib-date">{relativeTime(t.created_at)}</td>
-                    <td className="lib-date">{t.last_used_at ? relativeTime(t.last_used_at) : "never"}</td>
+                    <td className="text-muted sm">{relativeTime(t.created_at)}</td>
+                    <td className="text-muted sm">{t.last_used_at ? relativeTime(t.last_used_at) : "never"}</td>
                     <td className="lib-actions">
                       <Button variant="ghost" size="sm" title={`Revoke ${t.name}`} onClick={() => onRevoke(t)}>
                         Revoke

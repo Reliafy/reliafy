@@ -78,7 +78,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
   return (
     <section className="fc-view sy-view" aria-label="Spares for the year" data-testid="spares-year">
       <div className="pk-bar fc-bar">
-        <span className="lib-date">
+        <span className="text-muted">
           {design ? "The parts the items built from this design will use." : "Every part a failure or a task uses here and inside it."}
         </span>
         <ShowMe help={{ guide: "spares-for-the-year" }} asHelp />
@@ -100,7 +100,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
       {error && <Callout tone="danger">Couldn&apos;t work out the spares: {error}</Callout>}
       {!data && !error && <Loading card label="Working out the spares…" />}
       {data && unbuilt && !data.fleet_size && (
-        <p className="lib-date">Nothing is built from it yet. Say how many you plan to build to size their spares, each new today.</p>
+        <EmptyState inline>Nothing is built from it yet. Say how many you plan to build to size their spares, each new today.</EmptyState>
       )}
       {data && !(unbuilt && !data.fleet_size) && (
         <>
@@ -133,18 +133,18 @@ export default function SparesYear({ id, root = null, name = "", design = false,
                       <tr key={r.part.id} title={r.summary}>
                         <td>
                           <b>{r.part.part_number}</b> {r.part.name}
-                          {r.critical && <span className="lib-date"> · critical</span>}
-                          <div className="lib-date">{usedAt(r)}</div>
+                          {r.critical && <span className="text-muted xs"> · critical</span>}
+                          <div className="text-muted xs">{usedAt(r)}</div>
                         </td>
-                        <td className="num">{demandText(r.demand)}<div className="lib-date">{splitText(r.demand)}</div></td>
-                        <td className="num"><b>{formatNumber(r.hold)}</b><div className="lib-date">{holdBasis(r)}</div></td>
+                        <td className="num">{demandText(r.demand)}<div className="text-muted xs">{splitText(r.demand)}</div></td>
+                        <td className="num"><b>{formatNumber(r.hold)}</b><div className="text-muted xs">{holdBasis(r)}</div></td>
                         <td className="num">{formatNumber(r.usable_now)}
-                          <div className={countIsOld(r, data.today) ? "maint-overdue" : "lib-date"}>
+                          <div className={countIsOld(r, data.today) ? "maint-overdue" : "text-muted xs"}>
                             {countIsOld(r, data.today) ? "! " : ""}{countedText(r, data.today)}</div></td>
-                        <td>{lines.length ? lines.map((l) => <div key={l}>{l}</div>) : <span className="lib-date">nothing yet</span>}
-                          {r.reorder_at != null && r.hold > 0 && <div className="lib-date">then one for one</div>}</td>
+                        <td>{lines.length ? lines.map((l) => <div key={l}>{l}</div>) : <span className="text-muted xs">nothing yet</span>}
+                          {r.reorder_at != null && r.hold > 0 && <div className="text-muted xs">then one for one</div>}</td>
                         <td className="num"><b>{formatNumber(r.buy_for_year)}</b>
-                          <div className="lib-date">high case {formatNumber(r.buy_high_case)}</div></td>
+                          <div className="text-muted xs">high case {formatNumber(r.buy_high_case)}</div></td>
                       </tr>
                     );
                   })}
@@ -158,10 +158,10 @@ export default function SparesYear({ id, root = null, name = "", design = false,
             </button>
           </div>
           <ResultDetails summary="How it's worked out" rows={[]}>
-            <p className="lib-date">{data.rule} The high case puts the demand&apos;s 90th percentile in place of the
+            <p className="text-muted">{data.rule} The high case puts the demand&apos;s 90th percentile in place of the
               expected. A shutdown task done only on an older item counts at its chance of being done. Stock to hold is
               read off {formatNumber(data.sims)} simulated runs.</p>
-            <ul className="lib-date">{(data.notes || []).map((n) => <li key={n}>{n}</li>)}</ul>
+            <ul className="text-muted">{(data.notes || []).map((n) => <li key={n}>{n}</li>)}</ul>
           </ResultDetails>
           {(data.parts || []).some((r) => r.jobs?.length) && (
             <ResultDetails summary="Planned jobs that use these parts">
@@ -172,7 +172,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
                     {data.parts.flatMap((r) => (r.jobs || []).map((j, i) => (
                       <tr key={`${r.part.id}-${i}`}>
                         <td>{dayText(j.date)}</td><td>{r.part.part_number} × {formatNumber(j.qty)}</td><td>{j.label}</td>
-                        <td>{j.unit}{j.package ? <span className="lib-date"> · {j.package.name}</span> : null}</td>
+                        <td>{j.unit}{j.package ? <span className="text-muted sm"> · {j.package.name}</span> : null}</td>
                         <td className="num">{j.chance >= 0.995 ? "certain" : j.chance <= 0.005 ? "skipped (too young)" : `${Math.round(j.chance * 100)}%`}</td>
                       </tr>
                     )))}
@@ -183,7 +183,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
           )}
           {(data.not_forecast.length > 0 || data.not_dated.length > 0) && (
             <ResultDetails summary="Not counted" open>
-              <ul className="lib-date">
+              <ul className="text-muted">
                 {data.not_forecast.map((x) => <li key={`f-${x.position.id}`}>{x.position.name}: failures not counted ({x.reason}).</li>)}
                 {data.not_dated.map((x) => <li key={`d-${x.task.id}`}>{x.position.name}, {x.task.name}: not put on dates ({x.reason}).</li>)}
               </ul>

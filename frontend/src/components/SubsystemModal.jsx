@@ -103,7 +103,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
                     >
                       <td className="lib-name">{r.name}</td>
                       <td>{r.n_nodes}</td>
-                      <td className="lib-date">
+                      <td className="text-muted sm">
                         {formatDate(parseTimestamp(r.updated_at || r.created_at))}
                       </td>
                     </tr>

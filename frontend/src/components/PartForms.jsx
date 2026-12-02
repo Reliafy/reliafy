@@ -9,6 +9,7 @@ import Loading from "./ui/Loading.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { workspaceCurrency } from "../money.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The parts forms, one copy each wherever they're used (Derryn, 9 Nov 2026: "use the same
 // components so a change in one place appears in the other"): New part (the Parts tab; the
@@ -107,7 +108,7 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
       {!entry && (
         <Field label="Part">
           {catalogue === null ? <Loading inline /> : catalogue.length === 0 ? (
-            <span className="lib-date">The catalogue is empty: add parts on the <Link to={partsPath()}>Parts and stock</Link> page first.</span>
+            <EmptyState inline as="span">The catalogue is empty: add parts on the <Link to={partsPath()}>Parts and stock</Link> page first.</EmptyState>
           ) : (
             <Select autoFocus value={f.part_id} onChange={set("part_id")} aria-label="Part">
               <option value="">Choose…</option>
@@ -133,7 +134,7 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
       )}
       <Field label="Compatibility notes (optional)"><TextArea rows={2} value={f.notes}
              placeholder="e.g. needs the matching button kit; fits from serial 4000 on" onChange={set("notes")} /></Field>
-      <p className="lib-date">What supersedes a part, and the parts interchangeable with it, come from the catalogue.</p>
+      <p className="text-muted">What supersedes a part, and the parts interchangeable with it, come from the catalogue.</p>
     </FormModal>
   );
 }

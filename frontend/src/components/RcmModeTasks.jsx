@@ -522,7 +522,7 @@ function TaskCosts({ tasks, decision, positionId }) {
   return (
     <div className="rim-costs" role="group" aria-label="What the tasks cost">
       {shown.map((t) => (
-        <p key={t.id} className="lib-date rim-cost">
+        <p key={t.id} className="text-muted rim-cost">
           {taskCostLine(t, money)} <Link to={open(t)}>{t.cost.amount == null ? "Set it" : "Change"}</Link>
         </p>
       ))}

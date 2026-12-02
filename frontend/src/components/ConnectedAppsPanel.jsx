@@ -104,8 +104,8 @@ export default function ConnectedAppsPanel() {
                       {g.client_name}
                       {g.client_host && <span className="text-muted"> · {g.client_host}</span>}
                     </td>
-                    <td className="lib-date">{relativeTime(g.created_at)}</td>
-                    <td className="lib-date">{g.last_used_at ? relativeTime(g.last_used_at) : "never"}</td>
+                    <td className="text-muted sm">{relativeTime(g.created_at)}</td>
+                    <td className="text-muted sm">{g.last_used_at ? relativeTime(g.last_used_at) : "never"}</td>
                     <td className="lib-actions">
                       <Button variant="ghost" size="sm" disabled={busy === g.id} onClick={() => onRevoke(g)}>
                         {busy === g.id ? "Disconnecting…" : "Disconnect"}

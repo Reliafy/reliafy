@@ -89,6 +89,10 @@
 }
 
 .table-numbers { font-variant-numeric: tabular-nums; }
+/* A quiet cell or a cell's quiet sub-line (text-muted: a date, a count, "3 lines") keeps tabular digits,
+   as lib-date gave it, so the dates and counts down a column line up. Digits only: its colour and size
+   are text-muted's. */
+.table td.text-muted, .table td .text-muted { font-variant-numeric: tabular-nums; }
 .table-numbers :where(th:not(:first-child, .lbl), td:not(:first-child, .lbl)) { text-align: right; }
 .table-numbers :where(td:not(:first-child, .lbl)) { white-space: nowrap; }
 

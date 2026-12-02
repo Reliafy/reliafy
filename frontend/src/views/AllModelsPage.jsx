@@ -100,7 +100,7 @@ export default function AllModelsPage() {
             </td>
             <td className="lib-opt">{TYPE_LABEL[r.type]}</td>
             <td><Chip dot={r.color}>{r.detail}</Chip></td>
-            <td className="lib-date lib-opt">{relativeTime(r.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(r.created_at)}</td>
             <RowActions item={r} to={r.to} onDelete={() => onDelete(r)} />
           </tr>
         )}
@@ -131,7 +131,7 @@ function LibraryList() {
           <h3 className="lib-h">Yours</h3>
           <ul className="lib-list">
             {mine.map((s) => (
-              <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="lib-date">{s.records} {s.records === 1 ? "record" : "records"}</span></li>
+              <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="text-muted sm">{s.records} {s.records === 1 ? "record" : "records"}</span></li>
             ))}
           </ul>
           <h3 className="lib-h">Published</h3>
@@ -139,7 +139,7 @@ function LibraryList() {
       )}
       <ul className="lib-list">
         {published.map((s) => (
-          <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="lib-date">{s.records} records</span></li>
+          <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="text-muted sm">{s.records} records</span></li>
         ))}
       </ul>
       {used.length > 0 && (
@@ -147,7 +147,7 @@ function LibraryList() {
           <h3 className="lib-h">Used lately</h3>
           <ul className="lib-list">
             {used.map((u) => (
-              <li key={u.record_id}><Link to={recordPath(u.record_id)}>{u.label}</Link> <span className="lib-date">{u.source} · as <Link to={`/models/m/${u.model.id}`}>{u.model.name}</Link></span></li>
+              <li key={u.record_id}><Link to={recordPath(u.record_id)}>{u.label}</Link> <span className="text-muted sm">{u.source} · as <Link to={`/models/m/${u.model.id}`}>{u.model.name}</Link></span></li>
             ))}
           </ul>
         </>

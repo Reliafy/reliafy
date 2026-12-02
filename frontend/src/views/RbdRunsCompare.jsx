@@ -152,7 +152,7 @@ export default function RbdRunsCompare() {
                     <tr key={r.run_id} className="is-clickable" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
                       <td>
                         <RowLink to={`/systems/runs/${r.run_id}`}><Chip dot={COLORWAY[i % COLORWAY.length]}>Run {i + 1}</Chip></RowLink>{" "}
-                        <span className="lib-date">{when(r.created_at)}</span>
+                        <span className="text-muted sm">{when(r.created_at)}</span>
                       </td>
                       <td className="lib-n">
                         {a.value}

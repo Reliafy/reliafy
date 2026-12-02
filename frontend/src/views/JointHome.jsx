@@ -85,7 +85,7 @@ export default function JointHome() {
             </td>
             <td className="lib-n lib-opt">{formatCount(m.n_items ?? 0)}</td>
             <td className="lib-n lib-opt">{formatCount(m.n_running ?? 0)}</td>
-            <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(m.created_at)}</td>
             <RowActions item={m} to={pathOf(m.id)} onDelete={() => onDelete(m)} />
           </tr>
         )}

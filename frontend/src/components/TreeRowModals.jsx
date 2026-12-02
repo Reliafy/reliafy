@@ -53,7 +53,7 @@ export function MoveModal({ row, targets, parentId, topLabel = null, onClose, on
                  else await updateMaintenanceLocation(row.key, body);
                  onDone(nameOf(to));
                }}>
-      <p className="lib-date">
+      <p className="text-muted">
         Everything inside it moves with it.
         {row.type === "pos" ? " Its RCM, tasks, history and what's fitted stay with it." : " The positions and spares there stay with it."}
       </p>
