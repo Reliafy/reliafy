@@ -1,5 +1,4 @@
 /* The Missions tab's details beside the tree (MissionSide.jsx). */
-.msd-where { margin: var(--space-0-5) 0 0; }
 .msd-body section { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .msd-answer p { margin: 0; }
 .msd-big { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1-5); }

@@ -68,7 +68,7 @@ test("a task by use says what it counts in its Interval row, and can change it",
   const steps = dlg.getByRole("region", { name: "Proactive task or default action" });
   // No decision yet: the linked task is listed, a link to its own row; its details change it.
   await steps.getByRole("button", { name: `Service ${tag}`, exact: true }).click();
-  await expect(dlg.locator(".rw-panel-kind")).toHaveText("Task");
+  await expect(dlg.locator(".pnl-kind")).toHaveText("Task");
   const tasks = dlg.getByRole("region", { name: "Interval" });
   // One quiet line, no box (Derryn, 23 Nov 2026): what it counts, and Change… for the rest.
   const field = tasks.getByRole("group", { name: "Measurement" });

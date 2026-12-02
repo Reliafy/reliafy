@@ -123,7 +123,7 @@ test("no evidence linked: no warnings, no Evidence check column; the column come
   await expect(why).toContainText("Based on:");
   await expect(why).toContainText("None linked");
   await expect(decision.getByRole("button", { name: /^Evidence/ })).toHaveCount(0); // open, not folded
-  await expect(panel.locator(".rw-chips-row")).not.toContainText("No evidence linked");
+  await expect(panel.locator(".pnl-status")).not.toContainText("No evidence linked");
   // Quiet: never a warning.
   await expect(panel.locator(".chip-warning, .chip-danger")).toHaveCount(0);
   await why.getByRole("button", { name: "Link evidence…" }).scrollIntoViewIfNeeded();

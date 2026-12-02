@@ -12,3 +12,5 @@ A white card: the page's unit of content. Forms and results sit directly on it; 
 - `level` — heading level, 2 by default (3 inside a section).
 
 Consumer provides the children. Don't put a card inside a card; use a `Section` to divide one.
+
+A record's details, or a group of a record's figures, is a `Panel` (see `panel.md`): inline, it's a card with the shared head, key facts and sections. Plain `Card` stays for forms and charts that aren't a record.

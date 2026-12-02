@@ -5,7 +5,8 @@ import {
 import Chip from "./ui/Chip.jsx";
 import { ChannelPane, LimitsModal, PointView } from "./MeasurementViews.jsx";
 import { AddConsumableModal, ConsumablePane, ConsumableUseModal, UseBars } from "./ConsumableViews.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import NewChannel from "./SignalChannelForm.jsx";
 import PointMoveModal from "./PointMoveModal.jsx";
 import { PointModal, PointReadingModal } from "../views/MaintenancePosition.jsx";
@@ -182,32 +183,15 @@ export function MeasSide({ r, phone, expanded, onExpand, onCollapse, onClose, he
   const row = r.ref.row;
   const kind = row.type === "consumable" ? "Consumable" : row.type === "channel" ? "Sensor channel" : row.kind === "Setting" ? "Setting" : "Measuring point";
   return (
-    <aside className={"rw-panel mt-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, .sel-trigger, .sel-menu")) return;
-             e.stopPropagation();
-             if (expanded) onCollapse(); else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">{kind}</div>
-          <div className="rw-panel-btns">
-            {!phone && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{row.name}</h2>
-      </div>
-      <div className="rw-pbody mt-pbody">
+    <Panel mode={panelMode({ phone, expanded })} className="mt-panel" ariaLabel="Details" kind={kind}
+           title={row.name} headingRef={headingRef} onExpand={onExpand} onCollapse={onCollapse} onClose={onClose}
+           bodyClassName="mt-pbody">
+      <Panel.Section>
         {row.type === "consumable" ? <ConsumablePane key={row.item.key} id={row.item.key} today={today} onMenu={onMenu} />
           : row.type === "channel" ? <ChannelPane key={row.item.id} id={row.item.id} onMenu={onMenu} />
             : <PointView key={row.item.id} id={row.item.id} onMenu={onMenu} onChanged={onChanged} />}
-      </div>
-    </aside>
+      </Panel.Section>
+    </Panel>
   );
 }
 

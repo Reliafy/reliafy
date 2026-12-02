@@ -1,6 +1,6 @@
-import Section from "./ui/Section.jsx";
 import OperatingContextCard from "./OperatingContextCard.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { NO_FUNCTIONS } from "./TreePane.jsx";
 import "./RcmPositionPanel.css";
 
@@ -18,32 +18,13 @@ export default function RcmPositionPanel({
   const canExpand = !phone && onExpand && onCollapse;
   const name = row.ref.name || "(no name)";
   return (
-    <aside className={"rw-panel rp-pos" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented) return;
-             e.stopPropagation();
-             if (expanded && canExpand) onCollapse();
-             else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">{kind || "Position"}</div>
-          <div className="rw-panel-btns">
-            {canExpand && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)"
-                      aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them"
-                      aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{name}</h2>
-      </div>
-      <div className="rw-pbody">
+    <Panel mode={panelMode({ phone, expanded })} className="rp-pos" ariaLabel="Details" escIgnore=""
+           kind={kind || "Position"} title={name} headingRef={headingRef}
+           onExpand={canExpand ? onExpand : null} onCollapse={canExpand ? onCollapse : null} onClose={onClose}>
+      <Panel.Section>
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
-        <Section title="Functions" label="Functions">
+      </Panel.Section>
+        <Panel.Section title="Functions" label="Functions" count={functions.length || null}>
           {functions.length ? (
             <ul className="rp-fns">
               {functions.map((f) => (
@@ -65,8 +46,7 @@ export default function RcmPositionPanel({
           )}
           {/* A double-click asks once (its second click is the dialog's, which ignores it). */}
           {canAdd && <button type="button" className="sm" onClick={(e) => { if (e.detail < 2) onAdd(); }}>Add function</button>}
-        </Section>
-      </div>
-    </aside>
+        </Panel.Section>
+    </Panel>
   );
 }

@@ -342,7 +342,7 @@ const notesFirst = (page) => panel(page).evaluate((el) => {
   const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
   const h = el.querySelector("h2");
   const n = el.querySelector('section[aria-label="Notes and rationale"]');
-  const chips = el.querySelector(".rw-chips-row");
+  const chips = el.querySelector(".pnl-status");
   const body = el.querySelector(".rw-pbody");
   return !!(h && n && body && after(h, n) && after(n, body) && (!chips || after(chips, n))
     && !body.querySelector('section[aria-label="Notes and rationale"]'));
@@ -462,7 +462,7 @@ test("one order at every level: its notes under the title and chips, what's insi
     // Remove) at its foot.
     await todo.getByRole("button", { name: `Check the seal ${tag}`, exact: true }).click();
     await expect(panel(page).getByRole("heading", { level: 2, name: `Check the seal ${tag}` })).toBeVisible();
-    await expect(panel(page).locator(".rw-panel-kind")).toHaveText("Task");
+    await expect(panel(page).locator(".pnl-kind")).toHaveText("Task");
     expect(await blocks(page)).toEqual(["Kind", "Interval", "Interval based on", "Then, if found", "Outcome", "Serves", "Cost and needs"]); // no instructions: the LSA's
     await expect(panel(page).getByRole("region", { name: "Notes and rationale" })).toHaveCount(0);
     await expect(panel(page).getByRole("region", { name: "Then, if found" }).getByRole("textbox", { name: "Then, if found:" })).toBeVisible();

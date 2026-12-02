@@ -3,7 +3,8 @@ import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field from "./ui/Field.jsx";
 import Section from "./ui/Section.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { PanelField } from "./PanelField.jsx";
 import { Field as FormField, FormModal } from "./MaintenanceParts.jsx";
 import {
@@ -158,39 +159,18 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
   const { matrix, ranked, counts, own, cr, inside } = summary;
   const where = inside ? "here and in the positions inside" : "here";
   return (
-    <aside className={"rw-panel fm-pos" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented) return;
-             e.stopPropagation();
-             if (expanded && canExpand) onCollapse();
-             else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">Position · FME(C)A</div>
-          <div className="rw-panel-btns">
-            {canExpand && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)"
-                      aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them"
-                      aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{name}</h2>
-        <div className="rw-chips-row">
-          <Chip tone={counts.modes && counts.scored === counts.modes ? "success" : counts.modes ? "warning" : "neutral"}>
-            {counts.modes ? `${counts.scored} of ${counts.modes} scored` : "No failure modes yet"}
-          </Chip>
-          {counts.high > 0 && <Chip tone="danger">{counts.high} high</Chip>}
-          {counts.medium > 0 && <Chip tone="warning">{counts.medium} medium</Chip>}
-          {counts.low > 0 && <Chip tone="neutral">{counts.low} low</Chip>}
-        </div>
-      </div>
-      <div className="rw-pbody">
-        <Section title="Criticality matrix" label="Criticality matrix"
+    <Panel mode={panelMode({ phone, expanded })} className="fm-pos" ariaLabel="Details" escIgnore=""
+           kind="Position · FME(C)A" title={name} headingRef={headingRef}
+           onExpand={canExpand ? onExpand : null} onCollapse={canExpand ? onCollapse : null} onClose={onClose}
+           status={<>
+             <Chip tone={counts.modes && counts.scored === counts.modes ? "success" : counts.modes ? "warning" : "neutral"}>
+               {counts.modes ? `${counts.scored} of ${counts.modes} scored` : "No failure modes yet"}
+             </Chip>
+             {counts.high > 0 && <Chip tone="danger">{counts.high} high</Chip>}
+             {counts.medium > 0 && <Chip tone="warning">{counts.medium} medium</Chip>}
+             {counts.low > 0 && <Chip tone="neutral">{counts.low} low</Chip>}
+           </>}>
+        <Panel.Section title="Criticality matrix" label="Criticality matrix"
                  tip={`Severity across, low to high (the severity classes when every scored mode has one); occurrence down, high at the top. Each cell counts the failure modes ${where}, toned by the worst action priority among them.`}>
           {matrix.scored ? (
             <div className="maint-scroll">
@@ -229,15 +209,15 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
             <span className="fm-key"><span className="fm-swatch ap-L" /> Low</span>
             {matrix.byClass && <span className="fm-key-note">Columns are severity classes.</span>}
           </p>
-        </Section>
-        <Section title="Item criticality (Cr)" label="Item criticality">
-          <dl className="rw-card rw-dcard">
-            <div><dt>This position</dt><dd><b>{own.cr != null ? fmt3(own.cr) : "—"}</b>{own.modes ? <span className="rw-fhelp"> · {own.scored} of {own.modes} scored</span> : null}</dd></div>
-            {inside && <div><dt>With what's inside</dt><dd><b>{cr ? fmt3(cr.cr) : "—"}</b></dd></div>}
-            {cr && Object.keys(cr.byClass).length > 0 && (
-              <div><dt>By class</dt><dd>{["I", "II", "III", "IV"].filter((c) => cr.byClass[c] != null).map((c) => `${c} ${fmt3(cr.byClass[c])}`).join(" · ")}</dd></div>
-            )}
-          </dl>
+        </Panel.Section>
+        <Panel.Section title="Item criticality (Cr)" label="Item criticality">
+          <Panel.Facts label="Item criticality" className="fm-cr" facts={[
+            { label: "This position", value: own.cr != null ? fmt3(own.cr) : "—", bound: own.modes ? `${own.scored} of ${own.modes} scored` : null },
+            inside && { label: "With what's inside", value: cr ? fmt3(cr.cr) : "—" },
+            cr && Object.keys(cr.byClass).length > 0 && {
+              label: "By class", value: ["I", "II", "III", "IV"].filter((c) => cr.byClass[c] != null).map((c) => `${c} ${fmt3(cr.byClass[c])}`).join(" · "),
+            },
+          ]} />
           {ranked.length ? (
             <div className="maint-scroll">
               {/* Two lines a failure mode, its name over its figures: seven columns side by side
@@ -265,9 +245,8 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
               </table>
             </div>
           ) : <p className="rw-fhelp">No failure mode {where} has the four criticality figures (λ, α, β, t) yet.</p>}
-        </Section>
-      </div>
-    </aside>
+        </Panel.Section>
+    </Panel>
   );
 }
 

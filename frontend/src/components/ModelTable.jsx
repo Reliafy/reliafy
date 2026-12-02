@@ -19,7 +19,8 @@ import WearFields from "./WearFields.jsx";
 import Plot from "./Plot.jsx";
 import PredictionResult from "./PredictionResult.jsx";
 import { predictionPath } from "../predictions.js";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { ACCENT, BAND_FILL } from "../plotTheme.js";
 import { saveErrorText } from "../confirm.js";
 import { optimisePath, setsLine } from "../taskOptimise.js";
@@ -222,35 +223,16 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
   const model = link.model;
   const unit = model?.unit || "";
   return (
-    <aside className={"rw-panel mt-panel ml-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, .sel-trigger, .sel-menu")) return;
-             e.stopPropagation();
-             if (expanded) onCollapse(); else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">{model ? `Life model · ${model.kind}` : "Life model"}</div>
-          <div className="rw-panel-btns">
-            {!phone && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{r.ref.name}</h2>
-      </div>
-      <div className="rw-pbody mt-pbody ml-pbody">
+    <Panel mode={panelMode({ phone, expanded })} className="mt-panel ml-panel" ariaLabel="Details"
+           kind="Life model" where={model?.kind || ""} title={r.ref.name} headingRef={headingRef}
+           onExpand={onExpand} onCollapse={onCollapse} onClose={onClose}
+           status={model?.quality?.word ? <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip> : null}
+           answer={model ? <strong>{headline(model) || meanText(model)}</strong> : null}>
+      <Panel.Section className="ml-pbody">
         {!model ? (
           <p className="field-error">The saved model behind this is gone (deleted, or not yours to open any more). Replace it with another, or unlink it.</p>
         ) : (
           <>
-            <p className="ml-lead">
-              <strong>{headline(model) || meanText(model)}</strong>
-              {model.quality?.word && <> · <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip></>}
-            </p>
             {link.stale && <p className="ml-stale" role="note">{link.stale}.</p>}
             {link.unit_check && <p className="ml-stale" role="note">{link.unit_check}</p>}
             {model.edited && <p className="rim-tquiet">{model.edited.text}.</p>}
@@ -372,8 +354,8 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
             {d?.model_notes && <p className="ml-note rim-tquiet">{d.model_notes}</p>}
           </section>
         )}
-      </div>
-    </aside>
+      </Panel.Section>
+    </Panel>
   );
 }
 

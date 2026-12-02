@@ -4,12 +4,11 @@ import { portalHost } from "../fullScreen.js";
 import useAutoGrow from "./ui/useAutoGrow.js";
 import { Link, useLocation } from "react-router-dom";
 import RcmStatusBadge from "./RcmStatusBadge.jsx";
-import { CloseIcon, ExpandIcon, PlusIcon, ShrinkIcon } from "./icons.jsx";
+import { PlusIcon } from "./icons.jsx";
 import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field, { SavedMark } from "./ui/Field.jsx";
 import InputGroup, { ReadsAs } from "./ui/InputGroup.jsx";
-import MoreMenu from "./ui/MoreMenu.jsx";
 import Section from "./ui/Section.jsx";
 import { InlineAddButton, InlineAddRow, useInlineAdd } from "./ui/InlineAdd.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -48,7 +47,9 @@ import { apWords } from "../fmeaWorksheet.js";
 import { CriticalityGroup, FmeaGroup } from "./FmeaPanels.jsx";
 import { PanelField } from "./PanelField.jsx";
 import "./RcmWorksheet.css";
-import PanelKind, { LevelIcon } from "./PanelKind.jsx";
+import { LevelIcon } from "./PanelKind.jsx";
+import Panel, { PanelFooter } from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 
 // The RCM worksheet's pieces, drawn by the Explorer's RCM tab (the asset tree
@@ -727,52 +728,38 @@ export function Details({
                         onCommit={(col, raw) => keep(col, onCommit(r, col, raw))} />
     </>
   );
+  // The footer: the add where there's no list (left); the one destructive action last, in
+  // outline. Each button acts on its first click only: a double-click opens one dialog.
+  const footer = !readOnly && ((isTask && modeRow && ops?.removeTask) || (level.child && !insideList) || EDITABLE.has(r.type)) && (
+    <PanelFooter danger={isTask && modeRow && ops?.removeTask ? { label: removeTaskLabel, onClick: removeTask }
+      : EDITABLE.has(r.type) ? { label: deleteLabel, onClick: () => onDelete(r) } : null}>
+      {/* The add lives at the end of its list (above); here only where there's no list. */}
+      {level.child && !insideList && (
+        <button type="button" className="secondary sm" onClick={(e) => { if (e.detail < 2) onAdd(r); }}>
+          <PlusIcon /> {addLabel}
+        </button>
+      )}
+    </PanelFooter>
+  );
   return (
-    <aside className={"rw-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented) return;
-             // A dialog opened from the panel (Add another task, Decide…) is
-             // portalled out of it, but React still bubbles its keys here:
-             // its Escape closes the dialog, not the panel.
-             if (!e.currentTarget.contains(e.target)) return;
-             e.stopPropagation();
-             if (expanded && canExpand) onCollapse();
-             else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <PanelKind type={r.type}>{level.label}</PanelKind>
-          <div className="rw-panel-btns">
-            {canExpand && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)"
-                      aria-label="Back to table">
-                <ShrinkIcon />
-              </button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them"
-                      aria-label="Expand the details">
-                <ExpandIcon />
-              </button>
-            ))}
-            {headItems.length > 0 && <MoreMenu label={`More for this ${kindWord}`} items={headItems} className="rw-x" />}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        {up.length > 0 && <Crumbs up={up} onSelect={onSelect} />}
-        <PanelTitle key={r.key} r={r} name={name} headingRef={headingRef} expanded={expanded}
+    <Panel mode={panelMode({ phone, expanded })} ariaLabel="Details" escIgnore="" footer={footer}
+           kind={level.label} kindIcon={<LevelIcon type={r.type} />}
+           onExpand={canExpand ? onExpand : null} onCollapse={canExpand ? onCollapse : null} onClose={onClose}
+           more={headItems.length > 0 ? headItems : null} moreLabel={`More for this ${kindWord}`}
+           path={up.length > 0 ? <Crumbs up={up} onSelect={onSelect} /> : null}
+           heading={<PanelTitle key={r.key} r={r} name={name} headingRef={headingRef} expanded={expanded}
                     editable={isTask ? !readOnly && !!ops?.editTask : EDITABLE.has(r.type) && !readOnly}
                     label={r.type === "std" ? "Performance standard" : isTask ? "Task" : "Description"}
                     help={r.type === "fn" ? (ops ? "What this position must do" : "What the system must do") : r.type === "std" ? "One parameter and one limit, e.g. pH 7.2-7.8"
                       : r.type === "fail" ? "How it fails to do it" : isTask ? "What's done, in a few words" : "What causes the failure"}
                     limit={r.type === "fn" ? { max: FUNCTION_MAX, nudge: FUNCTION_NUDGE } : null}
-                    onCommit={(raw) => keep("name", isTask ? saveTaskName(raw) : onCommit(r, "name", raw))} />
-        {(chips.length > 0 || saved.name) && (
-          <div className="rw-chips-row">
-            {chips.map((c) => <Chip key={c.text} tone={c.tone} title={c.title}>{c.text}</Chip>)}
-            {d?.status && shownStatus(d.status) && <RcmStatusBadge status={d.status} kind={d.evidence_kind} />}
-            <SavedMark saved={saved.name} />
-          </div>
-        )}
+                    onCommit={(raw) => keep("name", isTask ? saveTaskName(raw) : onCommit(r, "name", raw))} />}
+           status={(chips.length > 0 || saved.name) ? <>
+             {chips.map((c) => <Chip key={c.text} tone={c.tone} title={c.title}>{c.text}</Chip>)}
+             {d?.status && shownStatus(d.status) && <RcmStatusBadge status={d.status} kind={d.evidence_kind} />}
+             <SavedMark saved={saved.name} />
+           </> : null}>
+      {((r.type === "mode" && (r.ref.advice || ops)) || (hasNotesField(r) && r.type !== "mode")) && <Panel.Section className="rw-lead">
         {/* The note the guide promises on a decision the rules wouldn't make now (and a hidden
             mode's missing category): kept as saved, with what to look at. */}
         {r.type === "mode" && r.ref.advice && (
@@ -788,12 +775,12 @@ export function Details({
             {r.type === "fn" && ops?.functionPdfs && <RcmFunctionPdfs r={r} files={ops.functionPdfs} readOnly={readOnly} />}
           </RcmNotes>
         )}
-      </div>
+      </Panel.Section>}
 
       {/* One order at every level: the notes and rationale directly below the chips (above), then
           what's inside it (the next level down, as in the tree), then what belongs to this level,
           then the quieter things (the checkable limit, where it sits) last. */}
-      <div className="rw-pbody">
+      <Panel.Section className="rw-pbody">
         {/* The FME(C)A tab: a failure mode's two groups first (the end effect and the
             consequence are in the first), its decision and tasks after. */}
         {r.type === "mode" && fmea?.on && fmeaGroups}
@@ -955,28 +942,9 @@ export function Details({
             )}
           </div>
         )}
-      </div>
+      </Panel.Section>
 
-      {/* Each button acts on its first click only: a double-click opens one dialog. */}
-      {!readOnly && isTask && modeRow && ops?.removeTask && (
-        <div className="rw-panel-acts">
-          <button type="button" className="ghost sm rw-del" onClick={(e) => { if (e.detail < 2) removeTask(); }}>{removeTaskLabel}</button>
-        </div>
-      )}
-      {!readOnly && ((level.child && !insideList) || EDITABLE.has(r.type)) && (
-        <div className="rw-panel-acts">
-          {/* The add lives at the end of its list (above); here only where there's no list. */}
-          {level.child && !insideList && (
-            <button type="button" className="secondary sm" onClick={(e) => { if (e.detail < 2) onAdd(r); }}>
-              <PlusIcon /> {addLabel}
-            </button>
-          )}
-          {EDITABLE.has(r.type) && (
-            <button type="button" className="ghost sm rw-del" onClick={(e) => { if (e.detail < 2) onDelete(r); }}>{deleteLabel}</button>
-          )}
-        </div>
-      )}
-    </aside>
+    </Panel>
   );
 }
 
@@ -1100,7 +1068,7 @@ function PanelTitle({ r, name, headingRef, editable, label, help, limit, onCommi
     );
   }
   return (
-    <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef} title={name.length > 80 ? name : undefined}>
+    <h2 className="pnl-title" tabIndex={-1} ref={headingRef} title={name.length > 80 ? name : undefined}>
       {editable ? (
         <button type="button" className="rw-title-btn" onClick={() => setEditing(true)}
                 aria-description={`Edit the ${label.toLowerCase()}`} title={`Click to edit the ${label.toLowerCase()}`}>
