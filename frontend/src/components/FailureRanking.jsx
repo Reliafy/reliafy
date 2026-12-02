@@ -14,6 +14,7 @@ import { Fold } from "./ui/Fold.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import { formatCount, formatNumber } from "../format.js";
 
 // The History tab's Ranking view (FRACAS): the groups below the row (the position opened
 // and everything inside it; a product's design: the items built from it), ranked by
@@ -127,7 +128,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
                 <th scope="col">{heading}</th>
                 <th scope="col" className="num">Failures</th>
                 <th scope="col" className="num">Operating hours</th>
-                <th scope="col" className="num">Rate per 1,000 h<span className="fr-rank-sub">90% two-sided range</span></th>
+                <th scope="col" className="num">Rate per 1,000 h</th>
                 <th scope="col" className="num">Expected<span className="fr-rank-sub">at the pooled rate</span></th>
                 <th scope="col" className="num">Downtime</th>
                 <th scope="col" className="num">Cost</th>
@@ -155,10 +156,10 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
                         : r.name}
                       {r.no_fault_found > 0 && <span className="fr-rank-sub">{r.no_fault_found} no fault found (not counted)</span>}
                     </td>
-                    <td className="num">{r.failures.toLocaleString("en-AU")}</td>
+                    <td className="num">{formatCount(r.failures)}</td>
                     <td className="num">{hoursText(r.hours)}</td>
                     <td className="num">{rateText(r.rate_per_1000h)}<span className="fr-rank-sub">{rangeText(r.rate_per_1000h)}</span></td>
-                    <td className="num">{r.expected == null ? "—" : r.expected.toLocaleString("en-AU", { maximumSignificantDigits: 3 })}</td>
+                    <td className="num">{formatNumber(r.expected)}</td>
                     <td className="num">{downtimeText(r.downtime_hours)}{r.downtime_missing > 0 && r.failures > 0 && <span className="fr-rank-sub">{r.downtime_missing} not set</span>}</td>
                     <td className="num">{moneyText(r.cost)}{r.cost_missing > 0 && r.failures > 0 && <span className="fr-rank-sub">{r.cost_missing} not set</span>}</td>
                     <td className="num">{shareText(r.share)}<span className="fr-rank-sub">{shareText(r.cumulative_share)}</span></td>

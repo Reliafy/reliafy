@@ -12,6 +12,7 @@
 
 import { filterRows } from "./outlineTree.js";
 import { charCount } from "./maintenanceText.js";
+import { formatCount, formatPlain } from "./format.js";
 
 // A function's text is a short statement (what it must do); the standard of
 // performance has its own field. Kept to 200 characters where it's typed (the
@@ -164,7 +165,7 @@ export function decisionBody(d, patch = {}) {
 // A row's text (the node's description).
 export const nameOf = (r) => r.ref.text || r.ref.name || "";
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // "580 hours", "1 month": units are stored as typed (usually plural), so
 // singularise them for an interval of exactly 1.
@@ -172,7 +173,7 @@ export function intervalText(d) {
   if (!d || d.interval == null || d.interval === "") return "";
   const u = d.interval_unit || "";
   const unit = Number(d.interval) === 1 && /[a-z]s$/i.test(u) ? u.slice(0, -1) : u;
-  return `${Number(d.interval).toLocaleString("en-AU", { maximumSignificantDigits: 6 })} ${unit}`.trim();
+  return `${formatPlain(d.interval, { sig: 6 })} ${unit}`.trim();
 }
 
 export function decisionText(d) {
@@ -204,8 +205,8 @@ export function belowOf(r) {
 export function belowDecisionText(r) {
   const b = belowOf(r);
   if (!b) return "";
-  if (b.own) return b.undecided ? `${b.undecided.toLocaleString("en-AU")} to decide below` : b.unfinished ? "not finished below" : "explained below";
-  return `Explained below${b.undecided ? ` · ${b.undecided.toLocaleString("en-AU")} to decide` : b.unfinished ? " · not finished" : ""}`;
+  if (b.own) return b.undecided ? `${formatCount(b.undecided)} to decide below` : b.unfinished ? "not finished below" : "explained below";
+  return `Explained below${b.undecided ? ` · ${formatCount(b.undecided)} to decide` : b.unfinished ? " · not finished" : ""}`;
 }
 
 // Does what's below still need work (the amber part of the cell)?
@@ -222,8 +223,8 @@ export function insideWords(r) {
   if (!s.modes) return r.kids.length ? plural(r.kids.length, "functional failure") + ", no failure modes yet" : "Nothing inside yet";
   return [
     plural(s.modes, "failure mode"),
-    s.undecided ? `${s.undecided.toLocaleString("en-AU")} to decide` : "all decided",
-    s.tasks ? `${s.tasks.toLocaleString("en-AU")} with a task` : null,
+    s.undecided ? `${formatCount(s.undecided)} to decide` : "all decided",
+    s.tasks ? `${formatCount(s.tasks)} with a task` : null,
   ].filter(Boolean).join(" · ");
 }
 
@@ -312,7 +313,7 @@ export const COLUMNS = [
     id: "task", label: "Task", width: 190, min: 110, on: true,
     title: "What is done, and for run-to-failure the action on failure",
     text: (r) => (isMode(r) ? d(r)?.task || ""
-      : [r.sum.tasks ? plural(r.sum.tasks, "task") : "", belowOf(r)?.tasks ? `${belowOf(r).tasks.toLocaleString("en-AU")} below` : ""].filter(Boolean).join(" · ")),
+      : [r.sum.tasks ? plural(r.sum.tasks, "task") : "", belowOf(r)?.tasks ? `${formatCount(belowOf(r).tasks)} below` : ""].filter(Boolean).join(" · ")),
     sort: (r) => (isMode(r) ? d(r)?.task || null : r.sum.tasks || null),
     edit: "text", can: (r) => isMode(r) && TASK_OUTCOMES.has(d(r)?.outcome), field: "task", onDecision: true,
   },
@@ -374,8 +375,8 @@ export const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.on).map((c) => c.id);
 // A parent row's consequences: the most serious kind inside it (all of them
 // in consequenceWords, for its title).
 function consequenceSum(r) {
-  if (r.sum.safety) return `${r.sum.safety.toLocaleString("en-AU")} safety or env.`;
-  return r.sum.hidden ? `${r.sum.hidden.toLocaleString("en-AU")} hidden` : "";
+  if (r.sum.safety) return `${formatCount(r.sum.safety)} safety or env.`;
+  return r.sum.hidden ? `${formatCount(r.sum.hidden)} hidden` : "";
 }
 export function consequenceWords(r) {
   return [r.sum.safety ? `${plural(r.sum.safety, "failure mode")} with a safety or environmental consequence` : null,

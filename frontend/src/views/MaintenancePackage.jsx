@@ -31,6 +31,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import { formatCost, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
+import { formatDecimals } from "../format.js";
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") : unit);
@@ -152,8 +153,8 @@ function Details({ pkg }) {
         {pkg.cadence?.by_hours && (
           <><dt>Hour meter</dt><dd>
             {pkg.cadence.by_hours.counter?.name || "None"}
-            {pkg.cadence.by_hours.reading ? `: ${Number(pkg.cadence.by_hours.reading.value).toLocaleString("en-GB")} h on ${fmtDate(pkg.cadence.by_hours.reading.on)}` : ""}
-            {` · counted from ${Number(pkg.cadence.by_hours.anchor_reading).toLocaleString("en-GB")} h`}
+            {pkg.cadence.by_hours.reading ? `: ${formatDecimals(pkg.cadence.by_hours.reading.value)} h on ${fmtDate(pkg.cadence.by_hours.reading.on)}` : ""}
+            {` · counted from ${formatDecimals(pkg.cadence.by_hours.anchor_reading)} h`}
             {pkg.cadence.by_hours.basis?.text ? (
               <div className="lib-date">Dates: {pkg.cadence.by_hours.basis.text}
                 {noDutyBasis(pkg.cadence.by_hours.basis) && pkg.subject?.kind === "position"
@@ -230,7 +231,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
                 <td className="maint-nowrap">
                   {/* No duty and no meter rate: an hours visit is due at a reading, with no date. */}
                   {v.on ? visitDay(v.on, today) : v.due_at}
-                  {v.on && v.hours != null && <div className="lib-date">at {Number(v.hours).toLocaleString("en-GB")} h</div>}
+                  {v.on && v.hours != null && <div className="lib-date">at {formatDecimals(v.hours)} h</div>}
                   {v.open_work_order && (
                     <div>
                       <Link to={workOrderPath(v.open_work_order.id)}>#{v.open_work_order.number} open</Link>

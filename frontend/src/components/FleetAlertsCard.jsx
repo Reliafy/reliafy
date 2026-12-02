@@ -6,6 +6,7 @@ import { CardHeader } from "./ui/Card.jsx";
 import Switch from "./ui/Switch.jsx";
 import { PlusIcon } from "./LibRows.jsx";
 import { Radio } from "./ui/Controls.jsx";
+import { formatDecimals } from "../format.js";
 
 const TrashIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -13,8 +14,7 @@ const TrashIcon = () => (
   </svg>
 );
 
-const fmt = (v, d = 1) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d });
+const fmt = (v, d = 1) => formatDecimals(v, { max: d });
 
 const periodsText = (y, label) => {
   const unit = String(label || "periods");

@@ -19,6 +19,7 @@ import { ResultDetails } from "./ui/ResultSummary.jsx";
 import "./OperatingPlanPane.css";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
+import { formatCount } from "../format.js";
 
 // A position's operating plan, in the Explorer's table area beside the tree (?plan=<position id>,
 // from the Measurements tab's row menu and the Summary's "Operating plan" line; no modal): how it
@@ -214,7 +215,7 @@ function EveryDay({ onAdd, disabled }) {
         <TimeInput value={v.stop} onChange={put("stop")} disabled={disabled} aria-label="Each day's stop" />
         <button type="button" className="secondary sm" disabled={disabled || !ready}
                 onClick={() => { onAdd(got.lines); setV({ from: "", to: "", start: "", stop: "" }); }}>
-          {ready ? `Add ${got.n.toLocaleString("en-AU")} run${got.n === 1 ? "" : "s"}` : "Add the runs"}
+          {ready ? `Add ${formatCount(got.n)} run${got.n === 1 ? "" : "s"}` : "Add the runs"}
         </button>
       </div>
       {started && !ready && <p className="lib-date op-hint">{got.problem}</p>}

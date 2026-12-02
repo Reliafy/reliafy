@@ -3,6 +3,8 @@
 // numbers are the server's (GET /api/maintenance/positions/{id}/forecast/details,
 // backend/maintenance/forecast_details.py, on RePyability): nothing here works out a date.
 import { dayText, failuresText, hoursText, moneyText, periodLabel, sig } from "./positionForecast.js";
+import { formatCount } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
 
 export const BASES = [
   { value: "calendar", label: "Calendar", title: "From today to a date, by day, week, month, quarter or year" },
@@ -28,8 +30,8 @@ export const GROUPS = [
   { value: "year", label: "Year" },
 ];
 
-export const HOURS_HORIZONS = [500, 1000, 2000, 5000, 10000].map((h) => ({ value: String(h), label: `${h.toLocaleString("en-GB")} h` }));
-export const EVERY = [50, 100, 250, 500, 1000].map((h) => ({ value: String(h), label: `${h.toLocaleString("en-GB")} h` }));
+export const HOURS_HORIZONS = [500, 1000, 2000, 5000, 10000].map((h) => ({ value: String(h), label: `${formatCount(h)} h` }));
+export const EVERY = [50, 100, 250, 500, 1000].map((h) => ({ value: String(h), label: `${formatCount(h)} h` }));
 
 export const PER_PAGE = 20;
 const MAX_ROWS = 400;
@@ -87,7 +89,7 @@ const money0 = (v) => (v ? moneyText(v) : "—");
 export function columns(d) {
   const fails = d?.totals?.failures != null;
   const cols = [
-    { id: "tasks", label: d?.subject?.kind === "package" ? "Tasks done" : "Times done", title: "Each time a task is done (a package's visit counts each task on it)", cell: (r) => (r.tasks || 0).toLocaleString("en-GB"), csv: (r) => r.tasks || 0 },
+    { id: "tasks", label: d?.subject?.kind === "package" ? "Tasks done" : "Times done", title: "Each time a task is done (a package's visit counts each task on it)", cell: (r) => formatCount(r.tasks || 0), csv: (r) => r.tasks || 0 },
     { id: "labour_hours", label: "Labour", title: "Labour hours: each task's What it needs lines (people × hours)", cell: (r) => (r.labour_hours ? hoursText(r.labour_hours) : "—"), csv: (r) => r.labour_hours ?? "" },
     { id: "labour_cost", label: "Labour cost", title: "The labour at the trade rates", cell: (r) => money0(r.labour_cost), csv: (r) => r.labour_cost ?? "" },
     { id: "materials_cost", label: "Parts and consumables", title: "Each task's spares and consumables, at their cost", cell: (r) => money0(r.materials_cost), csv: (r) => r.materials_cost ?? "" },
@@ -96,8 +98,8 @@ export function columns(d) {
   ];
   if (fails) {
     cols.push(
-      { id: "failures", label: "Expected failures", title: "Expected failures of the failure modes forecast, with the 90% two-sided range (5th to 95th percentile)", cell: (r) => failuresText(r.failures, r.failures_range), csv: (r) => r.failures ?? "" },
-      { id: "failure_cost", label: "Failure cost", title: "Expected failures × what a failure costs, with the 90% two-sided range", cell: (r) => (r.failure_cost == null ? "—" : failureCostText(r)), csv: (r) => r.failure_cost ?? "" },
+      { id: "failures", label: "Expected failures", title: `Expected failures of the failure modes forecast, with the ${LEVEL_TEXT} two-sided range (5th to 95th percentile)`, cell: (r) => failuresText(r.failures, r.failures_range), csv: (r) => r.failures ?? "" },
+      { id: "failure_cost", label: "Failure cost", title: `Expected failures × what a failure costs, with the ${LEVEL_TEXT} two-sided range`, cell: (r) => (r.failure_cost == null ? "—" : failureCostText(r)), csv: (r) => r.failure_cost ?? "" },
     );
   }
   cols.push({ id: "total_cost", label: "Total", title: "Planned plus failure cost", cell: (r) => totalText(r, d?.totals), csv: (r) => r.total_cost ?? "" });
@@ -189,7 +191,7 @@ export function treeSummary(d, ids, { pkg = null } = {}) {
   const cost = priced.reduce((s, t) => s + Number(t.cost_each) * t.count, 0);
   return [
     next ? `${overdue ? "overdue, done first " : "next "}${dayText(next)}` : null,
-    `${n.toLocaleString("en-GB")} ${word} a year`,
+    `${formatCount(n)} ${word} a year`,
     priced.length ? `${moneyText(cost)} a year` : "cost not set",
     left.length ? `${left.length} not dated` : null,
   ].filter(Boolean).join(" · ");

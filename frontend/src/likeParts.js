@@ -1,6 +1,7 @@
 // Like parts directly inside a position: "Motor 1" … "Motor 8", or positions of one
 // class. The Summary offers Redundancy… where there are some, so "any 7 of the 8 motors" can be said
 // from the product or position page, not only from an RBD. Pure, for the tests.
+import { formatCount } from "./format.js";
 
 const stemOf = (name) => {
   const m = /^(.*?)[\s\-_#]*\d+[A-Za-z]?$/.exec(String(name || "").trim());
@@ -29,5 +30,5 @@ export function likeParts(kids) {
 // The words beside Redundancy…: "8 alike (Motor). If fewer than all can do the job, or some wait on
 // standby, say which:".
 export function likePartsText(group) {
-  return `${group.n.toLocaleString("en-AU")} alike inside (${group.label}). If fewer than all can do the job, or some wait on standby, say so:`;
+  return `${formatCount(group.n)} alike inside (${group.label}). If fewer than all can do the job, or some wait on standby, say so:`;
 }

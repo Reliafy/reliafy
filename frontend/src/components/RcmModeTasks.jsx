@@ -35,6 +35,7 @@ import { tabPlace } from "../explorerTabs.js";
 import { modeRestorationBody, modeRestorationForm, modeRestorationProblem, restorationWords } from "../taskRestoration.js";
 import { canSupport, COMBINE_HELP, SOURCE_WORD, impactWords, modeSupportBody, supportsMode } from "../taskSupport.js";
 import Switch from "./ui/Switch.jsx";
+import { formatCount } from "../format.js";
 
 // Step 3 of a failure mode's details, "Proactive task or default action" (the
 // Explorer's RCM tab), edited in place like step 2 (Derryn, 9 Nov 2026: the
@@ -98,7 +99,7 @@ export const StepLabel = ({ n = null, id, children, saved = 0 }) => (
 
 const SCHEDULED = ["on_condition", "fixed_interval", "failure_finding"];
 const FINDS_HERE = ["on_condition", "failure_finding"];
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 // "every 6 months", or "on event: 120 mm on POOL-RAIN" for a task raised by an event.
 const every = (t) => everyText(t);
 const KIND_LABEL = { ...OUTCOME_LABEL, redesign: "Redesign (until the change is made)" };

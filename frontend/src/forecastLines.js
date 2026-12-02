@@ -5,7 +5,8 @@
 // (worked out, with ranges), a total, and what's not counted with where to fix it. Pure parts,
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
-import { formatNumber } from "./format.js";
+import { formatBound, formatNumber, roundSig } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
 import { formatDate, formatDateTime } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
 
@@ -20,7 +21,7 @@ export function countText(v) {
   const n = Number(v);
   if (n <= 0) return "0";
   if (n < 0.0005) return "≈ 0";
-  if (n < 0.01) return `≈ ${Number(n.toPrecision(1)).toFixed(3).replace(/0+$/, "")}`;
+  if (n < 0.01) return `≈ ${roundSig(n, 1).toFixed(3).replace(/0+$/, "")}`;
   return sig(n);
 }
 
@@ -62,7 +63,7 @@ const KIND_LABEL = { follow_on: "Follow-on: found at an inspection", corrective:
 const NUMBER_WORDS = { certain: "From the schedule", "worked out": "From the life model", simulated: "Simulated from the life model" };
 
 // The one line under every forecast on what its ranges mean (#993: "0.0465 (0 to 0)" read as no range).
-export const RANGE_NOTE = "Ranges are 90% two-sided. On a count of failures they're whole numbers, so \u201c0 to 0\u201d "
+export const RANGE_NOTE = `Ranges are ${LEVEL_TEXT} two-sided.` + " On a count of failures they're whole numbers, so \u201c0 to 0\u201d "
   + "means even one failure is unlikely (under a 5% chance) and \u201c0 to 1\u201d that one is possible.";
 
 // The table's rows in order: tasks (and visits) first, then each failure mode with its two lines
@@ -136,7 +137,7 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
     const likes = sp.like_items;
     const certain = (sp.items || []).filter((x) => x.certain);
     const parts = [];
-    if (likes) parts.push(`${countText(likes.expected)} like items to replace failures (${countText(likes.interval[0])} to ${countText(likes.interval[1])}, 90% two-sided)`);
+    if (likes) parts.push(`${formatBound(likes.expected, { lower: likes.interval[0], upper: likes.interval[1] }, { form: "sentence", unit: "like items", fmt: countText })} to replace failures`);
     for (const c of certain) parts.push(`${countText(c.expected)} × ${c.name}`);
     return withNoFailure(out, { lead: parts.length ? `${parts.join("; ")} ${when}.` : `No spares recorded for this work ${when}.`,
       tiles: [], known: sp.known !== false, leavesOut: sp.leaves_out || [] });
@@ -153,12 +154,12 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const fmt = key === "hours" ? hoursText : money;
   const known = t.known !== false;
   const word = key === "hours" ? "known hours" : "known costs";
-  const range = t.interval ? `${fmt(t.interval[0])} to ${fmt(t.interval[1])}` : null;
+  const ranged = t.interval && t.interval[0] !== t.interval[1];
   // The one failures figure (the run-sheet's "≈ 0.002 per plan"): the corrective lines added up.
   const failures = failuresExpected(out.lines);
   // With its 90% two-sided range (the bounds rule), as the table shows it.
   const fr = failures != null ? failuresRange(out) : null;
-  const frText = fr ? ` (${countText(fr[0])} to ${countText(fr[1])})` : "";
+  const frRow = fr ? formatBound(failures, { lower: fr[0], upper: fr[1] }, { fmt: countText }) : "";
   // No duty and no hours counter: the failures rest on running 24 h a day, said on the figure (#1010).
   const assumes24h = failures != null && !!out.totals?.assumes_24h;
   const inferred = failures != null ? inferredRateText(out) : "";
@@ -167,8 +168,8 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const none = !known && !(Number(t.expected) > 0);
   const what = key === "hours" ? "labour hours" : "costs";
   const lead = !none
-    ? `${fmt(t.expected || 0)}${known ? "" : ` ${word}`} expected ${when}${range && t.interval[0] !== t.interval[1] ? ` (90% two-sided: ${range})` : ""}.`
-    : failures != null ? `${countText(failures)} ${Math.abs(failures - 1) < 1e-9 ? "failure" : "failures"} expected ${when}${fr ? ` (90% two-sided: ${countText(fr[0])} to ${countText(fr[1])})` : ""}${assumes24h ? `, ${ASSUMES_24H}` : inferred ? `, ${inferred}` : ""}.`
+    ? `${formatBound(t.expected || 0, ranged ? { lower: t.interval[0], upper: t.interval[1] } : {}, { form: "sentence", fmt, unit: known ? "" : word })} expected ${when}.`
+    : failures != null ? `${formatBound(failures, fr ? { lower: fr[0], upper: fr[1] } : {}, { form: "sentence", fmt: countText, unit: Math.abs(failures - 1) < 1e-9 ? "failure" : "failures" })} expected ${when}${assumes24h ? `, ${ASSUMES_24H}` : inferred ? `, ${inferred}` : ""}.`
       : `No ${what} recorded for this work ${when}.`;
   const gap = none ? `The ${what} aren't recorded for this work (the tasks' and the repairs'), so none are counted: see Not counted for what to add.` : null;
   const tiles = [];
@@ -180,9 +181,9 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   if (failures != null) {
     // "missed by the checks" said plainly (#993), and only where there are checks to miss them.
     const checks = (out.lines?.lines || []).some((l) => l.kind === "follow_on");
-    const hint = [checks ? "the ones a check doesn't catch first" : null, fr ? "range 90% two-sided" : null,
+    const hint = [frRow || null, checks ? "the ones a check doesn't catch first" : null,
       assumes24h ? ASSUMES_24H : inferred || null].filter(Boolean).join("; ");
-    tiles.push({ label: "Failures expected", value: `${countText(failures)}${frText}`, ...(hint ? { hint } : {}) });
+    tiles.push({ label: "Failures expected", value: countText(failures), ...(hint ? { hint } : {}) });
   }
   return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [], gap });
 }
@@ -193,7 +194,7 @@ export function percentText(p) {
   if (!Number.isFinite(n)) return "—";
   if (n < 0.001) return "under 0.1%";
   if (n > 0.999 && n < 1) return "over 99.9%";
-  return `${Number((n * 100).toPrecision(3))}%`;
+  return `${formatNumber(n * 100)}%`;
 }
 
 // The chance of no failure at all across every life here (the server's sentence, which says when the
@@ -240,7 +241,7 @@ export function hourColumns(out) {
 // failures and unplanned cost, every hour column included (the screen shows at most four).
 export function byPeriodCsv(out) {
   const cols = hourColumns(out);
-  const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(Number(v).toPrecision(4)));
+  const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : roundSig(Number(v), 4));
   const head = ["from", "to", ...cols.map((c) => (c.key === "own" ? "operating_hours" : c.label)), "tasks", "labour_hours",
     "planned_cost", "failures", "unplanned_cost"];
   return [head, ...(out?.rows || []).map((r, k) => [r.start, r.end, ...cols.map((c) => n4(c.hours[k])), r.tasks,
@@ -265,13 +266,13 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
   const range = (x) => (x.failures_range && x.failures_range[0] != null ? ` (${countText(x.failures_range[0])} to ${countText(x.failures_range[1])})` : "");
   const pct = (p) => (p == null ? "\u2014" : percentText(p));
   const pts = (a, b) => (a == null || b == null ? "" : Math.abs(b - a) < 5e-5 ? "no change"
-    : `${b > a ? "+" : MINUS}${Number((Math.abs(b - a) * 100).toPrecision(2))} points`);
+    : `${b > a ? "+" : MINUS}${formatNumber(Math.abs(b - a) * 100, { sig: 2 })} points`);
   const { as_is: now, whatif: alt } = side;
   const h = (v) => (v == null ? "\u2014" : `${formatNumber(v, { sig: 5 })} h`);
   const dash = "\u2014";
   const rows = [
     { key: "hours", label: "Operating hours", now: h(hoursOf(now)), alt: h(hoursOf(alt)), change: diff(hoursOf(now), hoursOf(alt), (v) => `${formatNumber(v, { sig: 4 })} h`) },
-    { key: "failures", label: "Failures expected (90% two-sided)", now: now.failures == null ? dash : `${countText(now.failures)}${range(now)}`,
+    { key: "failures", label: `Failures expected (${LEVEL_TEXT} two-sided)`, now: now.failures == null ? dash : `${countText(now.failures)}${range(now)}`,
       alt: alt.failures == null ? dash : `${countText(alt.failures)}${range(alt)}`, change: diff(now.failures, alt.failures, countText) },
     { key: "none", label: "No failure at all", now: now.no_failure_percent || pct(now.no_failure), alt: alt.no_failure_percent || pct(alt.no_failure), change: pts(now.no_failure, alt.no_failure) },
     { key: "unplanned", label: "Failure cost", now: now.failure_cost == null ? dash : money(now.failure_cost),

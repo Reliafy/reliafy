@@ -151,6 +151,7 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { classFields, classKey } from "../positionClass.js";
 import Loading from "../components/ui/Loading.jsx";
 import { workspaceToday } from "../workspaceDate.js";
+import { formatCount } from "../format.js";
 
 // A part marked as never failing (a frame, a bracket): said instead of "No model yet".
 const NEVER_FAILS = "Doesn't fail (always works)";
@@ -2944,7 +2945,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       <>Nothing matches{query.trim() ? ` “${query.trim()}”` : ""}. <button type="button" className="link" onClick={() => { setQuery(""); setChips([]); setRpnRaw(""); }}>Clear the filter</button></>
     ) : nothing ? `${EMPTY[mode]?.[0] || "No positions yet"}.` : "Nothing here.";
 
-  const n = (count, one, many = `${one}s`) => `${count.toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+  const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
   const what = fmeaOn ? "FME(C)A" : "RCM";
   // The line under the tree's title shows only what needs saying: that the
   // RCM didn't load, or how many rows match the filter. No counts otherwise.
@@ -2954,7 +2955,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       : pmissions.error ? `The missions didn't load: ${pmissions.error}` : "")
     : missionTabOn && !filter ? (pmissions.error ? `The missions didn't load: ${pmissions.error}` : "")
     : tasksOn && !filter ? (ptasks.error ? `The tasks didn't load: ${ptasks.error}`
-      : ptasks.truncated ? `Showing the first ${ptasks.tasks.length.toLocaleString("en-AU")} of ${ptasks.total.toLocaleString("en-AU")} tasks` : "")
+      : ptasks.truncated ? `Showing the first ${formatCount(ptasks.tasks.length)} of ${formatCount(ptasks.total)} tasks` : "")
     : rcmOn && !filter
     ? (rcmError ? `The ${what} didn't load: ${rcmError}` : "")
     : filter

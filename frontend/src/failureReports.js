@@ -9,6 +9,7 @@
 // what the screen offers; the server checks again and its reason is shown.
 
 import { formatDateTime } from "./dates.js";
+import { formatCount } from "./format.js";
 
 // The loop in flow order, then the one outside it.
 export const STATUSES = ["reported", "investigating", "corrective_action", "verifying", "closed"];
@@ -104,8 +105,8 @@ export const stageOf = (report) => report?.status || "reported";
 export function countsSentence(counts, scope, { kind = "pos" } = {}) {
   const c = counts || {};
   const all = ALL_STATUSES.reduce((t, k) => t + (c[k] || 0), 0);
-  const n = (x, one, many = `${one}s`) => `${(x || 0).toLocaleString("en-AU")} ${x === 1 ? one : many}`;
-  const head = `${(c.open || 0).toLocaleString("en-AU")} open · ${all.toLocaleString("en-AU")} in all`;
+  const n = (x, one, many = `${one}s`) => `${formatCount(x || 0)} ${x === 1 ? one : many}`;
+  const head = `${formatCount(c.open || 0)} open · ${formatCount(all)} in all`;
   const positions = Math.max(0, (scope?.positions ?? 1) - (kind === "pos" ? 1 : 0));
   let where;
   // A product's design position: the reports on the items built from the product.

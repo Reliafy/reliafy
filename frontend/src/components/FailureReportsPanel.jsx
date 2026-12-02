@@ -18,6 +18,7 @@ import "./FailureReports.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // The Explorer's Failure reports tab: every report at the row picked and
 // below it (a position and everything inside it; a location's positions; the
@@ -276,7 +277,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
         {data.total > list.length && (
           <p className="fr-more">
             <button type="button" className="secondary sm" disabled={more} onClick={() => fetchList(list.length)}>
-              {more ? "Loading…" : `Show more (${(data.total - list.length).toLocaleString("en-AU")} left)`}
+              {more ? "Loading…" : `Show more (${formatCount(data.total - list.length)} left)`}
             </button>
           </p>
         )}

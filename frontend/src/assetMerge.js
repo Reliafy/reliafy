@@ -13,6 +13,7 @@
 // Pure functions (no React), tested in assetMerge.test.js.
 
 import { pointMoveChoices } from "./measuringPoint.js";
+import { formatCount } from "./format.js";
 
 // What the asset open is ("place" or "unit": a top position), from the scoped tree's scope; null for
 // anything that can't be merged (a product's design, nothing read yet).
@@ -60,7 +61,7 @@ export function mergeCounts(data, sourceKind) {
   };
 }
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // The preview, in words: "Pump station 2 and its 14 positions, 9 items and 3 locations will become part
 // of Site A, inside Pump hall." `spot`: {id, kind, name} in the target (its top place: just "part of").

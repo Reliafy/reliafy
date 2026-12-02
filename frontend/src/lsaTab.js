@@ -9,6 +9,7 @@
 import { toCsv } from "./csv.js";
 import { formatCost } from "./money.js";
 import { OUTCOME_LABEL, triggerText, whenText } from "./rcmWorksheet.js";
+import { formatDecimals } from "./format.js";
 
 const DAY = 86400000;
 const toDay = (s) => Date.parse(`${String(s).slice(0, 10)}T00:00:00Z`);
@@ -615,7 +616,7 @@ export function labourYear(tasks = [], rates = []) {
 // rates. Left out, no fixed interval: Flow test." "" when nothing counts.
 export function labourYearText(y) {
   if (!y || (!y.counted && !y.leftOut.length)) return "";
-  const tenth = (v) => (Math.round(v * 10) / 10).toLocaleString("en-AU");
+  const tenth = (v) => formatDecimals(v, { max: 1 });
   const head = y.counted
     ? `${tenth(y.hours)} h${y.rows.length ? ` (${y.rows.map((x) => `${x.trade || "no trade set"} ${tenth(x.hours)} h`).join(", ")})` : ""}`
     : "none with a fixed interval";

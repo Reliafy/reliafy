@@ -2,9 +2,10 @@
 // interval changes, the page offers to give the same interval to the twins that still have
 // another one (Pump B keeping 12,000 hours after Pump A went to 14,800). Pure functions, tested
 // in taskTwins.test.js.
+import { formatCount, formatDecimals } from "./format.js";
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
-const every = (interval, unit) => `${Number(interval).toLocaleString("en-AU")} ${unit || ""}`.trim();
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
+const every = (interval, unit) => `${formatDecimals(interval)} ${unit || ""}`.trim();
 
 // The twins whose interval or unit differs from the new one.
 export function twinsToOffer(out, interval, unit) {

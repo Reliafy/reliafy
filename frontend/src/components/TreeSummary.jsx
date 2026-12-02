@@ -21,7 +21,7 @@ import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../posi
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
 import Loading from "./ui/Loading.jsx";
-import { formatNumber } from "../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import { Select } from "./ui/Controls.jsx";
 import FittedChange, { fittedActions } from "./FittedChange.jsx";
 import { onFitting, takeFitting } from "../fittingRequest.js";
@@ -57,7 +57,7 @@ import { ageText, countedFrom } from "../ageNow.js";
 
 const OPEN = new Set(["open", "planned", "in_progress", "waiting"]);
 const STATUS = { open: "Open", planned: "Planned", in_progress: "In progress", waiting: "Waiting" };
-const n = (k, one, many = `${one}s`) => `${k.toLocaleString("en-AU")} ${k === 1 ? one : many}`;
+const n = (k, one, many = `${one}s`) => `${formatCount(k)} ${k === 1 ? one : many}`;
 const quiet = (text) => <span className="td-quiet">{text}</span>;
 
 // A position's risk now, the numbers its Condition monitoring tab shows (without the
@@ -201,7 +201,7 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
               </span>
             </li>
           ))}
-          {before.more > 0 && <li className="td-quiet">and {before.more.toLocaleString("en-AU")} earlier (History tab)</li>}
+          {before.more > 0 && <li className="td-quiet">and {formatCount(before.more)} earlier (History tab)</li>}
         </ul>
       )]);
     }
@@ -464,8 +464,8 @@ function insideChips(k) {
   if (!s.overdue && !s.open_work && !s.alarms) return null;
   return (
     <>
-      {s.overdue > 0 && <Chip tone="danger">{s.overdue.toLocaleString("en-AU")} overdue</Chip>}
-      {s.open_work > 0 && <Chip tone="accent">{s.open_work.toLocaleString("en-AU")} open</Chip>}
+      {s.overdue > 0 && <Chip tone="danger">{formatCount(s.overdue)} overdue</Chip>}
+      {s.open_work > 0 && <Chip tone="accent">{formatCount(s.open_work)} open</Chip>}
       {s.alarms > 0 && <Chip tone="danger">{n(s.alarms, "alarm")}</Chip>}
     </>
   );
@@ -502,7 +502,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
     ].filter(Boolean).join(" · ");
   };
   return (
-    <Section title="Directly inside" count={r.kids.length ? r.kids.length.toLocaleString("en-AU") : null}
+    <Section title="Directly inside" count={r.kids.length ? formatCount(r.kids.length) : null}
              tip={ofItems || !r.kids.length ? null : "Each row's counts take in everything inside it. Pick a row to go to it."}
              aside={r.kids.length > 1 && (
                <label className="td-sort">
@@ -533,7 +533,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
         </p>
       )}
       {kids.length > SHOWN_INSIDE && (
-        <p className="td-quiet">Showing the first {SHOWN_INSIDE} of {kids.length.toLocaleString("en-AU")}. Filter the tree to find the rest.</p>
+        <p className="td-quiet">Showing the first {SHOWN_INSIDE} of {formatCount(kids.length)}. Filter the tree to find the rest.</p>
       )}
       {here && (
         <AddRow onClick={here.onSelect} disabled={here.disabled}>
@@ -580,7 +580,7 @@ function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
       {link ? (
         <p className="td-life">
           <strong>{name}</strong>{" · "}{inUseWords(link)}{numbers ? ` · ${numbers}` : ""}
-          {links.length > 1 ? ` (${links.length.toLocaleString("en-AU")} attached, this one in use)` : ""}
+          {links.length > 1 ? ` (${formatCount(links.length)} attached, this one in use)` : ""}
           {open && <> · <button type="button" className="link" onClick={open}>Open in Models</button></>}
           {add && !add.disabled && <> · <button type="button" className="link" onClick={add.onSelect}>Add another…</button></>}
           {add && !add.disabled && <> · <button type="button" className="link" onClick={unlink}>Unlink…</button></>}
@@ -644,11 +644,11 @@ function OperatingPlanLine({ r }) {
                : "Set its duty, shutdowns and time zone in Operations"}
              chips={<Link to={`${pathname}?${q}`} className="td-more">Open in Operations</Link>} />
         {booked && (
-          <Row title={`${booked.count.toLocaleString("en-AU")} booked run${booked.count === 1 ? "" : "s"}, ${booked.from === booked.to ? fmtDate(booked.from) : `${fmtDate(booked.from)} to ${fmtDate(booked.to)}`}`}
-               meta={`${booked.hours.toLocaleString("en-AU", { maximumFractionDigits: 1 })} h in all · set times that replace the duty on those days`} />
+          <Row title={`${formatCount(booked.count)} booked run${booked.count === 1 ? "" : "s"}, ${booked.from === booked.to ? fmtDate(booked.from) : `${fmtDate(booked.from)} to ${fmtDate(booked.to)}`}`}
+               meta={`${formatDecimals(booked.hours, { max: 1 })} h in all · set times that replace the duty on those days`} />
         )}
         {meter && (
-          <Row title={meter.reading != null ? `Hours meter: ${meter.reading.toLocaleString("en-AU", { maximumFractionDigits: 1 })} h` : "Hours meter: no reading yet"}
+          <Row title={meter.reading != null ? `Hours meter: ${formatDecimals(meter.reading, { max: 1 })} h` : "Hours meter: no reading yet"}
                meta={[meter.read_on ? `read ${fmtDate(meter.read_on)}` : null, meter.on ? `on ${meter.on.name}` : null,
                  "forecasts count its age on from this reading"].filter(Boolean).join(" · ")} />
         )}
@@ -660,7 +660,7 @@ function OperatingPlanLine({ r }) {
 const SHOWN_POINTS = 6;
 // A point's latest reading in words: "2,610 hours · read 1 Dec 2026", or that it has none.
 const pointMeta = (m) => (m.reading != null
-  ? `${m.reading.toLocaleString("en-AU")} ${m.unit || ""}`.trim() + (m.read_at ? ` · read ${fmtDated(m.read_when || m.read_at, m.read_precision)}` : "")
+  ? `${formatDecimals(m.reading)} ${m.unit || ""}`.trim() + (m.read_at ? ` · read ${fmtDated(m.read_when || m.read_at, m.read_precision)}` : "")
   : "No reading yet");
 const ALARM = { low: "Below its alarm limit", high: "Above its alarm limit" };
 

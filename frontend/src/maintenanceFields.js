@@ -2,6 +2,7 @@
 // costs, warranties, document links) honestly, and reading them from forms.
 
 import { MONTHS } from "./dates.js";
+import { formatDecimals } from "./format.js";
 
 export const PRECISIONS = [
   { id: "exact", label: "Exact day" },
@@ -63,7 +64,7 @@ export function safeHref(url) {
 
 export function moneyText(cost) {
   if (!cost) return "—";
-  const amount = Number(cost.amount).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const amount = formatDecimals(cost.amount, { max: 2 });
   return cost.currency ? `${cost.currency} ${amount}` : amount;
 }
 

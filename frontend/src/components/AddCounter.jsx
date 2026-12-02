@@ -10,6 +10,7 @@ import { saveErrorText } from "../confirm.js";
 import { useBringIntoView } from "../useBringIntoView.js";
 import { COUNTER_UNITS, unitChoices } from "../lifeUnits.js";
 import { agedBy, agesLine, counterName, notAged, notAgedLine } from "../addCounter.js";
+import { formatDecimals } from "../format.js";
 
 // Add a counter… on an asset's (a location's) or a position's Summary, in the panel under its
 // Measurements, never a dialog: the unit it counts, its first reading (a value on a day: 0 on the day
@@ -83,7 +84,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
       const body = { name: name.trim() || counterName(unit), kind: "counter", unit, source: "manual" };
       const point = position.kind === "loc" ? await addLocationMeasurementPoint(position.id, body) : await addMeasurementPoint(position.id, body);
       const read = await recordMeasurementReading(point.id, number, on);
-      onDone?.(`Added ${point.name} at ${position.name}, reading ${number.toLocaleString("en-AU")} ${unit} on ${fmtDate(on)}.`, read || point);
+      onDone?.(`Added ${point.name} at ${position.name}, reading ${formatDecimals(number)} ${unit} on ${fmtDate(on)}.`, read || point);
     } catch (err) {
       setError(saveErrorText(err, { offline: navigator.onLine === false }));
       setBusy(false);

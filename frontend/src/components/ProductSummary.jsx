@@ -28,6 +28,7 @@ import Loading from "./ui/Loading.jsx";
 import Button from "./ui/Button.jsx";
 import { TimedOut, withTimeout } from "../timeout.js";
 import Panel from "./Panel.jsx";
+import { formatCount } from "../format.js";
 
 // How long Make an RBD waits before it gives up and offers Try again.
 const MAKE_WAIT_MS = 60000;
@@ -52,9 +53,9 @@ function ProductFacts({ product }) {
     ["Revision", product.rev ? revText(product.rev) : quiet("None")],
     ["Part", product.part ? <><Link to={`/asset-register/parts/${product.part.id}`}>{product.part.part_number}</Link>
       <span className="td-quiet td-sub">{product.part.name}</span></> : quiet("No part yet")],
-    ["Positions", Number(product.positions || 0).toLocaleString("en-AU")],
+    ["Positions", formatCount(product.positions || 0)],
     ["Items built", itemsBuiltText(product.items_built, product.items_of_part)],
-    ["Open failure reports", product.open_reports ? Number(product.open_reports).toLocaleString("en-AU") : quiet("None")],
+    ["Open failure reports", product.open_reports ? formatCount(product.open_reports) : quiet("None")],
   ];
   return (
     <Section title="Facts">

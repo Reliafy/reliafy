@@ -9,6 +9,8 @@
 
 import { parseAges } from "./sparesForecast.js";
 import { typedNumber } from "./typedNumber.js";
+import { formatBound, formatCount, formatDecimals, formatNumber } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
 
 export const RUNNING = [
   { value: "all", label: "all the time" },
@@ -153,8 +155,9 @@ export function requestOf(f, model, unit, start = null) {
   return body;
 }
 
-const sig = (v, n = 3) => Number(v).toLocaleString("en-GB", { maximumSignificantDigits: n });
-const rangeOf = (b, fmt) => (b?.interval ? `${fmt(b.interval[0])} to ${fmt(b.interval[1])}` : null);
+const sig = (v, n = 3) => formatNumber(v, { sig: n });
+// The likely range in a tile under its label: "$16,313–$196,313 · 90% two-sided".
+const rangeOf = (b, fmt) => (b?.interval ? formatBound(b.expected, { lower: b.interval[0], upper: b.interval[1] }, { fmt }) || null : null);
 const KIND_WORDS = {
   certain: "From the schedule: no chance involved",
   "worked out": "From the life model, exactly (not simulated)",
@@ -178,7 +181,7 @@ export function formWindowWords(f) {
   if (hu === "months") return horizonWords(f.horizon);
   const v = typedNumber(f.horizon);
   const one = v === 1 && hu.endsWith("s") ? hu.slice(0, -1) : hu;
-  return `the next ${Number.isFinite(v) ? v.toLocaleString("en-GB") : f.horizon} ${one}`;
+  return `the next ${Number.isFinite(v) ? formatDecimals(v) : f.horizon} ${one}`;
 }
 
 // The answer first, for a view: {lead, detail [{label, value}] (the tiles), known, leavesOut[]}. `money(v)` formats a cost.
@@ -194,21 +197,20 @@ export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
       return { lead: work ? `${sig(work.times.expected)} times in ${when}: no spares given for it.` : `No spares in ${when}.`,
         detail, known: false, leavesOut: out.totals.spares.leaves_out || [] };
     }
-    // Plain: "About 99 spares in the next 12 months (90% range: 91–107)." The part's name, when the user gave
-    // it, goes on the line below (Answer), not in brackets here.
+    // Plain: "About 99 spares (91 to 107, 90% two-sided) in the next 12 months." The part's name, when the
+    // user gave it, goes on the line below (Answer), not in brackets here.
     const chance = items.filter((x) => x.number !== "certain");
     const certain = items.filter((x) => x.number === "certain");
-    const about = (v) => (v >= 10 ? Math.round(v).toLocaleString("en-GB") : sig(v, 2));
+    const about = (v) => (v >= 10 ? formatCount(v) : sig(v, 2));
     const bits = [];
-    let range = "";
     if (chance.length) {
       const total = chance.reduce((t, x) => t + Number(x.expected || 0), 0);
-      bits.push(`About ${about(total)} ${Math.abs(total - 1) < 1e-9 ? "spare" : "spares"}`);
       const iv = chance.length === 1 ? chance[0].interval : null;
-      if (iv) range = ` (90% range${certain.length ? " for the spares" : ""}: ${sig(iv[0])}–${sig(iv[1])})`;
+      const unit = Math.abs(total - 1) < 1e-9 ? "spare" : "spares";
+      bits.push(`About ${formatBound(total, iv ? { lower: iv[0], upper: iv[1] } : {}, { form: "sentence", unit, fmt: about })}`);
     }
     for (const x of certain) bits.push(`${sig(x.expected)} × ${x.name}`);
-    return { lead: `${bits.join(" and ")} in ${when}${range}.`, detail, known: out.totals.spares.known, leavesOut: out.totals.spares.leaves_out || [] };
+    return { lead: `${bits.join(" and ")} in ${when}.`, detail, known: out.totals.spares.known, leavesOut: out.totals.spares.leaves_out || [] };
   }
   const t = out.totals[key];
   const fmt = key === "hours" ? (v) => `${sig(v)} h` : money;
@@ -227,7 +229,7 @@ export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
   }
   if (fail) {
     const r = rangeOf(t, fmt);
-    if (r) detail.push({ label: "Likely range (90% two-sided)", value: r });
+    if (r) detail.push({ label: "Likely range", value: r });
     detail.push({ label: "Failures expected", value: sig(fail.times.expected) });
     if (fail.times.probability != null && out.units === 1) {
       detail.push({ label: "Chance of one or more", value: `${Math.round(fail.times.probability * 100)}%` });
@@ -242,7 +244,7 @@ export function boundText(out) {
   if (!b || b.days == null) return null;
   const months = b.days / 30.4375;
   const when = months < 1 ? `${sig(b.days, 2)} days` : `month ${Math.floor(months) + 1}`;
-  return `90% chance of no failure before ${when} (90% one-sided).`;
+  return `${LEVEL_TEXT} chance of no failure before ${when} (${LEVEL_TEXT} one-sided).`;
 }
 
 // One line's cells for a view: the times and the view's amount, in words.

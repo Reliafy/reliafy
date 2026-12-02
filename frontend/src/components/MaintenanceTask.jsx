@@ -36,6 +36,7 @@ import { every } from "../taskOptimise.js";
 import { restorationBody, restorationForm, restorationProblem, RESTORE_CHOICES } from "../taskRestoration.js";
 import { canSupport, COMBINE_HELP, SOURCE_WORD, SUPPORT_HELP, SUPPORT_SOURCES, impactWords, supportBody, supportForm, supportProblem, withFit } from "../taskSupport.js";
 import Chip from "./ui/Chip.jsx";
+import { formatBound, formatNumber } from "../format.js";
 
 // A task on the Explorer's Maintenance tab, in the panel beside the tree (never a dialog):
 // "Add task" (?addtask=<the row>), a task opened from the table (?mtask=<id>), and a failure mode's
@@ -765,7 +766,8 @@ function SupportFit({ taskId, onUse }) {
       (e) => setFit({ busy: false, data: null, error: e.message }));
   };
   const d = fit.data;
-  const fmt = (v) => (v == null ? "∞" : Number(v).toLocaleString("en-GB", { maximumSignificantDigits: 2 }));
+  const fmt = (v) => (v == null ? "∞" : formatNumber(v, { sig: 2 }));
+  const kText = (k, range) => formatBound(k, { lower: range?.[0] ?? null, upper: range?.[1] ?? null }, { form: "sentence", fmt: (n) => formatNumber(n, { sig: 2 }) });
   return (
     <div className="mt-fit">
       <button type="button" className="secondary sm" onClick={go} disabled={fit.busy}>
@@ -777,7 +779,7 @@ function SupportFit({ taskId, onUse }) {
           <p className={d.identifiable ? "" : "mt-fit-gap"}>{d.words}</p>
           {d.identifiable && (
             <p className="field-help">
-              {d.method}. Failure rate × {fmt(d.k)} while overdue (90% two-sided: {fmt(d.range?.[0])} to {fmt(d.range?.[1])}),
+              {d.method}. Failure rate × {kText(d.k, d.range)} while overdue,
               from {d.exposure?.failures} failures, {Math.round((d.exposure?.overdue_share || 0) * 100)}% of the time overdue.
               {d.group && <> A plain comparison of failures per hour gives × {fmt(d.group.k)}.</>}
             </p>

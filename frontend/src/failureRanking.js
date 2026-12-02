@@ -4,7 +4,8 @@
 // functions choose what to ask, word the cells and build the CSV and the Pareto chart.
 // Tested in failureRanking.test.js.
 
-import { formatNumber } from "./format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
 
 export const VIEWS = [
   { value: "reports", label: "Reports" },
@@ -59,15 +60,15 @@ export function rankingParams(positionId, opts = {}) {
   return out;
 }
 
-const n0 = (v) => Number(v || 0).toLocaleString("en-AU");
+const n0 = (v) => formatCount(v || 0);
 
 export const hoursText = (h) => (h == null ? "—" : `${formatNumber(h)} h`);
 export const rateText = (r) => (r == null ? "—" : formatNumber(r.value));
-export const rangeText = (r) => (r == null ? "" : `${formatNumber(r.lower)} to ${formatNumber(r.upper)}`);
+export const rangeText = (r) => (r == null ? "" : formatBound(r.value, { lower: r.lower, upper: r.upper }));
 export const shareText = (s) => (s == null ? "—" : `${Math.round(s * 100)}%`);
 export function moneyText(v) {
   if (v == null) return "—";
-  return `$${Number(v).toLocaleString("en-AU", { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
+  return `$${formatDecimals(v, { max: v >= 100 ? 0 : 2 })}`;
 }
 export const downtimeText = (v) => (v == null ? "—" : `${formatNumber(v)} h`);
 
@@ -88,7 +89,7 @@ export function reportsFilter(row, window) {
 // The table as a CSV: the numbers as drawn, plus the unrounded ones.
 export function rankingCsv(data) {
   const head = [groupHeading(data.group_by, data.scope?.kind), "Rank", "Failures", "No fault found",
-    "Operating hours", "Rate per 1,000 h", "Rate 90% lower", "Rate 90% upper", "Expected at the pooled rate",
+    "Operating hours", "Rate per 1,000 h", `Rate ${LEVEL_TEXT} lower`, `Rate ${LEVEL_TEXT} upper`, "Expected at the pooled rate",
     "P-value", "Downtime (h)", "Cost", "Share", "Cumulative share", "What it means"];
   const rows = (data.rows || []).map((r) => [
     r.name, r.rank, r.failures, r.no_fault_found, r.hours ?? "", r.rate_per_1000h?.value ?? "",
@@ -136,7 +137,8 @@ export function totalsLine(t) {
   if (t.no_fault_found) bits.push(`${n0(t.no_fault_found)} no fault found`);
   if (t.hours) bits.push(`${formatNumber(t.hours)} operating hours`);
   if (t.rate_per_1000h) {
-    bits.push(`${formatNumber(t.rate_per_1000h.value)} per 1,000 h (90% two-sided ${rangeText(t.rate_per_1000h)})`);
+    const r = t.rate_per_1000h;
+    bits.push(`${formatBound(r.value, { lower: r.lower, upper: r.upper }, { form: "sentence" })} per 1,000 h`);
   }
   return bits.join(" · ");
 }

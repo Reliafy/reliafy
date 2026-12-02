@@ -51,6 +51,7 @@ import { LevelIcon } from "./PanelKind.jsx";
 import Panel, { PanelFooter } from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
+import { formatCount } from "../format.js";
 
 // The RCM worksheet's pieces, drawn by the Explorer's RCM tab (the asset tree
 // and the RCM as one table, TreePane): the level icons, a cell and its
@@ -69,7 +70,7 @@ export { LevelIcon };
 export { phoneLine };
 const CHECK_MARK = { contradicted: "✗", unsure: "?", differs: "!", stale: "–", supported: "✓" };
 
-const n = (count, one, many = `${one}s`) => `${count.toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 // A cell's tooltip: its whole text (a long one is cut short in the cell),
 // else, for an empty cell that can be edited, how to edit it. The edit hint
@@ -128,9 +129,9 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
       }
       {
         const own = r.sum.modes ? (r.sum.undecided
-          ? <span className="rw-sum rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{r.sum.undecided.toLocaleString("en-AU")} to decide</span>
+          ? <span className="rw-sum rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
           : r.sum.review
-          ? <span className="rw-sum rw-todo" title={`${n(r.sum.review, "decision")} inside that break${r.sum.review === 1 ? "s" : ""} the decision rules: look again`}>{r.sum.review.toLocaleString("en-AU")} to review</span>
+          ? <span className="rw-sum rw-todo" title={`${n(r.sum.review, "decision")} inside that break${r.sum.review === 1 ? "s" : ""} the decision rules: look again`}>{formatCount(r.sum.review)} to review</span>
           : <span className="rw-sum rw-done">All decided</span>) : null;
         // A functional failure caused by lower ones (the Explorer): what's decided
         // below, beside its own, never added into it. Short beside its own (the
@@ -139,7 +140,7 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
         const bb = belowOf(r);
         const below = bb ? (
           <span className={"rw-sum rw-below" + (bp ? " rw-todo" : "")} title={cellTip(col, r, false)}>
-            {own ? `· ${bp ? (bb.undecided ? `${bb.undecided.toLocaleString("en-AU")} below` : "not done below") : "below"}` : belowDecisionText(r)}
+            {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowDecisionText(r)}
           </span>
         ) : null;
         if (!own && !below) return null;

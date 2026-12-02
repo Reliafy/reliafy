@@ -15,6 +15,7 @@ import { EXTRA_TYPE, PKG_REF_TYPE, PKG_TYPE, levelDueCell, packageCell, packageW
 import { cadenceWords, ordinal, packageScope, taskOnText } from "../lsaTab.js";
 import "./LsaPanel.css";
 import "./TaskTreeTable.css";
+import { formatCount } from "../format.js";
 
 // The Explorer's Maintenance tab is the tree with each position's tasks in it (explorerTasks.js),
 // like the Modelling and Missions tabs: the read of every task in the asset opened, each task
@@ -200,7 +201,7 @@ export function PaneForm({ submitLabel, pendingLabel = "Saving…", onClose, onS
   );
 }
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // Package… and Add to package… on the tasks selected (Derryn, 22 Nov 2026: "select multiple rows
 // in the table and right click and 'package'"; "right click a task and 'add to package'"), in the

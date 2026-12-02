@@ -1,5 +1,6 @@
 // Reliafy Maintenance: names and titles are short labels (at most 200
 // characters, as the server checks them); longer detail has a field of its own.
+import { formatCount } from "./format.js";
 
 export const SHORT_TEXT = 200;
 
@@ -36,7 +37,7 @@ export function charCount(value, { max = SHORT_TEXT, before = null } = {}) {
   const over = n > max;
   const near = !over && n >= Math.ceil(max * 0.9);
   const changed = before == null || String(value ?? "").trim() !== String(before ?? "").trim();
-  const fmt = (x) => x.toLocaleString("en-AU");
+  const fmt = (x) => formatCount(x);
   return {
     n,
     max,

@@ -4,6 +4,7 @@
 // out. Pure, so `node --test src/` covers it (FleetItemsImport.jsx is the panel).
 
 import { CONVERTIBLE_UNITS, guessUnit, timeUnitOf } from "./datasetGuess.js";
+import { formatDecimals, roundSig } from "./format.js";
 
 export const MAX_ITEMS = 500; // a fleet's limit on rows (backend/services/fleet.py)
 
@@ -108,7 +109,7 @@ const NEXT_SERVICE_RE = /\b(next service|service due|due at|next overhaul|next p
 const IN_SERVICE_RE = /\b(in service|time in service|service (months?|periods?))\b/;
 
 // A converted figure without floating-point noise (2.24 years is 26.88 months, not 26.880000000000003).
-const clean = (v) => Number(Number(v).toPrecision(12));
+const clean = (v) => roundSig(Number(v), 12);
 
 const words = (s) => String(s || "").toLowerCase().replace(/[_/\-()[\].,:#]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -324,7 +325,7 @@ export function unitTotal(items = []) {
   return items.reduce((sum, it) => sum + (Number(it.count) > 1 ? Math.floor(Number(it.count)) : 1), 0);
 }
 
-const thousands = (v) => Number(v).toLocaleString("en-GB");
+const thousands = (v) => formatDecimals(v);
 
 export function summary({ items = [], skipped = [] }, existing = 0) {
   const n = items.length;

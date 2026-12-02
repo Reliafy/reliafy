@@ -7,8 +7,10 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | The number | Helper | Example |
 |---|---|---|
 | A measured or fitted value | `formatNumber(v, { sig = 3 })` | 4573.2 → "4,570"; 0.58371 → "0.584"; 2.5e8 → "2.5e8" |
+| The same, keeping every figure (a shape judged against 1) | `formatNumber(v, { sig, keepZeros: true })` | 1 → "1.00" |
 | The same, with its unit | `formatWithUnit(v, unit, opts)` | (4573.2, "hours") → "4,570 hours"; (1, "hours") → "1 hour" |
 | A count (rows, units, failures) | `formatCount(v)` | 12345 → "12,345" (never rounded) |
+| A value as entered or read (a typed interval, a meter reading, money) | `formatDecimals(v, { max = 3, min = 0 })` | 12345.6 → "12,345.6"; (1234.56, { max: 1 }) → "1,234.6"; (12.5, { min: 2, max: 2 }) → "12.50" |
 | A value someone acts on, never scientific | `formatPlain(v, { sig })` | 2.01e-7 → "0.000000201" |
 | A very small or large constant, for reading | `formatReadable(v)` | "5.16 × 10⁻²⁶" |
 | A fraction as a percentage | `formatPercent(f, { sig = 2 })` | 0.5714 → "57%"; 0.0532 → "5.3%" |

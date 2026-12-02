@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import { EDGE } from "../menuPlace.js";
 import { menuMove } from "../treeControls.js";
+import { formatCount } from "../format.js";
 
 // The tree pane's ⋯ menu, beside the filter box: how far the tree is open
 // (the levels, Close everything), what it shows (the Show only filters, ticked
@@ -200,7 +201,7 @@ export default function TreeControlsMenu({
                     title={c.title} className={"ovm-item tm-item" + (c.on ? " on" : "")} onClick={() => onChip(c.id)}>
               <Tick on={c.on} />{c.label}
               {c.mark && <span className={`tp-mini tm-mark ${c.mark.kind}`} aria-hidden="true">{c.mark.text}</span>}
-              {c.count != null && !c.mark && <span className="tm-n">{c.count.toLocaleString("en-AU")}<span className="sr-only"> {c.count === 1 ? "row" : "rows"}</span></span>}
+              {c.count != null && !c.mark && <span className="tm-n">{formatCount(c.count)}<span className="sr-only"> {c.count === 1 ? "row" : "rows"}</span></span>}
             </button>
           ))}
           {floor && (
@@ -211,7 +212,7 @@ export default function TreeControlsMenu({
                      onChange={(e) => floor.onChange(e.target.value)}
                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); close(true); } }} />
               <span className="tm-n" id={`${id}-floor`}>
-                {floor.count != null ? `${floor.count.toLocaleString("en-AU")} ${floor.count === 1 ? "row" : "rows"}` : ""}
+                {floor.count != null ? `${formatCount(floor.count)} ${floor.count === 1 ? "row" : "rows"}` : ""}
               </span>
             </label>
           )}

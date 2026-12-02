@@ -83,11 +83,11 @@ test("cells: certain counts have no range; a gap is said, never filled", () => {
 
 test("the headline: known costs with the 90% two-sided range, and the split by kind", () => {
   const h = headline(OUT, "costs", money);
-  assert.equal(h.lead, "$473 known costs expected in the next 12 months (90% two-sided: $351 to $1,251).");
+  assert.equal(h.lead, "$473 known costs ($351 to $1,251, 90% two-sided) expected in the next 12 months.");
   assert.deepEqual(h.tiles, [{ label: "Planned", value: "$351" }, { label: "Follow-on", value: "not known" },
-    { label: "Corrective", value: "$122" }, { label: "Failures expected", value: "0.135 (0 to 1)", hint: "the ones a check doesn't catch first; range 90% two-sided" }]);
+    { label: "Corrective", value: "$122" }, { label: "Failures expected", value: "0.135", hint: "0–1 · 90% two-sided; the ones a check doesn't catch first" }]);
   assert.equal(headline(OUT, "hours", money).lead, "4.2 h known hours expected in the next 12 months.");
-  assert.match(headline(OUT, "spares", money).lead, /^1\.65 like items to replace failures \(0 to 3, 90% two-sided\)/);
+  assert.match(headline(OUT, "spares", money).lead, /^1\.65 like items \(0 to 3, 90% two-sided\) to replace failures/);
   assert.equal(metaLine(OUT), "3 lives (each 900 h) · Hours from the operating plan (About 12 hours a week)");
 });
 
@@ -167,7 +167,7 @@ test("hours by month for a fleet with no plan of its own: one column per positio
 test("the headline for a window that starts later says from when to when", () => {
   const out = { of: { starts_later: true, span_text: "7 Dec 2026 to 20 Dec 2026" },
     lines: { lines: [], totals: { cost: { expected: 616, interval: [0, 14000], known: true, by_kind: { planned: 0 } } } } };
-  assert.match(headline(out, "costs").lead, /expected from 7 Dec 2026 to 20 Dec 2026 \(90% two-sided/);
+  assert.match(headline(out, "costs").lead, /\(\$0 to \$14,000, 90% two-sided\) expected from 7 Dec 2026 to 20 Dec 2026/);
   const now = { of: { months: 12 }, lines: { lines: [], totals: { cost: { expected: 10, known: true } } } };
   assert.match(headline(now, "costs").lead, /expected in the next 12 months/);
 });
@@ -195,18 +195,18 @@ test("the headline's failures carry their 90% two-sided range; one rounding for 
       hours: { expected: 0, interval: [0, 0], known: false, leaves_out: ["hours to put failures right"] } } } };
   const h = headline(out, "costs");
   const tile = (label) => h.tiles.find((t) => t.label === label);
-  assert.equal(tile("Failures expected").value, "0.803 (0 to 2)");
+  assert.equal(tile("Failures expected").value, "0.803");
   assert.match(tile("Failures expected").hint, /90% two-sided/);
   assert.equal(tile("No failure at all").value, "27.3%");
   assert.match(h.chance, /^27\.3% chance/);
   // Two lives on separate lines: the forecast's own range on all its failures, when it's the same figure.
   const two = { ...out, totals: { ...out.totals, failures: 0.07, failures_range: [0, 1] },
     lines: { ...out.lines, lines: [{ kind: "corrective", times: { expected: 0.05, interval: [0, 1] } }, { kind: "corrective", times: { expected: 0.02, interval: [0, 1] } }] } };
-  assert.equal(headline(two, "costs").tiles.find((t) => t.label === "Failures expected").value, "0.07 (0 to 1)");
+  assert.equal(headline(two, "costs").tiles.find((t) => t.label === "Failures expected").hint, "0–1 · 90% two-sided");
   // Hours with none known: the failures lead, and that the hours aren't recorded is said under it (#993),
   // never "0 h known hours" nor "Hours not known" as the answer.
   const hrs = headline(out, "hours");
-  assert.match(hrs.lead, /^0\.803 failures expected in the next 12 months \(90% two-sided: 0 to 2\)\.$/);
+  assert.match(hrs.lead, /^0\.803 failures \(0 to 2, 90% two-sided\) expected in the next 12 months\.$/);
   assert.match(hrs.gap, /^The labour hours aren't recorded for this work/);
   assert.doesNotMatch(hrs.lead, /0 h|not known/);
   assert.equal(headline({ ...out, lines: { ...out.lines, lines: [] } }, "hours").lead, "No labour hours recorded for this work in the next 12 months.");
@@ -230,7 +230,7 @@ test("hours worked out from the hour meter's readings are said on the number (no
     rows: [{ hours: 720 }, { hours: 7925 }],
     lines: { lines: [{ id: "c", kind: "corrective", times: { expected: 1.269, interval: [0, 3] } }],
       totals: { hours: { expected: 0, known: false }, cost: { expected: 11425, known: true } } } };
-  assert.equal(headline(out, "hours").lead, "1.27 failures expected in the next 12 months (90% two-sided: 0 to 3), at about 23.7 h a day, worked out from its hour-meter readings (no duty set).");
+  assert.equal(headline(out, "hours").lead, "1.27 failures (0 to 3, 90% two-sided) expected in the next 12 months, at about 23.7 h a day, worked out from its hour-meter readings (no duty set).");
   assert.match(headline(out, "costs").tiles.find((t) => t.label === "Failures expected").hint, /23\.7 h a day, worked out from its hour-meter readings/);
   assert.equal(hourColumns(out)[0].label, "Operating hours (about 23.7 h a day from its readings)");
   // A duty set: nothing to add.

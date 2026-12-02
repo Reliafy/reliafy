@@ -23,6 +23,7 @@ import { tabPlace } from "../explorerTabs.js";
 import "./SignalsPanel.css";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 const flag = (key, fallback = false) => {
   try {
@@ -530,7 +531,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
       )}
       <p className="sg-meta">
         {ch.snapshots.count === 0 ? "No snapshots yet." : (
-          <>Last snapshot {fmtWhen(last?.t)} · {ch.snapshots.count.toLocaleString("en-GB")} snapshot{ch.snapshots.count === 1 ? "" : "s"}
+          <>Last snapshot {fmtWhen(last?.t)} · {formatCount(ch.snapshots.count)} snapshot{ch.snapshots.count === 1 ? "" : "s"}
             {ch.rpm ? <> · {fmt(ch.rpm, 4)} rpm</> : null} · {fmtBytes(ch.snapshots.bytes)} held · {unit}</>
         )}
       </p>
@@ -676,7 +677,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
         </section>
       )}
       {bands.length > 0 && <TimeToLimit bands={bands} channelName={ch.name} selectedId={bandSel === "preview" ? null : bandSel} />}
-      {more && <p className="sg-hint">Showing the latest {ch.snapshots.shown} of {ch.snapshots.count.toLocaleString("en-GB")} snapshots.</p>}
+      {more && <p className="sg-hint">Showing the latest {ch.snapshots.shown} of {formatCount(ch.snapshots.count)} snapshots.</p>}
     </>
   );
 }

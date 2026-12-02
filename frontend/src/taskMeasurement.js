@@ -7,6 +7,7 @@
 // suggested_point_id}).
 
 // How a measurement stands to the place the task is on (or would move to).
+import { formatDecimals } from "./format.js";
 export const RELATION_WORDS = {
   here: "on this position",
   above: "on a position above",
@@ -17,7 +18,7 @@ export const RELATION_WORDS = {
 // A number as the readings show it: grouped, at most one decimal place.
 export function readingNumber(value) {
   if (value == null || !Number.isFinite(Number(value))) return "";
-  return Number(value).toLocaleString("en-AU", { maximumFractionDigits: 1 });
+  return formatDecimals(value, { max: 1 });
 }
 
 export function readingText(value, unit) {

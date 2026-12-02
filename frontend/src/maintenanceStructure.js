@@ -1,6 +1,7 @@
 // Product structure (Reliafy Maintenance, #435): parts made of parts. How a line's
 // quantity reads, the parts list as a forest of structures, and import and
 // "positions from structure" results in a sentence.
+import { roundSig } from "./format.js";
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
@@ -8,7 +9,7 @@ const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 export function qtyNumber(q) {
   const n = Number(q);
   if (!Number.isFinite(n)) return "";
-  return String(Number.isInteger(n) ? n : Number(n.toPrecision(6)));
+  return String(Number.isInteger(n) ? n : roundSig(n, 6));
 }
 
 // "× 2" for a line's quantity (nothing for the top of a tree).

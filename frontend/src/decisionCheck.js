@@ -9,6 +9,7 @@
 // decisionCheck.test.js.
 
 // The decisions that can't do without an interval.
+import { formatCount } from "./format.js";
 export const NEEDS_INTERVAL = new Set(["fixed_interval", "failure_finding"]);
 
 // The longest interval the Explorer schedules: 100 years on the calendar, or
@@ -181,7 +182,7 @@ function intervalProblem(raw, unit, limits) {
   if (!Number.isFinite(n)) return "The interval must be a number.";
   if (n <= 0) return "The interval must be more than 0.";
   if (limits && DAYS_PER[unit] && n * DAYS_PER[unit] > MAX_DAYS) return "The interval is at most 100 years.";
-  if (limits && !DAYS_PER[unit] && n > MAX_USE) return `The interval is at most ${MAX_USE.toLocaleString("en-AU")} ${unit}.`;
+  if (limits && !DAYS_PER[unit] && n > MAX_USE) return `The interval is at most ${formatCount(MAX_USE)} ${unit}.`;
   return null;
 }
 
@@ -223,7 +224,7 @@ export function checkDecision({ outcome, rtfBasis, task = "", interval = "", int
   }
   if (extraErrors.some(Boolean)) blockers.push("Give each task of the combination a valid interval.");
   if (limits && String(notes || "").trim().length > MAX_NOTES) {
-    blockers.push(`Shorten the notes to ${MAX_NOTES.toLocaleString("en-AU")} characters or fewer.`);
+    blockers.push(`Shorten the notes to ${formatCount(MAX_NOTES)} characters or fewer.`);
   }
   if (outcome === "on_condition" && asksInterval && raw === "" && !combined) {
     notice = String(task || "").trim()

@@ -17,6 +17,7 @@ import {
 import { standardsShown } from "./rcmStandards.js";
 import { withPositionDelete } from "./rcmDelete.js";
 import { FIELDS as FMEA_FIELDS } from "./fmeaWorksheet.js";
+import { formatCount } from "./format.js";
 
 export const RCM_TYPES = new Set(["fn", "std", "nostd", "fail", "mode", "unassigned", "cause", "nofail", "task"]);
 export const isRcmRow = (r) => !!r && RCM_TYPES.has(r.type);
@@ -719,7 +720,7 @@ export function failureSummary(x) {
 // position nobody has started on stays quiet, as it does on the desktop.
 export function phonePositionLine(r) {
   const s = r.rsum;
-  if (s?.modes) return `${s.modes.toLocaleString("en-AU")} failure mode${s.modes === 1 ? "" : "s"} · ${decidedWords(s)}`;
+  if (s?.modes) return `${formatCount(s.modes)} failure mode${s.modes === 1 ? "" : "s"} · ${decidedWords(s)}`;
   const expected = !!r.ref?.position_class || (r.rcmKids || 0) > 0;
   return r.ref?.not_analysed && expected ? "Not analysed yet" : "";
 }
@@ -811,8 +812,8 @@ export function failureStatusWords(r) {
   const causes = r.ref.causes || [];
   if (s.modes) {
     const own = s.undecided
-      ? `${s.undecided.toLocaleString("en-AU")} of its ${s.modes.toLocaleString("en-AU")} failure mode${s.modes === 1 ? "" : "s"} still need${s.undecided === 1 ? "s" : ""} a decision.`
-      : `Analysed: ${s.modes === 1 ? "its failure mode has" : `all ${s.modes.toLocaleString("en-AU")} of its failure modes have`} a decision.`;
+      ? `${formatCount(s.undecided)} of its ${formatCount(s.modes)} failure mode${s.modes === 1 ? "" : "s"} still need${s.undecided === 1 ? "s" : ""} a decision.`
+      : `Analysed: ${s.modes === 1 ? "its failure mode has" : `all ${formatCount(s.modes)} of its failure modes have`} a decision.`;
     return causes.length ? `${own} It is also caused by ${causes.length === 1 ? "a failure" : "failures"} below.` : own;
   }
   if (causes.length) {
@@ -855,7 +856,7 @@ export function modeReportsLink(found, positionId) {
   const one = n === 1 && found.first?.id;
   const where = found.first?.position?.id || positionId;
   return {
-    words: `${n.toLocaleString("en-AU")} failure report${n === 1 ? "" : "s"}`,
+    words: `${formatCount(n)} failure report${n === 1 ? "" : "s"}`,
     query: one ? { sel: where, tab: "reports", report: found.first.id } : { sel: positionId, tab: "reports" },
     title: one ? "Open the failure report" : "Open the failure reports at this position",
   };

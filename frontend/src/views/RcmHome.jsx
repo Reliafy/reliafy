@@ -11,6 +11,7 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import "../components/RegisterList.css";
+import { formatCount } from "../format.js";
 
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
 // nudge on 402.
@@ -121,7 +122,7 @@ export default function RcmHome() {
                         <RowLink to={to} className="lib-name">{r.name || "Unnamed position"}</RowLink>
                         {r.path && <div className="lib-date reg-sub" title={r.path}>{r.path}</div>}
                       </td>
-                      <td className="num" data-label="Positions with RCM">{r.positions.toLocaleString("en-AU")}</td>
+                      <td className="num" data-label="Positions with RCM">{formatCount(r.positions)}</td>
                       <td className={"num" + (r.modes ? "" : " lib-date")} data-label="Failure modes decided">{rcmDecidedText(r)}</td>
                     </tr>
                   );

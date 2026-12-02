@@ -15,6 +15,7 @@ import { tabPlace } from "../explorerTabs.js";
 import {
   ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, taskUnit, withUnit,
 } from "../rcmIntervals.js";
+import { roundSig } from "../format.js";
 
 // "Calculate…" on an RCM task card (RcmModeTasks): how often to do the task, worked out
 // by the calculator its kind calls for (Derryn, 9 Nov 2026: "the RCM calculation functions
@@ -102,7 +103,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
       }
       const rate = got.onset_rate;
       if (rate?.rate && blank(f.onset_rate)) {
-        next.onset_rate = String(Number(rate.rate.toPrecision(3)));
+        next.onset_rate = String(roundSig(Number(rate.rate), 3));
         said.onset_rate = `From ${rate.text}.`;
       }
       if (calc.key === "ff") {
@@ -111,7 +112,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
           next.model = got.device;
           said.device = `From ${got.device.name ? `“${got.device.name}”` : "the linked model"}.`;
         } else if (rate?.rate && blank(f.failure_rate)) {
-          next.failure_rate = String(Number(rate.rate.toPrecision(3)));
+          next.failure_rate = String(roundSig(Number(rate.rate), 3));
           said.failure_rate = `From ${rate.text}.`;
         }
       }

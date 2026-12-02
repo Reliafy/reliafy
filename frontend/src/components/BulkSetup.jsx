@@ -10,6 +10,7 @@ import { useBringIntoView } from "../useBringIntoView.js";
 import {
   fitAllDoneText, fitAllMissing, namesLine, severalDoneText, severalMissing, severalNames, undoneText,
 } from "../bulkSetup.js";
+import { formatCount } from "../format.js";
 
 // Many parts at once (#1007), in the Explorer's Summary panel under "Directly inside", never a
 // dialog: Add several… (positions from a name pattern and a count) and Fit every empty position…
@@ -118,7 +119,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
           {preview && (
             <div className="td-bulk-preview">
               <p>
-                {preview.count ? `Adds ${preview.count.toLocaleString("en-AU")} ${preview.count === 1 ? "position" : "positions"}: ${namesLine(preview.names)}.`
+                {preview.count ? `Adds ${formatCount(preview.count)} ${preview.count === 1 ? "position" : "positions"}: ${namesLine(preview.names)}.`
                   : "Nothing to add: every name is there already."}
               </p>
               {preview.skipped.length > 0 && <p className="td-quiet">Already there, skipped: {namesLine(preview.skipped)}.</p>}
@@ -128,7 +129,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
           <div className="td-fit-btns">
             <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}
                     title={missing || undefined}>
-              {busy ? "Checking…" : preview ? `Add ${preview.count.toLocaleString("en-AU")}` : "Check"}
+              {busy ? "Checking…" : preview ? `Add ${formatCount(preview.count)}` : "Check"}
             </button>
             <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>
           </div>
@@ -194,13 +195,13 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
           {preview && (
             <div className="td-bulk-preview">
               <p>
-                {preview.count ? `Fits ${preview.count.toLocaleString("en-AU")} new ${preview.count === 1 ? "item" : "items"} on ${fmtDate(preview.on)}:`
+                {preview.count ? `Fits ${formatCount(preview.count)} new ${preview.count === 1 ? "item" : "items"} on ${fmtDate(preview.on)}:`
                   : "Nothing to fit: every position here has an item."}
               </p>
               {preview.count > 0 && (
                 <ul className="td-bulk-list">
                   {preview.positions.map((p) => <li key={p.position_id}>{p.path}</li>)}
-                  {preview.count > preview.positions.length && <li className="td-quiet">and {(preview.count - preview.positions.length).toLocaleString("en-AU")} more</li>}
+                  {preview.count > preview.positions.length && <li className="td-quiet">and {formatCount(preview.count - preview.positions.length)} more</li>}
                 </ul>
               )}
               {preview.left_empty.length > 0 && (
@@ -212,7 +213,7 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
           <div className="td-fit-btns">
             <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}
                     title={missing || undefined}>
-              {busy ? "Checking…" : preview ? `Fit ${preview.count.toLocaleString("en-AU")}` : "Check"}
+              {busy ? "Checking…" : preview ? `Fit ${formatCount(preview.count)}` : "Check"}
             </button>
             <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>
           </div>

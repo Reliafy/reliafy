@@ -22,6 +22,7 @@ import {
 import { isNumeric } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
+import { formatPlain } from "./format.js";
 
 export const ROLES = ["x", "xl", "xr", "c", "n", "tl", "tr", "i", "m", "e", "s", "u", "x2"];
 // The selectors the upload shows, in order (x carries its range xl to xr): x, c and n
@@ -303,7 +304,7 @@ export function readingParts(r) {
   if (r.one_stream && !r.i) out.push({ key: "i", label: "i", value: "none: every row is one stream" });
   for (const k of ["n", "tl", "tr", "i", "m", "e", "s"]) {
     if (k === "i" && r.record_end > 0 && !r.tr) {
-      out.push({ key: "record_end", label: "record ends at", value: `${r.record_end.toLocaleString("en-GB", { maximumSignificantDigits: 10 })}${r.unit && r.unit !== "units" ? ` ${r.unit.toLowerCase()}` : ""}` });
+      out.push({ key: "record_end", label: "record ends at", value: `${formatPlain(r.record_end, { sig: 10 })}${r.unit && r.unit !== "units" ? ` ${r.unit.toLowerCase()}` : ""}` });
     }
     if (r[k]) out.push({ key: k, label: LABEL[k] || k, value: r[k] + (k === "m" && r.m_unit ? ` (${r.m_unit})` : "") });
   }

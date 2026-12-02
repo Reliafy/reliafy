@@ -6,6 +6,7 @@
 
 // Hours of running are one clock however they're named (the server's rule too: a flight hours
 // counter ages a life in hours, and the other way round).
+import { formatCount } from "./format.js";
 const ALIASES = { hour: "hours", h: "hours", hr: "hours", hrs: "hours", cycle: "cycles", start: "starts",
   landing: "landings", kilometre: "km", kilometres: "km", kilometer: "km", kilometers: "km",
   "flight hours": "hours", "flight hour": "hours", "running hours": "hours", "running hour": "hours",
@@ -57,7 +58,7 @@ export function agedBy({ rootKey, unit, rows, models = [], counters = [] }) {
 const listNames = (xs, max = 6) => {
   const names = xs.slice(0, max).map((x) => x.name);
   const more = xs.length - names.length;
-  if (more > 0) names.push(`${more.toLocaleString("en-AU")} more`);
+  if (more > 0) names.push(`${formatCount(more)} more`);
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] || "";
 };
 

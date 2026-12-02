@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getForecastDetails } from "../api.js";
 import { promptGroups } from "../failureCosts.js";
-import { formatChance } from "../format.js";
+import { formatChance, formatCount } from "../format.js";
 import {
   BASES, CAL_HORIZONS, HOURS_HORIZONS, bars, columns, detailsCsv, detailsQuery, emptyColumns, everyFor, groupsFor, horizonText,
   meterText, pageOf, rowLabel, whatText, whenText,
@@ -19,6 +19,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import "./PositionForecast.css";
+import { LEVEL_TEXT } from "../levels.js";
 
 // The one forecast view (Derryn, 23 Nov 2026): a task's or a package's Forecast row opened, and a
 // level's Forecast… (that position and everything inside it), the same component. Choose the basis
@@ -51,11 +52,11 @@ function Bars({ d }) {
     <figure className="fcd-chart" aria-label={`Times done each ${word}: ${counts.join(", ")}`}>
       <div className="fcd-chart-head" aria-hidden="true">
         <span>Times done each {word}</span>
-        <span className="fcd-chart-max">{max.toLocaleString("en-GB")}</span>
+        <span className="fcd-chart-max">{formatCount(max)}</span>
       </div>
       <div className="fcd-bars" role="presentation">
         {counts.map((n, i) => (
-          <span key={i} className="fcd-bar" title={`${rowLabel(d, d.rows[i], i)}: ${n.toLocaleString("en-GB")}`}
+          <span key={i} className="fcd-bar" title={`${rowLabel(d, d.rows[i], i)}: ${formatCount(n)}`}
                 style={{ "--fcd-h": `${(n / max) * 100}%` }} />
         ))}
       </div>
@@ -88,7 +89,7 @@ function WhenNext({ d }) {
             ))}
           </ol>
           <div className="fcd-pager">
-            <span className="lib-date" aria-live="polite">{p.from.toLocaleString("en-GB")}–{p.to.toLocaleString("en-GB")} of {p.total.toLocaleString("en-GB")}{d.occurrences_cut ? " (the first 5,000)" : ""}</span>
+            <span className="lib-date" aria-live="polite">{formatCount(p.from)}–{formatCount(p.to)} of {formatCount(p.total)}{d.occurrences_cut ? " (the first 5,000)" : ""}</span>
             <button type="button" className="secondary sm" disabled={p.page === 0} onClick={() => setPage(p.page - 1)}>Previous</button>
             <button type="button" className="secondary sm" disabled={p.page >= p.pages - 1} onClick={() => setPage(p.page + 1)}>Next</button>
           </div>
@@ -171,7 +172,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
         <div className={"fcd-body" + (busy ? " is-busy" : "")}>
           <ResultSummary className="fc-summary" tone={(d.states || []).length || left.length || d.assumed ? "caveat" : "neutral"} sentence={boldNumbers(d.answer)}>
             For {what}, {horizonText(d)}. {d.duty ? `Duty: ${d.duty.text}${d.duty.inherited_from ? `, from ${d.duty.inherited_from.name}` : ""}.` : null}{" "}
-            Ranges are 90% two-sided (the 5th to 95th percentile).
+            Ranges are {LEVEL_TEXT} two-sided (the 5th to 95th percentile).
           </ResultSummary>
           {d.assumed && (
             <p className="fc-state fcd-assumed" role="note"><span className="fc-state-icon" aria-hidden="true">!</span>

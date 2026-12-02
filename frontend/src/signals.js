@@ -5,6 +5,7 @@
 
 import { formatDate, formatDateTime } from "./dates.js";
 import { measurementAddress } from "./measurementsTab.js";
+import { formatCount, roundSig } from "./format.js";
 
 // ---- the player ---------------------------------------------------------------------
 //
@@ -246,9 +247,9 @@ export function sizeProblem(axes, limit = MAX_VALUES) {
   const fits = Math.floor(limit / names.length);
   return {
     total, perAxis: per, fits,
-    message: `This file has ${total.toLocaleString("en-GB")} numbers (${per.toLocaleString("en-GB")} on each of ${names.length} axis${names.length === 1 ? "" : "es"}). `
-      + `One snapshot can hold at most ${limit.toLocaleString("en-GB")} (about 5 MB). `
-      + `Use only the first ${fits.toLocaleString("en-GB")} samples of each axis, or split the recording into shorter files.`,
+    message: `This file has ${formatCount(total)} numbers (${formatCount(per)} on each of ${names.length} axis${names.length === 1 ? "" : "es"}). `
+      + `One snapshot can hold at most ${formatCount(limit)} (about 5 MB). `
+      + `Use only the first ${formatCount(fits)} samples of each axis, or split the recording into shorter files.`,
   };
 }
 export function trimAxes(axes, n) {
@@ -330,7 +331,7 @@ export function fmt(v, digits = 3) {
   if (n === 0) return "0";
   const a = Math.abs(n);
   if (a >= 1e5 || a < 1e-3) return n.toExponential(digits - 1).replace("e", " × 10^").replace("+", "");
-  return String(Number(n.toPrecision(digits)));
+  return String(roundSig(n, digits));
 }
 
 export function fmtBytes(b) {

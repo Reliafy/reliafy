@@ -4,6 +4,7 @@
 // server's (backend/services/maintainability.py).
 
 import { ungroup } from "./typedNumber.js";
+import { formatDecimals } from "./format.js";
 
 export const MAINTAINABILITY_PATH = "/maintainability";
 export const MAINTAINABILITY_GUIDE = "maintainability-prediction";
@@ -274,7 +275,7 @@ export function availabilityText(a) {
   if (a == null || !Number.isFinite(Number(a))) return "—";
   const p = Number(a) * 100;
   const digits = p >= 99.995 ? 3 : 2;
-  return `${p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: digits })}%`;
+  return `${formatDecimals(p, { min: 2, max: digits })}%`;
 }
 
 // The server's one-line headline for a list row ("Mct 29.9 minutes · M_max

@@ -15,6 +15,7 @@ import { filterRows } from "./outlineTree.js";
 import { charCount } from "./maintenanceText.js";
 import { limitWords } from "./rcmStandards.js";
 import { doctrineRefusal, modeAnswers } from "./decisionCheck.js";
+import { formatCount, formatPlain } from "./format.js";
 
 // A function's text is a short statement (what it must do); the standard of
 // performance has its own field. Kept to 200 characters where it's typed (the
@@ -152,8 +153,8 @@ export const blank = () => ({
 // against the decision rules: the server's needs_review) "1 to review", else "all decided"
 // ("All decided" with `cap`).
 export function decidedWords(s, { cap = false } = {}) {
-  if (s.undecided) return `${s.undecided.toLocaleString("en-AU")} to decide`;
-  if (s.review) return `${s.review.toLocaleString("en-AU")} to review`;
+  if (s.undecided) return `${formatCount(s.undecided)} to decide`;
+  if (s.review) return `${formatCount(s.review)} to review`;
   return cap ? "All decided" : "all decided";
 }
 
@@ -219,7 +220,7 @@ export const taskTotal = (r) => (r.tk ? r.tk.ids.size + r.tk.named : r.sum?.task
 // The Task cell of a row with failure modes inside: "17 tasks"; for a linked cause's
 // chain, what it counts: "5 with a task".
 export function taskSumText(r) {
-  if (!r.tk) return r.sum?.tasks ? `${r.sum.tasks.toLocaleString("en-AU")} with a task` : "";
+  if (!r.tk) return r.sum?.tasks ? `${formatCount(r.sum.tasks)} with a task` : "";
   const n = taskTotal(r);
   return n ? plural(n, "task") : "";
 }
@@ -758,7 +759,7 @@ export function decisionWithTaskEvidence(d, taskId, evidence) {
 // A row's text (the node's description).
 export const nameOf = (r) => r.ref.text || r.ref.name || "";
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // "580 hours", "1 month": units are stored as typed (usually plural), so
 // singularise them for an interval of exactly 1.
@@ -766,7 +767,7 @@ export function intervalText(d) {
   if (!d || d.interval == null || d.interval === "") return "";
   const u = d.interval_unit || "";
   const unit = Number(d.interval) === 1 && /[a-z]s$/i.test(u) ? u.slice(0, -1) : u;
-  return `${Number(d.interval).toLocaleString("en-AU", { maximumSignificantDigits: 6 })} ${unit}`.trim();
+  return `${formatPlain(d.interval, { sig: 6 })} ${unit}`.trim();
 }
 
 // A task's trigger (the server's `trigger`, with its words in `text`): what
@@ -837,8 +838,8 @@ export function belowOf(r) {
 export function belowDecisionText(r) {
   const b = belowOf(r);
   if (!b) return "";
-  if (b.own) return b.undecided ? `${b.undecided.toLocaleString("en-AU")} to decide below` : b.unfinished ? "not finished below" : "explained below";
-  return `Explained below${b.undecided ? ` · ${b.undecided.toLocaleString("en-AU")} to decide` : b.unfinished ? " · not finished" : ""}`;
+  if (b.own) return b.undecided ? `${formatCount(b.undecided)} to decide below` : b.unfinished ? "not finished below" : "explained below";
+  return `Explained below${b.undecided ? ` · ${formatCount(b.undecided)} to decide` : b.unfinished ? " · not finished" : ""}`;
 }
 
 // Does what's below still need work (the amber part of the cell)?
@@ -862,7 +863,7 @@ export function insideWords(r) {
   return [
     plural(s.modes, "failure mode"),
     decidedWords(s),
-    s.tasks ? `${s.tasks.toLocaleString("en-AU")} with a task` : null,
+    s.tasks ? `${formatCount(s.tasks)} with a task` : null,
   ].filter(Boolean).join(" · ");
 }
 
@@ -874,7 +875,7 @@ export function phoneLine(r) {
     const s = r.sum;
     const where = r.ref.inside === false ? `no longer inside ${r.ref.effect_position || "it"}` : null;
     return [`on ${r.ref.on}`, where, s.modes ? decidedWords(s) : "no failure modes yet",
-      s.tasks ? `${s.tasks.toLocaleString("en-AU")} with a task` : null].filter(Boolean).join(" · ");
+      s.tasks ? `${formatCount(s.tasks)} with a task` : null].filter(Boolean).join(" · ");
   }
   if (r.type === "fail" && belowOf(r)) {
     return belowOf(r).own ? `${insideWords(r)} · ${belowDecisionText(r)}` : belowDecisionText(r);
@@ -923,8 +924,8 @@ const d = (r) => r.ref.decision || null;
 export const taskKindText = (r) => OUTCOME_LABEL[r.ref.outcome] || "";
 // A task serving several failure modes (Derryn, 9 Nov 2026: "Serves N here", never "shared
 // with"): N counts every failure mode it serves, this one included.
-export const taskSharedText = (t) => (t?.shared_with ? `Serves ${(t.shared_with + 1).toLocaleString("en-AU")} here` : "");
-export const taskServesTip = (t) => (t?.shared_with ? `Serves ${(t.shared_with + 1).toLocaleString("en-AU")} failure modes on this position or inside it` : "");
+export const taskSharedText = (t) => (t?.shared_with ? `Serves ${formatCount(t.shared_with + 1)} here` : "");
+export const taskServesTip = (t) => (t?.shared_with ? `Serves ${formatCount(t.shared_with + 1)} failure modes on this position or inside it` : "");
 export function taskRowWords(r, { found = false } = {}) {
   const t = r.ref.task || {};
   const then = found && r.ref.on_found ? `${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}` : "";
@@ -968,7 +969,7 @@ export const COLUMNS = [
     id: "task", label: "Task", width: 190, min: 110, on: true,
     title: "What is done (the decision's own task, and how many more), and for run-to-failure the action on failure. Above a failure mode: the tasks, each counted once however many failure modes it serves",
     text: (r) => (isTask(r) ? taskRowWords(r) : isMode(r) ? [d(r)?.task || tasksOf(r.ref)[0]?.text || "", moreTasks(r.ref)].filter(Boolean).join(" · ")
-      : [taskSumText(r), belowOf(r)?.tasks ? `${belowOf(r).tasks.toLocaleString("en-AU")} with a task below` : ""].filter(Boolean).join(" · ")),
+      : [taskSumText(r), belowOf(r)?.tasks ? `${formatCount(belowOf(r).tasks)} with a task below` : ""].filter(Boolean).join(" · ")),
     sort: (r) => (isTask(r) ? null : isMode(r) ? d(r)?.task || null : taskTotal(r) || null),
     edit: "text", can: (r) => isMode(r) && TASK_OUTCOMES.has(d(r)?.outcome), field: "task", onDecision: true,
   },
@@ -1034,8 +1035,8 @@ export const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.on).map((c) => c.id);
 // A parent row's consequences: the most serious kind inside it (all of them
 // in consequenceWords, for its title).
 function consequenceSum(r) {
-  if (r.sum.safety) return `${r.sum.safety.toLocaleString("en-AU")} safety or env.`;
-  return r.sum.hidden ? `${r.sum.hidden.toLocaleString("en-AU")} hidden` : "";
+  if (r.sum.safety) return `${formatCount(r.sum.safety)} safety or env.`;
+  return r.sum.hidden ? `${formatCount(r.sum.hidden)} hidden` : "";
 }
 export function consequenceWords(r) {
   return [r.sum.safety ? `${plural(r.sum.safety, "failure mode")} with a safety or environmental consequence` : null,

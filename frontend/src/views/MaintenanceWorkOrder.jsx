@@ -25,6 +25,7 @@ import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
+import { formatDecimals } from "../format.js";
 
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
@@ -243,7 +244,7 @@ function EditWorkOrder({ wo, onClose, onDone }) {
 
 
 function money(v) {
-  return Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatDecimals(v || 0, { min: 2, max: 2 });
 }
 
 // Labour, parts and other costs, with totals. Entries can be added after closing.

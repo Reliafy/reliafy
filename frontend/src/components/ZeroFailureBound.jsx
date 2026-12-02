@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { zeroFailureBound } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber, formatPlain } from "../format.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import { perUnit } from "../lifeResults.js";
+import { levelPct } from "../levels.js";
 
 // No failures in the data: nothing to fit, but a lower bound on life still
 // follows once the shape of the life distribution is assumed (the zero-failure
@@ -83,13 +84,13 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
               <tr><td>B10 life</td><td>at least {formatNumber(d.b10_lower, { sig: 4 })}{u}</td></tr>
               <tr><td>Mean life</td><td>at least {formatNumber(d.mean_life_lower, { sig: 4 })}{u}</td></tr>
               {d.failure_rate_upper != null && (
-                <tr><td>Failure rate</td><td>at most {Number(d.failure_rate_upper.toPrecision(3))}{unit ? ` ${perUnit(unit)}` : ""}</td></tr>
+                <tr><td>Failure rate</td><td>at most {formatPlain(d.failure_rate_upper)}{unit ? ` ${perUnit(unit)}` : ""}</td></tr>
               )}
             </tbody>
           </table>
           <p className="muted-line">
-            {d.units.toLocaleString()} units, {formatNumber(d.total_time)}{u} on test in all. Every bound is{" "}
-            {Math.round(d.confidence * 1000) / 10}% one-sided. <b>{d.assumption}</b>
+            {formatCount(d.units)} units, {formatNumber(d.total_time)}{u} on test in all. Every bound is{" "}
+            {levelPct(d.confidence)} one-sided. <b>{d.assumption}</b>
           </p>
           {d.success_run && <p className="muted-line">{d.success_run}</p>}
           <button type="button" className="secondary" onClick={download}>Download as Python</button>

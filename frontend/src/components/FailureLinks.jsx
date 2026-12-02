@@ -6,6 +6,7 @@ import { filterChoices, linkChoices, linkSectionTitle } from "../explorerRcm.js"
 import { FUNCTION_MAX } from "../rcmWorksheet.js";
 import "./FailureLinks.css";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // A functional failure caused by others on its tree, in the Explorer's RCM tab:
 // the two sections of its details panel (Caused by; Causes), each row naming the
@@ -13,7 +14,7 @@ import { Checkbox, Select } from "./ui/Controls.jsx";
 // panel's two sections are self-contained blocks, so they can sit beside the
 // function panel's own without the two meeting.
 
-const plural = (count, one, many = `${one}s`) => `${count.toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const plural = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 const shorter = (t, n = 70) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 // "Caused by": the failures that cause this one (usually on positions inside
@@ -27,7 +28,7 @@ export function CausedBySection({ r, where, readOnly, links, onSelect }) {
   const summary = [
     plural(causes.length, "cause"),
     b?.modes ? `${plural(b.modes, "failure mode")} under them` : null,
-    b?.modes ? (b.undecided ? `${b.undecided.toLocaleString("en-AU")} to decide` : "all decided") : null,
+    b?.modes ? (b.undecided ? `${formatCount(b.undecided)} to decide` : "all decided") : null,
   ].filter(Boolean).join(" · ");
   return (
     <section className="fl-sec" aria-label="Caused by">

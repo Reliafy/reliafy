@@ -1,5 +1,6 @@
 // Strategy › Overhaul and replace: what the tool still needs before Compute, the request it
 // sends and the saved inputs. Pure functions, tested in overhaulReplace.test.js.
+import { formatNumber } from "./format.js";
 
 const blank = (v) => v === null || v === undefined || String(v).trim() === "";
 const num = (v) => (blank(v) ? null : Number(v));
@@ -66,7 +67,7 @@ export function vsBestPct(other, best) {
   return ((other - best) / best) * 100;
 }
 
-const pctText = (a) => (a >= 10 ? String(Math.round(a)) : a.toPrecision(2));
+const pctText = (a) => (a >= 10 ? String(Math.round(a)) : formatNumber(a, { sig: 2, keepZeros: true }));
 
 // "costs 5.0% less", "costs 12% more", "the same": another plan against the best plan.
 export function vsBestWords(pct) {

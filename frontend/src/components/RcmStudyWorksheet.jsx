@@ -15,6 +15,7 @@ import {
 import { charCount } from "../maintenanceText.js";
 import "./RcmStudyWorksheet.css";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // The RCM study's worksheet as an outline grid: the study's hierarchy in the
 // first column (function → functional failure → failure mode: indent, arrow,
@@ -60,7 +61,7 @@ const HEIGHTS = { comfortable: 36, compact: 28 };
 const HEAD_H = 36;
 const CHECK_MARK = { contradicted: "✗", unsure: "?", stale: "–", supported: "✓" };
 
-const n = (count, one, many = `${one}s`) => `${count.toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 // A cell's tooltip: its whole text (a long one is cut short in the cell),
 // else, for an empty cell that can be edited, how to edit it. The edit hint
@@ -90,7 +91,7 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
       }
       {
         const own = r.sum.modes ? (r.sum.undecided
-          ? <span className="rsw-sum rsw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{r.sum.undecided.toLocaleString("en-AU")} to decide</span>
+          ? <span className="rsw-sum rsw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
           : <span className="rsw-sum rsw-done">All decided</span>) : null;
         // A functional failure caused by lower ones (the Explorer): what's decided
         // below, beside its own, never added into it. Short beside its own (the
@@ -99,7 +100,7 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
         const bb = belowOf(r);
         const below = bb ? (
           <span className={"rsw-sum rsw-below" + (bp ? " rsw-todo" : "")} title={cellTip(col, r, false)}>
-            {own ? `· ${bp ? (bb.undecided ? `${bb.undecided.toLocaleString("en-AU")} below` : "not done below") : "below"}` : belowDecisionText(r)}
+            {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowDecisionText(r)}
           </span>
         ) : null;
         if (!own && !below) return null;
@@ -247,7 +248,7 @@ function NameCell({ r, v, open, query, phone, editing, onToggle, onCommit, onCan
         </span>
       )}
       {has && !open && !editing && (
-        <span className="tp-cnt" title={`${r.kids.length} directly inside`}>{r.kids.length.toLocaleString("en-AU")}</span>
+        <span className="tp-cnt" title={`${r.kids.length} directly inside`}>{formatCount(r.kids.length)}</span>
       )}
     </div>
   );
@@ -776,7 +777,7 @@ export default function RcmStudyWorksheet({
           return (
             <button key={ch.id} type="button" className={"tp-chip rsw-chip" + (on ? " on" : "")} aria-pressed={on} title={ch.title}
                     onClick={() => setChips(on ? chips.filter((x) => x !== ch.id) : [...chips, ch.id])}>
-              {ch.label} <span className="rsw-chip-n">{counts[ch.id].toLocaleString("en-AU")}</span>
+              {ch.label} <span className="rsw-chip-n">{formatCount(counts[ch.id])}</span>
             </button>
           );
         })}

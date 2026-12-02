@@ -8,6 +8,7 @@
 import { formatDate, formatDay } from "./dates.js";
 import { bookedWords, hoursWords, planWords } from "./operatingPlan.js";
 import { EXPLORER_PATH } from "./navigation.js";
+import { formatDecimals } from "./format.js";
 
 export const OPS_TREE_HEAD = "Position";
 
@@ -65,7 +66,7 @@ export function useText(op) {
 
 function windowWhen(w) {
   const start = formatDay(w.start);
-  if (w.kind === "shutdown") return `${start}${w.hours != null ? `, ${Number(w.hours).toLocaleString("en-AU")} h` : ""}`;
+  if (w.kind === "shutdown") return `${start}${w.hours != null ? `, ${formatDecimals(w.hours)} h` : ""}`;
   return w.end ? `${start} to ${formatDay(w.end)}` : `from ${start}, no return date`;
 }
 

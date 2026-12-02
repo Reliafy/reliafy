@@ -1,4 +1,5 @@
-const n = (k, one, many = `${one}s`) => `${k.toLocaleString("en-AU")} ${k === 1 ? one : many}`;
+import { formatCount } from "./format.js";
+const n = (k, one, many = `${one}s`) => `${formatCount(k)} ${k === 1 ? one : many}`;
 
 // Everything here and below, at every depth (Derryn, 22 Nov 2026: the Explorer aggregates
 // downwards), counted by the server in one read (GET /rollup, inside the asset opened: ?root=):
@@ -28,9 +29,9 @@ export function rollupChips(data, { design = false } = {}) {
     let text = `${n(total, c.one)}${c.below ? " below" : ""}`;
     if (c.open) {
       const open = (c.below ? 0 : data.here[c.open] || 0) + (data.inside[c.open] || 0);
-      if (open) text += `, ${open.toLocaleString("en-AU")} open`;
+      if (open) text += `, ${formatCount(open)} open`;
     }
-    const title = c.below ? `At every level below this one` : `${here.toLocaleString("en-AU")} here, ${inside.toLocaleString("en-AU")} below`;
+    const title = c.below ? `At every level below this one` : `${formatCount(here)} here, ${formatCount(inside)} below`;
     out.push({ id: c.id, text, title: c.title ? `${c.title}. ${title}` : title, tab: c.tab || null });
   }
   return out;

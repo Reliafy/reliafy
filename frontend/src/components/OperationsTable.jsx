@@ -9,6 +9,7 @@ import Chip from "./ui/Chip.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import "./OperationsTable.css";
+import { formatDecimals } from "../format.js";
 
 // The Explorer's Operations tab (explorerOperations.js): the read of every position's operations,
 // a position row's cells, its phone line, and the shutdowns section of its details (the operating
@@ -110,7 +111,7 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
               <span>{windowText(w, { from: false })}</span>
               <span className="lib-date">
                 {w.own ? "Set here" : `From ${w.source?.name || "above"}`}
-                {w.kind === "shutdown" && w.cost != null ? ` · costs ${Number(w.cost).toLocaleString("en-AU")} each time` : ""}
+                {w.kind === "shutdown" && w.cost != null ? ` · costs ${formatDecimals(w.cost)} each time` : ""}
                 {w.rule ? ` · ${w.rule}` : ""}
                 {w.kind === "shutdown" && w.package_id && (
                   <>{" · "}<Link to={pkgLink(w.package_id)}>Open the package</Link></>
