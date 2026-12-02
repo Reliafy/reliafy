@@ -64,7 +64,7 @@ export default function PositionRisk({ positionId, version, onModelling = null, 
     );
   }
   return (
-    <EmptyState className="pr-blank" as="section"
+    <EmptyState className="pr-blank" as="section" label={label}
                 title={say.state === "no-model"
                   ? "No risk to show yet: no condition and life model is linked to this position."
                   : <>No risk to show yet: the condition and life model linked here ({model}) can&apos;t score this position.</>}

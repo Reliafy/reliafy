@@ -25,6 +25,7 @@ A failed load is never an empty state (`LoadFailed`), and nothing shows it befor
 | `art` | A small picture above the heading (the RBD tabs' Input–block–Output sketch). Decorative: hidden from screen readers, so never the only place something is said. |
 | `card` | `false` inside something that already draws a card. |
 | `status` | `role="status"`: where it appears in place of something the user was looking at (an RBD tab whose diagram lost its blocks). |
+| `label` | The region's name, where it must stay the same whatever the heading says: a panel that is an empty state in one case and results in another keeps one name ("This position's risk now") for both. Without it a block `section` is named by its heading. |
 | `inline`, `as` | The inline form and its element. |
 | `className`, `style` | The spot's own name (for tests: `missions-landing`, `models-landing`) and layout only (a margin, centring, a pane's padding). Colour, type and spacing inside are the component's. |
 

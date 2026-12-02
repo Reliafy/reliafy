@@ -28,6 +28,8 @@ import "./EmptyState.css";
 //     art      a small picture above the heading (decorative, hidden from readers)
 //     card     false inside a card or pane that already draws one
 //     status   true where it appears in place of something (role="status")
+//     label    the region's name when it must stay the same whatever the title
+//              says (aria-label, in place of naming it by the heading)
 //
 //   inline: one quiet line for a small spot (a cell, a short card, a list with
 //   no matches). `as` is the element ("p"; "li", "span", "div"); the words are
@@ -35,7 +37,7 @@ import "./EmptyState.css";
 export default function EmptyState({
   title = null, body = null, children = null, actions = [], action = null, none = null,
   guide = null, help = null, guideLabel = null, sample = null, more = null, art = null,
-  inline = false, as = null, card = true, level = 3, status = false, className = "", style,
+  inline = false, as = null, card = true, level = 3, status = false, label = null, className = "", style,
 }) {
   const id = useId();
   if (inline) {
@@ -55,7 +57,8 @@ export default function EmptyState({
   const hasRow = actions.length > 0 || action || none || guideHelp || sampleNode;
   return (
     <Tag className={cx("empty-state", card && "card", className)} style={style}
-         aria-labelledby={title && Tag === "section" ? id : undefined} role={status ? "status" : undefined}>
+         aria-label={label || undefined}
+         aria-labelledby={!label && title && Tag === "section" ? id : undefined} role={status ? "status" : undefined}>
       {art && <div className="empty-state-art" aria-hidden="true">{art}</div>}
       {title && <H id={id} className="empty-state-title">{title}</H>}
       {body && <p className="empty-state-body">{body}</p>}
