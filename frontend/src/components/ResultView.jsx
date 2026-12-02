@@ -25,6 +25,12 @@ import { baseLevels, intervalLevel, modelTabs, pmfFromCurves, resolveTab } from 
 import { unitInText } from "./unitText.js";
 import { formatChanceSig } from "../format.js";
 
+// A saved model that is one distribution of a value (a plain fit, one from parameters, a spline): the
+// Calculator offers its stress-strength interference with another such model.
+const NOT_ONE_DISTRIBUTION = ["per_demand", "competing_risks", "joint", "two_clock", "regression", "nonparametric",
+  "discrete"];
+const SINGLE_DISTRIBUTION = (r) => !NOT_ONE_DISTRIBUTION.includes(r.kind) && !r.tvc && r.distribution_id !== "mixture";
+
 // A per-demand chance keeps three significant figures of its smaller side (0.9995 → "99.95%", never
 // "100.0%"; 0.00027 → "0.027%").
 const pct = (v) => formatChanceSig(v);
@@ -280,6 +286,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           spread={rateSpread(result)}
           bases={baseLevels(result)}
           dataRange={result.data_range || null}
+          stressStrengthId={modelId && SINGLE_DISTRIBUTION(result) ? modelId : null}
         />
       );
       break;

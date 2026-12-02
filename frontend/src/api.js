@@ -424,6 +424,25 @@ export function gofTestLive(path) {
   return request(path, { method: "POST" });
 }
 
+// Stress-strength on a saved model's Calculator: the chance its strength beats a stress (or, with role
+// "stress", a strength beats it). body: {role, other_model_id | other: {distribution_id, params}, n_loads}.
+export function stressStrength(id, body) {
+  return request(`/api/models/${encodeURIComponent(id)}/stress-strength`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// Its Download as Python: a RePyability script that rebuilds both models and prints the same numbers.
+export function downloadStressStrengthPython(id, body) {
+  return withEvent(downloadFile(`/api/models/${encodeURIComponent(id)}/stress-strength/export.py`, "stress_strength.py", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }), "stress_strength_export_python");
+}
+
 export function listModels() {
   return request("/api/models");
 }

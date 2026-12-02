@@ -1651,3 +1651,88 @@ def compare_model(
             "detail": "This model's dataset is gone, so there's nothing to compare on."})
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
+def _stress_strength_sides(session, ctx: AccessCtx, model_id: str, body: dict):
+    """The (strength, stress) sides for the Calculator's Stress-strength: the open model in ``role``
+    ("strength", the default, or "stress") and the other side as ``other_model_id`` (a saved
+    model) or ``other`` ({distribution_id, params}: typed in, in the open model's unit). Answers a
+    JSONResponse instead when something is missing or not allowed."""
+    from backend.services import stress_strength as ss
+
+    body = body or {}
+    role = body.get("role") or "strength"
+    if role not in ss.ROLES:
+        return JSONResponse(status_code=422, content={"detail": "role must be strength or stress."})
+
+    def side_of(mid: str, label: str):
+        model, _ = access_service.fetch_readable(session, "models", Model, mid, ctx)
+        if model is None or model.id in ctx.hidden:
+            raise models_service.ModelNotFound(label)
+        try:
+            entry = models_service.get_live_model(session, model.id, [*ctx.read_owners, model.owner_id])
+        except FitError:
+            entry = None
+        return ss.saved_side(model, entry)
+
+    try:
+        mine = side_of(model_id, "open")
+        other_id, typed = body.get("other_model_id"), body.get("other")
+        if other_id:
+            other = side_of(str(other_id), "other")
+        elif isinstance(typed, dict) and typed.get("distribution_id"):
+            other = ss.typed_side(str(typed["distribution_id"]), typed.get("params") or [], mine.unit)
+        else:
+            return JSONResponse(status_code=422, content={
+                "detail": f"Pick the {'stress' if role == 'strength' else 'strength'} model, or type its "
+                          "parameters."})
+    except models_service.ModelNotFound as exc:
+        which = "This model" if str(exc).strip("'") == "open" else "The other model"
+        return JSONResponse(status_code=404, content={"detail": f"{which} wasn't found."})
+    except ss.StressStrengthError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+    return (mine, other) if role == "strength" else (other, mine)
+
+
+@router.post("/models/{model_id}/stress-strength")
+def stress_strength_model(
+    model_id: str,
+    body: dict = Body(default={}),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """The Calculator's Stress-strength: the chance a part's strength beats the stress it sees
+    (over ``n_loads`` loads, default 1), with its 90% one-sided lower bound where both models have
+    a fitted covariance. The two models must share a unit. Exact or numerical, so Free; saves
+    nothing."""
+    from backend.services import stress_strength as ss
+
+    sides = _stress_strength_sides(session, ctx, model_id, body)
+    if isinstance(sides, JSONResponse):
+        return sides
+    try:
+        return JSONResponse(content=ss.answer(*sides, (body or {}).get("n_loads", 1)))
+    except ss.StressStrengthError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@router.post("/models/{model_id}/stress-strength/export.py")
+def stress_strength_python(
+    model_id: str,
+    body: dict = Body(default={}),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+):
+    """Download as Python for the Calculator's Stress-strength: a RePyability script that
+    rebuilds both models and prints the numbers the section shows. Free."""
+    from backend.routers.rbds import python_download
+    from backend.services import stress_strength as ss
+
+    sides = _stress_strength_sides(session, ctx, model_id, body)
+    if isinstance(sides, JSONResponse):
+        return sides
+    try:
+        filename, source = ss.export_python(*sides, (body or {}).get("n_loads", 1))
+    except ss.StressStrengthError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+    return python_download(filename, source)
