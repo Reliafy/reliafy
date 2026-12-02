@@ -20,7 +20,7 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 import LifeModelModal from "./LifeModelModal.jsx";
 import CcfModal from "./CcfModal.jsx";
-import { groupWith, methodTag } from "../ccfModels.js";
+import { chipValue, groupSummary, groupWith } from "../ccfModels.js";
 import KNodeModal from "./KNodeModal.jsx";
 import CountModal from "./CountModal.jsx";
 import StandbyModal from "./StandbyModal.jsx";
@@ -2091,7 +2091,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // component nodes (the candidates for a new group).
   const ccfMap = useMemo(() => {
     const m = {};
-    for (const g of ccfGroups) for (const id of g.members || []) m[id] = g.beta;
+    for (const g of ccfGroups) for (const id of g.members || []) m[id] = chipValue(g);
     return m;
   }, [ccfGroups]);
   const selectedComponentIds = useMemo(
@@ -2139,7 +2139,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setCcfCtx(null);
   };
   const editCcf = (g) => {
-    setCcfCtx({ members: g.members, beta: g.beta, basis: g.basis, mgl: g.mgl, alpha: g.alpha, testing: g.testing, groupId: g.id });
+    setCcfCtx({ members: g.members, beta: g.beta, basis: g.basis, mgl: g.mgl, alpha: g.alpha, testing: g.testing, shocks: g.shocks, groupId: g.id });
     setModal("ccf");
   };
   const removeCcf = (gid) => setCcfGroups((prev) => prev.filter((g) => g.id !== gid));
@@ -2264,7 +2264,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
                     <span className="rbd-ccf-row-members" title={(g.members || []).map(labelFor).join(", ")}>
                       {(g.members || []).map(labelFor).join(" · ")}
                     </span>
-                    <button className="rbd-ccf-row-beta" onClick={() => editCcf(g)} title="Edit the group's model">β {formatPercent(g.beta)}{methodTag(g)}{g.basis === "probability" ? " (prob.)" : ""}</button>
+                    <button className="rbd-ccf-row-beta" onClick={() => editCcf(g)} title="Edit the group's model">{groupSummary(g, unitInText(rbdUnit || ""), formatPercent)}</button>
                     <button className="rbd-ccf-row-x" onClick={() => removeCcf(g.id)} title="Ungroup" aria-label="Ungroup">×</button>
                   </div>
                 ))}
@@ -2539,6 +2539,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           initial={ccfCtx}
           memberLabels={(ccfCtx.members || []).map(labelFor)}
           repairable={repairable}
+          unit={rbdUnit}
           onClose={() => { setModal(null); setCcfCtx(null); }}
           onSubmit={submitCcf}
         />

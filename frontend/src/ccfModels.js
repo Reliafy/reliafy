@@ -1,6 +1,9 @@
 // A common-cause group's model, as the group dialog (CcfModal) sets it and the
 // backend reads it (backend/services/rbd_ccf_models.py): the beta factor, the
-// multiple Greek letter model (groups of three or more) or the alpha factors.
+// multiple Greek letter model (groups of three or more), the alpha factors, or
+// shocks — outside events at a rate of their own that fail several members at
+// once, added to the members' own lives (so the group has no beta; non-repairable
+// diagrams only, since a repairable diagram's figures don't follow them yet).
 //
 // Alpha factors are what common-cause data sources publish: alpha_k is the
 // share of the group's failure events that failed exactly k of its n members,
@@ -12,7 +15,30 @@
 // Within this of 1 a rounded table is scaled to 1 (RePyability's tolerance).
 export const ALPHA_TOLERANCE = 0.01;
 
-export const methodOf = (g) => (g?.alpha?.length ? "alpha" : g?.mgl?.length ? "mgl" : "beta");
+export const methodOf = (g) =>
+  (g?.shocks && typeof g.shocks === "object" ? "shocks" : g?.alpha?.length ? "alpha" : g?.mgl?.length ? "mgl" : "beta");
+
+// Shocks "about once every N" (the diagram's unit) as a rate per unit, and back.
+export const rateFromEvery = (every) => {
+  const n = Number(every);
+  return every !== "" && Number.isFinite(n) && n > 0 ? 1 / n : NaN;
+};
+export const everyFromRate = (rate) => {
+  const r = Number(rate);
+  return Number.isFinite(r) && r > 0 ? Number((1 / r).toPrecision(6)) : null;
+};
+
+// Whether a shock group's settings are usable: once every N (above 0), and the
+// chance a shock fails each member, a percentage above 0 and at most 100.
+// { ok, message }.
+export function shocksCheck(every, pctText) {
+  if (!Number.isFinite(rateFromEvery(every))) return { ok: false, message: "Say how often a shock comes: once every how long (above 0)." };
+  const p = Number(pctText);
+  if (pctText === "" || !Number.isFinite(p) || p <= 0 || p > 100) {
+    return { ok: false, message: "The chance a shock fails each member is above 0% and at most 100%." };
+  }
+  return { ok: true, message: null };
+}
 
 // A starting table for n members: 95% of events fail one alone, the other 5%
 // halving with each extra member. Rounded to 4 decimals, the last taking up the rest.
@@ -59,8 +85,10 @@ export function impliedBeta(values, testing = "staggered") {
 // The group with its model set from the dialog's answer: the basis only when
 // it isn't the rate (the default), MGL's letters or the alpha factors (with
 // their testing scheme when non-staggered) only for that model.
-export function groupWith(group, { beta, basis, mgl = null, alpha = null, testing = "staggered" }) {
-  const { basis: _b, mgl: _m, alpha: _a, testing: _t, ...rest } = group;
+export function groupWith(group, { beta, basis, mgl = null, alpha = null, testing = "staggered", shocks = null }) {
+  const { basis: _b, mgl: _m, alpha: _a, testing: _t, shocks: _s, beta: _beta, ...rest } = group;
+  // Shocks split nothing: no beta, no basis.
+  if (shocks) return { ...rest, shocks: { rate: Number(shocks.rate), p: Number(shocks.p ?? 1) } };
   const out = { ...rest, beta };
   if (basis === "probability") out.basis = basis;
   if (alpha?.length) {
@@ -73,4 +101,18 @@ export function groupWith(group, { beta, basis, mgl = null, alpha = null, testin
 }
 
 // The words after β on the group's row: " · MGL", " · alpha factors".
-export const methodTag = (g) => ({ alpha: " · alpha factors", mgl: " · MGL", beta: "" })[methodOf(g)];
+export const methodTag = (g) => ({ alpha: " · alpha factors", mgl: " · MGL", beta: "", shocks: "" })[methodOf(g)];
+
+// The group's row in the list of groups: "β 10% · MGL", or for shocks "Shocks, once every 20,000 hours".
+export function groupSummary(g, unitText = "", formatPercent = (v) => `${v}`) {
+  if (methodOf(g) === "shocks") {
+    const every = everyFromRate(g.shocks.rate);
+    const p = Number(g.shocks.p ?? 1);
+    return `Shocks, once every ${every == null ? "—" : every.toLocaleString("en-US")}${unitText ? ` ${unitText}` : ""}` +
+      (p < 1 ? `, ${formatPercent(p)} each` : "");
+  }
+  return `β ${formatPercent(g.beta)}${methodTag(g)}${g.basis === "probability" ? " (prob.)" : ""}`;
+}
+
+// What a grouped block's chip carries: the group's β, or "shocks".
+export const chipValue = (g) => (methodOf(g) === "shocks" ? "shocks" : g.beta);

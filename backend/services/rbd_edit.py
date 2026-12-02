@@ -527,6 +527,9 @@ class _Editor:
     def add_ccf(self, op: dict) -> str:
         # In a repairable diagram a group is followed over time (RePyability
         # 0.12, #226) where its chains take it; validation says when not.
+        shock_spec = op.get("shocks")
+        if shock_spec:
+            return self._add_shocks(op, shock_spec)
         alpha = op.get("alpha")
         if alpha:
             # The alpha factors (alpha_1 … alpha_m, one per member, adding up to 1): beta is what they imply.
@@ -605,6 +608,48 @@ class _Editor:
             shown += "; alpha factors " + ", ".join(f"{x:g}" for x in group["alpha"]) + (
                 f", {scheme}" if scheme != "staggered" else "")
         return f"added common-cause group {gid} ({', '.join(members)}; beta {beta:g}{shown})"
+
+    def _add_shocks(self, op: dict, spec) -> str:
+        """A shock group: outside events at ``rate`` per unit of the diagram's time, each failing every
+        member (or each with chance ``p``), on top of the members' own lives."""
+        from backend.services import rbd_ccf_models
+
+        if op.get("beta") is not None or op.get("mgl") or op.get("alpha"):
+            raise EditError("give shocks, or beta (with mgl) or alpha, not both.")
+        if self.graph.get("repairable"):
+            raise EditError(rbd_ccf_models.SHOCKS_REPAIRABLE.format(where="shocks"))
+        if not isinstance(spec, dict):
+            raise EditError("shocks must be {rate, p}: shocks per unit of the diagram's time, and the chance each "
+                            "fails a member (default 1).")
+        group_spec = {k: spec[k] for k in ("rate", "p", "lethal_rate") if spec.get(k) is not None}
+        try:
+            rate, p, lethal = rbd_ccf_models.shocks({"shocks": group_spec}, "shocks")
+        except Exception as exc:  # noqa: BLE001 - its own words
+            raise EditError(str(exc)) from None
+        members = list(dict.fromkeys(op.get("members") or []))
+        if not 2 <= len(members) <= rbd_ccf_models.SHOCK_MAX_MEMBERS:
+            raise EditError(f"a shock group takes 2 to {rbd_ccf_models.SHOCK_MAX_MEMBERS} distinct component blocks.")
+        groups = list(self.graph.get("ccf_groups") or [])
+        grouped = {m: g.get("id") for g in groups for m in g.get("members") or []}
+        for m in members:
+            if self.node(m).get("type") != "component":
+                raise EditError(f"'{m}' isn't a component block — common-cause groups couple component blocks.")
+            if m in grouped:
+                raise EditError(f"'{m}' is already in common-cause group {grouped[m]} (remove_ccf it first).")
+        taken = {g.get("id") for g in groups}
+        gid = op.get("id")
+        if gid and gid in taken:
+            raise EditError(f"common-cause group id '{gid}' is already in use.")
+        if not gid:
+            i = 1
+            while f"ccf-{i}" in taken:
+                i += 1
+            gid = f"ccf-{i}"
+        group = {"id": gid, "members": members,
+                 "shocks": {"rate": rate, "p": p, **({"lethal_rate": lethal} if lethal else {})}}
+        self._set_ccf([*groups, group])
+        return (f"added common-cause group {gid} ({', '.join(members)}; shocks about once every {1 / rate:g} "
+                f"units of time{f', each failing a member with chance {p:g}' if p < 1 else ''})")
 
     def remove_ccf(self, op: dict) -> str:
         gid = op["id"]

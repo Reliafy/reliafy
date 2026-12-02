@@ -951,7 +951,7 @@ class _Script:
             from backend.services import rbd_ccf_models
 
             beta = rbd_analysis._group_beta(g)
-            if beta is not None and 0.0 < beta < 1.0:
+            if (beta is not None and 0.0 < beta < 1.0) or rbd_ccf_models.is_shocks(g):
                 # As the app builds it (#210): the rate basis by default; the
                 # beta factor, the multiple Greek letter model (#84) or the alpha factors.
                 ccf.append((members, rbd_ccf_models.model_fields(g), rbd_analysis.ccf_basis(g)))
@@ -2200,7 +2200,7 @@ def _repairable_ccf(graph: dict, nodes: set) -> list:
         from backend.services import rbd_ccf_models
 
         beta = rbd_analysis._group_beta(g)
-        if len(members) >= 2 and beta is not None and 0.0 < beta < 1.0:
+        if len(members) >= 2 and ((beta is not None and 0.0 < beta < 1.0) or rbd_ccf_models.is_shocks(g)):
             out.append((members, rbd_ccf_models.model_fields(g), rbd_analysis.ccf_basis(g, repairable=True)))
     return out
 

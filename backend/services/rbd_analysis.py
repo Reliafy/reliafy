@@ -1433,6 +1433,17 @@ def ccf_basis(group: dict, repairable: bool = False) -> str:
     return basis
 
 
+def is_shock_node(nid) -> bool:
+    """Whether a node is one of a shock group's causes, which RePyability writes into the
+    structure as ``("shock", members, first member)``: no block of the diagram."""
+    return isinstance(nid, tuple) and len(nid) == 3 and nid[0] == "shock"
+
+
+def shock_label(nid, labels: dict) -> str:
+    """"Shock on A & B": a shock cause in words, by the members it fails."""
+    return "Shock on " + " & ".join(labels.get(m, str(m)) for m in nid[1])
+
+
 def _ccf_groups(graph: dict, reliabilities: dict, repairable: bool = False) -> list:
     """Build RePyability CCFGroups from ``graph['ccf_groups']`` — each a set of
     ≥2 redundant components coupled by a beta-factor shared cause, on the
@@ -1447,6 +1458,14 @@ def _ccf_groups(graph: dict, reliabilities: dict, repairable: bool = False) -> l
             continue
         from backend.services import rbd_ccf_models
 
+        if rbd_ccf_models.is_shocks(g):
+            # Shocks at a rate of their own, added to the members' own lives: no beta.
+            where = "Common-cause group (" + ", ".join(dict.fromkeys(members)) + ")"
+            if repairable:
+                raise AnalysisError(rbd_ccf_models.SHOCKS_REPAIRABLE.format(where=where))
+            out.append(CCFGroup(members=list(dict.fromkeys(members)),
+                                model=rbd_ccf_models.group_model(g, len(set(members)), "rate", where)))
+            continue
         # An alpha-factor group's beta is the one its alpha factors imply.
         beta = rbd_ccf_models.effective_beta(g)
         if beta is None or not (0.0 < beta < 1.0):
@@ -2322,8 +2341,8 @@ def _ccf_symmetry_warnings(graph: dict, labels: dict) -> list:
 
     for g in graph.get("ccf_groups") or []:
         members = [m for m in (g.get("members") or []) if m in by_id]
-        if len(members) < 2:
-            continue
+        if len(members) < 2 or isinstance(g.get("shocks"), dict):
+            continue  # shocks are added to each member's own life, so the members needn't be alike
         keys = {_model_key(m) for m in members}
         if len(keys) > 1:
             names = ", ".join(labels.get(m, str(m)) for m in members)
@@ -2762,7 +2781,8 @@ def _system_mttf(rbd, system, base_hi: float, s: float, overrides: dict) -> tupl
     bases = _ccf_bases(rbd)
     if "probability" in bases:
         return None, _MTTF_PROBABILITY_NOTE
-    if bases and system is rbd and s <= 0 and not any(overrides.values()):
+    shocks = any(is_shock_node(n) for n in getattr(rbd, "nodes", ()) or ())  # exact too with shocks
+    if (bases or shocks) and system is rbd and s <= 0 and not any(overrides.values()):
         try:
             with np.errstate(all="ignore"):
                 value = float(rbd.mean())
@@ -3165,7 +3185,9 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         if nid in ages:
             return np.clip(np.nan_to_num(
                 np.asarray(conditional_survival(reliabilities[nid], times, ages[nid]), dtype=float)), 0.0, 1.0)
-        return _conditional_sf(reliabilities[nid], times, s)
+        # A shock group's causes are blocks RePyability writes into the structure (rbd.reliabilities).
+        model = reliabilities[nid] if nid in reliabilities else rbd.reliabilities[nid]
+        return _conditional_sf(model, times, s)
 
     grid = _time_grid(reliabilities, t_max, ages)
     if not (t_max is not None and np.isfinite(t_max) and t_max > 0):
@@ -3190,8 +3212,8 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     # the constant it's forced to (1 working, 0 failed), not its non-repairable model.
     node_payloads = []
     for nid in rbd.nodes:
-        if node_types.get(nid) == "knode":
-            continue
+        if node_types.get(nid) == "knode" or is_shock_node(nid):
+            continue  # a shock group's causes are no block of the diagram
         if nid in working_nodes:
             node_sf = np.ones_like(grid)
         elif nid in broken_nodes:
@@ -3237,7 +3259,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         def _imp(measure: dict) -> dict:
             out = {}
             for n, v in measure.items():
-                if node_types.get(n) == "knode":  # voting gates aren't components
+                if node_types.get(n) == "knode" or is_shock_node(n):  # voting gates and shocks aren't blocks
                     continue
                 val = float(np.atleast_1d(v)[0])
                 out[str(n)] = val if np.isfinite(val) else None
@@ -3344,7 +3366,8 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
 
     def _named_sets(sets) -> list:
         return sorted(
-            (sorted(labels.get(n, str(n)) for n in s_) for s_ in sets),
+            (sorted(shock_label(n, labels) if is_shock_node(n) else labels.get(n, str(n)) for n in s_)
+             for s_ in sets),
             key=len,
         )
 
@@ -3371,10 +3394,11 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
                 "groups": [
                     {"members": [labels.get(m, str(m)) for m in (g.get("members") or [])],
                      "beta": _group_beta(g), "basis": ccf_basis(g),
-                     **({"alpha": g["alpha"], "method": "alpha"} if g.get("alpha") else {})}
+                     **({"alpha": g["alpha"], "method": "alpha"} if g.get("alpha") else {}),
+                     **({"shocks": g["shocks"], "method": "shocks"} if isinstance(g.get("shocks"), dict) else {})}
                     for g in (graph.get("ccf_groups") or [])
                     if len([m for m in (g.get("members") or []) if m in reliabilities]) >= 2
-                    and _valid_beta(_group_beta(g))
+                    and (_valid_beta(_group_beta(g)) or isinstance(g.get("shocks"), dict))
                 ],
                 "time": t_rep,
                 "time_basis": t_basis,

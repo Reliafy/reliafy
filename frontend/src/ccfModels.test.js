@@ -44,3 +44,24 @@ test("the group keeps only its own model's settings", () => {
   // Staggered is the default, so it isn't stored.
   assert.equal("testing" in groupWith(plain, { beta: 0.05, basis: "rate", alpha: [0.95, 0.05] }), false);
 });
+
+test("shocks: once every N as a rate, checked, and a group with no beta", async () => {
+  const { chipValue, everyFromRate, groupSummary, rateFromEvery, shocksCheck } = await import("./ccfModels.js");
+  assert.equal(rateFromEvery("20000"), 5e-5);
+  assert.ok(Number.isNaN(rateFromEvery("0")) && Number.isNaN(rateFromEvery("")));
+  assert.equal(everyFromRate(5e-5), 20000);
+  assert.equal(shocksCheck("20000", "100").ok, true);
+  assert.match(shocksCheck("", "100").message, /how often/);
+  assert.match(shocksCheck("20000", "0").message, /above 0%/);
+  assert.match(shocksCheck("20000", "120").message, /at most 100%/);
+  const beta = { id: "g", members: ["a", "b"], beta: 0.1, basis: "probability" };
+  const shock = groupWith(beta, { shocks: { rate: 5e-5, p: 0.6 } });
+  assert.deepEqual(shock, { id: "g", members: ["a", "b"], shocks: { rate: 5e-5, p: 0.6 } });
+  assert.equal(methodOf(shock), "shocks");
+  assert.equal(chipValue(shock), "shocks");
+  assert.equal(chipValue(beta), 0.1);
+  assert.equal(groupSummary(shock, "hours", (v) => `${v * 100}%`), "Shocks, once every 20,000 hours, 60% each");
+  assert.equal(groupSummary(beta, "hours", (v) => `${v * 100}%`), "β 10% (prob.)");
+  // Back to a beta factor: the shocks go.
+  assert.deepEqual(groupWith(shock, { beta: 0.1, basis: "rate" }), { id: "g", members: ["a", "b"], beta: 0.1 });
+});

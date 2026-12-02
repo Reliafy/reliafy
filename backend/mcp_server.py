@@ -4968,6 +4968,10 @@ class AddCcfOp(_Op):
     testing: Optional[Literal["staggered", "non-staggered"]] = Field(None, description=(
         "With alpha: how the alpha factors were counted, staggered (default; members tested one after another) or "
         "non-staggered (all at once). Use the scheme the source gives."))
+    shocks: Optional[dict[str, float]] = Field(None, description=(
+        "Instead of beta or alpha, non-repairable diagrams: outside events at a rate of their own, {rate, p}: shocks "
+        "per unit of the diagram's time (once every 20,000 hours = 5e-5) and the chance each fails a member "
+        "(default 1); added to the members' own lives, so they needn't be alike."))
     id: Optional[str] = Field(None, description="Group id (default ccf-1, ccf-2, …).")
 
 
@@ -5048,7 +5052,7 @@ def edit_rbd(
     ops[i]). Ops (field op): add_node {node, between | after | before | parallel_to}; remove_node {id, reconnect};
     update_node {id | ids, fields to change, clear}; add_edge / remove_edge {source, target}; set {name, unit,
     repairable, repair_crews, maintenance_groups, safety_function, target_sil, costs, production, phases,
-    network}; add_ccf {members, beta | alpha, basis, mgl, testing, id} / remove_ccf {id}. dry_run checks without saving;
+    network}; add_ccf {members, beta | alpha | shocks, basis, mgl, testing, id} / remove_ccf {id}. dry_run checks without saving;
     if_updated_at refuses if it changed since. Returns a line per op, structure_summary and the warnings this
     edit added."""
     user, db = _caller(ctx), _db()

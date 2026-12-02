@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import ReactFlow, { Background, Controls, ReactFlowProvider, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
+import { chipValue } from "../ccfModels.js";
 import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdUnitContext } from "./RbdNodes.jsx";
 import { normalizeRbdGraph } from "../rbdGraph.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
@@ -70,7 +71,7 @@ export default function RbdDiagramView({ graph, full = false, dim = null, label 
   const counted = useMemo(() => countedUnits(graph, normalizeUnit), [graph]);
   const ccfById = useMemo(() => {
     const out = {};
-    for (const g of graph?.ccf_groups || []) for (const m of g.members || []) out[m] = g.beta;
+    for (const g of graph?.ccf_groups || []) for (const m of g.members || []) out[m] = chipValue(g);
     return out;
   }, [graph?.ccf_groups]);
   return (

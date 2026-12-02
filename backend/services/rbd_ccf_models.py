@@ -29,7 +29,21 @@ beta (the comparison with and without, the notes) reads the same number::
     graph["ccf_groups"] = [{"id": "ccf-2", "members": ["t1", "t2", "t3"],
                             "alpha": [0.95, 0.035, 0.015], "beta": 0.05}]
 
-RePyability takes each model wherever it takes a group: the exact
+Shocks (RePyability's ``Shocks``) are the other kind of common cause: outside
+events (a lightning strike, a power surge) that arrive at a rate of their own
+and each fail every member, or each member with a chance ``p``. They split
+nothing: they are added to the members' own lives, so the members need not
+be alike, and a group of them has no beta. A group holds them in ``shocks``,
+the rate per unit of the diagram's time::
+
+    graph["ccf_groups"] = [{"id": "ccf-3", "members": ["p1", "p2"],
+                            "shocks": {"rate": 2e-5, "p": 1.0}}]
+
+A non-repairable diagram takes them exactly (each cause is an exponential
+block after the members it fails). A repairable diagram's exact figures don't
+follow them (RePyability simulates them), so there they are refused.
+
+RePyability takes each of the other models wherever it takes a group: the exact
 reliability and MTTF, the repairable chains and simulations, the importance
 measures and the sensitivity levers (``ccf_gamma``, ``ccf_alpha_2``, …).
 """
@@ -46,10 +60,43 @@ GREEK = ("β", "γ", "δ", "ε", "ζ", "η", "θ")
 NAMES = ("beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta")
 
 
+#: The most members a shock group takes (RePyability's ``shocks.MAX_MEMBERS``).
+SHOCK_MAX_MEMBERS = 10
+SHOCKS_REPAIRABLE = ("{where}: shocks at a rate of their own can't be followed in a repairable (availability) "
+                     "diagram's figures yet: RePyability only simulates them. Use a beta factor here, or work "
+                     "out the shocks on a non-repairable diagram, or in Download as Python with RePyability's "
+                     "availability simulation.")
 #: How the alpha factors were counted (RePyability's ``AlphaFactor(testing=…)``).
 TESTING = ("staggered", "non-staggered")
 #: Alpha factors summing to within this of 1 are scaled to 1 (RePyability's tolerance).
 ALPHA_TOLERANCE = 0.01
+
+
+def is_shocks(group) -> bool:
+    return isinstance(group, dict) and isinstance(group.get("shocks"), dict)
+
+
+def shocks(group: dict, where: str = "A common-cause group") -> tuple[float, float, float]:
+    """``(rate, p, lethal_rate)`` of a shock group, checked: a rate above 0
+    (per unit of the diagram's time), a chance above 0 and at most 1."""
+    spec = group.get("shocks") or {}
+
+    def number(key, default):
+        v = spec.get(key, default)
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            x = float("nan")
+        return float("nan") if isinstance(v, bool) else x
+
+    rate, p, lethal = number("rate", None), number("p", 1.0), number("lethal_rate", 0.0)
+    if not math.isfinite(rate) or rate < 0 or not math.isfinite(lethal) or lethal < 0:
+        raise AnalysisError(f"{where}: its shocks need a rate of 0 or more per unit of time.")
+    if rate == 0 and lethal == 0:
+        raise AnalysisError(f"{where}: its shocks need a rate above 0 (how often one comes).")
+    if not 0 < p <= 1:
+        raise AnalysisError(f"{where}: the chance a shock fails each member must be above 0% and at most 100%.")
+    return rate, p, lethal
 
 
 def is_alpha(group) -> bool:
@@ -57,22 +104,24 @@ def is_alpha(group) -> bool:
 
 
 def is_mgl(group) -> bool:
-    return isinstance(group, dict) and bool(group.get("mgl")) and not is_alpha(group)
+    return isinstance(group, dict) and bool(group.get("mgl")) and not is_alpha(group) and not is_shocks(group)
 
 
 def method(group) -> str:
-    """"alpha", "mgl" or "beta": the group's model."""
+    """"shocks", "alpha", "mgl" or "beta": the group's model."""
+    if is_shocks(group):
+        return "shocks"
     return "alpha" if is_alpha(group) else "mgl" if is_mgl(group) else "beta"
 
 
 def class_name(group) -> str:
     """The RePyability class a script builds the group with."""
-    return {"alpha": "AlphaFactor", "mgl": "MGL", "beta": "BetaFactor"}[method(group)]
+    return {"shocks": "Shocks", "alpha": "AlphaFactor", "mgl": "MGL", "beta": "BetaFactor"}[method(group)]
 
 
 def model_fields(group: dict) -> dict:
     """The keys of a group that say its model, for the script and the document."""
-    return {k: group[k] for k in ("beta", "mgl", "alpha", "testing") if k in group}
+    return {k: group[k] for k in ("beta", "mgl", "alpha", "testing", "shocks") if k in group}
 
 
 def testing(group: dict, where: str = "A common-cause group") -> str:
@@ -136,8 +185,11 @@ def group_model(group: dict, count: int, basis: str, where: str = "A common-caus
     """RePyability's model of a group of ``count`` members: ``BetaFactor`` or
     ``MGL``. Raises :class:`AnalysisError` when an MGL group's letters don't
     fit its size."""
-    from repyability.rbd.ccf import MGL, AlphaFactor, BetaFactor
+    from repyability.rbd.ccf import MGL, AlphaFactor, BetaFactor, Shocks
 
+    if is_shocks(group):
+        rate, p, lethal = shocks(group, where)
+        return Shocks(rate, p, lethal)
     if is_alpha(group):
         values = alphas(group, where)
         if len(values) != count:
@@ -161,10 +213,20 @@ def errors(graph: dict, labels: dict) -> list[str]:
     """The Validate step's errors on the groups' MGL letters and alpha factors."""
     out = []
     for g in graph.get("ccf_groups") or []:
-        if not (is_mgl(g) or is_alpha(g)):
+        if not (is_mgl(g) or is_alpha(g) or is_shocks(g)):
             continue
         members = list(dict.fromkeys(m for m in g.get("members") or [] if m in labels))
         where = f"Common-cause group ({', '.join(labels.get(m, str(m)) for m in members)})"
+        if is_shocks(g):
+            try:
+                shocks(g, where)
+            except AnalysisError as exc:
+                out.append(client_message(exc))
+            if len(members) > SHOCK_MAX_MEMBERS:
+                out.append(f"{where}: a shock group takes at most {SHOCK_MAX_MEMBERS} members.")
+            if graph.get("repairable"):
+                out.append(SHOCKS_REPAIRABLE.format(where=where))
+            continue
         if is_alpha(g):
             try:
                 values = alphas(g, where)
@@ -188,7 +250,16 @@ def errors(graph: dict, labels: dict) -> list[str]:
 
 
 def describe(group: dict) -> str:
-    """"β = 0.1, γ = 0.3 (MGL)", "α = 0.95, 0.035, 0.015 (alpha factor)" or "β = 0.1"."""
+    """"β = 0.1, γ = 0.3 (MGL)", "α = 0.95, 0.035, 0.015 (alpha factor)", "shocks at 2e-05 per unit
+    of time" or "β = 0.1"."""
+    if is_shocks(group):
+        try:
+            rate, p, lethal = shocks(group)
+        except AnalysisError:
+            return f"shocks {group.get('shocks')}"
+        tail = f", each failing a member with chance {p:g}" if p < 1 else ""
+        tail += f", and {lethal:g} per unit of time failing all of them" if lethal else ""
+        return f"shocks at {rate:g} per unit of time{tail}"
     if is_alpha(group):
         try:
             values = alphas(group)
@@ -208,6 +279,9 @@ def describe(group: dict) -> str:
 def script_expr(group: dict, basis: str) -> str:
     """The model call "Download as Python" writes for a group (the basis
     only when it isn't RePyability's default, the probability)."""
+    if is_shocks(group):
+        rate, p, lethal = shocks(group)
+        return f"Shocks(rate={rate!r}, p={p!r}" + (f", lethal_rate={lethal!r}" if lethal else "") + ")"
     tail = "" if basis == "probability" else f", basis={basis!r}"
     if is_alpha(group):
         scheme = testing(group)
@@ -221,6 +295,9 @@ def script_expr(group: dict, basis: str) -> str:
 
 def document_model(group: dict, basis: str) -> dict:
     """The group's model as RePyability's ``rbd_to_dict`` writes it."""
+    if is_shocks(group):
+        rate, p, lethal = shocks(group)
+        return {"kind": "shocks", "rate": rate, "p": p, "lethal_rate": lethal}
     if is_alpha(group):
         # RePyability's rbd_from_dict reads "testing" on every alpha-factor group.
         out = {"kind": "alpha_factor", "alphas": alphas(group), "testing": testing(group)}
@@ -244,6 +321,14 @@ def from_document(model: dict) -> Optional[dict]:
     if not isinstance(model, dict):
         return None
     kind = model.get("kind")
+    if kind == "shocks":
+        group = {"shocks": {"rate": model.get("rate"), "p": model.get("p", 1.0),
+                            **({"lethal_rate": model["lethal_rate"]} if model.get("lethal_rate") else {})}}
+        try:
+            shocks(group)
+        except AnalysisError:
+            return None
+        return group
     if model.get("shocks") not in (None, "exclusive"):
         return None  # independent shocks: Reliafy's groups use exclusive ones (RePyability's default)
     if kind == "alpha_factor":
@@ -288,7 +373,7 @@ def effective_beta(group) -> Optional[float]:
     cause: its ``beta``, or for an alpha-factor group the one its alpha
     factors imply (raising :class:`AnalysisError` when they're wrong). None
     when a beta isn't a number."""
-    if not isinstance(group, dict):
+    if not isinstance(group, dict) or is_shocks(group):
         return None
     if is_alpha(group):
         return implied_beta(alphas(group), testing(group))

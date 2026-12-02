@@ -1,3 +1,4 @@
+import { chipValue } from "../ccfModels.js";
 import { useMemo, useRef, useState } from "react";
 import {
   RbdCcfContext,
@@ -54,7 +55,7 @@ export default function PublicRbd({ a, token, unlock }) {
   const ccfById = useMemo(() => {
     const out = {};
     for (const g of graph.ccf_groups || []) {
-      for (const m of g.members || []) out[m] = g.beta;
+      for (const m of g.members || []) out[m] = chipValue(g);
     }
     return out;
   }, [graph.ccf_groups]);
