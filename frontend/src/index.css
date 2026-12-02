@@ -4261,6 +4261,70 @@ h1 .chip,
   color: var(--text-secondary);
 }
 
+/* Icons (SegmentedControl's option `icon`): beside the label, or alone with
+   `iconOnly` (the label is then the option's name and tooltip). */
+.seg-btn.seg-has-ico { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5); }
+.seg-ico { display: inline-flex; flex: none; }
+.seg-icons .seg-btn { padding: 0 var(--space-2); }
+/* Locked (`disabled`): on show, greyed, the chosen option still marked; it says why. */
+.seg-locked { opacity: 0.55; }
+.seg-locked .seg-btn { cursor: default; }
+.seg.seg-locked .seg-btn:not(.active):hover { background: var(--bg-surface); color: var(--text-secondary); }
+
+/* ChoiceTile: one of a few large choices, each a title and a line saying what
+   it means. A grid: one column (a list) unless `columns`; one column on a phone. */
+.choice-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.choice-tiles-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice-tiles-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice-tiles-cols-auto { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+@media (max-width: 720px) {
+  .choice-tiles-cols-2, .choice-tiles-cols-3, .choice-tiles-cols-auto { grid-template-columns: minmax(0, 1fr); }
+}
+.choice-tiles-head { grid-column: 1 / -1; margin: var(--space-1) 0 0; font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); }
+.choice-tiles-head:first-child { margin-top: 0; }
+button.choice-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: var(--fs-13);
+  font-weight: 400;
+  line-height: var(--lh-13);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+button.choice-tile:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-wash); color: var(--text); }
+button.choice-tile:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+button.choice-tile.on,
+button.choice-tile.on:hover:not(:disabled) { border-color: var(--accent-border); background: var(--accent-subtle); box-shadow: inset 0 0 0 1px var(--accent); }
+button.choice-tile.on:focus-visible { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
+button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
+.choice-tile-text { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.choice-tile-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; overflow-wrap: anywhere; }
+.choice-tile-body { color: var(--text-secondary); overflow-wrap: anywhere; }
+.choice-tile-tick { flex: none; width: 1em; font-weight: 600; color: var(--accent-text); text-align: center; }
+/* size "sm": a list's compact tiles, the title and its line side by side. */
+.choice-tiles-sm { gap: var(--space-1-5); }
+.choice-tiles-sm button.choice-tile { align-items: center; padding: var(--space-2) var(--space-3); }
+.choice-tiles-sm .choice-tile-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); row-gap: 0; }
+.choice-tiles-sm .choice-tile-title { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; }
+.choice-tiles-sm .choice-tile-body { font-size: var(--fs-12); line-height: var(--lh-12); }
+@media (max-width: 720px) {
+  .choice-tiles-sm button.choice-tile { min-height: var(--control-touch); }
+}
+
 .calc-t {
   display: flex;
   flex-direction: column;
@@ -4550,43 +4614,10 @@ h1 .chip,
 .fit-step { display: flex; flex-direction: column; gap: var(--space-4); }
 .fit-step > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 
-/* New-dataset flow: choice cards, structured-entry form, editable grid. */
-.ds-choose { display: grid; gap: var(--space-3); }
-.ds-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  text-align: left;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-4);
-  cursor: pointer;
-  color: var(--text);
-  box-shadow: none;
-  /* A card, not a button: its description wraps (the global button rule is
-     nowrap and semibold). */
-  min-width: 0;
-  white-space: normal;
-  font-weight: 400;
-  transition: border-color 0.15s, background 0.15s;
-}
-/* Match the selector/dropdown input hover (subtle border + faint tint), not
-   the global dark-blue button hover — :not(:disabled) beats that rule. */
-.ds-choice:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-wash); }
-.ds-choice-h { font-size: var(--fs-16); font-weight: 600; }
-.ds-choice-b { font-size: var(--fs-13); color: var(--text-secondary); }
-
-/* New-model chooser: four equal entry points (CSV / paste / parameters /
-   sample), two-up on wide screens, stacked on narrow ones. */
-.new-model-choose { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-@media (max-width: 720px) {
-  .new-model-choose { grid-template-columns: 1fr; }
-}
-/* The sample card is a container for its own buttons, not a button itself. */
-.ds-choice-static { cursor: default; }
-.ds-choice-static:hover { border-color: var(--border); background: var(--bg-surface); }
+/* New model: the sample datasets under the two ways in (ChoiceTile). */
+.new-model-sample { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.new-model-sample-h { margin: 0 0 var(--space-1); font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; }
+.new-model-sample-b { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
 .sample-picks {
   width: 100%;
   margin-top: var(--space-2);
@@ -6420,34 +6451,9 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   color: var(--text-secondary);
 }
 
-/* The roles picker: Settings, and Home's one-time question. */
-.role-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: var(--space-2);
-  margin: var(--space-1) 0 var(--space-3);
-}
-
-.role-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-size: var(--fs-14);
-}
-
-.role-option.on {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-}
-
-.role-option-label {
-  flex: 1;
-}
+/* The roles picker (ChoiceTile, several): Settings, and Home's one-time question. */
+.role-picker { margin: var(--space-1) 0 var(--space-3); }
+.role-picker button.choice-tile { min-height: var(--control-touch); }
 
 .role-actions {
   gap: var(--space-2);
@@ -6469,9 +6475,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 @media (max-width: 600px) {
   .home .recent-model-when {
     min-width: 0;
-  }
-  .role-picker {
-    grid-template-columns: 1fr;
   }
   .roles-offer:not(.open) .card-sub,
   .roles-offer:not(.open) .role-picker,
@@ -7759,22 +7762,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   font-weight: 500;
 }
 .option-grid { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
-.option-tile {
-  all: unset;
-  cursor: pointer;
-  font-size: var(--fs-13);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1-5) var(--space-3);
-  background: var(--bg-surface);
-}
-/* Hover and focus only outline a tile (the bare button's solid fill would
-   read as chosen); the chosen one is filled. */
-.option-tile:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-surface); color: inherit; }
-.option-tile:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
-.option-tile.selected,
-.option-tile.selected:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-subtle); box-shadow: inset 0 0 0 1px var(--accent); }
-.option-tile.selected:focus-visible { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
 .option-hint {
   font-size: var(--fs-12);
   color: var(--text-secondary);
@@ -7787,11 +7774,9 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .interval-input[aria-invalid="true"] { border-color: var(--danger); }
 .decision-interval-error { font-size: var(--fs-12); color: var(--danger-text); line-height: var(--lh-12); margin: var(--space-1-5) 0 0; }
 /* A combination of tasks: each further task's name and interval under the choice. */
-.option-tile:disabled { cursor: not-allowed; opacity: 0.5; }
 /* The decision diagram's tasks, in order, each with what makes it worth doing here. */
 .decision-list { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .decision-row { display: flex; align-items: baseline; gap: var(--space-1) var(--space-2); flex-wrap: wrap; }
-.decision-row .option-tile { min-width: 8.5rem; }
 .decision-row-gap { margin-top: var(--space-1-5); }
 .decision-row-indent { margin-left: var(--space-4); }
 .decision-sub { flex-basis: 100%; margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--text-secondary); }
@@ -7808,34 +7793,13 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .decision-why.error { color: var(--danger-text); }
 
 /* Evidence picker */
-.evidence-picker { display: flex; flex-direction: column; gap: var(--space-1-5); max-height: 220px; overflow-y: auto; }
-.evidence-option {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  font-size: var(--fs-13);
-}
-.evidence-option:hover { border-color: var(--accent); }
-.evidence-option.selected { border-color: var(--accent); background: var(--accent-subtle); }
-.evidence-option input { flex: none; align-self: center; }
-.evidence-name { font-weight: 500; }
-.evidence-meta { font-size: var(--fs-12); color: var(--text-secondary); }
+.evidence-picker { max-height: 220px; overflow-y: auto; min-width: 0; }
 /* Found here (EvidencePicker): search and kind side by side (stacked on a phone), the
    candidates grouped by where each is from, a history's window and a fit on part of it. */
 .evidence-found { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .evidence-found-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 14rem); gap: var(--space-2); align-items: end; }
 .evidence-found-bar .field { min-width: 0; }
-.evidence-found .evidence-picker { max-height: 280px; gap: var(--space-1); }
-.evidence-group { display: flex; flex-direction: column; gap: var(--space-1-5); }
-.evidence-group + .evidence-group { margin-top: var(--space-2); }
-.evidence-group-head { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); }
-.evidence-option .evidence-name, .evidence-option .evidence-meta { min-width: 0; overflow-wrap: anywhere; }
-/* A shared Radio/Checkbox as the option: its label keeps the name and meta side by side. */
-.evidence-option > .check-label { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-width: 0; }
+.evidence-found .evidence-picker { max-height: 280px; }
 .evidence-window { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin: 0; min-width: 0; }
 .evidence-window-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .evidence-window-row .field { flex: 1 1 10rem; min-width: 0; }

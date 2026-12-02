@@ -10,7 +10,8 @@ import {
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
-import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import ChoiceTile from "./ui/ChoiceTile.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Modal from "./Modal.jsx";
@@ -440,17 +441,11 @@ export function RbdLinkModal({ position, onClose, onDone }) {
            )}>
       <p className="rw-fhelp">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
       {list === null ? <Loading inline as="p" label="Loading diagrams…" /> : !list.length ? <p className="rim-tquiet">No RBDs yet.</p> : (
-        <div className="evidence-picker" role="radiogroup" aria-label="RBDs">
-          {groups.filter(([, g]) => g.length).map(([title, g]) => (
-            <div key={title}>
-              <div className="ml-group">{title}</div>
-              {g.map((x) => (
-                <Radio key={x.id} className={"evidence-option" + (chosen === x.id ? " selected" : "")}
-                       name="ml-rbd" checked={chosen === x.id} onChange={() => setChosen(x.id)}
-                       label={<span className="evidence-name">{x.name}</span>} />
-              ))}
-            </div>
-          ))}
+        <div className="evidence-picker">
+          <ChoiceTile size="sm" label="RBDs" value={chosen} onChange={setChosen}
+                      groups={groups.filter(([, g]) => g.length).map(([title, g]) => ({
+                        title, options: g.map((x) => ({ value: x.id, title: x.name })),
+                      }))} />
         </div>
       )}
       {failed && <p className="field-error" role="alert">{failed}</p>}
@@ -493,19 +488,13 @@ export function NewRbdModal({ position, hasInside = false, hasModel = false, onC
       <p className="rw-fhelp">{repairable
         ? "Repairable: blocks are repaired when they fail, and the answer is availability (with maintenance read from the tree)."
         : "Non-repairable: the answer is the system's reliability and life."}</p>
-      <div className="evidence-picker" role="radiogroup" aria-label="Start with">
-        <Radio className={"evidence-option" + (start === "self" ? " selected" : "")}
-               name="nr-start" checked={start === "self"} onChange={() => setStart("self")}
-               label={<>
-                 <span className="evidence-name">One block for {position.name}</span>
-                 <span className="rim-tquiet"> {hasModel ? "its life model in use" : "a placeholder until it has a life model"}</span>
-               </>} />
-        <Radio className={"evidence-option" + (start === "blank" ? " selected" : "")}
-               name="nr-start" checked={start === "blank"} onChange={() => setStart("blank")}
-               label={<>
-                 <span className="evidence-name">Empty</span>
-                 <span className="rim-tquiet"> just In and Out: draw the blocks yourself</span>
-               </>} />
+      <div className="evidence-picker">
+        <ChoiceTile size="sm" label="Start with" value={start} onChange={setStart}
+                    options={[
+                      { value: "self", title: `One block for ${position.name}`,
+                        body: hasModel ? "its life model in use" : "a placeholder until it has a life model" },
+                      { value: "blank", title: "Empty", body: "just In and Out: draw the blocks yourself" },
+                    ]} />
       </div>
       {failed && <p className="field-error" role="alert">{failed}</p>}
     </Modal>
@@ -874,20 +863,15 @@ function ModelPicker({ kind, onKind, value, onChange, positionId }) {
       {list === null ? <Loading inline as="p" label="Loading models…" /> : shown.length === 0 ? (
         <p className="rim-tquiet">No models of this kind{q.trim() ? ` matching “${q.trim()}”` : ""}. Fit one under Models first.</p>
       ) : (
-        <div className="evidence-picker" role="radiogroup" aria-label="Saved models">
-          {groups.map(([title, g]) => (
-            <div key={title}>
-              <div className="ml-group">{title}</div>
-              {g.map((m) => (
-                <Radio key={m.id} className={"evidence-option" + (value === m.id ? " selected" : "")}
-                       name="ml-model" checked={value === m.id} onChange={() => onChange(m.id)}
-                       label={<>
-                         <span className="evidence-name">{m.name}</span>
-                         <span className="evidence-meta">{[m.distribution || m.path_model, m.unit, m.where].filter(Boolean).join(" · ")}</span>
-                       </>} />
-              ))}
-            </div>
-          ))}
+        <div className="evidence-picker">
+          <ChoiceTile size="sm" label="Saved models" value={value} onChange={onChange}
+                      groups={groups.map(([title, g]) => ({
+                        title,
+                        options: g.map((m) => ({
+                          value: m.id, title: m.name,
+                          body: [m.distribution || m.path_model, m.unit, m.where].filter(Boolean).join(" · "),
+                        })),
+                      }))} />
         </div>
       )}
     </div>

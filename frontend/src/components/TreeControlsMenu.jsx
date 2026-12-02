@@ -177,15 +177,15 @@ export default function TreeControlsMenu({
       {levels && (
         <div className="tm-sec" role="group" aria-labelledby={`${id}-lvl`}>
           <div className="tm-label" id={`${id}-lvl`}>Open to level</div>
-          <div className="tm-seg">
+          <div className="seg seg-sm seg-fill tm-seg">
             {LEVELS.map((n) => (
               <button key={n} type="button" role="menuitemradio" aria-checked={levelOn(n)} tabIndex={-1}
                       data-id={`lvl:${n}`} data-row="lvl" aria-label={`Open to level ${n}`} title={`Open to level ${n}`}
-                      className={"tm-seg-btn" + (levelOn(n) ? " on" : "")} onClick={() => levels.onLevel(n)}>{n}</button>
+                      className={"seg-btn" + (levelOn(n) ? " active" : "")} onClick={() => levels.onLevel(n)}>{n}</button>
             ))}
             <button type="button" role="menuitemradio" aria-checked={levelOn(Infinity)} tabIndex={-1}
                     data-id="lvl:all" data-row="lvl" aria-label="Open everything" title="Open everything"
-                    className={"tm-seg-btn" + (levelOn(Infinity) ? " on" : "")} onClick={() => levels.onLevel(Infinity)}>All</button>
+                    className={"seg-btn" + (levelOn(Infinity) ? " active" : "")} onClick={() => levels.onLevel(Infinity)}>All</button>
           </div>
           <button type="button" role="menuitemradio" aria-checked={levelOn(0)} tabIndex={-1} data-id="lvl:0"
                   className="ovm-item tm-item" onClick={levels.onCloseAll}>

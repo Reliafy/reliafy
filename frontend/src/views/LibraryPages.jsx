@@ -5,6 +5,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import Plot from "../components/Plot.jsx";
 import { Select } from "../components/ui/Controls.jsx";
 import Chip from "../components/ui/Chip.jsx";
+import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { UseAsModelDialog, UseAsPriorDialog } from "../components/LibraryParts.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { ACCENT } from "../plotTheme.js";
@@ -129,10 +130,8 @@ export function LibrarySource({ sourceId: given = null }) {
       {error && <div className="card error">{error}</div>}
       {source?.disclaimer && <CovariateSourceIntro source={source} />}
       {comps?.length > 0 && (
-        <div className="lib-view" role="group" aria-label="Show">
-          <button type="button" className={view === "records" ? "" : "secondary"} aria-pressed={view === "records"} onClick={() => setView("records")}>Records</button>
-          <button type="button" className={view === "components" ? "" : "secondary"} aria-pressed={view === "components"} onClick={() => setView("components")}>By component</button>
-        </div>
+        <SegmentedControl label="Show" value={view} onChange={setView}
+                          options={[{ value: "records", label: "Records" }, { value: "components", label: "By component" }]} />
       )}
       {view === "components" && comps?.length > 0 ? <ComponentTable comps={comps} q={q} setQ={setQ} /> : (
       <section className="card">

@@ -845,9 +845,9 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
   await dialog.getByRole("radio", { name: /Task\(s\) worth doing/ }).click();
   await expect(dialog.getByRole("radiogroup", { name: "Kind of task" })).toBeVisible();
   await expect(dialog.getByRole("radio", { name: /Run to failure/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Evident" }).click();
+  await dialog.getByRole("radio", { name: "Evident" }).click();
   await expect(dialog.getByRole("radio", { name: /Failure finding/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Hidden" }).click();
+  await dialog.getByRole("radio", { name: "Hidden" }).click();
   await expect(dialog.getByRole("radio", { name: /Failure finding/ })).toHaveCount(1);
   for (const [tile, words] of [[/Fixed interval/, "how often it's replaced or restored"], [/Failure finding/, "how often the hidden function is checked"]]) {
     await dialog.getByRole("radio", { name: tile }).click();

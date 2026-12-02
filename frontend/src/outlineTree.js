@@ -19,6 +19,20 @@ export function levelSet(display, n, root = null) {
   return open;
 }
 
+// Which of `levels` (then everything, Infinity) the open rows are opened to, or
+// null when they've been opened or closed by hand since: what the level buttons
+// show as chosen. `keep` (a filter's rows) limits each level's rows, as choosing
+// a level under a filter does.
+export function openLevel(display, open, levels, keep = null) {
+  const same = (a) => a.size === open.size && [...a].every((k) => open.has(k));
+  for (const n of [...levels, Infinity]) {
+    let rows = levelSet(display, n);
+    if (keep) rows = new Set([...rows].filter((k) => keep.has(k)));
+    if (same(rows)) return n;
+  }
+  return null;
+}
+
 // A level chosen in the tree's ⋯ menu is kept, not a one-off: when rows arrive
 // later (the RCM read after the tree, a read again after a write), the rows the
 // level opens that aren't open yet are added. Rows open already stay open (a

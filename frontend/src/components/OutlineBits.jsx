@@ -1,4 +1,5 @@
 import "./Outline.css";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
 
 // Small pieces every outline shares (the asset tree pane, the RCM worksheet):
 // the open/close arrow, the filter's text marked in a name, and the level
@@ -27,19 +28,21 @@ export function Highlight({ text, query }) {
 }
 
 // Open the outline to a level, everything, or close everything. `names`
-// (optional) says what each level is, for the buttons' titles.
-export function LevelButtons({ levels, onLevel, onCloseAll, names, className = "tp-levels" }) {
+// (optional) says what each level is, for the buttons' titles; `value` is the
+// level the outline is open to (openLevel in outlineTree.js), null once a row
+// is opened or closed by hand.
+export function LevelButtons({ levels, value = null, onLevel, onCloseAll, names, className = "tp-levels" }) {
+  const options = [
+    ...levels.map((n) => ({
+      value: n, label: String(n), ariaLabel: `Open to level ${n}`,
+      title: names?.[n - 1] ? `Open to level ${n}: ${names[n - 1]}` : `Open to level ${n}`,
+    })),
+    { value: Infinity, label: "All", ariaLabel: "Open everything", title: "Open everything" },
+  ];
   return (
-    <div className={className} role="group" aria-label="Open the tree to a level">
+    <div className={className}>
       <span className="tp-levels-label" aria-hidden="true">Levels</span>
-      <div className="seg seg-sm">
-        {levels.map((n) => (
-          <button key={n} type="button" className="seg-btn" onClick={() => onLevel(n)}
-                  aria-label={`Open to level ${n}`}
-                  title={names?.[n - 1] ? `Open to level ${n}: ${names[n - 1]}` : `Open to level ${n}`}>{n}</button>
-        ))}
-        <button type="button" className="seg-btn" onClick={() => onLevel(Infinity)} aria-label="Open everything" title="Open everything">All</button>
-      </div>
+      <SegmentedControl size="sm" label="Open the tree to a level" value={value} options={options} onChange={onLevel} />
       <button type="button" className="tp-icon-btn" onClick={onCloseAll} aria-label="Close everything" title="Close everything">
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.4" fill="none" /><path d="M5.5 8h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
       </button>

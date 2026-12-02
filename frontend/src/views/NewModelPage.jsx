@@ -5,6 +5,7 @@ import ParamsPanel from "../components/ParamsPanel.jsx";
 import PerDemandPanel from "../components/PerDemandPanel.jsx";
 import { listDatasets } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
+import ChoiceTile from "../components/ui/ChoiceTile.jsx";
 import { formatCount } from "../format.js";
 import Loading from "../components/ui/Loading.jsx";
 
@@ -98,54 +99,46 @@ export default function NewModelPage() {
           points — none of them needs a file. */}
       {mode === null && (
         <div className="card">
-          <div className="ds-choose new-model-choose">
-            <button className="ds-choice" onClick={() => start("saved")}>
-              <span className="ds-choice-h">Fit to data</span>
-              <span className="ds-choice-b">
-                Use one of your saved datasets, paste times to failure, or upload
-                a CSV or Excel file. Then map the columns, fit a distribution or
-                regression, and check the fit.
-              </span>
-            </button>
-            <button className="ds-choice" onClick={() => start("params")}>
-              <span className="ds-choice-h">Enter parameters</span>
-              <span className="ds-choice-b">
-                Already know the shape and scale — a handbook or report value, or
-                a fit done elsewhere? Enter them for the reliability functions
-                and life metrics.
-              </span>
-            </button>
-            <div className="ds-choice ds-choice-static">
-              <span className="ds-choice-h">Try a sample dataset</span>
-              <span className="ds-choice-b">
-                Just looking? Fit one of the built-in datasets to see what a
-                finished model looks like.
-              </span>
-              <div className="sample-picks">
-                {samples.length === 0 ? (
-                  <Loading inline label="Loading samples…" />
-                ) : (
-                  samples.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      className="recent-row"
-                      onClick={() => start("saved", d.id)}
-                    >
-                      <span className="recent-ic">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M14 3v5h5M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
-                        </svg>
-                      </span>
-                      <span className="sample-pick-text">
-                        <span className="recent-name">{d.name.replace(/\s*\(sample\)\s*$/i, "")}</span>
-                        {d.blurb && <span className="sample-pick-blurb">{d.blurb}</span>}
-                      </span>
-                      <span className="recent-meta">{formatCount(d.n_rows)} rows</span>
-                    </button>
-                  ))
-                )}
-              </div>
+          <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null}
+                      onChange={(v) => start(v)}
+                      options={[
+                        { value: "saved", title: "Fit to data",
+                          body: "Use one of your saved datasets, paste times to failure, or upload a CSV or Excel file. "
+                            + "Then map the columns, fit a distribution or regression, and check the fit." },
+                        { value: "params", title: "Enter parameters",
+                          body: "Already know the shape and scale — a handbook or report value, or a fit done elsewhere? "
+                            + "Enter them for the reliability functions and life metrics." },
+                      ]} />
+          <div className="new-model-sample">
+            <h3 className="new-model-sample-h">Try a sample dataset</h3>
+            <p className="new-model-sample-b">
+              Just looking? Fit one of the built-in datasets to see what a
+              finished model looks like.
+            </p>
+            <div className="sample-picks">
+              {samples.length === 0 ? (
+                <Loading inline label="Loading samples…" />
+              ) : (
+                samples.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className="recent-row"
+                    onClick={() => start("saved", d.id)}
+                  >
+                    <span className="recent-ic">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 3v5h5M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+                      </svg>
+                    </span>
+                    <span className="sample-pick-text">
+                      <span className="recent-name">{d.name.replace(/\s*\(sample\)\s*$/i, "")}</span>
+                      {d.blurb && <span className="sample-pick-blurb">{d.blurb}</span>}
+                    </span>
+                    <span className="recent-meta">{formatCount(d.n_rows)} rows</span>
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>

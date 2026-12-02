@@ -138,3 +138,13 @@ test("the pinned rows are the ones the first row under them sits inside, however
   assert.deepEqual(at("m1", 4), ["top", "fn", "std", "ff"]);
   assert.deepEqual(pinnedRows(d, list, index, H + 20, H, 4), ["top", "sys"]);
 });
+
+test("the level the open rows are at, for the level buttons; null once opened by hand", async () => {
+  const { openLevel } = await import("./outlineTree.js");
+  const d = outline();
+  assert.equal(openLevel(d, levelSet(d, 2), [1, 2, 3]), 2);
+  assert.equal(openLevel(d, new Set(), [1, 2, 3]), 1);
+  assert.equal(openLevel(d, levelSet(d, Infinity), [1, 2]), Infinity);
+  assert.equal(openLevel(d, new Set(["b"]), [1, 2, 3]), null);
+  assert.equal(openLevel(d, new Set(["a"]), [1, 2], new Set(["a"])), 2);
+});

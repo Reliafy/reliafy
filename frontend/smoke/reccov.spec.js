@@ -47,7 +47,7 @@ async function pickRecord(page, words, label) {
 test("a component: a standby pump's failure modes together, and its chance of failing over a period", async ({ page, problems }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/libraries/nrc-inl-2020");
-  await page.getByRole("button", { name: "By component" }).click();
+  await page.getByRole("radio", { name: "By component" }).click();
   await page.getByRole("searchbox", { name: "Search the components" }).fill("motor-driven pump");
   await page.getByRole("link", { name: PUMP, exact: true }).click();
   await expect(page).toHaveURL(/\/libraries\/nrc-inl-2020\/components\/motor-driven-pump-normally-standby$/);

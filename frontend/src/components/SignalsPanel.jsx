@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Fold from "./ui/Fold.jsx";
 import Switch from "./ui/Switch.jsx";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -575,15 +576,11 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
           </div>
           <div className="sg-toggles">
             {canOrders && (
-              <div className="sg-seg" role="group" aria-label="Frequency axis">
-                <button type="button" aria-pressed={!inOrders} onClick={() => changeUnit("Hz")}>Hz</button>
-                <button type="button" aria-pressed={inOrders} onClick={() => changeUnit("orders")}>Orders</button>
-              </div>
+              <SegmentedControl size="sm" label="Frequency axis" value={inOrders ? "orders" : "Hz"} onChange={changeUnit}
+                                options={[{ value: "Hz", label: "Hz" }, { value: "orders", label: "Orders" }]} />
             )}
-            <div className="sg-seg" role="group" aria-label="Amplitude axis">
-              <button type="button" aria-pressed={!logY} onClick={() => setLogY(false)}>Linear</button>
-              <button type="button" aria-pressed={logY} onClick={() => setLogY(true)}>Log</button>
-            </div>
+            <SegmentedControl size="sm" label="Amplitude axis" value={logY ? "log" : "linear"} onChange={(v) => setLogY(v === "log")}
+                              options={[{ value: "linear", label: "Linear" }, { value: "log", label: "Log" }]} />
           </div>
           <ul className="sg-legend" aria-label="Snapshots on the chart" onMouseLeave={() => setHot(null)}>
             {entries.map((e) => (
