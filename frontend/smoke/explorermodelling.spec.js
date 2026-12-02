@@ -100,7 +100,7 @@ test("attach a sample model to a position, see its row and its details, then unl
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: SAMPLE }) });
   await expect(model.locator(".mt-c-kind")).toHaveText("Weibull");
   await expect(model.locator(".mt-c-source")).toContainText(`Assigned: ${SAMPLE}`);
-  await expect(model.locator(".mt-c-numbers")).toContainText(/Scale η [\d,]+ hours \([\d,]+–[\d,]+\) · shape β/);
+  await expect(model.locator(".mt-c-numbers")).toContainText(/Scale η [\d,]+ hours \([\d,]+ to [\d,]+, 90% two-sided\) · shape β/); // the bound form of #1323
   // The parameters by their meaning, never SurPyval's names.
   await expect(model.locator(".mt-c-numbers")).not.toContainText(/alpha|beta/);
   await expect(model.locator(".mt-c-quality")).toContainText("Good");
@@ -1138,7 +1138,8 @@ test("the prediction's lines: add a part on a child, leave one out and put it ba
   await expect(rows.first().locator(".pred2-ref")).toContainText(`Board ${tag}`);
   await capType.fill("capacitor");
   await page.getByRole("listbox", { name: `Handbook part type of Capacitor ${tag} matches` }).getByRole("option").first().click();
-  const status = pane.getByRole("status");
+  // The result's status, not the inline toast ("Added … to … parts list"), which is a status too since #1333.
+  const status = pane.locator(".pred2-status");
   const big = pane.locator(".pred2-big b");
   await expect(status).toContainText("failures per million hours");
   const one = await big.textContent();
