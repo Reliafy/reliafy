@@ -7,6 +7,7 @@ import {
 } from "../signals.js";
 import { DateTimeInput } from "./ui/DateTimeInput.jsx";
 import { Select } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // "Add a snapshot" on a channel (Signals tab): choose a JSON, CSV or WAV file,
 // see what it holds, fill in what the file doesn't say (when it was taken, the
@@ -149,7 +150,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
       {parsed?.kind === "axes" && (
         <>
           <p className="sg-meta">
-            {fileName}: {axisKeys.length} axis{axisKeys.length === 1 ? "" : "es"}, {per.toLocaleString("en-GB")} samples each
+            {fileName}: {axisKeys.length} axis{axisKeys.length === 1 ? "" : "es"}, {formatCount(per)} samples each
             {Number(rate) > 0 ? <>, {fmt(per / Number(rate))} s at {fmt(Number(rate))} Hz</> : null}.
             {parsed.source === "wav" ? " WAV values run from −1 to 1 (full scale): set the scale below to turn them into " + ch.unit + "." : ""}
           </p>
@@ -159,7 +160,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
           )}
           {problem && (
             <p className="sg-note sg-bad" role="alert">
-              {problem.message} <button type="button" className="secondary sm" onClick={trim}>Use the first {problem.fits.toLocaleString("en-GB")}</button>
+              {problem.message} <button type="button" className="secondary sm" onClick={trim}>Use the first {formatCount(problem.fits)}</button>
             </p>
           )}
         </>

@@ -17,6 +17,7 @@
 
 // [kind, label, what it means]. The words say what each kind is, never an example that could
 // be read as the user's own times (the form's "Reads as" line says those, from what's entered).
+import { formatCount, formatDecimals } from "./format.js";
 export const PLAN_KINDS = [
   ["shifts", "Every week", "The same clock times every week, on the days you tick"],
   ["roster", "Roster", "A run of days on, then days off, over and over"],
@@ -167,7 +168,7 @@ export function planFromForm(form) {
   } else if (form.kind === "rate") {
     const n = Number(form.rate.amount);
     if (!(n > 0)) return { problem: "Say about how many hours it runs: a number more than 0." };
-    if (n > 24 * RATE_PER[form.rate.per]) return { problem: `There are only ${Math.round(24 * RATE_PER[form.rate.per]).toLocaleString("en-GB")} hours in a ${form.rate.per}.` };
+    if (n > 24 * RATE_PER[form.rate.per]) return { problem: `There are only ${formatCount(24 * RATE_PER[form.rate.per])} hours in a ${form.rate.per}.` };
     background = { kind: "rate", amount: n, per: form.rate.per, meter: "hours" };
   } else {
     const { runs, problems } = parseRuns(form.runs);
@@ -301,11 +302,11 @@ export function typicalWeek(plan) {
 export function hoursWords(h) {
   if (h == null) return "";
   const r = h >= 10 ? Math.round(h) : Math.round(h * 10) / 10;
-  return `about ${r.toLocaleString("en-GB")} hour${r === 1 ? "" : "s"} a week`;
+  return `about ${formatDecimals(r)} hour${r === 1 ? "" : "s"} a week`;
 }
 const hrs = (h) => {
   const r = h >= 10 ? Math.round(h) : Math.round(h * 10) / 10;
-  return `${r.toLocaleString("en-GB")} h`;
+  return `${formatDecimals(r)} h`;
 };
 export { hrs as hoursShort };
 
@@ -323,7 +324,7 @@ export function planWords(plan, { runs = true } = {}) {
   const bg = plan.background;
   let text;
   if (bg.kind === "continuous") text = "All the time";
-  else if (bg.kind === "rate") text = `About ${bg.amount.toLocaleString("en-GB")} hours a ${bg.per}`;
+  else if (bg.kind === "rate") text = `About ${formatDecimals(bg.amount)} hours a ${bg.per}`;
   else if (bg.kind === "roster") text = `${bg.on} days on, ${bg.off} off, ${bg.start} to ${bg.stop}`;
   else if (bg.kind === "runs") text = `${bg.runs.length} run${bg.runs.length === 1 ? "" : "s"} only`;
   else {
@@ -335,7 +336,7 @@ export function planWords(plan, { runs = true } = {}) {
     }).join("; ");
   }
   if (plan.utilisation) text += `, ${Math.round(plan.utilisation * 100)}% utilisation`;
-  for (const m of plan.meters || []) text += `; about ${Number(m.amount).toLocaleString("en-GB")} ${m.meter} a ${m.per}`;
+  for (const m of plan.meters || []) text += `; about ${formatDecimals(m.amount)} ${m.meter} a ${m.per}`;
   const n = (plan.specific || []).reduce((t, s) => t + s.runs.length, 0);
   if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
   return text;
@@ -364,5 +365,5 @@ export function bookedWords(plan, fmt) {
   const b = bookedRuns(plan);
   if (!b) return "";
   const days = b.from === b.to ? fmt(b.from) : `${fmt(b.from)} to ${fmt(b.to)}`;
-  return `${b.count.toLocaleString("en-AU")} run${b.count === 1 ? "" : "s"}, ${days} · ${b.hours.toLocaleString("en-AU", { maximumFractionDigits: 1 })} h`;
+  return `${formatCount(b.count)} run${b.count === 1 ? "" : "s"}, ${days} · ${formatDecimals(b.hours, { max: 1 })} h`;
 }

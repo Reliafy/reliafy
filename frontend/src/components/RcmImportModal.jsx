@@ -6,6 +6,7 @@ import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
 import { excelTable, importPositionRcm, previewPositionRcmImport } from "../api.js";
 import { WORKSHEET_ACCEPT, importSummary, isCsvFile, planFields, planMapping, planSummary } from "../rcmImport.js";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatCount, formatDecimals } from "../format.js";
 
 const CONSEQUENCES = [
   ["safety", "Safety"],
@@ -230,10 +231,10 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
         <div className="fit-step">
           <p className="muted-line m-0">
             {plan ? (
-              <><b>{table.sheet}</b> · {table.n_rows.toLocaleString("en-AU")} rows. Map Task and Interval: each row
+              <><b>{table.sheet}</b> · {formatCount(table.n_rows)} rows. Map Task and Interval: each row
               with a task becomes a task on {clip(position.name)}. A row with no interval is left out.</>
             ) : (
-              <><b>{table.sheet}</b> · {table.n_rows.toLocaleString("en-AU")} rows. Map Failure mode, or Task for
+              <><b>{table.sheet}</b> · {formatCount(table.n_rows)} rows. Map Failure mode, or Task for
               a plain maintenance plan: a row with a task and no failure mode becomes a task on {clip(position.name)},
               ready to link to a failure mode. A missing Function or Functional failure column puts everything under “Imported”.</>
             )}
@@ -353,7 +354,7 @@ function PositionResult({ preview, summary, name, plan = false }) {
             {preview.tasks.slice(0, 6).map((t) => (
               <li key={t.row}>
                 {t.reference ? <span className="xl-dim">{t.reference} · </span> : null}{t.name}
-                <span className="xl-dim"> — every {t.interval.toLocaleString("en-AU")} {t.unit}{t.new ? "" : " (there already)"}</span>
+                <span className="xl-dim"> — every {formatDecimals(t.interval)} {t.unit}{t.new ? "" : " (there already)"}</span>
               </li>
             ))}
             {preview.tasks.length > 6 && <li className="xl-dim">+ {preview.tasks.length - 6} more</li>}

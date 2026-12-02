@@ -22,6 +22,7 @@ import { changedText, deleteConfirm, renamePrompt } from "../confirm.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { atLevel, crossingBound, twoSidedFor } from "../lifeBound.js";
 import Loading from "../components/ui/Loading.jsx";
+import { formatDecimals } from "../format.js";
 
 // One-sided levels for the lower bound on the crossing time (a life bound: 90% by default).
 const CONFIDENCE_LEVELS = [
@@ -32,8 +33,7 @@ const CONFIDENCE_LEVELS = [
 ];
 const LIFE_LEVEL = "0.9";
 
-const fmt = (v, digits = 0) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });
+const fmt = (v, digits = 0) => formatDecimals(v, { max: digits });
 
 // One tracked fleet: its items against the fleet's degradation model, each
 // with a live RUL outlook. Several fleets can share one model.

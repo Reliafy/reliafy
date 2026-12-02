@@ -4,6 +4,7 @@
 // how many of their failure modes are decided. Read from GET /api/maintenance/rcm
 // ({positions, parents, names}). Each row's path: the positions above it, top first
 // ("Pumping station › Pump 1"), so rows with one name ("Bearing") tell apart. Tested in rcmTreeRoots.test.js.
+import { formatCount } from "./format.js";
 
 function modesOf(p) {
   const out = [...(p.unassigned || [])];
@@ -58,11 +59,11 @@ export function rcmTreeRoots(data) {
 
 // "3 positions · 12 of 20 failure modes decided"
 export function rcmRootLine(r) {
-  const n = (x, one, many = `${one}s`) => `${x.toLocaleString("en-AU")} ${x === 1 ? one : many}`;
-  return `${n(r.positions, "position")} · ${r.modes ? `${r.decided.toLocaleString("en-AU")} of ${n(r.modes, "failure mode")} decided` : "no failure modes yet"}`;
+  const n = (x, one, many = `${one}s`) => `${formatCount(x)} ${x === 1 ? one : many}`;
+  return `${n(r.positions, "position")} · ${r.modes ? `${formatCount(r.decided)} of ${n(r.modes, "failure mode")} decided` : "no failure modes yet"}`;
 }
 
 // The decided column: "12 of 20" ("No failure modes yet" with none).
 export function rcmDecidedText(r) {
-  return r.modes ? `${r.decided.toLocaleString("en-AU")} of ${r.modes.toLocaleString("en-AU")}` : "No failure modes yet";
+  return r.modes ? `${formatCount(r.decided)} of ${formatCount(r.modes)}` : "No failure modes yet";
 }

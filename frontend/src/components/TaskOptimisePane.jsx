@@ -18,6 +18,7 @@ import { pct } from "../rcmIntervals.js";
 import { bodyFor, breakEvenTiles, every, modelSource, modelWords, startText, useLabel, usedText } from "../taskOptimise.js";
 import Chip from "./ui/Chip.jsx";
 import "./TaskOptimisePane.css";
+import { roundSig } from "../format.js";
 
 // Optimise… on a maintenance task, in the Explorer's table area beside the tree (the Maintenance
 // tab's task row ⋯, and the task's panel; Derryn, 22 Nov 2026: "an 'optimise' option for a task").
@@ -217,7 +218,7 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
         {row.calculator === "ff" && (
           <Field label="Target unavailability (%)" help={row.inputs?.target_unavailability?.text}>
             <TextInput type="number" inputMode="decimal" min="0" max="100" step="any" disabled={!!busy}
-                       value={edits.target ?? (row.inputs?.target_unavailability?.value != null ? String(Number((row.inputs.target_unavailability.value * 100).toPrecision(6))) : "")}
+                       value={edits.target ?? (row.inputs?.target_unavailability?.value != null ? String(roundSig(row.inputs.target_unavailability.value * 100, 6)) : "")}
                        onChange={set("target")} />
           </Field>
         )}

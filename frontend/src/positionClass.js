@@ -7,6 +7,7 @@
 // product}); the class reads carry `class_key` beside `position_class`.
 
 // The key to group by and to pass to the class reads ("" with no class).
+import { formatCount } from "./format.js";
 export function classKey(ref) {
   return ref?.class_key || ref?.class?.class_key || (ref?.position_class || "").trim();
 }
@@ -21,7 +22,7 @@ export function isDesignClass(ref) {
   return classKey(ref).startsWith("design:");
 }
 
-const many = (n, one, more) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : more}`;
+const many = (n, one, more) => `${formatCount(n)} ${n === 1 ? one : more}`;
 
 // "Built as 2 positions": the heading over a design position's built positions.
 export function builtAsTitle(n) {
@@ -52,7 +53,7 @@ export function classJoinText(classes, value) {
   const c = (classes || []).find((x) => !String(x.class_key || "").startsWith("design:")
     && String(x.position_class || "").trim() === name);
   if (!c) return "";
-  const money = (v) => `$${Math.round(Number(v)).toLocaleString("en-AU")}`;
+  const money = (v) => `$${formatCount(v)}`;
   const costs = c.costs || {};
   const parts = [
     costs.failure_cost != null && `failure ${money(costs.failure_cost)}`,

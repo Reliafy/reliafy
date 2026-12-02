@@ -17,6 +17,7 @@ import { cellText, costWhere, fromRcm, kindText, money } from "./lsaTab.js";
 import { sig } from "./positionForecast.js";
 import { formatDate, formatDay } from "./dates.js";
 import { packageExtras, taskExtras } from "./taskExtras.js";
+import { formatCount, formatDecimals } from "./format.js";
 
 export const TASK_TYPE = "mtask";
 export const isTaskRow = (r) => r?.type === TASK_TYPE;
@@ -179,7 +180,7 @@ export function graftTasks(display, tasks = [], { prune = false, packages = null
   return out;
 }
 
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const count = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // A level's roll-up: the tasks at and below it ("7 tasks at and below · 1 overdue"); open, its own
 // first ("2 here · 7 at and below"). "No tasks here or below" when there are none.
@@ -188,10 +189,10 @@ export function rollupText(r, open = false) {
   const own = r.tsum;
   const all = r.tall || own;
   if (!all.tasks) return "No tasks here or below";
-  const late = (all.overdue ? ` · ${all.overdue.toLocaleString("en-AU")} overdue` : "")
+  const late = (all.overdue ? ` · ${formatCount(all.overdue)} overdue` : "")
     + (all.packages ? ` · ${count(all.packages, "package")}` : "");
   if (all.tasks === own.tasks) return `${count(all.tasks, "task")} here${late}`;
-  if (open && own.tasks) return `${own.tasks.toLocaleString("en-AU")} here · ${count(all.tasks, "task")} at and below${late}`;
+  if (open && own.tasks) return `${formatCount(own.tasks)} here · ${count(all.tasks, "task")} at and below${late}`;
   return `${count(all.tasks, "task")} at and below${late}`;
 }
 
@@ -528,7 +529,7 @@ export function packageCell(r, col) {
     case "trade": return { text: p.trade || "" };
     case "package": {
       const n = tasks.length;
-      const more = r.ref.outside ? ` · ${r.ref.outside.toLocaleString("en-AU")} on other assets` : "";
+      const more = r.ref.outside ? ` · ${formatCount(r.ref.outside)} on other assets` : "";
       return { text: `${count(n, "task")}${more}`, title: r.ref.outside
         ? `${count(n, "task")} on this asset; ${count(r.ref.outside, "more task")} on other assets, not shown here (the tree shows one asset)`
         : `${count(n, "task")}: open the package to see them` };
@@ -597,7 +598,7 @@ export const dayWords = (iso) => (iso ? formatDay(iso) : "");
 const UNIT_SHORT = { hours: "h", hour: "h", h: "h" };
 // "at 1,250 h" (a reading's unit as the counter says it).
 export const readingWords = (n) => (n?.at_reading == null ? ""
-  : `at ${Number(n.at_reading).toLocaleString("en-GB", { maximumFractionDigits: 1 })} ${UNIT_SHORT[String(n.unit || "").toLowerCase()] || n.unit || ""}`.trim());
+  : `at ${formatDecimals(n.at_reading, { max: 1 })} ${UNIT_SHORT[String(n.unit || "").toLowerCase()] || n.unit || ""}`.trim());
 
 // What a Next due cell says: {text, overdue, title, blank}. A date ("5 Dec 2026"), the reading
 // ("at 1,250 h"), or blank (—) with why in the tooltip.

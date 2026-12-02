@@ -17,6 +17,7 @@
 //   the shape backend/maintenance/how_often.py checks ({kind: "monthly", every: 1, weekday:
 //   "Saturday", nth: 1}; {kind: "shutdowns", every: 12, unit: "months"}; null: none);
 // * a package: its cadence fields (every, unit, weekday, nth, day, month, anchor, clear_pattern).
+import { formatDecimals } from "./format.js";
 
 export const CALENDAR = ["days", "weeks", "months", "years"];
 export const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -239,7 +240,7 @@ export function moreScheduleSummary(form, { replace = "" } = {}) {
   if (form.type === "rule") bits.push("on set calendar dates");
   if (form.type === "shutdowns") bits.push("at planned shutdowns");
   if (takesAlso(form) && Number(form.also) > 0) {
-    bits.push(`also every ${Number(form.also).toLocaleString("en-GB")} ${unitWord(form.alsoUnit, Number(form.also))}, whichever first`);
+    bits.push(`also every ${formatDecimals(form.also)} ${unitWord(form.alsoUnit, Number(form.also))}, whichever first`);
   }
   if (replace === "restart") bits.push("restarts when the item is replaced");
   if (replace === "keep") bits.push("keeps its schedule when the item is replaced");
@@ -285,7 +286,7 @@ export function previewFor(form, { from, after = false, anchor = null, positionI
   if (form.type === "hours") {
     const also = Number(form.also);
     if (also > 0 && isCalendar(form.alsoUnit)) {
-      return { request: { ...base, rule: plain(also, form.alsoUnit) }, lead: `By the ${also.toLocaleString("en-GB")}-${unitWord(form.alsoUnit, 1)} limit`,
+      return { request: { ...base, rule: plain(also, form.alsoUnit) }, lead: `By the ${formatDecimals(also)}-${unitWord(form.alsoUnit, 1)} limit`,
         note: "", after: "or sooner, when the meter gets there first." };
     }
     return none(`By ${unitWord(form.unit, 2)}: its dates come from the operating plan where there is one, else its meter readings.`);

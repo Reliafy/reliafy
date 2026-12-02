@@ -4,6 +4,7 @@
 
 import { EXPLORER_PARTS_CLASSES_TABS } from "./explorerTabs.js";
 import { explorerPath } from "./assetTree.js";
+import { formatCount, formatDecimals } from "./format.js";
 
 export const PRODUCTS_PATH = "/products";
 export const PRODUCTS_GUIDE = "products-and-items";
@@ -188,15 +189,15 @@ export function designActions(actions, design, { row = null, viewOnly = null } =
 }
 
 // Words.
-const n = (count, one, many = `${one}s`) => `${Number(count || 0).toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count || 0)} ${count === 1 ? one : many}`;
 export const itemsText = (count) => n(count, "item");
 // The product's "Items built" fact. Items registered as its part without being built from
 // the design aren't "built", so say both rather than a bare "0 items" beside a list of them.
 export function itemsBuiltText(built, ofPart) {
   const extra = Number(ofPart || 0) - Number(built || 0);
   if (extra <= 0) return itemsText(built);
-  const more = `${extra.toLocaleString("en-AU")} more ${extra === 1 ? "item" : "items"} of its part`;
-  return `${Number(built || 0).toLocaleString("en-AU")} built from this design · ${more}`;
+  const more = `${formatCount(extra)} more ${extra === 1 ? "item" : "items"} of its part`;
+  return `${formatCount(built || 0)} built from this design · ${more}`;
 }
 export const reportsText = (count) => n(count, "open report");
 
@@ -204,7 +205,7 @@ export const reportsText = (count) => n(count, "open report");
 export function hoursText(hours) {
   if (!hours || hours.value == null) return "—";
   const v = Number(hours.value);
-  const shown = Number.isInteger(v) ? v.toLocaleString("en-AU") : v.toLocaleString("en-AU", { maximumFractionDigits: 1 });
+  const shown = formatDecimals(v, { max: 1 });
   return `${shown} ${hours.unit || "hours"}`;
 }
 

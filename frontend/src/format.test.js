@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatCell, formatChance, formatChanceSig, formatNumber, formatPercent, formatWithUnit, roundSig, singularUnit } from "./format.js";
+import { formatCell, formatChance, formatChanceSig, formatDecimals, formatNumber, formatPercent, formatWithUnit, roundSig, singularUnit } from "./format.js";
 
 test("formatNumber: three significant figures with separators", () => {
   assert.equal(formatNumber(4573.2), "4,570");
@@ -194,4 +194,21 @@ test("roundSig rounds to significant figures and keeps a number", () => {
   assert.equal(roundSig(NaN), NaN);
   assert.equal(roundSig("x"), "x");
   assert.equal(roundSig(null), null);
+});
+
+test("formatDecimals keeps every whole digit and up to max decimals, with separators", () => {
+  assert.equal(formatDecimals(12345.678), "12,345.678");
+  assert.equal(formatDecimals(12345), "12,345");
+  assert.equal(formatDecimals(1234.56, { max: 1 }), "1,234.6");
+  assert.equal(formatDecimals(12.5, { min: 2, max: 2 }), "12.50");
+  assert.equal(formatDecimals(1234.5, { max: 0 }), "1,235");
+  assert.equal(formatDecimals(null), "—");
+  assert.equal(formatDecimals(Infinity), "—");
+});
+
+test("formatNumber keepZeros keeps all the figures", () => {
+  assert.equal(formatNumber(1, { keepZeros: true }), "1.00");
+  assert.equal(formatNumber(0.5, { sig: 2, keepZeros: true }), "0.50");
+  assert.equal(formatNumber(1234.5, { keepZeros: true }), "1,230");
+  assert.equal(formatNumber(1, { sig: 3 }), "1");
 });

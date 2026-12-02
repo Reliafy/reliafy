@@ -13,6 +13,7 @@ import {
   COMPARATORS, COMPARATOR_LABEL, canSplit, limitReads, limitWords, proposeSplit, splitLines, standardsShown,
 } from "../rcmStandards.js";
 import { moveItem } from "../listMove.js";
+import { formatCount } from "../format.js";
 
 // A function's performance standards, as a list, in its details (the
 // Explorer's RCM tab): each one a line of text (one parameter,
@@ -37,7 +38,7 @@ import { moveItem } from "../listMove.js";
 // What a performance standard is, behind the "?" by the heading.
 const STANDARD_TIP = "One parameter and one limit each, e.g. pH 7.2–7.8. One with “and” in it is two; one that needs its own verb is another function.";
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 export default function RcmFunctionStandards({ r, ops, readOnly = false, addStart = null, onSaid }) {
   const confirm = useConfirm();

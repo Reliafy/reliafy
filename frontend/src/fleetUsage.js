@@ -5,6 +5,7 @@
 // forecast's usage per period is 0, and with it an item that relies on it never
 // ages, so the forecast quietly answers "≈ 0 failures". The page asks for the
 // usage instead of saving that.
+import { roundSig } from "./format.js";
 
 const positive = (v) => v !== null && v !== undefined && v !== "" && Number(v) > 0;
 const blank = (v) => v === null || v === undefined || v === "";
@@ -57,7 +58,7 @@ function exactRatio(fromLabel, toLabel) {
 
 const scaled = (v, k, sig = 6) => {
   if (blank(v) || Number.isNaN(Number(v))) return v;
-  return Number((Number(v) * k).toPrecision(sig));
+  return roundSig(Number(v) * k, sig);
 };
 
 // "1 year", "5 months", "2 quarters": a count of periods with the label in

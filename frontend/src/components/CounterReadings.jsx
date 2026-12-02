@@ -10,6 +10,7 @@ import ReadingsTable from "./ReadingsTable.jsx";
 import { saveErrorText } from "../confirm.js";
 import { useBringIntoView } from "../useBringIntoView.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
+import { formatDecimals } from "../format.js";
 
 // A counter's readings, open under its row on a Summary (never a dialog): "Add a reading" with its
 // value and the day it was read (today, or any day before: a logbook's earlier entries backdate),
@@ -44,7 +45,7 @@ export default function CounterReadings({ point: brief, onChanged }) {
     try {
       const next = await recordMeasurementReading(brief.id, number, on);
       setValue("");
-      setSaid(`Added ${number.toLocaleString("en-AU")}${unit ? ` ${unit}` : ""} read on ${on === today ? "today" : fmtDate(on)}.`);
+      setSaid(`Added ${formatDecimals(number)}${unit ? ` ${unit}` : ""} read on ${on === today ? "today" : fmtDate(on)}.`);
       if (next?.readings) setPoint(next); else await load();
       onChanged?.(next);
     } catch (err) {

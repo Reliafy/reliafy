@@ -15,7 +15,7 @@ import { CONVERTIBLE_UNITS } from "../datasetGuess.js";
 import {
   MAX_ITEMS, calendarUnit, guessAgeUnit, mergeItems, readBlock, readItems, summary, targets,
 } from "../fleetItemsImport.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 
 const PREVIEW_ROWS = 5;
 
@@ -245,7 +245,7 @@ export default function FleetItemsImport({
                   {result.items.slice(0, PREVIEW_ROWS).map((it, k) => (
                     <tr key={k}>
                       <td>{it.name}</td>
-                      {counted && <td className="num">{Number(it.count ?? 1).toLocaleString("en-GB")}</td>}
+                      {counted && <td className="num">{formatCount(it.count ?? 1)}</td>}
                       <td className="num">{formatNumber(it.current_use, { sig: 4 })}</td>
                       {fields.map((f) => <td key={f.name}>{it.covariates?.[f.name] ?? "—"}</td>)}
                     </tr>

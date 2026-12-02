@@ -9,6 +9,7 @@ import Field from "./ui/Field.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { recordEndIssue } from "../recurrentMapping.js";
+import { formatCount } from "../format.js";
 
 // How a dataset's columns are read for modelling (datasetReading.js): the
 // shared Data-step selectors (ColumnMapper) for x (with its range xl to xr),
@@ -36,7 +37,7 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   const promoted = need.filter((r) => moreRows.includes(r));
   const issues = readingIssues(reading, facts, nRows, { readings, need }).map((i) => (
     i.kind === "blank-x" && onLeaveOut && !disabled
-      ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${i.n.toLocaleString("en-US")} rows`}`, onClick: () => onLeaveOut(i.col) } }
+      ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${formatCount(i.n)} rows`}`, onClick: () => onLeaveOut(i.col) } }
       : i));
   // A 0 in x, named (a failure there can't be fitted). Readings (m) start at 0 as a matter of course.
   const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading)];

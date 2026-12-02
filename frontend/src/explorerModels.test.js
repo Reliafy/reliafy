@@ -64,16 +64,16 @@ test("a position rolls up its own models open, and everything inside it closed",
 });
 
 test("the cells: headline with bounds, mean, B10, counts, used by", () => {
-  assert.equal(headline(WEIBULL), "Scale η 1,440 hours (1,230–1,670) · shape β 2.5 (1.88–3.32)");
-  assert.equal(meanText(WEIBULL), "1,270 hours (≥ 1,150)");
-  assert.equal(b10Text(WEIBULL), "582 hours (≥ 467)");
+  assert.equal(headline(WEIBULL), "Scale η 1,440 hours (1,230 to 1,670, 90% two-sided) · shape β 2.5 (1.88 to 3.32, 90% two-sided)");
+  assert.equal(meanText(WEIBULL), "1,270 hours (at least 1,150, 90% one-sided)");
+  assert.equal(b10Text(WEIBULL), "582 hours (at least 467, 90% one-sided)");
   assert.equal(countsText(WEIBULL), "30 failures, 0 suspensions");
   const exp = { numbers: [{ id: "mtbf", value: 2000, lower: 1500, upper: 2800, unit: "Hours" }] };
-  assert.equal(headline(exp), "MTBF 2,000 hours (1,500–2,800)");
+  assert.equal(headline(exp), "MTBF 2,000 hours (1,500 to 2,800, 90% two-sided)");
   assert.equal(meanText(exp), "—");
   const rec = { trend: "Getting worse", numbers: [{ id: "rate", value: 0.0030919, lower: 0.00173, upper: 0.00512, unit: "per hour" },
     { id: "mtbf", value: 323.4, unit: "Hours" }] };
-  assert.equal(headline(rec), "Rate 0.00309 per hour (0.00173–0.00512) · Getting worse");
+  assert.equal(headline(rec), "Rate 0.00309 per hour (0.00173 to 0.00512, 90% two-sided) · Getting worse");
   assert.equal(headline({ numbers: [{ id: "threshold", label: "Fails at", text: "8 mm · linear path" }] }), "Fails at 8 mm · linear path");
   assert.equal(countsText({ counts: { units: 6 } }), "6 units measured");
   assert.equal(usedText({ used_by: { decisions: [{}, {}], rbds: [{}] } }), "2 decisions · 1 RBD");
@@ -170,7 +170,7 @@ test("a covariate model's headline names the level it's read at", () => {
     { id: "char_life", value: 2121.8, lower: 1788.5, upper: 2478, unit: "Hours" },
     { id: "reference", label: "at", text: "its lowest tested stress (Temperature (°C) 60, Load 0.5)" },
   ] };
-  assert.equal(headline(alt), "Characteristic life 2,120 hours (1,790–2,480) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
+  assert.equal(headline(alt), "Characteristic life 2,120 hours (1,790 to 2,480, 90% two-sided) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
 });
 
 test("one model in use per position: its chip, its actions, the roll-up and the evidence order", () => {
@@ -262,9 +262,9 @@ test("a non-repairable RBD's headline is its mean life, never an MTBF; B10 says 
 // 12 Nov review: a fit with a prior gave the B10 as "3,506–6,994" (90% two-sided)
 // while the saved page said "≥ 3,810 at 90% credible, one-sided". B-lives are one-sided now.
 test("a fitted B-life with a prior reads as a one-sided credible bound", () => {
-  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 at 90% credible, one-sided");
+  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 · 90% credible, one-sided");
   assert.equal(rangeBound({ point: 582.37, lower: 467.25, upper: null, bound: "lower" }), "≥ 467");
-  assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,240–25,000");
+  assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,240–25,000 · 90% two-sided");
   assert.equal(rangeBound({ median: 1 }), null);
 });
 

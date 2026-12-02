@@ -3,8 +3,9 @@ import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { NO_FUNCTIONS } from "./TreePane.jsx";
 import "./RcmPositionPanel.css";
+import { formatCount } from "../format.js";
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // A position picked on the RCM tab: its operating context (edited in place)
 // and its functions, each a link to the function's row in the table.

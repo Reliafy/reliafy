@@ -7,6 +7,7 @@
 import { toCsv } from "./csv.js";
 import { OUTCOME_LABEL, checkLabel, consequenceText, onEventOnly, triggerText } from "./rcmWorksheet.js";
 import { AP_LABEL, CLASS_LABEL, SOURCE_LABEL, STATUS_LABEL as ACTION_STATUS_LABEL, cmOf, rpnOf } from "./fmea.js";
+import { formatCount } from "./format.js";
 
 // The files the import takes: an Excel workbook or a CSV file.
 export const WORKSHEET_ACCEPT = ".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -16,7 +17,7 @@ export function isCsvFile(file) {
   return /\.(csv|txt)$/i.test(file?.name || "") || file?.type === "text/csv";
 }
 
-const n = (count, one, many = `${one}s`) => `${count.toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 // What the import adds and what it leaves, from the preview's counts:
 // { adds: [...], there: [...], nothing } — `nothing` when it would add nothing.

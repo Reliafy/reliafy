@@ -1,10 +1,11 @@
 import { formatDay } from "./dates.js";
+import { formatDecimals } from "./format.js";
 
 // A part's age now in its life's own unit (get position's `ages`: position_models.ages_now), in words.
 // Ages in a measure of use come from the nearest counter in that unit, the asset's included, so a
 // counter on an aircraft ages every part in it; the words say which counter and where it is.
 
-const num = (x) => Number(x).toLocaleString("en-AU", { maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 1 });
+const num = (x) => formatDecimals(x, { max: Math.abs(x) >= 100 ? 0 : 1 });
 const unitText = (u) => String(u || "").trim().toLowerCase();
 
 // "1,850 flight hours, on Airframe flight hours (on Survey aircraft)", or the reason there's none.

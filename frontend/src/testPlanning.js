@@ -1,6 +1,7 @@
 // Test planning (Strategy › Test planning): its tabs and their paths, the
 // form helpers the tabs share, and the accelerated-test prefill from a saved
 // ALT model. Pure logic, tested in testPlanning.test.js.
+import { formatDecimals, roundSig } from "./format.js";
 
 export const TEST_PLANNING_PATH = "/strategy/test-planning";
 
@@ -51,7 +52,7 @@ export const altPlanLink = (modelId, use = null) => {
 // guess, and a field full of digits reads as more certain than the fit is.
 export function planningValue(v) {
   const n = Number(v);
-  return Number.isFinite(n) ? String(Number(n.toPrecision(4))) : "";
+  return Number.isFinite(n) ? String(roundSig(n, 4)) : "";
 }
 
 export function altPrefill(results) {
@@ -101,6 +102,6 @@ export function logTicks(xs) {
       if (t >= lo / 1.0001 && t <= hi * 1.0001) ticks.push(t);
     }
   }
-  return ticks.length >= 2 ? { tickvals: ticks, ticktext: ticks.map((t) => t.toLocaleString("en-US")) } : {};
+  return ticks.length >= 2 ? { tickvals: ticks, ticktext: ticks.map((t) => formatDecimals(t)) } : {};
 }
 

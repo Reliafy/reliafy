@@ -10,6 +10,7 @@ import {
 import { COLUMN, FUNCTION_MAX, FUNCTION_NUDGE, decisionBody, tasksOf } from "../rcmWorksheet.js";
 import { itemWrites } from "../explorerRcm.js";
 import { FIELDS as FMEA_FIELDS } from "../fmeaWorksheet.js";
+import { formatCount } from "../format.js";
 
 // The RCM in the Explorer's tree (the RCM tab): every position's functions,
 // functional failures and failure modes, read once when the tab opens and
@@ -19,7 +20,7 @@ import { FIELDS as FMEA_FIELDS } from "../fmeaWorksheet.js";
 // analysed" marks follow). With `prefetch` it's read once a
 // moment early (the Summary tab), so opening the tab doesn't wait for it.
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 const WORDS = {
   // A function's text is kept short where it's typed (a counter, and a nudge

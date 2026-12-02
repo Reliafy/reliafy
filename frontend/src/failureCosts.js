@@ -4,6 +4,7 @@
 // failure modes with no failure cost, checks with no P-F interval. Pure functions, tested on
 // their own (failureCosts.test.js).
 import { formatCost, workspaceCurrency } from "./money.js";
+import { formatNumber } from "./format.js";
 
 // The three figures, each with its unit in the workspace's currency.
 export function costFields(sym = workspaceCurrency()) {
@@ -18,7 +19,7 @@ const money = (v) => (Math.abs(v) >= 100 ? formatCost(Math.round(v), undefined, 
 
 export function figureText(key, v) {
   if (v == null) return "";
-  if (key === "downtime_hours") return `${Number(Number(v).toPrecision(4)).toLocaleString("en-GB")} h`;
+  if (key === "downtime_hours") return `${formatNumber(v, { sig: 4 })} h`;
   return key === "downtime_rate" ? `${money(v)} an hour` : money(v);
 }
 
@@ -120,7 +121,7 @@ export function responseLine(kind, resp, used = null) {
     return { text: kind === "failure" ? "No response if it fails" : "Nothing recorded for when it's found", action: "Add in Maintenance", gap: true };
   }
   const bits = [];
-  if (resp.hours_each != null) bits.push(`${Number(Number(resp.hours_each).toPrecision(4)).toLocaleString("en-GB")} h`);
+  if (resp.hours_each != null) bits.push(`${formatNumber(resp.hours_each, { sig: 4 })} h`);
   if (resp.cost_each != null) bits.push(money(resp.cost_each));
   let text = `${lead}: ${resp.name}${bits.length ? ` (${bits.join(", ")})` : ""}`;
   if (kind === "failure" && used?.per_failure != null && used.per_failure !== resp.cost_each) text += `; a failure costs ${money(used.per_failure)} all in`;

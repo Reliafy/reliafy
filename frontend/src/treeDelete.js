@@ -7,9 +7,10 @@
 // brings the whole branch back. Pure functions, tested in treeDelete.test.js.
 
 // The tree's row types (treeRowMenu.js) to the server's kinds.
+import { formatCount } from "./format.js";
 export const DELETE_KIND = { pos: "position", loc: "location" };
 
-const n = (count, one, many = `${one}s`) => `${Number(count || 0).toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count || 0)} ${count === 1 ? one : many}`;
 const quoted = (s) => `“${String(s || "it").slice(0, 80)}”`;
 
 // The positions to count in words: inside a position (not itself), or every

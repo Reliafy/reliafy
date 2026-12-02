@@ -3,6 +3,7 @@
 // schedule in, and the one paragraph appended to the failure mode's notes and rationale.
 
 import { formatDate } from "./dates.js";
+import { formatNumber } from "./format.js";
 
 export const TIME_UNITS = ["hours", "days", "weeks", "months", "years"];
 
@@ -44,9 +45,7 @@ export function taskUnit(unit) {
 export function num(value) {
   const v = Number(value);
   if (!Number.isFinite(v)) return String(value);
-  if (v !== 0 && (Math.abs(v) < 0.001 || Math.abs(v) >= 1e9)) return v.toPrecision(3);
-  const r = Number(v.toPrecision(3));
-  return r.toLocaleString("en-AU", { maximumFractionDigits: 6 });
+  return formatNumber(v);
 }
 
 export const money = (value) => (value == null || !Number.isFinite(Number(value)) ? "–" : `$${num(value)}`);
@@ -56,7 +55,7 @@ export function pct(p) {
   const v = 100 * Number(p);
   if (!Number.isFinite(v)) return "–";
   if (v >= 10) return `${Math.round(v)}%`;
-  return `${Number(v.toPrecision(2))}%`;
+  return `${formatNumber(v, { sig: 2 })}%`;
 }
 
 // "1 month", "2 months", "490 hours".
@@ -200,7 +199,7 @@ export function foundPct(p) {
   if (!Number.isFinite(v)) return "–";
   if (v >= 100) return "100%";
   if (v >= 99.9) return `${Math.floor(v * 100) / 100}%`;
-  if (v >= 10) return `${Number(v.toPrecision(3))}%`;
+  if (v >= 10) return `${formatNumber(v)}%`;
   return pct(p);
 }
 

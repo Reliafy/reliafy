@@ -21,6 +21,7 @@ import { MEAS_CHIPS, isMeasRow } from "./explorerMeasurements.js";
 import { MODEL_CHIPS, isModelRow } from "./explorerModels.js";
 import { flattenClasses } from "./maintenanceItemClasses.js";
 import { riskText } from "./joint.js";
+import { formatCount } from "./format.js";
 
 // The outline's own model (open to a level, flatten, pinned rows, the drawn
 // window, type-ahead), shared with the RCM worksheet.
@@ -599,7 +600,7 @@ export function computeFilter(display, { query = "", chips = [], extra = null } 
     && (!extra || extra(r)));
 }
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // Derryn, 8 Nov 2026: hidden for now, may come back. False: the tree rows draw
 // no status markers (overdue, open work, alarm, open reports, not analysed,
@@ -747,7 +748,7 @@ export function summaryStatus(r, { risk = null, riskAsked = false, tasks = null 
 // "84 positions · 4 empty" for what's inside a row ("" for nothing).
 export function insideWords(r) {
   if (!r.sum.positions) return "";
-  return [plural(r.sum.positions, "position"), r.sum.empty ? `${r.sum.empty.toLocaleString("en-AU")} empty` : null]
+  return [plural(r.sum.positions, "position"), r.sum.empty ? `${formatCount(r.sum.empty)} empty` : null]
     .filter(Boolean).join(" · ");
 }
 

@@ -9,10 +9,11 @@
 // drawn by ModelTable.jsx. The links come from GET /api/maintenance/position-models.
 
 import { classKey } from "./positionClass.js";
-import { formatNumber } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatPlain, roundSig } from "./format.js";
 import { handbookCovariates } from "./predictions.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 import { strategiesFor, strategyKey } from "./positionStrategy.js";
+import { LEVEL_TEXT, levelPct } from "./levels.js";
 
 export const MODEL_TYPE = "pmodel";
 export const isModelRow = (r) => r?.type === MODEL_TYPE;
@@ -27,9 +28,9 @@ const blank = () => ({ n: 0, stale: 0, missing: 0 });
 export const MODEL_COLUMNS = [
   { id: "kind", label: "Kind", width: 150 },
   { id: "source", label: "Source", width: 230 },
-  { id: "numbers", label: "Headline", width: 260, title: "The model's main numbers in its unit, with 90% bounds where it has them" },
-  { id: "mean", label: "Mean life", width: 150, num: true, title: "The mean life, with its 90% lower bound" },
-  { id: "b10", label: "B10 life", width: 150, num: true, usual: false, title: "The age by which 10% have failed, with its 90% lower bound" },
+  { id: "numbers", label: "Headline", width: 260, title: `The model's main numbers in its unit, with ${LEVEL_TEXT} bounds where it has them` },
+  { id: "mean", label: "Mean life", width: 150, num: true, title: `The mean life, with its ${LEVEL_TEXT} lower bound` },
+  { id: "b10", label: "B10 life", width: 150, num: true, usual: false, title: `The age by which 10% have failed, with its ${LEVEL_TEXT} lower bound` },
   { id: "quality", label: "Data behind it", width: 150, title: "Typed in, not fitted to data: where the numbers came from (Supplier's figure, Handbook, Our estimate), else Assumed. Rough, Fair or Good: how many failures it was fitted to. Check: the fit came with a warning" },
   { id: "used", label: "Used by", width: 150, title: "RCM decisions that link it as evidence, and RBD blocks on it" },
 ];
@@ -49,17 +50,17 @@ export function fmt(v) {
 // (``kind: "confidence"``) "≥ 3,810 at 90%, one-sided". null with no bound.
 export function rangeBound(p) {
   if (!p || p.lower == null) return null;
-  if (p.upper != null) return `${fmt(p.lower)}–${fmt(p.upper)}`;
-  const word = p.kind === "confidence" ? "" : " credible";
-  const level = p.bound === "lower" && p.level ? ` at ${Math.round(p.level * 100)}%${word}, one-sided` : "";
-  return `≥ ${fmt(p.lower)}${level}`;
+  if (p.upper != null) return formatBound(null, { lower: p.lower, upper: p.upper }, { level: p.level });
+  if (!(p.bound === "lower" && p.level)) return `≥ ${fmt(p.lower)}`;
+  if (p.kind !== "confidence") return `≥ ${fmt(p.lower)} · ${levelPct(p.level)} credible, one-sided`;
+  return formatBound(null, { lower: p.lower }, { side: "lower", level: p.level });
 }
 
 // A model's time unit as people write it ("Hours" → "hours").
 export const unitWord = (unit) => String(unit || "").trim().toLowerCase();
 
 // A level as a percentage: 0.9 → "90%".
-const pct = (level) => `${Math.round(Number(level || 0.9) * 100)}%`;
+const pct = (level) => levelPct(Number(level || 0.9));
 
 // What a model's intervals are, for a column or a legend: a Bayesian update's are
 // credible intervals at its level ("90% credible interval"), never "bounds" or
@@ -77,8 +78,8 @@ export function withBounds(n, level = 0.9) {
   const lo = n.lower != null ? fmt(n.lower) : null;
   const hi = n.upper != null ? fmt(n.upper) : null;
   if (n.bound === "credible") return `${fmt(n.value)}${u}${lo && hi ? `, ${pct(level)} credible ${lo}–${hi}` : ""}`;
-  const b = lo && hi ? ` (${lo}–${hi})` : lo && n.bound === "lower" ? ` (≥ ${lo})` : "";
-  return `${fmt(n.value)}${u}${b}`;
+  const side = lo && hi ? "two" : n.bound === "lower" ? "lower" : "two";
+  return formatBound(n.value, { lower: n.lower, upper: n.upper }, { side, form: "sentence", unit: unitWord(n.unit) });
 }
 
 const byId = (model, id) => (model?.numbers || []).find((n) => n.id === id) || null;
@@ -124,13 +125,13 @@ export const b10Text = (model) => (byId(model, "b10") ? withBounds(byId(model, "
 // The data behind it in a few words: "30 failures, 0 suspensions", "6 units measured".
 export function countsText(model) {
   const c = model?.counts || {};
-  const n = (v, one, many = `${one}s`) => `${Number(v).toLocaleString("en-AU")} ${Number(v) === 1 ? one : many}`;
+  const n = (v, one, many = `${one}s`) => `${formatCount(v)} ${Number(v) === 1 ? one : many}`;
   if (c.units != null) return n(c.units, "unit measured", "units measured");
   if (c.blocks != null) {
     // Placeholders are counted through every sub-system ("27 of 27 basic blocks placeholders").
     const basic = c.basic_blocks;
     if (c.placeholders && basic != null && c.nested) {
-      return `${n(c.blocks, "block")}; ${Number(c.placeholders).toLocaleString("en-AU")} of ${n(basic, "basic block")} ${c.placeholders === 1 ? "is a placeholder" : "are placeholders"}`;
+      return `${n(c.blocks, "block")}; ${formatCount(c.placeholders)} of ${n(basic, "basic block")} ${c.placeholders === 1 ? "is a placeholder" : "are placeholders"}`;
     }
     return [n(c.blocks, "block"), c.placeholders ? n(c.placeholders, "placeholder") : ""].filter(Boolean).join(", ");
   }
@@ -239,9 +240,9 @@ export function graftModels(display, links = [], strategies = {}) {
 export function rollupText(r, open = false) {
   const s = open ? r.lsum : r.lall;
   if (!s?.n) return "";
-  const parts = [`${s.n.toLocaleString("en-AU")} model${s.n === 1 ? "" : "s"}`];
-  if (s.stale) parts.push(`${s.stale.toLocaleString("en-AU")} stale`);
-  if (s.missing) parts.push(`${s.missing.toLocaleString("en-AU")} missing`);
+  const parts = [`${formatCount(s.n)} model${s.n === 1 ? "" : "s"}`];
+  if (s.stale) parts.push(`${formatCount(s.stale)} stale`);
+  if (s.missing) parts.push(`${formatCount(s.missing)} missing`);
   // The model in use, where a position has several (its own life model, its RBD, its prediction).
   if (open && r.inUse && (r.lsum?.n || 0) > 1) parts.push(`in use: ${inUseWords(r.inUse)}`);
   return parts.join(" · ");
@@ -258,8 +259,8 @@ export function classModelHint(r, classModels, { short = false } = {}) {
   const cm = name && classModels ? classModels[name] : null;
   if (!cm) return "";
   const fresh = Number.isFinite(cm.failures_now) && Number.isFinite(cm.failures) ? cm.failures_now - cm.failures : 0;
-  const since = fresh > 0 ? ` (fitted before ${fresh.toLocaleString("en-AU")} new failure${fresh === 1 ? "" : "s"}: refit it)` : "";
-  if (short) return fresh > 0 ? `class model · ${fresh.toLocaleString("en-AU")} new failure${fresh === 1 ? "" : "s"} since` : "class model to attach";
+  const since = fresh > 0 ? ` (fitted before ${formatCount(fresh)} new failure${fresh === 1 ? "" : "s"}: refit it)` : "";
+  if (short) return fresh > 0 ? `class model · ${formatCount(fresh)} new failure${fresh === 1 ? "" : "s"} since` : "class model to attach";
   return `No model here yet. Its class (${name}) has one: Life model › From the class…${since}`;
 }
 
@@ -501,7 +502,7 @@ export function enteredParams(distribution, names, values, expAs = "mtbf") {
 export function exponentialOther(expAs, value, unit) {
   const v = Number(value);
   if (!(v > 0) || !Number.isFinite(v)) return "";
-  const sig = (x) => Number(x.toPrecision(4)).toLocaleString("en-AU", { maximumSignificantDigits: 4 });
+  const sig = (x) => formatPlain(x, { sig: 4 });
   return expAs === "rate" ? `MTBF ${sig(1 / v)}${unit ? ` ${unit}` : ""}` : `Failure rate ${sig(1 / v)} per ${unitOne(unit)}`;
 }
 
@@ -532,7 +533,7 @@ export function implausibleExponential(expAs, value, unit) {
   const h = hoursIn(unit);
   if (h != null ? mtbf * h >= 1 : mtbf >= 1) return null;
   const one = unitOne(unit);
-  const fmtN = (x) => Number(x.toPrecision(3)).toLocaleString("en-AU", { maximumSignificantDigits: 3 });
+  const fmtN = (x) => formatPlain(x);
   const inHours = h != null && h !== 1 ? ` (about ${fmtN(mtbf * h)} hours)` : "";
   const often = h != null ? "more than once an hour" : `more than once every ${one}`;
   if (expAs === "rate") {
@@ -546,7 +547,7 @@ export function implausibleExponential(expAs, value, unit) {
 export function enteredStart(entered) {
   const values = Object.fromEntries(Object.entries(entered?.params || {}).map(([k, v]) => [k, v == null ? "" : String(v)]));
   if (entered?.distribution === "exponential" && Number(values.failure_rate) > 0) {
-    values.failure_rate = String(Number((1 / Number(values.failure_rate)).toPrecision(6)));
+    values.failure_rate = String(roundSig(1 / Number(values.failure_rate), 6));
   }
   return values;
 }

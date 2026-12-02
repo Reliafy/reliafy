@@ -1,7 +1,7 @@
 // A position class's failure forecast (#407): how its periods, ranges and
 // spares read on the class page.
 import { formatDate, formatMonth } from "./dates.js";
-import { formatNumber, formatPercent } from "./format.js";
+import { formatCount, formatNumber, formatPercent } from "./format.js";
 
 export const FORECAST_PERIODS = [
   { id: "month", label: "Months", most: 120 },
@@ -52,7 +52,7 @@ export function spareCover(s, period) {
 // "1,290" for money (no currency is kept on class costs).
 export function money(v, currency) {
   if (v == null) return "—";
-  const n = Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const n = formatCount(v);
   return currency ? `${currency} ${n}` : n;
 }
 

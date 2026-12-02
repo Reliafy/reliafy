@@ -37,6 +37,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // The LSA tab of the Explorer's panel (Assets › Explorer, ?tab=lsa; it was the
 // Packages tab, and ?tab=packages still opens it. Derryn, 8–9 Nov 2026: the
@@ -100,7 +101,7 @@ export function Rollup({ rollup, title, empty = null, labourLabel = "Labour", ex
   );
 }
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 export function StatusChips({ pkg, today }) {
   const late = daysLate(pkg, today);

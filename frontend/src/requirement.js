@@ -5,7 +5,7 @@
 
 // 10 → "B10", 0.1 → "B0.1".
 export function bLabel(b) {
-  return `B${Number(b).toLocaleString("en-US", { maximumFractionDigits: 4, useGrouping: false })}`;
+  return `B${Math.round(Number(b) * 1e4) / 1e4}`;
 }
 
 const posNum = (s) => {

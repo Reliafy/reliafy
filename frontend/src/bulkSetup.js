@@ -1,8 +1,9 @@
 // Many parts at once (#1007): the words and checks of the Summary panel's Add several… and Fit
 // every empty position… forms (components/BulkSetup.jsx). Pure functions, tested in
 // bulkSetup.test.js.
+import { formatCount } from "./format.js";
 
-const n = (k, one, many = `${one}s`) => `${Number(k || 0).toLocaleString("en-AU")} ${k === 1 ? one : many}`;
+const n = (k, one, many = `${one}s`) => `${formatCount(k || 0)} ${k === 1 ? one : many}`;
 
 // The names a pattern makes, as the server makes them ("{n}" the number; without it the number
 // goes at the end), for the line under the field while typing.

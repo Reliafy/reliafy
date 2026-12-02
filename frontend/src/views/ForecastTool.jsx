@@ -27,7 +27,7 @@ import {
   BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, boundText,
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
-import { formatNumber } from "../format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, roundSig } from "../format.js";
 import { formatDate } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
 import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
@@ -36,6 +36,7 @@ import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
 import { typedNumber } from "../typedNumber.js";
+import { LEVEL_TEXT } from "../levels.js";
 
 // Decisions › Forecasts › Spares, Hours and Cost forecast: one quick forecast tool (forecast plan step 1,
 // Nov 2026; quickForecast.js says what each part does). One inputs card on a grid: units, running and the
@@ -69,8 +70,8 @@ function Lines({ out, view, money }) {
               <th scope="row">
                 <span className="ft-owner">{l.owner_kind === "failure" ? `${l.owner}: failures` : l.owner}</span>
                 <span className="ft-owner-meta">{l.owner_kind === "failure" ? "If it fails (corrective)"
-                  : l.replaces ? `Replaces the part every ${l.every.value.toLocaleString("en-GB")} ${l.every.unit}`
-                    : `Every ${l.every.value.toLocaleString("en-GB")} ${l.every.unit}`}</span>
+                  : l.replaces ? `Replaces the part every ${formatDecimals(l.every.value)} ${l.every.unit}`
+                    : `Every ${formatDecimals(l.every.value)} ${l.every.unit}`}</span>
                 {l.note && <span className="ft-owner-meta">{l.note}</span>}
               </th>
               <td className="num">{c.times}</td>
@@ -104,7 +105,7 @@ function Chart({ out, view, money }) {
           xaxis: { title: { text: label[0].toUpperCase() + label.slice(1) }, tick0: 1, dtick: Math.max(1, Math.ceil(y.length / 12)) },
           yaxis: { title: { text: `${what} a ${label}` }, rangemode: "tozero" } }}
       />
-      {out.part && <p className="rs-note">Whiskers: each {label}’s likely range (90% two-sided).</p>}
+      {out.part && <p className="rs-note">Whiskers: each {label}’s likely range ({LEVEL_TEXT} two-sided).</p>}
     </>
   );
 }
@@ -120,11 +121,11 @@ function ByPeriod({ out, view, money }) {
         <caption className="sr-only">By {label}</caption>
         <thead><tr><th scope="col">{label[0].toUpperCase() + label.slice(1)}</th><th scope="col" className="num">Times done</th>
           {out.part && <th scope="col" className="num">Failures</th>}<th scope="col" className="num">{key === "hours" ? "Hours" : key === "cost" ? "Cost" : "Spares"}</th>
-          {out.part && <th scope="col" className="num">Likely range (90% two-sided)</th>}</tr></thead>
+          {out.part && <th scope="col" className="num">Likely range</th>}</tr></thead>
         <tbody>{s.map((r) => (
           <tr key={r.period}><td className="num">{r.period}</td><td className="num">{sig3(r.work)}</td>
             {out.part && <td className="num">{countText(r.failures)}</td>}<td className="num">{fmt(r.value)}</td>
-            {out.part && <td className="num">{fmt(r.low)} to {fmt(r.high)}</td>}</tr>
+            {out.part && <td className="num">{formatBound(r.value, { lower: r.low, upper: r.high }, { fmt }) || "—"}</td>}</tr>
         ))}</tbody>
       </table>
     </div>
@@ -134,7 +135,7 @@ function ByPeriod({ out, view, money }) {
 function csvOf(out, view) {
   const key = viewKey(view);
   const s = seriesOf(out, view);
-  const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(Number(v).toPrecision(4)));
+  const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : roundSig(Number(v), 4));
   return [[String(out.period_label).replace(/s$/, ""), "times_done", "failures", key, `${key}_p5`, `${key}_p95`],
     ...s.map((r) => [r.period, n4(r.work), n4(r.failures), n4(r.value), n4(r.low), n4(r.high)])];
 }
@@ -173,11 +174,11 @@ function WhatIf({ out, view, money }) {
       {out.worth && <p className="ft-worth">{out.worth.words}{out.worth.costs != null ? " a year" : ""}.</p>}
       {alt && (
         <p className="ft-whatif-line">
-          <b>{alt.plan.drop ? "Not done" : `Every ${alt.plan.interval.toLocaleString("en-GB")}`}:</b>{" "}
+          <b>{alt.plan.drop ? "Not done" : `Every ${formatDecimals(alt.plan.interval)}`}:</b>{" "}
           {change ? <>{change.changed} against {change.planned} as planned ({change.diff}). </> : null}
           {fails(alt.lines) != null && fails(out.lines) != null
             ? <>Failures {countText(fails(alt.lines))} against {countText(fails(out.lines))}. </> : null}
-          The failure rate × {Number(alt.ratio.mult).toLocaleString("en-GB", { maximumSignificantDigits: 3 })} on average
+          The failure rate × {formatNumber(alt.ratio.mult)} on average
           {alt.ratio.overdue_share > 0 && alt.ratio.overdue_share < 1 ? ` (overdue ${Math.round(alt.ratio.overdue_share * 100)}% of the time)` : ""}.
           {alt.approximate && <> <Chip tone="warning" title="The interval is more than a fifth of the part's mean life: the averaged ratio is a rough guide here">Approximate</Chip></>}
         </p>
@@ -211,11 +212,11 @@ function WhenNext({ fc }) {
   return (
     <ResultDetails summary="When next">
       {perPeriod > 10 ? (
-        <p className="ft-next-rate">About {rate >= 2 ? Math.round(rate).toLocaleString("en-GB") : Number(rate.toPrecision(2)).toLocaleString("en-GB")} a {period}, the first in {period} {w.items[0].period}.</p>
+        <p className="ft-next-rate">About {rate >= 2 ? formatCount(rate) : formatNumber(rate, { sig: 2 })} a {period}, the first in {period} {w.items[0].period}.</p>
       ) : (
         <ol className="ft-next-list">{w.items.map((x) => <li key={x.n}>{whenText(fc, x)}</li>)}</ol>
       )}
-      <p className="rs-note">From the expected counts{perPeriod > 10 ? "" : `: the ${period} by which each spare is likely used`}.{w.more && perPeriod <= 10 ? ` ${w.more.toLocaleString("en-GB")} more after these.` : ""}</p>
+      <p className="rs-note">From the expected counts{perPeriod > 10 ? "" : `: the ${period} by which each spare is likely used`}.{w.more && perPeriod <= 10 ? ` ${formatCount(w.more)} more after these.` : ""}</p>
     </ResultDetails>
   );
 }
@@ -609,7 +610,7 @@ function SupportWhatIf({ worth, changes, setChanges, alt, busy }) {
                   <QuantityInput type="text" label={`${w.name}: stretched to every`} suffix={w.unit} value={c.every}
                                  onChange={(x) => set(w.task_id, { every: x })} />
                 )}
-                {ratio && <span className="ft-words">failure rate × {Number(ratio.mult).toLocaleString("en-GB", { maximumSignificantDigits: 3 })} on average</span>}
+                {ratio && <span className="ft-words">failure rate × {formatNumber(ratio.mult)} on average</span>}
                 {ratio?.approximate && <Chip tone="warning" title="The interval is more than a fifth of the part's mean life: the averaged ratio is a rough guide">Approximate</Chip>}
               </div>
             </li>
@@ -864,14 +865,14 @@ function SentenceTool({ view }) {
       {!run.out && !run.error && (
         <Card className="ft-result ft-empty">
           <p className="ft-empty-text">{run.busy ? "Working it out…" : <>Set the inputs and press <b>Calculate</b>.</>}</p>
-          <p className="ft-quiet">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over {formWindowWords(form)}, by period, with the likely range (90% two-sided). Nothing is saved.</p>
+          <p className="ft-quiet">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over {formWindowWords(form)}, by period, with the likely range ({LEVEL_TEXT} two-sided). Nothing is saved.</p>
         </Card>
       )}
       {out && (
         <Card className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined}>
           <CardHeader title={view.title}
                       subtitle={stale ? "Inputs changed: Calculate again to update this answer."
-                        : `${out.units.toLocaleString("en-GB")} ${out.units === 1 ? "unit" : "units"} · ${windowWords(out)}`}
+                        : `${formatCount(out.units)} ${out.units === 1 ? "unit" : "units"} · ${windowWords(out)}`}
                       actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), `${view.title.toLowerCase().replace(/ /g, "-")}.csv`)}>Export CSV</button>} />
           <Answer out={out} view={view.value} money={money} />
           <WhatIf out={out} view={view.value} money={money} />

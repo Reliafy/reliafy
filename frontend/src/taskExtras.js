@@ -4,6 +4,7 @@
 // × 1", "Cost · $40 each time"), shown only when set. The words come from here, so the panel and the
 // tree say the same. Pure: tested in taskExtras.test.js.
 import { money } from "./lsaTab.js";
+import { formatNumber } from "./format.js";
 
 export const EXTRA_SECTIONS = ["cost", "labour", "parts"];
 export const EXTRA_WORDS = { cost: "Cost", labour: "Labour", parts: "Part" };
@@ -12,7 +13,7 @@ const n = (v) => {
   const x = Number(v);
   return Number.isFinite(x) ? x : 0;
 };
-const sig = (v) => Number(Number(v).toPrecision(4)).toLocaleString("en-GB");
+const sig = (v) => formatNumber(v, { sig: 4 });
 
 // Labour lines ({trade, people, hours}, as typed or as saved) in words: "1.5 h mechanic",
 // "2 × 3 h fitter", one per line, joined by commas. "" when no line has hours.

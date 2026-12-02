@@ -6,12 +6,12 @@ import Panel from "./Panel.jsx";
 import ModelNextSteps, { ReplacementLink } from "./ModelNextSteps.jsx";
 import { openGuide } from "./HelpButton.jsx";
 import { paramMeaning } from "../paramMeaning.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import { bestFitSentence, compareRows, criterionLabel, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import { PARAMS, extraParamView, paramLabel } from "../paramLabels.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { ciPct } from "../levels.js";
+import { ciPct, LEVEL_TEXT } from "../levels.js";
 import { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { friendlyText } from "../friendlyTime.js";
 import CsvButton from "./CsvButton.jsx";
@@ -60,10 +60,9 @@ function lifeFromCurve(result, q) {
 
 // A Weibull shape and its interval keep three figures ("1.00", not "1"): the
 // verdict turns on which side of 1 they fall.
-const shapeFmt = new Intl.NumberFormat("en-US", { minimumSignificantDigits: 3, maximumSignificantDigits: 3 });
-const fmtShape = (v) => (Math.abs(v) >= 0.001 && Math.abs(v) < 1e7 ? shapeFmt.format(v) : formatNumber(v));
+const fmtShape = (v) => formatNumber(v, { keepZeros: Math.abs(v) >= 0.001 && Math.abs(v) < 1e7 });
 
-const HOW_CI = "90% intervals (two-sided). A positive parameter's interval is taken on the log scale, so it stays above zero.";
+const HOW_CI = `${LEVEL_TEXT} intervals (two-sided). A positive parameter's interval is taken on the log scale, so it stays above zero.`;
 
 // What kind of interval a parameter's bound is, said beside it: a Bayesian update's are credible
 // intervals (bayes_life.py), never confidence bounds; a library entry's are its source's.
@@ -151,13 +150,13 @@ function verdictText(result, friendly) {
 // otherwise the observation count.
 function dataText(result, split) {
   if (split && split.failed + split.running + split.other === result.n) {
-    const parts = [`${split.failed.toLocaleString()} failed`];
-    if (split.running) parts.push(`${split.running.toLocaleString()} running`);
-    if (split.other) parts.push(`${split.other.toLocaleString()} other censored`);
-    if (result.late_entry?.units) parts.push(`${result.late_entry.units.toLocaleString()} entered late: accounted for`);
+    const parts = [`${formatDecimals(split.failed)} failed`];
+    if (split.running) parts.push(`${formatDecimals(split.running)} running`);
+    if (split.other) parts.push(`${formatDecimals(split.other)} other censored`);
+    if (result.late_entry?.units) parts.push(`${formatCount(result.late_entry.units)} entered late: accounted for`);
     return parts.join(", ");
   }
-  return result.n != null ? `${result.n.toLocaleString()} observations` : null;
+  return result.n != null ? `${formatCount(result.n)} observations` : null;
 }
 
 // Every distribution on the same data, best first (#293): ΔAIC and a verdict

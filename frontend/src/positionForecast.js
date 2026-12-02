@@ -2,6 +2,7 @@
 // from GET /api/maintenance/positions/{id}/forecast (backend/maintenance/position_forecast.py).
 import { formatDay } from "./dates.js";
 import { formatCost } from "./money.js";
+import { formatCount, formatPlain } from "./format.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -23,8 +24,8 @@ export function sig(v, digits = 3) {
   if (v == null || !Number.isFinite(Number(v))) return "";
   const n = Number(v);
   if (n === 0) return "0";
-  if (Math.abs(n) >= 100) return Math.round(n).toLocaleString("en-GB");
-  return Number(n.toPrecision(digits)).toLocaleString("en-GB", { maximumFractionDigits: 6 });
+  if (Math.abs(n) >= 100) return formatCount(n);
+  return formatPlain(n, { sig: digits });
 }
 
 export function hoursText(v) {
@@ -80,7 +81,7 @@ export function everyText(limit) {
   const n = Number(m[1]);
   const unit = m[2];
   if (n === 1) return `every ${unit.replace(/s$/, "")}`;
-  return `every ${n.toLocaleString("en-GB")} ${unit}`;
+  return `every ${formatCount(n)} ${unit}`;
 }
 
 // A task's dates in short: the first few, then how many more.

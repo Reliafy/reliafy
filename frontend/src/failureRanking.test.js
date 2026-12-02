@@ -24,9 +24,9 @@ test("headings, ranges and the totals line", () => {
   assert.equal(groupHeading("position", "design"), "Unit");
   assert.equal(groupHeading("position", "position"), "Position");
   assert.equal(groupHeading("failure_mode"), "Failure mode");
-  assert.equal(rangeText({ value: 2.5, lower: 1.0888, upper: 4.934 }), "1.09 to 4.93");
+  assert.equal(rangeText({ value: 2.5, lower: 1.0888, upper: 4.934 }), "1.09–4.93 · 90% two-sided");
   assert.equal(totalsLine({ failures: 7, no_fault_found: 1, hours: 4800, rate_per_1000h: { value: 1.458, lower: 0.68, upper: 2.75 } }),
-    "7 failures · 1 no fault found · 4,800 operating hours · 1.46 per 1,000 h (90% two-sided 0.68 to 2.75)");
+    "7 failures · 1 no fault found · 4,800 operating hours · 1.46 (0.68 to 2.75, 90% two-sided) per 1,000 h");
 });
 
 test("Open in › Failure reports filters by mode or part, with the window; a position opens its node", () => {

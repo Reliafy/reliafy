@@ -6,6 +6,7 @@
 // saved-fleet engine (POST /api/fleet/scratch-forecast) feeds all three; nothing is saved. A node
 // in the Explorer can fill it in (Open in ›, ?from=<kind>:<id>&root=<asset>). These are the page's
 // pure parts. Tested in sparesForecast.test.js; drawn by views/ForecastTool.jsx.
+import { formatCount, formatNumber, roundSig } from "./format.js";
 
 export const VIEWS = [
   { value: "spares", label: "Spares", path: "/forecasts/spares", title: "Spares forecast",
@@ -131,7 +132,7 @@ export function requestOf(f, model, unit) {
 }
 
 const word = (label, n = 2) => (n === 1 ? String(label).replace(/s$/, "") : String(label));
-const sig3 = (v) => Number(v).toLocaleString("en-GB", { maximumSignificantDigits: 3 });
+const sig3 = (v) => formatNumber(v);
 
 // The parts used each period: failures, plus planned replacements under a planned policy.
 export function partsByPeriod(fc) {
@@ -160,7 +161,7 @@ export function whenNext(fc, limit = 20) {
 }
 
 // "Spare 3 · month 2" (the period's word from the forecast's label).
-export const whenText = (fc, x) => `Spare ${x.n.toLocaleString("en-GB")} · ${word(fc.period_label || "periods", 1)} ${x.period}`;
+export const whenText = (fc, x) => `Spare ${formatCount(x.n)} · ${word(fc.period_label || "periods", 1)} ${x.period}`;
 
 // The answer first: "≈ 12 spares in the next 12 months: 12 failures." (planned ones counted too).
 export function answerText(fc) {
@@ -191,7 +192,7 @@ export function viewNeeds(view, f) {
 }
 
 // The rows of a view's table by period, and its CSV.
-const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(Number(v).toPrecision(4)));
+const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : roundSig(Number(v), 4));
 export function viewCsv(fc, view) {
   const label = word(fc.period_label || "periods", 1);
   if (view === "hours" && fc.views?.hours) {

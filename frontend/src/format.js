@@ -8,8 +8,9 @@ const MISSING = "—";
 
 // 4573.2 → "4,570"; 580.28 → "580"; 0.58371 → "0.584"; 12 → "12";
 // 0.000123 → "1.23e-4"; 2.5e8 → "2.5e8". sig sets the significant figures
-// (pass 4 where a reader compares close values).
-export function formatNumber(v, { sig = 3 } = {}) {
+// (pass 4 where a reader compares close values). keepZeros keeps all `sig`
+// figures ("1.00", not "1") where the reader judges which side of a value it falls.
+export function formatNumber(v, { sig = 3, keepZeros = false } = {}) {
   if (v == null || v === "") return MISSING;
   const n = Number(v);
   if (!Number.isFinite(n)) return MISSING;
@@ -17,10 +18,10 @@ export function formatNumber(v, { sig = 3 } = {}) {
   const a = Math.abs(n);
   if (a < 0.001 || a >= 1e7) {
     const [m, e] = n.toExponential(sig - 1).split("e");
-    const mant = m.includes(".") ? m.replace(/\.?0+$/, "") : m;
+    const mant = m.includes(".") && !keepZeros ? m.replace(/\.?0+$/, "") : m;
     return `${mant}e${Number(e)}`;
   }
-  return new Intl.NumberFormat("en-US", { maximumSignificantDigits: sig }).format(n);
+  return new Intl.NumberFormat("en-US", { maximumSignificantDigits: sig, ...(keepZeros ? { minimumSignificantDigits: sig } : {}) }).format(n);
 }
 
 // A count in full with thousands separators, in the one locale: 12345 → "12,345", 7 → "7".
@@ -40,6 +41,18 @@ export function formatCount(v) {
 export function roundSig(v, sig = 3) {
   if (typeof v !== "number" || !Number.isFinite(v)) return v;
   return Number(v.toPrecision(sig));
+}
+
+// A value as it was entered or read, in full: every whole digit, up to `max`
+// decimals (at least `min`), with thousands separators: (12345.678) → "12,345.678",
+// (1234.56, { max: 1 }) → "1,234.6", (12.5, { min: 2, max: 2 }) → "12.50". For a
+// typed interval, a meter reading or an amount of money, where rounding to
+// significant figures would change what the person entered (12,345 h isn't "12,300 h").
+export function formatDecimals(v, { max = 3, min = 0 } = {}) {
+  if (v == null || v === "") return MISSING;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return MISSING;
+  return new Intl.NumberFormat("en-US", { minimumFractionDigits: min, maximumFractionDigits: Math.max(min, max) }).format(n);
 }
 
 // A number in plain figures at any size, never scientific notation: 2.01e-7 → "0.000000201",

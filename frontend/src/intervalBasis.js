@@ -4,8 +4,9 @@
 // GET …/failure-modes/<id>/interval-inputs) or its other evidence. The calculation itself opens in
 // place (IntervalCalculator, inline). Pure: tested in intervalBasis.test.js.
 import { everyText } from "./rcmWorksheet.js";
+import { formatNumber } from "./format.js";
 
-const num = (v) => Number(Number(v).toPrecision(4)).toLocaleString("en-GB");
+const num = (v) => formatNumber(v, { sig: 4 });
 const blank = (v) => v === "" || v == null;
 const dollars = (v) => `$${num(v)}`;
 

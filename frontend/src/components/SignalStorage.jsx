@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getSignalStorage, setSignalStorageCap } from "../api.js";
 import { fmtMB } from "../signals.js";
+import { formatCount } from "../format.js";
 
 // What the workspace's snapshots take up, with an optional warning level.
 // It only warns: nothing is ever deleted. Shown once there is something stored.
@@ -30,7 +31,7 @@ export default function SignalStorage({ refresh }) {
   return (
     <div className={`sg-storage${st.over_cap ? " sg-over" : ""}`} role={st.over_cap ? "alert" : "status"}>
       <span>
-        Snapshots in this workspace: <strong>{st.snapshots.toLocaleString("en-GB")}</strong> using <strong>{fmtMB(st.bytes)}</strong>
+        Snapshots in this workspace: <strong>{formatCount(st.snapshots)}</strong> using <strong>{fmtMB(st.bytes)}</strong>
         {st.cap_mb ? <> of the {st.cap_mb} MB warning level</> : null}.
       </span>
       {st.over_cap && <strong> Over the level you set. Nothing is deleted: this is a reminder to decide what to keep.</strong>}

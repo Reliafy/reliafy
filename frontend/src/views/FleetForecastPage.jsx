@@ -15,7 +15,7 @@ import Chip from "../components/ui/Chip.jsx";
 import { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatCount, formatNumber, formatPercent } from "../format.js";
 import { PlusIcon, itemName } from "../components/LibRows.jsx";
 import { unitInText } from "../components/unitText.js";
 import { convertPeriod, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
@@ -653,7 +653,7 @@ export default function FleetForecastPage() {
         <CardHeader
           title="Items"
           subtitle={items.length > 0
-            ? `${items.length.toLocaleString("en-GB")} item${items.length === 1 ? "" : "s"}${hasCounts ? ` · ${units.toLocaleString("en-GB")} units` : ""}`
+            ? `${formatCount(items.length)} item${items.length === 1 ? "" : "s"}${hasCounts ? ` · ${formatCount(units)} units` : ""}`
             : undefined}
           actions={!readOnly && items.length > 0 && (
             <div className="fleet-items-tools">

@@ -15,6 +15,7 @@ import { isEditable, panelRowMore } from "../contextMenu.js";
 import { areaMenu } from "../explorerMenu.js";
 import { badge as redundancyBadge } from "../redundancy.js";
 import "./RedundancyPane.css";
+import { formatCount } from "../format.js";
 
 // The asset tree as a second-level menu beside the site menu: the outline
 // (indent, arrow, name, at most three markers). Over it, two lines: the title
@@ -392,10 +393,10 @@ function TreeBit({ r, v, open, phone, query, rcm, table, pinRoot, onGoto, info =
       )}
       {/* A class says how many positions are under it, the classes inside it included. */}
       {r.type === "cls" ? (
-        <span className="tp-cnt" title={`${r.sum.positions.toLocaleString("en-AU")} position${r.sum.positions === 1 ? "" : "s"} under this class`}>
-          {r.sum.positions.toLocaleString("en-AU")}<span className="sr-only"> position{r.sum.positions === 1 ? "" : "s"}</span>
+        <span className="tp-cnt" title={`${formatCount(r.sum.positions)} position${r.sum.positions === 1 ? "" : "s"} under this class`}>
+          {formatCount(r.sum.positions)}<span className="sr-only"> position{r.sum.positions === 1 ? "" : "s"}</span>
         </span>
-      ) : TREE_ROW_MARKERS && has && !open && inner > 0 && <span className="tp-cnt" title={`${inner} directly inside`}>{inner.toLocaleString("en-AU")}</span>}
+      ) : TREE_ROW_MARKERS && has && !open && inner > 0 && <span className="tp-cnt" title={`${inner} directly inside`}>{formatCount(inner)}</span>}
       {info}
       <Markers r={r} rcm={rcm} onGoto={onGoto} />
     </>

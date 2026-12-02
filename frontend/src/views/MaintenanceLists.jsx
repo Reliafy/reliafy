@@ -48,7 +48,7 @@ import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Plot from "../components/Plot.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatBound, formatCount, formatNumber, formatPercent } from "../format.js";
 import {
   FORECAST_PERIODS, horizonText, money, moneyRange, periodLabels, rangeText, spareCover,
 } from "../maintenanceForecast.js";
@@ -69,6 +69,7 @@ import Panel from "../components/Panel.jsx";
 import Fold from "../components/ui/Fold.jsx";
 import { paramLabel } from "../paramLabels.js";
 import { modelDistId } from "../explorerModelSide.js";
+import { LEVEL_TEXT } from "../levels.js";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -553,7 +554,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
         {model && (
           <p className="lib-date mt-3">
             {model.distribution} fitted {fmtDate(model.fitted_on)} to {model.failures} failures and {model.suspensions} suspensions:{" "}
-            {(model.params || []).map((p) => `${paramLabel(modelDistId({ kind: model.distribution }), p.name)} ${Number(p.value).toPrecision(4)}`).join(", ")} ({model.unit || "days"}).{" "}
+            {(model.params || []).map((p) => `${paramLabel(modelDistId({ kind: model.distribution }), p.name)} ${formatNumber(p.value, { sig: 4 })}`).join(", ")} ({model.unit || "days"}).{" "}
             <Link to={`/models/m/${model.model_id}`}>Open the model</Link>
           </p>
         )}
@@ -611,7 +612,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
       .then((d) => { setData(d); setError(null); }).catch((e) => setError(e.message));
   }, [name, whatIf, unit, years, rate]);
   useEffect(() => { load(); }, [name]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const money = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  const money = (v) => formatCount(v);
   return (
     <Panel.Section title={`${label}: what the plan costs`} headingLevel={2} className="maint-card">
       {error && <div className="card error">{error}</div>}
@@ -695,10 +696,10 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         <>
           <ResultSummary
             sentence={data.n_forecast ? (
-              <>≈ <b>{formatNumber(data.expected)}</b> failures in the next <b>{horizon}</b> (likely {rangeText(data.interval)}).</>
+              <>≈ <b>{formatNumber(data.expected)}</b> failures in the next <b>{horizon}</b>.</>
             ) : data.headline}
             stats={[
-              data.n_forecast > 0 && { label: "Likely range (90% two-sided)", value: rangeText(data.interval), hint: "P5–P95, counting replacements that fail again" },
+              data.n_forecast > 0 && { label: "Likely range", value: formatBound(data.expected, { lower: data.interval?.[0], upper: data.interval?.[1] }) || rangeText(data.interval), hint: "P5–P95, counting replacements that fail again" },
               data.n_forecast > 0 && data.periods > 1 && { label: `Average a ${shown}`, value: `≈ ${formatNumber(data.expected / data.periods, { sig: 2 })}` },
               { label: "Positions forecast", value: `${data.n_forecast} of ${data.n_positions}` },
               budget && { label: "Budget", value: `≈ ${money(budget.expected, budget.currency)}`, hint: `likely ${moneyRange(budget.interval, budget.currency)}` },
@@ -728,7 +729,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
                 }}
                 download={`${name} — failure forecast`}
               />
-              <p className="rs-note">Whiskers: each {shown}’s likely range (90%).</p>
+              <p className="rs-note">Whiskers: each {shown}’s likely range ({LEVEL_TEXT}).</p>
             </>
           )}
 

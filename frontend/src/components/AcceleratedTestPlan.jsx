@@ -7,12 +7,13 @@ import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Assumptions, Choice, ComputeButton, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
 import { getAltModel } from "../api.js";
-import { formatNumber, formatPercent, formatWithUnit } from "../format.js";
+import { formatNumber, formatPercent, formatWithUnit, roundSig } from "../format.js";
 import { ACCENT, COLORWAY } from "../plotTheme.js";
 import { PLAN_DISTRIBUTIONS, PLAN_LIFE_MODELS, altPrefill, num } from "../testPlanning.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
+import { levelPct } from "../levels.js";
 
 const MODEL_OPTIONS = Object.fromEntries(Object.entries(PLAN_LIFE_MODELS).map(([k, v]) => [k, v.label]));
 const MODEL_HINT = {
@@ -28,13 +29,13 @@ const isCelsius = (u) => ["°c", "c", "degc", "celsius"].includes(String(u || ""
 const moveTemp = (v, toC) => {
   const t = Number(v);
   if (String(v).trim() === "" || !Number.isFinite(t)) return v;
-  return String(Number((toC ? t - 273.15 : t + 273.15).toPrecision(8)));
+  return String(roundSig(toC ? t - 273.15 : t + 273.15, 8));
 };
 // "40 °C is 313.15 K, as the model reads it", for a use stress typed in °C.
 export function kelvinNote(useStress, stressUnit) {
   const t = Number(useStress);
   if (!isCelsius(stressUnit) || String(useStress).trim() === "" || !Number.isFinite(t)) return null;
-  return `${t} °C is ${Number((t + 273.15).toPrecision(8))} K, as the model reads it.`;
+  return `${t} °C is ${formatNumber(t + 273.15, { sig: 8 })} K, as the model reads it.`;
 }
 // A worked example: a part lasting about 6,500 hours (B10) at 50 °C, tested
 // up to 120 °C.
@@ -50,7 +51,7 @@ const EXAMPLE = {
 };
 
 // A carried use stress as the field shows it: 313.15, not 313.15000000000003.
-const planningUse = (v) => String(Number(Number(v).toPrecision(8)));
+const planningUse = (v) => String(roundSig(Number(v), 8));
 
 const list = (s) => String(s || "").split(/[,\s]+/).filter(Boolean).map(Number);
 
@@ -161,7 +162,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
     { label: "Lowest stress", value: `${formatNumber(result.rows[0].stress, { sig: 4 })}${su}` },
     { label: "Units", value: formatNumber(Math.round(result.rows.reduce((t, r) => t + r.units, 0)), { sig: 7 }) },
     { label: "Expected failures", value: formatNumber(result.total_expected_failures) },
-    { label: `Within a factor of (${formatPercent(result.confidence)} two-sided)`, value: formatNumber(result.precision) },
+    { label: `Within a factor of (${levelPct(result.confidence)} two-sided)`, value: formatNumber(result.precision) },
   ];
   const alt = result?.alternatives?.[0];
   // The answer on screen came from the other mode's form.

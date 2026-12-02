@@ -1,10 +1,11 @@
 // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel… and Export…):
 // what the preview says about a file checked by the server (backend/maintenance/hierarchy.py).
 // Pure functions, tested in treeSheet.test.js; TreeSheetPane.jsx shows them.
+import { formatCount } from "./format.js";
 
 export const ACCEPT = ".xlsx,.xlsm,.csv";
 
-const n = (count, one, many = `${one}s`) => `${Number(count || 0).toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count || 0)} ${count === 1 ? one : many}`;
 
 // The preview's count lines, in order, leaving out what's nought: [{key, text}].
 export function previewLines(r) {
@@ -42,8 +43,8 @@ export function roomText(r) {
   const adding = lim.adding || 0;
   if (!adding) return null;
   return lim.fits
-    ? `Fits: adds ${n(adding, "position")}, with room for ${(lim.room - adding).toLocaleString("en-AU")} more.`
-    : `Doesn't fit: adds ${n(adding, "position")}, and there's room for ${lim.room.toLocaleString("en-AU")}.`;
+    ? `Fits: adds ${n(adding, "position")}, with room for ${formatCount(lim.room - adding)} more.`
+    : `Doesn't fit: adds ${n(adding, "position")}, and there's room for ${formatCount(lim.room)}.`;
 }
 
 // Where a problem or a note is: "Row 5", "Locations, row 3", or the file as a whole ("File").

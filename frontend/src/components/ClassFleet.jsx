@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getClassFleet, getConditionBelow } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { belowAnswer, fleetAnswer } from "../joint.js";
 import WhereItLives from "./ui/WhereItLives.jsx";
 import { tabPlace } from "../explorerTabs.js";
 import { RiskTable, rankColumn, riskOrder } from "./model/RiskTable.jsx";
 import PositionRisk from "./PositionRisk.jsx";
 import "./ClassFleet.css";
+import { LEVEL_TEXT } from "../levels.js";
 
 // A class's fleet, beside the Explorer's tree arranged by Classes: every
 // position whose fitted item is of the class (or a class inside it) as one
@@ -118,7 +119,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
           <RiskTable rows={rows} labels={labels} unit={mine.age_unit} lead={lead} selected={unitId} onPick={setChosen}
                      whyNot={(r) => (r.model || !r.item ? r.why : null)} first={own}
                      empty={below
-                       ? `No position here or below has condition monitoring yet (of ${(mine.below || 0).toLocaleString("en-AU")} below). Add a condition measurement point and link a condition and life model in ${tabPlace("models")}.`
+                       ? `No position here or below has condition monitoring yet (of ${formatCount(mine.below || 0)} below). Add a condition measurement point and link a condition and life model in ${tabPlace("models")}.`
                        : "No position has an item of this class fitted."} />
         </div>
         {mine.note && <p className="hint cf-note">{mine.note}</p>}
@@ -128,7 +129,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
             condition and life model linked to the position
             {mine.models.length === 1 ? <> (<Link to={mine.models[0].path}>{mine.models[0].name}</Link>)</> : ""}.
             {below ? " Each chance is that position's own: they aren't added up, because chances of failing don't sum." : ""}
-            {" "}“At least” on the median life left is a 90% lower bound (one-sided). “&gt; 99.9%” means very likely, not certain.
+            {" "}“At least” on the median life left is a {LEVEL_TEXT} lower bound (one-sided). “&gt; 99.9%” means very likely, not certain.
           </p>
         )}
       </section>

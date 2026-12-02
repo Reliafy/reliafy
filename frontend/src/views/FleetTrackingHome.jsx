@@ -13,10 +13,10 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { useRoles } from "../RolesProvider.jsx";
 import WatchedBandsNote from "../components/WatchedBandsNote.jsx";
+import { formatCount } from "../format.js";
 
 
-const fmt = (v) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
+const fmt = (v) => formatCount(v);
 
 // Health-chip strip for one tracked fleet (mirrors the item badges).
 function HealthChips({ tracking }) {
