@@ -92,10 +92,11 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Guard (stage 2):** `secondary-colour` in `mutedTextGuard.baseline.json` is now the component allow-list: each stylesheet with its count and the reason (which component's parts). It counts `text-tertiary` too. A stylesheet not on the list fails on any grey text colour; one on it fails above its count, and asks for the count to come down when it shrinks.
 - **Size:** medium.
 
-### 8. Headings and page headers: `planned` (priority 5)
+### 8. Headings and page headers: `in progress` (priority 5)
 
-- **Use:** `PageHeader` on every page (existing); `CardHeader` and `Section` for headings in a card (existing); a small link button is `Button` with `variant="link"` and `size="sm"` (`.link.sm`, existing).
-- **Retire:** about 77 heading classes (`mf-card-title`, `lib-h`, `ml-h`, `demo-h`, …); hand-built page headers and breadcrumbs (AltNewPage, RecurrentNewPage, DegradationNewPage, ReliabilityAgent, ApiDocsPage, StrategyAnalysisPage, ComingSoon, PublicLibraryPage); the breadcrumbs `tt-crumb`, `rw-crumbs`, `rsw-crumbs`; `crumb-link` used as a small link button in maintenance files.
+- **Use:** `PageHeader` on every page (existing); `Breadcrumbs` (built, [`components/Breadcrumbs.md`](components/Breadcrumbs.md)), the one breadcrumb PageHeader draws, used alone only inside a pane with no page header (the Explorer's panel heading, the RCM worksheets' way up); `CardHeader` and `Section` for headings in a card (existing); a small link button is `Button` with `variant="link"` and `size="sm"` (`.link.sm`, existing).
+- **Done (December 2026):** the hand-built page headers and breadcrumbs in AltNewPage, RecurrentNewPage, DegradationNewPage, ReliabilityAgent (its POC label is now a `Chip`), ApiDocsPage, StrategyAnalysisPage (its load-failed state) and PublicLibraryPage, and the share page's kicker line (PublicArtifact), are on `PageHeader`; ComingSoon was unused and is gone. The breadcrumbs `tt-crumb`, `rw-crumbs` and `rsw-crumbs` are on `Breadcrumbs`, their CSS gone with the old `.crumb` rules in `index.css`. `crumb-link` as a small link button (eight maintenance files) is `Button variant="link" size="sm"`. `headingsGuard.test.js` fails on a page-level `<h1>` outside PageHeader (the public site's articles, the sign-in pages and the FMEA print layout are listed with their reasons), a hand-built breadcrumb, the retired classes, or `crumb-link` outside Breadcrumbs.
+- **Left:** the one-off heading classes (`lib-h`, `ml-h`, `demo-h`, `mission-k`, `maint-sub`, …: 153 uses in 69 files when the guard came in) onto `CardHeader`, `Section` or `Panel.Section`, keeping the levels (h1 page, h2 sections, h3 within) and the type tokens. `headingsGuard.baseline.json` is the ratchet: it may only shrink.
 - **Size:** medium.
 
 ### 9. Tree views: `in progress` (priority 2 for the maintenance trees, then 5)

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import Breadcrumbs from "./Breadcrumbs.jsx";
 import OverflowMenu from "../OverflowMenu.jsx";
 import CopyIdItem from "../CopyId.jsx";
 
@@ -6,7 +6,8 @@ import CopyIdItem from "../CopyId.jsx";
 // line, and actions on the right — one primary (the next step), the rest
 // secondary, and a ⋯ menu that also holds "Copy ID".
 //
-//   crumbs    [{ label, to }] — the parents only; the title names the page
+//   crumbs    [{ label, to | onClick }] — the parents only; the title names
+//             the page (drawn by ui/Breadcrumbs)
 //   title     node — the item's name
 //   badges    node — chips after the title (Sample, Shared, Unsaved)
 //   meta      node — one muted line (kind, unit, when saved)
@@ -20,22 +21,7 @@ export default function PageHeader({ crumbs = [], title, badges, meta, primary, 
   return (
     <header className={"page-header" + (className ? " " + className : "")}>
       <div className="ph-main">
-        {crumbs.length > 0 && (
-          <nav className="crumb" aria-label="Breadcrumb">
-            {crumbs.map((c, i) => (
-              <span key={i}>
-                {i > 0 && <span className="crumb-sep" aria-hidden="true"> / </span>}
-                {c.to ? (
-                  <Link className="crumb-link" to={c.to}>{c.label}</Link>
-                ) : c.onClick ? (
-                  <button type="button" className="crumb-link" onClick={c.onClick}>{c.label}</button>
-                ) : (
-                  <span>{c.label}</span>
-                )}
-              </span>
-            ))}
-          </nav>
-        )}
+        <Breadcrumbs items={crumbs} />
         <div className="title-row">
           <h1>{title}</h1>
           {badges}

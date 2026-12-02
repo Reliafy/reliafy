@@ -26,6 +26,7 @@ import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import { InlineError } from "../components/ui/Callout.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
 
 // New degradation model (/models/degradation/new) — a two-step page: (1) pick
 // a saved dataset, or upload a file (saved first as a dataset, with how its
@@ -240,16 +241,11 @@ export default function DegradationNewPage() {
 
   return (
     <div className="app">
-      <header>
-        <div>
-          <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Models</button> /{" "}
-            <button className="crumb-link" onClick={() => navigate("/models/degradation")}>Degradation</button> /{" "}
-            <b>New model</b>
-          </div>
-          <h1>Fit a degradation model</h1>
-        </div>
-      </header>
+      <PageHeader
+        crumbs={[{ label: "Models", to: "/models" }, { label: "Degradation", to: "/models/degradation" }]}
+        title="Fit a degradation model"
+        meta="Pick readings taken over time, say the level that counts as a failure, then fit and save."
+      />
 
       <div className="card fit-flow">
         <div className="fit-flow-head">{stepper}</div>

@@ -1760,42 +1760,7 @@ header p {
 /* A page's description under its meta line (a position's): folded, with Show all. */
 .page-header .ph-desc { margin-top: var(--space-1-5); max-width: 72ch; }
 .page-header .ph-desc .clampl-text { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text-secondary); }
-.crumb-sep { color: var(--text-tertiary); }
 .ph-chips { margin-top: var(--space-2); }
-
-/* Breadcrumb above a page title. */
-.crumb {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  margin-bottom: var(--space-2);
-  font-weight: 500;
-}
-
-.crumb b {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.crumb-link {
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  font: inherit;
-  color: var(--text-secondary);
-  cursor: pointer;
-  letter-spacing: inherit;
-  text-decoration: none;
-}
-
-/* Text-link hover: darken + underline, never the global dark-blue button fill
-   (:not(:disabled) beats that rule). */
-.crumb-link:hover:not(:disabled) {
-  background: none;
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 /* Title + distribution pill on the model-detail header. */
 .title-row {
@@ -7204,14 +7169,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 /* First-run intro card (Modelling dashboard) */
 
 /* ---- Reliability Agent — chat UX ------------------------------------------ */
-.agent-poc {
-  font-size: var(--fs-12);
-  vertical-align: middle;
-  padding: var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--accent-subtle);
-  color: var(--accent-text);
-}
 /* Fill the viewport: thread scrolls, composer pinned at the bottom. */
 /* Full-height page: header + chat (scrolls) + composer pinned to the bottom,
    like .rbd-app. Overrides .app's tall padding so it fits the viewport. */

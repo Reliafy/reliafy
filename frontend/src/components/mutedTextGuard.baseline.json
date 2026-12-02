@@ -127,8 +127,8 @@
       "why": "RCM study worksheet grid: toolbar icon button, chip count, column header, dimmed rows, row icons, blank-name placeholder, stale check, details field label, Markdown blockquote."
     },
     "components/RcmWorksheet.css": {
-      "n": 27,
-      "why": "RCM worksheet grid: toolbar icon button, chip count, column header, dimmed rows, row/task/list icons and the notes mark, close button, stale check, +N tasks, blank and empty placeholders, input placeholder, evidence label, Markdown blockquote, dropped input, chip-row sublabel. Crumbs, rim-before headings and rw-sl (8) are left for role 8."
+      "n": 23,
+      "why": "RCM worksheet grid: toolbar icon button, chip count, column header, dimmed rows, row/task/list icons and the notes mark, close button, stale check, +N tasks, blank and empty placeholders, input placeholder, evidence label, Markdown blockquote, dropped input, chip-row sublabel. The rim-before headings and rw-sl are left for role 8 (the way up is ui/Breadcrumbs now)."
     },
     "components/ReadingsTable.css": {
       "n": 3,
@@ -182,6 +182,10 @@
       "n": 1,
       "why": "Model frame calculator: the covariate inputs' labels."
     },
+    "components/ui/Breadcrumbs.css": {
+      "n": 2,
+      "why": "Breadcrumbs: the steps' grey and the \"/\" separator (the breadcrumb's own parts; PageHeader and the panes draw it)."
+    },
     "components/ui/EmptyState.css": {
       "n": 5,
       "why": "EmptyState: body, list, none line, more line and the inline form."
@@ -199,16 +203,16 @@
       "why": "WhereItLives: the component's note."
     },
     "index.css": {
-      "n": 180,
-      "why": "Shared components whose styles live here: sidebar and nav (items, labels, chevrons, sign-out), Field (label, optional mark, aside, help, placeholders, disabled and addon controls, DateTimeInput, InputGroup's reads-as), Select (trigger, placeholder, chevron, option hint, group, no-match row), tabs and Segmented, buttons (ghost, back link, more, modal close, HelpLink, icon buttons), chips and pills, Panel section count and tip, toolbar count, Stepper, drop zone, key figures, ChoiceTile, the card's note variant, the ⋯ row menu, ConfirmProvider's footer and the character count, ResultSummary, the RCM tree's chevron, placeholder and add, the RBD canvas nodes (scaled text) and RBD panel parts (result labels, rank column, fact keys, toolbar caret, save status, disabled states), chart parts (spark axis and caption, plot toolbar), rendered Markdown (blog, chat and guide blockquotes, captions, table heads), chat tool chips and typing status, price unit suffixes and billing table cells, site footer and landing nav links, the 16px marketing ledes (no muted size at 16px), reference-page chips, ids and fact keys, Excel import parts (row numbers, chips, unset state), reading and fleet off/unused states. Headings and crumbs (header p, page-header meta and description, crumbs, card-sub, choice-tiles-head, api-fields-h, guide/help group heads, trk-readings-h, rbd-split-sub, blog-back, Markdown h4) are left for role 8."
+      "n": 176,
+      "why": "Shared components whose styles live here: sidebar and nav (items, labels, chevrons, sign-out), Field (label, optional mark, aside, help, placeholders, disabled and addon controls, DateTimeInput, InputGroup's reads-as), Select (trigger, placeholder, chevron, option hint, group, no-match row), tabs and Segmented, buttons (ghost, back link, more, modal close, HelpLink, icon buttons), chips and pills, Panel section count and tip, toolbar count, Stepper, drop zone, key figures, ChoiceTile, the card's note variant, the ⋯ row menu, ConfirmProvider's footer and the character count, ResultSummary, the RCM tree's chevron, placeholder and add, the RBD canvas nodes (scaled text) and RBD panel parts (result labels, rank column, fact keys, toolbar caret, save status, disabled states), chart parts (spark axis and caption, plot toolbar), rendered Markdown (blog, chat and guide blockquotes, captions, table heads), chat tool chips and typing status, price unit suffixes and billing table cells, site footer and landing nav links, the 16px marketing ledes (no muted size at 16px), reference-page chips, ids and fact keys, Excel import parts (row numbers, chips, unset state), reading and fleet off/unused states. Headings and crumbs (header p, page-header meta and description, card-sub, choice-tiles-head, api-fields-h, guide/help group heads, trk-readings-h, rbd-split-sub, blog-back, Markdown h4) are left for role 8."
     },
     "table.css": {
       "n": 1,
       "why": "Table: the row-actions cell (lib-acts)."
     },
     "views/AssetExplorer.css": {
-      "n": 22,
-      "why": "Explorer tree: toolbar icon and add-row buttons, pin-gap marker, dimmed and no-standard rows, row icons, mini chips, ⋯ button, empty-cell hint, menu group label and counts, unpin button, drag grip and ghost, move dialog status (turns red when refused), here pill, move arrows. The tt-crumb links (2) are left for role 8."
+      "n": 20,
+      "why": "Explorer tree: toolbar icon and add-row buttons, pin-gap marker, dimmed and no-standard rows, row icons, mini chips, ⋯ button, empty-cell hint, menu group label and counts, unpin button, drag grip and ghost, move dialog status (turns red when refused), here pill, move arrows."
     },
     "views/DataModelPage.css": {
       "n": 1,

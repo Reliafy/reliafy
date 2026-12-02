@@ -27,6 +27,7 @@ import Callout from "./ui/Callout.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import Button from "./ui/Button.jsx";
 
 // A measuring point, or a sensor channel, open in full inside the Explorer's
 // Measurements tab (?tab=measurements&point=<id> or &channel=<id>): the tree
@@ -231,7 +232,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
             </ul>
           ) : (
             <p className="text-muted">
-              Not set yet. {readable ? <button type="button" className="crumb-link" onClick={() => setModal("read")}>Record the value it&apos;s set to</button> : "Record the value it's set to"}{workOrders ? ", or record it from the work order that sets it." : "."}
+              Not set yet. {readable ? <Button variant="link" size="sm" onClick={() => setModal("read")}>Record the value it&apos;s set to</Button> : "Record the value it's set to"}{workOrders ? ", or record it from the work order that sets it." : "."}
             </p>
           )}
         </Panel.Section>

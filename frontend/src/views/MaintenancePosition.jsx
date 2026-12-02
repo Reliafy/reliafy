@@ -72,6 +72,7 @@ import { typedNumber } from "../typedNumber.js";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Button from "../components/ui/Button.jsx";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -236,7 +237,7 @@ export default function MaintenancePosition() {
                   <td className="text-muted sm">{m.failure || "—"}</td>
                   <td className="text-muted sm">{m.consequence || "—"}</td>
                   <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>
-                  <td><button className="crumb-link" onClick={() => setModal({ mode: m })}>Edit</button></td>
+                  <td><Button variant="link" size="sm" onClick={() => setModal({ mode: m })}>Edit</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -566,8 +567,8 @@ function PartsListCard({ p, onChanged }) {
                     keep {e.min_on_hand}; {e.usable_on_hand} usable{e.short ? " (short)" : ""}</div>}</td>
                 <td className="text-muted sm" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
                 <td>
-                  <button className="crumb-link" onClick={() => setModal(e)}>Edit</button>{" "}
-                  <button className="crumb-link" onClick={() => remove(e)}>remove</button>
+                  <Button variant="link" size="sm" onClick={() => setModal(e)}>Edit</Button>{" "}
+                  <Button variant="link" size="sm" onClick={() => remove(e)}>remove</Button>
                 </td>
               </tr>
             ))}
@@ -611,13 +612,13 @@ function ConnectionsCard({ p, onChanged }) {
             <li key={c.id}>From <Link to={`/asset-register/positions/${c.from.id}`}>{c.from.name}</Link>
               <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${c.from.name} → ${p.name}`} onChanged={onChanged} />{" "}
-              <button className="crumb-link" onClick={() => act(() => disconnectPositions(c.id))}>remove</button></li>
+              <Button variant="link" size="sm" onClick={() => act(() => disconnectPositions(c.id))}>remove</Button></li>
           ))}
           {downstream.map((c) => (
             <li key={c.id}>To <Link to={`/asset-register/positions/${c.to.id}`}>{c.to.name}</Link>
               <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${p.name} → ${c.to.name}`} onChanged={onChanged} />{" "}
-              <button className="crumb-link" onClick={() => act(() => disconnectPositions(c.id))}>remove</button></li>
+              <Button variant="link" size="sm" onClick={() => act(() => disconnectPositions(c.id))}>remove</Button></li>
           ))}
         </ul>
       )}

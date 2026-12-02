@@ -19,6 +19,7 @@ import { createRecent } from "../recentCache.js";
 import { withFullPage } from "../panelMenu.js";
 import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
+import Breadcrumbs from "./ui/Breadcrumbs.jsx";
 import "./TreeDetail.css";
 
 // The Parts and stock and Classes tabs' bodies (the pages they were, with their
@@ -213,15 +214,10 @@ export function SlimHeader({
         {(crumbs.length > 0 || message) && (
           <div className="tt-sub">
             {crumbs.length > 0 && (
-              <nav className="crumb tt-crumb" aria-label="Breadcrumb">
-                {crumbs.map((c, i) => (
-                  <span key={c.key}>
-                    {i > 0 && <span className="crumb-sep" aria-hidden="true"> / </span>}
-                    <button type="button" className={"crumb-link" + (c.above ? " crumb-above" : "")}
-                            title={c.above ? `${c.label}: pin this branch instead` : c.label} onClick={() => onCrumb(c.key)}>{c.label}</button>
-                  </span>
-                ))}
-              </nav>
+              <Breadcrumbs size="sm" fit="shrink" items={crumbs.map((c) => ({
+                key: c.key, label: c.label, onClick: () => onCrumb(c.key),
+                title: c.above ? `${c.label}: pin this branch instead` : c.label,
+              }))} />
             )}
             {message}
           </div>

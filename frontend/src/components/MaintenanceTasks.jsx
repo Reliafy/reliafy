@@ -29,6 +29,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import Panel from "./Panel.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
 
 // What a task on each kind of subject is for, under the Add task form.
 const SUBJECT_NOTES = {
@@ -78,15 +79,15 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
           .filter(Boolean).join(" · ")}</div></td>
       <td className="text-muted sm">{everyText(t)}</td>
       <td className="text-muted sm">
-        <button type="button" className="crumb-link" title="When was it last done?" onClick={() => setModal({ lastDone: t })}>
+        <Button variant="link" size="sm" title="When was it last done?" onClick={() => setModal({ lastDone: t })}>
           {t.last_done ? fmtDate(t.last_done) : "set"}
-        </button>
+        </Button>
       </td>
       <td><DueChip task={t} />{t.proposal && <div><span className="maint-badge">change proposed</span></div>}</td>
       {workOrders && <td>{t.open_work_order
         ? <Link to={`/maintenance/work-orders/${t.open_work_order.id}`}>#{t.open_work_order.number}</Link>
         : <button className="secondary" onClick={() => workOrderFor(t)}>Create</button>}</td>}
-      <td><button className="crumb-link" onClick={() => setModal({ task: t })}>Edit</button></td>
+      <td><Button variant="link" size="sm" onClick={() => setModal({ task: t })}>Edit</Button></td>
     </tr>
   ));
 

@@ -376,20 +376,6 @@
   border-radius: var(--radius-sm);
 }
 
-.td .crumb button.crumb-link {
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  color: var(--accent-text);
-  font-weight: 500;
-  font-size: inherit;
-}
-
-.td .crumb button.crumb-link:hover:not(:disabled) {
-  background: none;
-  text-decoration: underline;
-}
 
 
 .td .td-back {
@@ -629,38 +615,7 @@ button.rw-cklink {
   padding: var(--space-0-5) 0;
 }
 .tt-sub { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
-.tt-sub .tt-crumb { flex: 0 1 auto; }
-/* The way up, small: each step shrinks (the nearest one last) so every step
-   stays on show and can be clicked; the full name is in its tooltip. */
-.tt-crumb {
-  display: flex;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--fs-12);
-  line-height: var(--lh-12);
-  white-space: nowrap;
-}
-.tt-crumb > span { display: flex; flex: 0 4 auto; min-width: 2em; }
-.tt-crumb > span:last-child { flex-shrink: 1; min-width: 3em; }
-.tt-crumb .crumb-sep { flex: none; white-space: pre; }
-.tt-crumb button.crumb-link {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  color: var(--text-secondary);
-  font-weight: 500;
-  font-size: inherit;
-}
-.tt-crumb button.crumb-link:hover:not(:disabled) {
-  background: none;
-  color: var(--accent-text);
-  text-decoration: underline;
-}
+.tt-sub > .crumb { flex: 0 1 auto; }
 .tt-name-row {
   display: flex;
   align-items: center;
@@ -721,8 +676,6 @@ button.rw-cklink {
 .td-head .tt-tabs { min-height: 40px; }
 .td-head .tt-tabs .tab:first-child { padding-left: 0; }
 .td > .td-head:first-child { margin-top: calc(-1 * var(--space-5)); }
-.td-head .tt-crumb button.crumb-link { color: var(--text-secondary); }
-.td-head .tt-crumb button.crumb-link:hover:not(:disabled) { color: var(--accent-text); }
 @media (max-width: 720px) {
   .tx.phone .td-head { margin: 0 calc(-1 * var(--space-4)) var(--space-3); padding: 0 var(--space-4); }
   .tx.phone .td > .td-head:first-child { margin-top: calc(-1 * var(--space-4)); }

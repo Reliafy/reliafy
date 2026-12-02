@@ -16,6 +16,8 @@ import { relativeTime } from "../instrument.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
+import Chip from "../components/ui/Chip.jsx";
 
 // A conversational chat with the Reliability Agent (Anthropic Managed Agents).
 // The agent assesses the task, builds the solution with surpyval/repyability in
@@ -269,38 +271,25 @@ export default function ReliabilityAgent() {
 
   return (
     <div className="app agent-page">
-      <header>
-        <div>
-          {view === "chat" && (
-            <div className="crumb">
-              <button className="crumb-link" onClick={backToList}>Reliability Agent</button> /{" "}
-              <b>Chat</b>
-            </div>
-          )}
-          <h1>Reliability Agent <span className="agent-poc">POC</span></h1>
-          {view === "list" && info?.enabled && (
-            <p className="text-muted m-0">
-              Analyse data, fit models, and build RBDs — each run is saved here to reopen or continue.
-            </p>
-          )}
-          {!info?.enabled && (
-            <p className="text-muted m-0">
-              Not configured yet — set ANTHROPIC_API_KEY on the server to enable.
-            </p>
-          )}
-        </div>
-        <div className="row" style={{ margin: 0, gap: "0.6rem", alignItems: "center" }}>
+      <PageHeader
+        crumbs={view === "chat" ? [{ label: "Reliability Agent", onClick: backToList }] : []}
+        title={view === "chat" ? "Chat" : "Reliability Agent"}
+        badges={<Chip tone="accent">POC</Chip>}
+        meta={!info?.enabled ? "Not configured yet — set ANTHROPIC_API_KEY on the server to enable."
+          : view === "list" ? "Analyse data, fit models, and build RBDs — each run is saved here to reopen or continue."
+          : null}
+        actions={<>
           {credit != null && info?.billing_enabled && (
             <span className="text-muted m-0">{credit} credits</span>
           )}
           {view === "chat" && (
             <button className="secondary" onClick={backToList} disabled={busy}>← All chats</button>
           )}
-          {info?.enabled && !upgradeRequired && (
-            <button onClick={newChat} disabled={busy}>New chat</button>
-          )}
-        </div>
-      </header>
+        </>}
+        primary={info?.enabled && !upgradeRequired ? (
+          <button onClick={newChat} disabled={busy}>New chat</button>
+        ) : null}
+      />
 
       {upgradeRequired && (
         <div className="card agent-upgrade">

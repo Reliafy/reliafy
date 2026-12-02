@@ -19,6 +19,7 @@ import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
 
@@ -41,8 +42,8 @@ const structureRow = ({ onEdit, onRemove, parentOf }) => (node, { key, primary }
       {node.more && <span className="text-muted">(more not shown)</span>}
       {parentId && (onEdit || onRemove) && (
         <span className="maint-chip-actions">
-          {onEdit && <button type="button" className="crumb-link" onClick={() => onEdit({ parentId, node })}>edit</button>}
-          {onRemove && <button type="button" className="crumb-link" onClick={() => onRemove({ parentId, node })}>remove</button>}
+          {onEdit && <Button variant="link" size="sm" onClick={() => onEdit({ parentId, node })}>edit</Button>}
+          {onRemove && <Button variant="link" size="sm" onClick={() => onRemove({ parentId, node })}>remove</Button>}
         </span>
       )}
     </>
@@ -259,10 +260,10 @@ export function LevelsModal({ onClose, onDone }) {
             <li key={i}>
               <TextInput aria-label={`Level ${i + 1}`} value={r.name} maxLength={60} onChange={(e) => set(i, e.target.value)} />
               <span className="text-muted">{r.parts ? `${r.parts} part${r.parts === 1 ? "" : "s"}` : ""}</span>
-              <button className="crumb-link" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
-              <button className="crumb-link" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-              <button className="crumb-link" disabled={r.parts > 0} aria-label={`Remove ${r.name || "this level"}`}
-                      title={r.parts > 0 ? "Parts are at this level" : "Remove"} onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</button>
+              <Button variant="link" size="sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</Button>
+              <Button variant="link" size="sm" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</Button>
+              <Button variant="link" size="sm" disabled={r.parts > 0} aria-label={`Remove ${r.name || "this level"}`}
+                      title={r.parts > 0 ? "Parts are at this level" : "Remove"} onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</Button>
             </li>
           ))}
         </ol>
