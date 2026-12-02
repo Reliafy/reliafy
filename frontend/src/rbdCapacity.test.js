@@ -26,6 +26,8 @@ test("summary and presence", () => {
   assert.equal(capacitySummary([{ value: 200, probability: 0.1 }, { value: 250, probability: 0.9 }]), "2 levels, up to 250");
   assert.equal(hasCapacity({ nodes: [{ data: {} }, { data: { capacity: 5 } }] }), true);
   assert.equal(hasCapacity({ nodes: [{ data: { capacity: [] } }] }), false);
+  // A degrading block's stages carry the capacity.
+  assert.equal(hasCapacity({ nodes: [{ data: { model: { kind: "degrading", stages: [] } } }] }), true);
 });
 
 test("production sentence", () => {

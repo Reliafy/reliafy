@@ -273,6 +273,10 @@ it by phase. A changeover switch belongs in a standby group's start chance, not 
 shape per time unit, beta rate per wear unit) or wiener (mu, sigma), threshold, y0?, unit, level_unit?}. \
 current_state {block: {level: 9.6}} starts it from today's measured wear (its age then doesn't matter); a wear \
 block in a unit of use (tonnes) runs in a mission whose phases count it (usage).
+- Degrading block (a part that runs at full output, then a lower one once worn, then fails): model = {stages: \
+[{capacity: 100, model: {...}}, {capacity: 50, model: {...}}]}, 1 to 6 stages, each life as any block's. Its \
+reliability is the chance it is in any stage (exact; repairable diagrams repair it back to stage 1); the \
+production availability counts each stage's capacity, so give the block no capacity of its own.
 - Condition and life block (non-repairable diagrams only, one component block per unit): model = \
 {saved_model_id: <joint model id>, joint_unit: {id: <running unit id>}} or joint_unit {age, readings: [[age, \
 value], ...], covariates}. The block runs from its unit's age now: at mission time t its reliability is the \

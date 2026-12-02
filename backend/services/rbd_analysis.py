@@ -684,6 +684,19 @@ def _build_distribution(
             raise AnalysisError(str(exc)) from None
     if rbd_wear.is_wear(model):
         return _wear_reliability(model, where)
+    from backend.services import rbd_degrading
+
+    if rbd_degrading.is_degrading(model):
+        # Stages of lower capacity before it fails (RePyability's DegradingNode): each stage's life
+        # built as a block's.
+        if any(rbd_degrading.is_degrading(s.get("model")) for s in model.get("stages") or []
+               if isinstance(s, dict)):
+            raise AnalysisError(f"{where}: a stage's life can't itself be a degrading block.")
+        try:
+            return rbd_degrading.build(
+                model, where, lambda m, w: _build_distribution(m, w, resolve_model, cov_values))
+        except rbd_degrading.DegradingError as exc:
+            raise AnalysisError(str(exc)) from None
     if model.get("kind") == "regression":
         # A model in another unit of the same kind is read on the diagram's clock (model_units).
         return model_units.wrap(_ph_reliability(model, where, resolve_model, cov_values), model)

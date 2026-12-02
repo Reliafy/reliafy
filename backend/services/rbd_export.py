@@ -542,6 +542,10 @@ class _Script:
 
         if rbd_wear.is_wear(spec):
             return self.wear(spec, label, var, prefix_comment)
+        from backend.services import rbd_degrading
+
+        if rbd_degrading.is_degrading(spec):
+            return self.degrading(spec, label, var, prefix_comment)
         recipe = bayes_recipe(spec, self.resolve_model)
         conv = model_units.conversion(spec, self.unit) if model_units.convertible_kind(spec) else None
         if recipe is not None:
@@ -669,6 +673,26 @@ class _Script:
             self.lines.append(f"{var} = PerfectReliability")
             return var, None
         return expr, None
+
+    def degrading(self, spec, label, var, prefix_comment: str = "") -> str:
+        """A degrading block: RePyability's DegradingNode of its stages, each a capacity and the life
+        it spends in it (as the app builds it, rbd_degrading)."""
+        from backend.services import rbd_degrading
+
+        try:
+            stages = rbd_degrading.stages(spec, label)
+        except rbd_degrading.DegradingError as exc:
+            return self.missing(var, str(exc), label)
+        self.comment(f"{prefix_comment or label}: degrades through {len(stages)} stage(s), each a capacity and "
+                     "the time it spends there; it fails when the last ends.")
+        parts = []
+        for i, stage in enumerate(stages, start=1):
+            stage_var = self.dist(stage["model"], f"{label} stage {i}", self.names.make(f"{var}_stage_{i}"),
+                                  f"{label}, stage {i} (capacity {stage['capacity']:g})")
+            parts.append(f"({stage['capacity']!r}, {stage_var})")
+        self.imports.add("DegradingNode")
+        self.lines.append(f"{var} = DegradingNode([{', '.join(parts)}])")
+        return var
 
     def wear(self, spec, label, var, prefix_comment: str = "") -> str:
         """A wear-process block: SurPyval's gamma or Wiener process to its limit, its rates per diagram

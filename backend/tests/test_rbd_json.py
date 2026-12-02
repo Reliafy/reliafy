@@ -466,7 +466,7 @@ def test_what_reliafy_cant_hold_is_listed_and_left_without_a_model():
     )
     [d] = _import(rbd.to_json())
     notes = " ".join(d.warnings)
-    assert "capacities" not in notes and "MGL" not in notes
+    assert "capacities of" not in notes and "MGL" not in notes
     # MGL on a pair is the beta factor (#84): it comes across as a group.
     assert [g["beta"] for g in d.graph["ccf_groups"]] == [0.1]
     # Capacities come onto the blocks drawn for them (#122).
@@ -476,7 +476,10 @@ def test_what_reliafy_cant_hold_is_listed_and_left_without_a_model():
     assert "“c” was imported without" not in notes
     c = next(n for n in d.graph["nodes"] if n["id"] == "c" or n["data"].get("label") == "c")
     assert c["data"]["model"]["distribution_id"] == "uniform"
-    assert "“deg” was imported without a non-repairable model — its model is a degrading" in notes
+    # A degrading block comes across with its stages; its own capacity (the stages give it) is left out.
+    deg = next(n for n in d.graph["nodes"] if n["data"].get("label") == "deg")
+    assert deg["data"]["model"]["kind"] == "degrading" and len(deg["data"]["model"]["stages"]) == 2
+    assert "capacity" not in deg["data"] and "“deg” is a degrading block" in notes
     # Two of three running (#84): a standby block with k = 2 and one spare.
     two = next(n for n in d.graph["nodes"] if n["data"].get("label") == "two")
     assert two["type"] == "standby" and two["data"]["k"] == 2 and two["data"]["spares"] == 1

@@ -2,6 +2,7 @@
 // "Weibull · η 4,000 h · β 2" on the block, and the means the block dialog
 // echoes under its inputs. Display only: the analysis reads the parameters.
 import { formatNumber } from "../format.js";
+import { stagesSummary } from "../rbdDegrading.js";
 import { jointBlockLine } from "../joint.js";
 import { oneShotLine } from "../oneShot.js";
 import { wearLine } from "../wear.js";
@@ -101,6 +102,7 @@ export function lifeLine(model, unit, { short = false, repairable = false } = {}
   if (model.kind === "joint") return jointBlockLine(model, u); // a condition-based unit
   if (model.kind === "per_demand") return oneShotLine(model); // a chance per demand
   if (model.kind === "wear") return wearLine(model); // wear to a limit
+  if (model.kind === "degrading") return `Degrading · ${stagesSummary(model)}`; // stages of lower capacity
   if (model.kind === "repairable") return repairableLine(model); // a fitted repairable model (#367)
   const k = distKey(model);
   if (k === "mixture") return model.distribution || "Mixture of failure modes"; // #318

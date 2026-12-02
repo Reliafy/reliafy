@@ -82,6 +82,7 @@ _CHUNK_ELEMENTS = 2_000_000
 
 # Why a block didn't carry uncertainty — shown to the user.
 _HAND_ENTERED = "hand-entered parameters"
+_DEGRADING = "a degrading block: its stages are held at their point values for now"
 _REGRESSION = "regression (covariate) model — kept at its fitted curve"
 _NONPARAMETRIC = "non-parametric model"
 _JOINT = "condition-based block — kept at its unit's prediction"
@@ -444,6 +445,8 @@ def _draw_graph(
                 reasons.append(_NONPARAMETRIC)
             elif kind == "joint":
                 reasons.append(_JOINT)
+            elif kind == "degrading":
+                reasons.append(_DEGRADING)
             elif model_id is None:
                 reasons.append(_HAND_ENTERED)
             else:

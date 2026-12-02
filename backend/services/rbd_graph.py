@@ -541,6 +541,16 @@ def _model(model, where: str, resolve_saved_model) -> dict:
             if model.get(key):
                 out[key] = model[key]
         return out
+    from backend.services import rbd_degrading
+
+    if model.get("stages") and not model.get("kind") and not model.get("distribution_id"):
+        model = {**model, "kind": rbd_degrading.KIND}  # an agent's stages (MCP's BlockModel has no kind)
+    if rbd_degrading.is_degrading(model):
+        # Stages, each a capacity and a life model (any a block takes): each life normalised as a block's.
+        try:
+            return rbd_degrading.normalise(model, where, lambda m, w: _model(m, w, resolve_saved_model))
+        except rbd_degrading.DegradingError as exc:
+            raise GraphError(str(exc)) from None
     from backend.services import rbd_one_shot
 
     if rbd_one_shot.is_one_shot(model) and not (model.get("saved_model_id") or model.get("modelId")

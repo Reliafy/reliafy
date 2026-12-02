@@ -4296,6 +4296,16 @@ class BlockModel(BaseModel):
     placeholder: bool = Field(False, description="True ONLY for a guessed starting-point value the user must replace.")
     joint_unit: Optional["JointUnit"] = Field(None, description=(
         "With a saved condition-based (joint) model: the unit this block is (non-repairable diagrams)."))
+    stages: Optional[list["DegradingStage"]] = Field(None, min_length=1, max_length=6, description=(
+        "Instead of one life, component blocks: a degrading block's stages in order, each {capacity, model} — its "
+        "output in that stage and how long it stays there (a pump: 100 then 50). It fails when the last ends; the "
+        "production availability counts each stage at its capacity. No other fields with it."))
+
+
+class DegradingStage(BaseModel):
+    """One stage of a degrading block: its capacity, and the life it spends in that stage."""
+    capacity: float = Field(gt=0, description="Its output (capacity) while in this stage.")
+    model: BlockModel = Field(description="How long it stays in this stage: params, mean or saved_model_id.")
 
 
 class JointUnit(BaseModel):
@@ -4307,6 +4317,7 @@ class JointUnit(BaseModel):
 
 
 BlockModel.model_rebuild()
+DegradingStage.model_rebuild()
 
 
 class SchedulePhase(BaseModel):
