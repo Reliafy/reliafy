@@ -16,7 +16,6 @@ import PartTypeCell from "../components/PartTypeCell.jsx";
 import ConditionsModal from "../components/ConditionsModal.jsx";
 import { conditionsLabel, isCovariateLine } from "../predictionPane.js";
 import PredictionResult from "../components/PredictionResult.jsx";
-import { TrashIcon } from "../components/LibRows.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { itemName } from "../components/LibRows.jsx";
@@ -312,9 +311,8 @@ export default function ReliabilityPredictionNew() {
                       )}
                     </td>
                     <td className="lib-actions">
-                      <div className="lib-acts">
-                        <button type="button" className="act del" title="Remove" aria-label={`Remove part ${i + 1}`} onClick={() => removeLine(i)}><TrashIcon /></button>
-                      </div>
+                      {/* A line of the form being edited: its one action is to go, so it keeps its ✕. */}
+                      <button type="button" className="ghost sm" title="Remove" aria-label={`Remove part ${i + 1}`} onClick={() => removeLine(i)}>×</button>
                     </td>
                   </tr>
                 ))}

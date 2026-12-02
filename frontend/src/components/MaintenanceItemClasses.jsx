@@ -25,6 +25,8 @@ import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { RowActions } from "./LibRows.jsx";
+import { rowOpenProps } from "../rowLinks.js";
 
 // ---- pickers ---------------------------------------------------------------------------
 
@@ -535,17 +537,17 @@ export function ManufacturersCard() {
           items and parts typed in different ways count as one maker. Their typed manufacturer stays as it is.</p>
       ) : (
         <table className="table">
-          <thead><tr><th>Manufacturer</th><th>Also known as</th><th>Items</th><th>Parts</th><th /></tr></thead>
+          <thead><tr><th>Manufacturer</th><th>Also known as</th><th>Items</th><th>Parts</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {makers.map((mk) => (
-              <tr key={mk.id}>
+              <tr key={mk.id} {...rowOpenProps(() => setModal({ edit: mk }))}>
                 <td>{mk.name}</td>
                 <td className="text-muted sm">{mk.aliases.join(", ") || "—"}</td>
                 <td>{mk.items}</td><td>{mk.parts}</td>
-                <td>
-                  <button className="secondary" onClick={() => setModal({ edit: mk })}>Edit</button>{" "}
-                  {makers.length > 1 && <button className="secondary" onClick={() => setModal({ merge: mk })}>Merge into…</button>}
-                </td>
+                <RowActions name={mk.name} actions={[
+                  { id: "edit", label: "Edit…", onSelect: () => setModal({ edit: mk }) },
+                  makers.length > 1 && { id: "merge", label: "Merge into…", onSelect: () => setModal({ merge: mk }) },
+                ]} />
               </tr>
             ))}
           </tbody>

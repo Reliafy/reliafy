@@ -45,7 +45,7 @@ A long press (500 ms) opens the menu under the finger; lifting the finger leaves
   - `heading` — a section's small label (`help` size, `fs-12`/`lh-12` at 500 in `text-secondary`, `.row-menu-heading`): not an item, never focused or chosen; the arrow keys and type-to-jump pass over it. Use it in a submenu with two or more sections (Focus ›: What, Depth), each after a line.
 - `at` — `{x, y}`, the pointer or the corner of what opened it. The menu moves in to stay on screen, at least 8 px from every edge: it is measured at its full width (hidden, top left) before it is placed, so items that wrap near an edge never make it spill off.
 - `label` — the menu's name ("Actions for Feed pump").
-- `anchorId` — the row it belongs to: a scroll that moves the row away closes the menu.
+- `anchorId` — the row it belongs to: a scroll that moves the row away closes the menu. A row inside a dialog (a share's people and public links) gets its menu drawn over the dialog (`over-dialog`, `z-overlay-menu`); everywhere else the menu sits under dialogs.
 - `onChoose(id)` — runs after the menu has closed.
 - `onClose()` — puts the focus back on the row.
 
@@ -53,13 +53,17 @@ The same menu lists the tabs folded into a tab row's "⋯ N" (`Tabs` with `overf
 
 ## On a list row
 
-Every saved-item list (Data, models, RBDs, fault trees, forecasts, strategy, RCM studies, the registers) ends each row with one ⋯ button: `RowActions` in `components/LibRows.jsx`, which opens this menu through `MoreMenu`. A `MoreMenu` item may carry `items`, a submenu (the failure ranking's **Open in › Failure reports**); choosing a submenu item runs its own `onSelect`.
+Every list row ends with one ⋯ button (design system role 10; Derryn, 2 Dec 2026): `RowActions` in `components/LibRows.jsx` for a table row (it renders the last `<td>`), `RowMore` for anything else (a list item, a chip, a tree row). Both open this menu through `MoreMenu`, built by `rowMenuItems` (`rowLinks.js`). A `MoreMenu` item may carry `items`, a submenu (the failure ranking's **Open in › Failure reports**); choosing a submenu item runs its own `onSelect`.
 
-- Pass `to` (or `onOpen`) for Open, `actions` for the row's own actions (`[{id, label, onSelect, disabled?, reason?}]`; falsy entries are skipped, so `!r.read_only && {…}` works), and `onDelete`.
-- The menu reads: Open, the actions, a line, then "Delete…" (or "Remove from my view" for a shared sample or an item shared with you).
+- Pass `to` (or `onOpen`) for Open (`RowActions` only), `actions` for the row's own actions (`[{id, label, onSelect, disabled?, reason?}]`; falsy entries are skipped, so `!r.read_only && {…}` works), and `onDelete`.
+- The menu reads: Open (or Edit… where a row is edited rather than opened), the actions, a line, then the one destructive item: "Delete…" by default, "Remove from my view" for a shared sample or an item shared with you, or what `deleteLabel` says when it isn't a delete (Remove…, Remove from team…, Revoke…, Stop watching…, Disconnect…, Unlink). `deleteReason` greys it with why, rather than hiding it.
+- The destructive item asks first: `useConfirm`, or the `useDeleteTree` / `useDeleteRcm` / `useDeleteItem` hooks, keeping any Undo toast.
+- **The row opens on a double-click, or Enter while it has the focus**: spread `rowOpenProps(open)` (`rowLinks.js`) on the `<tr>` or `<li>` (it adds `tabIndex={0}`; a double-click on a control inside the row stays that control's). `open` is the menu's first item (Open, or Edit…).
 - A row with Open as its only action keeps a plain Open button rather than a menu of one.
-- The button is named "Actions for <row name>". The row's name stays a link, and a click on the row still opens it.
-- Never put icon buttons (copy, edit, share, a delete bin) in the row itself. A form's own editable rows (a line in a parts list) may keep a single remove button; that's editing the form, not a list row's actions.
+- The button is named "Actions for <row name>" (`name`, when the item has no `name` of its own). The row's name stays a link, and a click on the row still opens it. Clicks in the menu don't reach the row's own handlers.
+- A button that *is* the row's purpose stays beside the ⋯ (Add in the report composer's picker, Copy on a public link, Create in a task's work-order column).
+- Never put icon buttons (copy, edit, share, a delete bin) or Edit / Remove / Delete links in the row itself; `rowActionsGuard.test.js` fails on them.
+- **The exception: a ✕.** A chip or line whose single job is to go keeps one ✕ button (text "×", `ghost sm`, named "Remove <what>"): a picked item in a picker, or a line of a form being typed in (a part in a parts list, a phase, a shift). That's editing the form, not a list row's actions.
 
 The menu's look lives in `index.css` (`.ovm-menu.row-menu`), not with any page, so it is styled wherever it opens.
 

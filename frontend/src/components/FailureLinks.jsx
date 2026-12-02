@@ -11,6 +11,7 @@ import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { RowMore } from "./LibRows.jsx";
 
 // A functional failure caused by others on its tree, in the Explorer's RCM tab:
 // the two sections of its details panel (Caused by; Causes), each row naming the
@@ -55,8 +56,8 @@ export function CausedBySection({ r, where, readOnly, links, onSelect }) {
                 <span className="fl-warn">On another tree now, so it doesn&apos;t count.</span>
               ) : !c.covered && <span className="rw-todo fl-chip">{c.chain?.undecided ? `${c.chain.undecided} to decide` : "not finished"}</span>}
             </span>
-            {!readOnly && <button type="button" className="link fl-unlink" onClick={() => links.onUnlink(r.ref.id, c.id)}
-                                  aria-label={`Unlink ${c.text}`}>Unlink</button>}
+            <RowMore name={c.text} actions={[{ id: "open", label: "Open", onSelect: () => onSelect(c.id) }]}
+                     deleteLabel="Unlink" onDelete={readOnly ? undefined : () => links.onUnlink(r.ref.id, c.id)} />
           </li>
         ))}
       </ul>
@@ -84,8 +85,8 @@ export function CausesSection({ r, where, readOnly, links, onSelect }) {
               <span className="text-muted xs">on {e.position?.name}</span>
               {e.inside === false && <span className="fl-warn">On another tree now, so it doesn&apos;t count.</span>}
             </span>
-            {!readOnly && <button type="button" className="link fl-unlink" onClick={() => links.onUnlink(e.id, r.ref.id)}
-                                  aria-label={`Unlink ${e.text}`}>Unlink</button>}
+            <RowMore name={e.text} actions={[{ id: "open", label: "Open", onSelect: () => onSelect(e.id) }]}
+                     deleteLabel="Unlink" onDelete={readOnly ? undefined : () => links.onUnlink(e.id, r.ref.id)} />
           </li>
         ))}
       </ul>

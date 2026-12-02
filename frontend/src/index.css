@@ -5136,22 +5136,10 @@ select:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-button.pl-revoke {
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  justify-content: center;
-  background: transparent;
-  color: var(--text-secondary);
-  box-shadow: none;
-  border-radius: var(--radius-md);
-}
-button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger-text); }
+.pl-link-head .row-more { margin-left: auto; }
 .pl-link-url { display: flex; gap: var(--space-1-5); margin-top: var(--space-2); }
 .pl-link-url > .ctl { flex: 1; font-size: var(--fs-13); font-family: var(--font-mono); }
 .pl-link-url button { padding: var(--space-2) var(--space-3); font-size: var(--fs-13); }
-.pl-link-acts { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-1-5); font-size: var(--fs-13); }
 .pl-phrase {
   margin-top: var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -6670,6 +6658,9 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .row-menu-parent.inline.open::after { content: "▾" / ""; }
 .row-menu .ovm-item.row-menu-parent.open { background: var(--accent-subtle); color: var(--accent-text); }
 .ovm-menu.row-submenu { z-index: calc(var(--z-sheet-menu) + 1); min-width: 190px; }
+/* A row menu opened from inside a dialog goes over it. */
+.ovm-menu.row-menu.over-dialog { z-index: var(--z-overlay-menu); }
+.ovm-menu.row-submenu.over-dialog { z-index: calc(var(--z-overlay-menu) + 1); }
 .row-menu-inline { display: flex; flex-direction: column; gap: var(--space-0-5); padding-left: var(--space-3); }
 
 /* ---- RCM: study tree, decision flow, evidence -------------------------- */
@@ -6694,8 +6685,10 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   min-height: 34px;
 }
 .tree-row:hover { background: var(--bg-canvas); }
-.tree-row .lib-acts { margin-left: auto; opacity: 0; }
-.tree-row:hover .lib-acts { opacity: 1; }
+/* The row's ⋯: shown on hover or when the keyboard is in the row; always on a touch screen. */
+.tree-row .row-more { margin-left: auto; opacity: 0; }
+.tree-row:hover .row-more, .tree-row:focus-within .row-more { opacity: 1; }
+@media (hover: none) { .tree-row .row-more { opacity: 1; } }
 .tree-children {
   margin-left: var(--space-3);
   padding-left: var(--space-3);
@@ -6728,8 +6721,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 /* An empty decision: dashed, so it reads as a slot to fill. */
 .chip.chip-empty { border-style: dashed; background: none; }
 .tree-placeholder { color: var(--text-tertiary); font-style: italic; }
-.tree-pencil { opacity: 0; }
-.tree-row:hover .tree-pencil { opacity: 1; }
+button.tree-placeholder { font-size: inherit; padding: 0; }
 .tree-edit {
   font: inherit;
   font-size: var(--fs-14);
@@ -7969,7 +7961,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 }
 /* Phone: 44px tap targets on the alert rows and form. */
 @media (max-width: 720px) {
-  .fleet-alert-row .lib-acts .act { width: 44px; height: 44px; }
   .fleet-alert-form button, .fleet-alerts .card-head-actions button { min-height: 44px; }
   .fleet-alert-kinds .set-check { min-height: 44px; align-items: center; }
 }

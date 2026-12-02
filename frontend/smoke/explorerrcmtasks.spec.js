@@ -348,9 +348,11 @@ test("one task for several modes: a row under each, adopted by a tap, read-only 
   await expect(serves.getByRole("button", { name: "Link to another failure mode…" })).toBeVisible();
   await expect(serves).toContainText(`Salinity low ${tag}`);
   await expect(serves).toContainText(`Acid under-dosed ${tag}`);
-  // Remove (at the right of this failure mode's line): unlinked, not retired; the pool's mode keeps it.
+  // Remove (in this failure mode's line's ⋯): unlinked, not retired; the pool's mode keeps it.
   await expect(panel(page).getByRole("button", { name: "Remove from this failure mode", exact: true })).toBeVisible(); // the foot
-  await serves.getByRole("button", { name: `Remove from “Salinity low ${tag}”` }).click();
+  // Its line's ⋯ (design system role 10): Open, then Remove from this failure mode… last.
+  await serves.getByRole("button", { name: `Actions for Salinity low ${tag}` }).click();
+  await page.getByRole("menu", { name: `Actions for Salinity low ${tag}` }).getByRole("menuitem", { name: "Remove from this failure mode…" }).click();
   const ask = page.getByRole("alertdialog", { name: "Remove this task?" });
   await expect(ask).toContainText("also serves 1 other failure mode, so it stays with them");
   await ask.getByRole("button", { name: "Remove from this failure mode" }).click();

@@ -11,6 +11,7 @@ import {
 import Chip from "./ui/Chip.jsx";
 import { formatDate } from "../dates.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { RowMore } from "./LibRows.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -31,12 +32,6 @@ const EXPIRY_OPTIONS = [
   ["90", "90 days"],
   ["365", "1 year"],
 ];
-
-const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-  </svg>
-);
 
 const LockIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -94,40 +89,22 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
           </Chip>
         )}
         <Chip>{link.expires_at ? `Expires ${fmtDate(link.expires_at)}` : "No expiry"}</Chip>
-        <button
-          type="button"
-          className="pl-revoke"
-          title="Revoke this link"
-          aria-label="Revoke this link"
-          disabled={busy}
-          onClick={() => onRevoke(link)}
-        >
-          <TrashIcon />
-        </button>
+        <RowMore
+          name={link.label || "public link"}
+          actions={[
+            openable && { id: "open", label: "Open page", onSelect: () => window.open(link.path, "_blank", "noopener") },
+            ...(link.protected
+              ? [{ id: "newpw", label: "New password", disabled: busy, onSelect: () => onChange(link, { generate_password: true }) },
+                 { id: "nopw", label: "Remove password", disabled: busy, onSelect: () => onChange(link, { remove_password: true }) }]
+              : [{ id: "addpw", label: "Add a password", disabled: busy, onSelect: () => onChange(link, { generate_password: true }) }]),
+          ]}
+          deleteLabel="Revoke…"
+          onDelete={() => onRevoke(link)}
+        />
       </div>
       <div className="pl-link-url">
         <TextInput readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link URL" />
         <button type="button" onClick={() => onCopy(link, url)}>{copied ? "Copied ✓" : "Copy"}</button>
-      </div>
-      <div className="pl-link-acts">
-        {openable && <a className="link" href={link.path} target="_blank" rel="noopener noreferrer">Open page</a>}
-        {link.protected ? (
-          <>
-            <button type="button" className="link" disabled={busy}
-              onClick={() => onChange(link, { generate_password: true })}>
-              New password
-            </button>
-            <button type="button" className="link" disabled={busy}
-              onClick={() => onChange(link, { remove_password: true })}>
-              Remove password
-            </button>
-          </>
-        ) : (
-          <button type="button" className="link" disabled={busy}
-            onClick={() => onChange(link, { generate_password: true })}>
-            Add a password
-          </button>
-        )}
       </div>
       {phrase && <PassphraseNote phrase={phrase} onDismiss={onDismissPhrase} />}
     </div>
@@ -188,12 +165,15 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
       refresh();
     });
 
-  const onRevoke = (link) =>
-    run(async () => {
+  const confirm = useConfirm();
+  const onRevoke = async (link) => {
+    if (!(await confirm({ title: "Revoke this link?", body: `Anyone holding “${link.label || "this link"}” can't open it any more. You can make a new link later.`, confirmLabel: "Revoke link" }))) return;
+    await run(async () => {
       await revokePublicLink(link.token);
       if (phrase?.token === link.token) setPhrase(null);
       refresh();
     });
+  };
 
   const onCopy = async (link, url) => {
     if (await copyText(url)) {
@@ -365,9 +345,7 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
           {shares.map((s) => (
             <div key={s.id} className="share-row">
               <span>{s.email}</span>
-              <button className="act del" title="Revoke" onClick={() => onRevoke(s)}>
-                <TrashIcon />
-              </button>
+              <RowMore name={s.email} deleteLabel="Stop sharing…" onDelete={() => onRevoke(s)} />
             </div>
           ))}
         </div>

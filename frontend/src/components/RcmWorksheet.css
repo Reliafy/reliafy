@@ -817,9 +817,8 @@ span.rim-tname.rim-r1-body { display: block; }
 .rim-ivform { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-1); min-width: 0; }
 .rim-ivrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); min-width: 0; }
 .rim-ivacts { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
-.rw-serves .rw-serves-rm { margin-left: auto; flex: none; }
 @media (max-width: 600px) {
-  .rim-tasklist .rim-tgo, .rw-serves .rw-serves-rm { min-height: 36px; }
+  .rim-tasklist .rim-tgo { min-height: 36px; }
 }
 /* A failure mode's steps as one grid, "step | choice" (Derryn, 9 Nov 2026): a fixed left
    column with the step's name (its number in the accent colour), the choice on the right,
@@ -966,7 +965,7 @@ button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
 .rw-servelist li { display: flex; align-items: center; gap: var(--space-1-5); min-height: 26px; border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .rw-servelist li:last-child { border-bottom: 0; }
 .rw-servelist .rw-kgo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.rw-servelist .rw-serves-rm { margin-left: auto; flex: none; }
+.rw-servelist .row-more { margin-left: auto; flex: none; }
 @media (max-width: 600px) {
   .rw-servelist li { min-height: 36px; }
 }

@@ -44,7 +44,6 @@
 .mp-lines td.mp-cell .ctl { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
 .mp-lines td.mp-cell.mp-qty .ctl { width: 54px; }
 .mp-lines td.mp-sum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mp-lines .mp-remove { padding: var(--space-0-5) var(--space-1-5); line-height: 1; }
 .mp-add { margin-top: var(--space-2); display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
 
 .mp-compute {

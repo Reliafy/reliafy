@@ -158,7 +158,6 @@ a.lib-name:hover, a.lib-name:focus-visible { color: var(--accent-text); text-dec
 }
 .lib-acts .act svg { width: 15px; height: 15px; }
 .lib-acts .act:hover { background: var(--table-hover); color: var(--accent-text); }
-.lib-acts .act.del:hover { background: var(--danger-bg); color: var(--danger-text); }
 
 /* A group heading inside the rows (one "Samples" over the shared samples,
    after the user's own): the header band again, across the table. */

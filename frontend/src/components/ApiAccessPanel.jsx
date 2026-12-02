@@ -12,6 +12,7 @@ import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { RowActions } from "./LibRows.jsx";
 
 // What a token may do. Each token carries a subset; a token created before
 // scopes existed carries all three.
@@ -197,12 +198,12 @@ export default function ApiAccessPanel() {
                   <th style={{ width: 170 }}>Can</th>
                   <th style={{ width: 130 }}>Created</th>
                   <th style={{ width: 130 }}>Last used</th>
-                  <th style={{ width: 90 }} />
+                  <th style={{ width: 56 }}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {tokens.map((t) => (
-                  <tr key={t.id} className="is-clickable">
+                  <tr key={t.id}>
                     <td>{t.name}</td>
                     <td className="text-muted sm"><code>{t.prefix}…</code></td>
                     <td className="text-muted sm">
@@ -210,11 +211,7 @@ export default function ApiAccessPanel() {
                     </td>
                     <td className="text-muted sm">{relativeTime(t.created_at)}</td>
                     <td className="text-muted sm">{t.last_used_at ? relativeTime(t.last_used_at) : "never"}</td>
-                    <td className="lib-actions">
-                      <Button variant="ghost" size="sm" title={`Revoke ${t.name}`} onClick={() => onRevoke(t)}>
-                        Revoke
-                      </Button>
-                    </td>
+                    <RowActions name={t.name} deleteLabel="Revoke…" onDelete={() => onRevoke(t)} />
                   </tr>
                 ))}
               </tbody>

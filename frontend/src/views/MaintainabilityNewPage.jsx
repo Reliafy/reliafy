@@ -8,7 +8,7 @@ import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import Select from "../components/Select.jsx";
 import MaintainabilityResult from "../components/MaintainabilityResult.jsx";
-import { PlusIcon, TrashIcon } from "../components/LibRows.jsx";
+import { PlusIcon } from "../components/LibRows.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import {
   analyseMaintainability, getProductMaintainabilityLines, listProducts, saveMaintainabilityPrediction,
@@ -164,7 +164,7 @@ export default function MaintainabilityNewPage() {
     return (
       <td>
         {!isBlank(l) && (
-          <button type="button" className="act del mp-remove" aria-label={`Remove line ${i + 1}`} title="Remove" onClick={() => removeLine(i)}><TrashIcon /></button>
+          <button type="button" className="ghost sm" aria-label={`Remove line ${i + 1}`} title="Remove" onClick={() => removeLine(i)}>×</button>
         )}
       </td>
     );

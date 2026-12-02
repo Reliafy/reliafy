@@ -237,7 +237,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
               {workspaces.map((w) => (
                 <li key={w}>
                   <code>{w}</code>
-                  <button type="button" className="link sm" aria-label={`Remove ${w}`} onClick={() => setWorkspaces((xs) => xs.filter((x) => x !== w))}>Remove</button>
+                  <button type="button" className="ghost sm" title="Remove" aria-label={`Remove ${w}`} onClick={() => setWorkspaces((xs) => xs.filter((x) => x !== w))}>×</button>
                 </li>
               ))}
             </ul>

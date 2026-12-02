@@ -21,6 +21,7 @@ import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import { RowMore } from "./LibRows.jsx";
 import Section from "./ui/Section.jsx";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
@@ -28,7 +29,7 @@ const partLink = (id) => `/asset-register/parts/${id}`;
 // ---- the tree ------------------------------------------------------------------------
 
 // A line of the structure: quantity, part number (opens the part), name, level, ref, the total
-// when it differs, and (with onEdit / onRemove, below the top) its edit and remove.
+// when it differs, and (with onEdit / onRemove, below the top) its ⋯ menu: Edit…, Remove from structure….
 const structureRow = ({ onEdit, onRemove, parentOf }) => (node, { key, primary }) => {
   const parentId = parentOf(key);
   return (
@@ -43,10 +44,9 @@ const structureRow = ({ onEdit, onRemove, parentOf }) => (node, { key, primary }
       )}
       {node.more && <span className="text-muted">(more not shown)</span>}
       {parentId && (onEdit || onRemove) && (
-        <span className="maint-chip-actions">
-          {onEdit && <Button variant="link" size="sm" onClick={() => onEdit({ parentId, node })}>edit</Button>}
-          {onRemove && <Button variant="link" size="sm" onClick={() => onRemove({ parentId, node })}>remove</Button>}
-        </span>
+        <RowMore name={`${node.part_number} ${node.name || ""}`.trim()}
+                 actions={[onEdit && { id: "edit", label: "Edit…", onSelect: () => onEdit({ parentId, node }) }]}
+                 deleteLabel="Remove from structure…" onDelete={onRemove && (() => onRemove({ parentId, node }))} />
       )}
     </>
   );

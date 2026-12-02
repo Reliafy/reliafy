@@ -109,7 +109,8 @@ test("view controls: orders, log scale, editable bands with levels, the storage 
   await spectrum.getByRole("button", { name: "Watch this range" }).click();
   const bands = page.getByRole("region", { name: "Watch bands" });
   await expect(bands.getByText("45 to 55 Hz (X)")).toBeVisible();
-  await bands.getByRole("button", { name: "Edit" }).click();
+  await bands.getByRole("button", { name: /^Actions for / }).first().click();
+  await page.getByRole("menuitem", { name: "Edit…" }).click();
   const editor = bands.getByRole("form", { name: /Edit/ });
   await editor.getByLabel(/^Warn above/).fill("0.2");
   await editor.getByLabel(/^Alarm above/).fill("0.4");

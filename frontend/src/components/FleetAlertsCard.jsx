@@ -4,18 +4,14 @@ import { createFleetAlert, deleteFleetAlert, listFleetAlerts, updateFleetAlert }
 import { formatDateTime } from "../dates.js";
 import { CardHeader } from "./ui/Card.jsx";
 import Switch from "./ui/Switch.jsx";
-import { PlusIcon } from "./LibRows.jsx";
+import { PlusIcon, RowMore } from "./LibRows.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import { Radio } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDecimals } from "../format.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 
-const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-  </svg>
-);
 
 const fmt = (v, d = 1) => formatDecimals(v, { max: d });
 
@@ -53,6 +49,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   const [y, setY] = useState("3");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const confirm = useConfirm();
 
   const load = () =>
     listFleetAlerts(fleetId)
@@ -108,6 +105,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   };
 
   const onDelete = async (rule) => {
+    if (!(await confirm({ title: "Delete this alert?", body: `“${conditionText(rule, label)}” stops being checked, and no more emails go out for it.`, confirmLabel: "Delete alert" }))) return;
     try {
       await deleteFleetAlert(fleetId, rule.id);
       await load();
@@ -159,11 +157,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
               </div>
               <Switch className="fleet-alert-toggle" checked={rule.enabled} onChange={() => onToggle(rule)}
                       label={rule.enabled ? "On" : "Off"} ariaLabel={`Alert: ${conditionText(rule, label)}`} />
-              <div className="lib-acts">
-                <button className="act del" title="Delete alert" aria-label="Delete alert" onClick={() => onDelete(rule)}>
-                  <TrashIcon />
-                </button>
-              </div>
+              <RowMore name={conditionText(rule, label)} onDelete={() => onDelete(rule)} />
             </li>
           ))}
         </ul>

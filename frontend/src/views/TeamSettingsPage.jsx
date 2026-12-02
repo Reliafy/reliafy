@@ -29,12 +29,7 @@ import Callout from "../components/ui/Callout.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
-
-const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-  </svg>
-);
+import { RowActions } from "../components/LibRows.jsx";
 
 const CRUMBS = [{ label: "Settings", to: "/settings" }];
 
@@ -136,6 +131,15 @@ export default function TeamSettingsPage() {
     }
   };
 
+  const onCancelInvite = async (i) => {
+    if (!(await confirm({ title: "Cancel the invitation?", body: `${i.email} can't use their invitation to join any more. You can invite them again later.`, confirmLabel: "Cancel invitation", cancelLabel: "Keep it" }))) return;
+    try {
+      await removeTeamInvite(team.id, i.email);
+      refresh();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
   const onRemoveMember = async (m) => {
     if (!(await confirm({ title: "Remove from the team?", body: `${m.email || m.name} loses access to this team's workspace straight away. You can invite them again later.`, confirmLabel: "Remove member" }))) return;
     try {
@@ -244,15 +248,9 @@ export default function TeamSettingsPage() {
                     </Chip>
                   )}
                 </td>
-                <td className="lib-actions">
-                  {isOwner && m.role !== "owner" && (
-                    <div className="lib-acts">
-                      <button className="act del" title="Remove member" onClick={() => onRemoveMember(m)}>
-                        <TrashIcon />
-                      </button>
-                    </div>
-                  )}
-                </td>
+                {isOwner && m.role !== "owner" ? (
+                  <RowActions name={m.name || m.email} deleteLabel="Remove from team…" onDelete={() => onRemoveMember(m)} />
+                ) : <td />}
               </tr>
             ))}
             {team.invites.map((i) => (
@@ -262,19 +260,9 @@ export default function TeamSettingsPage() {
                 <td className="text-muted sm">
                   <Chip title="They join when they accept the invitation.">Pending</Chip>
                 </td>
-                <td className="lib-actions">
-                  {isOwner && (
-                    <div className="lib-acts">
-                      <button
-                        className="act del"
-                        title="Cancel invite"
-                        onClick={() => removeTeamInvite(team.id, i.email).then(refresh)}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </div>
-                  )}
-                </td>
+                {isOwner ? (
+                  <RowActions name={i.email} deleteLabel="Cancel invitation…" onDelete={() => onCancelInvite(i)} />
+                ) : <td />}
               </tr>
             ))}
           </tbody>
