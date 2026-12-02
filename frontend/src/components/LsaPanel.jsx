@@ -667,7 +667,7 @@ function TaskCell({ t, col, onPackage, onTask, maint = false }) {
     const partial = c.source === "lsa" && !c.lsa?.complete;
     return (
       <span className="rw-txt pk-num" title={`${money(c.amount)} each time. ${costWhere(c)}`}>
-        {money(c.amount)}{partial ? <span className="rw-sum" aria-label="partial"> *</span> : null}
+        {money(c.amount)}{partial ? <span className="rw-sum text-muted xs" aria-label="partial"> *</span> : null}
       </span>
     );
   }
@@ -677,8 +677,8 @@ function TaskCell({ t, col, onPackage, onTask, maint = false }) {
     const more = t.modes.length - 1;
     return (
       <span className="pk-two" title={[m.text, modeLine(m)].filter(Boolean).join("\n")}>
-        <span className="rw-txt">{m.text}{more > 0 ? <span className="rw-sum"> +{more}</span> : null}</span>
-        {modeLine(m) && <span className="rw-sum">{modeLine(m)}</span>}
+        <span className="rw-txt">{m.text}{more > 0 ? <span className="rw-sum text-muted xs"> +{more}</span> : null}</span>
+        {modeLine(m) && <span className="rw-sum text-muted xs">{modeLine(m)}</span>}
       </span>
     );
   }
@@ -695,7 +695,7 @@ function TaskCell({ t, col, onPackage, onTask, maint = false }) {
     if (t.package) {
       return <button type="button" className="link pk-pkg-link" onClick={() => onPackage(t.package.id)} title={`Open ${t.package.name}`}>{t.package.name}</button>;
     }
-    return t.why_not ? <span className="rw-sum" title={`Stays on its own: ${t.why_not}`}>On its own</span> : null;
+    return t.why_not ? <span className="rw-sum text-muted xs" title={`Stays on its own: ${t.why_not}`}>On its own</span> : null;
   }
   if (col === "task") {
     return <button type="button" className="link pk-task-link" onClick={() => onTask(t.id)} title={maint ? `Open ${t.name}` : `Open what ${t.name} needs`}>{t.name}</button>;

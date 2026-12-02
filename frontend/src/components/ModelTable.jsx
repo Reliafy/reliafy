@@ -115,7 +115,7 @@ export function ModelCell({ r, col }) {
       return (
         <span className="ml-src" title={`${link.source_text}. For: ${forText(link)}.`}>
           {link.source_text}
-          {link.failure_modes?.length > 0 && <span className="rw-sum">For: {forText(link)}</span>}
+          {link.failure_modes?.length > 0 && <span className="rw-sum text-muted xs">For: {forText(link)}</span>}
         </span>
       );
     case "numbers": {
@@ -130,7 +130,7 @@ export function ModelCell({ r, col }) {
           {link.stale ? <Chip tone="warning" title={link.stale}>Stale</Chip>
             : link.unit_check ? <Chip tone="warning" title={link.unit_check}>Check unit</Chip>
             : model.quality?.word ? <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip> : null}
-          <span className="rw-sum">{countsText(model)}</span>
+          <span className="rw-sum text-muted xs">{countsText(model)}</span>
         </span>
       );
     case "used": {
@@ -285,7 +285,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
             {d && !d.two_clock && <ModelPlot curves={d.curves} unit={unit} name={r.ref.name} />}
             {d?.prediction && (
               <section aria-label="The parts count">
-                <h3 className="ml-h">The parts count <Link className="rw-sum" to={predictionPath(d.prediction.id)}>Open in Predictions</Link></h3>
+                <h3 className="ml-h">The parts count <Link className="rw-sum text-muted xs" to={predictionPath(d.prediction.id)}>Open in Predictions</Link></h3>
                 <PredictionResult results={d.prediction.results} name={d.prediction.name} />
               </section>
             )}
@@ -316,7 +316,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
                 <dt>Time starts</dt><dd>{d?.origin || "…"}</dd>
                 {(model.numbers || []).filter((n) => n.id === "mean" || n.id === "b10").map((n) => (
                   <span key={n.id} className="ml-dlrow"><dt>{n.label}</dt><dd>{withBounds(n, model.credible_level)}
-                    {n.note && <span className="rw-sum"> · {n.note}</span>}</dd></span>
+                    {n.note && <span className="rw-sum text-muted xs"> · {n.note}</span>}</dd></span>
                 ))}
               </dl>
             </section>
@@ -337,17 +337,17 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               {(link.used_by?.decisions || []).map((x) => (
                 <li key={x.failure_mode_id}>
                   <Link to={explorerHere(location.pathname, location.search, { sel: x.failure_mode_id, tab: "rcm" })}>{x.text}</Link>
-                  <span className="rw-sum"> · decision on {x.position}</span>
+                  <span className="rw-sum text-muted xs"> · decision on {x.position}</span>
                 </li>
               ))}
               {(link.used_by?.rbds || []).map((x) => (
-                <li key={x.id}><Link to={`/systems/b/${x.id}`}>{x.name}</Link><span className="rw-sum"> · RBD block</span></li>
+                <li key={x.id}><Link to={`/systems/b/${x.id}`}>{x.name}</Link><span className="rw-sum text-muted xs"> · RBD block</span></li>
               ))}
               {(link.used_by?.tasks || []).map((x) => (
                 <li key={`t:${x.task_id}`}>
-                  <span className="rw-sum">Sets the interval of </span>
+                  <span className="rw-sum text-muted xs">Sets the interval of </span>
                   <Link to={optimisePath(x, location)}>{setsLine(x)}</Link>
-                  {x.moved && <span className="rw-sum"> · ! refitted since: re-optimise</span>}
+                  {x.moved && <span className="rw-sum text-muted xs"> · ! refitted since: re-optimise</span>}
                 </li>
               ))}
             </ul>

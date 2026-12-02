@@ -43,7 +43,7 @@ export function FitStatsCard({ gof, n, note, extra = [] }) {
            facts={[
              ...rows.map((g) => ({
                key: g.id, value: fmt5(g.value),
-               label: <>{g.label}{BETTER[g.id] && <span className="gof-sub"> · {BETTER[g.id]}</span>}</>,
+               label: <>{g.label}{BETTER[g.id] && <span className="text-muted xs"> · {BETTER[g.id]}</span>}</>,
              })),
              n != null && { key: "n", label: "Observations", value: formatCount(Number(n)) },
            ]}>
@@ -144,7 +144,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                       <button type="button" className="link" onClick={() => onPick(r.id)}
                               title={`Fit ${r.name} to these data instead`}>{r.name}</button>
                     ) : r.name}
-                    {r.current && r.id !== "self" && <span className="gof-sub"> · this model</span>}
+                    {r.current && r.id !== "self" && <span className="text-muted xs"> · this model</span>}
                   </td>
                   {showParams && <td>{r.k ?? "—"}</td>}
                   <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
@@ -448,13 +448,13 @@ function ModelChecksCard({ checks }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} title={r.detail}>
-                <td>{r.title}<span className="gof-sub"> · {r.sub}</span></td>
+                <td>{r.title}<span className="text-muted xs"> · {r.sub}</span></td>
                 <td>{r.covariates || "—"}</td>
                 <td>
                   <Chip tone={r.verdict === "ok" ? "success" : r.verdict === "fail" ? "danger" : "warning"}>
                     {r.verdictLabel}
                   </Chip>
-                  {r.p && <span className="gof-sub"> {r.p}</span>}
+                  {r.p && <span className="text-muted xs"> {r.p}</span>}
                 </td>
               </tr>
             ))}

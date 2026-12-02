@@ -6,15 +6,16 @@
 //   - when a component or stylesheet uses one of the retired small classes again:
 //     `muted-line`, `hint`, `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note`, `ds-hint`,
 //     and `lib-date` (moved onto text-muted in stage 2, December 2026);
-//   - when a file uses `muted` (moved in stage 2)
-//     more often than mutedTextGuard.baseline.json allows;
-//   - when a stylesheet other than text.css has more `color: var(--text-secondary)`
-//     declarations than the baseline allows. The ones there are component parts
-//     where the colour belongs to the part (table headers, field labels, chip
-//     counts, a card's sub-line) or plain muted text not yet moved; a new rule for
-//     muted words uses `text-muted` instead.
-// Every count may only shrink: moving uses onto `text-muted` lowers it, and the
-// test then asks for the baseline to be lowered to match.
+//   - when a file uses `muted` (retired in stage 2; the baseline allows none);
+//   - when a stylesheet other than text.css sets text to a grey
+//     (`color: var(--text-secondary)` or `var(--text-tertiary)`) and isn't on the
+//     component allow-list in mutedTextGuard.baseline.json, or sets it more often
+//     than the list allows. The list names the component stylesheets whose own
+//     parts are grey (a table's header, a field's label, a tab, a chip's count, a
+//     tree row's icon, a dimmed row), each with its reason. Grey words anywhere
+//     else use `text-muted` on the element, and a restyle of a shared component's
+//     part belongs in that component's own stylesheet.
+// Every count may only shrink, and every allow-list entry needs its reason.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -54,9 +55,10 @@ function quotedTokens(expr) {
   return out;
 }
 
-/** How many `color: var(--text-secondary)` declarations a stylesheet has. */
-export function secondaryColours(css) {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?<![\w-])color\s*:\s*var\(--text-secondary\)/g)].length;
+/** How many grey text colour declarations (`color: var(--text-secondary)` or
+ *  `var(--text-tertiary)`) a stylesheet has. */
+export function greyColours(css) {
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?<![\w-])color\s*:\s*var\(--text-(?:secondary|tertiary)\)/g)].length;
 }
 
 function files(dir, ext, out = []) {
@@ -79,7 +81,7 @@ export function countsNow() {
   }
   for (const f of files(SRC, ".css")) {
     if (rel(f) === SHARED_SHEET || rel(f) === "tokens.css") continue;
-    const n = secondaryColours(readFileSync(f, "utf8"));
+    const n = greyColours(readFileSync(f, "utf8"));
     if (n) counts["secondary-colour"][rel(f)] = n;
   }
   return counts;
@@ -89,7 +91,7 @@ test("the guard reads class strings and colour declarations", () => {
   assert.deepEqual(classTokens('<p className="text-muted sm m-0">'), ["text-muted", "sm", "m-0"]);
   assert.deepEqual(classTokens('<span className={on ? "lib-date x" : "muted"}>'), ["lib-date", "x", "muted"]);
   assert.deepEqual(classTokens("<td className={`num ${a ? \"lib-date\" : \"\"}`}>"), ["num", "lib-date"]);
-  assert.equal(secondaryColours(".a { color: var(--text-secondary); }\n/* color: var(--text-secondary) */\n.b { border-color: var(--text-secondary); }"), 1);
+  assert.equal(greyColours(".a { color: var(--text-secondary); }\n/* color: var(--text-secondary) */\n.b { border-color: var(--text-secondary); }\n.c { color: var(--text-tertiary); }"), 2);
 });
 
 test("no component uses a retired muted-text class", () => {
@@ -123,23 +125,34 @@ test("only text.css sets the muted size modifiers on text-muted", () => {
   assert.deepEqual(over, [], "a rule round text-muted carries layout only; pick the size with sm / xs");
 });
 
-test("muted and text-secondary colour rules only shrink (mutedTextGuard.baseline.json)", () => {
-  const now = countsNow();
+test("muted uses only shrink (mutedTextGuard.baseline.json)", () => {
+  const now = countsNow().muted;
+  const allowed = BASELINE.muted || {};
   const problems = [];
-  for (const [kind, perFile] of Object.entries(now)) {
-    const allowed = BASELINE[kind] || {};
-    for (const [f, n] of Object.entries(perFile)) {
-      const a = allowed[f] || 0;
-      if (n > a) {
-        problems.push(kind === "secondary-colour"
-          ? `${f}: ${n} color: var(--text-secondary) rules (allowed ${a}); muted words use text-muted, MutedText.md`
-          : `${f}: ${n} uses of "${kind}" (allowed ${a}); use text-muted (sm, xs), MutedText.md`);
-      }
-    }
-    for (const [f, a] of Object.entries(allowed)) {
-      const n = perFile[f] || 0;
-      if (n < a) problems.push(`${f}: "${kind}" down to ${n} (from ${a}); lower mutedTextGuard.baseline.json to match`);
-    }
+  for (const [f, n] of Object.entries(now)) {
+    const a = allowed[f] || 0;
+    if (n > a) problems.push(`${f}: ${n} uses of "muted" (allowed ${a}); use text-muted (sm, xs), MutedText.md`);
+  }
+  for (const [f, a] of Object.entries(allowed)) {
+    const n = now[f] || 0;
+    if (n < a) problems.push(`${f}: "muted" down to ${n} (from ${a}); lower mutedTextGuard.baseline.json to match`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+test("grey text colours only in the component stylesheets on the allow-list", () => {
+  const now = countsNow()["secondary-colour"];
+  const allowed = BASELINE["secondary-colour"] || {};
+  const problems = [];
+  for (const [f, n] of Object.entries(now)) {
+    const entry = allowed[f];
+    if (!entry) { problems.push(`${f}: ${n} grey text colour rules; grey words use text-muted on the element (MutedText.md), a shared component's part is set in its own stylesheet`); continue; }
+    if (n > entry.n) problems.push(`${f}: ${n} grey text colour rules (allowed ${entry.n}): ${entry.why}`);
+  }
+  for (const [f, entry] of Object.entries(allowed)) {
+    if (!entry || typeof entry.why !== "string" || entry.why.trim().length < 10) problems.push(`${f}: an allow-list entry needs its reason`);
+    const n = now[f] || 0;
+    if (entry && n < entry.n) problems.push(`${f}: grey text colours down to ${n} (from ${entry.n}); lower mutedTextGuard.baseline.json to match`);
   }
   assert.deepEqual(problems, []);
 });

@@ -245,9 +245,9 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
               {(sWin || win) ? (
                 <>
                   <dl className="rec-window" aria-live="polite">
-                    <div><dt>Expected failures</dt><dd>{fmt(sWin?.expected ?? win?.n)} <span className="gof-sub">{(r.n_systems ?? 1) > 1 ? "per system" : ""}</span></dd></div>
+                    <div><dt>Expected failures</dt><dd>{fmt(sWin?.expected ?? win?.n)} <span className="text-muted xs">{(r.n_systems ?? 1) > 1 ? "per system" : ""}</span></dd></div>
                     {sWin && <CountRows res={sWin} unit={ut} perSystem={(r.n_systems ?? 1) > 1} />}
-                    {win && <div><dt>Average failure rate</dt><dd>{rateWords(win.rate, ut).value}{rateWords(win.rate, ut).per ? <span className="gof-sub"> {rateWords(win.rate, ut).per}</span> : null}</dd></div>}
+                    {win && <div><dt>Average failure rate</dt><dd>{rateWords(win.rate, ut).value}{rateWords(win.rate, ut).per ? <span className="text-muted xs"> {rateWords(win.rate, ut).per}</span> : null}</dd></div>}
                     {win && <div><dt>Average MTBF</dt><dd>{win.mtbf != null ? `${fmt(win.mtbf)}${ut ? ` ${ut}` : ""}` : "—"}</dd></div>}
                   </dl>
                   {sWin?.stock && <LevelPicker value={level} onChange={setLevel} />}
@@ -348,7 +348,7 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
               {lines.map((l) => (
                 <div key={l.label} title={l.title}>
                   <dt>{l.label}</dt>
-                  <dd>{l.value}{l.bound && <span className="gof-sub" style={{ display: "block" }}>{l.bound}</span>}</dd>
+                  <dd>{l.value}{l.bound && <span className="text-muted xs" style={{ display: "block" }}>{l.bound}</span>}</dd>
                 </div>
               ))}
             </dl>
@@ -442,7 +442,7 @@ function CountRows({ res, unit, perSystem = false }) {
     <>
       {count && (
         <div title="How many failures there could be: chance as well as the fit's own uncertainty">
-          <dt>How many, {LEVEL_TEXT} range</dt><dd>{count}<span className="gof-sub">{each}</span></dd>
+          <dt>How many, {LEVEL_TEXT} range</dt><dd>{count}<span className="text-muted xs">{each}</span></dd>
         </div>
       )}
       {mean && (
@@ -453,8 +453,8 @@ function CountRows({ res, unit, perSystem = false }) {
       {res.stock && (
         <div>
           <dt>Stock to hold</dt>
-          <dd>{formatCount(res.stock.hold)}{each} <span className="gof-sub">for a {stockLevel} chance of not running out; {runoutText(res.stock)}</span>
-            <span className="gof-sub" data-testid="stock-when-to-use" style={{ display: "block" }}>
+          <dd>{formatCount(res.stock.hold)}{each} <span className="text-muted xs">for a {stockLevel} chance of not running out; {runoutText(res.stock)}</span>
+            <span className="text-muted xs" data-testid="stock-when-to-use" style={{ display: "block" }}>
               Use this for a stream of replacements counted as one process, such as a fleet's replacements against fleet hours.
               For a fleet of individual items with known ages and a lead time, use the spares card in <Link to="/forecasts">Forecasts</Link>.
             </span>

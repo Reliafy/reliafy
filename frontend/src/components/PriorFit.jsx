@@ -30,7 +30,7 @@ const UNITS = ["hours", "days", "weeks", "months", "years"];
 export function Range({ p }) {
   if (!p) return "—";
   const b = rangeBound(p);
-  return <>{fmt(p.median ?? p.point)}{b ? <span className="rw-sum"> ({b})</span> : null}</>;
+  return <>{fmt(p.median ?? p.point)}{b ? <span className="rw-sum text-muted xs"> ({b})</span> : null}</>;
 }
 
 // The prior's inputs.

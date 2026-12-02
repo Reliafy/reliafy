@@ -359,7 +359,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
           )}
         </div>
         <div className="pred2-out" role="region" aria-label="The prediction">
-          <h3 className="ml-h">The prediction{busy && lines ? <span className="rw-sum"> · updating…</span> : null}</h3>
+          <h3 className="ml-h">The prediction{busy && lines ? <span className="rw-sum text-muted xs"> · updating…</span> : null}</h3>
           {!out ? <p className="text-muted sm wrap-anywhere m-0">Working it out…</p> : (
             <div role="status" className="pred2-status">
               {out.rate ? (

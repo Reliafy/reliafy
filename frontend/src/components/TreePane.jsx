@@ -546,7 +546,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
               </div>
             ))}
             <div role="gridcell" aria-colspan={spanCols.length} className="rw-c tt-rollup-c" style={{ width: allW }}>
-              {span && <span className="rw-sum tt-rollup-t" style={{ width: Math.max(0, allW - 16) }} title={typeof span === "string" ? span : undefined}>{span}</span>}
+              {span && <span className="rw-sum tt-rollup-t text-muted xs" style={{ width: Math.max(0, allW - 16) }} title={typeof span === "string" ? span : undefined}>{span}</span>}
             </div>
           </>
         ) : table.cols.map((c) => (
@@ -593,7 +593,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
         if (rollRun && ci < rollRun) {
           return (
             <div key={c.id} role="gridcell" className={"rw-c" + (ci === 0 ? " tt-rollup-c" : "")} style={{ width: table.widths[c.id] }}>
-              {ci === 0 && <span className="rw-sum tt-rollup-t" style={{ width: Math.max(0, rollW - 16) }} title={rollup}>{rollup}</span>}
+              {ci === 0 && <span className="rw-sum tt-rollup-t text-muted xs" style={{ width: Math.max(0, rollW - 16) }} title={rollup}>{rollup}</span>}
             </div>
           );
         }
