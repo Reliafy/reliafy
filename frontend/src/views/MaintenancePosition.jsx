@@ -65,7 +65,8 @@ import { classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput, TimeInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox, Select } from "../components/ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
 import Panel from "../components/Panel.jsx";
@@ -308,13 +309,13 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       {fitInsideNote(position) && <p className="lib-date">{fitInsideNote(position)}</p>}
       {/* Item vs serial (a serial typed into Item became the item's name, with no serial). */}
       <Field label="Item name" help="What the item is, as you'd call it: its make and model or part name. Its serial goes in the next box.">
-        <input autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />
+        <TextInput autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label="Serial number (optional)" help="The number on this one unit, such as ENG-1123: it tells this unit apart from others of the same kind.">
-        <input value={serial} placeholder="e.g. ENG-1123" onChange={(e) => setSerial(e.target.value)} />
+        <TextInput value={serial} placeholder="e.g. ENG-1123" onChange={(e) => setSerial(e.target.value)} />
       </Field>
-      <Field label="Part or model number (optional)"><input value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
-      <Field label="Manufacturer (optional)"><input value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
+      <Field label="Part or model number (optional)"><TextInput value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
+      <Field label="Manufacturer (optional)"><TextInput value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
       {!unknown && <RoughDateField label="Fitted on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
       <p className="lib-date">{unknown
@@ -372,9 +373,9 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
                  : adding ? await addFailureMode(p.id, f) : await updateFailureMode(mode.id, f))}>
       {mode.ad_hoc && <p className="lib-date">Recorded when something failed. Confirm it (edit the words if
         you like), or merge it into the failure mode it really is.</p>}
-      <Field label="How it fails"><input autoFocus value={f.text} placeholder="e.g. Bearing worn" onChange={set("text")} disabled={!!into} /></Field>
-      <Field label="Functional failure (optional)"><input value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
-      <Field label="Consequence (optional)"><input value={f.consequence} placeholder="e.g. operational" onChange={set("consequence")} disabled={!!into} /></Field>
+      <Field label="How it fails"><TextInput autoFocus value={f.text} placeholder="e.g. Bearing worn" onChange={set("text")} disabled={!!into} /></Field>
+      <Field label="Functional failure (optional)"><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
+      <Field label="Consequence (optional)"><TextInput value={f.consequence} placeholder="e.g. operational" onChange={set("consequence")} disabled={!!into} /></Field>
       {!adding && others.length > 0 && (
         <Field label="Or merge it into (its failures and tasks move across)">
           <Select value={into} onChange={(e) => setInto(e.target.value)}>
@@ -420,8 +421,8 @@ function PastFitmentModal({ p, onClose, onDone }) {
         </Field>
       )}
       {!f.item_id && <>
-        <Field label="New item"><input value={f.name} placeholder="e.g. Astral CTX 280" onChange={set("name")} /></Field>
-        <Field label="Serial (optional)"><input value={f.serial} onChange={set("serial")} /></Field>
+        <Field label="New item"><TextInput value={f.name} placeholder="e.g. Astral CTX 280" onChange={set("name")} /></Field>
+        <Field label="Serial (optional)"><TextInput value={f.serial} onChange={set("serial")} /></Field>
       </>}
       <RoughDateField label="Went in" value={start} max={today()} onChange={setStart} />
       <RoughDateField label="Came out" value={end} max={today()} onChange={setEnd} />
@@ -485,15 +486,15 @@ function EditPositionModal({ p, onClose, onDone }) {
   return (
     <FormModal title="Edit position" submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
                onSubmit={async () => onDone(await updateMaintenancePosition(p.id, changes))}>
-      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><input value={f.name} onChange={set("name")} /></Field>
-      <Field label="Tag"><input value={f.tag} onChange={set("tag")} /></Field>
+      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput value={f.name} onChange={set("name")} /></Field>
+      <Field label="Tag"><TextInput value={f.tag} onChange={set("tag")} /></Field>
       {built ? (
         <Field label="Class (from its product's design: the same on every item built from it)">
-          <input value={classLabel(p)} disabled /></Field>
+          <TextInput value={classLabel(p)} disabled /></Field>
       ) : (
-        <Field label="Class (to compare like positions)"><input value={f.position_class} onChange={set("position_class")} /></Field>
+        <Field label="Class (to compare like positions)"><TextInput value={f.position_class} onChange={set("position_class")} /></Field>
       )}
-      <Field label="Description"><input value={f.description} onChange={set("description")} /></Field>
+      <Field label="Description"><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -665,7 +666,7 @@ function ConnectModal({ p, positions, onClose, onDone }) {
           {["flow", "electrical", "mechanical", "signal", "data", "other"].map((k) => <option key={k} value={k}>{k}</option>)}
         </Select>
       </Field>
-      <Field label="Medium or rating (optional)"><input value={medium} placeholder="e.g. water, 240 V, 4-20 mA" onChange={(e) => setMedium(e.target.value)} /></Field>
+      <Field label="Medium or rating (optional)"><TextInput value={medium} placeholder="e.g. water, 240 V, 4-20 mA" onChange={(e) => setMedium(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -680,15 +681,14 @@ function GroupModal({ p, positions, onClose, onDone }) {
     <FormModal title="Redundancy group" submitLabel="Create" canSubmit={chosen.length >= 1 && k >= 1 && k < n} onClose={onClose}
                onSubmit={async () => onDone(await createRedundancyGroup({ name, member_ids: [p.id, ...chosen], k, mode }))}>
       <p className="lib-date">Positions doing the same job as {p.name}, where only some are needed (two pumps, either will do).</p>
-      <div className="login-field">
-        <span>With</span>
+      <Field label="With" as="fieldset">
         {positions.map((x) => (
           <Checkbox key={x.id} checked={chosen.includes(x.id)}
                     onChange={(e) => setChosen(e.target.checked ? [...chosen, x.id] : chosen.filter((c) => c !== x.id))}
                     label={<>{"\u00a0\u00a0".repeat(x.depth)}{x.name}</>} />
         ))}
-      </div>
-      <Field label={`How many of the ${n} are needed`}><input type="number" inputMode="numeric" min="1" max={Math.max(1, n - 1)} value={k}
+      </Field>
+      <Field label={`How many of the ${n} are needed`}><TextInput type="number" inputMode="numeric" min="1" max={Math.max(1, n - 1)} value={k}
              onChange={(e) => setK(Number(e.target.value))} /></Field>
       <Field label="The others">
         <Select value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -696,7 +696,7 @@ function GroupModal({ p, positions, onClose, onDone }) {
           <option value="standby">wait to take over (standby)</option>
         </Select>
       </Field>
-      <Field label="Name (optional)"><input value={name} placeholder="e.g. Pool pumps" onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Name (optional)"><TextInput value={name} placeholder="e.g. Pool pumps" onChange={(e) => setName(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -841,7 +841,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
           <option value="setting">Setting (output %, hours a day, a setpoint)</option>
         </Select>
       </Field>
-      <Field label="Name" text={f.name}><input value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name}><TextInput value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
       {counter ? (
         <>
           <Field label="Counts"><Select value={f.unit} onChange={set("unit")}>
@@ -853,15 +853,15 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
       ) : setting ? (
         <>
           <p className="lib-date">A value someone sets. It holds until the next change: no alarm, never due.{workOrders ? " A work order can record each change." : ""}</p>
-          <Field label="Unit"><input value={f.unit} placeholder="e.g. %, h/day, °C" onChange={set("unit")} /></Field>
-          <Field label="Lowest allowed (optional)"><input type="number" step="any" value={f.range_min} onChange={set("range_min")} /></Field>
-          <Field label="Highest allowed (optional)"><input type="number" step="any" value={f.range_max} onChange={set("range_max")} /></Field>
+          <Field label="Unit"><TextInput value={f.unit} placeholder="e.g. %, h/day, °C" onChange={set("unit")} /></Field>
+          <Field label="Lowest allowed" optional><QuantityInput label="Lowest allowed" value={f.range_min} suffix={f.unit || null} onChange={(v) => setF({ ...f, range_min: v })} /></Field>
+          <Field label="Highest allowed" optional><QuantityInput label="Highest allowed" value={f.range_max} suffix={f.unit || null} onChange={(v) => setF({ ...f, range_max: v })} /></Field>
         </>
       ) : (
         <>
-          <Field label="Unit"><input value={f.unit} placeholder="e.g. mm/s, °C" onChange={set("unit")} /></Field>
-          <Field label="Alarm above (optional)"><input type="number" step="any" value={f.alarm_above} onChange={set("alarm_above")} /></Field>
-          <Field label="Alarm below (optional)"><input type="number" step="any" value={f.alarm_below} onChange={set("alarm_below")} /></Field>
+          <Field label="Unit"><TextInput value={f.unit} placeholder="e.g. mm/s, °C" onChange={set("unit")} /></Field>
+          <Field label="Alarm above" optional><QuantityInput label="Alarm above" value={f.alarm_above} suffix={f.unit || null} onChange={(v) => setF({ ...f, alarm_above: v })} /></Field>
+          <Field label="Alarm below" optional><QuantityInput label="Alarm below" value={f.alarm_below} suffix={f.unit || null} onChange={(v) => setF({ ...f, alarm_below: v })} /></Field>
         </>
       )}
       <Field label="Readings come from">
@@ -871,7 +871,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
         </Select>
       </Field>
       {f.source === "automated" && (
-        <Field label="Tag the feed sends"><input value={f.tag} placeholder="e.g. sensor.pool_pump_hours" onChange={set("tag")} /></Field>
+        <Field label="Tag the feed sends"><TextInput value={f.tag} placeholder="e.g. sensor.pool_pump_hours" onChange={set("tag")} /></Field>
       )}
       {f.source === "automated" && (
         <p className="lib-date">The feed posts readings to /api/ingest/maintenance/readings with an API token that has the ingest scope (Settings → API access).</p>
@@ -900,8 +900,10 @@ export function PointReadingModal({ point, onClose, onDone }) {
   return (
     <FormModal title={`${setting ? "New setting" : "Reading"}: ${point.name}${where ? ` ${where}` : ""}`} submitLabel="Save" canSubmit={Number.isFinite(typedNumber(value))} onClose={onClose}
                onSubmit={async () => onDone(await recordMeasurementReading(point.id, typedNumber(value), on, time ? workspaceMoment(on, time) : undefined))}>
-      <Field label={`${setting ? "Set to" : "Reading"}${point.unit ? ` (${point.unit})` : ""}`}><input type="text" inputMode="decimal" autoFocus value={value}
-             placeholder={point.reading != null ? `${setting ? "now" : "last"}: ${point.reading}` : ""} onChange={(e) => setValue(e.target.value)} /></Field>
+      <Field label={setting ? "Set to" : "Reading"}>
+        <QuantityInput label={setting ? "Set to" : "Reading"} type="text" autoFocus value={value} suffix={point.unit || null} chars={8}
+                       placeholder={point.reading != null ? `${setting ? "now" : "last"}: ${point.reading}` : ""} onChange={setValue} />
+      </Field>
       <Field label={setting ? "Changed on" : "Read on"}><DateInput value={on} max={today()} onChange={(e) => pickDay(e.target.value)} /></Field>
       <Field label={`At, ${zone} time (clear it if not known)`} help={readingSavedAs(on ? fmtDate(on) : "", time, zone)}>
         <TimeInput value={time} onChange={(e) => { setTimeTouched(true); setTime(e.target.value); }} />

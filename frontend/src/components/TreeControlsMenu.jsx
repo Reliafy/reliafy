@@ -4,6 +4,7 @@ import { portalHost } from "../fullScreen.js";
 import { EDGE } from "../menuPlace.js";
 import { menuMove } from "../treeControls.js";
 import { formatCount } from "../format.js";
+import { TextInput } from "./ui/Controls.jsx";
 
 // The tree pane's ⋯ menu, beside the filter box: how far the tree is open
 // (the levels, Close everything), what it shows (the Show only filters, ticked
@@ -207,7 +208,7 @@ export default function TreeControlsMenu({
           {floor && (
             <label className="tm-item tm-floor">
               <span className="tm-floor-l">{floor.label}</span>
-              <input type="number" inputMode="numeric" min={1} max={floor.max} step={1} data-id="floor" tabIndex={-1}
+              <TextInput size="compact" type="number" inputMode="numeric" min={1} max={floor.max} step={1} data-id="floor" tabIndex={-1}
                      value={floor.value ?? ""} placeholder="any" aria-describedby={`${id}-floor`}
                      onChange={(e) => floor.onChange(e.target.value)}
                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); close(true); } }} />

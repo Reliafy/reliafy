@@ -4,6 +4,7 @@ import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { Field, FormModal } from "./MaintenanceParts.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
+import { TextArea, TextInput } from "./ui/Controls.jsx";
 
 // Log an event at a position (the tree's row menu "Log an event…", or the
 // Summary tab's Work area): something that happened there, in your words (a
@@ -27,10 +28,10 @@ export default function LogEventModal({ positionId, positionName, today, onClose
       <p className="lib-date">{workOrders ? "Tasks here, or inside it, set to run on this event raise their work orders."
         : "It's kept in the position's history, as data for its models."}</p>
       <Field label="What happened" text={eventType} max={SHORT_TEXT}>
-        <input autoFocus value={eventType} placeholder="e.g. Lightning strike" onChange={(e) => setEventType(e.target.value)} />
+        <TextInput autoFocus value={eventType} placeholder="e.g. Lightning strike" onChange={(e) => setEventType(e.target.value)} />
       </Field>
       <Field label="Details (optional)">
-        <textarea rows={2} value={note} placeholder="e.g. Board tripped at 3 pm" onChange={(e) => setNote(e.target.value)} />
+        <TextArea rows={2} value={note} placeholder="e.g. Board tripped at 3 pm" onChange={(e) => setNote(e.target.value)} />
       </Field>
       <Field label="When">
         <DateInput value={when} max={today || undefined} onChange={(e) => setWhen(e.target.value)} />

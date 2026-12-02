@@ -2,7 +2,7 @@ import { useState } from "react";
 import { updateMaintenanceItem, updateMaintenanceLocation, updateMaintenancePosition } from "../api.js";
 import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
 import { Field, FormModal } from "./MaintenanceParts.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
 
 // The dialogs behind the Explorer's row menu on the Summary tab
 // (treeRowMenu.js): rename and move to another place in the tree (Delete… is
@@ -28,7 +28,7 @@ export function RenameModal({ row, onClose, onDone }) {
                  onDone(name.trim());
                }}>
       <Field label="Name" text={name} hint={row.type === "pos" ? DESCRIPTION_HINT : ""}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)}
                onFocus={(e) => e.target.select()} />
       </Field>
     </FormModal>

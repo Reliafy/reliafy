@@ -28,7 +28,8 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { planWords } from "../workManagement.js";
 import "./Maintenance.css";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox, Select } from "../components/ui/Controls.jsx";
+import { Checkbox, Select, TextArea, TextInput } from "../components/ui/Controls.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { formatCost, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
@@ -343,7 +344,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
     <TablePane title="Edit package" subject={pkg.name} phone={phone} busy={busy} headingRef={heading} onClose={onClose}
                className="pkg-edit">
       <form className="pkg-edit-form" onSubmit={save}>
-        <Field label="Name" text={form.name}><input value={form.name} maxLength={200} onChange={set("name")} /></Field>
+        <Field label="Name" text={form.name}><TextInput value={form.name} maxLength={200} onChange={set("name")} /></Field>
         {!layer && (
           <Field label="Dates">
             <Select value={form.timing} onChange={set("timing")}>
@@ -363,13 +364,10 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
         ) : (
           <div className="pk-dialog-row">
             <Field label="On time within (0: none)">
-              <input type="number" min="0" step={form.toleranceUnit === "days" ? "1" : "any"} inputMode="decimal" value={form.tolerance} onChange={set("tolerance")} />
-            </Field>
-            <Field label="Of">
-              <Select value={form.toleranceUnit} onChange={set("toleranceUnit")}>
-                <option value="days">days after</option>
-                <option value="hours">hours after</option>
-              </Select>
+              <QuantityInput label="On time within (0: none)" min="0" step={form.toleranceUnit === "days" ? "1" : "any"} value={form.tolerance}
+                             onChange={(v) => setForm((f) => ({ ...f, tolerance: v }))} chars={4}
+                             units={[{ value: "days", label: "days after" }, { value: "hours", label: "hours after" }]} unit={form.toleranceUnit}
+                             unitLabel="On time within: unit" onUnitChange={(v) => setForm((f) => ({ ...f, toleranceUnit: v }))} />
             </Field>
           </div>
         )}
@@ -381,8 +379,12 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
             {form.shutdown && (
               <>
                 <div className="pk-dialog-row">
-                  <Field label="Off-line for (hours)"><input type="number" min="0" step="any" inputMode="decimal" value={form.shutHours} onChange={set("shutHours")} placeholder="e.g. 72" /></Field>
-                  <Field label="Cost each shut (optional)"><input type="number" min="0" step="any" inputMode="decimal" value={form.shutCost} onChange={set("shutCost")} /></Field>
+                  <Field label="Off-line for">
+                    <QuantityInput label="Off-line for" min="0" value={form.shutHours} suffix="h" placeholder="e.g. 72"
+                                   onChange={(v) => setForm((f) => ({ ...f, shutHours: v }))} /></Field>
+                  <Field label="Cost each shut" optional>
+                    <QuantityInput label="Cost each shut" min="0" value={form.shutCost} suffix={workspaceCurrency()} chars={8}
+                                   onChange={(v) => setForm((f) => ({ ...f, shutCost: v }))} /></Field>
                 </div>
                 <Checkbox className="mt-mode" checked={form.shutIdle} onChange={(e) => setForm((f) => ({ ...f, shutIdle: e.target.checked }))}
                           label="Items not worked on keep ageing during the shut" />
@@ -391,12 +393,13 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
             )}
           </fieldset>
         )}
-        <Field label={`Each visit's call-out and setup, besides its tasks (${workspaceCurrency()}, optional)`}>
-          <input type="number" min="0" step="any" inputMode="decimal" value={form.visitCost} onChange={set("visitCost")} />
+        <Field label="Each visit's call-out and setup, besides its tasks" optional>
+          <QuantityInput label="Each visit's call-out and setup, besides its tasks" min="0" value={form.visitCost} suffix={workspaceCurrency()} chars={8}
+                         onChange={(v) => setForm((f) => ({ ...f, visitCost: v }))} />
         </Field>
-        <Field label="Trade (optional)" text={form.trade}><input value={form.trade} maxLength={200} onChange={set("trade")} placeholder="e.g. Fitter" /></Field>
+        <Field label="Trade (optional)" text={form.trade}><TextInput value={form.trade} maxLength={200} onChange={set("trade")} placeholder="e.g. Fitter" /></Field>
         <Field label="Notes (optional)" text={form.notes} max={2000}>
-          <textarea rows={3} value={form.notes} maxLength={2000} onChange={set("notes")} />
+          <TextArea rows={3} value={form.notes} maxLength={2000} onChange={set("notes")} />
         </Field>
         {pkg.tasks?.length > 0 && (
           <fieldset className="pkg-rules">
@@ -412,8 +415,8 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
                     <option value="nth">Every Nth visit</option>
                   </Select>
                   {r.rule === "nth" && (
-                    <input aria-label={`${taskLabel(t, pkg.tasks)}: every how many visits`} className="pkg-rule-n" type="number" min="2" max="100" step="1"
-                           inputMode="numeric" value={r.nth} onChange={(e) => setRule(t.task_id, { nth: e.target.value })} />
+                    <QuantityInput label={`${taskLabel(t, pkg.tasks)}: every how many visits`} min="2" max="100" step="1" chars={4}
+                                   inputMode="numeric" value={r.nth} suffix="visits" onChange={(v) => setRule(t.task_id, { nth: v })} />
                   )}
                 </div>
               );

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { Link } from "react-router-dom";
 import {
@@ -16,7 +16,8 @@ import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
 import { positionOptions } from "../positionPicker.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
-import { Select as FormSelect } from "./ui/Controls.jsx";
+import { Select as FormSelect, TextArea, TextInput } from "./ui/Controls.jsx";
+import SharedField from "./ui/Field.jsx";
 import Panel from "./Panel.jsx";
 import Fold from "./ui/Fold.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -47,24 +48,20 @@ export function flatten(tree, depth = 0, out = [], path = []) {
   return out;
 }
 
-// `text`: the input's value, for a field with a length limit (a name or a title):
-// a count shows as it nears `max`, and past it, what to do (`hint`). `help`: one line under
-// the box saying what goes in it (an example lives here, never as a placeholder that reads as
-// a value already filled in).
-export function Field({ label, children, text, max = SHORT_TEXT, hint, help = null }) {
+// The maintenance forms' field: the shared <Field> (label above, the control, one line under it).
+// `text`: the input's value, for a field with a length limit (a name or a title): a count shows
+// under the box as it nears `max`, and past it, what to do (`hint`), as the field's error.
+// `help`: one line under the box saying what goes in it (an example lives here, never as a
+// placeholder that reads as a value already filled in). `as="fieldset"` for a group of controls
+// that each carry their own name; `size="compact"` in a dense panel.
+export function Field({ label, children, text, max = SHORT_TEXT, hint, help = null, as, size, optional, title }) {
   const note = text === undefined ? null : lengthNote(text, max, hint);
-  const field = (
-    <label className="login-field">
-      <span>{label}</span>
+  return (
+    <SharedField label={label} as={as} size={size} optional={optional} title={title}
+                 error={note?.over ? note.text : null} help={note ? (note.over ? null : note.text) : help}>
       {children}
-      {note && <small className={note.over ? "maint-length maint-length-over" : "maint-length"}
-                      role={note.over ? "alert" : undefined}>{note.text}</small>}
-    </label>
+    </SharedField>
   );
-  // The help sits outside the label, so the control's name is its label alone ("Inside"), never
-  // the label run together with the help.
-  if (note || !help) return field;
-  return <div className="login-field-help">{field}<small className="maint-length">{help}</small></div>;
 }
 
 // A date that may be known only to the month or year, or estimated: its
@@ -79,14 +76,15 @@ export function RoughDateField({ label, value, onChange, max }) {
     onChange({ text: keep, precision: next });
   };
   const input = precision === "year"
-    ? <input type="number" inputMode="numeric" min="1900" max="2199" placeholder="e.g. 2022" value={text} aria-label={label}
+    ? <TextInput type="number" inputMode="numeric" min="1900" max="2199" placeholder="e.g. 2022" value={text} aria-label={label}
              onChange={(e) => onChange({ text: e.target.value, precision })} />
     : precision === "month"
-      ? <input type="month" placeholder="e.g. 2022-03" value={text} max={max ? max.slice(0, 7) : undefined} aria-label={label}
+      ? <TextInput type="month" placeholder="e.g. 2022-03" value={text} max={max ? max.slice(0, 7) : undefined} aria-label={label}
                onChange={(e) => onChange({ text: e.target.value, precision })} />
       : <DateInput value={text} max={max} aria-label={label} onChange={(e) => onChange({ text: e.target.value, precision })} />;
+  // A group: the precision and the date each carry their own name.
   return (
-    <Field label={label}>
+    <Field label={label} as="fieldset">
       <div className="maint-row mt-0">
         <FormSelect value={precision} aria-label={`${label}: how well it's known`} onChange={(e) => setPrecision(e.target.value)}>
           {PRECISIONS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -205,10 +203,10 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                        onChange={(e) => setF({ ...f, file: e.target.files?.[0] || null })} />
               </Field>
             ) : (
-              <Field label="Link (https://…)"><input autoFocus type="url" value={f.url} placeholder="https://example.com/manual.pdf"
+              <Field label="Link (https://…)"><TextInput autoFocus type="url" value={f.url} placeholder="https://example.com/manual.pdf"
                      onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
             )}
-            <Field label="Title (optional)"><input value={f.title}
+            <Field label="Title (optional)"><TextInput value={f.title}
                    placeholder={adding === "pdf" ? "Default: the file name" : "e.g. Owner's manual"}
                    onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
             <Field label="Kind">
@@ -472,7 +470,7 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
       {notes ? <p className="maint-notes">{notes}</p> : <p className="lib-date">No notes yet.</p>}
       {canAppend && (
         <div className="maint-row">
-          <textarea rows={2} value={text} placeholder="Add a note (dated today; the rest is kept)"
+          <TextArea rows={2} value={text} placeholder="Add a note (dated today; the rest is kept)"
                     aria-label="Add a note" onChange={(e) => setText(e.target.value)} style={{ flex: 1 }} />
           <button className="secondary" onClick={add} disabled={busy || !text.trim()}>{busy ? "Adding…" : "Add note"}</button>
         </div>
@@ -500,6 +498,8 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
 // maintenanceModes.js for turning it into request fields).
 export function FailureModePicker({ modes = [], aboveModes = [], classModes = [], value, onChange, noneLabel = "Not known" }) {
   const v = value || { choice: "", typed: "" };
+  // Its own id: inside a Field the drop-down takes the field's.
+  const typedId = `fm-typed-${useId()}`;
   return (
     <>
       <FormSelect value={v.choice} onChange={(e) => onChange({ ...v, choice: e.target.value })}>
@@ -522,8 +522,8 @@ export function FailureModePicker({ modes = [], aboveModes = [], classModes = []
         <option value="new">Something else (describe it)…</option>
       </FormSelect>
       {v.choice === "new" && (
-        <input autoFocus value={v.typed || ""} placeholder="e.g. Seal leaking" className="mt-1-5"
-               onChange={(e) => onChange({ ...v, typed: e.target.value })} />
+        <TextInput id={typedId} autoFocus value={v.typed || ""} placeholder="e.g. Seal leaking" className="mt-1-5"
+                   aria-label="Describe the failure mode" onChange={(e) => onChange({ ...v, typed: e.target.value })} />
       )}
     </>
   );

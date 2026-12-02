@@ -35,7 +35,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { itemTreePath, productPath } from "../products.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox } from "../components/ui/Controls.jsx";
+import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
@@ -247,18 +247,17 @@ function EditItemModal({ item, onClose, onDone }) {
   };
   return (
     <FormModal title="Edit item" submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose} onSubmit={submit}>
-      <Field label="Name" text={f.name} hint="put the detail in the notes"><input value={f.name} onChange={set("name")} /></Field>
-      <Field label="Manufacturer"><input value={f.manufacturer} onChange={set("manufacturer")} /></Field>
-      <Field label="Model"><input value={f.model} onChange={set("model")} /></Field>
-      <Field label="Serial"><input value={f.serial} onChange={set("serial")} /></Field>
-      <Field label="Part number"><input value={f.part_number} onChange={set("part_number")} /></Field>
-      <div className="login-field">
-        <span>Nameplate fields</span>
+      <Field label="Name" text={f.name} hint="put the detail in the notes"><TextInput value={f.name} onChange={set("name")} /></Field>
+      <Field label="Manufacturer"><TextInput value={f.manufacturer} onChange={set("manufacturer")} /></Field>
+      <Field label="Model"><TextInput value={f.model} onChange={set("model")} /></Field>
+      <Field label="Serial"><TextInput value={f.serial} onChange={set("serial")} /></Field>
+      <Field label="Part number"><TextInput value={f.part_number} onChange={set("part_number")} /></Field>
+      <Field label="Nameplate fields" as="fieldset">
         {plate.map((row, i) => (
           <div key={i} className="maint-row mt-1">
-            <input placeholder="e.g. Capacity" value={row.k}
+            <TextInput aria-label={`Nameplate field ${i + 1}: name`} placeholder="e.g. Capacity" value={row.k}
                    onChange={(e) => setPlate(plate.map((r, j) => (j === i ? { ...r, k: e.target.value } : r)))} />
-            <input placeholder="e.g. 315 L" value={row.v}
+            <TextInput aria-label={`Nameplate field ${i + 1}: value`} placeholder="e.g. 315 L" value={row.v}
                    onChange={(e) => setPlate(plate.map((r, j) => (j === i ? { ...r, v: e.target.value } : r)))} />
             <button className="secondary" onClick={() => setPlate(plate.filter((_, j) => j !== i))}>Remove</button>
           </div>
@@ -266,9 +265,9 @@ function EditItemModal({ item, onClose, onDone }) {
         <button className="secondary mt-2" onClick={() => setPlate([...plate, { k: "", v: "" }])}>
           Add a field
         </button>
-      </div>
+      </Field>
       <Field label="Notes (to add a line instead, use Add note; earlier versions are kept)">
-        <textarea rows={4} value={f.notes} onChange={set("notes")} />
+        <TextArea rows={4} value={f.notes} onChange={set("notes")} />
       </Field>
     </FormModal>
   );
@@ -307,28 +306,28 @@ function DetailsModal({ item, onClose, onDone }) {
           <RoughDateField label={label} value={dates[key]} max={today()}
                           onChange={(v) => setDates({ ...dates, [key]: { ...dates[key], ...v } })} />
           <Field label="Where that came from (optional)">
-            <input value={dates[key].source} placeholder="e.g. receipt, serial date code, owner's estimate"
+            <TextInput value={dates[key].source} placeholder="e.g. receipt, serial date code, owner's estimate"
                    onChange={(e) => setDates({ ...dates, [key]: { ...dates[key], source: e.target.value } })} />
           </Field>
         </div>
       ))}
-      <Field label="Replacement cost">
+      <Field label="Replacement cost" as="fieldset">
         <div className="maint-row mt-0">
-          <input type="number" inputMode="decimal" min="0" step="any" value={cost.amount} placeholder="amount"
+          <TextInput type="number" inputMode="decimal" min="0" step="any" value={cost.amount} placeholder="amount" aria-label="Amount"
                  onChange={(e) => setCost({ ...cost, amount: e.target.value })} style={{ width: "8rem" }} />
-          <input value={cost.currency} placeholder="AUD" maxLength={3} style={{ width: "5rem" }}
+          <TextInput value={cost.currency} placeholder="AUD" maxLength={3} style={{ width: "5rem" }} aria-label="Currency"
                  onChange={(e) => setCost({ ...cost, currency: e.target.value.toUpperCase() })} />
         </div>
       </Field>
-      <Field label="Cost source (optional)"><input value={cost.source} placeholder="e.g. supplier quote"
+      <Field label="Cost source (optional)"><TextInput value={cost.source} placeholder="e.g. supplier quote"
              onChange={(e) => setCost({ ...cost, source: e.target.value })} /></Field>
       <Field label="Price as of"><DateInput value={cost.as_of} max={today()}
              onChange={(e) => setCost({ ...cost, as_of: e.target.value })} /></Field>
       <Field label="Warranty ends on (blank: no warranty)"><DateInput value={warranty.ends_on} onChange={setW("ends_on")} /></Field>
       {warranty.ends_on && <>
-        <Field label="What it covers"><input value={warranty.coverage} placeholder="e.g. parts and labour, compressor 5 years"
+        <Field label="What it covers"><TextInput value={warranty.coverage} placeholder="e.g. parts and labour, compressor 5 years"
                onChange={setW("coverage")} /></Field>
-        <Field label="Terms"><textarea rows={2} value={warranty.terms} onChange={setW("terms")} /></Field>
+        <Field label="Terms"><TextArea rows={2} value={warranty.terms} onChange={setW("terms")} /></Field>
         <Checkbox checked={warranty.registration_required} onChange={setW("registration_required")} label="It must be registered" />
         {warranty.registration_required && <>
           <Checkbox checked={warranty.registered} onChange={setW("registered")} label="Registered" />
@@ -383,7 +382,7 @@ function ChildModal({ item, onClose, onDone }) {
     <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenancePosition({ name, parent_id: item.id }))}>
       <p className="lib-date">It travels with {item.name}: whatever is fitted to it goes where the item goes.</p>
-      <Field label="Name" text={name}><input autoFocus value={name} placeholder="e.g. Turbo 1" onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Name" text={name}><TextInput autoFocus value={name} placeholder="e.g. Turbo 1" onChange={(e) => setName(e.target.value)} /></Field>
     </FormModal>
   );
 }

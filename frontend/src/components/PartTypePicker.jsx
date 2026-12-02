@@ -5,6 +5,7 @@ import { portalHost } from "../fullScreen.js";
 import { listPlace } from "../listPlace.js";
 import "../views/Predictions.css";
 import { NO_PART_TYPE_HINT, fmtPerMillion } from "../predictions.js";
+import { TextInput } from "./ui/Controls.jsx";
 
 // The handbook sources a parts count draws on (backend/services/reliability_prediction.py):
 // MIL-HDBK-217F for electronic parts, NSWC-11 (covariate models) for mechanical ones.
@@ -154,7 +155,7 @@ export default function PartTypePicker({ value, onChange, onUseRate = null, labe
   const listId = `${id}-list`;
   return (
     <div className="ptp" ref={box}>
-      <input
+      <TextInput
         ref={input}
         type="text"
         value={query}

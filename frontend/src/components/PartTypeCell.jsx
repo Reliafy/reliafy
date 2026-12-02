@@ -2,6 +2,7 @@ import PartTypePicker from "./PartTypePicker.jsx";
 import "../views/Predictions.css";
 import { partTypeMode } from "../predictions.js";
 import { Checkbox } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // One parts-list line's type, three ways: a handbook part type (the picker), a rate of the
 // user's own for a part the handbook doesn't have (a battery: shown as user-given), or "Not
@@ -28,11 +29,9 @@ export function PartTypeChoice({ name, record, onChange, onUseRate = null }) {
 export function OwnRate({ name, rate = "", onChange, onBack = null, id, disabled = false, why = "", placeholder = "Rate", unit = "per 10⁶ h · user-given" }) {
   return (
     <div className="ptc-rate">
-      <input id={id} type="number" inputMode="decimal" min="0" step="any" value={rate ?? ""} placeholder={placeholder}
-             disabled={disabled} title={why || undefined}
-             aria-label={`Your own failure rate for ${name}, per million hours`}
-             onChange={(e) => onChange({ rate: e.target.value, rateMode: true })} />
-      <span className="ptc-unit">{unit}</span>
+      <QuantityInput id={id} min="0" value={rate ?? ""} placeholder={placeholder} disabled={disabled} title={why || undefined}
+                     label={`Your own failure rate for ${name}, per million hours`} suffix={unit}
+                     onChange={(v) => onChange({ rate: v, rateMode: true })} />
       {onBack && (
         <button type="button" className="ptp-clear" aria-label={`Use a handbook part type for ${name} instead`}
                 title="Use a handbook part type instead"

@@ -9,7 +9,7 @@ import {
   replaceReason, replaceRecordText, subjectPath, closeActionBlocker,
 } from "../maintenanceSubjects.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Callout from "./ui/Callout.jsx";
 
@@ -174,17 +174,17 @@ export default function WorkDoneForm({
             {a.kind === "replace" && (
               <>
                 <Field label={a.part_id || target.fitted ? "New item (optional: named after the part or what it replaces)" : "New item"}>
-                  <input value={a.new_name || ""}
+                  <TextInput value={a.new_name || ""}
                          placeholder={listed.find((x) => x.id === a.part_id)?.name || target.fitted?.item?.name || "e.g. Rheem 315 L"}
                          onChange={(e) => update(i, { new_name: e.target.value })} />
                 </Field>
                 <Field label="New item's serial (optional)">
-                  <input value={a.new_serial || ""} onChange={(e) => update(i, { new_serial: e.target.value })} />
+                  <TextInput value={a.new_serial || ""} onChange={(e) => update(i, { new_serial: e.target.value })} />
                 </Field>
               </>
             )}
             <Field label="Notes (optional)">
-              <input value={a.notes || ""} onChange={(e) => update(i, { notes: e.target.value })} />
+              <TextInput value={a.notes || ""} onChange={(e) => update(i, { notes: e.target.value })} />
             </Field>
           </div>
           {a.kind === "replace" && atPosition && (
@@ -205,7 +205,7 @@ export default function WorkDoneForm({
         {readings.length > 0 && (
           <p className="lib-date">Closing also records {readings.length === 1 ? "the value" : `the ${readings.length} values`} filled in under Readings and settings.</p>
         )}
-        <Field label={notesLabel}><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
       <div className="maint-row">
         <button onClick={submit} disabled={busy || !!blocker}>

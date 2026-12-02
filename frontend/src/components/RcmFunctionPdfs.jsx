@@ -3,6 +3,8 @@ import { getMaintenanceDocumentBlob } from "../api.js";
 import { MAX_DOCUMENT_MB, documentFileProblem, fileSizeText } from "../maintenanceFields.js";
 import { DocumentViewer } from "./MaintenanceParts.jsx";
 import OverflowMenu from "./OverflowMenu.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 
 // PDFs on a function, at the end of its "Notes and rationale" (RcmNotes.jsx):
 // the working behind its performance standard as files (a calculation sheet,
@@ -104,11 +106,10 @@ export default function RcmFunctionPdfs({ r, files, readOnly = false }) {
             <button type="button" className="secondary sm" onClick={() => pdfInput.current?.click()}>{attach.file ? "Choose another…" : "Choose a PDF…"}</button>
             <span className="rw-fhelp rw-basis-filename">{attach.file ? `${attach.file.name} (${fileSizeText(attach.file.size)})` : "No file chosen"}</span>
           </div>
-          <label className="rw-field">
-            <span className="rw-flabel">Title (optional)</span>
-            <span className="rw-fin"><input value={attach.title} placeholder="Default: the file name" disabled={busy}
-                                            onChange={(e) => setAttach({ ...attach, title: e.target.value })} /></span>
-          </label>
+          <Field label="Title" optional size="compact">
+            <TextInput value={attach.title} placeholder="Default: the file name" disabled={busy}
+                       onChange={(e) => setAttach({ ...attach, title: e.target.value })} />
+          </Field>
           {problem && <p className="rw-ferr" role="alert">{problem}</p>}
           <div className="rw-basis-acts">
             <button type="button" className="sm" disabled={!attach.file || !!problem || busy} onClick={upload}>{busy ? "Uploading…" : attach.replacing ? "Replace" : "Upload"}</button>

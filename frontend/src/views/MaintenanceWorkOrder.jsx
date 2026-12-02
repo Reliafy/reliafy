@@ -23,7 +23,9 @@ import { workOrderPath } from "../maintenanceOrders.js";
 import { reportLink } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox, Select } from "../components/ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
+import { workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
@@ -217,7 +219,7 @@ function CancelWorkOrder({ wo, onClose, onDone }) {
                onSubmit={async () => onDone(await cancelWorkOrder(wo.id, reason))}>
       <p>For work that won't be done (a duplicate, raised by mistake). Work that was done is closed instead.
         The notes stay as they are.</p>
-      <Field label="Why (optional)"><input value={reason} placeholder="e.g. duplicate of #12" onChange={(e) => setReason(e.target.value)} /></Field>
+      <Field label="Why (optional)"><TextInput value={reason} placeholder="e.g. duplicate of #12" onChange={(e) => setReason(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -231,10 +233,10 @@ function EditWorkOrder({ wo, onClose, onDone }) {
   return (
     <FormModal title="Edit work order" submitLabel="Save" canSubmit={!!title.trim() && !tooLong(title)} onClose={onClose}
                onSubmit={async () => onDone(await updateWorkOrder(wo.id, { title, due, assignee, planned_for: planned, trade }))}>
-      <Field label="Title" text={title} hint="put the detail in the notes"><input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label="Who may do it: trade, licence or competency"><input value={trade} placeholder="e.g. Licensed electrician"
+      <Field label="Title" text={title} hint="put the detail in the notes"><TextInput value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Field label="Who may do it: trade, licence or competency"><TextInput value={trade} placeholder="e.g. Licensed electrician"
              onChange={(e) => setTrade(e.target.value)} /></Field>
-      <Field label="Assigned to"><input value={assignee} placeholder="a name" onChange={(e) => setAssignee(e.target.value)} /></Field>
+      <Field label="Assigned to"><TextInput value={assignee} placeholder="a name" onChange={(e) => setAssignee(e.target.value)} /></Field>
       <Field label="Planned for"><DateInput value={planned} onChange={(e) => setPlanned(e.target.value)} /></Field>
       <Field label="Due"><DateInput value={due} onChange={(e) => setDue(e.target.value)} /></Field>
     </FormModal>
@@ -299,9 +301,9 @@ function CostsCard({ wo, onChanged }) {
         <div className="maint-action">
           <div className="rcm-form">
             {form === "labour" && <>
-              <Field label="Hours"><input type="number" inputMode="decimal" min="0" step="any" autoFocus value={f.hours || ""} onChange={set("hours")} /></Field>
-              <Field label="Who (optional)"><input value={f.who || ""} onChange={set("who")} /></Field>
-              <Field label="Hourly rate (optional)"><input type="number" inputMode="decimal" min="0" step="any" value={f.rate || ""} onChange={set("rate")} /></Field>
+              <Field label="Hours"><QuantityInput label="Hours" min="0" autoFocus value={f.hours || ""} suffix="h" onChange={(v) => setF({ ...f, hours: v })} /></Field>
+              <Field label="Who (optional)"><TextInput value={f.who || ""} onChange={set("who")} /></Field>
+              <Field label="Hourly rate" optional><QuantityInput label="Hourly rate" min="0" value={f.rate || ""} suffix={`${workspaceCurrency()} an hour`} onChange={(v) => setF({ ...f, rate: v })} /></Field>
             </>}
             {form === "part" && <>
               {(choices.listed.length > 0 || choices.others.length > 0) && (
@@ -326,14 +328,14 @@ function CostsCard({ wo, onChanged }) {
                   <StockPicker part={chosen} places={places} value={f.from || ""} onChange={(from) => setF({ ...f, from })} />
                 </Field>
               ) : (
-                <Field label="Part"><input autoFocus value={f.part || ""} placeholder="e.g. 6203 bearing" onChange={set("part")} /></Field>
+                <Field label="Part"><TextInput autoFocus value={f.part || ""} placeholder="e.g. 6203 bearing" onChange={set("part")} /></Field>
               )}
-              <Field label="Quantity"><input type="number" inputMode="decimal" min="0" step="any" value={f.quantity || ""} onChange={set("quantity")} /></Field>
-              <Field label="Cost each (optional)"><input type="number" inputMode="decimal" min="0" step="any" value={f.unit_cost || ""} onChange={set("unit_cost")} /></Field>
+              <Field label="Quantity"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.quantity || ""} onChange={set("quantity")} /></Field>
+              <Field label="Cost each" optional><QuantityInput label="Cost each" min="0" value={f.unit_cost || ""} suffix={workspaceCurrency()} chars={8} onChange={(v) => setF({ ...f, unit_cost: v })} /></Field>
             </>}
             {form === "cost" && <>
-              <Field label="What for"><input autoFocus value={f.description || ""} placeholder="e.g. Plumber call-out" onChange={set("description")} /></Field>
-              <Field label="Amount"><input type="number" inputMode="decimal" min="0" step="any" value={f.amount || ""} onChange={set("amount")} /></Field>
+              <Field label="What for"><TextInput autoFocus value={f.description || ""} placeholder="e.g. Plumber call-out" onChange={set("description")} /></Field>
+              <Field label="Amount"><QuantityInput label="Amount" min="0" value={f.amount || ""} suffix={workspaceCurrency()} chars={8} onChange={(v) => setF({ ...f, amount: v })} /></Field>
             </>}
           </div>
           <div className="maint-row">

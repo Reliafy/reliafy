@@ -837,11 +837,9 @@ export function TradeRates({ onBack = null, onChanged }) {
                 <span className="pk-member-name">{r.trade}</span>
                 <span className="lib-date pk-sub">{r.tasks ? `${r.tasks} task${r.tasks === 1 ? "" : "s"}` : "No tasks use it"}</span>
               </div>
-              <label className="lsa-num">{workspaceCurrency()} an hour
-                <input type="number" min="0" step="any" inputMode="decimal" aria-label={`Hourly rate for ${r.trade}`}
-                       value={draft[r.trade] ?? (r.rate ?? "")} onChange={(e) => setDraft({ ...draft, [r.trade]: e.target.value })}
-                       onBlur={() => save(r)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-              </label>
+              <QuantityInput size="compact" label={`Hourly rate for ${r.trade}`} min="0" suffix={`${workspaceCurrency()} an hour`}
+                             value={draft[r.trade] ?? (r.rate ?? "")} onChange={(v) => setDraft({ ...draft, [r.trade]: v })}
+                             onBlur={() => save(r)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
             </li>
           ))}
         </ul>

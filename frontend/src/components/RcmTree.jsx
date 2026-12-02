@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import RcmStatusBadge from "./RcmStatusBadge.jsx";
 import Chip from "./ui/Chip.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 const OUTCOME_LABEL = {
   on_condition: "On-condition",
@@ -53,13 +54,15 @@ function intervalUnit(interval, unit) {
 
 // Inline-editable node label: click the pencil (or the placeholder) to edit,
 // Enter/blur to commit.
-function NodeText({ text, placeholder, readOnly, onCommit }) {
+function NodeText({ text, placeholder, readOnly, onCommit, label }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(text || "");
   if (editing) {
     return (
-      <input
+      <TextInput
         className="tree-edit"
+        size="compact"
+        aria-label={label}
         autoFocus
         value={draft}
         placeholder={placeholder}
@@ -161,6 +164,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
             <span className="sr-only">Function:</span>
             <NodeText
               text={fn.text}
+              label="Function"
               placeholder="e.g. Stop the vehicle within 30 m from 60 km/h"
               readOnly={readOnly}
               onCommit={(text) => updateFn(fn.id, { text })}
@@ -185,6 +189,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                     <span className="sr-only">Functional failure:</span>
                     <NodeText
                       text={fail.text}
+                      label="Functional failure"
                       placeholder="e.g. Unable to stop within 30 m"
                       readOnly={readOnly}
                       onCommit={(text) => updateFailure(fn.id, fail.id, { text })}
@@ -208,6 +213,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                               <span className="sr-only">Failure mode:</span>
                               <NodeText
                                 text={mode.text}
+                                label="Failure mode"
                                 placeholder="e.g. Brake pads worn below minimum"
                                 readOnly={readOnly}
                                 onCommit={(text) => updateMode(fn.id, fail.id, mode.id, { text })}

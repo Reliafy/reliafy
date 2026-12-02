@@ -17,7 +17,8 @@ import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
 import { classesPath } from "../redirects.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -141,12 +142,12 @@ function ConditionModal({ target, view, entry, onClose, onDone }) {
         </Field>
       )}
       {chosen?.kind === "value" && (
-        <Field label={`Value${chosen.unit ? ` (${chosen.unit})` : ""}, if known`}>
-          <input type="number" inputMode="decimal" step="any" value={value} onChange={(e) => setValue(e.target.value)} />
+        <Field label="Value, if known">
+          <QuantityInput label="Value, if known" value={value} onChange={setValue} suffix={chosen.unit || null} />
         </Field>
       )}
       <Field label="Note (optional)">
-        <input value={note} placeholder="e.g. salt spray, severe" onChange={(e) => setNote(e.target.value)} />
+        <TextInput value={note} placeholder="e.g. salt spray, severe" onChange={(e) => setNote(e.target.value)} />
       </Field>
       {target.kind === "Interface" ? (
         <p className="lib-date">A connection has only its own conditions: none come from the positions at either end.</p>
@@ -298,7 +299,7 @@ function KindFields({ f, setF }) {
         </Select>
       </Field>
       {f.kind === "value" && (
-        <Field label="Unit (optional)"><input value={f.unit} placeholder="e.g. °C, %RH, ppt" maxLength={20}
+        <Field label="Unit (optional)"><TextInput value={f.unit} placeholder="e.g. °C, %RH, ppt" maxLength={20}
                                               onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field>
       )}
     </>
@@ -311,12 +312,12 @@ function NewConditionModal({ parentId, conditions, onClose, onDone }) {
   return (
     <FormModal title="New condition" submitLabel="Create" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
                onSubmit={async () => onDone(await createCondition(f))}>
-      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><input autoFocus value={f.name} placeholder="e.g. Outdoor, Seawater, Zone 1" onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput autoFocus value={f.name} placeholder="e.g. Outdoor, Seawater, Zone 1" onChange={set("name")} /></Field>
       <Field label="Inside"><ConditionPicker conditions={conditions} value={f.parent_id} emptyLabel="Nothing (top level)"
                                              onChange={(v) => setF({ ...f, parent_id: v })} /></Field>
       <KindFields f={f} setF={setF} />
-      <Field label="Code (optional: your own)"><input value={f.code} onChange={set("code")} /></Field>
-      <Field label="Description (optional)"><input value={f.description} onChange={set("description")} /></Field>
+      <Field label="Code (optional: your own)"><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Description (optional)"><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -327,10 +328,10 @@ function EditConditionModal({ c, onClose, onDone }) {
   return (
     <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
                onSubmit={async () => onDone(await updateCondition(c.id, f))}>
-      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><input value={f.name} onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput value={f.name} onChange={set("name")} /></Field>
       <KindFields f={f} setF={setF} />
-      <Field label="Code"><input value={f.code} onChange={set("code")} /></Field>
-      <Field label="Description"><input value={f.description} onChange={set("description")} /></Field>
+      <Field label="Code"><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Description"><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }

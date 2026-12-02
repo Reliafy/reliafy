@@ -11,7 +11,7 @@ import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
 import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, taskAnchor, taskBody } from "../howOften.js";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 
 // What a task's "how often" shows under it: the next dates, from when it was last done (else today);
 // a task at shutdowns, its position's shutdowns.
@@ -131,7 +131,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
                  ...(kind === "item" ? { while_stored: f.while_stored } : {}),
                  ...(kind === "location" ? { include_positions: f.include_positions } : {}),
                }))}>
-      <Field label="Task" text={f.name} hint={TASK_HINT}><input autoFocus value={f.name} onChange={set("name")}
+      <Field label="Task" text={f.name} hint={TASK_HINT}><TextInput autoFocus value={f.name} onChange={set("name")}
              placeholder={kind === "item" ? "e.g. Calibrate, Statutory inspection, Overhaul"
                : kind === "location" ? "e.g. Area walkdown, Ex inspection" : "e.g. Replace sacrificial anode"} /></Field>
       <HowOften value={how} onChange={setHow} units={units} withAlso problem={how.every !== "" ? howOftenProblem(how) : null}
@@ -171,7 +171,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
           {["manual", "oem", "statutory", "other"].map((k) => <option key={k} value={k}>{TASK_SOURCES[k]}</option>)}
         </Select>
       </Field>
-      <Field label="Reference (optional)"><input value={f.reference} placeholder="e.g. Owner's manual §7, AS 1851 table 5" onChange={set("reference")} /></Field>
+      <Field label="Reference (optional)"><TextInput value={f.reference} placeholder="e.g. Owner's manual §7, AS 1851 table 5" onChange={set("reference")} /></Field>
       {kind === "position" && modes.length > 0 && (
         <Field label="Failure mode it prevents (optional)">
           <Select value={f.failure_mode_id} onChange={set("failure_mode_id")}>
@@ -180,9 +180,9 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
           </Select>
         </Field>
       )}
-      <Field label="Who may do it (optional)"><input value={f.trade} placeholder="e.g. licensed electrician" onChange={set("trade")} /></Field>
-      <Field label="Instructions (optional)"><textarea rows={3} value={f.instructions} onChange={set("instructions")} /></Field>
-      <Field label="Checklist, one step per line (optional)"><textarea rows={3} value={f.checklist} onChange={set("checklist")} /></Field>
+      <Field label="Who may do it (optional)"><TextInput value={f.trade} placeholder="e.g. licensed electrician" onChange={set("trade")} /></Field>
+      <Field label="Instructions (optional)"><TextArea rows={3} value={f.instructions} onChange={set("instructions")} /></Field>
+      <Field label="Checklist, one step per line (optional)"><TextArea rows={3} value={f.checklist} onChange={set("checklist")} /></Field>
       <Field label="Last done (optional)"><DateInput value={f.last_done} max={today()} onChange={set("last_done")} /></Field>
       <p className="lib-date">{(workOrders ? SUBJECT_NOTES : PLAN_SUBJECT_NOTES)[kind]}</p>
     </FormModal>
@@ -221,7 +221,7 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
       {kind !== "position" && task.subject && (
         <p className="lib-date">On the {kind} <Link to={subjectPath(task.subject)}>{task.subject.name}</Link>.</p>
       )}
-      <Field label="Task" text={name} hint={TASK_HINT}><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Task" text={name} hint={TASK_HINT}><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <HowOften value={how} onChange={setHow} units={units} withAlso problem={howOftenProblem(how)} {...preview(how, task, task.subject)} />
       {kind !== "location" && (
         <TaskMeasurementField taskId={task.id} unit={unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
@@ -239,10 +239,10 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
         <Checkbox className="maint-row" checked={includePositions} onChange={(e) => setIncludePositions(e.target.checked)}
                   label={workOrders ? "List every position here on its work orders" : "List every position here"} />
       )}
-      <Field label="Who may do it: trade, licence or competency (optional)"><input value={trade}
+      <Field label="Who may do it: trade, licence or competency (optional)"><TextInput value={trade}
              placeholder="e.g. Licensed electrician" onChange={(e) => setTrade(e.target.value)} /></Field>
-      <Field label="Instructions (optional)"><textarea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
-      <Field label="Checklist, one step per line (optional)"><textarea rows={4} value={checklist}
+      <Field label="Instructions (optional)"><TextArea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
+      <Field label="Checklist, one step per line (optional)"><TextArea rows={4} value={checklist}
              placeholder={"Isolate power\nDrain 10 L\nFit the new anode"} onChange={(e) => setChecklist(e.target.value)} /></Field>
       {workOrders && <p className="lib-date">Each work order this task raises gets the trade, the instructions and the checklist to tick off.</p>}
       {byHand && <>
@@ -251,7 +251,7 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
             {["manual", "oem", "statutory", "other"].map((k) => <option key={k} value={k}>{TASK_SOURCES[k]}</option>)}
           </Select>
         </Field>
-        <Field label="Reference (optional)"><input value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
+        <Field label="Reference (optional)"><TextInput value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
         {kind === "position" && modes.length > 0 && (
           <>
             <Field label="Failure mode it prevents">

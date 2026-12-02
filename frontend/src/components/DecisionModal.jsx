@@ -21,6 +21,9 @@ import {
 } from "../decisionCheck.js";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The first question's choices when the server's options don't carry them (an older server).
 const EVIDENT_HIDDEN = [
@@ -301,47 +304,39 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
 
       {(fields.includes("task") || fields.includes("interval")) && (
         <div className="decision-step">
-          <label className="field-label">{needsInterval ? "Task and interval (the interval is needed)" : "Task"}</label>
-          <div className="field-row">
+          <div className="field-row decision-task-row">
             {fields.includes("task") && (
-              <input
-                type="text"
-                value={task}
-                placeholder={outcome === "rtf" ? "Corrective action on failure (optional)" : "e.g. Replace brake pads"}
-                readOnly={!!sharedNote && outcome !== "rtf"}
-                aria-describedby={sharedNote && outcome !== "rtf" ? `${id}-shared` : undefined}
-                title={sharedNote && outcome !== "rtf" ? "It serves other failure modes too: change it on the task" : undefined}
-                onChange={(e) => setTask(e.target.value)}
-              />
+              <Field label="Task" className="decision-task">
+                <TextInput
+                  value={task}
+                  placeholder={outcome === "rtf" ? "Corrective action on failure (optional)" : "e.g. Replace brake pads"}
+                  readOnly={!!sharedNote && outcome !== "rtf"}
+                  aria-describedby={sharedNote && outcome !== "rtf" ? `${id}-shared` : undefined}
+                  title={sharedNote && outcome !== "rtf" ? "It serves other failure modes too: change it on the task" : undefined}
+                  onChange={(e) => setTask(e.target.value)}
+                />
+              </Field>
             )}
             {fields.includes("interval") && (
-              <>
-                <input
-                  type="number" inputMode="decimal"
-                  className="interval-input"
-                  min="0"
-                  step="any"
+              <Field label={needsInterval ? "Interval (needed)" : "Interval"} error={check.intervalError}
+                     title="Use the same time unit as the linked analysis — a mismatch resolves as inconclusive.">
+                <QuantityInput
+                  label={needsInterval ? "Interval (needed)" : "Interval"}
                   value={interval}
+                  onChange={setInterval_}
+                  min="0"
                   placeholder="Interval"
-                  readOnly={!!sharedNote}
-                  aria-label={needsInterval ? "Interval (needed)" : "Interval"}
-                  aria-required={needsInterval || undefined}
-                  aria-invalid={check.intervalError ? "true" : undefined}
-                  aria-describedby={check.intervalError ? `${id}-interval` : undefined}
-                  onChange={(e) => setInterval_(e.target.value)}
-                />
-                <Select
-                  value={intervalUnit}
-                  onChange={(u) => { setIntervalUnit(u); rememberUnit(u); }}
-                  title="Use the same time unit as the linked analysis — a mismatch resolves as inconclusive."
-                  options={INTERVAL_UNITS}
+                  units={INTERVAL_UNITS}
+                  unit={intervalUnit}
+                  unitLabel="Interval unit"
+                  onUnitChange={(u) => { setIntervalUnit(u); rememberUnit(u); }}
                   disabled={!!sharedNote}
+                  aria-required={needsInterval || undefined}
                 />
-              </>
+              </Field>
             )}
           </div>
           {sharedNote && outcome !== "rtf" && <p className="option-hint decision-shared" id={`${id}-shared`} role="note">{sharedNote}</p>}
-          {check.intervalError && <p className="field-error decision-interval-error" id={`${id}-interval`}>{check.intervalError}</p>}
           {check.notice && <p className="option-hint decision-notice" role="note">{check.notice}</p>}
           {fields.includes("interval") && expectedEvidence && (
             <p className="option-hint">
@@ -350,23 +345,19 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
             </p>
           )}
           {asksTask && !existingTask && (
-            <div className="field-row decision-cost">
-              <label className="field-label" htmlFor={`${id}-cost`}>Cost each time ({workspaceCurrency()}, optional)</label>
-              <input id={`${id}-cost`} type="number" inputMode="decimal" min="0" step="any" value={cost}
-                     placeholder="e.g. 180" className="interval-input"
-                     aria-invalid={check.costError ? "true" : undefined}
-                     onChange={(e) => setCost(e.target.value)} />
-            </div>
+            <Field label="Cost each time" optional error={check.costError} className="decision-cost">
+              <QuantityInput label="Cost each time" value={cost} onChange={setCost} min="0" placeholder="e.g. 180"
+                             suffix={workspaceCurrency()} chars={8} />
+            </Field>
           )}
-          {check.costError && <p className="field-error">{check.costError}</p>}
         </div>
       )}
 
       {asksFound && (
         <div className="decision-step">
-          <label className="field-label" htmlFor={`${id}-found`}>{ROLE[outcome]?.then || "Then, if found:"} (optional)</label>
-          <input id={`${id}-found`} type="text" value={found} maxLength={500} placeholder={FOUND_EMPTY}
-                 onChange={(e) => setFound(e.target.value)} />
+          <Field label={ROLE[outcome]?.then || "Then, if found:"} optional>
+            <TextInput value={found} maxLength={500} placeholder={FOUND_EMPTY} onChange={(e) => setFound(e.target.value)} />
+          </Field>
         </div>
       )}
 
@@ -405,20 +396,18 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                         onClick={() => removeExtra(x.key)}>Remove</button>
               </div>
               <div className="field-row">
-                <input id={`${id}-x-${x.key}`} type="text" value={x.task}
+                <TextInput id={`${id}-x-${x.key}`} value={x.task}
                        placeholder={x.outcome === "fixed_interval" ? "e.g. Replace the bearing" : "e.g. Vibration check"}
                        onChange={(e) => setExtra(x.key, { task: e.target.value })} />
-                <input type="number" inputMode="decimal" className="interval-input" min="0" step="any"
-                       value={x.interval} placeholder="Interval"
-                       aria-label={`${labelOf(x.outcome)} interval (needed)`} aria-required="true"
-                       aria-invalid={check.extraErrors?.[i] ? "true" : undefined}
-                       aria-describedby={check.extraErrors?.[i] ? `${id}-x-${x.key}-error` : undefined}
-                       onChange={(e) => setExtra(x.key, { interval: e.target.value })} />
-                <Select value={x.intervalUnit} options={INTERVAL_UNITS}
-                        onChange={(u) => { setExtra(x.key, { intervalUnit: u }); rememberUnit(u); }} />
+                <QuantityInput label={`${labelOf(x.outcome)} interval (needed)`} value={x.interval} min="0" placeholder="Interval"
+                               aria-required="true" invalid={check.extraErrors?.[i] ? true : undefined}
+                               aria-describedby={check.extraErrors?.[i] ? `${id}-x-${x.key}-error` : undefined}
+                               onChange={(v) => setExtra(x.key, { interval: v })}
+                               units={INTERVAL_UNITS} unit={x.intervalUnit}
+                               onUnitChange={(u) => { setExtra(x.key, { intervalUnit: u }); rememberUnit(u); }} />
               </div>
               {check.extraErrors?.[i] && (
-                <p className="field-error decision-interval-error" id={`${id}-x-${x.key}-error`}>{check.extraErrors[i]}</p>
+                <InlineError id={`${id}-x-${x.key}-error`}>{check.extraErrors[i]}</InlineError>
               )}
               <Fold className="decision-extra-evidence" title="Evidence for this task (optional)"
                     summary={x.evidence ? "Linked" : ""} defaultOpen={!!x.evidence}>
