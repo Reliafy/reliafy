@@ -9,6 +9,7 @@ import { hasOpenLayer } from "../fullScreen.js";
 import Toast from "./ui/Toast.jsx";
 import "./DeleteTree.css";
 import Callout from "./ui/Callout.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // Delete… on a position or location (the Explorer's row menu, the Assets and
 // Products lists, the position and location pages; never an item). The dialog asks the
@@ -35,7 +36,7 @@ export function DeleteTreeModal({ kind, id, name, onClose, onDone }) {
                  onDone(done, { text: deletedText(done), kind, id, name: done.name });
                }}>
       {error && <Callout tone="danger">{error}</Callout>}
-      {!counts && !error && <p className="lib-date" aria-live="polite">Counting what's inside it…</p>}
+      {!counts && !error && <Loading inline as="p" label="Counting what's inside it…" />}
       {counts && (
         <div className="td-body" data-testid="delete-counts">
           {lines.length > 0 ? (
@@ -45,7 +46,7 @@ export function DeleteTreeModal({ kind, id, name, onClose, onDone }) {
             </>
           ) : <p>Nothing else is inside it.</p>}
           {rbdsNote(counts.rbds) && <p className="field-warning" role="note">{rbdsNote(counts.rbds)}</p>}
-          <p className="lib-date">{DELETE_NOTE}</p>
+          <p className="text-muted">{DELETE_NOTE}</p>
         </div>
       )}
     </FormModal>
@@ -79,12 +80,12 @@ export function DeleteRcmModal({ kind, id, name, onClose, onDone }) {
                  onDone(done, { text: rcmDeletedText(done), id, name: done.name });
                }}>
       {error && <Callout tone="danger">{error}</Callout>}
-      {!counts && !error && <p className="lib-date" aria-live="polite">Counting what's under it…</p>}
+      {!counts && !error && <Loading inline as="p" label="Counting what's under it…" />}
       {counts && (
         <div className="td-body" data-testid="delete-counts">
           {summary ? <p>Everything under it goes too: {summary}</p> : <p>Nothing else is under it.</p>}
           {lines.length > 0 && <ul className="td-list">{lines.map((l) => <li key={l}>{l}</li>)}</ul>}
-          <p className="lib-date">{RCM_DELETE_NOTE}</p>
+          <p className="text-muted">{RCM_DELETE_NOTE}</p>
         </div>
       )}
     </FormModal>

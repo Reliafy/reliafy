@@ -67,7 +67,7 @@ function Rows({ heading, rows }) {
           <tr key={r.id} className="is-clickable" onClick={() => navigate(r.to)}>
             <td>
               <Link to={r.to} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>{r.title}</Link>
-              {r.sub && <div className="lib-date reg-sub" title={r.sub}>{r.sub}</div>}
+              {r.sub && <div className="text-muted sm reg-sub" title={r.sub}>{r.sub}</div>}
             </td>
           </tr>
         ))}

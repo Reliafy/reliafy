@@ -19,6 +19,7 @@ import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The Explorer's Maintenance tab is the tree with each position's tasks in it (explorerTasks.js),
 // like the Modelling and Missions tabs: the read of every task in the asset opened, each task
@@ -222,12 +223,12 @@ export function PackagePane({ kind, tasks, holder, asset, display, phone, headin
                headingRef={headingRef} onClose={onClose} closeLabel={`Close ${title.toLowerCase()}`}>
       <div className="td-tab-page pk-panel rw mt-pkg-pane">
         {left > 0 && (
-          <p className="lib-date" role="note">
+          <p className="text-muted" role="note">
             {plural(left, "task")} selected {left === 1 ? "isn't" : "aren't"} included: {tasks.filter((t) => t.package || t.why_not)
               .map((t) => `${t.name} (${t.package ? `in ${t.package.name}` : t.why_not})`).join("; ")}.
           </p>
         )}
-        {!free.length ? <p className="lib-date">None of the tasks selected can go in a package.</p>
+        {!free.length ? <p className="text-muted">None of the tasks selected can go in a package.</p>
           : kind === "new" ? (
             <AddPackageDialog key={free.map((t) => t.id).join(",")} scope={packageScope(holder)} where={where} tasks={free} named
                               Frame={PaneForm} onClose={onClose} onDone={(text, id) => onDone(text, id)} />
@@ -278,14 +279,14 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
   const fits = ranked ? ranked.filter((x) => !x.why).length : 0;
   return (
     <PaneForm submitLabel="Add" pendingLabel="Adding…" canSubmit={!!chosen} onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">{tasks.map(taskOnText).join(", ")}.</p>
+      <p className="text-muted">{tasks.map(taskOnText).join(", ")}.</p>
       {tasks.some((t) => t.overdue) && <p className="maint-overdue" role="status">{overdueNote(tasks.filter((t) => t.overdue).length)}</p>}
       {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {!ranked && !error && <Loading inline as="p" />}
-      {ranked && ranked.length === 0 && <p className="lib-date">No packages on this asset yet: use Package… to make one.</p>}
+      {ranked && ranked.length === 0 && <EmptyState inline>No packages on this asset yet: use Package… to make one.</EmptyState>}
       {ranked && ranked.length > 0 && (
         <>
-          {!fits && <p className="lib-date" role="note">None of the packages here can take {tasks.length === 1 ? "this task" : "these tasks"}: each says why. Use Package… to make one that can.</p>}
+          {!fits && <p className="text-muted" role="note">None of the packages here can take {tasks.length === 1 ? "this task" : "these tasks"}: each says why. Use Package… to make one that can.</p>}
           <ul className="pk-pick mt-pk-pick" role="radiogroup" aria-label="Packages">
             {ranked.map(({ pkg, why }) => (
               <li key={pkg.id} className={why ? "is-off" : undefined}>
@@ -294,7 +295,7 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
                          aria-describedby={why ? `mt-pk-why-${pkg.id}` : undefined} />
                   <span>
                     {pkg.parent ? "↳ " : ""}{pkg.name}{" "}
-                    <span className="lib-date">· {cadenceWords(pkg)}{pkg.trade ? ` · ${pkg.trade}` : ""}{pkg.subject?.name ? ` · on ${pkg.subject.name}` : ""} · {plural(pkg.task_count || 0, "task")}</span>
+                    <span className="text-muted sm">· {cadenceWords(pkg)}{pkg.trade ? ` · ${pkg.trade}` : ""}{pkg.subject?.name ? ` · on ${pkg.subject.name}` : ""} · {plural(pkg.task_count || 0, "task")}</span>
                     {why && <span className="mt-pk-why" id={`mt-pk-why-${pkg.id}`}>{why}</span>}
                   </span>
                 </label>
@@ -308,7 +309,7 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
           <legend>On its visits</legend>
           {tasks.map((t) => (
             <label key={t.id} className="mt-pk-rule">
-              <span>{t.name} <span className="lib-date">· {taskCell(t, "interval").text || "no interval"}</span></span>
+              <span>{t.name} <span className="text-muted sm">· {taskCell(t, "interval").text || "no interval"}</span></span>
               <Select value={String(rules[t.id] || 1)} onChange={(v) => setRules((r) => ({ ...r, [t.id]: Number(v) }))}
                       ariaLabel={`${t.name}: on which visits`}
                       options={[...new Set([...RULES, rules[t.id] || 1])].sort((a, b) => a - b)

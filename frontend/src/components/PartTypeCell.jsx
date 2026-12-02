@@ -58,7 +58,7 @@ export default function PartTypeCell({ name, record, rate = "", rateMode = false
   return (
     <div className="ptc">
       {mode === "excluded" ? (
-        <span className="lib-date">Not electronic: left out of the total</span>
+        <span className="text-muted xs">Not electronic: left out of the total</span>
       ) : mode === "rate" ? (
         <OwnRate name={name} rate={rate} onChange={onChange} onBack={() => onChange({ rate: "", rateMode: false })} />
       ) : (

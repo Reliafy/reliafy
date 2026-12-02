@@ -154,22 +154,22 @@ export default function PredictionResult({ results, name = "Reliability predicti
                 <tr key={i} className={l.assigned ? "" : "pred-unassigned"}>
                   <td>
                     {l.name}
-                    {l.reference && <div className="lib-date">{l.reference}</div>}
+                    {l.reference && <div className="text-muted xs">{l.reference}</div>}
                   </td>
-                  <td className="lib-date">{l.assembly_label || "—"}</td>
+                  <td className="text-muted xs">{l.assembly_label || "—"}</td>
                   <td className="num">{fmtQuantity(l.quantity)}</td>
                   <td>
                     {l.assigned ? (
                       <>
                         {l.part_type}
-                        {l.section && <div className="lib-date">{l.section}{l.generic_rate ? " · parts count (λg)" : ""}</div>}
+                        {l.section && <div className="text-muted xs">{l.section}{l.generic_rate ? " · parts count (λg)" : ""}</div>}
                         {l.quality_factor_source === "default" && l.quality_level && (
-                          <div className="lib-date">πQ {fmtQuantity(l.quality_factor)}: {l.quality_level.toLowerCase()} (the default)</div>
+                          <div className="text-muted xs">πQ {fmtQuantity(l.quality_factor)}: {l.quality_level.toLowerCase()} (the default)</div>
                         )}
                         {(l.line_warnings || []).map((w, j) => <InlineError warning as="div" key={j}>{w}</InlineError>)}
                       </>
-                    ) : l.excluded ? <span className="lib-date">Not an electronic part: left out</span>
-                      : <span className="lib-date">No handbook part type: left out of the total</span>}
+                    ) : l.excluded ? <span className="text-muted xs">Not an electronic part: left out</span>
+                      : <span className="text-muted xs">No handbook part type: left out of the total</span>}
                   </td>
                   <td className="num">{l.assigned ? fmtPerMillion(l.base_rate_per_million_hours) : "—"}</td>
                   <td className="num" title={l.generic_rate ? "Included in the generic rate λg" : undefined}>

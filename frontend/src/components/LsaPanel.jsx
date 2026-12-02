@@ -41,6 +41,7 @@ import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The LSA tab of the Explorer's panel (Assets › Explorer, ?tab=lsa; it was the
 // Packages tab, and ?tab=packages still opens it. Derryn, 8–9 Nov 2026: the
@@ -136,7 +137,7 @@ function WhenCell({ pkg }) {
         </Link>
       ) : pkg.next_visit ? (
         <span title="The next visit">Next {fmtDate(pkg.next_visit)}</span>
-      ) : <span className="lib-date">No visit due</span>}
+      ) : <span className="text-muted sm">No visit due</span>}
     </span>
   );
 }
@@ -174,7 +175,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
     <div className="pk-view pk-packaging" role="region" aria-label="Package the tasks">
       <button type="button" className="link pk-back" onClick={onBack} disabled={send.busy}>← All tasks here</button>
       <h3 className="pk-view-name">Package the tasks</h3>
-      <p className="lib-date">
+      <p className="text-muted">
         Groups the tasks {where} that aren&apos;t in a package by how often they&apos;re due and by trade, so each visit raises
         one work order. The longer ones go on some of the visits (the first {dayName(weekday)} of the month for a monthly task).
       </p>
@@ -192,7 +193,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
       {state.error && <LoadFailed what="Couldn't load the proposals." error={state.error} />}
       {!data && !state.error && <Loading />}
       {data && rows.length === 0 && (
-        <p className="lib-date">Nothing to package {where}: every task on the calendar here is in a package already{data.already_in_packages ? ` (${plural(data.already_in_packages, "task")})` : ""}.</p>
+        <EmptyState inline>Nothing to package {where}: every task on the calendar here is in a package already{data.already_in_packages ? ` (${plural(data.already_in_packages, "task")})` : ""}.</EmptyState>
       )}
       {data && rows.length > 0 && (
         <ul className="pk-proposal" aria-label="Packages to make">
@@ -203,12 +204,12 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
               <div className="pk-prow-main">
                 <TextInput size="compact" className="pk-name-input" value={r.name} aria-label={`Name of ${r.draft.name}`} maxLength={200}
                        onChange={(e) => setRows(renameRow(rows, r.ref, e.target.value))} />
-                <span className="lib-date pk-sub" title={r.draft.tasks.map((t) => t.name).join(", ")}>
+                <span className="text-muted sm pk-sub" title={r.draft.tasks.map((t) => t.name).join(", ")}>
                   {[cadenceWords(r.draft), plural(r.draft.tasks.length, "task"), r.draft.trade || null,
                     r.layerOf ? `adds to ${rows.find((x) => x.ref === r.layerOf)?.name || "the visit above"}` : `at ${r.draft.area?.name}`]
                     .filter(Boolean).join(" · ")}
                 </span>
-                {r.draft.warnings?.map((w) => <span key={w} className="lib-date pk-warn">{w}</span>)}
+                {r.draft.warnings?.map((w) => <span key={w} className="pk-warn">{w}</span>)}
               </div>
             </li>
           ))}
@@ -220,7 +221,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
           <ul>{leftOut.map((t) => <li key={t.id}>{t.name} ({t.subject?.name}): {t.why}</li>)}</ul>
         </details>
       )}
-      {data && rows.length > 0 && problem && <p className="lib-date" role="alert">{problem}</p>}
+      {data && rows.length > 0 && problem && <InlineError>{problem}</InlineError>}
       {send.error && <Callout tone="danger" ref={refusal}>{send.error}</Callout>}
       <div className="pk-packaging-foot">
         <button type="button" onClick={send.submit} disabled={send.busy || !can} aria-busy={send.busy || undefined}>
@@ -295,14 +296,14 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
   return (
     <Frame title={tasks.length ? `Package ${plural(tasks.length, "task")}` : "Add a package"} submitLabel={tasks.length ? "Make package" : "Add package"}
            canSubmit={!!ok} onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">
+      <p className="text-muted">
         {tasks.length
           ? <>A package {where}, done on one visit: {tasks.map(taskOnText).join(", ")}.{byHours && !differ
             ? " By operating hours: a task at a whole multiple of the interval goes on every Nth visit (a 100 h task on every second 50 h service)." : ""}</>
           : <>A package {where}: the tasks done together on one visit. Add its tasks after.</>}
       </p>
       {differ && (
-        <p className="lib-date mt-pk-differ" role="note">
+        <p className="text-muted mt-pk-differ" role="note">
           Their intervals differ: {differ}. The visit goes by the interval below{byHours ? " (the shortest to start with)" : ""}: a task at a whole
           multiple of it comes on every Nth visit, and any other task on every visit. {plan}
         </p>
@@ -342,7 +343,7 @@ export function PauseDialog({ pkg, onClose, onDone }) {
   return (
     <FormModal title={`Pause ${pkg.name}`} submitLabel="Pause" canSubmit={!!reason.trim()} onClose={onClose}
                onSubmit={async () => onDone(await changePackage(pkg.id, "pause", { reason: reason.trim(), until: until || null, full_visit: full }), "Paused.")}>
-      <p className="lib-date">While it&apos;s paused it raises no work orders and its tasks aren&apos;t overdue. It comes back by itself on the return date.</p>
+      <p className="text-muted">While it&apos;s paused it raises no work orders and its tasks aren&apos;t overdue. It comes back by itself on the return date.</p>
       <Field label="Why" text={reason}><TextInput autoFocus value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Plant shut down for overhaul" /></Field>
       <Field label="Back on (leave blank if not known)"><DateInput value={until} onChange={(e) => setUntil(e.target.value)} /></Field>
       <Checkbox className="pk-check" checked={full} onChange={(e) => setFull(e.target.checked)} label="The first visit back does everything missed while paused" />
@@ -390,13 +391,13 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
                canSubmit={picked.size > 0 && (rule === "every" || Number(nth) >= 2)} onClose={onClose} onSubmit={submit}>
       {error && <LoadFailed what="Couldn't load the tasks." error={error} />}
       {!tasks && !error && <Loading />}
-      {tasks && tasks.length === 0 && <p className="lib-date">Every task at {subject?.name || "its position"} and below is in a package already, by use, or an item&apos;s own.</p>}
+      {tasks && tasks.length === 0 && <EmptyState inline>Every task at {subject?.name || "its position"} and below is in a package already, by use, or an item&apos;s own.</EmptyState>}
       {tasks && tasks.length > 0 && (
         <ul className="pk-pick">
           {tasks.map((t) => (
             <li key={t.id}>
               <Checkbox className="pk-check" checked={picked.has(t.id)} onChange={() => flip(t.id)}
-                        label={<>{t.name} <span className="lib-date">· {[t.subject?.within, t.subject?.name].filter(Boolean).join(" › ")} · every {t.interval} {t.unit}</span></>} />
+                        label={<>{t.name} <span className="text-muted sm">· {[t.subject?.within, t.subject?.name].filter(Boolean).join(" › ")} · every {t.interval} {t.unit}</span></>} />
             </li>
           ))}
         </ul>
@@ -439,13 +440,13 @@ function AddToPackageDialog({ scope, tasks, onClose, onDone }) {
       {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {tasks.some((t) => t.overdue) && <p className="maint-overdue" role="status">{overdueNote(tasks.filter((t) => t.overdue).length)}</p>}
       {!list && !error && <Loading />}
-      {list && list.length === 0 && <p className="lib-date">No packages on this part of the tree yet: use Package selected… to make one.</p>}
+      {list && list.length === 0 && <EmptyState inline>No packages on this part of the tree yet: use Package selected… to make one.</EmptyState>}
       {list && list.length > 0 && (
         <ul className="pk-pick" role="radiogroup" aria-label="Packages">
           {list.map((p) => (
             <li key={p.id}>
               <Radio className="pk-check" name="pk-target" checked={pick === p.id} onChange={() => setPick(p.id)}
-                     label={<>{p.parent ? "↳ " : ""}{p.name} <span className="lib-date">· {cadenceWords(p)}{p.trade ? ` · ${p.trade}` : ""} · {plural(p.task_count, "task")}</span></>} />
+                     label={<>{p.parent ? "↳ " : ""}{p.name} <span className="text-muted sm">· {cadenceWords(p)}{p.trade ? ` · ${p.trade}` : ""} · {plural(p.task_count, "task")}</span></>} />
             </li>
           ))}
         </ul>
@@ -480,7 +481,7 @@ function PackagesHere({ scope, where, onOpen, version }) {
   const list = state.data;
   return (
     <div className="td-tab-page pk-panel rw">
-      <p className="lib-date pk-purpose">The work packages {where} and below: tasks done together on one visit{workOrders ? ", each visit one work order" : ""}. To make one, tick tasks in What it needs and package them.</p>
+      <p className="text-muted pk-purpose">The work packages {where} and below: tasks done together on one visit{workOrders ? ", each visit one work order" : ""}. To make one, tick tasks in What it needs and package them.</p>
       {state.error && <LoadFailed what="Couldn't load the packages." error={state.error} />}
       {!list && !state.error && <Loading card />}
       {list && list.length === 0 && <EmptyState body="No packages here yet. Tick the tasks done on the same visit in What it needs, then Package selected…." />}
@@ -564,19 +565,19 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
       <div className="pk-view-head">
         <div>
           <h3 className="pk-view-name" tabIndex={headingRef ? -1 : undefined} ref={headingRef}>{pkg.name}</h3>
-          <p className="lib-date pk-sub">
+          <p className="text-muted pk-sub">
             {[cadenceWords(pkg), pkg.parent ? `on ${pkg.parent.name}'s visits` : (at || pkg.subject?.name) && `at ${at || pkg.subject.name}`, pkg.trade, tol].filter(Boolean).join(" · ")}
           </p>
-          {where && <p className="lib-date pk-sub" title="Worked out from where its tasks are: add or take out a task and it moves">{where}</p>}
+          {where && <p className="text-muted pk-sub" title="Worked out from where its tasks are: add or take out a task and it moves">{where}</p>}
           <div className="pk-chips"><StatusChips pkg={pkg} today={today} /><WhenCell pkg={pkg} /></div>
         </div>
         {menu.length > 0 && <MoreMenu label={`Actions for ${pkg.name}`} items={menu} />}
       </div>
-      {pkg.parent && <p className="lib-date">A layer: its tasks go on <button type="button" className="link" onClick={() => onOpen(pkg.parent.id)}>{pkg.parent.name}</button>&apos;s work order on the days it visits.</p>}
-      {said && <p className="lib-date" role="status">{said}</p>}
+      {pkg.parent && <p className="text-muted">A layer: its tasks go on <button type="button" className="link" onClick={() => onOpen(pkg.parent.id)}>{pkg.parent.name}</button>&apos;s work order on the days it visits.</p>}
+      {said && <p className="text-muted" role="status">{said}</p>}
       <h4 className="td-sublabel">Tasks ({pkg.tasks.length})</h4>
       {pkg.tasks.length === 0 ? (
-        <p className="lib-date">No tasks in it yet. {live ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</p>
+        <EmptyState inline>No tasks in it yet. {live ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</EmptyState>
       ) : (
         <ul className="pk-members">
           {pkg.tasks.map((t) => (
@@ -585,7 +586,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
                 {onTask
                   ? <button type="button" className="link pk-member-name" onClick={() => onTask(t.task_id)} title={`Show ${t.name} in the tree, under ${t.subject?.name || "its position"}`}>{t.name}</button>
                   : <span className="pk-member-name">{t.name}</span>}
-                <span className="lib-date pk-sub">
+                <span className="text-muted sm pk-sub">
                   {[t.subject?.name, visitRuleText(t), t.suppresses?.length ? `covers ${t.suppresses.map((s) => s.name).join(", ")}` : null,
                     t.next_due ? `next ${fmtDate(t.next_due)}` : null].filter(Boolean).join(" · ")}
                 </span>
@@ -610,10 +611,10 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
         </>
       )}
       <Rollup rollup={pkg.rollup} title="Each visit needs"
-              empty={pkg.tasks.length ? <p className="lib-date">No labour, tools or spares set on its tasks yet: open a task on the table to add them.</p> : null} />
+              empty={pkg.tasks.length ? <EmptyState inline>No labour, tools or spares set on its tasks yet: open a task on the table to add them.</EmptyState> : null} />
       {live && pkg.tasks.length > 0 && <PackageParts packageId={pkg.id} />}
       {pkg.next_visits?.length > 0 && (
-        <p className="lib-date">Next visits: {pkg.next_visits.map((v) => `${fmtDate(v.on)} (${plural(v.tasks, "task")})`).join(", ")}</p>
+        <p className="text-muted">Next visits: {pkg.next_visits.map((v) => `${fmtDate(v.on)} (${plural(v.tasks, "task")})`).join(", ")}</p>
       )}
       {modal === "pause" && <PauseDialog pkg={pkg} onClose={() => setModal(null)} onDone={done} />}
       {modal === "retire" && <RetireDialog pkg={pkg} onClose={() => setModal(null)} onDone={done} />}
@@ -848,7 +849,7 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
   const inOne = chosen.filter((t) => t.package);
   return (
     <div className="td-tab-page pk-panel rw">
-      <p className="lib-date pk-purpose">
+      <p className="text-muted pk-purpose">
         {maint
           ? `Every maintenance task ${below ? "here and below" : "here"}: from the RCM or added directly, how often, when it's next due and what it costs each time. The RCM reads each task's cost from here. Open a task to change it.`
           : design
@@ -867,7 +868,7 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
             <PlusIcon /> Add task
           </button>
         )}
-        {shown && <span className="lib-date pk-count">{shown.length === all.length ? plural(all.length, "task") : `${shown.length} of ${plural(all.length, "task")}`}</span>}
+        {shown && <span className="text-muted sm pk-count">{shown.length === all.length ? plural(all.length, "task") : `${shown.length} of ${plural(all.length, "task")}`}</span>}
         {colsOpen && (
           <div className="pk-cols">
             <ColumnChooser cols={cols} onCols={setCols} usual={USUAL_COLS[variant]} columns={offered} open={colsOpen}
@@ -875,9 +876,9 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
           </div>
         )}
       </div>
-      {said && <p className="lib-date" role="status">{said}</p>}
+      {said && <p className="text-muted" role="status">{said}</p>}
       {state.error && <LoadFailed what="Couldn't load the tasks." error={state.error} />}
-      {data?.truncated && <p className="lib-date">Showing the first {all.length} of {data.total} tasks: pick a smaller branch to see the rest.</p>}
+      {data?.truncated && <p className="text-muted">Showing the first {all.length} of {data.total} tasks: pick a smaller branch to see the rest.</p>}
       {!shown && !state.error ? <Loading card /> : shown && all.length === 0 ? (
         <EmptyState body={maint ? `No maintenance tasks ${below ? "here or below" : "here"} yet. Add one (from the maker's manual, a regulation or your own practice), or decide the failure modes on the RCM tab: their tasks show here.`
             : design ? "No tasks in the design here or below yet. Decide the failure modes on the RCM tab: their tasks show here, to say what each needs."
@@ -956,14 +957,14 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
           <span className="pk-actions-n">{shown.length === all.length ? plural(all.length, "task") : `${shown.length} of ${plural(all.length, "task")}`}</span>
           <Rollup rollup={lsaRollup(shown)} title="Together they need" labourLabel="Labour per visit (each task once)"
                   extra={[{ label: "Labour a year", text: labourYearText(labourYear(shown, rates)) }]}
-                  empty={<span className="lib-date">No labour, tools or spares set yet: open a task to add them.</span>} />
+                  empty={<EmptyState inline as="span">No labour, tools or spares set yet: open a task to add them.</EmptyState>} />
         </div>
       )}
       {maint && all?.length > 0 && <RbdTaskUses taskIds={all.map((t) => t.id)} version={version} />}
       {maint && shown?.length > 0 && (
         <div className="pk-actions pk-design-foot" role="region" aria-label="What the tasks cost">
           <span className="pk-actions-n">{shown.length === all.length ? plural(all.length, "task") : `${shown.length} of ${plural(all.length, "task")}`}</span>
-          <span className="lib-date">{costFoot(shown)}</span>
+          <span className="text-muted">{costFoot(shown)}</span>
         </div>
       )}
       {!plain && picked.size > 0 && (
@@ -974,7 +975,7 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
           <button type="button" className="link" disabled={!free.length} onClick={() => setModal("add-to")}>Add to a package…</button>
           <button type="button" className="link" onClick={() => setPicked(new Set())}>Clear</button>
           <Rollup rollup={lsaRollup(chosen)} title="To bring" labourLabel="Labour per visit" />
-          {inOne.length > 0 && <span className="lib-date pk-actions-note">{plural(inOne.length, "task")} already in a package stay{inOne.length === 1 ? "s" : ""} there.</span>}
+          {inOne.length > 0 && <span className="text-muted pk-actions-note">{plural(inOne.length, "task")} already in a package stay{inOne.length === 1 ? "s" : ""} there.</span>}
         </div>
       )}
       {modal === "package" && (

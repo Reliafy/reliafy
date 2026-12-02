@@ -160,7 +160,7 @@ export default function DatasetsHome() {
               {d.n_models > 0 && <div className="ds-used">Used by {d.n_models} model{d.n_models === 1 ? "" : "s"}</div>}
             </td>
             <td className="lib-opt ds-tu">{d.time_unit ? `${d.time_unit}s` : <span className="ds-tu-none">—</span>}</td>
-            <td className="lib-date lib-opt">{relativeTime(d.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(d.created_at)}</td>
             <DatasetRowActions d={d} onRename={onRename} onDelete={onDelete} />
           </tr>
         )}

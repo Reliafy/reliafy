@@ -8,6 +8,7 @@ import { FailureModePicker, Field, FormModal } from "./MaintenanceParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Radio, TextArea, TextInput } from "./ui/Controls.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A new failure report at a position (the tree's row menu "Add failure
 // report…", or the Failure reports tab's button), or the same fields on one
@@ -79,7 +80,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   return (
     <FormModal title={editing ? `Edit ${report.label}` : "New failure report"} submitLabel={editing ? "Save" : "Report it"}
                pendingLabel={editing ? "Saving…" : "Reporting…"} canSubmit={canSubmit} onClose={onClose} onSubmit={submit}>
-      <p className="lib-date fr-modal-where">At <strong>{positionName || position?.name || "this position"}</strong></p>
+      <p className="text-muted fr-modal-where">At <strong>{positionName || position?.name || "this position"}</strong></p>
       <Field label="What happened" text={title} max={SHORT_TEXT} hint={DESCRIPTION_HINT}>
         <TextInput autoFocus value={title} placeholder="e.g. Seal leaking at the drive end" onChange={(e) => setTitle(e.target.value)} />
       </Field>
@@ -97,9 +98,9 @@ export default function NewFailureReportModal({ positionId, positionName, today,
       </div>
       <Field label="Item involved">
         <p className="fr-modal-item">
-          {positionError ? <span className="lib-date">Couldn't read what's fitted: {positionError}</span>
+          {positionError ? <InlineError as="span">Couldn't read what's fitted: {positionError}</InlineError>
             : !position && !editing ? <Loading inline />
-            : itemLine || <span className="lib-date">Nothing fitted at this position. The report is kept at the position, with no item.</span>}
+            : itemLine || <span className="text-muted">Nothing fitted at this position. The report is kept at the position, with no item.</span>}
         </p>
       </Field>
       <fieldset className="fr-radios">
@@ -110,7 +111,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
         ))}
       </fieldset>
       <Field label="Failure mode">
-        {positionError && !editing ? <span className="lib-date">Couldn't read the position's failure modes.</span>
+        {positionError && !editing ? <InlineError as="span">Couldn't read the position's failure modes.</InlineError>
           : <FailureModePicker modes={[...extraMode, ...modes]} aboveModes={aboveModes} classModes={classModes} value={mode} onChange={setMode} />}
       </Field>
     </FormModal>

@@ -44,7 +44,7 @@ export default function AltLibrary({ models, hrefFor, onDelete, help, empty, loa
           </td>
           <td className="lib-n lib-opt">{m.n_stresses ?? 1}</td>
           <td className="lib-n lib-opt">{formatCount(m.n ?? 0)}</td>
-          <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
+          <td className="text-muted sm lib-opt">{relativeTime(m.created_at)}</td>
           <RowActions item={m} to={hrefFor(m.id)} onDelete={() => onDelete(m)} />
         </tr>
       )}

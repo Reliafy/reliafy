@@ -22,6 +22,8 @@ import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import usePhone from "../usePhone.js";
+import EmptyState from "./ui/EmptyState.jsx";
+import LoadFailed from "./LoadFailed.jsx";
 
 // One failure report, in the Failure reports tab in place of the list: its
 // stage on the loop (Reported › Investigating › Corrective action › Verifying
@@ -94,7 +96,7 @@ function Investigation({ report, editable, onSave, busy }) {
     setWhys(inv?.whys?.length ? inv.whys : [""]);
   }, [inv]);
   if (!editable) {
-    if (!inv) return <p className="lib-date">Not investigated.</p>;
+    if (!inv) return <EmptyState inline>Not investigated.</EmptyState>;
     return (
       <Panel.Facts label="Investigation" facts={[
         inv.notes && { key: "notes", label: "Notes", value: <span className="fr-pre">{inv.notes}</span> },
@@ -127,7 +129,7 @@ function Investigation({ report, editable, onSave, busy }) {
         </Field>
       </div>
       <fieldset className="fr-whys">
-        <legend>The whys <span className="lib-date">(ask why until the cause is something you can change; up to {MAX_WHYS})</span></legend>
+        <legend>The whys <span className="text-muted sm">(ask why until the cause is something you can change; up to {MAX_WHYS})</span></legend>
         <ol>
           {whys.map((w, i) => (
             <li key={i}>
@@ -205,22 +207,22 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
               {actions.map((a) => (
                 <tr key={a.id} className={a.status !== "open" ? "fr-action-done" : undefined}>
                   <td>{a.what}</td>
-                  <td>{a.owner || <span className="lib-date">—</span>}</td>
-                  <td className={a.due && a.status === "open" && a.due < today ? "maint-overdue" : "lib-date"}>
+                  <td>{a.owner || <span className="text-muted sm">—</span>}</td>
+                  <td className={a.due && a.status === "open" && a.due < today ? "maint-overdue" : "text-muted sm"}>
                     {a.due ? `${fmtDate(a.due)}${a.status === "open" && a.due < today ? " (overdue)" : ""}` : "—"}
                   </td>
                   <td>
-                    {!workOrders ? (a.work_order_ref || <span className="lib-date">—</span>)
+                    {!workOrders ? (a.work_order_ref || <span className="text-muted sm">—</span>)
                       : a.work_order ? <Link to={workOrderPath(a.work_order.id)}>{woText(a.work_order)}</Link>
                       : a.work_order_ref || (editable && a.status === "open" ? (
                         <button type="button" className="secondary sm" disabled={busy} onClick={() => onRaise(a.id)}
                                 title="A corrective work order on this position, linked to this action">Raise work order</button>
-                      ) : <span className="lib-date">—</span>)}
-                    {workOrders && a.work_order && a.work_order_ref && <div className="lib-date">{a.work_order_ref}</div>}
+                      ) : <span className="text-muted sm">—</span>)}
+                    {workOrders && a.work_order && a.work_order_ref && <div className="text-muted sm">{a.work_order_ref}</div>}
                   </td>
                   <td>
                     <span className={`td-pill act-${a.status}`}>{ACTION_STATUSES[a.status] || a.status}</span>
-                    {a.status === "done" && a.done_on && <span className="lib-date"> {fmtDate(a.done_on)}</span>}
+                    {a.status === "done" && a.done_on && <span className="text-muted sm"> {fmtDate(a.done_on)}</span>}
                   </td>
                   {editable && (
                     <td className="fr-action-btns">
@@ -239,7 +241,7 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
             </tbody>
           </table>
         </div>
-      ) : <p className="lib-date">No corrective action yet. What will stop this failure happening again?</p>}
+      ) : <EmptyState inline>No corrective action yet. What will stop this failure happening again?</EmptyState>}
       {editable && (
         <div className="rcm-form fr-form fr-add-action">
           <Field label="What will be done" text={what} max={SHORT_TEXT}>
@@ -317,7 +319,7 @@ function Verification({ report, editable, today, onSave, busy }) {
           { key: "on", label: "Checked on", value: fmtDate(v.verified_on), bound: v.by ? `by ${v.by}` : null },
           v.notes && { key: "notes", label: "Notes", value: v.notes },
         ]} />
-      ) : <p className="lib-date">Not verified.</p>}
+      ) : <EmptyState inline>Not verified.</EmptyState>}
     </>
   );
 }
@@ -328,7 +330,7 @@ function Close({ report, user, today, onClose, busy }) {
   const who = user?.displayName || user?.email || "you";
   return (
     <div className="rcm-form fr-form">
-      <p className="lib-date">Signed off by <strong>{who}</strong> on {fmtDate(today)}.</p>
+      <p className="text-muted">Signed off by <strong>{who}</strong> on {fmtDate(today)}.</p>
       <Field label="Sign-off note (optional)">
         <TextInput value={note} placeholder="e.g. Coupling replaced and aligned; no leak in 60 days" onChange={(e) => setNote(e.target.value)} />
       </Field>
@@ -377,7 +379,7 @@ function NoFaultFound({ onSave, busy }) {
   const [tested, setTested] = useState("");
   return (
     <div className="rcm-form fr-form">
-      <p className="lib-date">Kept as a removal: it doesn't count as a failure in the life data, so a life it ended is counted as still working when it came off.</p>
+      <p className="text-muted">Kept as a removal: it doesn't count as a failure in the life data, so a life it ended is counted as still working when it came off.</p>
       <Field label="What the test found">
         <TextInput value={finding} placeholder="e.g. Passed every test, no fault found" onChange={(e) => setFinding(e.target.value)} />
       </Field>
@@ -464,7 +466,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   if (error) {
     return (
       <Panel {...frame} ariaLabel="Failure report">
-        <p className="lib-date">Couldn't load the report: {error} <button type="button" className="link" onClick={load}>Try again</button></p>
+        <LoadFailed error={error} what="Couldn't load the report." onRetry={load} />
       </Panel>
     );
   }
@@ -493,14 +495,14 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const signoff = report.status === "rejected" && report.rejected ? (
     <span className="fr-signoff maint-overdue">
       {signOffText("Rejected", report.rejected, fmtDate)}
-      {report.rejected.duplicate_of && <span className="lib-date"> · a duplicate of another report</span>}
+      {report.rejected.duplicate_of && <span className="text-muted sm"> · a duplicate of another report</span>}
     </span>
   ) : report.status === "closed" && report.closed ? <span className="fr-signoff td-ok">{signOffText("Closed", report.closed, fmtDate)}</span>
     : report.status === "no_fault_found" && report.no_fault_found ? (
       <span className="fr-signoff">
         {signOffText("No fault found", report.no_fault_found, fmtDate)}
-        {report.no_fault_found.tested_with && <span className="lib-date"> · tested with {report.no_fault_found.tested_with}</span>}
-        <span className="lib-date"> · kept as a removal, not a failure</span>
+        {report.no_fault_found.tested_with && <span className="text-muted sm"> · tested with {report.no_fault_found.tested_with}</span>}
+        <span className="text-muted sm"> · kept as a removal, not a failure</span>
       </span>
     ) : null;
   const fm = report.failure_mode;
@@ -522,11 +524,11 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
              { key: "consequence", label: "Consequence", value: consequenceLabel(report.consequence) },
            ]}>
       <Stepper status={report.status} onMove={move} busy={busy || !!viewOnly} />
-      {viewOnly && <p className="lib-date">{viewOnly}</p>}
+      {viewOnly && <p className="text-muted">{viewOnly}</p>}
       {(report.description || lifeDataText(report.life_data, fmtDate)) && (
         <Panel.Section className="fr-card">
           {report.description && <p className="fr-pre">{report.description}</p>}
-          {lifeDataText(report.life_data, fmtDate) && <p className="lib-date">{lifeDataText(report.life_data, fmtDate)}</p>}
+          {lifeDataText(report.life_data, fmtDate) && <p className="text-muted">{lifeDataText(report.life_data, fmtDate)}</p>}
         </Panel.Section>
       )}
 
@@ -550,7 +552,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
           {editable ? (
             <Close report={report} user={user} today={today} busy={busy}
                    onClose={(note) => run(() => setFailureReportStatus(report.id, { status: "closed", note }), `Closed ${report.label}.`)} />
-          ) : <p className="lib-date">{viewOnly}</p>}
+          ) : <p className="text-muted">{viewOnly}</p>}
         </Fold>
       )}
       {open && (
@@ -558,7 +560,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
           {editable ? (
             <NoFaultFound busy={busy}
                           onSave={(note, testedWith) => run(() => setFailureReportStatus(report.id, { status: "no_fault_found", note, tested_with: testedWith || undefined }), `${report.label}: no fault found.`)} />
-          ) : <p className="lib-date">{viewOnly}</p>}
+          ) : <p className="text-muted">{viewOnly}</p>}
         </Fold>
       )}
       {open && (
@@ -566,7 +568,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
           {editable ? (
             <Reject report={report} busy={busy}
                     onReject={(note, duplicateOf) => run(() => setFailureReportStatus(report.id, { status: "rejected", note, duplicate_of: duplicateOf }), `Rejected ${report.label}.`)} />
-          ) : <p className="lib-date">{viewOnly}</p>}
+          ) : <p className="text-muted">{viewOnly}</p>}
         </Fold>
       )}
 
@@ -579,7 +581,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       <Panel.Section title="History" count={historyRows(report.history).length || null} fold={false} className="fr-card">
         <ul className="td-list fr-history">
           {historyRows(report.history).map((h, i) => (
-            <li key={i}><span className="lib-date">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
+            <li key={i}><span className="text-muted sm">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
           ))}
         </ul>
       </Panel.Section>

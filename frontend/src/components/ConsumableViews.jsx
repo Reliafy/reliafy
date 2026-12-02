@@ -23,6 +23,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 
 import { formatDecimals } from "../format.js";
 import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 // Consumables (salt added to the pool; acid; a stabiliser): the Measurements
 // tab's monthly bars, the dialogs to record a use (Record use…: another date,
 // the cost, a note) and to add a consumable at a position (Add a consumable…:
@@ -35,7 +36,7 @@ import LoadFailed from "./LoadFailed.jsx";
 export function UseBars({ values = [], unit = "", name = "" }) {
   const W = 120, H = 28;
   const max = Math.max(0, ...values.map((v) => v.value));
-  if (!max) return <span className="lib-date ms-no-trend" title="Nothing added in these months">—</span>;
+  if (!max) return <span className="text-muted sm ms-no-trend" title="Nothing added in these months">—</span>;
   const w = W / values.length;
   return (
     <svg className="ms-trend" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img"
@@ -72,7 +73,7 @@ export function ConsumableUseModal({ consumable: c, onClose, onDone }) {
                    placeholder={unitCost != null && n > 0 ? `${formatDecimals(n * unitCost, { min: 2, max: 2 })} at ${unitCost} each` : ""} />
       </Field>
       <Field label="Note (optional)" text={note}><TextInput value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
-      <p className="lib-date">{stockText(c)}.</p>
+      <p className="text-muted">{stockText(c)}.</p>
     </FormModal>
   );
 }
@@ -108,7 +109,7 @@ export function AddConsumableModal({ position, onClose, onDone }) {
   };
   return (
     <FormModal title="Add a consumable" submitLabel="Add" canSubmit={ok} onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">Something added at {position.name} that gets used up: salt, acid, a stabiliser. Each addition is kept, and comes out of stock where the part is held.</p>
+      <p className="text-muted">Something added at {position.name} that gets used up: salt, acid, a stabiliser. Each addition is kept, and comes out of stock where the part is held.</p>
       {parts && parts.length > 0 && (
         <Field label="It is">
           <Select value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -172,7 +173,7 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
   return (
     <div className="td-tab-page mv-view">
       
-      <p className="lib-date mv-meta">{["Consumable", c.position.name, c.part?.part_number !== c.name && c.part?.part_number, c.unit].filter(Boolean).join(" · ")}</p>
+      <p className="text-muted mv-meta">{["Consumable", c.position.name, c.part?.part_number !== c.name && c.part?.part_number, c.unit].filter(Boolean).join(" · ")}</p>
       <Panel.Facts label="Latest addition and totals" facts={[
         { key: "last", label: "Last added", value: last ? qtyText(last.qty, c.unit) : "Never", bound: last ? `${dayText(last.on)} · ${byText(last)}` : null },
         { key: "90", label: "Last 90 days", value: st.label, bound: st.title || null },
@@ -183,7 +184,7 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
 
       <Panel.Section className="mv-section" title="What's been added over time">
         <p className="mv-summary">{yearTotal(c, today)}</p>
-        {lsa.map((line) => <p key={line} className="lib-date mv-summary">{line}</p>)}
+        {lsa.map((line) => <p key={line} className="text-muted mv-summary">{line}</p>)}
         {c.uses.length > 0 && (
           <Plot data={[{ type: "bar", x: months.map((m) => m.month), y: months.map((m) => m.value), marker: { color: ACCENT },
             hovertemplate: `%{x|%b %Y}: %{y:.4g}${c.unit ? ` ${c.unit}` : ""}<extra></extra>` }]}
@@ -200,15 +201,15 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
               <li key={u.id}>
                 <span className="mv-change-text">{qtyText(u.qty, c.unit)} on {dayText(u.on)}</span>
                 {u.work_order && !workOrders ? null
-                  : u.work_order ? <> · <Link to={`/maintenance/work-orders/${u.work_order.id}`}>WO {u.work_order.number}</Link></> : <span className="lib-date"> · by hand</span>}
-                {u.cost != null && <span className="lib-date"> · cost {formatDecimals(u.cost, { min: 2, max: 2 })}</span>}
-                {u.from_location && <span className="lib-date"> · from {u.from_location.name}</span>}
-                {u.note && <span className="lib-date"> · {u.note}</span>}
+                  : u.work_order ? <> · <Link to={`/maintenance/work-orders/${u.work_order.id}`}>WO {u.work_order.number}</Link></> : <span className="text-muted sm"> · by hand</span>}
+                {u.cost != null && <span className="text-muted sm"> · cost {formatDecimals(u.cost, { min: 2, max: 2 })}</span>}
+                {u.from_location && <span className="text-muted sm"> · from {u.from_location.name}</span>}
+                {u.note && <span className="text-muted sm"> · {u.note}</span>}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="lib-date">Nothing added yet. <button type="button" className="crumb-link" onClick={() => setModal("use")}>Record the first addition</button>.</p>
+          <EmptyState inline>Nothing added yet. <button type="button" className="crumb-link" onClick={() => setModal("use")}>Record the first addition</button>.</EmptyState>
         )}
       </Panel.Section>
       {modal === "use" && <ConsumableUseModal consumable={c} onClose={() => setModal(null)} onDone={(row) => { setState((s) => ({ ...s, row })); setModal(null); }} />}

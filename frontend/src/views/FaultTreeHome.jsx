@@ -118,7 +118,7 @@ export default function FaultTreeHome() {
                   <tr key={i} className={t.tree ? "is-clickable" : undefined} onClick={t.tree ? () => openImported(t) : undefined}>
                     <td><div className="lib-name">{t.name}</div></td>
                     <td className="lib-n">{t.tree ? `${t.n_gates} gates, ${t.n_events} events` : ""}</td>
-                    <td className="lib-date">{t.error || (t.notes?.length ? `${t.notes.length} note${t.notes.length > 1 ? "s" : ""}` : "")}</td>
+                    <td className="text-muted sm">{t.error || (t.notes?.length ? `${t.notes.length} note${t.notes.length > 1 ? "s" : ""}` : "")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -160,7 +160,7 @@ export default function FaultTreeHome() {
             </td>
             <td className="lib-n lib-opt">{t.n_gates}</td>
             <td className="lib-n lib-opt">{t.n_events}</td>
-            <td className="lib-date lib-opt">{relativeTime(t.updated_at || t.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(t.updated_at || t.created_at)}</td>
             <RowActions item={t} to={pathOf(t.id)} onDelete={() => onDelete(t)} actions={[
               !t.read_only && { id: "rename", label: "Rename…", onSelect: () => onRename(t) },
             ]} />

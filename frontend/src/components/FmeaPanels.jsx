@@ -12,6 +12,7 @@ import {
 } from "../fmea.js";
 import "./FmeaPanels.css";
 import { Select } from "./ui/Controls.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The FME(C)A's parts of the Explorer's details panel (RcmWorksheet.jsx
 // Details draws them on a failure mode; AssetExplorer draws the position's):
@@ -263,7 +264,7 @@ export function AssignFailureModal({ row, failures, onClose, onAssign }) {
     <FormModal title="Assign to a functional failure" submitLabel="Assign" pendingLabel="Assigning…" onClose={onClose}
                canSubmit={!!to}
                onSubmit={async () => { await onAssign(to); }}>
-      <p className="lib-date">
+      <p className="text-muted">
         {n === 1 ? "The failure mode" : `The ${n} failure modes`} under “{row.ref.function_text || "this function"}” with no functional failure yet
         {n === 1 ? " goes" : " go"} under the one you choose. Scores, effects and decisions stay with {n === 1 ? "it" : "them"}.
       </p>
@@ -274,7 +275,7 @@ export function AssignFailureModal({ row, failures, onClose, onAssign }) {
           </Select>
         </FormField>
       ) : (
-        <p className="lib-date">This function has no functional failure yet. Add one first (the row's menu: Add a functional failure…).</p>
+        <EmptyState inline>This function has no functional failure yet. Add one first (the row's menu: Add a functional failure…).</EmptyState>
       )}
     </FormModal>
   );

@@ -103,7 +103,7 @@ export default function MaintainabilityResult({ result, actions }) {
                 <tr key={l.index}>
                   <td>
                     <div className="lib-name">{l.name || l.ref}</div>
-                    {(l.ref || l.assembly) && <div className="lib-date">{[l.ref, l.assembly].filter(Boolean).join(" · ")}</div>}
+                    {(l.ref || l.assembly) && <div className="text-muted sm">{[l.ref, l.assembly].filter(Boolean).join(" · ")}</div>}
                   </td>
                   <td className="num">{formatNumber(l.quantity)}</td>
                   {rated && <td className="num">{formatNumber(l.failure_rate)}</td>}
@@ -178,13 +178,13 @@ export default function MaintainabilityResult({ result, actions }) {
                 <tr key={l.index}>
                   <td>
                     <div className="lib-name">{l.name || l.ref}</div>
-                    {(l.ref || l.assembly) && <div className="lib-date">{[l.ref, l.assembly].filter(Boolean).join(" · ")}</div>}
+                    {(l.ref || l.assembly) && <div className="text-muted sm">{[l.ref, l.assembly].filter(Boolean).join(" · ")}</div>}
                   </td>
                   <td className="num">{formatNumber(l.quantity)}</td>
                   {rated && (
                     <td className="num">
                       {formatNumber(l.failure_rate)}
-                      {l.rate_source === "reliability_prediction" && <span className="lib-date" title="From the reliability prediction"> (pred.)</span>}
+                      {l.rate_source === "reliability_prediction" && <span className="text-muted sm" title="From the reliability prediction"> (pred.)</span>}
                     </td>
                   )}
                   {elementCols.map((e) => (

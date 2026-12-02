@@ -10,6 +10,7 @@ import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import UiField from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Move…" for a measuring point (the Measurements tab's ⋯ menu and the
 // point's own page): pick another position from the tree, searchable, and
@@ -40,7 +41,7 @@ export default function PointMoveModal({ point, onClose, onDone }) {
     <FormModal title={`Move ${point.name}`} submitLabel="Move" pendingLabel="Moving…" onClose={onClose}
                canSubmit={!!to && to !== here}
                onSubmit={async () => onDone(await moveMeasurementPoint(point.id, to))}>
-      <p className="lib-date">
+      <p className="text-muted">
         To another position, with its readings. Tasks that count it keep counting it; an open alarm work order goes with it.
       </p>
       <UiField label="Find a position">
@@ -48,7 +49,7 @@ export default function PointMoveModal({ point, onClose, onDone }) {
       </UiField>
       {within && (
         <Checkbox className="maint-place-any" checked={anyAsset} onChange={(e) => { setAnyAsset(e.target.checked); setTo(""); }}
-                  label={<>Any asset <span className="lib-date">(not only the one open)</span></>} />
+                  label={<>Any asset <span className="text-muted">(not only the one open)</span></>} />
       )}
       {error && <Callout tone="danger">{error}</Callout>}
       {positions === null && !error ? <Loading inline as="p" label="Loading the tree…" /> : (
@@ -61,16 +62,16 @@ export default function PointMoveModal({ point, onClose, onDone }) {
                 onClick={() => !r.here && setTo(r.id)}
                 onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !r.here) { e.preventDefault(); setTo(r.id); } }}>
               <span className="rcm-mt-name">
-                {query.trim() && r.path.length ? <span className="lib-date">{r.path.join(" › ")} › </span> : null}
-                {r.name}{r.tag ? <span className="lib-date"> · {r.tag}</span> : null}
+                {query.trim() && r.path.length ? <span className="text-muted sm">{r.path.join(" › ")} › </span> : null}
+                {r.name}{r.tag ? <span className="text-muted sm"> · {r.tag}</span> : null}
               </span>
               {r.here && <span className="rcm-mt-here">here now</span>}
             </li>
           ))}
         </ul>
       )}
-      {positions && !rows.length && <p className="lib-date">{query.trim() ? "Nothing matches that." : "There are no positions yet."}</p>}
-      {more && <p className="lib-date">Showing the first {rows.length}: type to narrow the list.</p>}
+      {positions && !rows.length && <EmptyState inline>{query.trim() ? "Nothing matches that." : "There are no positions yet."}</EmptyState>}
+      {more && <p className="text-muted">Showing the first {rows.length}: type to narrow the list.</p>}
       <p className="rcm-move-say" role="status" aria-live="polite">
         {picked ? `${point.name} moves to ${picked.name}.` : "Pick the position it goes on."}
       </p>

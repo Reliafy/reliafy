@@ -62,9 +62,9 @@ export default function ClassForecastList() {
 
   const cell = (name) => {
     const f = forecasts[name];
-    if (!f) return <span className="lib-date">Working it out…</span>;
-    if (f.error) return <span className="lib-date">Couldn't work it out: open it to see why</span>;
-    if (!f.n_forecast) return <span className="lib-date">{f.headline}</span>;
+    if (!f) return <Loading inline label="Working it out…" />;
+    if (f.error) return <span className="text-muted sm">Couldn't work it out: open it to see why</span>;
+    if (!f.n_forecast) return <span className="text-muted sm">{f.headline}</span>;
     return `≈ ${formatNumber(f.expected)} in 12 months`;
   };
 
@@ -103,7 +103,7 @@ export default function ClassForecastList() {
                     </td>
                     <td className="lib-n lib-opt">{c.positions}</td>
                     <td className="lib-n">{cell(c.class_key || c.position_class)}</td>
-                    <td className="lib-date lib-opt">{c.model.distribution || "—"}</td>
+                    <td className="text-muted sm lib-opt">{c.model.distribution || "—"}</td>
                   </tr>
                 ))}
               </tbody>

@@ -38,7 +38,7 @@ export default function RecurrentLibrary({ models, hrefFor, onDelete, help, empt
             <td>{m.model}</td>
             <td className="lib-n lib-opt">{formatCount(m.n_systems ?? 0)}</td>
             <td className="lib-n lib-opt">{m.n_events != null ? formatCount(m.n_events) : "—"}</td>
-            <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(m.created_at)}</td>
             <RowActions item={m} to={hrefFor(m.id)} onDelete={() => onDelete(m)} />
           </tr>
         );

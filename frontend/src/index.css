@@ -1691,11 +1691,6 @@ h6 {
 .lib-row-under td:first-child { padding-left: calc(14px + var(--under, 1) * var(--space-6)); }
 .lib-row-under td:first-child .lib-name::before { content: "↳"; margin-right: var(--space-2); color: var(--text-tertiary); }
 
-.lib-date {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
 .lib-n {
   font-variant-numeric: tabular-nums;
 }

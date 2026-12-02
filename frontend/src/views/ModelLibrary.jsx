@@ -41,7 +41,7 @@ export default function ModelLibrary({ models, hrefFor, onDelete, help, empty, l
             </Chip>
           </td>
           <td className="lib-n lib-opt" style={{ whiteSpace: "nowrap" }} title={listN(m).title}>{listN(m).text}</td>
-          <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
+          <td className="text-muted sm lib-opt">{relativeTime(m.created_at)}</td>
           <RowActions item={m} to={hrefFor(m.id)} onDelete={() => onDelete(m)} />
         </tr>
       )}

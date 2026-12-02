@@ -126,8 +126,8 @@ export default function StrategyAnalyses() {
               </div>
             </td>
             <td className="lib-opt">{KIND_LABEL[a.kind] || a.kind}</td>
-            <td className="lib-date">{a.headline}</td>
-            <td className="lib-date lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
+            <td className="text-muted sm">{a.headline}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
             <RowActions item={a} to={pathOf(a.id)} onDelete={() => onDelete(a)} />
           </tr>
         )}

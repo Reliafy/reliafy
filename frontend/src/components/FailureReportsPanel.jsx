@@ -20,6 +20,8 @@ import { Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import LoadFailed from "./LoadFailed.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The Explorer's Failure reports tab: every report at the row picked and
 // below it (a position and everything inside it; a location's positions; the
@@ -52,7 +54,7 @@ function PickPositionModal({ positions, onClose, onPick }) {
   return (
     <FormModal title="Which position?" submitLabel="Next" canSubmit={!!id} onClose={onClose}
                onSubmit={async () => onPick(positions.find((p) => p.id === id))}>
-      <p className="lib-date">A failure report sits at a position. Pick the one it happened at.</p>
+      <p className="text-muted">A failure report sits at a position. Pick the one it happened at.</p>
       <Field label="Position">
         <PositionPicker positions={positions} value={id} onChange={setId} emptyLabel="Choose…" />
       </Field>
@@ -84,7 +86,7 @@ function PickItemModal({ items, onClose, onPick }) {
   };
   return (
     <FormModal title="Which item?" submitLabel="Next" canSubmit={!!id} onClose={onClose} onSubmit={async () => pick()}>
-      <p className="lib-date">A failure report is about one item built from this product. Pick the one it happened on, then where on it.</p>
+      <p className="text-muted">A failure report is about one item built from this product. Pick the one it happened on, then where on it.</p>
       <Field label="Item (serial)">
         <Select value={id} autoFocus onChange={(e) => setId(e.target.value)}>
           {items.map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
@@ -110,12 +112,12 @@ function Row({ r, scopeKind, onOpen }) {
       <button type="button" className="fr-row" onClick={() => onOpen(r.id)}>
         <span className="fr-label">{r.label}</span>
         <span className="fr-title">{r.title}</span>
-        <span className="fr-sub lib-date">{sub || "At this position"}</span>
-        <span className="fr-when lib-date">{fmtDate(r.occurred_on)}</span>
+        <span className="fr-sub text-muted sm">{sub || "At this position"}</span>
+        <span className="fr-when text-muted sm">{fmtDate(r.occurred_on)}</span>
         <span className="fr-pills">
           {r.consequence && <span className={`td-pill cons-${r.consequence}`}>{consequenceShort(r.consequence)}</span>}
           <span className={`td-pill st-${r.status}`}>{statusLabel(r.status)}</span>
-          {r.open_actions > 0 && <span className="lib-date fr-open-actions">{r.open_actions} open {r.open_actions === 1 ? "action" : "actions"}</span>}
+          {r.open_actions > 0 && <span className="text-muted sm fr-open-actions">{r.open_actions} open {r.open_actions === 1 ? "action" : "actions"}</span>}
         </span>
       </button>
     </li>
@@ -245,7 +247,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
 
   let body;
   if (error) {
-    body = <p className="lib-date">Couldn't load the failure reports: {error} <button type="button" className="link" onClick={() => fetchList(0)}>Try again</button></p>;
+    body = <LoadFailed error={error} what="Couldn't load the failure reports." onRetry={() => fetchList(0)} />;
   } else if (!data && loading) {
     body = <Loading />;
   } else if (!list.length && !narrowed && design) {
@@ -261,9 +263,9 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     );
   } else if (!list.length) {
     body = (
-      <p className="lib-date">Nothing matches these filters.{" "}
+      <EmptyState inline>Nothing matches these filters.{" "}
         <button type="button" className="link" onClick={() => { setFilters(defaults); setQ(""); }}>{design ? "Show every report" : "Show open reports"}</button>
-      </p>
+      </EmptyState>
     );
   } else {
     body = (
@@ -305,7 +307,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   let designAdd = null;
   if (design && !reports.viewOnly) {
     designAdd = builtError
-      ? <p className="lib-date">Couldn't read the items built from this product: {builtError}</p>
+      ? <InlineError>Couldn't read the items built from this product: {builtError}</InlineError>
       : <button type="button" className="secondary sm" onClick={addHere} disabled={!built?.length}>Report a failure</button>;
   } else if (!design && !reports.viewOnly && canAdd) {
     // The same button on a position, a place or an item (a place or an item: which position, first).

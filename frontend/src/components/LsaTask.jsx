@@ -29,11 +29,11 @@ function Section({ title, hint, state, onLeave, children }) {
              onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave(); }}>
       <h4 className="td-sublabel lsa-sec-head">
         {title}
-        {state === "saving" && <span className="lib-date lsa-state" role="status">Saving…</span>}
+        {state === "saving" && <span className="text-muted xs lsa-state" role="status">Saving…</span>}
         {state === "saved" && <span className="lsa-state lsa-saved" role="status">✓ Saved</span>}
         {state && state.error && <span className="lsa-state lsa-err" role="alert">{state.error}</span>}
       </h4>
-      {hint && <p className="lib-date lsa-hint">{hint}</p>}
+      {hint && <p className="text-muted lsa-hint">{hint}</p>}
       {children}
     </section>
   );
@@ -173,21 +173,21 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
       <div className="pk-view-head">
         <div>
           <h3 className="pk-view-name">{t.name}</h3>
-          <p className="lib-date pk-sub">{[kind, when, t.subject?.name && `on ${t.subject.name}`, t.trade].filter(Boolean).join(" · ")}</p>
+          <p className="text-muted pk-sub">{[kind, when, t.subject?.name && `on ${t.subject.name}`, t.trade].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
       {data.modes.length > 0 ? (
         <div className="lsa-modes">
-          <span className="lib-date">Serves:</span>
+          <span className="text-muted sm">Serves:</span>
           {/* Each a link to the task's row under that failure mode on the RCM tab. */}
           <ul>{data.modes.map((m) => (
             <li key={m.id}>
               <Link to={explorerHere(location.pathname, location.search, { sel: taskKey(m.id, t.id), tab: "rcm" })} title="Show this task under the failure mode on the RCM tab">{m.text}</Link>
-              {modeLine(m) && <span className="lib-date"> · {modeLine(m)}</span>}
+              {modeLine(m) && <span className="text-muted sm"> · {modeLine(m)}</span>}
             </li>
           ))}</ul>
         </div>
-      ) : <p className="lib-date">Serves no failure mode (a task added directly).</p>}
+      ) : <p className="text-muted">Serves no failure mode (a task added directly).</p>}
       <p className="lsa-total" aria-live="polite">
         {r.labour_hours ? `${num(r.labour_hours)} h labour` : "No labour set yet"}
         {r.people ? ` · ${r.people} ${r.people === 1 ? "person" : "people"}` : ""}
@@ -237,7 +237,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
                            patch(hit ? { part_id: hit.id, name: hit.name, part_number: hit.part_number } : { part_id: "", name: e.target.value, part_number: "" });
                          }} /></Cell>
                   <Cell label="Quantity" className="lsa-num"><TextInput type="number" min="0" step="1" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
-                  {x.part_id ? <span className="lib-date">from the register</span> : null}
+                  {x.part_id ? <span className="text-muted sm">from the register</span> : null}
                 </>
               )} />
         <datalist id="lsa-parts">{register.map((p) => <option key={p.id} value={partLabel(p)} />)}</datalist>

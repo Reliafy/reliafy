@@ -280,7 +280,7 @@ export default function ReliabilityPredictionNew() {
                   <tr key={i}>
                     <td>
                       <TextInput size="compact" value={l.name} aria-label={`Part ${i + 1}`} placeholder="Part" onChange={(e) => setLine(i, { name: e.target.value })} />
-                      {l.reference && <div className="lib-date">{l.reference}</div>}
+                      {l.reference && <div className="text-muted xs">{l.reference}</div>}
                     </td>
                     <td><TextInput size="compact" value={l.assembly} aria-label={`Assembly of part ${i + 1}`} placeholder="optional" onChange={(e) => setLine(i, { assembly: e.target.value })} /></td>
                     <td className="num"><TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={l.quantity} aria-label={`Quantity of part ${i + 1}`} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>

@@ -20,7 +20,6 @@
 
 .pred-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 .pred-scroll > .table { min-width: 640px; }
-.pred-scroll .lib-date { font-size: var(--fs-12); }
 .pred-unassigned td { color: var(--text-secondary); }
 .pred-sub td:first-child { color: var(--text-secondary); }
 

@@ -7,6 +7,7 @@ import "../views/Maintenance.css";
 import "./MergeAssetPane.css";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Merge into another asset… (the asset's top row menu in the Explorer, or its row menu on the Assets
 // list): in the Explorer's table area beside the tree, not a dialog. Pick the asset it joins, then
@@ -99,13 +100,13 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
                 <li key={p.id} role="option" aria-selected={target?.id === p.id} tabIndex={0}
                     className={"rcm-mt-row" + (target?.id === p.id ? " picked" : "")} {...pick(() => pickTarget(p))}>
                   <span className="rcm-mt-name">{p.name || "(no name)"}
-                    {p.positions ? <span className="lib-date"> · {p.positions} position{p.positions === 1 ? "" : "s"}</span> : null}</span>
+                    {p.positions ? <span className="text-muted sm"> · {p.positions} position{p.positions === 1 ? "" : "s"}</span> : null}</span>
                 </li>
               ))}
             </ul>
           )}
           {places && !targets.length && (
-            <p className="lib-date">{assetQuery.trim() ? "No asset matches that." : "There's no other asset to merge into. Add one on Assets first."}</p>
+            <EmptyState inline>{assetQuery.trim() ? "No asset matches that." : "There's no other asset to merge into. Add one on Assets first."}</EmptyState>
           )}
         </section>
 
@@ -124,16 +125,16 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
                       style={{ paddingLeft: 4 + Math.min(spotQuery.trim() ? 0 : r.depth, 12) * 16 }}
                       {...pick(() => { setSpot(r); setFailed(null); })}>
                     <span className="rcm-mt-name">
-                      {spotQuery.trim() && r.path.length ? <span className="lib-date">{r.path.join(" › ")} › </span> : null}
-                      {r.name}{r.tag ? <span className="lib-date"> · {r.tag}</span> : null}
+                      {spotQuery.trim() && r.path.length ? <span className="text-muted sm">{r.path.join(" › ")} › </span> : null}
+                      {r.name}{r.tag ? <span className="text-muted sm"> · {r.tag}</span> : null}
                     </span>
                     <span className="rcm-mt-here">{r.kind === "pos" ? "Position" : "Location"}</span>
                   </li>
                 ))}
               </ul>
             )}
-            {tree && !spots.rows.length && <p className="lib-date">{spotQuery.trim() ? "Nothing matches that." : `${target.name || "That asset"} has nowhere it can go yet.`}</p>}
-            {spots.more && <p className="lib-date">Showing the first rows: type to narrow the list.</p>}
+            {tree && !spots.rows.length && <EmptyState inline>{spotQuery.trim() ? "Nothing matches that." : `${target.name || "That asset"} has nowhere it can go yet.`}</EmptyState>}
+            {spots.more && <p className="text-muted">Showing the first rows: type to narrow the list.</p>}
           </section>
         )}
 

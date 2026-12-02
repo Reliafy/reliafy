@@ -77,12 +77,12 @@ export default function NeedsBody({ data, needs, disabled = false }) {
     <div className="lsa-task">
       {data.modes.length > 0 ? (
         <div className="lsa-modes">
-          <span className="lib-date">Serves:</span>
+          <span className="text-muted sm">Serves:</span>
           {/* Each a link to the task's row under that failure mode on the RCM tab. */}
           <ul>{data.modes.map((m) => (
             <li key={m.id}>
               <Link to={explorerHere(location.pathname, location.search, { sel: taskKey(m.id, t.id), tab: "rcm" })} title="Show this task under the failure mode on the RCM tab">{m.text}</Link>
-              {modeLine(m) && <span className="lib-date"> · {modeLine(m)}</span>}
+              {modeLine(m) && <span className="text-muted sm"> · {modeLine(m)}</span>}
             </li>
           ))}</ul>
         </div>
@@ -194,7 +194,7 @@ export function SparesRows({ data, needs, disabled = false }) {
                          patch(hit ? { part_id: hit.id, name: hit.name, part_number: hit.part_number } : { part_id: "", name: e.target.value, part_number: "" });
                        }} /></Cell>
                 <Cell label="Quantity" className="lsa-num"><TextInput type="number" min="0" step="1" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
-                {x.part_id ? <span className="lib-date">from the register</span> : null}
+                {x.part_id ? <span className="text-muted sm">from the register</span> : null}
               </>
             )} />
       <datalist id="lsa-parts">{register.map((p) => <option key={p.id} value={partLabel(p)} />)}</datalist>

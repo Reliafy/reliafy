@@ -101,7 +101,7 @@ export default function RegisterList({
                     <tr key={r.id} className="is-clickable" onClick={() => navigate(n.to)}>
                       <td>
                         <Link to={n.to} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>{n.label}</Link>
-                        {n.sub && <div className="lib-date reg-sub" title={typeof n.sub === "string" ? n.sub : undefined}>{n.sub}</div>}
+                        {n.sub && <div className="text-muted sm reg-sub" title={typeof n.sub === "string" ? n.sub : undefined}>{n.sub}</div>}
                       </td>
                       {columns.map((c) => (
                         <td key={c.key} className={c.num ? "num" : undefined} data-label={c.label}>{c.cell(r)}</td>
@@ -129,7 +129,7 @@ export default function RegisterList({
 
 // A count that links on when there's something to open, a quiet 0 when not.
 export function CountCell({ n, to, label }) {
-  if (!(n > 0)) return <span className="lib-date">0</span>;
+  if (!(n > 0)) return <span className="text-muted sm">0</span>;
   if (!to) return n;
   return <Link to={to} onClick={(e) => e.stopPropagation()} aria-label={label}>{n}</Link>;
 }

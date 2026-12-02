@@ -14,7 +14,7 @@ export default function PackageLines({ wo, onChanged }) {
   const open = !["closed", "cancelled"].includes(wo.status);
   const lines = wo.lines || [];
   return (
-    <Panel.Section title="Lines" headingLevel={2} className="maint-card" aside={<><span className="lib-date">{lines.filter(lineChoice).length} of {lines.length} answered</span></>}>
+    <Panel.Section title="Lines" headingLevel={2} className="maint-card" aside={<><span className="text-muted sm">{lines.filter(lineChoice).length} of {lines.length} answered</span></>}>
       {groupLines(lines).map((g) => (
         <div key={g.key} className="maint-group">
           <h3>{g.subject ? <Link to={subjectPath(g.subject)}>{g.subject.name}</Link> : "Elsewhere"}</h3>
@@ -54,7 +54,7 @@ function Line({ wo, line, open, onChanged }) {
     <li className="pkg-line">
       <div className="pkg-line-name">
         <strong>{line.name}</strong>
-        {progress && <span className="lib-date maint-line-readings">{progress}</span>}
+        {progress && <span className="text-muted sm maint-line-readings">{progress}</span>}
       </div>
       {(line.steps || []).map((i) => {
         const step = wo.checklist[i];
@@ -74,7 +74,7 @@ function Line({ wo, line, open, onChanged }) {
           <button type="button" className="secondary" onClick={() => setDraft(null)}>Cancel</button>
         </form>
       ) : lineText(line) && (
-        <p className="lib-date pkg-said">{saved === "not_done" ? "Not done: " : "Problem: "}{lineText(line)}</p>
+        <p className="text-muted pkg-said">{saved === "not_done" ? "Not done: " : "Problem: "}{lineText(line)}</p>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
     </li>

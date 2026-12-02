@@ -7,6 +7,7 @@ import { RowIcon } from "./TreePane.jsx";
 import { Select } from "./ui/Controls.jsx";
 import ListSearch from "./ListSearch.jsx";
 import UiField from "./ui/Field.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Move to…" on the RCM tab, for every kind of row (a function, a performance
 // standard, a functional failure, failure modes, a task): from a row's ⋯ menu
@@ -163,7 +164,7 @@ export default function RcmMoveModal({ whole, src: given = null, taskFrom = null
           );
         })}
       </ul>
-      {!list.length && <p className="lib-date">{tree.roots.length ? "Nothing matches that." : "There's nowhere else for it to go yet."}</p>}
+      {!list.length && <EmptyState inline>{tree.roots.length ? "Nothing matches that." : "There's nowhere else for it to go yet."}</EmptyState>}
       <p className={"rcm-move-say" + (refused || note ? " no" : "")} role="status" aria-live="polite">
         {note ? `${copy ? "It can't be linked there." : "It can't go there."} ${note}`
           : !to ? (copy ? "Pick a failure mode on its position or a position inside it. It stays where it is and prevents both."

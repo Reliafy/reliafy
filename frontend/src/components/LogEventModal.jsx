@@ -24,8 +24,8 @@ export default function LogEventModal({ positionId, positionName, today, onClose
   return (
     <FormModal title="Log an event" submitLabel="Log it" pendingLabel="Logging…" canSubmit={canSubmit}
                onClose={onClose} onSubmit={submit}>
-      <p className="lib-date fr-modal-where">At <strong>{positionName || "this position"}</strong></p>
-      <p className="lib-date">{workOrders ? "Tasks here, or inside it, set to run on this event raise their work orders."
+      <p className="text-muted fr-modal-where">At <strong>{positionName || "this position"}</strong></p>
+      <p className="text-muted">{workOrders ? "Tasks here, or inside it, set to run on this event raise their work orders."
         : "It's kept in the position's history, as data for its models."}</p>
       <Field label="What happened" text={eventType} max={SHORT_TEXT}>
         <TextInput autoFocus value={eventType} placeholder="e.g. Lightning strike" onChange={(e) => setEventType(e.target.value)} />
