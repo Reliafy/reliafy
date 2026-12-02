@@ -2,6 +2,8 @@
 
 What sits where something will be while it loads. It is the one loading state, so a page never shows a bare "Loading…" card, a spinner of its own, or the empty sentence ("Nothing here yet") before the answer is in.
 
+Never write "Loading…" by hand in a paragraph or a muted class (`lib-date`, `muted-line`, `rim-tquiet`, `dsp-quiet`, `sg-note`, `card empty`): use `<Loading inline as="p" label="Loading the models…" />`. A save in progress is a button's own busy words, not a spinner of its own (`rbd-save-spin` is to go). See `../consolidation.md` (role 5).
+
 ## Forms
 
 - **Block** (the default): quiet grey rows in the shape of what's coming. Use it for a whole list, card, panel, tab or page.

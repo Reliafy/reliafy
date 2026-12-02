@@ -15,3 +15,5 @@ A page's header: breadcrumb, the item's own name, one muted meta line, and actio
 - `children` — extra content under the meta line.
 
 Always show the unit in the meta line.
+
+Every page uses it: no hand-built header or breadcrumb (`tt-crumb`, `rw-crumbs`, `rsw-crumbs`). See `../consolidation.md` (role 8).

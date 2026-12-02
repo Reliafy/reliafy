@@ -18,7 +18,9 @@ The help drawer follows the same focus rules (`useDialogFocus` and `trapTab` in 
 
 ## A form in a dialog (FormModal)
 
-`FormModal` (`MaintenanceParts.jsx`) is a modal with Cancel and its submit button. A greyed submit always says why: pass `missing` (the words, naming the field: "Give the product a name to create it."), shown as the footer's note beside the buttons while it's greyed and as the button's tooltip. Examples go in a field's help line ("Such as PS-200"), never as a placeholder, which reads as a value already filled in.
+`FormModal` (`MaintenanceParts.jsx`, to move to `components/ui/`) is a modal with Cancel and its submit button. A greyed submit always says why: pass `missing` (the words, naming the field: "Give the product a name to create it."), shown as the footer's note beside the buttons while it's greyed and as the button's tooltip. Examples go in a field's help line ("Such as PS-200"), never as a placeholder, which reads as a value already filled in.
+
+Every form in a dialog uses `FormModal`: don't hand-roll a busy state, an error line or a footer, and don't build a delete modal or an inline confirm of your own (use `useConfirm`). See `../consolidation.md` (role 11).
 
 ## Look
 

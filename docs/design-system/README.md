@@ -24,6 +24,17 @@ This is version 2: the app's look, with every value following a few rules.
 - **Touch on a phone:** at 720px and under (`usePhone`), every button, input, select, tab, segment and sidebar entry is at least 40px tall (`control-lg`), icon-only buttons 40px wide, and anything you type into uses 16px text. One block in `index.css` does it at no weight, so a control that sets its own size on purpose keeps it.
 - **Shared components, checked:** `npm run lint:js` (`frontend/eslint.config.js`, run in CI) fails on a raw `<select>`: use the shared `Select`.
 
+### One component per job
+
+- **Before building any UI, use the shared component `consolidation.md` lists for the job.** Where it's planned and not built yet, use the nearest existing shared component until it is.
+- **Never add a new class family for a job that already has one** (another `*-field`, `*-empty`, `*-toast`, `*-table`…).
+- **A PR that touches a file with a listed duplicate moves that spot onto the shared component**, or says in the PR why not.
+- **Bounds: one helper, two layouts, never any other wording.** The level rule (`levels.js`) picks the side: a life (B-life, mean or median life, life left) gets a 90% one-sided lower bound, a chance of failing a 90% one-sided upper bound, everything else a 90% two-sided interval, and every result says which. Take the level from `LEVEL_TEXT` / `levelPct`, never a typed "90%". The planned `formatBound` (in `format.js`) writes both layouts; until it's built, `boundText` (`panel.js`) writes the row form.
+  - **Row form**, only where the bound has its own line or cell (a `Panel` fact row, a table cell): **low–high · 90% two-sided**, **≥ low · 90% one-sided** or **≤ high · 90% one-sided**. "7,150–9,870 h · 90% two-sided"; "≥ 1,640 h · 90% one-sided". The value sits on its own line above.
+  - **Sentence form**, everywhere else (running text, summaries, result sentences): **value (low to high, 90% two-sided)**, **value (at least low, 90% one-sided)** or **value (at most high, 90% one-sided)**. "4,570 h (3,810 to 5,330 h, 90% two-sided)"; "B10 life 418 h (at least 359 h, 90% one-sided)"; "Chance of failing 2.1% (at most 3.4%, 90% one-sided)".
+  - In both, a unit goes once, after the last number; a % goes on every number ("57%–80%", "57% to 80%"). Never "at 90%", "≥" in a sentence or "to" in a row.
+- **Numbers use one locale, through `format.js`** (comma thousands, point decimals, whatever the browser's language). Never call `toLocaleString()` bare or with a locale of your own, and never `toPrecision` for display.
+
 ## Colour
 
 ### How the ramps work
