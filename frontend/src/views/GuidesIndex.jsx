@@ -5,6 +5,7 @@ import PublicFooter from "../components/PublicFooter.jsx";
 import ListSearch from "../components/ListSearch.jsx";
 import { guidesByCategory } from "../guides.js";
 import { filterGuideGroups } from "../guideFilter.js";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Public index of the task-oriented product guides, grouped by category, with the same
 // filter box as the in-app Guides drawer (guideFilter.js).
@@ -29,7 +30,7 @@ export default function GuidesIndex() {
           <ListSearch value={query} onChange={setQuery} placeholder="Filter guides…" />
         </div>
         {groups.length === 0 && (
-          <p className="guides-none" role="status">No guide matches “{query.trim()}”. Try fewer words.</p>
+          <EmptyState inline status>No guide matches “{query.trim()}”. Try fewer words.</EmptyState>
         )}
 
         {groups.map((group) => (

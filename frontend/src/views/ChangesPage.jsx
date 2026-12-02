@@ -7,6 +7,7 @@ import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import { ChangeList, ChangesSentence } from "../components/WhatChanged.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import LoadFailed from "../components/LoadFailed.jsx";
 
 // What changed in the workspace over a period (#41): the server's sentence
 // (its counts in bold, so no tiles repeat them), then every change with a
@@ -37,7 +38,7 @@ export default function ChangesPage() {
       <div className="wc-controls">
         <SegmentedControl options={PERIODS} value={period} onChange={setPeriod} label="Period" />
       </div>
-      {error && <p className="card empty">{error}</p>}
+      {error && <LoadFailed error={error} />}
       {!error && !data && <Loading card />}
       {!error && data && (
         <>

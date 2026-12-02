@@ -29,6 +29,7 @@ import Button from "./ui/Button.jsx";
 import { TimedOut, withTimeout } from "../timeout.js";
 import Panel from "./Panel.jsx";
 import { formatCount } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // How long Make an RBD waits before it gives up and offers Try again.
 const MAKE_WAIT_MS = 60000;
@@ -332,11 +333,8 @@ export function ProductPartsList({ productId }) {
   if (!product) return <Loading card />;
   if (!part) {
     return (
-      <section className="card empty">
-        <h2>No part yet</h2>
-        <p>The parts list is the bill of materials of the product's part. This product has no part yet: make one with
-          {" "}New part below, then give it to the product.</p>
-      </section>
+      <EmptyState level={2} title="No part yet"
+                  body="The parts list is the bill of materials of the product's part. This product has no part yet: make one with New part below, then give it to the product." />
     );
   }
   if (error) return <LoadFailed what="Couldn't load the parts list." error={error} />;

@@ -9,6 +9,7 @@ import {
 } from "../libraryPicker.js";
 import "./LibraryRecordPicker.css";
 import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Pick a library record": a wide modal search over the data library, opened over a dialog with
 // little room (the Fit dialog's Prior, Life model › From the data library…). A search box, the
@@ -134,10 +135,8 @@ export default function LibraryRecordPicker({ use = "prior", selectedId = null, 
         </p>
         <div className="lib-pick-list" ref={listRef}>
           {found && !found.failed && rows.length === 0 ? (
-            <div className="lib-pick-empty">
-              <p>No records match.</p>
-              {filtered && <button type="button" className="secondary sm" onClick={clear}>Clear the filters</button>}
-            </div>
+            <EmptyState card={false} className="lib-pick-nomatch" body="No records match."
+                        action={filtered && <button type="button" className="secondary sm" onClick={clear}>Clear the filters</button>} />
           ) : (
             <>
               <div className="lib-pick-row lib-pick-head" aria-hidden="true">

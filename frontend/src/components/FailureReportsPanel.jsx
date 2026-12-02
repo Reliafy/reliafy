@@ -12,7 +12,6 @@ import { VIEWS, viewAsked } from "../failureRanking.js";
 import { choiceAsk } from "../urlAsks.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Field, FormModal, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
-import { ShowMe } from "./SectionPage.jsx";
 import { usePanelMenu } from "../panelMenu.js";
 import "./FailureReports.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -20,6 +19,7 @@ import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The Explorer's Failure reports tab: every report at the row picked and
 // below it (a position and everything inside it; a location's positions; the
@@ -250,18 +250,14 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     body = <Loading />;
   } else if (!list.length && !narrowed && design) {
     body = (
-      <div className="fr-empty">
-        <p>No failure reports on the items built from this product here yet.</p>
-      </div>
+      <EmptyState card={false} body="No failure reports on the items built from this product here yet." />
     );
   } else if (!list.length && !narrowed) {
     body = (
-      <div className="fr-empty">
-        <p>No failure reports here yet.{canAdd
-          ? " Report a failure (above) when something here fails or is found failed."
-          : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose Add failure report….`}</p>
-        <p className="section-empty-more"><ShowMe help={HELP}>How failure reports work</ShowMe></p>
-      </div>
+      <EmptyState card={false} help={HELP} guideLabel="How failure reports work"
+                  body={`No failure reports here yet.${canAdd
+                    ? " Report a failure (above) when something here fails or is found failed."
+                    : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose Add failure report….`}`} />
     );
   } else if (!list.length) {
     body = (
@@ -300,10 +296,8 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   if (design && built && !built.length && !error && (!data || total === 0)) {
     return (
       <div className="fr-panel">
-        <div className="fr-empty">
-          <p>No items have been built from this product yet, so there are no failure reports to show or file.{" "}
-            <ShowMe help={BUILD_HELP}>How to build an item</ShowMe></p>
-        </div>
+        <EmptyState card={false} help={BUILD_HELP} guideLabel="How to build an item"
+                    body="No items have been built from this product yet, so there are no failure reports to show or file." />
       </div>
     );
   }

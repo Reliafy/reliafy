@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Plot from "./Plot.jsx";
 import Select from "./Select.jsx";
-import { TabEmptyState } from "./RbdEmptyState.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 import { rbdNetwork } from "../api.js";
 import { networkGap, reliabilityPercent, terminalOptions, terminals, topBlocks } from "../rbdMission.js";
 import { graphSignature } from "./RbdValidation.jsx";
@@ -78,13 +78,10 @@ export default function RbdNetworkPanel({ graph, active, name, onNetworkChange, 
     return (
       <div className="rbd-calc">
         {gap === "not_connected" && controls}
-        <TabEmptyState
-          title={gap === "no_blocks" ? "Add blocks to build the network" : `Connect ${labels.get(source) || source} to ${labels.get(target) || target}`}
-          need={gap === "no_blocks"
+        <EmptyState status className="rbd-gap" title={gap === "no_blocks" ? "Add blocks to build the network" : `Connect ${labels.get(source) || source} to ${labels.get(target) || target}`} body={gap === "no_blocks"
             ? "This diagram is a network: blocks are points that can fail, and connections work both ways. Right-click the canvas to add blocks, then connect them between the two terminals."
             : "No path of connections joins the two terminals yet. Connect them through the blocks (either way round), or choose other terminals."}
-          action={onBuild ? { label: "Go to the Builder", onClick: onBuild } : null}
-        />
+          actions={onBuild ? [{ id: "rbd-builder", label: "Go to the Builder", onSelect: onBuild }] : []} />
       </div>
     );
   }
@@ -187,11 +184,9 @@ function NetworkAnswer({ result, unit, name, dim }) {
 export function NetworkOnlyNote({ what, onCalc }) {
   return (
     <div className="rbd-calc">
-      <TabEmptyState
-        title={`${what} is for block diagrams`}
-        need="This diagram is a network: its result, the chance its two terminals stay connected, is on the Calculator tab."
-        action={onCalc ? { label: "Go to the Calculator", onClick: onCalc } : null}
-      />
+      <EmptyState status className="rbd-gap" title={`${what} is for block diagrams`} 
+          body="This diagram is a network: its result, the chance its two terminals stay connected, is on the Calculator tab."
+          actions={onCalc ? [{ id: "rbd-calc", label: "Go to the Calculator", onSelect: onCalc }] : []} />
     </div>
   );
 }

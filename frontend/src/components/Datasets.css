@@ -16,16 +16,6 @@
 /* ---- Dataset page ------------------------------------------------------------ */
 /* The two parts (life data, measurements) as tabs above the preview. */
 .ds-main .tabs-strip.ds-tabs { margin-bottom: var(--space-3); }
-.ds-part-empty {
-  padding: var(--space-4) var(--space-3);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  color: var(--text);
-  font-size: var(--fs-14);
-  max-width: 60ch;
-}
-.ds-part-empty p { margin: 0 0 var(--space-3); }
-.ds-part-empty p:last-child { margin-bottom: 0; }
 .ds-split-note { display: flex; flex-direction: column; gap: var(--space-3); }
 .ds-part-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* A part's input (a file or a paste) in the dialogs. */
@@ -132,13 +122,7 @@
 .cg-aside .cg-invert { margin-top: calc(-1 * var(--space-1)); font-weight: 500; font-size: var(--fs-13); }
 .cg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .cg-run { width: 100%; justify-content: center; margin-top: var(--space-1); }
-.cg-empty {
-  margin: 0;
-  padding: var(--space-8) var(--space-4);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  text-align: center;
-}
+.cg-before { margin-top: 0; }
 .cg-result > .result-summary:first-child { margin-top: 0; }
 /* "vs [group ▾] (95% CI)": the reference group is chosen in the column head. */
 .cg-ref { display: inline-flex; align-items: center; gap: var(--space-1); }

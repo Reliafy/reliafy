@@ -27,6 +27,7 @@ import MeasurementsReadingChange from "../components/MeasurementsReadingChange.j
 import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const POLL_MS = 2000;
 
@@ -279,14 +280,9 @@ export default function JointNewPage() {
                 Measurements{dataset.reads && !dataset.combined ? ` · ${formatCount(dataset.reads.n_rows)} readings` : dataset.combined ? " · in the same table" : ""}
               </div>
               {dataset.missing === "measurements" ? (
-                <div className="ds-part-empty">
-                  <p>No measurements yet: this dataset has its units' lives, but no readings taken on them.</p>
-                  {dataset.readOnly ? (
-                    <p className="muted-line">It is read-only; pick another, or upload your own.</p>
-                  ) : (
-                    <button type="button" onClick={() => setAddReadings(true)}>Add measurements</button>
-                  )}
-                </div>
+                <EmptyState title="No measurements yet" body="This dataset has its units' lives, but no readings taken on them."
+                            actions={dataset.readOnly ? [] : [{ id: "add-measurements", label: "Add measurements", primary: true, onSelect: () => setAddReadings(true) }]}
+                            none={dataset.readOnly ? "It is read-only; pick another, or upload your own." : null} />
               ) : dataset.reads?.preview?.length > 0 && !dataset.combined ? (
                 <PreviewTable columns={dataset.reads.columns} rows={dataset.reads.preview.slice(0, 4)} />
               ) : dataset.combined ? (

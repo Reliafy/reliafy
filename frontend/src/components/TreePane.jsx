@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import EmptyState from "./ui/EmptyState.jsx";
 import RowMenu from "./RowMenu.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ColumnFilter from "./ColumnFilter.jsx";
@@ -1144,7 +1145,7 @@ export default function TreePane({
               )}
             </div>
           )}
-          {!list.length && <div className="tp-empty" style={wide && !table ? { width } : undefined}>{empty}</div>}
+          {!list.length && <EmptyState inline as="div" className="tp-pane-note" style={wide && !table ? { width } : undefined}>{empty}</EmptyState>}
           <div ref={tail} className="tp-tail" aria-hidden="true" />
         </div>
         )}

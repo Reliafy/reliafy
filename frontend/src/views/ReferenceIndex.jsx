@@ -4,6 +4,7 @@ import PublicNav from "../components/PublicNav.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import { families, modifiers, totalEntries } from "../reference.js";
 import ListSearch from "../components/ListSearch.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Every entry flattened once, for the filter box.
 const ALL = families.flatMap((f) =>
@@ -62,7 +63,7 @@ export default function ReferenceIndex() {
                 </Link>
               </li>
             ))}
-            {hits.length === 0 && <li className="ref-empty">No model matches “{q}”.</li>}
+            {hits.length === 0 && <EmptyState inline as="li" className="ref-nomatch">No model matches “{q}”.</EmptyState>}
           </ul>
         ) : (
           <ul className="blog-posts">

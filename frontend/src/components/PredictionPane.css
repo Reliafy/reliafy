@@ -45,9 +45,6 @@ th.pred2-c-ne, td.pred2-c-ne { text-align: center; }
 .pred2-add-in { position: sticky; left: 8px; display: inline-flex; flex-wrap: wrap; row-gap: var(--space-1); }
 .pred2-add .link { display: inline-flex; align-items: center; gap: var(--space-1); margin-right: var(--space-4); font-size: var(--fs-13); }
 .pred2-add .link svg { width: 14px; height: 14px; }
-.pred2-empty { display: flex; flex-direction: column; gap: var(--space-2); }
-.pred2-empty p { margin: 0; }
-.pred2-empty .maint-row { flex-wrap: wrap; gap: var(--space-2); margin: 0; }
 
 .pred2-status { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .pred2-big { margin: 0; font-size: var(--fs-14); }
@@ -55,7 +52,6 @@ th.pred2-c-ne, td.pred2-c-ne { text-align: center; }
 .pred2-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-2); margin: 0; font-size: var(--fs-13); }
 .pred2-dl dt { color: var(--text-secondary); }
 .pred2-dl dd { margin: 0; }
-.pred2-none { margin: 0; font-size: var(--fs-13); }
 .pred2-sub { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); }
 .pred2-sub b { color: var(--text); font-weight: 600; }
 .pred2-foot { position: sticky; bottom: 0; background: var(--bg-surface); display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap;

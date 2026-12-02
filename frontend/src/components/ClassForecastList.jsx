@@ -8,6 +8,7 @@ import { classesPath } from "../redirects.js";
 import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
 import "./HomePanel.css";
+import EmptyState from "./ui/EmptyState.jsx";
 // The class's whole forecast (the class page's own card), read only when a row is opened.
 const ForecastCard = lazy(() => import("../views/MaintenanceLists.jsx").then((mod) => ({ default: mod.ForecastCard })));
 
@@ -74,11 +75,10 @@ export default function ClassForecastList() {
         {classes === null ? (
           <Loading card />
         ) : classes.length === 0 ? (
-          <div className="card empty">
-            {linked
-              ? <p>No class has a fitted life model yet. Fit one from a class's pooled life data on its <Link to={classesPath()}>Classes</Link> page.</p>
-              : <p>No class has a fitted life model yet. Fit one from a class's pooled life data in the Explorer's {tabPlace("models")}.</p>}
-          </div>
+          <EmptyState card={false} title="No class has a fitted life model yet"
+                      body={linked
+                        ? <>Fit one from a class&apos;s pooled life data on its <Link to={classesPath()}>Classes</Link> page.</>
+                        : <>Fit one from a class&apos;s pooled life data in the Explorer&apos;s {tabPlace("models")}.</>} />
         ) : (
           <div className="lib">
             <table className="lib-table">

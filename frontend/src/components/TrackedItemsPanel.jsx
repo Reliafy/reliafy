@@ -9,6 +9,7 @@ import { PlusIcon } from "./LibRows.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { formatWithUnit } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Health badge from a cached prediction: how worried should the owner be?
 export function healthBadge(pred) {
@@ -46,9 +47,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
       />
 
       {items.length === 0 ? (
-        <div className="empty p-6">
-          <p>No tracked items yet. Register one to get its first prediction.</p>
-        </div>
+        <EmptyState title="No tracked items yet" body="Register one to get its first prediction." />
       ) : (
         <ScrollCue className="table-scroll">
           <table className="lib-table">

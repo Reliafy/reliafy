@@ -56,9 +56,6 @@
 .fr-pills .td-pill { white-space: nowrap; }
 .fr-open-actions { white-space: nowrap; }
 .fr-more { margin: var(--space-1-5) 0 0; }
-.fr-empty p:first-child { margin: var(--space-2) 0; font-size: var(--fs-14); }
-.fr-empty .section-empty-more { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
-.fr-empty .section-empty-more button.link { font-size: var(--fs-13); }
 
 /* Status and consequence pills (the list and the report). */
 .td-pill.st-reported { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }

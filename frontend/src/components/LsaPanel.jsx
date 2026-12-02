@@ -10,7 +10,6 @@ import PackageParts from "./PackageParts.jsx";
 import { CALENDAR, HOURS_PACKAGE_NOTE, cadenceOf, formFromPackage, howOftenProblem, packageBody, previewFor, stepChoices } from "../howOften.js";
 import Chip from "./ui/Chip.jsx";
 import MoreMenu from "./ui/MoreMenu.jsx";
-import { ShowMe } from "./SectionPage.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { usePanelMenu } from "../panelMenu.js";
 import {
@@ -40,6 +39,7 @@ import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The LSA tab of the Explorer's panel (Assets › Explorer, ?tab=lsa; it was the
 // Packages tab, and ?tab=packages still opens it. Derryn, 8–9 Nov 2026: the
@@ -479,7 +479,7 @@ function PackagesHere({ scope, where, onOpen, version }) {
       <p className="lib-date pk-purpose">The work packages {where} and below: tasks done together on one visit{workOrders ? ", each visit one work order" : ""}. To make one, tick tasks in What it needs and package them.</p>
       {state.error && <LoadFailed what="Couldn't load the packages." error={state.error} />}
       {!list && !state.error && <Loading card />}
-      {list && list.length === 0 && <div className="card empty pk-empty"><p>No packages here yet. Tick the tasks done on the same visit in What it needs, then Package selected….</p></div>}
+      {list && list.length === 0 && <EmptyState body="No packages here yet. Tick the tasks done on the same visit in What it needs, then Package selected…." />}
       {list && list.length > 0 && (
         <div className="maint-scroll">
           <table className="lib-table pk-here">
@@ -875,17 +875,14 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
       {state.error && <LoadFailed what="Couldn't load the tasks." error={state.error} />}
       {data?.truncated && <p className="lib-date">Showing the first {all.length} of {data.total} tasks: pick a smaller branch to see the rest.</p>}
       {!shown && !state.error ? <Loading card /> : shown && all.length === 0 ? (
-        <div className="card empty pk-empty">
-          <p>{maint ? `No maintenance tasks ${below ? "here or below" : "here"} yet. Add one (from the maker's manual, a regulation or your own practice), or decide the failure modes on the RCM tab: their tasks show here.`
+        <EmptyState body={maint ? `No maintenance tasks ${below ? "here or below" : "here"} yet. Add one (from the maker's manual, a regulation or your own practice), or decide the failure modes on the RCM tab: their tasks show here.`
             : design ? "No tasks in the design here or below yet. Decide the failure modes on the RCM tab: their tasks show here, to say what each needs."
-            : "No tasks here or below yet. Decide the failure modes on the RCM tab: their tasks show here to package."}</p>
-          {maint ? (
-            <p className="section-empty-more">
-              <button type="button" className="link" onClick={() => adding.setOpen(row.key)}>Add a task</button>
-              {!below && <> · <button type="button" className="link" onClick={() => showBelow(true)}>Include what&apos;s inside</button></>}
-            </p>
-          ) : <p className="section-empty-more"><ShowMe help={HELP}>Say what each task needs, and package tasks into visits</ShowMe></p>}
-        </div>
+            : "No tasks here or below yet. Decide the failure modes on the RCM tab: their tasks show here to package."}
+                    help={maint ? null : HELP} guideLabel="Say what each task needs, and package tasks into visits"
+                    action={maint && <>
+                      <button type="button" className="link" onClick={() => adding.setOpen(row.key)}>Add a task</button>
+                      {!below && <button type="button" className="link" onClick={() => showBelow(true)}>Include what&apos;s inside</button>}
+                    </>} />
       ) : shown && (
         <div className="maint-scroll rw-grid pk-grid">
           <div className="pk-table" role="table" aria-label={below ? "Tasks here and below" : "Tasks here"} aria-rowcount={shown.length + 1} style={{ minWidth: total }}>
@@ -913,7 +910,7 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
               <div className="rw-h rw-fill" aria-hidden="true" />
             </div>
             {shown.length === 0 ? (
-              <p className="lib-date pk-none">No tasks match “{query}”. <button type="button" className="link" onClick={() => setQuery("")}>Clear the search</button></p>
+              <EmptyState inline className="pk-nomatch">No tasks match “{query}”. <button type="button" className="link" onClick={() => setQuery("")}>Clear the search</button></EmptyState>
             ) : shown.map((t) => (
               <div key={t.id} role="row" className={"rw-row pk-trow" + (picked.has(t.id) ? " focus" : "")}
                    onClick={(e) => { if (!e.target.closest("button, a, input")) taskOpen.setOpen(t.id); }}>

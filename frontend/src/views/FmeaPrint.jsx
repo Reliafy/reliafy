@@ -9,6 +9,7 @@ import "./Maintenance.css";
 import "../components/FmeaPanels.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // The print view of a position's FME(C)A (/asset-register/positions/:id/fmea):
 // one plain, full-width worksheet table, it and everything inside it, one row
@@ -60,7 +61,7 @@ export default function FmeaPrint() {
       ) : !sheet ? (
         <Loading card />
       ) : !shown.length ? (
-        <div className="card empty"><p>No functions or failure modes here yet. Add them on the Explorer's FME(C)A tab.</p></div>
+        <EmptyState body="No functions or failure modes here yet. Add them on the Explorer's FME(C)A tab." />
       ) : (
         <div className="maint-scroll">
           <table className="fm-sheet">

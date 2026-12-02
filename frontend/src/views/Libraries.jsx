@@ -7,7 +7,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Field from "../components/ui/Field.jsx";
 import { Checkbox, Radio, Select, TextInput } from "../components/ui/Controls.jsx";
-import { SectionHeader, ShowMe } from "../components/SectionPage.jsx";
+import { SectionHeader } from "../components/SectionPage.jsx";
 import ProTag from "../components/ProTag.jsx";
 import { LIBRARIES_PRO_TITLE, LIBRARIES_PRO_TEXT, LibrariesProNotice } from "../components/LibrariesPro.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
@@ -27,6 +27,7 @@ import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
 import ListSearch from "../components/ListSearch.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Libraries (Derryn, 13 Nov 2026): your own libraries of datasets and models (copies, kept as they
 // were when added), shared with other workspaces by their IDs or published, beside the built-in
@@ -100,13 +101,10 @@ export default function LibrariesHome() {
               return (
                 <section key={key} aria-labelledby={`lib-${key}`}>
                   <h2 id={`lib-${key}`} className="lib-section">{title}</h2>
-                  <div className="card empty section-empty">
-                    <h3 className="lib-h">{locked ? LIBRARIES_PRO_TITLE : "No libraries of your own yet"}</h3>
-                    <p>{locked ? LIBRARIES_PRO_TEXT
-                      : "A library keeps copies of your datasets and models together, to share with your team or publish."}</p>
-                    <div className="section-empty-action">{newButton}</div>
-                    <p className="section-empty-more"><ShowMe help={HELP} /></p>
-                  </div>
+                  <EmptyState title={locked ? LIBRARIES_PRO_TITLE : "No libraries of your own yet"}
+                              body={locked ? LIBRARIES_PRO_TEXT
+                                : "A library keeps copies of your datasets and models together, to share with your team or publish."}
+                              action={newButton} help={HELP} />
                 </section>
               );
             }

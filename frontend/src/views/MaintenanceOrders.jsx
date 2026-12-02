@@ -31,6 +31,7 @@ import { plainLoadError } from "../components/loadFailed.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 
@@ -113,16 +114,10 @@ export default function MaintenanceOrders() {
         loadError ? <LoadFailed what="Couldn't load your work orders." error={loadError} onRetry={refresh} />
           : <Loading card />
       ) : data.tree.length === 0 ? (
-        <div className="card empty">
-          <h2>Nothing here yet</h2>
-          <p>
-            Add a position by hand, or build the tree on an asset in <Link to="/asset-register">Assets</Link>, where
-            each position's RCM gives it its tasks.
-          </p>
-          <div className="maint-row" style={{ justifyContent: "center", marginTop: "1rem" }}>
-            <button onClick={() => setModal("position")}><PlusIcon /> New position</button>
-          </div>
-        </div>
+        <EmptyState level={2} title="Nothing here yet"
+                    body={<>Add a position by hand, or build the tree on an asset in <Link to="/asset-register">Assets</Link>, where
+                      each position&apos;s RCM gives it its tasks.</>}
+                    action={<button onClick={() => setModal("position")}><PlusIcon /> New position</button>} />
       ) : (
         <>
           <Proposals proposals={data.proposals} onDecided={refresh} />

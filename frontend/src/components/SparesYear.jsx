@@ -7,6 +7,8 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import "./SparesYear.css";
 import { ShowMe } from "./SectionPage.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // Spares for the year: one row per part that a failure or a task uses, here and inside it, worked out
 // on read by the server (backend/maintenance/spares_year.py; maintenance get.spares_year over MCP).
@@ -96,7 +98,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
         </form>
       )}
       {error && <Callout tone="danger">Couldn&apos;t work out the spares: {error}</Callout>}
-      {!data && !error && <div className="card empty">Working out the spares…</div>}
+      {!data && !error && <Loading card label="Working out the spares…" />}
       {data && unbuilt && !data.fleet_size && (
         <p className="lib-date">Nothing is built from it yet. Say how many you plan to build to size their spares, each new today.</p>
       )}
@@ -109,10 +111,8 @@ export default function SparesYear({ id, root = null, name = "", design = false,
             service level; quantities only, for your own budget and purchasing.
           </ResultSummary>
           {(data.parts || []).length === 0 ? (
-            <div className="card empty">
-              <p>No part is used here yet. Put parts on the positions&apos; parts lists (what replaces each item) or name
-                the spares each task uses in What it needs; failures and planned jobs then count against them.</p>
-            </div>
+            <EmptyState title="No part is used here yet"
+                        body="Put parts on the positions' parts lists (what replaces each item) or name the spares each task uses in What it needs; failures and planned jobs then count against them." />
           ) : (
             <div className="maint-scroll fc-scroll">
               <table className="lib-table sy-table">

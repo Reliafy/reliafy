@@ -673,7 +673,7 @@ test("the empty tree offers New position, Import from Excel and the guides, no s
   for (const [width, height] of [[1440, 900], [400, 860]]) {
     await page.setViewportSize({ width, height });
     await open(page, at);
-    const empty = page.locator(".section-empty").first();
+    const empty = page.locator(".empty-state").first();
     await expect(empty).toContainText("No positions yet");
     await expect(empty).toContainText("Add the first position, or bring your hierarchy in from Excel.");
     await expect(empty.getByRole("button", { name: "New position" })).toBeVisible();
@@ -688,7 +688,7 @@ test("the empty tree offers New position, Import from Excel and the guides, no s
   // Import from Excel opens the tree's import.
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, at);
-  await page.locator(".section-empty").first().getByRole("button", { name: "Import from Excel" }).click();
+  await page.locator(".empty-state").first().getByRole("button", { name: "Import from Excel" }).click();
   await expect(page.locator("#ts-import")).toBeVisible();
   await expectHealthy(page, problems, { label: "the empty tree" });
 });

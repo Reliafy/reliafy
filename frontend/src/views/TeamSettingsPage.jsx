@@ -27,6 +27,7 @@ import { changedText, renamePrompt } from "../confirm.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const TrashIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -44,23 +45,22 @@ function NoTeam() {
     <div className="app">
       <PageHeader crumbs={CRUMBS} title="Team" />
       <TeamInvites style={{ marginBottom: "1rem" }} />
-      <Card className="team-empty">
-        {teams.length === 0 ? (
-          <p>No team yet. A team shares one workspace: everyone sees everything in it.</p>
-        ) : (
-          <>
-            <p>You're in your personal workspace. Switch to a team to manage it.</p>
-            <div className="row team-switch">
-              {teams.map((t) => (
-                <Button key={t.id} variant="secondary" onClick={() => setWorkspaceId(t.id)}>{t.name}</Button>
-              ))}
-            </div>
-          </>
-        )}
-        <Button variant={teams.length === 0 ? "primary" : "link"} onClick={() => setCreating(true)}>
-          Create a team
-        </Button>
-      </Card>
+      {teams.length === 0 ? (
+        <EmptyState title="No team yet" body="A team shares one workspace: everyone sees everything in it."
+                    actions={[{ id: "team-create", label: "Create a team", primary: true, onSelect: () => setCreating(true) }]} />
+      ) : (
+        <Card className="team-pick">
+          <p>You're in your personal workspace. Switch to a team to manage it.</p>
+          <div className="row team-switch">
+            {teams.map((t) => (
+              <Button key={t.id} variant="secondary" onClick={() => setWorkspaceId(t.id)}>{t.name}</Button>
+            ))}
+          </div>
+          <Button variant="link" onClick={() => setCreating(true)}>
+            Create a team
+          </Button>
+        </Card>
+      )}
       {creating && (
         <CreateTeamModal
           onClose={() => setCreating(false)}

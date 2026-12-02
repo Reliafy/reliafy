@@ -22,6 +22,7 @@ import Loading from "../components/ui/Loading.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { partsPath } from "../redirects.js";
 import { ORDERS_PATH, ordersPath } from "../maintenanceOrders.js";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const CARD_ROWS = 5;
 
@@ -48,7 +49,7 @@ function HomeList({ id, title, note, all, rows, empty, loading = false, failed =
         <div className="wc-card">
           {children}
           {loading ? <Loading label={`Loading ${title}…`} />
-            : rows.length > 0 ? <ChangeList rows={rows} /> : !failed && empty && <p className="home-none">{empty}</p>}
+            : rows.length > 0 ? <ChangeList rows={rows} /> : !failed && empty && <EmptyState inline className="home-note">{empty}</EmptyState>}
         </div>
       )}
     </section>
@@ -176,7 +177,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
                   empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW}>
           {maintenance && <Figures items={planFigures(maintenance)} />}
           {maintenance && (
-            <p className="home-none">
+            <p className="home-note">
               The plan is hypothetical: <Link to={PACKAGES_PATH}>its packages</Link> and tasks feed the forecasts.
             </p>
           )}
@@ -328,7 +329,7 @@ export default function HomePage() {
                     note={attentionIn && needs.length > ATTENTION_ROWS ? <AttentionNote rows={needs} /> : null}
                     empty="Nothing needs you right now.">
             {/* The late work in the words Orders and Assets use. */}
-            {attentionIn && late && <p className="home-none home-late">{late}</p>}
+            {attentionIn && late && <p className="home-note home-late">{late}</p>}
           </HomeList>
 
           {rest.length > 0 && (

@@ -16,6 +16,8 @@ import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals, formatNumber, formatRange } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
@@ -202,9 +204,8 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
             />
           ) : (
             !error && (
-              <p className="cg-empty muted-line">
-                {loading ? "Comparing…" : "Choose how to group the data, then Compare."}
-              </p>
+              loading ? <Loading inline as="p" label="Comparing…" />
+                : <EmptyState className="cg-before" body="Choose how to group the data, then Compare." />
             )
           )}
         </div>

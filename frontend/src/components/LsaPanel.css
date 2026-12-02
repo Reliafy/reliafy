@@ -7,7 +7,6 @@
 .pk-sub { display: block; overflow-wrap: anywhere; }
 .pk-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
 .pk-when { white-space: nowrap; font-size: var(--fs-13); }
-.pk-empty p { margin: 0 0 var(--space-2); }
 .pk-back { margin: 0 0 var(--space-2); display: inline-block; align-self: flex-start; }
 .pk-view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); }
 .pk-view-head > div { min-width: 0; }
@@ -51,7 +50,7 @@
 .pk-kind { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .pk-overdue { color: var(--danger-text); font-weight: 600; }
 .pk-pkg-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: left; }
-.pk-none { padding: var(--space-3); margin: 0; }
+.pk-nomatch { padding: var(--space-3); }
 .pk-actions {
   position: sticky; bottom: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);
   margin-top: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-md);

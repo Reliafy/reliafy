@@ -284,7 +284,7 @@ test("Assets offers no ready-made product", async ({ page, problems }) => {
   for (const [width, height] of [[1440, 900], [400, 860]]) {
     await page.setViewportSize({ width, height });
     await open(page, "/asset-register");
-    const empty = page.locator(".section-empty");
+    const empty = page.locator(".empty-state");
     await expect(empty).toContainText("No assets yet");
     await expect(empty).not.toContainText(/quadcopter|sample/i);
     await expect(empty.getByRole("button", { name: "New asset" })).toBeVisible();
@@ -303,7 +303,7 @@ test("the Products empty state offers New product and the guide", async ({ page,
   for (const [width, height] of [[1440, 900], [400, 860]]) {
     await page.setViewportSize({ width, height });
     await open(page, "/products");
-    const empty = page.locator(".section-empty");
+    const empty = page.locator(".empty-state");
     await expect(empty).toContainText("No products yet");
     await expect(empty.getByRole("button", { name: "New product" })).toBeVisible();
     await expect(empty).not.toContainText(/quadcopter/i);

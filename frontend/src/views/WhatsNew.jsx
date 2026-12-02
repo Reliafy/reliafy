@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import PublicNav from "../components/PublicNav.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import { updates, formatDate } from "../updates.js";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Public "What's new" index: product updates, newest first. Same layout as the
 // blog list (and the same content as the monthly product-update email).
@@ -21,7 +22,7 @@ export default function WhatsNew() {
         </header>
 
         {updates.length === 0 ? (
-          <p className="blog-empty">Nothing here yet — check back soon.</p>
+          <EmptyState inline>Nothing here yet — check back soon.</EmptyState>
         ) : (
           <ul className="blog-posts">
             {updates.map((u) => (

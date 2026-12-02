@@ -71,6 +71,7 @@ import { paramLabel } from "../paramLabels.js";
 import { modelDistId } from "../explorerModelSide.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -305,12 +306,8 @@ function LocationPositions({ loc, onAdd = null }) {
           <button type="button" className="secondary sm" onClick={onAdd}><PlusIcon /> Add a position here</button>
         )}</>}>
       {loc.systems.length === 0 ? (
-        <div className="maint-empty-add">
-          <p className="lib-date">No positions here yet. Add one here (a pump, a boiler, a pump set with its motor
-            inside), or set an existing position's location on its page: the positions inside it follow, and so does
-            whatever is fitted.</p>
-          {onAdd && <button type="button" onClick={onAdd}><PlusIcon /> Add a position here</button>}
-        </div>
+        <EmptyState card={false} body="No positions here yet. Add one here (a pump, a boiler, a pump set with its motor inside), or set an existing position's location on its page: the positions inside it follow, and so does whatever is fitted."
+                    action={onAdd && <button type="button" onClick={onAdd}><PlusIcon /> Add a position here</button>} />
       ) : loc.systems.map((g) => (
         <div key={g.system.id} className="maint-group">
           <h3>
@@ -416,9 +413,9 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
       {error && <LoadFailed what="Couldn't load the position classes." error={error} />}
       <h3 className="maint-section">Position classes</h3>
       {classes === null ? (!error && <Loading card />) : rows.length === 0 ? (
-        <div className="card empty"><p>{all || !classes.length
+        <EmptyState body={all || !classes.length
           ? "No classes yet. Give positions a class (e.g. “Pool pump”) when you create or edit them."
-          : `No position inside ${scopeName || "this row"} has a class yet. Give positions a class when you create or edit them, or show all classes.`}</p></div>
+          : `No position inside ${scopeName || "this row"} has a class yet. Give positions a class when you create or edit them, or show all classes.`} />
       ) : (
         <div className="lib maint-scroll">
           <table className="lib-table">
@@ -871,11 +868,11 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
       {error && <LoadFailed what="Couldn't load the parts." error={error} />}
       {!design && all && parts?.length > 0 && !filtered && <SparesCoverCard parts={parts} />}
       {shown === null ? (!error && <Loading card />) : shown.length === 0 ? (
-        <div className="card empty"><p>{filtered ? "No parts match."
+        <EmptyState body={filtered ? "No parts match."
           : parts.length === 0 ? (design ? "No parts yet. Add the parts that go into it, or import a BOM."
             : "No parts yet. Add the spares you keep: anodes, filters, bearings; or import a BOM.")
           : design ? `No part is on a parts list inside ${scopeName || "this row"} yet. Add parts to a position's parts list on its page, or show all parts.`
-          : `No parts are kept or used at ${scopeName || "this row"} or inside it. Show all parts to see the catalogue.`}</p></div>
+          : `No parts are kept or used at ${scopeName || "this row"} or inside it. Show all parts to see the catalogue.`} />
       ) : view === "structure" ? <PartsStructure parts={shown} /> : (
         <div className="lib maint-scroll">
           <table className="lib-table">

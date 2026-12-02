@@ -16,6 +16,7 @@ import { packagePath } from "../maintenanceOrders.js";
 import "../views/Maintenance.css";
 import "./RbdMaintenancePlan.css";
 import { Select } from "./ui/Controls.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The Maintenance plan of a repairable RBD (D5: the one place its planned work is edited): a table
 // under the canvas, the diagram kept in view, one row per block with its duty, its task, how often,
@@ -143,7 +144,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
         </p>
       )}
       {all.length === 0 ? (
-        <p className="muted rbd-plan-empty">Add a block to plan its maintenance.</p>
+        <EmptyState inline className="rbd-plan-note">Add a block to plan its maintenance.</EmptyState>
       ) : (
         <div className="maint-scroll rbd-plan-scroll">
           <table className="calc-table rbd-plan-table">

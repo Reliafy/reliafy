@@ -17,6 +17,7 @@ import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { RowLink, rowOpen } from "../components/LibRows.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const when = (iso) =>
   iso ? formatDateTime(iso, { year: false }) : "—";
@@ -105,11 +106,9 @@ export default function RbdRunsCompare() {
       {/* Opened with fewer than two runs (a bookmark, the back button, a
           shared link): nothing to compare yet, not an error. */}
       {tooFew && (
-        <div className="card empty">
-          <h2>Nothing to compare yet</h2>
-          <p>Pick two or more finished runs on Simulation runs to compare them.</p>
-          <p><Link to={runsPath()}>Open Simulation runs</Link></p>
-        </div>
+        <EmptyState level={2} title="Nothing to compare yet"
+                    body="Pick two or more finished runs on Simulation runs to compare them."
+                    action={<Link to={runsPath()}>Open Simulation runs</Link>} />
       )}
       {error && <LoadFailed what="Couldn't compare the runs." error={error} />}
       {!data && !error && !tooFew && <Loading card />}

@@ -15,6 +15,7 @@ import { renderAgentMarkdown } from "../agentMarkdown.js";
 import { relativeTime } from "../instrument.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // A conversational chat with the Reliability Agent (Anthropic Managed Agents).
 // The agent assesses the task, builds the solution with surpyval/repyability in
@@ -317,13 +318,9 @@ export default function ReliabilityAgent() {
         sessions === null ? (
           <Loading card />
         ) : sessions.length === 0 ? (
-          <div className="card empty-note">
-            <p>No conversations yet.</p>
-            <p className="muted-line">
-              Start a new chat — attach a CSV and tell the agent what to analyse or build.
-            </p>
-            {info?.enabled && !upgradeRequired && <button onClick={newChat}>New chat</button>}
-          </div>
+          <EmptyState className="agent-sess-start" title="No conversations yet"
+                      body="Start a new chat — attach a CSV and tell the agent what to analyse or build."
+                      actions={info?.enabled && !upgradeRequired ? [{ id: "chat-new", label: "New chat", primary: true, onSelect: newChat }] : []} />
         ) : (
           <div className="card">
             <div className="agent-sess-list">
@@ -341,11 +338,9 @@ export default function ReliabilityAgent() {
       ) : (
         <>
           <div className="chat" ref={scrollRef}>
-            {loadingTx && <div className="chat-empty"><Loading inline as="p" label="Loading the conversation…" /></div>}
+            {loadingTx && <Loading inline as="p" label="Loading the conversation…" />}
             {info?.enabled && messages.length === 0 && !upgradeRequired && !loadingTx && (
-              <div className="chat-empty">
-                <p className="chat-empty-head">Tell me what to build — attach data if you have it.</p>
-              </div>
+              <EmptyState card={false} title="Tell me what to build — attach data if you have it." />
             )}
             {messages.map((m, i) => (
               <Bubble key={i} msg={m} onApprove={approve}

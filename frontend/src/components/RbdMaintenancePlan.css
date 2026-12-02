@@ -18,7 +18,7 @@
 
 .rbd-plan-filter { margin: var(--space-1-5) 0; font-size: var(--fs-13); }
 .rbd-plan-filter button.link { font-size: inherit; }
-.rbd-plan-empty, .rbd-plan-note { font-size: var(--fs-13); margin: var(--space-1-5) 0 var(--space-2); }
+.rbd-plan-note { font-size: var(--fs-13); margin: var(--space-1-5) 0 var(--space-2); }
 
 /* The box the table scrolls in is a size container, so a note under a block wraps at the width
    that's in view (not the table's), and soft shadows at its edges say there's more to the side. */

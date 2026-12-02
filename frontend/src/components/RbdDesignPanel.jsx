@@ -5,7 +5,8 @@ import { applyRbdDesign, designRbd } from "../api.js";
 import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
 import RbdIntervals, { maintainedBlocks } from "./RbdIntervals.jsx";
-import RbdEmptyState, { TabEmptyState } from "./RbdEmptyState.jsx";
+import RbdEmptyState from "./RbdEmptyState.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import LifeModelModal from "./LifeModelModal.jsx";
 import Select from "./Select.jsx";
@@ -176,13 +177,11 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     const priced = (graph.nodes || []).some((n) => n.type === "component" && Number(n.data?.costs?.acquisition) > 0);
     if (!priced && !maintained.replacement.length && !maintained.proof_test.length) {
       return (
-        <TabEmptyState
-          title="Design: the cheapest copies of each block, and the best maintenance intervals"
-          need="It needs a purchase price, age replacement or proof tests on a block (double-click it → Maintenance or Costs)."
-          action={readOnly
-            ? onSaveCopy && { label: "Save a copy to edit", onClick: onSaveCopy }
-            : onBuild && { label: "Go to the Builder", onClick: onBuild }}
-        />
+        <EmptyState status className="rbd-gap" title="Design: the cheapest copies of each block, and the best maintenance intervals"
+          body="It needs a purchase price, age replacement or proof tests on a block (double-click it → Maintenance or Costs)."
+          actions={readOnly
+            ? (onSaveCopy ? [{ id: "save-copy", label: "Save a copy to edit", onSelect: onSaveCopy }] : [])
+            : (onBuild ? [{ id: "rbd-builder", label: "Go to the Builder", onSelect: onBuild }] : [])} />
       );
     }
     // Repairable diagrams: the copies with the lowest total cost of ownership

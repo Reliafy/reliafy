@@ -851,7 +851,7 @@ async function main() {
         return null;
       },
       async act(page) {
-        await page.locator(".agent-sess-list, .empty-note").first().waitFor({ timeout: 15000 });
+        await page.locator(".agent-sess-list, .agent-sess-start").first().waitFor({ timeout: 15000 });
       } },
   ];
 

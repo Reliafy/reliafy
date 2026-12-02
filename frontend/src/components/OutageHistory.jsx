@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Plot from "./Plot.jsx";
 import { ACCENT, CATEGORY, DANGER, GRID } from "../plotTheme.js";
 import Select from "./Select.jsx";
-import RbdEmptyState, { TabEmptyState } from "./RbdEmptyState.jsx";
+import RbdEmptyState from "./RbdEmptyState.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import {
   deleteOutageLog,
@@ -679,21 +680,15 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
   }
   if (!rbdId) {
     return (
-      <TabEmptyState
-        title={OUTAGE_TITLE}
-        need="A log is kept with a saved diagram: save this one first."
-        action={onSave && { label: "Save…", onClick: onSave }}
-      />
+      <EmptyState status className="rbd-gap" title={OUTAGE_TITLE} body="A log is kept with a saved diagram: save this one first."
+          actions={onSave ? [{ id: "save", label: "Save…", onSelect: onSave }] : []} />
     );
   }
   // A shared sample keeps no logs: a neutral next step, not an error.
   if (sample) {
     return (
-      <TabEmptyState
-        title={OUTAGE_TITLE}
-        need="This is a shared sample: logs go on your own diagrams, so save a copy of it to import one."
-        action={onSaveCopy && { label: "Save a copy", onClick: onSaveCopy }}
-      />
+      <EmptyState status className="rbd-gap" title={OUTAGE_TITLE} body="This is a shared sample: logs go on your own diagrams, so save a copy of it to import one."
+          actions={onSaveCopy ? [{ id: "save-copy", label: "Save a copy", onSelect: onSaveCopy }] : []} />
     );
   }
   if (error && !logs?.length) return <Callout tone="danger">{error}</Callout>;

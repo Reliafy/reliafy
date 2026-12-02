@@ -11,6 +11,7 @@ import { getWalkthrough } from "../walkthroughs.js";
 import { SampleGroups } from "./LibRows.jsx";
 import { useNavCrumbs } from "../RolesProvider.jsx";
 import Loading from "./ui/Loading.jsx";
+import EmptyState, { SamplesHidden } from "./ui/EmptyState.jsx";
 
 // One template for every section's landing page and its children's pages:
 //
@@ -95,17 +96,7 @@ export function SectionStarter({ icon, title, body, terms, to, state, onClick, c
 // in for someone who hasn't made one yet: the samples (hidden ones come back
 // from Settings) and the guide.
 export function SectionEmpty({ title, body, action, help }) {
-  return (
-    <div className="card empty section-empty">
-      <h2>{title}</h2>
-      {body && <p>{body}</p>}
-      {action && <div className="section-empty-action">{action}</div>}
-      <p className="section-empty-more">
-        Samples hidden? <Link to="/settings">Restore the sample data in Settings</Link>
-        {help && <> · <ShowMe help={help} /></>}
-      </p>
-    </div>
-  );
+  return <EmptyState level={2} title={title} body={body} action={action} more={<SamplesHidden help={help} />} />;
 }
 
 // The section's list.

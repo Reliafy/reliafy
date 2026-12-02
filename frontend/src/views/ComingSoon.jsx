@@ -1,4 +1,5 @@
 import Chip from "../components/ui/Chip.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 // Placeholder view for features that aren't built yet.
 export default function ComingSoon({ title, subtitle, description }) {
   return (
@@ -9,11 +10,9 @@ export default function ComingSoon({ title, subtitle, description }) {
           {subtitle && <p>{subtitle}</p>}
         </div>
       </header>
-      <div className="card empty">
-        <Chip tone="accent" style={{ marginBottom: 16 }}>Coming soon</Chip>
-        <h2>{title} aren’t available yet</h2>
-        <p>{description}</p>
-      </div>
+      <EmptyState level={2} title={`${title} aren’t available yet`} body={description}>
+        <Chip tone="accent">Coming soon</Chip>
+      </EmptyState>
     </div>
   );
 }

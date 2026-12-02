@@ -35,6 +35,7 @@ import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Public, read-only view of a shared artifact (/p/:token) — no account
 // needed. Renders the same payloads as the in-app detail pages through the
@@ -226,7 +227,7 @@ export function Body({ collection, a, token, unlock, framed = false }) {
     case "rbds":
       return <PublicRbd a={a} token={token} unlock={unlock} />;
     default:
-      return <div className="card empty">This artifact type doesn't have a public view.</div>;
+      return <EmptyState body="This artifact type doesn't have a public view." />;
   }
 }
 
@@ -373,10 +374,7 @@ export default function PublicArtifact() {
       </header>
       <div className="public-artifact">
         {error && (
-          <div className="card empty" style={{ margin: "3rem auto", maxWidth: 520 }}>
-            <h2>Link unavailable</h2>
-            <p>{error}</p>
-          </div>
+          <EmptyState level={2} title="Link unavailable" body={error} style={{ margin: "3rem auto", maxWidth: 520 }} />
         )}
         {locked && !error && <PasswordGate token={token} onUnlocked={onUnlocked} />}
         {!error && !locked && !data && (

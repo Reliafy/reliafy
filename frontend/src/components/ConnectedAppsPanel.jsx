@@ -11,6 +11,7 @@ import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // No app yet: how to connect Claude, with the MCP address to copy.
 function ConnectClaude() {
@@ -18,7 +19,7 @@ function ConnectClaude() {
   const url = `${origin}/mcp`;
   const [copied, copy] = useCopyId(url);
   return (
-    <div className="connect-empty">
+    <EmptyState card={false} className="connect-how">
       <p className="connect-lead">Connect Claude: add this address as a connector.</p>
       <div className="pl-link-url">
         <input type="text" readOnly value={url} aria-label="MCP address" onFocus={(e) => e.target.select()} />
@@ -29,7 +30,7 @@ function ConnectClaude() {
         <li>Paste the address above and add it.</li>
         <li>Sign in to Reliafy when asked and approve. The app then shows here.</li>
       </ol>
-    </div>
+    </EmptyState>
   );
 }
 
