@@ -4,6 +4,7 @@ import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
 import { getModel, listRbds } from "../api.js";
 import { STEP_LABELS, STEP_WHAT, nextStepLink, nextStepsFor, plainName, savedModelRef, stepsFor } from "../modelNext.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 // "Use this model" (#294): the tools a fitted non-repairable model feeds, each opened
 // with the model chosen. One quiet button in the panel beside the plot
@@ -109,7 +110,7 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
             ))}
           </ul>
           {!modelId && <p className="muted-line use-model-note">Saves the model first, under the name beside Save.</p>}
-          {error && <p className="error use-model-note" role="alert">{error}</p>}
+          {error && <InlineError className="use-model-note">{error}</InlineError>}
         </Modal>
       )}
       {modal}
@@ -126,7 +127,7 @@ export function ReplacementLink({ result, modelId = null, onUse = null }) {
       <button type="button" className="link life-reading-action" onClick={() => open("replacement")} disabled={!!busy}>
         {busy ? "Opening…" : `${STEP_LABELS.replacement} ›`}
       </button>
-      {error && <span className="error life-reading-error" role="alert">{error}</span>}
+      {error && <InlineError as="span" className="life-reading-error">{error}</InlineError>}
     </>
   );
 }
@@ -171,7 +172,7 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
           ? "The block is added below the others, not wired in yet: connect it where it belongs, then Save."
           : "A new diagram with this block from Input to Output, ready to calculate."}
       </p>
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </Modal>
   );
 }

@@ -17,6 +17,7 @@ import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
 import { clockWords, parseRate, rateHint, rateLabel, rateText } from "../twoClocks.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The shape or spread a mean leaves open, in the words the Mean entry uses
 // (#299): a lognormal "takes mean + spread".
@@ -406,7 +407,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               </label>
             ))}
           </div>
-          {meanOut?.error && <p className="rbd-dlg-echo is-error" role="alert">{meanOut.error}</p>}
+          {meanOut?.error && <InlineError>{meanOut.error}</InlineError>}
           {meanOut?.params && (
             <p className="rbd-dlg-echo">
               {meanOut.params
@@ -546,10 +547,12 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                  value={rateBox ?? rateText(value.usage_rate)}
                  onChange={(e) => setRateBox(e.target.value)} onBlur={applyRate}
                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyRate(); } }} />
-          <span className={rateError ? "rbd-dlg-echo is-error" : "rbd-dlg-echo"} role={rateError ? "alert" : undefined}>
-            {rateError || (value.rate_words ? `${value.rate_words}: a life on two clocks, used at this rate.`
+          {rateError ? <InlineError as="span">{rateError}</InlineError> : (
+          <span className="rbd-dlg-echo">
+            {(value.rate_words ? `${value.rate_words}: a life on two clocks, used at this rate.`
               : rateHint(clockWords(value.clocks, value.unit, value.second_unit)))}
           </span>
+          )}
           {rbdBlock && (
             // Usage counts are phase behaviour: a mission's phases count the second clock; this rate fills in only
             // for answers over time and a phase that counts none.

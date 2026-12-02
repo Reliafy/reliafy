@@ -17,6 +17,7 @@ import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // "Design for a target" (redundancy allocation, #98): how many copies of each
 // block a non-repairable diagram needs — the most reliable design within a
@@ -483,7 +484,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
         {stale && !appliedCurrent && <span className="hint">The diagram has changed — find the design again.</span>}
       </div>
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {appliedCurrent && (
         <div className="card note rbd-design-applied" role="status">

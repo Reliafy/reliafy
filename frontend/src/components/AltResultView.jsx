@@ -12,6 +12,7 @@ import AltData from "./alt/AltData.jsx";
 import { altTabs, defaultUse, resolveAltTab, seriesLabel, shapeParam, useForModel } from "../altFrame.js";
 import { formatNumber } from "../format.js";
 import "./alt/AltFrame.css";
+import Callout from "./ui/Callout.jsx";
 
 // A fitted accelerated life model in the model frame's tabs:
 //   Life-stress       life against stress, to the use stress (two charts for
@@ -81,7 +82,7 @@ export default function AltResultView({ results, modelId = null, name = null, da
         <button type="button" className="link" onClick={() => setTab("diag")}>See the ranking</button>
       </div>
     ),
-    ...[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <div className="detail-note warn" key={w}>⚠ {w}</div>),
+    ...[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <Callout tone="warning" role={null} className="m-0" key={w}>{w}</Callout>),
     r.no_finite_maximum && <NoMaximumNotice key="nfm" notice={r.no_finite_maximum} style={{ margin: 0 }} />,
   ].filter(Boolean);
   return (

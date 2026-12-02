@@ -9,6 +9,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // What a token may do. Each token carries a subset; a token created before
 // scopes existed carries all three.
@@ -180,7 +181,7 @@ export default function ApiAccessPanel() {
             </div>
           </div>
         )}
-        {error && <div className="error mt-2">{error}</div>}
+        {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
 
         {tokens === null ? (
           <Loading />

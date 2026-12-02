@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Modal from "./Modal.jsx";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A repairable diagram's repair crews, maintenance groups and safety function
 // (#156, #157). Stored on the graph as
@@ -146,10 +147,10 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
         </>
       )}
       {!valid && (
-        <ul className="rbd-costs-errors">
+        <InlineError as="ul">
           {!crewsOk && <li>The number of crews must be a whole number, 1 or more (blank for unlimited).</li>}
           {!setupOk && <li>A set-up cost must be a non-negative number (charged per stop, in your currency).</li>}
-        </ul>
+        </InlineError>
       )}
     </Modal>
   );

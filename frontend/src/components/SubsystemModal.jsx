@@ -8,6 +8,7 @@ import ListSearch from "./ListSearch.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { subsystemRows } from "../rbdList.js";
 import { moveHighlight } from "../libraryPicker.js";
+import Callout from "./ui/Callout.jsx";
 
 const SORTS = [
   { value: "updated", label: "Last changed" },
@@ -56,7 +57,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
 
   return (
     <Modal title="Select a saved RBD" onClose={onClose}>
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {rbds === null ? (
         <Loading />
       ) : rbds.length === 0 ? (

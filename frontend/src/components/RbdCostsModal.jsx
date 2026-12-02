@@ -2,6 +2,7 @@ import { useState } from "react";
 import Modal from "./Modal.jsx";
 import { unitInText } from "./unitText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Diagram-level costs of a repairable RBD (#99): what an hour (unit) of system
 // downtime costs — lost production — and how long the system is owned, for the
@@ -69,7 +70,7 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
         </label>
       </div>
       {!valid && (
-        <ul className="rbd-costs-errors">
+        <InlineError as="ul">
           {!rateOk && <li>The downtime cost must be a non-negative number.</li>}
           {!horizonOk && <li>The horizon must be a positive number.</li>}
           {!discountOk && <li>The discount rate must be a percentage a year, from 0 to 100.</li>}
@@ -77,7 +78,7 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
             <li>A discount rate is a percentage a year, so it needs the diagram in a calendar time unit
               (hours, days, weeks, months or years){unit ? `, not ${unitInText(unit)}` : ""}.</li>
           )}
-        </ul>
+        </InlineError>
       )}
     </Modal>
   );

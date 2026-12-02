@@ -12,6 +12,7 @@ import {
 } from "../lifetimes.js";
 import "./LifetimesView.css";
 import { formatCount } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // The chart's margins (px); the plot scrolls inside its card past 480 px (LifetimesView.css).
 const MARGIN = { l: 56, r: 24, t: 8, b: 44 };
@@ -99,9 +100,9 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
       ) : !payload ? (
         <Loading rows={2} label="Drawing the lifetimes…" />
       ) : payload.error ? (
-        <p className="calc-warn lt-msg" role="status">
-          ! These rows can't be read this way, so a fit would refuse them too: {payload.error}
-        </p>
+        <Callout tone="warning" className="lt-msg">
+          These rows can't be read this way, so a fit would refuse them too: {payload.error}
+        </Callout>
       ) : (
         <>
           <p className="lt-summary" data-testid="lifetimes-summary">
@@ -109,7 +110,7 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
             {given && <span className="lt-draft">Not saved yet: </span>}
             <strong>{summaryText(payload)}</strong>
           </p>
-          {hint && <p className="calc-warn lt-msg" role="status">! {hint}</p>}
+          {hint && <Callout tone="warning" className="lt-msg">{hint}</Callout>}
           <div className="lt-scroll" tabIndex={0} aria-label={`Lifetimes chart, ${shown.length} ${noun}`}>
             <div className="lt-plot">
               <Plot data={traces} layout={layout} download={name ? `${name} — lifetimes` : "Lifetimes"} />

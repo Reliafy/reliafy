@@ -9,6 +9,7 @@ import { CutSetTable, TreeCanvas } from "./RbdFaultTree.jsx";
 import { formatNumber, formatPercent } from "../format.js";
 import { plainUnit } from "../faultTree.js";
 import "./RbdFaultTree.css";
+import Callout from "./ui/Callout.jsx";
 
 // A share as a percentage with one decimal where it matters: 0.1025 → "10.3%".
 const pct = (x) => `${formatNumber(x * 100, { sig: 3 })}%`;
@@ -52,7 +53,7 @@ export default function FaultTreeResult({ result, name }) {
         {result.kind === "reliability" ? "Evaluated at the time the top event reaches about 10%. " : ""}
         Exact; a basic event that sits under several gates is counted once.
       </ResultSummary>
-      {result.notes?.map((n, i) => <p key={i} className="muted-line warn">{n}</p>)}
+      {result.notes?.map((n, i) => <Callout tone="warning" role={null} key={i}>{n}</Callout>)}
       <div className="ft-section">
         <div className="rbd-section-head">The tree, drawn</div>
         <ReactFlowProvider>

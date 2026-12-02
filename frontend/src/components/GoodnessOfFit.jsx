@@ -3,6 +3,7 @@ import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import { gofTestLive, gofTestModel } from "../api.js";
 import Panel from "./Panel.jsx";
 import "./GoodnessOfFit.css";
+import Callout from "./ui/Callout.jsx";
 
 // Fit quality tab: the information criteria in the shared card format. Lower
 // AIC/AICc/BIC means a better fit (a higher log-likelihood does too); the
@@ -50,7 +51,7 @@ export function PValueButton({ gof }) {
         {gof.busy ? "Working out the p-value\u2026" : "Work out the p-value"}
       </button>
       {gof.busy && <p className="muted-line">Up to about 10 seconds.</p>}
-      {gof.error && <p className="error mt-2">{gof.error}</p>}
+      {gof.error && <Callout tone="danger" className="mt-2">{gof.error}</Callout>}
     </div>
   );
 }

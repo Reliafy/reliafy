@@ -12,6 +12,7 @@ import { TvcToggle } from "./TvcColumns.jsx";
 import { tvcMapping, tvcProblems } from "../tvcData.js";
 import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Edit a saved model's fit spec and refit in place: same dataset, same id.
 // Prefilled from the stored spec; anything referencing the model (RCM
@@ -219,7 +220,7 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
           </div>
         </>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </Modal>
   );
 }

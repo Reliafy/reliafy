@@ -6,6 +6,7 @@ import { boxLabel, boxProblem, clearSent, progressText, readingRows, readingsToS
 import { fmtDate } from "./MaintenanceParts.jsx";
 import Panel from "./Panel.jsx";
 import Fold from "./ui/Fold.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // A work order's "Readings and settings" (workOrderReadings.js): a value box for
 // each point it asks for (its tasks' tools, trigger and counter, the settings
@@ -62,7 +63,7 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
 
   return (
     <Panel.Section title="Readings and settings" headingLevel={2} className="maint-card" aside={<>{single && <span className="lib-date">{progressText(single)}</span>}</>} label="Readings and settings">
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {open && (
         <>
           <p className="lib-date">Fill in what was read or set; an empty box records nothing. They're recorded when you close the

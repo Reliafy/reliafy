@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Button from "./ui/Button.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const COMMON = ["$", "€", "£", "¥", "₹", "R"];
 
@@ -48,7 +49,7 @@ export default function CurrencyPicker({ value, onSave, readOnly = false }) {
         </Button>
         {saved && !dirty && <span className="muted-line" role="status">Saved.</span>}
       </form>
-      {error && <div className="error mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </>
   );
 }

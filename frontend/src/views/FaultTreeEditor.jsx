@@ -33,6 +33,7 @@ import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
 import { roundSig } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const DotsIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -532,7 +533,7 @@ export default function FaultTreeEditor() {
       {doc?.rbd_id && (
         <p className="hint">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>
       )}
-      <ErrorNotice error={error} className="card error" role="alert" />
+      <ErrorNotice error={error} />
 
       <div className="ft-layout">
         <section className="card ft-outline" aria-label="The tree">
@@ -575,7 +576,7 @@ export default function FaultTreeEditor() {
                 <ul>{warnings.map((w) => <li key={w.id}>{w.text}</li>)}</ul>
               </div>
             )}
-            {analysis.error && <div className="card error" role="alert">{analysis.error}</div>}
+            {analysis.error && <Callout tone="danger">{analysis.error}</Callout>}
             {analysis.phase === "loading" && !result && <p className="muted-line">Working out the top event…</p>}
             {result && (
               <div className={stale ? "ft-stale" : undefined}>
@@ -600,7 +601,7 @@ export default function FaultTreeEditor() {
                   {stale && " Updating…"}
                 </ResultSummary>
                 {/* A vote gate's note is the "Check this vote gate" card's, said once there. */}
-                {result.notes?.filter((n) => !n.startsWith("Vote gate ")).map((n, i) => <p key={i} className="muted-line warn">{n}</p>)}
+                {result.notes?.filter((n) => !n.startsWith("Vote gate ")).map((n, i) => <Callout tone="warning" role={null} key={i}>{n}</Callout>)}
                 <TopCurve result={result} />
                 <div className="ft-section">
                   <div className="rbd-section-head">The tree, drawn</div>

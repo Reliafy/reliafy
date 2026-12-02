@@ -7,6 +7,7 @@ import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatNumber, formatPlain } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 const fmt = (v, d = 4) =>
   v == null || !Number.isFinite(v)
@@ -75,7 +76,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
   useEffect(() => { load(null); }, [modelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view) {
-    return error ? <div className="error" role="alert">{error}</div> : <Loading />;
+    return error ? <Callout tone="danger">{error}</Callout> : <Loading />;
   }
 
   const setRow = (idx, key, value) => setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, [key]: value } : r)));
@@ -202,7 +203,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
       }
       side={
         <>
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
           {result ? (
             <>
               <ResultSummary

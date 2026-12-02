@@ -8,6 +8,7 @@ import { firstRowIsData, parsePreview } from "../datasetGuess.js";
 import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // One table for a dataset's part (its measurements, or life data for a
 // dataset of readings alone): a file dropped or chosen (CSV or an Excel
@@ -155,7 +156,7 @@ export function DatasetPartModal({ datasetId, part = "measurements", replacing =
       <div className="fit-step">
         <p className="hint mt-0">{words.hint}</p>
         <DatasetPartInput value={value} onChange={setValue} label={words.label} placeholder={words.placeholder} disabled={busy} />
-        {error && <div className="error">{error}</div>}
+        {error && <Callout tone="danger">{error}</Callout>}
       </div>
     </Modal>
   );

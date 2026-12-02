@@ -29,7 +29,7 @@ export default function LoadFailed({ error, what = null, to, label, notFound, he
   return (
     <>
       {header && <PageHeader title={missing ? "Not found" : "Couldn't open this"} />}
-      <div className={"card load-failed" + (missing ? "" : " error") + (className ? ` ${className}` : "")}
+      <div className={"card load-failed" + (missing ? "" : " is-failed") + (className ? ` ${className}` : "")}
            role={missing ? "status" : "alert"}>
         <p className="m-0">{text}</p>
         {to && (

@@ -39,6 +39,7 @@ import Loading from "./ui/Loading.jsx";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // The LSA tab of the Explorer's panel (Assets › Explorer, ?tab=lsa; it was the
 // Packages tab, and ?tab=packages still opens it. Derryn, 8–9 Nov 2026: the
@@ -218,7 +219,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
         </details>
       )}
       {data && rows.length > 0 && problem && <p className="lib-date" role="alert">{problem}</p>}
-      {send.error && <div className="card error" role="alert" ref={refusal}>{send.error}</div>}
+      {send.error && <Callout tone="danger" ref={refusal}>{send.error}</Callout>}
       <div className="pk-packaging-foot">
         <button type="button" onClick={send.submit} disabled={send.busy || !can} aria-busy={send.busy || undefined}>
           {send.busy ? "Making…" : data && rows.some((r) => r.ticked) ? `Make ${plural(rows.filter((r) => r.ticked).length, "package")}` : "Make packages"}

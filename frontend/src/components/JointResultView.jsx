@@ -18,6 +18,7 @@ import { LEVEL_TEXT, ciPct, levelPct } from "../levels.js";
 import { unitInText } from "./unitText.js";
 import Panel from "./Panel.jsx";
 import "./CalcRail.css";
+import Callout from "./ui/Callout.jsx";
 
 // A fitted condition and life model in the model frame's five tabs:
 //   Risk now     the running units' risk (highest first) and the chosen unit
@@ -140,7 +141,7 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
           </p>
           {riskBoundNote(results.risk) && <p className="hint">{riskBoundNote(results.risk)}</p>}
           {!modelId && <p className="muted-line">{SIGN_IN}</p>}
-          {error && <div className="card error" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
           {busy && !shown && <p className="hint">Working…</p>}
           {!unitId && modelId && <p className="muted-line">Choose a unit in the table to see its prediction.</p>}
           {shown && shown.markers?.length > 0 && (
@@ -202,7 +203,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
                     title={modelId ? undefined : SIGN_IN}>{busy ? "Working…" : "Predict"}</button>
           </div>
           {!modelId && <p className="muted-line m-0">{SIGN_IN}</p>}
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </div>
       </Panel>
       <div className="mf-joint-calc-out mf-unit">

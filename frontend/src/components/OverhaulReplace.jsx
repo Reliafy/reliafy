@@ -14,6 +14,7 @@ import { costLabel, formatCost } from "../money.js";
 import {
   TYPED_FORMS, modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, usableRepairable,
 } from "../overhaulReplace.js";
+import Callout from "./ui/Callout.jsx";
 
 // Overhaul every X, replace after N overhauls: the one tool for it, on Strategy › Overhaul and
 // replace, a repairable model's Plan ahead tab and the Explorer's table pane (a model's Strategy).
@@ -180,7 +181,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
         </div>
       </div>
 
-      {error && <div className="error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {result && stale && <p className="hint" role="status">The inputs changed: Compute to update the answer below.</p>}
       {result && (
         <OverhaulReplaceResult

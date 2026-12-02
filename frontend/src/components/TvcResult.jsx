@@ -17,6 +17,7 @@ import "./CalcRail.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
+import Callout from "./ui/Callout.jsx";
 
 // A regression model whose covariates change over time (#60): the
 // coefficients with a plain reading each, and a calculator that follows a
@@ -250,7 +251,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
           {timeMode && life && alpha != null && life.bound && life.time != null && !lifeWords && (
             <p className="muted-line tvc-msg">No bound on this age: the reliability's own bound doesn't fall to it.</p>
           )}
-          {res?.warning && <p className="calc-warn">⚠ {res.warning}</p>}
+          {res?.warning && <Callout tone="warning">{res.warning}</Callout>}
           {body.error && <p className="hint tvc-msg">{body.error}</p>}
           {!body.error && data.key === key && data.error && <p className="hint tvc-msg">Couldn't evaluate the schedule: {data.error}</p>}
           {!path && <p className="muted-line tvc-msg">Open the model in Reliafy to change the schedule.</p>}

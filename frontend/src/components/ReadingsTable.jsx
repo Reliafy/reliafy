@@ -9,6 +9,7 @@ import { canEditReadings, readingMenu, readingRows, valueHeading } from "../meas
 import "./ReadingsTable.css";
 import { typedNumber } from "../typedNumber.js";
 import { DateInput, TimeInput } from "./ui/DateTimeInput.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // A measuring point's readings, newest first (the point's page and the
 // Explorer's Readings dialog share it): the date on one line, the value (its
@@ -111,7 +112,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                       <p className="rt-edit-title">
                         {edit.mode === "void" ? `Void the reading on ${row.date}` : `Correct the reading on ${row.date}`}
                       </p>
-                      {error && <div className="card error">{error}</div>}
+                      {error && <Callout tone="danger">{error}</Callout>}
                       <div className="rcm-form">
                         {edit.mode === "correct" && <>
                           <Field label={`Right value${unit ? ` (${unit})` : ""}`}>

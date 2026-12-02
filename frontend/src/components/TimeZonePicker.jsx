@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import Button from "./ui/Button.jsx";
 import { browserTimeZone, shouldSuggestTimeZone, timeZoneOptions } from "../workspaceDate.js";
 import { Select } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // A workspace's time zone: a select of IANA zones (blank = UTC), with the
 // browser's zone offered when it isn't the one set. `onSave(zone)` returns a
@@ -47,7 +48,7 @@ export default function TimeZonePicker({ value, onSave, readOnly = false }) {
           </Button>
         )}
       </div>
-      {error && <div className="error mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </>
   );
 }

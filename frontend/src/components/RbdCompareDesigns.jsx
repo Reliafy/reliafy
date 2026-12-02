@@ -6,6 +6,7 @@ import { formatReliability, timeInWords } from "../rbdCalcText.js";
 import { bestOf, designRow, unitClash } from "../rbdCompareDesigns.js";
 import { unitInText } from "./unitText.js";
 import { formatNumber } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // "Compare with other designs" on a non-repairable diagram's Calculator
 // results: this diagram (as it is in the builder) beside up to four saved
@@ -112,7 +113,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
         </ul>
       )}
       {!hasT && <p className="hint m-0">Type a time in Evaluate at t to compare at it.</p>}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {rows && (
         <div className="rbd-compare-result">
           {bestName && (

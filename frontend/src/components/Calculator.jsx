@@ -30,6 +30,7 @@ import { applyAnswer, autoRangeEnd, curveIsCurrent, markPending, nextCombination
 import { answerFor, exactBound, exactKey, exactTimes, exactValues } from "../calcExact.js";
 import { SPREAD_LABEL, spreadCurves, spreadRangeText, spreadTime, spreadWords } from "../rateSpread.js";
 import { CONDITIONAL_BOUNDED, conditionalOn, reliabilityBoundFor } from "../calcConditional.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 // The calculator's inputs (covariate combinations, active function, evaluation
 // time, conditional age) live in the parent (ResultView) so they survive tab
@@ -177,7 +178,7 @@ function CovariateCombos({ series, covariates, onUpdate, onRemove, onAdd, canAdd
               </label>
             ))}
           </div>
-          {s.error && <span className="combo-err">{s.error}</span>}
+          {s.error && <InlineError as="span">{s.error}</InlineError>}
           {series.length > 1 && (
             <button
               className="combo-remove"
@@ -238,7 +239,7 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
           </button>
         )}
       </span>
-      {series.map((s) => s.error && <span className="combo-err" key={s.id}>{s.error}</span>)}
+      {series.map((s) => s.error && <InlineError as="span" key={s.id}>{s.error}</InlineError>)}
       {note && <span className="calc-cov-note">{note}</span>}
     </div>
   );
@@ -840,7 +841,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
       {timeMode && tarPoint?.lower_note && ci.bound !== "none" && (
         <p className="muted-line" style={{ margin: "0 0 0.4rem" }}>{tarPoint.lower_note}</p>
       )}
-      {curveWarning && <p className="calc-warn">⚠ {curveWarning}</p>}
+      {curveWarning && <Callout tone="warning">{curveWarning}</Callout>}
       <ExtrapolationNote words={extrapolation} />
       {confidencePath && ci.bound !== "none" && bandError && (
         <p className="hint" style={{ margin: "0 0 0.4rem" }}>
@@ -992,7 +993,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                     aria-invalid={!condCheck.ok || undefined}
                     onChange={(e) => setCondAge(e.target.value)}
                   />
-                  {!condCheck.ok ? <span className="combo-err" role="alert">{condCheck.message}</span>
+                  {!condCheck.ok ? <InlineError as="span">{condCheck.message}</InlineError>
                     : <span className="calc-t-note">{condCheck.note || "How long the unit has run without failing."}</span>}
                 </label>
                 ) : (
@@ -1016,7 +1017,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                     aria-invalid={!condCheck.ok || undefined}
                     onChange={(e) => setCondAge(e.target.value)}
                   />
-                  {!condCheck.ok ? <span className="combo-err" role="alert">{condCheck.message}</span>
+                  {!condCheck.ok ? <InlineError as="span">{condCheck.message}</InlineError>
                     : <span className="calc-t-note">{condCheck.note || "How long it has run without failing. Blank for a new unit."}</span>}
                 </label>
                 <label className="calc-t">
@@ -1029,7 +1030,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                     aria-invalid={!tCheck.ok || undefined}
                     onChange={(e) => setT(e.target.value)}
                   />
-                  {!tCheck.ok ? <span className="combo-err" role="alert">{tCheck.message}</span>
+                  {!tCheck.ok ? <InlineError as="span">{tCheck.message}</InlineError>
                     : (() => {
                       // The ages it covers from the age now, where it started (until
                       // changed), and that a unit may be typed.

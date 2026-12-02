@@ -21,6 +21,7 @@ import "./CalendarReplacement.css";
 import { useProTags } from "./ProTag.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Fold from "./ui/Fold.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const POLL_FIRST_MS = 1500;
 const POLL_MAX_MS = 6000;
@@ -270,7 +271,7 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
           <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
         </div>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result && (
         <>
@@ -331,7 +332,7 @@ function UnitNow({ body, unit }) {
         <button className="secondary" onClick={check} disabled={busy}>{busy ? "Checking…" : "Check this unit"}</button>
       </div>
       <ComputeWait running={busy} doing="Pricing each choice for this unit" />
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {out && (
         <>
           <p className="cal-now-answer"><b>{out.recommendation}</b></p>

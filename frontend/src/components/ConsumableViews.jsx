@@ -21,6 +21,7 @@ import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 
 import { formatDecimals } from "../format.js";
+import LoadFailed from "./LoadFailed.jsx";
 // Consumables (salt added to the pool; acid; a stabiliser): the Measurements
 // tab's monthly bars, the dialogs to record a use (Record use…: another date,
 // the cost, a note) and to add a consumable at a position (Add a consumable…:
@@ -159,9 +160,7 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
   if (!c) {
     return (
       <div className="td-tab-page mv-view">
-        <div className={"card load-failed" + (state.error ? " error" : "")} role={state.error ? "alert" : "status"}>
-          {state.error ? `Couldn't load it: ${state.error}` : "Consumable not found here. It may have been retired."}
-        </div>
+        <LoadFailed what="Couldn't load it." error={state.error || "Not found"} notFound="Consumable not found here. It may have been retired." />
       </div>
     );
   }

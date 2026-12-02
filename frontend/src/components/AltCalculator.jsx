@@ -16,6 +16,7 @@ import { Checkbox } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import { missionPlaceholder } from "./calcRail.js";
 import "./CalcRail.css";
+import Callout from "./ui/Callout.jsx";
 
 // Four figures; very small or large values as "5.16 × 10⁻²⁶".
 const fmt = (v) => formatReadable(v, { sig: 4 });
@@ -265,7 +266,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             </div>
             {stale && <p className="hint alt-calc-note">You changed the use stress: press Compute to update.</p>}
             <ExtrapolationNote words={farWarning} />
-            {res.no_finite_maximum && <div className="calc-warn">{res.no_finite_maximum.message || "This fit has no finite maximum: the extrapolation means nothing."}</div>}
+            {res.no_finite_maximum && <Callout tone="warning">{res.no_finite_maximum.message || "This fit has no finite maximum: the extrapolation means nothing."}</Callout>}
             {boundsBusy && (
               <p className="hint alt-calc-note" role="status" aria-live="polite">
                 {st.job ? jobText(st.job) : `Computing ${METHODS.find((x) => x.id === st.method)?.label.toLowerCase()} bounds…`}{" "}
@@ -281,10 +282,10 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
               </div>
             )}
-            {boundsError && <div className="calc-warn">{boundsError}</div>}
-            {res.bounds_note && st.method === "wald" && !bounds && <div className="calc-warn">{res.bounds_note}</div>}
-            {curves.warning && <div className="calc-warn">{curves.warning}</div>}
-            {(bounds?.warnings || []).map((w, i) => <div key={i} className="calc-warn">{w}</div>)}
+            {boundsError && <Callout tone="warning">{boundsError}</Callout>}
+            {res.bounds_note && st.method === "wald" && !bounds && <Callout tone="warning">{res.bounds_note}</Callout>}
+            {curves.warning && <Callout tone="warning">{curves.warning}</Callout>}
+            {(bounds?.warnings || []).map((w, i) => <Callout tone="warning" key={i}>{w}</Callout>)}
             <PlotCard controls={(
               <>
                 <SegmentedControl
@@ -363,7 +364,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             </span>
           </div>
           <button onClick={run} disabled={busy}>{busy ? "Computing…" : "Compute at use level"}</button>
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
           {(bounds?.coefficients || []).length > 0 && (
             <div className="alt-calc-cis">
               <div className="alt-bounds-k">Parameter intervals ({levelText}, {bounds.method_name})</div>

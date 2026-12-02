@@ -20,6 +20,7 @@ import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // ---- on a location, position or item ----------------------------------------------------------
 
@@ -41,7 +42,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
   };
   return (
     <Panel.Section title="Conditions" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {applied.length + excluded.length === 0 ? (
         <p className="lib-date">{emptyText || `Nothing recorded. Say what ${target.name} is exposed to (outdoors, seawater, a hazardous area, heat): what's inside it takes it too.`}</p>
       ) : (
@@ -190,7 +191,7 @@ export function ConditionsSection() {
             {!empty && <button className="secondary" onClick={() => download("json")}>Export JSON</button>}
             <button onClick={() => setModal({ create: null })}>New condition</button>
           </div></>}>
-        {error && <div className="card error">{error}</div>}
+        {error && <Callout tone="danger">{error}</Callout>}
         {data === null ? <Loading /> : empty ? (
           <p className="lib-date">
             Optional. Your own list of what places and equipment are exposed to: Outdoor, Coastal, Seawater, Hazardous
@@ -255,7 +256,7 @@ function ConditionPanel({ id, data, onChanged, onRetired, onAddChild }) {
           <button className="secondary" onClick={onAddChild}>Add a condition inside</button>
           <button className="secondary" onClick={retire}>Retire</button>
         </div></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <dl className="maint-plate">
         <dt>Kind</dt><dd>{conditionKindText(c)}</dd>
         {c.code && <><dt>Code</dt><dd>{c.code}</dd></>}

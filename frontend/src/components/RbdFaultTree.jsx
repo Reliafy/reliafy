@@ -14,6 +14,7 @@ import { diagramGap } from "../rbdReadiness.js";
 import { formatCount, formatNumber, formatPercent, formatPercentDecimals, roundSig } from "../format.js";
 import "./RbdFaultTree.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // The RBD builder's "Fault tree" tab (#101): a read-only view of the diagram's
 // failure logic. The server converts the diagram with RePyability's
@@ -712,7 +713,7 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
       )}
       {tDirty && <p className="hint ft-note">Evaluate to apply the new time.</p>}
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {phase === "loading" && !result && <p className="muted-line">Building the fault tree…</p>}
 
       {result && canCalculate && (

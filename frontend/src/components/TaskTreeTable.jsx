@@ -17,6 +17,8 @@ import "./LsaPanel.css";
 import "./TaskTreeTable.css";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
+import LoadFailed from "./LoadFailed.jsx";
 
 // The Explorer's Maintenance tab is the tree with each position's tasks in it (explorerTasks.js),
 // like the Modelling and Missions tabs: the read of every task in the asset opened, each task
@@ -192,7 +194,7 @@ export function PaneForm({ submitLabel, pendingLabel = "Saving…", onClose, onS
   const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
   return (
     <form className="mt-pane-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="rcm-form">{children}</div>
       <div className="mt-pane-foot">
         <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
@@ -278,7 +280,7 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
     <PaneForm submitLabel="Add" pendingLabel="Adding…" canSubmit={!!chosen} onClose={onClose} onSubmit={submit}>
       <p className="lib-date">{tasks.map(taskOnText).join(", ")}.</p>
       {tasks.some((t) => t.overdue) && <p className="maint-overdue" role="status">{overdueNote(tasks.filter((t) => t.overdue).length)}</p>}
-      {error && <div className="card error">Couldn&apos;t load the packages: {error}</div>}
+      {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {!ranked && !error && <Loading inline as="p" />}
       {ranked && ranked.length === 0 && <p className="lib-date">No packages on this asset yet: use Package… to make one.</p>}
       {ranked && ranked.length > 0 && (

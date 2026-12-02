@@ -11,6 +11,7 @@ import Chip from "./ui/Chip.jsx";
 import { formatDate } from "../dates.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
 
 
 // Collections with a public read-only renderer at /p/:token.
@@ -357,7 +358,7 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
           {busy ? "Sharing…" : "Share"}
         </button>
       </div>
-      {error && <div className="error mt-2">{error}</div>}
+      {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       {note && <p className="muted-line mb-0">{note}</p>}
 
       {shares && shares.length > 0 && (

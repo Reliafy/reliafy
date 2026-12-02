@@ -12,6 +12,7 @@ import { SERVICE_LEVELS, levelText, overText, riskText, saveText, stockingCsv, w
 import { orderLines, splitText } from "../sparesYear.js";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import Fold from "./ui/Fold.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const blank = (v) => v === null || v === undefined || v === "";
 const num = (v) => (blank(v) ? null : Number(v));
@@ -90,7 +91,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
                onBlur={commitReview} onKeyDown={(e) => { if (e.key === "Enter") commitReview(); }} />
         <span className="lib-date">days</span>
       </div>
-      {meta.error ? <div className="card error">{meta.error}</div> : (
+      {meta.error ? <Callout tone="danger">{meta.error}</Callout> : (
         <div className="maint-scroll"><table className="lib-table">
           <thead><tr><th>Part</th><th>Hold</th><th>Reorder at</th><th>Usable now</th><th>Chance it runs out</th><th>Order</th><th>Covers</th><th /></tr></thead>
           <tbody>

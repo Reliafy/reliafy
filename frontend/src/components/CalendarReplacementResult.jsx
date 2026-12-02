@@ -10,6 +10,7 @@ import { saveText } from "../sparesPlan.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { formatCost, formatCostRate, labelCostsInText } from "../money.js";
 import "./CalendarReplacement.css";
+import Callout from "./ui/Callout.jsx";
 
 // The answer of replacement over a shutdown calendar: the rule in plain words
 // and its cost a year first, then what simpler rules cost (a chart and a
@@ -172,7 +173,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
         </section>
       )}
 
-      {(result.notes || []).map((n, i) => <div key={i} className="calc-warn">{n}</div>)}
+      {(result.notes || []).map((n, i) => <Callout tone="warning" key={i}>{n}</Callout>)}
 
       <ResultDetails
         summary="How the dates became model time"

@@ -28,6 +28,7 @@ import { ciPct, levelPct } from "../levels.js";
 import { csvFileName } from "../csv.js";
 import "./NonParametric.css";
 import "./CompetingRisks.css";
+import Callout from "./ui/Callout.jsx";
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const pText = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 }));
@@ -343,10 +344,10 @@ function CrCalculator({ result, name, state, setState }) {
     );
     if (pOk && r?.time == null) {
       table = (
-        <p className="calc-warn">
+        <Callout tone="warning">
           Not reached within the data: {whichLabel} reaches only {pct(r?.top ?? 0)} by{" "}
           {at(r?.last, unit)}, the last time in the data.
-        </p>
+        </Callout>
       );
     }
   }
@@ -358,10 +359,10 @@ function CrCalculator({ result, name, state, setState }) {
         <div className="calc-main">
           {answer}
           {beyond && (
-            <p className="calc-warn">
+            <Callout tone="warning">
               {at(tNum, unit)} is past the last time in the data ({at(last, unit)}): the curves stop there, so
               these are the values at {at(last, unit)}.
-            </p>
+            </Callout>
           )}
           {table}
           <CompetingRisksPlot

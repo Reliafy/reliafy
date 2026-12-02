@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getBilling } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 import { errorText, isCapRefusal, storageCapReached } from "../plan.js";
 
 // A list page's note when the Free plan's storage limit for ``kind`` is used
@@ -40,12 +41,14 @@ export function CapRefusal({ error }) {
   );
 }
 
-// A page's or dialog's error line that turns a refused save past the cap into
-// the upgrade card (CapRefusal) and shows anything else as plain text.
+// A page's or dialog's error that turns a refused save past the cap into the
+// upgrade card (CapRefusal) and shows anything else as a danger Callout, or as
+// one line of InlineError with ``inline`` (beside the button that failed).
 // ``error`` is an Error (keep the object: its ``code`` says which) or a
-// string; ``className`` styles the plain line ("error", or "card error").
-export function ErrorNotice({ error, className = "error", role, style }) {
+// string; ``className`` and ``style`` are for layout only.
+export function ErrorNotice({ error, inline = false, className = "", style }) {
   if (!error) return null;
   if (isCapRefusal(error)) return <CapRefusal error={error} />;
-  return <div className={className} role={role} style={style}>{errorText(error)}</div>;
+  if (inline) return <InlineError className={className} style={style}>{errorText(error)}</InlineError>;
+  return <Callout tone="danger" className={className} style={style}>{errorText(error)}</Callout>;
 }

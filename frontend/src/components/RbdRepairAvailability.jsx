@@ -9,6 +9,7 @@ import { formatNumber, formatPercent } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { repairSpecFromMean, typedRepairs } from "../rbdRepairAvailability.js";
 import "./RbdMission.css";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The Calculator tab's "Availability with repairs" section, under a non-repairable diagram's
 // results (the RBD Calculator, a mission's diagram, a diagram built from the tree): how much of
@@ -76,7 +77,7 @@ export default function RbdRepairAvailability({ graph, rbdId = null, active, onN
       {!asked && (
         <button type="button" className="secondary" onClick={() => setAsked(true)}>Work out availability</button>
       )}
-      {asked && error && !stale && <p className="rbd-mission-error" role="alert">{error}</p>}
+      {asked && error && !stale && <InlineError>{error}</InlineError>}
       {asked && !result && !error && <p className="muted-line">Working out the availability…</p>}
       {result && (
         <div className={"rbd-mission-body" + (stale || loading ? " is-stale" : "")}>

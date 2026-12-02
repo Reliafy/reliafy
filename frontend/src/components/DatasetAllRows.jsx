@@ -3,6 +3,7 @@ import { getDatasetRows } from "../api.js";
 import { ROWS_PAGE, nextWindow, numberedRows } from "../datasetRows.js";
 import PreviewTable from "./PreviewTable.jsx";
 import { formatCount } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // Every row of a dataset's table, a window at a time, numbered from 1 so a row
 // can be named ("row 7"). The dataset page shows the first few rows; this is
@@ -47,7 +48,7 @@ export default function DatasetAllRows({ datasetId, part, nRows, types, onClose 
       {numbered && (
         <PreviewTable columns={numbered.columns} rows={numbered.rows} types={types} className="ds-allrows" />
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="ds-allrows-foot">
         <span className="muted" role="status">
           {loading && !rows.length ? "Loading the rows…" : `Showing 1–${formatCount(rows.length)} of ${formatCount(nRows)} rows`}

@@ -5,6 +5,7 @@ import { getAltModel, getModel, listAltModels, listModels } from "../api.js";
 import { betaSource } from "../requirement.js";
 import "./Requirement.css";
 import { formatBound, formatNumber } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // "Use β from a saved model" in the demonstration test (#295): pick a saved
 // Weibull model (non-repairable, or an accelerated life fit, whose shape is
@@ -101,7 +102,7 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
         />
         <button type="button" className="link" onClick={() => setPicking(false)}>Cancel</button>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </div>
   );
 }

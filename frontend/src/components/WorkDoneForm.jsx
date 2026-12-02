@@ -11,6 +11,7 @@ import {
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // What was done, as a work order's close records it: each action (checked, replaced,
 // repaired, inspected, other; a replacement's failure mode, the part and the new
@@ -96,7 +97,7 @@ export default function WorkDoneForm({
 
   return (
     <Panel.Section title={heading} headingLevel={2} className="maint-card">
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {atPosition && !lines && (
         <p className="lib-date">
           Fitted now{wo.position && wo.subject?.kind !== "position" ? ` at ${wo.position.name}` : ""}:{" "}

@@ -8,6 +8,7 @@ import { WORKSHEET_ACCEPT, importSummary, isCsvFile, planFields, planMapping, pl
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals } from "../format.js";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const CONSEQUENCES = [
   ["safety", "Safety"],
@@ -223,7 +224,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
       {step === "sheet" && (
         <div className="fit-step">
           {loading && <Loading inline as="p" label="Reading the workbook…" />}
-          {inspectError && <div className="error">{inspectError}</div>}
+          {inspectError && <Callout tone="danger">{inspectError}</Callout>}
           {inspection && sel && <ExcelSheetPicker inspection={inspection} value={sel} onChange={setSel} />}
         </div>
       )}
@@ -262,7 +263,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
             </div>
           )}
 
-          {previewError && <div className="error">{previewError}</div>}
+          {previewError && <Callout tone="danger">{previewError}</Callout>}
           {preview && plan && <PositionResult preview={preview} summary={summary} name={position.name} plan />}
           {preview && !plan && (
             <>
@@ -276,7 +277,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
           )}
         </div>
       )}
-      {error && <div className="error" ref={errorRef}>{error}</div>}
+      {error && <Callout tone="danger" ref={errorRef}>{error}</Callout>}
     </Modal>
   );
 }
@@ -363,13 +364,13 @@ function PositionResult({ preview, summary, name, plan = false }) {
         </>
       )}
       {preview.errors?.length > 0 && (
-        <div className="error" role="alert">
-          <p className="m-0">
+        <Callout tone="danger">
+          <p>
             {preview.errors.length === 1 ? "One row needs fixing" : `${preview.counts.errors} rows need fixing`} before
             anything can be added:
           </p>
           <ul>{preview.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
-        </div>
+        </Callout>
       )}
       {notes.map((w, i) => <p key={i} className="xl-note">{w}</p>)}
     </div>

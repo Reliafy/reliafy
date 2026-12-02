@@ -13,6 +13,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // Maintenance and proof-test intervals chosen together (#172, #228), on the
 // Design tab of a repairable diagram: RePyability's
@@ -389,7 +390,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
           {job.status === "running" ? "Searching the intervals…" : job.queue_position > 0 ? `Queued — ${job.queue_position} ahead of you…` : "Queued — you're next…"}
         </p>
       )}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result && result.status === "ok" && (
         <div className={"rbd-cheapest-result" + (stale ? " stale" : "")}>

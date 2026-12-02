@@ -3,6 +3,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { acceptTeamInvite, declineTeamInvite } from "../api.js";
 import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Team invitations waiting for the signed-in user's answer. Membership starts
 // only on Accept; Decline removes the invitation. Renders nothing when there
@@ -38,7 +39,7 @@ export default function TeamInvites({ style }) {
         title="Team invitations"
         subtitle="You join a team only if you accept. Everyone in a team sees everything in its workspace."
       />
-      {error && <p className="muted-line warn">{error}</p>}
+      {error && <InlineError>{error}</InlineError>}
       {invites.map((invite) => (
         <div key={invite.team_id} className="row" style={{ gap: "0.6rem", alignItems: "center", marginBottom: "0.5rem" }}>
           <div style={{ flex: 1, minWidth: 0 }}>

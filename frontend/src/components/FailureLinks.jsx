@@ -8,6 +8,7 @@ import "./FailureLinks.css";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A functional failure caused by others on its tree, in the Explorer's RCM tab:
 // the two sections of its details panel (Caused by; Causes), each row naming the
@@ -196,7 +197,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
              <>
                <span className="lp-keys">↑↓ move · Space ticks · Enter links</span>
                <div className="lp-foot">
-                 {error && <p className="lp-error" role="alert" id={`${id}-err`}>{error}</p>}
+                 {error && <InlineError id={`${id}-err`} className="lp-msg">{error}</InlineError>}
                  <button type="button" className="secondary" onClick={() => onClose(0)} disabled={busy}>Cancel</button>
                  <button type="button" onClick={submit} disabled={!count || busy} aria-busy={busy || undefined}
                          aria-describedby={error ? `${id}-err` : undefined}>

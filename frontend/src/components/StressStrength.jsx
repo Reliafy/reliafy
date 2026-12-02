@@ -9,6 +9,7 @@ import { downloadStressStrengthPython, stressStrength } from "../api.js";
 import { latestOnly } from "../modelNext.js";
 import { answerFacts, answerSentence, checkLoads, requestBody } from "../stressStrength.js";
 import { unitInText } from "./unitText.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The Calculator's Stress-strength (a non-repairable model's side rail): the open model is the
 // strength (or the stress), the user picks the other side as a saved model (or types it), and the
@@ -85,7 +86,7 @@ export default function StressStrength({ modelId, unit = "" }) {
           <TextInput inputMode="numeric" autoComplete="off" value={loads} onChange={(e) => setLoads(e.target.value)} />
         </Field>
         {busy && !result && <p className="calc-note">Working…</p>}
-        {error && <p className="combo-err" role="alert">{error}</p>}
+        {error && <InlineError>{error}</InlineError>}
         {result && !error && <p className="ss-answer" data-testid="ss-answer">{answerSentence(result)}</p>}
       </div>
       {result && !error && (

@@ -4,6 +4,7 @@ import ReportView from "../views/PublicReport.jsx";
 import { Body } from "../views/PublicArtifact.jsx";
 import "./ReportComposer.css";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // A saved report read inside the app (Reports › a report › View): the same
 // page its share link shows, section by section, read in this workspace, so a
@@ -26,7 +27,7 @@ export default function ReportPreview({ id }) {
     return () => document.body.classList.remove("printing-report");
   }, []);
 
-  if (error) return <div className="card error" role="alert">{error}</div>;
+  if (error) return <Callout tone="danger">{error}</Callout>;
   if (!report) return <Loading card label="Loading the report…" />;
   return (
     <div className="rc-view">

@@ -9,6 +9,7 @@ import "./DatasetPicker.css";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -109,7 +110,7 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
 //   detail  the dataset's detail (/api/datasets/:id), or null while it loads
 //   part    "measurements": show its readings (its measurements part, when it has one)
 export function DatasetGlance({ summary, detail, error, rows = 5, part = null, children }) {
-  if (error) return <p className="error" role="alert">{error}</p>;
+  if (error) return <Callout tone="danger">{error}</Callout>;
   if (!detail) return <Loading inline as="p" label={`Reading ${shownName(summary)}…`} />;
   const table = part === "measurements" && detail.measurements ? detail.measurements : detail;
   const cols = table.preview_columns || [];

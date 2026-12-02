@@ -21,6 +21,7 @@ import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // ---- pickers ---------------------------------------------------------------------------
 
@@ -278,7 +279,7 @@ export function ItemClassesSection() {
             {!empty && <button className="secondary" onClick={() => download("json")}>Export JSON</button>}
             <button onClick={() => setModal({ create: null })}>New class</button>
           </div></>}>
-        {error && <div className="card error">{error}</div>}
+        {error && <Callout tone="danger">{error}</Callout>}
         {data === null ? <Loading /> : empty ? (
           <p className="lib-date">
             Optional. Say what kind of thing each item is (Rotating equipment › Pump › Centrifugal), with attributes to fill in
@@ -334,7 +335,7 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
           <button className="secondary" onClick={onAddChild}>Add a class inside</button>
           <button className="secondary" onClick={retire}>Retire</button>
         </div></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <dl className="maint-plate">
         {c.code && <><dt>Code</dt><dd>{c.code}</dd></>}
         {c.level && <><dt>Level</dt><dd>{c.level}</dd></>}
@@ -523,7 +524,7 @@ export function ManufacturersCard() {
           {makers?.length > 0 && <button className="secondary" onClick={() => setModal("link")}>Link by name</button>}
           <button onClick={() => setModal("new")}>Add a manufacturer</button>
         </div></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {makers === null ? <Loading /> : makers.length === 0 ? (
         <p className="lib-date">Optional. A register of makers and the names they go by (KSB, K.S.B., KSB SE &amp; Co. KGaA), so
           items and parts typed in different ways count as one maker. Their typed manufacturer stays as it is.</p>

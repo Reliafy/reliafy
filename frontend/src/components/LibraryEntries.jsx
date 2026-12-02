@@ -169,7 +169,7 @@ function UseEntry({ libraryId, entry, signedIn }) {
           ))}.
         </p>
       )}
-      <ErrorNotice error={failed} className="field-error" role="alert" />
+      <ErrorNotice error={failed} inline />
     </div>
   );
 }

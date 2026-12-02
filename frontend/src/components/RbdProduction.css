@@ -40,7 +40,6 @@
 }
 .rbd-capacity-row input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 .rbd-capacity-row button { min-height: 36px; }
-.rbd-capacity-error { margin: 0; font-size: var(--fs-13); color: var(--danger-text); }
 @media (max-width: 640px) {
   .rbd-production-fields { width: 100%; }
   .rbd-production-fields .calc-t { flex: 1 1 6rem; }

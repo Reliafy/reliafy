@@ -4,6 +4,7 @@ import Modal from "./Modal.jsx";
 import CovariateCalculator from "./CovariateCalculator.jsx";
 import { modelWords } from "../covariate.js";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // "Conditions…" for a parts-list line: the part type's covariates in the one calculator (the same
 // as the record page's Try it). An NSWC-11 part type (a covariate model): its inputs with their
@@ -39,7 +40,7 @@ export default function ConditionsModal({ line, environment = null, onDone, onCl
                <button type="button" onClick={done} disabled={!d}>Done</button>
              </>
            )}>
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {!d && !error && <Loading inline as="p" label="Reading the model…" />}
       {d && cov && (
         <>

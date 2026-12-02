@@ -16,6 +16,7 @@ import {
   MAX_ITEMS, calendarUnit, guessAgeUnit, mergeItems, readBlock, readItems, summary, targets,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 const PREVIEW_ROWS = 5;
 
@@ -189,7 +190,7 @@ export default function FleetItemsImport({
           {runningUnits.grouped ? ` ${runningUnits.grouped}` : ""}
         </p>
       )}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {block && block.rows.length > 0 && mode !== "model" && (
         <div className="fleet-import-map">

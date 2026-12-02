@@ -4,6 +4,7 @@ import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { formatCost } from "../money.js";
 import { LEVEL_TEXT } from "../levels.js";
+import Callout from "./ui/Callout.jsx";
 
 // Presentational renderer for a failure-finding-interval result — used by the
 // live tool, saved analyses and the public link. Answer first (#311): the
@@ -59,7 +60,7 @@ export default function FfiResult({ result, actions = null, stale = false }) {
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}
       {!stale && (result.warnings || []).filter((w) => !(otherDiffers && w.startsWith("If ")))
-        .map((w) => <p key={w} className="calc-warn">{w}</p>)}
+        .map((w) => <Callout tone="warning" key={w}>{w}</Callout>)}
 
       <ResultDetails
         rows={legacy ? [] : [

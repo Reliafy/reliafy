@@ -9,6 +9,7 @@ import { RiskTable, rankColumn, riskOrder } from "./model/RiskTable.jsx";
 import PositionRisk from "./PositionRisk.jsx";
 import "./ClassFleet.css";
 import { LEVEL_TEXT } from "../levels.js";
+import LoadFailed from "./LoadFailed.jsx";
 
 // A class's fleet, beside the Explorer's tree arranged by Classes: every
 // position whose fitted item is of the class (or a class inside it) as one
@@ -42,6 +43,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
   const classId = below ? row.key : row.ref.id;
   const [fleet, setFleet] = useState(null);
   const [error, setError] = useState(null);
+  const [tries, setTries] = useState(0);
   const [chosen, setChosen] = useState(null);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
       .then((d) => live && setFleet({ ...d, within }))
       .catch((e) => live && setError(e.message));
     return () => { live = false; };
-  }, [classId, version, within]);
+  }, [classId, version, within, tries]);
 
   // The read for this class and this asset only (an earlier one stays hidden until it's in).
   const mine = fleet && (below ? fleet.node?.id : fleet.item_class?.id) === classId && (fleet.within ?? null) === (within ?? null)
@@ -64,7 +66,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
   const unitId = chosen && rows.some((r) => r.id === chosen && r.risk) ? chosen : first;
 
   if (error) {
-    return <div className="card error" role="alert">{below ? "The risk here didn't load" : "The fleet didn't load"}: {error} Choose the {below ? "row" : "class"} again to retry.</div>;
+    return <LoadFailed what={below ? "The risk here didn't load." : "The fleet didn't load."} error={error} onRetry={() => setTries((n) => n + 1)} />;
   }
   if (!mine) return <p className="hint">{below ? "Working out the risk here and below…" : "Working out the fleet's risk…"}</p>;
 

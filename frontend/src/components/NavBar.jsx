@@ -8,6 +8,7 @@ import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Instrument top bar: cobalt mark + wordmark on the left, the workspace
 // (Personal/team) selector on the right. Section navigation lives in the
@@ -86,7 +87,7 @@ export function CreateTeamModal({ onClose, onCreated }) {
             editing needs their own Pro plan. Your personal workspace stays
             private.
           </p>
-          {error && <div className="error">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </>
       )}
     </Modal>

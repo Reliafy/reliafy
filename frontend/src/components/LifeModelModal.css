@@ -9,7 +9,6 @@
 .rbd-block-dlg .pnl-sec-body .param-fields { margin-top: 0; }
 .rbd-block-dlg .pnl-sec-body .hint, .rbd-block-dlg .pnl-sec-bare .hint { margin: 0; }
 .rbd-block-dlg .pnl-sec .rbd-instant-repair { margin: 0; }
-.rbd-block-dlg .rbd-costs-errors { margin: 0; }
 .rbd-dlg-plan { align-items: flex-start; }
 .rbd-dlg-plan > p { margin: 0; }
 .rbd-dlg-plan > p.muted { font-size: var(--fs-13); line-height: var(--lh-13); }
