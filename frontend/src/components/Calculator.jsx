@@ -2,6 +2,9 @@ import Select from "./Select.jsx";
 import Modal from "./Modal.jsx";
 import { withUnit } from "./stressName.js";
 import CiNote from "./CiNote.jsx";
+import Panel from "./Panel.jsx";
+import { paramBound } from "./calcRail.js";
+import "./CalcRail.css";
 import { useEffect, useRef, useState } from "react";
 import Plot from "./Plot.jsx";
 import { COLORWAY, bandPair, pointMarker, referenceShape, legendBg } from "../plotTheme.js";
@@ -945,8 +948,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
         </div>
 
         <div className="calc-side-rail">
-            <div className="calc-rail-card calc-eval-card">
-              <div className="gofh">Inputs</div>
+            <Panel mode="inline" compact className="calc-rail-panel" title="Inputs">
               <div className="calc-eval-body">
                 <SegmentedControl
                   label="What to calculate"
@@ -1069,32 +1071,22 @@ export default function Calculator({ functions, unit, params, state, setState, n
                   <span className="calc-axis-now">{axisWords}</span>
                 </div>
               </div>
-            </div>
+            </Panel>
             {params && params.length > 0 && (
-              <div className="calc-rail-card calc-rail-params">
-                <div className="gofh calc-params-h">
-                  Parameters
-                  <CsvButton what="the parameters" filename={csvFileName(name || "Model", "parameters")}
-                             rows={() => paramsCsvRows({
-                               params: params.map((p) => ({ ...p, label: paramLabel ? paramLabel(p) : p.name })),
-                               ciLabel: ciLabel || "90%",
-                             })} />
-                </div>
-                {params.map((p) => (
-                  <div className="gofr" key={p.name}>
-                    <span className="gk">{paramLabel ? paramLabel(p) : p.name}</span>
-                    <span className="gv-col">
-                      <span className="gv">{formatNumber(p.value, { sig: 4 })}</span>
-                      {p.ci && (
-                        <span className="param-ci">
-                          {ciLabel} {formatNumber(p.ci[0])}–{formatNumber(p.ci[1])}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                ))}
+              <Panel mode="inline" compact className="calc-rail-panel calc-params-panel" title="Parameters"
+                     aside={<CsvButton what="the parameters" filename={csvFileName(name || "Model", "parameters")}
+                                       rows={() => paramsCsvRows({
+                                         params: params.map((p) => ({ ...p, label: paramLabel ? paramLabel(p) : p.name })),
+                                         ciLabel: ciLabel || "90%",
+                                       })} />}
+                     facts={params.map((p) => ({
+                       key: p.name,
+                       label: paramLabel ? paramLabel(p) : p.name,
+                       value: formatNumber(p.value, { sig: 4 }),
+                       bound: p.ci ? paramBound(formatNumber(p.ci[0]), formatNumber(p.ci[1]), ciLabel) : null,
+                     }))}>
                 {ciNote ? <p className="param-ci-note">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
-              </div>
+              </Panel>
             )}
 
           </div>

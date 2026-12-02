@@ -1,3 +1,6 @@
+import Fold from "./ui/Fold.jsx";
+import "./NoMaximumNotice.css";
+
 // A fit whose likelihood has no finite maximum (#230): the data don't pin the
 // model down, so the numbers on the page aren't estimates. SurPyval 0.23
 // recognises it for univariate (offset) fits, regression and accelerated-life
@@ -11,10 +14,9 @@ export default function NoMaximumNotice({ notice, style }) {
       <b>No finite maximum.</b> {notice.message}
       {notice.suggestion && <> {notice.suggestion}</>}
       {notice.detail && (
-        <details>
-          <summary>What SurPyval reported</summary>
+        <Fold className="no-max-detail" title="What SurPyval reported">
           <p>{notice.detail}</p>
-        </details>
+        </Fold>
       )}
     </div>
   );

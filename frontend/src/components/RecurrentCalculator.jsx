@@ -14,6 +14,8 @@ import { SERVICE_LEVELS } from "../sparesPlan.js";
 import { csvFileName } from "../csv.js";
 import { calcCurveCsvRows } from "../recurrentCsv.js";
 import { constantRateText, countRange, levelOptions, meanRange, runoutText } from "../recurrentStock.js";
+import Panel from "./Panel.jsx";
+import "./CalcRail.css";
 
 // Recurrent-event calculator: read off the repairable-system functions at a
 // chosen time — expected cumulative failures N(t), the rate of occurrence of
@@ -229,8 +231,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
         </div>
 
         <div className="calc-side-rail">
-          <div className="calc-rail-card calc-eval-card">
-            <div className="gofh">Over a window</div>
+          <Panel mode="inline" compact className="calc-rail-panel" title="Over a window">
             <div className="calc-eval-body">
               <label className="calc-t">
                 <span>From{unit ? ` (${unitInText(unit)})` : ""}, to the time chosen</span>
@@ -264,7 +265,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 </p>
               )}
             </div>
-          </div>
+          </Panel>
           {modelId && !regression && (
             <NextFailure modelId={modelId} unit={unit} start={renewal ? null : r.end_of_observation}
                          ageLabel={!renewal ? "A system's age now" : r.model?.id === "renewal"
@@ -321,8 +322,7 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
   const onKey = (e) => { if (e.key === "Enter") run(); };
   const lines = nextFailureLines(res, ut);
   return (
-    <div className="calc-rail-card calc-eval-card">
-      <div className="gofh">Next failure</div>
+    <Panel mode="inline" compact className="calc-rail-panel" title="Next failure">
       <div className="calc-eval-body">
         <label className="calc-t">
           <span>{ageLabel}{ut ? ` (${ut})` : ""}</span>
@@ -358,7 +358,7 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
           <p className="rs-note">The chance one system fails in the next stretch from its age now, and when its next failure is likely.</p>
         )}
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -393,8 +393,7 @@ function FromNow({ modelId, unit, renewal }) {
     run();
   }, [modelId]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="calc-rail-card calc-eval-card">
-      <div className="gofh">From now on</div>
+    <Panel mode="inline" compact className="calc-rail-panel" title="From now on">
       <div className="calc-eval-body">
         <label className="calc-t">
           <span>The next{ut ? ` (${ut})` : ""}, from where each system is now</span>
@@ -426,7 +425,7 @@ function FromNow({ modelId, unit, renewal }) {
           <p className="rs-note">For a budget: every system in the model from the end of its record, counting each repeat failure.</p>
         )}
       </div>
-    </div>
+    </Panel>
   );
 }
 
