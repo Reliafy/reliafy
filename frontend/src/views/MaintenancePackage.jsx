@@ -223,11 +223,11 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
                 : "None planned yet."}
         </p>
       ) : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>Visit</th><th>Tasks</th><th>What's done</th></tr></thead>
           <tbody>
             {visits.map((v) => (
-              <tr key={v.on || `h${v.hours}`} className="maint-plain-row">
+              <tr key={v.on || `h${v.hours}`}>
                 <td className="maint-nowrap">
                   {/* No duty and no meter rate: an hours visit is due at a reading, with no date. */}
                   {v.on ? visitDay(v.on, today) : v.due_at}
@@ -255,11 +255,11 @@ function Tasks({ pkg, workOrders = true }) {
   return (
     <Panel.Section title="Tasks" count={tasks.length} headingLevel={2} className="maint-card">
       {tasks.length === 0 ? <p className="lib-date">No tasks in it yet. Add them from the Explorer&apos;s {tabPlace("maintenance")} tab.</p> : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>On which visits</th><th>Interval</th><th>{planWords(workOrders).next}</th><th>Last done</th></tr></thead>
           <tbody>
             {tasks.map((t) => (
-              <tr key={t.task_id} className="maint-plain-row">
+              <tr key={t.task_id}>
                 <td>
                   {t.name}
                   {t.owed && <> <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip></>}
@@ -285,11 +285,11 @@ function WorkOrders({ pkg, navigate }) {
   return (
     <Panel.Section title="Recent work orders" headingLevel={2} className="maint-card">
       {rows.length === 0 ? <p className="lib-date">None raised yet.</p> : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Visit</th><th>Outcome</th><th>Lines</th></tr></thead>
           <tbody>
             {rows.map((w) => (
-              <tr key={w.id} className="lib-row" onClick={rowOpen(navigate, workOrderPath(w.id))}>
+              <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
                 <td><RowLink to={workOrderPath(w.id)}>#{w.number}</RowLink></td>
                 <td className="maint-nowrap">{fmtDate(w.visit_on || w.due)}</td>
                 <td className={w.overdue ? "maint-overdue" : undefined}>{outcomeText(w)}</td>

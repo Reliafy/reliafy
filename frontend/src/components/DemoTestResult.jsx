@@ -271,7 +271,7 @@ export default function DemoTestResult({ result, actions = null }) {
       <ResultDetails rows={details}>
         <h3 className="demo-h">Trade-off</h3>
         <div className="demo-table-wrap">
-          <table className="calc-table strategy-table">
+          <table className="table table-numbers strategy-table">
             <thead>
               <tr>
                 <th>{t.row_label || t.value_label}</th>
@@ -282,7 +282,7 @@ export default function DemoTestResult({ result, actions = null }) {
             </thead>
             <tbody>
               {t.rows.map((r) => (
-                <tr key={r.label} className={r.selected ? "demo-selected" : ""}>
+                <tr key={r.label} className={r.selected ? "is-selected" : undefined}>
                   <td className="calc-row-label">{r.label}</td>
                   {r.values.map((v, j) => (
                     <td key={j} className={r.selected && j === planCol ? "strategy-best" : ""}>

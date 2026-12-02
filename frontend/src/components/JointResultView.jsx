@@ -46,7 +46,7 @@ const SIGN_IN = "Sign in to change this: a unit's prediction needs your own copy
 function Params({ params, level = "90%", unit = "" }) {
   const groups = paramGroups(params);
   return (
-    <table className="calc-table joint-params">
+    <table className="table table-numbers joint-params">
       <thead>
         <tr>
           <th>Parameter</th>

@@ -292,7 +292,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               <section aria-label="Parameters">
                 <h3 className="ml-h">Parameters</h3>
                 <div className="maint-scroll">
-                  <table className="ml-params">
+                  <table className="table">
                     <thead><tr><th>Parameter</th><th className="num">{model.credible ? "Median" : "Value"}</th><th className="num">{boundsLabel(model)}</th></tr></thead>
                     <tbody>
                       {d.params.map((p) => (
@@ -385,7 +385,7 @@ function RbdDetails({ d, model, age, onAge }) {
       {d?.model?.at_age && <p className="ml-lead">{Math.round(d.model.at_age.reliability * 1000) / 10}% chance the system survives {fmt(d.model.at_age.age)} {u}.</p>}
       <h3 className="ml-h">Blocks</h3>
       <div className="maint-scroll">
-        <table className="ml-params ml-blocks">
+        <table className="table ml-blocks">
           {/* Two columns (block, model) so the narrow panel doesn't wrap each cell onto five lines;
               where the model came from and the position are on hover and for screen readers. */}
           <thead><tr><th>Block</th><th>Model</th></tr></thead>

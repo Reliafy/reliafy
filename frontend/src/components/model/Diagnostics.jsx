@@ -131,7 +131,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                  </p>
                )}>
       {rows.length > 0 && (
-        <table className="mini-table compare-table">
+        <table className="table table-compact table-numbers compare-table">
           <thead><tr><th>Model</th>{showParams && <th title="Number of parameters">k</th>}<th>Δ{label}</th><th>Verdict</th>
             {hasAd && <th title="Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.">A-D</th>}</tr></thead>
           <tbody>
@@ -443,14 +443,14 @@ function ModelChecksCard({ checks }) {
                  </ul>
                )}>
       <div className="rs-table-wrap">
-        <table className="mini-table model-checks">
-          <thead><tr><th>Check</th><th>Covariate</th><th>Result</th></tr></thead>
+        <table className="table table-compact table-numbers model-checks">
+          <thead><tr><th>Check</th><th className="lbl">Covariate</th><th className="lbl">Result</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} title={r.detail}>
                 <td>{r.title}<span className="gof-sub"> · {r.sub}</span></td>
-                <td>{r.covariates || "—"}</td>
-                <td>
+                <td className="lbl">{r.covariates || "—"}</td>
+                <td className="lbl">
                   <Chip tone={r.verdict === "ok" ? "success" : r.verdict === "fail" ? "danger" : "warning"}>
                     {r.verdictLabel}
                   </Chip>

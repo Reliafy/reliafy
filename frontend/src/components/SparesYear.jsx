@@ -22,7 +22,7 @@ import Loading from "./ui/Loading.jsx";
 //   design: a product's design row (asks for a planned fleet when nothing is built)   bar: the view switch
 //
 // Built from the design system's shared parts: ResultSummary for the answer, ResultDetails for the
-// folds; the table is the app's lib-table inside maint-scroll.
+// folds; the table is the shared .table inside maint-scroll.
 
 function headline(data) {
   const parts = data.parts || [];
@@ -115,7 +115,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
                         body="Put parts on the positions' parts lists (what replaces each item) or name the spares each task uses in What it needs; failures and planned jobs then count against them." />
           ) : (
             <div className="maint-scroll fc-scroll">
-              <table className="lib-table sy-table">
+              <table className="table sy-table">
                 <thead>
                   <tr>
                     <th scope="col">Part</th>
@@ -166,7 +166,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
           {(data.parts || []).some((r) => r.jobs?.length) && (
             <ResultDetails summary="Planned jobs that use these parts">
               <div className="maint-scroll">
-                <table className="lib-table">
+                <table className="table">
                   <thead><tr><th scope="col">Date</th><th scope="col">Part</th><th scope="col">Job</th><th scope="col">Where</th><th scope="col">Chance it&apos;s done</th></tr></thead>
                   <tbody>
                     {data.parts.flatMap((r) => (r.jobs || []).map((j, i) => (

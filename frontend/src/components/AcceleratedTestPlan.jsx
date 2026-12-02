@@ -254,7 +254,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           />
           <AllocationChart result={result} />
           <div className="demo-table-wrap">
-            <table className="calc-table strategy-table">
+            <table className="table table-numbers strategy-table">
               <thead>
                 <tr><th>Stress</th><th>Units</th><th>Share</th><th>Expected failures</th></tr>
               </thead>

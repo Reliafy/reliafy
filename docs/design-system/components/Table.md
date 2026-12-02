@@ -1,0 +1,57 @@
+# Table
+
+Every table in the app looks like the Explorer's tree table (`TreeTable`): a grey header band in caption type, 13px rows 30px tall with a hairline between them, a blue tint on hover and on the selected row with an accent bar down its left edge, and chips sitting in the cells. Derryn, 2 Dec 2026: the tree table is the reference; every other table follows it, and the tree table itself doesn't change.
+
+It is a set of classes, not a component: `frontend/src/table.css`. The tree table's own rules (`views/AssetExplorer.css`, `components/RcmWorksheet.css`) read the same variables, so there is one source for the look. See `../consolidation.md` (role 3).
+
+## Which table
+
+- **Record table** (`table`): a list of things. Names left, a quiet header, a row usually opens its record. Assets, saved RBDs, work orders, parts, team members.
+- **Numbers table** (`table table-numbers`): figures to compare. The first column is the label (left); every other column is right-aligned with tabular digits, so the figures line up. Results, parameters with their intervals, importance measures, costs by block.
+- **Compact** (`table-compact`, with either): the denser rows (26px) for a small table inside a panel or a card section, such as a model's parameters or a check's figures.
+- **A tree with columns** is `TreeTable` (`TreePane` given `table`), never a `table` with hand-made indents: it brings folding, Focus, Pin, column filters and the details beside it.
+
+A `table` in a record table can still have a column of figures: mark it `num`. A numbers table can have a second text column: mark it `lbl`.
+
+## Classes
+
+| Class | On | What it does |
+|---|---|---|
+| `table` | `<table>` | The one look: header band, row height, hairlines, 13px text, cell padding (12px at the outer edges, 8px between). |
+| `table-numbers` | `<table>` | Tabular digits throughout; every column after the first right-aligned and kept on one line. |
+| `table-compact` | `<table>` | 26px rows. |
+| `table-sticky` | `<table>` | The header stays put while the rows scroll under it (inside a scrolling box). |
+| `num` | `<th>`, `<td>` | A column of figures: right, tabular digits, one line. Put it on the heading too. |
+| `lbl` | `<th>`, `<td>` | A text column in a numbers table that isn't the first: left. |
+| `th-unit` | `<span>` in a `<th>` | The column's unit (or level) on its own line under the heading: "Failure rate" / "per million hours", "Lower" / "90% two-sided". |
+| `is-clickable` | `<tr>` | A row that opens something: pointer, the hover tint, a keyboard focus ring drawn inside the row. Give it `onClick` (and a link or `tabIndex` for the keyboard). |
+| `is-selected` | `<tr>` | The row picked: `accent-subtle` with the 3px accent bar on its first cell. `aria-current="true"` draws the same. |
+| `is-highlighted` | `<tr>` | The row the arrow keys are on in a picker (the hover tint). |
+| `table-scroll` | a wrapper `<div>` | A wide table scrolls sideways inside it, never the page (`maint-scroll` and `ScrollCue` do the same with their own extras). |
+
+Only rows marked `is-clickable` take the hover tint: a row that opens nothing doesn't pretend to.
+
+## Look
+
+The values are variables in `table.css` (on `:root`), built from the design tokens, and the tree table reads them too:
+
+- Header: `--table-head-bg` (`bg-subtle`), `--table-head-text` (`text-secondary`), `--table-head-size` (`fs-12`) at `--table-head-weight` (600), a `--table-head-line` (`border`) under it.
+- Rows: `--table-text-size` (`fs-13`, `lh-13`), `--table-row-h` (30px; compact `--table-row-h-compact`, 26px), a `--table-row-line` (`border-subtle`) between them, none under the last.
+- Cells: `--table-cell-pad` (`space-2`) between columns, `--table-cell-pad-first` (`space-3`) at the outer edges.
+- States: hover `--table-hover` (`accent-wash`), selected `--table-selected` (`accent-subtle`) with `--table-selected-bar` (a 3px `accent` inset).
+
+Change a value there, never in a table's own rule. Every rule is written with `:where()`, so it weighs a single class: a table's own class can still set a column's width or keep a cell on one line.
+
+## Content
+
+- Figures follow `format.md`: a bound in a cell is the row form ("980–1,450 h · 90% two-sided"); a column whose every cell has the same level says it once under the heading (`th-unit`).
+- Units under the heading, not in every cell.
+- A cell with nothing to show is a dash with why in its tooltip, never a made-up value.
+- Status in a cell is a `Chip`.
+- On a phone a wide table scrolls inside its card (`table-scroll`, `maint-scroll` or `ScrollCue`); the page never scrolls sideways.
+
+## Don't
+
+- Don't add a new `*-table` class for a look: `tableGuard.test.js` fails on a new one, and on the retired base styles `lib-table`, `calc-table`, `mini-table`, `ml-params`, `preview-table` and the row class `lib-row`.
+- Don't right-align a label column, or left-align a column of figures.
+- Don't put margins on a table; space it from what's around it with the layout it sits in.

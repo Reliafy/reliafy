@@ -25,7 +25,7 @@ export default function RbdSafetyShares({ shares }) {
         </p>
       )}
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="calc-table rbd-sif-shares-table">
+        <table className="table table-numbers rbd-sif-shares-table">
           <thead>
             <tr>
               <th>Element</th>

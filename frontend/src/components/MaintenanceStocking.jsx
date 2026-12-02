@@ -92,7 +92,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
         <span className="lib-date">days</span>
       </div>
       {meta.error ? <Callout tone="danger">{meta.error}</Callout> : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>Part</th><th>Hold</th><th>Reorder at</th><th>Usable now</th><th>Chance it runs out</th><th>Order</th><th>Covers</th><th /></tr></thead>
           <tbody>
             {rows.map((s) => {
@@ -133,7 +133,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
           <SparesWhatIf curve={chosen.stocking.risk_curve} unit={chosen.unit} initial={chosen.stocking.hold}
                   over={overText(chosen.stocking.repairable, chosen.stocking.review_days)} idPrefix="class" />
           <Fold title={`Stock to hold by ${data.period} (${chosen.part.part_number})`}>
-            <div className="maint-scroll"><table className="lib-table">
+            <div className="maint-scroll"><table className="table">
               <thead><tr><th>{data.period[0].toUpperCase() + data.period.slice(1)} starting</th><th>Expected use that {data.period}</th><th>Hold</th><th>Reorder at</th></tr></thead>
               <tbody>
                 {chosen.stocking.per_period.map((p, i) => (

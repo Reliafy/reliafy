@@ -335,7 +335,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
 
       {visible.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="calc-table rbd-improve-table">
+          <table className="table table-numbers rbd-improve-table">
             <thead>
               <tr>
                 <th className="rbd-improve-rank">#</th>

@@ -475,7 +475,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           {/* Scrolls sideways on a phone rather than widening the page,
               as the availability table already does. */}
           <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="calc-table">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>Component</th>
@@ -1349,7 +1349,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           <div className="rbd-avail-imp">
             <div className="ds-section-h">Block importance</div>
             <ScrollCue className="rbd-avail-imp-scroll">
-              <table className="calc-table">
+              <table className="table table-numbers">
                 <thead>
                   <tr>
                     <th>Block</th>
@@ -1548,7 +1548,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
       </p>
       {agesNote && <p className="hint m-0">{agesNote}</p>}
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="calc-table rbd-asof-table">
+        <table className="table table-numbers rbd-asof-table">
           <thead>
             <tr>
               <th>Block</th>

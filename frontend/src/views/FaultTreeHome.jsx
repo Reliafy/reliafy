@@ -112,10 +112,10 @@ export default function FaultTreeHome() {
           </div>
           <p>This file holds {imported.trees.length} top events. Pick one to open — it opens unsaved, so save it to keep it.</p>
           <div className="maint-scroll">
-            <table className="lib-table">
+            <table className="table">
               <tbody>
                 {imported.trees.map((t, i) => (
-                  <tr key={i} className={t.tree ? "lib-row" : undefined} onClick={t.tree ? () => openImported(t) : undefined}>
+                  <tr key={i} className={t.tree ? "is-clickable" : undefined} onClick={t.tree ? () => openImported(t) : undefined}>
                     <td><div className="lib-name">{t.name}</div></td>
                     <td className="lib-n">{t.tree ? `${t.n_gates} gates, ${t.n_events} events` : ""}</td>
                     <td className="lib-date">{t.error || (t.notes?.length ? `${t.notes.length} note${t.notes.length > 1 ? "s" : ""}` : "")}</td>
@@ -151,7 +151,7 @@ export default function FaultTreeHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(t) => (
-          <tr key={t.id} className="lib-row" onClick={rowOpen(navigate, pathOf(t.id))}>
+          <tr key={t.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(t.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(t.id)}>{itemName(t)}</RowLink>

@@ -79,7 +79,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
       </ResultSummary>
       {f.rows.length > 0 && (
         <section className="card cf-card" aria-label="Positions forecast">
-          <div className="maint-scroll"><table className="lib-table">
+          <div className="maint-scroll"><table className="table">
             <thead><tr><th>Position</th><th>Position class</th><th>Item</th><th className="num">Chance it fails next {f.period}</th><th className="num">Failures in {horizon}</th></tr></thead>
             <tbody>
               {f.rows.map((r) => (

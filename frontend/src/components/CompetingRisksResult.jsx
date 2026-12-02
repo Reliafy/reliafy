@@ -291,7 +291,7 @@ function CrCalculator({ result, name, state, setState }) {
     );
     table = tOk && (
       <div className="cr-calc-table">
-        <table className="calc-table">
+        <table className="table table-numbers">
           <thead>
             <tr><th>Failure mode</th><th>Chance by then</th><th>{ciPct(result)} band (two-sided)</th><th>Share of failures</th></tr>
           </thead>
@@ -474,7 +474,7 @@ function GrayCheck({ gray, unit }) {
                tone={hit ? undefined : "good"} verdict={gray.sentence}
                footer={`The share of each group's units failing from each mode by ${at(gray.horizon, unit)}; `
                  + "under 0.05, a mode clearly differs."}>
-      <table className="mini-table cr-table">
+      <table className="table table-compact table-numbers cr-table">
         <thead>
           <tr>
             <th>Failure mode</th>
@@ -542,7 +542,7 @@ function CrDiagnostics({ result, name }) {
     >
       <CheckCard question="Is there enough data for each mode?" term="failures per mode" tone={support.tone}
                  verdict={support.words}>
-        <table className="mini-table cr-table">
+        <table className="table table-compact table-numbers cr-table">
           <thead><tr><th>Failure mode</th><th>Failures</th><th>Share of failures by {at(result.horizon, unit)}</th></tr></thead>
           <tbody>
             {support.rows.map((r, i) => (
@@ -609,7 +609,7 @@ function CrDataTab({ result, datasetId }) {
                    result.unit && { key: "unit", label: "Time unit", value: unit },
                  ]} />
           <ScrollCard title="Chance of failing by each time" sub="at each failure time, from the data">
-            <table className="mini-table">
+            <table className="table table-compact">
               <thead>
                 <tr>
                   <th>Time{unit ? ` (${unit})` : ""}</th>
@@ -634,7 +634,7 @@ function CrDataTab({ result, datasetId }) {
         <>
           <Panel mode="inline" compact className="mf-flex-none" title="Failures by mode" sub={`by ${at(result.horizon, unit)}`}>
             <div className="cr-table-wrap">
-              <table className="mini-table cr-table">
+              <table className="table table-compact table-numbers cr-table">
                 <thead><tr><th>Mode</th><th>Failures by then</th><th>Share of failures</th><th>Chance</th><th>{ciPct(result)} band (two-sided)</th></tr></thead>
                 <tbody>
                   {(result.causes || []).map((k, i) => (
@@ -652,7 +652,7 @@ function CrDataTab({ result, datasetId }) {
           </Panel>
           {reg ? (
             <ScrollCard title="Every coefficient" sub={`per mode, with ${ciPct(result)} intervals`}>
-              <table className="mini-table cr-table cr-coef-table">
+              <table className="table table-compact table-numbers cr-table cr-coef-table">
                 <thead>
                   <tr><th>Mode</th><th>Covariate</th><th>β</th>
                     <th>{reg.ratio_label === "hazard ratio" ? "Hazard ratio" : "Subdist. HR"}</th>

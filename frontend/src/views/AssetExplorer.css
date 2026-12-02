@@ -194,11 +194,11 @@
   align-items: center;
   gap: var(--space-1);
   padding: 0 var(--space-2) 0 var(--space-1-5);
-  font-size: var(--fs-13);
+  font-size: var(--table-text-size);
   white-space: nowrap;
   cursor: pointer;
   outline: none;
-  border-bottom: 1px solid var(--border-subtle); /* a line between rows on every tab, as on the RCM tab */
+  border-bottom: 1px solid var(--table-row-line); /* a line between rows on every tab, as on the RCM tab */
 }
 
 /* A long press on a touch screen opens the row's menu: no text callout or selection from the
@@ -208,12 +208,12 @@
   .tp-row input, .tp-row textarea, .tp-row [contenteditable="true"] { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
 }
 .tp-row:hover {
-  background: var(--accent-wash);
+  background: var(--table-hover);
 }
 
 .tp-row.focus {
-  background: var(--accent-subtle);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--table-selected);
+  box-shadow: var(--table-selected-bar);
 }
 
 .tp-row:focus-visible {
@@ -489,17 +489,17 @@ button.rw-cklink {
   z-index: var(--z-sticky-head);
   display: flex;
   min-width: 100%;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
+  background: var(--table-head-bg);
+  border-bottom: 1px solid var(--table-head-line);
 }
 .tt-h {
   flex: none;
   display: flex;
   align-items: center;
-  padding: 0 var(--space-2);
-  font-size: var(--fs-12);
-  font-weight: 600;
-  color: var(--text-secondary);
+  padding: 0 var(--table-cell-pad);
+  font-size: var(--table-head-size);
+  font-weight: var(--table-head-weight);
+  color: var(--table-head-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -510,8 +510,8 @@ button.rw-cklink {
   position: sticky;
   left: 0;
   z-index: var(--z-sticky);
-  background: var(--bg-subtle);
-  padding-left: var(--space-3);
+  background: var(--table-head-bg);
+  padding-left: var(--table-cell-pad-first);
 }
 .tp-table .tt-h-tree,
 .tx:not(.phone) .tt-h-tree { border-right: 1px solid var(--border); }
@@ -841,7 +841,7 @@ button.rw-cklink {
   padding: 0;
   gap: 0;
   align-items: stretch;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--table-row-line);
   background: var(--bg-surface);
 }
 .tt-tree {
@@ -862,9 +862,9 @@ button.rw-cklink {
    must be opaque in every state, or their text shows through its name. A
    state's tint (hover, the row picked) is laid over the row's own solid
    colour, never on its own: the tints are see-through. */
-.tp-row.tt:hover, .tp-row.tt:hover .tt-tree { background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--bg-surface); }
-.tp-row.tt.focus, .tp-row.tt.focus .tt-tree { background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--bg-surface); }
-.tp-row.tt.focus .tt-tree { box-shadow: inset 3px 0 0 var(--accent); }
+.tp-row.tt:hover, .tp-row.tt:hover .tt-tree { background: linear-gradient(var(--table-hover), var(--table-hover)), var(--bg-surface); }
+.tp-row.tt.focus, .tp-row.tt.focus .tt-tree { background: linear-gradient(var(--table-selected), var(--table-selected)), var(--bg-surface); }
+.tp-row.tt.focus .tt-tree { box-shadow: var(--table-selected-bar); }
 /* Keyboard focus: the row's ring is drawn under its cells, so the tree cell
    draws its part of it (top, bottom and left) itself. */
 .tp-row.tt:focus-visible .tt-tree { box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
@@ -872,7 +872,7 @@ button.rw-cklink {
 .tp-row.tt.tt-fn .tp-nm { font-weight: 600; }
 .tp-row.tt.tt-fail .tp-nm { font-weight: 500; }
 .tp-row.tt.pin, .tp-row.tt.pin .tt-tree { background: var(--bg-subtle); }
-.tp-row.tt .rw-c { font-size: var(--fs-13); }
+.tp-row.tt .rw-c { font-size: var(--table-text-size); }
 .tp-row.tt .tp-ic.rw-ic { margin: 0 var(--space-1) 0 1px; }
 .tt-fn .tp-ic { color: var(--accent-text); }
 .tt-fail .tp-ic, .tt-unassigned .tp-ic { color: var(--warning-text); }
@@ -1244,8 +1244,8 @@ button.rw-cklink {
   line-height: 0;
 }
 .tp-row.tt.movable:hover .tt-grip, .tp-row.tt.movable.focus .tt-grip { opacity: 0.75; }
-.tp-row.tt.picked, .tp-row.tt.picked .tt-tree { background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--bg-surface); }
-.tp-row.tt.picked .tt-tree { box-shadow: inset 3px 0 0 var(--accent); }
+.tp-row.tt.picked, .tp-row.tt.picked .tt-tree { background: linear-gradient(var(--table-selected), var(--table-selected)), linear-gradient(var(--table-selected), var(--table-selected)), var(--bg-surface); }
+.tp-row.tt.picked .tt-tree { box-shadow: var(--table-selected-bar); }
 .tp-row.tt.dragged .tt-tree > * { opacity: 0.45; }
 .tp-row.drop-into::after, .tp-row.drop-before::after, .tp-row.drop-after::after, .tp-row.drop-no::after {
   content: "";

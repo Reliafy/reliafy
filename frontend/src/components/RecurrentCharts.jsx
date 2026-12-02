@@ -181,7 +181,7 @@ export function NextFailureView({ r, name }) {
       side={
         <>
           <ScrollCard title="Next failure" sub={unit ? `${unit} from now, soonest first` : "soonest first"}>
-            <table className="mini-table rec-nf-table">
+            <table className="table table-compact table-numbers rec-nf-table">
               <thead><tr><th>System</th><th>Failures</th><th>Median</th><th>10% by</th></tr></thead>
               <tbody>
                 {(nf.units || []).map((u) => (

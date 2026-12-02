@@ -214,7 +214,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
       <p className="compare-sentence">{bestFitSentence(rows)}</p>
       {selection.summary && <p className="muted-line">{selection.summary}</p>}
       <ScrollCue className="rs-table-wrap">
-        <table className="mini-table compare-table">
+        <table className="table table-compact table-numbers compare-table">
           <thead>
             <tr>
               <th>{nameHeading}</th><th title="Number of parameters fitted">Parameters</th><th>{label}</th>

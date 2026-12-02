@@ -148,7 +148,7 @@ function MissionAnswer({ result, unit, name, dim }) {
       )}
       <ResultDetails summary="Each phase">
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="calc-table rbd-mission-table">
+          <table className="table table-numbers rbd-mission-table">
             <thead>
               <tr>
                 <th>Phase</th>
@@ -206,7 +206,7 @@ function MissionAnswer({ result, unit, name, dim }) {
           <h4>If renewed before the mission</h4>
           <p className="muted-line">{result.renewals_note}</p>
           <ScrollCue>
-            <table className="calc-table">
+            <table className="table table-numbers">
               <thead><tr><th>Part renewed</th><th>Mission completes</th><th>Change</th></tr></thead>
               <tbody>
                 {result.renewals.map((x) => (

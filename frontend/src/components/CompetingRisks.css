@@ -19,18 +19,16 @@
 
 /* The calculator: the table of modes above the chart scrolls inside itself. */
 .cr-calc .cr-calc-table { flex: 0 1 auto; min-height: 0; max-height: 34%; overflow: auto; margin-bottom: var(--space-2); }
-.cr-calc .cr-calc-table .calc-table { width: 100%; margin: 0; }
 
 .cr-table th:not(:first-child), .cr-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .cr-coef-table th:nth-child(2), .cr-coef-table td:nth-child(2) { text-align: left; }
 .cr-table tr.cr-sig td { background: var(--accent-subtle); }
 .cr-few { color: var(--warning); font-size: var(--fs-12); }
 .cr-table-wrap { overflow-x: auto; }
-.cr-table-wrap .mini-table { width: 100%; }
-.pnl .cr-table-wrap .mini-table th:first-child,
-.pnl .cr-table-wrap .mini-table td:first-child { padding-left: var(--space-4); }
-.pnl .cr-table-wrap .mini-table th:last-child,
-.pnl .cr-table-wrap .mini-table td:last-child { padding-right: var(--space-4); }
+.pnl .cr-table-wrap .table th:first-child,
+.pnl .cr-table-wrap .table td:first-child { padding-left: var(--space-4); }
+.pnl .cr-table-wrap .table th:last-child,
+.pnl .cr-table-wrap .table td:last-child { padding-right: var(--space-4); }
 
 .dist-picker .cr-group-field { margin-top: var(--space-3); }
 
@@ -40,8 +38,8 @@
   .cr-calc .cr-calc-table { max-height: none; }
 }
 
-.cr-calc .calc-table th:first-child, .cr-calc .calc-table td.cr-left { text-align: left; }
-.cr-calc .calc-table tr.cr-any-row td { color: var(--text-secondary); }
+.cr-calc .table td.cr-left { text-align: left; }
+.cr-calc .table tr.cr-any-row td { color: var(--text-secondary); }
 
 /* Diagnostics: two columns; with three checks the bands chart takes the
    right column's full height. */
@@ -49,4 +47,4 @@
 .detail-panel.cr-checks .mf-checks:has(> .mf-check:nth-child(3)):not(:has(> .mf-check:nth-child(4))) > .mf-check-chart {
   grid-row: span 2;
 }
-.cr-calc .calc-table td:not(.cr-left) { white-space: nowrap; }
+.cr-calc .table td:not(.cr-left) { white-space: nowrap; }

@@ -100,7 +100,7 @@ function CountsByYear({ forecast, st }) {
       )}
       {years.length > 0 && (
         <ScrollCue className="table-scroll">
-          <table className="mini-table" data-testid="fleet-strategy-years">
+          <table className="table table-compact" data-testid="fleet-strategy-years">
             <thead>
               <tr>
                 <th>Year</th>
@@ -187,7 +187,7 @@ export default function FleetStrategyCard({ forecast }) {
       </ResultSummary>
       {years.length > 0 && (
         <ScrollCue className="table-scroll">
-          <table className="mini-table" data-testid="fleet-strategy-years">
+          <table className="table table-compact" data-testid="fleet-strategy-years">
             <thead>
               <tr>
                 <th>Year</th>

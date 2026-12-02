@@ -1,0 +1,118 @@
+/* The one table look (docs/design-system/components/Table.md).
+
+   It is the Explorer's tree table (TreeTable): a grey header band in caption
+   type, 13px rows 30px tall with a hairline between them, a blue tint on hover
+   and on the selected row with a left accent bar. The tree table's own rules
+   (AssetExplorer.css, RcmWorksheet.css) read these same variables, so the two
+   can't drift apart: change the look here, once.
+
+   Every rule is written with :where() so it weighs one class: a table's own
+   class (one left for the next stage) can still adjust a column.
+
+   Classes:
+     .table            a record table: a list of things, names left
+     .table-numbers    a numbers table: the first column (the label) left,
+                       every other column right with tabular digits
+     .num              one column of figures (th and td): right, tabular digits
+     .lbl              a label column in a numbers table that isn't the first
+     .table-compact    the denser rows for a small table in a panel
+     .table-sticky     the header stays put while the rows scroll under it
+     .is-clickable     a row that opens something (tr): pointer, hover tint
+     .is-selected      the row picked (tr; aria-current="true" too)
+     .is-highlighted   the row the arrow keys are on in a picker (tr)
+     .th-unit          a column's unit on its own line under its heading
+     .table-scroll     the wrapper a wide table scrolls inside (never the page) */
+
+:root {
+  --table-head-bg: var(--bg-subtle);
+  --table-head-text: var(--text-secondary);
+  --table-head-size: var(--fs-12);
+  --table-head-weight: 600;
+  --table-head-line: var(--border);
+  --table-text-size: var(--fs-13);
+  --table-row-line: var(--border-subtle);
+  --table-row-h: 30px;
+  --table-row-h-compact: 26px;
+  --table-cell-pad: var(--space-2);
+  --table-cell-pad-first: var(--space-3);
+  --table-hover: var(--accent-wash);
+  --table-selected: var(--accent-subtle);
+  --table-selected-bar: inset 3px 0 0 var(--accent);
+}
+
+.table {
+  /* The row height comes from the padding, never a fixed height: a table that
+     turns its rows into cards on a phone keeps cells as tall as their text.
+     30px = the padding, one 20px line and the 1px line under the row. */
+  --table-pad-y: calc((var(--table-row-h) - var(--lh-13) - 1px) / 2);
+  --table-head-pad-y: calc((var(--table-row-h) - var(--lh-12) - 1px) / 2);
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--table-text-size);
+  line-height: var(--lh-13);
+}
+
+.table :where(th, td) {
+  padding: var(--table-pad-y) var(--table-cell-pad);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table :where(thead th) {
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
+  font-size: var(--table-head-size);
+  font-weight: var(--table-head-weight);
+  line-height: var(--lh-12);
+  padding-block: var(--table-head-pad-y);
+  border-bottom: 1px solid var(--table-head-line);
+}
+
+/* A row heading in the body (th scope="row") reads as the row's label. */
+.table :where(tbody th) { font-weight: 500; }
+
+.table :where(tbody td, tbody th) { border-bottom: 1px solid var(--table-row-line); }
+.table :where(tbody tr:last-child > td, tbody tr:last-child > th) { border-bottom: 0; }
+
+.table :where(th:first-child, td:first-child) { padding-left: var(--table-cell-pad-first); }
+.table :where(th:last-child, td:last-child) { padding-right: var(--table-cell-pad-first); }
+
+/* Figures: right-aligned, every digit the same width so a column lines up. */
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table-numbers { font-variant-numeric: tabular-nums; }
+.table-numbers :where(th:not(:first-child, .lbl), td:not(:first-child, .lbl)) { text-align: right; }
+.table-numbers :where(td:not(:first-child, .lbl)) { white-space: nowrap; }
+
+.table-compact {
+  --table-row-h: var(--table-row-h-compact);
+}
+
+.table-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky-head);
+}
+
+/* Rows that open something. The tint is the tree table's hover. */
+.table tr.is-clickable { cursor: pointer; }
+.table tr.is-clickable:hover > :is(td, th),
+.table tr.is-highlighted > :is(td, th) { background: var(--table-hover); }
+.table tr.is-clickable:focus-visible { outline: none; }
+.table tr.is-clickable:focus-visible > :is(td, th) { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+.table tr.is-clickable:focus-visible > :first-child { box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+
+/* The row picked: the tree table's selected row, its accent bar on the left. */
+.table tr:is(.is-selected, [aria-current="true"]) > :is(td, th) { background: var(--table-selected); }
+.table tr:is(.is-selected, [aria-current="true"]) > :first-child { box-shadow: var(--table-selected-bar); }
+
+/* A column's unit on its own line under the heading ("Failure rate" / "per
+   million hours"), so a long unit never looks like a clipped heading. */
+.th-unit { display: block; font-weight: 400; white-space: nowrap; }
+
+/* A wide table scrolls inside its card on a phone, not the page. */
+.table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }

@@ -70,7 +70,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
         <p className="hint">This sheet is empty — pick another.</p>
       ) : (
         <div className="xl-preview">
-          <table className="preview-table">
+          <table className="table table-sticky">
             <thead>
               <tr>
                 <th className="xl-rn" />

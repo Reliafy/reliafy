@@ -106,7 +106,7 @@ export default function RcmHome() {
             RCM done on the asset tree sets the positions&apos; maintenance tasks directly. Open an asset to carry on there.
           </p>
           <div className="lib maint-scroll">
-            <table className="lib-table reg-table rcm-on-tree-table">
+            <table className="table reg-table rcm-on-tree-table">
               <thead>
                 <tr>
                   <th>Position</th>
@@ -118,7 +118,7 @@ export default function RcmHome() {
                 {onTree.map((r) => {
                   const to = explorerPath("positions", { sel: r.id, tab: "rcm" });
                   return (
-                    <tr key={r.id} className="lib-row" onClick={rowOpen(navigate, to)}>
+                    <tr key={r.id} className="is-clickable" onClick={rowOpen(navigate, to)}>
                       <td>
                         <RowLink to={to} className="lib-name">{r.name || "Unnamed position"}</RowLink>
                         {r.path && <div className="lib-date reg-sub" title={r.path}>{r.path}</div>}
@@ -153,7 +153,7 @@ export default function RcmHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(s) => (
-          <tr key={s.id} className="lib-row" onClick={() => open(s.id)}>
+          <tr key={s.id} className="is-clickable" onClick={() => open(s.id)}>
             <td>
               <div className="lib-name">
                 {itemName(s)}

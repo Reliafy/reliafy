@@ -139,7 +139,7 @@ function CompareTable({ diag, unit }) {
   const u = unit ? unitInText(unit) : "";
   return (
     <>
-    <table className="mini-table">
+    <table className="table table-compact">
       <thead>
         <tr><th>Life model</th><th className="mf-num">ΔAIC</th>{hasUse && <th className="mf-num">Life at use{u ? ` (${u})` : ""}</th>}</tr>
       </thead>
@@ -176,7 +176,7 @@ function DistanceTable({ diag }) {
   const rows = diag?.extrapolation || [];
   const hasUse = rows.some((r) => r.use != null);
   return (
-    <table className="mini-table">
+    <table className="table table-compact">
       <thead>
         <tr>
           <th>Stress</th><th className="mf-num">Levels</th><th className="mf-num">Tested</th>

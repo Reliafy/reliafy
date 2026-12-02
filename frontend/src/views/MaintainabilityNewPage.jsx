@@ -233,7 +233,7 @@ export default function MaintainabilityNewPage() {
                   label="Split repair times into elements (isolate, access, replace, restore, check out)" />
 
         <div className={"mp-lines maint-scroll" + (showSplit ? " is-split" : "")}>
-          <table className="lib-table">
+          <table className="table">
             <thead>
               <tr>{columns.map((c) => <Fragment key={c}>{head(c)}</Fragment>)}</tr>
             </thead>

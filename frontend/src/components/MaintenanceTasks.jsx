@@ -95,7 +95,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
       {tasks.length === 0 && itemTasks.length === 0 ? (
         <p className="lib-date">{emptyText || "No scheduled tasks yet."}</p>
       ) : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>Every</th><th>Last done</th><th>{words.next}</th>{workOrders && <th>Work order</th>}<th><span className="sr-only">Edit</span></th></tr></thead>
           <tbody>{rows(tasks, false)}{rows(itemTasks, true)}</tbody>
         </table></div>
@@ -299,11 +299,11 @@ export function WorkOrdersCard({ workOrders, emptyText = "None yet." }) {
   return (
     <Panel.Section title="Work orders" headingLevel={2} className="maint-card">
       {workOrders.length === 0 ? <p className="lib-date">{emptyText}</p> : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>Type</th><th>Status</th><th>Opened</th><th>Closed</th></tr></thead>
           <tbody>
             {workOrders.map((w) => (
-              <tr key={w.id} className="lib-row" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
+              <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
                 <td>{w.number}</td>
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink>{w.under_warranty && <> <span className="maint-badge">warranty</span></>}</td>
                 <td>{w.type}</td><td>{w.status}</td>

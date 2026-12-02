@@ -128,7 +128,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
             </p>
           )}
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-compare-table">
+            <table className="table table-numbers rbd-compare-table">
               <thead>
                 <tr>
                   <th>Design</th>

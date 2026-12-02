@@ -118,7 +118,7 @@ export default function StrategyAnalyses() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(a) => (
-          <tr key={a.id} className="lib-row" onClick={rowOpen(navigate, pathOf(a.id))}>
+          <tr key={a.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(a.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(a.id)}>{itemName(a)}</RowLink>

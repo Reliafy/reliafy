@@ -109,7 +109,7 @@ test("attach a sample model to a position, see its row and its details, then unl
   await model.locator(".tp-nm").dblclick();
   await expect(side(page).getByRole("heading", { name: SAMPLE })).toBeVisible();
   await expect(side(page).locator(".js-plotly-plot")).toBeVisible();
-  await expect(side(page).locator(".ml-params tbody tr")).toHaveCount(2);
+  await expect(side(page).locator("section[aria-label=\"Parameters\"] table tbody tr")).toHaveCount(2);
   await expect(side(page).getByText("30 failures, 0 suspensions").first()).toBeVisible();
   await expectHealthy(page, problems, { label: "Modelling tree-table" });
 
@@ -167,8 +167,8 @@ test("update a baseline with a position's one failure, and save it as the positi
   await expect(model.locator(".mt-c-numbers")).toContainText(/Scale η [\d,.]+ hours \([\d,.]+ to [\d,.]+, 90% two-sided credible\)/);
   // Its details: the credible interval named as such, and the curve with its credible band.
   await model.locator(".tp-nm").click();
-  await expect(side(page).locator(".ml-params thead")).toContainText("90% credible interval");
-  await expect(side(page).locator(".ml-params thead")).not.toContainText(/bounds|confidence/i);
+  await expect(side(page).locator("section[aria-label=\"Parameters\"] table thead")).toContainText("90% credible interval");
+  await expect(side(page).locator("section[aria-label=\"Parameters\"] table thead")).not.toContainText(/bounds|confidence/i);
   await expect(side(page).locator(".js-plotly-plot .legendtext", { hasText: "90% credible band" })).toHaveCount(1);
   await expectHealthy(page, problems, { label: "a Bayesian update" });
 });

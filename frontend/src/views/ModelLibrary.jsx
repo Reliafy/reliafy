@@ -27,7 +27,7 @@ export default function ModelLibrary({ models, hrefFor, onDelete, help, empty, l
         <th key="a"><span className="sr-only">Actions</span></th>,
       ]}
       render={(m) => (
-        <tr key={m.id} className="lib-row" onClick={rowOpen(navigate, hrefFor(m.id))}>
+        <tr key={m.id} className="is-clickable" onClick={rowOpen(navigate, hrefFor(m.id))}>
           <td>
             <div className="lib-name">
               <RowLink to={hrefFor(m.id)}>{itemName(m)}</RowLink>

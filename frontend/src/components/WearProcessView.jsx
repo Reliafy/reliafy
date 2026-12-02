@@ -121,7 +121,7 @@ function LifeTab({ r, name }) {
               {b10.lower != null && <> (we’re {pctLevel(b10.level)} sure it’s at least {formatNumber(b10.lower)}{u})</>}.
             </p>
           )}
-          <table className="mini-table">
+          <table className="table table-compact">
             <thead><tr><th>Life</th><th className="mf-num">Estimate{u ? ` (${u.trim()})` : ""}</th><th className="mf-num">Lower bound</th></tr></thead>
             <tbody>
               {(life.b_lives || []).map((b) => (
@@ -160,7 +160,7 @@ function DataTab({ r, datasetId }) {
     <TablePanel
       main={
         <ScrollCard title="What it was fitted to">
-          <table className="mini-table">
+          <table className="table table-compact table-numbers">
             <tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="mf-num">{v}</td></tr>)}</tbody>
           </table>
           {datasetId && <p className="mf-note mt-2"><Link to={`/data/${datasetId}`}>Open the readings</Link></p>}
@@ -168,7 +168,7 @@ function DataTab({ r, datasetId }) {
       }
       side={
         <ScrollCard title="As a block diagram’s wear block">
-          <table className="mini-table">
+          <table className="table table-compact table-numbers">
             <tbody>
               {wearBlockRows(block, (v) => formatNumber(v, { sig: 6 })).map(({ key, label, value }) => (
                 <tr key={key}><td>{label}</td><td className="mf-num">{value}</td></tr>

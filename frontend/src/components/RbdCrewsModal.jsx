@@ -123,7 +123,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
               set-up cost — mobilisation, scaffolding, a shutdown — and renew members early when the group stops.
             </p>
           ) : (
-            <table className="calc-table rbd-groups-table">
+            <table className="table table-numbers rbd-groups-table">
               <thead>
                 <tr><th>Group</th><th>Set-up cost per stop</th><th title="Every outage of the whole system is also a stop of this group">Stops with the system</th></tr>
               </thead>

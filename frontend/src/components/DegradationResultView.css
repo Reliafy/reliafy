@@ -2,7 +2,7 @@
 /* The Calculator's answers (compact Panels), announced as they change. */
 .deg-answers { display: flex; flex-direction: column; gap: var(--space-3); flex: none; }
 .life-reading .deg-to-calc { display: inline-block; margin-top: var(--space-1-5); }
-.deg-params .mini-table tr.deg-part th {
+.deg-params .table tr.deg-part th {
   text-align: left;
   font-weight: 600;
   color: var(--text);
@@ -14,7 +14,7 @@
    height; the column scrolls inside itself when it runs long. */
 .deg-diag .mf-l3-side > .mf-check { flex: none; overflow: visible; }
 .deg-diag .mf-l3-side > .mf-check .mf-check-body { overflow: visible; }
-.deg-crossings .mini-table .mf-num { text-align: right; }
+.deg-crossings .table .mf-num { text-align: right; }
 /* The induced life's figures (DegradationInducedLife.jsx), under its inputs: the Panel's ruled
    rows, flush in the compact card. */
 .deg-induced .pnl-facts.deg-induced-facts { margin: 0; border: 0; border-top: 1px solid var(--border-subtle); border-radius: 0; }

@@ -50,7 +50,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
         <EmptyState title="No tracked items yet" body="Register one to get its first prediction." />
       ) : (
         <ScrollCue className="table-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead>
               <tr>
                 <th>Item</th>
@@ -68,7 +68,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
                 return (
                   <tr
                     key={it.id}
-                    className={"lib-row" + (selectedId === it.id ? " selected-row" : "")}
+                    className={"is-clickable" + (selectedId === it.id ? " is-selected" : "")}
                     onClick={() => onSelect(it.id)}
                   >
                     {/* No Sample chip: the page is marked; read-only rows have no actions. */}

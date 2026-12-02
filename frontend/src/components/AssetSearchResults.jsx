@@ -44,7 +44,7 @@ export default function AssetSearchResults({ query, shown }) {
     <section className="reg-found" aria-live="polite">
       <div className="tablebar section-tablebar"><span className="count">{count}</span></div>
       <div className="lib maint-scroll">
-        <table className="lib-table reg-table reg-found-table">
+        <table className="table reg-table reg-found-table">
           {found.positions.length > 0 && (
             <Rows heading="Position" rows={found.positions.map((p) => ({ id: p.id, to: positionPath(p.id), ...positionHitText(p) }))} />
           )}
@@ -64,7 +64,7 @@ function Rows({ heading, rows }) {
       <thead><tr><th>{heading}</th></tr></thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.id} className="lib-row" onClick={() => navigate(r.to)}>
+          <tr key={r.id} className="is-clickable" onClick={() => navigate(r.to)}>
             <td>
               <Link to={r.to} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>{r.title}</Link>
               {r.sub && <div className="lib-date reg-sub" title={r.sub}>{r.sub}</div>}

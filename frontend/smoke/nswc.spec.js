@@ -35,7 +35,7 @@ test("the NSWC-11 library source, a bearing's record and Try it past a limit", a
   await expect(page).toHaveURL(/\/libraries\/nswc-11$/);
   await expect(page.getByRole("heading", { name: "Covariate models: base rate × condition factors" })).toBeVisible();
   await expect(page.locator(".lib-disclaimer")).toContainText("did not take part");
-  const table = page.locator(".lib-table");
+  const table = page.locator("table.table");
   await expect(table.locator("thead th")).toHaveText(["Component", "Part or failure mode", "Base rate", "Factors", "Equation"]);
   await expect(table.getByRole("link", { name: BEARING }).first()).toBeVisible();
   await shot(page, "nswc-source-1440");

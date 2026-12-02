@@ -81,7 +81,7 @@ export default function ClassForecastList() {
                         : <>Fit one from a class&apos;s pooled life data in the Explorer&apos;s {tabPlace("models")}.</>} />
         ) : (
           <div className="lib">
-            <table className="lib-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th style={{ width: "34%" }}>Class</th>
@@ -92,7 +92,7 @@ export default function ClassForecastList() {
               </thead>
               <tbody>
                 {classes.map((c) => (
-                  <tr key={c.class_key || c.position_class} className="lib-row"
+                  <tr key={c.class_key || c.position_class} className="is-clickable"
                       aria-current={(c.class_key || c.position_class) === open ? "true" : undefined}
                       onClick={() => setOpen(c.class_key || c.position_class)}>
                     <td>

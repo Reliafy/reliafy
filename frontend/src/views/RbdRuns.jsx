@@ -107,7 +107,7 @@ export default function RbdRuns() {
                     action={rbdId && <Link to={`/systems/b/${rbdId}`}>Open the diagram</Link>} />
       ) : (
         <div className="lib">
-          <table className="lib-table rbd-runs-table">
+          <table className="table rbd-runs-table">
             <thead>
               <tr>
                 <th className="rbd-runs-pick"><span className="sr-only">Compare</span></th>
@@ -125,7 +125,7 @@ export default function RbdRuns() {
                 const a = availabilityText(r.availability);
                 const chip = statusChip(r.status);
                 return (
-                  <tr key={r.run_id} className="lib-row" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
+                  <tr key={r.run_id} className="is-clickable" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
                     <td className="rbd-runs-pick" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         aria-label="Compare this run"

@@ -135,7 +135,7 @@ function FailuresTable({ result }) {
   const u = result.unit ? ` (${unitInText(result.unit)})` : "";
   return (
     <ScrollCard title="The failures" sub={`${e.x.length} · fraction failed by each, from the data (${e.method}) and the model`}>
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead><tr><th>Time{u}</th><th className="mf-num">Data</th><th className="mf-num">Model</th></tr></thead>
         <tbody>
           {e.x.map((x, i) => (
@@ -159,7 +159,7 @@ function LifeTable({ result }) {
   return (
     <ScrollCard title={result.kind === "flexible" ? "The data's Kaplan-Meier curve" : "Life table"}
                 sub={table ? "units at risk and failing at each failure time" : null}>
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead>
           <tr>
             <th>Time{u}</th>
@@ -189,7 +189,7 @@ function CountsTable({ result }) {
   const k = result.counts;
   return (
     <ScrollCard title="Failures at each count" sub="observed and what the model expects">
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead>
           <tr><th>Count</th><th className="mf-num">At risk</th><th className="mf-num">Failed</th>
             <th className="mf-num">Expected</th><th className="mf-num">Model's chance</th></tr>
@@ -227,7 +227,7 @@ function Parameters({ result }) {
     const showSe = table.some((r) => r.se != null);
     return (
       <ScrollCard title="Every parameter" sub={`with ${ciPct(result)} intervals`}>
-        <table className="mini-table">
+        <table className="table table-compact">
           <thead>
             <tr>
               <th>Term</th><th className="mf-num">Estimate</th>
@@ -274,7 +274,7 @@ function Parameters({ result }) {
   const pCell = (p) => showP && <td className="mf-num">{p != null ? fmtP(p) : "—"}</td>;
   return (
     <ScrollCard title="Every parameter" sub={params.some((p) => p.ci) ? `with ${lv.label} intervals` : null}>
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead>
           <tr>
             <th>Parameter</th><th className="mf-num">{lv.credible ? "Median" : "Estimate"}</th>
@@ -317,7 +317,7 @@ function GroupFrailties({ frailty }) {
   return (
     <ScrollCard title={`Each ${frailty.group_column || "group"}'s frailty`}
                 sub="above 1: fails sooner than the average group with the same covariates">
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead><tr><th>{frailty.group_column || "Group"}</th><th className="mf-num">Frailty</th></tr></thead>
         <tbody>
           {groups.map((g) => (

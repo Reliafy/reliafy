@@ -312,7 +312,7 @@ function Shares({ data }) {
         </p>
         {data.levers?.length > 0 && (
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+            <table className="table table-numbers rbd-measure-table">
               <thead><tr><th>Lever</th><th>Share</th></tr></thead>
               <tbody>
                 {data.levers.map((r) => (
@@ -348,7 +348,7 @@ function Joint({ data }) {
           exact.
         </p>
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="calc-table rbd-measure-table">
+          <table className="table table-numbers rbd-measure-table">
             <thead><tr><th>Pair</th><th>Joint importance</th><th>They are</th></tr></thead>
             <tbody>
               {(data.pairs || []).map((r) => (
@@ -395,7 +395,7 @@ function Rate({ data, unit, colorOf }) {
         </p>
         {data.causes?.length > 0 && (
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+            <table className="table table-numbers rbd-measure-table">
               <thead><tr><th>Block</th><th>Share of system failures, long run</th>
                 {data.causes_window?.length > 0 && <th>Over the window</th>}</tr></thead>
               <tbody>
@@ -446,7 +446,7 @@ function Uncertainty({ data, unit }) {
       <ResultDetails>
         {data.at_times?.length > 0 && (
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+            <table className="table table-numbers rbd-measure-table">
               <thead>
                 <tr><th>Time{unitWord(unit)}</th><th>Availability then</th><th>Mean availability to then</th></tr>
               </thead>
@@ -468,7 +468,7 @@ function Uncertainty({ data, unit }) {
         )}
         {sobol && (
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+            <table className="table table-numbers rbd-measure-table">
               <thead><tr><th>Input</th><th>First-order</th><th>Total</th></tr></thead>
               <tbody>
                 {(data.shares || []).map((r) => (

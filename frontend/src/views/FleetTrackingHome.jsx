@@ -176,7 +176,7 @@ export default function FleetTrackingHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(f) => (
-          <tr key={f.id} className="lib-row" onClick={rowOpen(navigate, pathOf(f.id))}>
+          <tr key={f.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(f.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(f.id)}>{itemName(f)}</RowLink>

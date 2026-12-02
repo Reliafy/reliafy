@@ -176,7 +176,6 @@
 .mf-l3-side > .mf-check > .mf-check-body { flex: none; }
 .mf-check-foot { flex: none; padding-top: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
 .mf-check-foot .muted-line { margin: 0; }
-.mf-check .mini-table { width: 100%; }
 
 /* L5: a table that scrolls inside its card, a panel beside it. */
 .detail-panel.mf-l5 {
@@ -218,9 +217,7 @@
 /* A card whose body scrolls inside it (tables, long lists). */
 .mf-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .mf-scroll:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
-.mf-scroll .mini-table,
-.mf-scroll .calc-table { width: 100%; }
-.mf-scroll thead th { position: sticky; top: 0; z-index: var(--z-raised); background: var(--bg-surface); }
+.mf-scroll thead th { position: sticky; top: 0; z-index: var(--z-raised); background: var(--table-head-bg); }
 .mf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mf-note { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
 .mf-note + .mf-note { padding-top: 0; }
@@ -234,7 +231,7 @@
   .mf-body .calc-side-rail { flex: 0 0 290px; width: auto; }
 }
 .mf-body .calc-main { min-height: 0; display: flex; flex-direction: column; }
-.mf-body .calc-main > .calc-table { flex: none; }
+.mf-body .calc-main > .table { flex: none; }
 .mf-body .calc-side-rail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-self: stretch; }
 /* Side cards keep their own height and the rail scrolls, so no card is cut
    off mid-line on a laptop screen. */
@@ -298,7 +295,6 @@
 .mf-unit { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; flex: 1 1 auto; }
 .joint-unit-sum { flex: none; margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .detail-panel .model-chars-card .model-chars-blives { display: block; padding: 0 var(--space-4) var(--space-3); }
-.mf-check .mini-table th, .mf-check .mini-table td { padding-left: 0; }
 .mf-joint-calc { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-4); }
 .mf-joint-calc .joint-enter { display: flex; flex-direction: column; gap: var(--space-2); }
 .mf-joint-calc .joint-enter .dist-field,

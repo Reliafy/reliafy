@@ -215,7 +215,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
               </p>
               {rows.length > 0 && (
                 <div className="fit2-hist maint-scroll">
-                  <table className="ml-params">
+                  <table className="table">
                     <thead><tr><th>When</th><th>What happened</th><th className="num">Age</th><th>Counts as</th><th><span className="sr-only">Use</span></th></tr></thead>
                     <tbody>
                       {rows.map((r, i) => {

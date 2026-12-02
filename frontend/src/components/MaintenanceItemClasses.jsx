@@ -344,7 +344,7 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
       </dl>
       <h3>Attributes</h3>
       {c.attributes.length === 0 ? <p className="lib-date">None yet: add the ratings items of this kind carry.</p> : (
-        <table className="lib-table">
+        <table className="table">
           <thead><tr><th>Attribute</th><th>Kind</th><th>From</th></tr></thead>
           <tbody>
             {c.attributes.map((a) => (
@@ -529,7 +529,7 @@ export function ManufacturersCard() {
         <p className="lib-date">Optional. A register of makers and the names they go by (KSB, K.S.B., KSB SE &amp; Co. KGaA), so
           items and parts typed in different ways count as one maker. Their typed manufacturer stays as it is.</p>
       ) : (
-        <table className="lib-table">
+        <table className="table">
           <thead><tr><th>Manufacturer</th><th>Also known as</th><th>Items</th><th>Parts</th><th /></tr></thead>
           <tbody>
             {makers.map((mk) => (

@@ -32,7 +32,7 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
         <p className="rim-tquiet">Every block with a covariate of the same name and unit takes these unless it sets its own
           below (or picks one of these under another name).</p>
         <div className="maint-scroll">
-          <table className="ml-params bcm-table">
+          <table className="table bcm-table">
             <thead><tr><th>Name</th><th>What it is</th><th>Unit</th><th>Value</th><th><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
               {rows.map((r, i) => (

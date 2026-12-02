@@ -194,7 +194,7 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
               download={`${download} — life model`} />
       )}
       <div className="maint-scroll">
-        <table className="ml-params fit2-numbers">
+        <table className="table fit2-numbers">
           <thead><tr><th />{bayes && <th className="num">Prior</th>}<th className="num">{bayes ? "Fitted" : "Value"} ({d.interval_label})</th></tr></thead>
           <tbody>
             {d.posterior.map((p) => (

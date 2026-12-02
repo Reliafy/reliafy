@@ -119,7 +119,7 @@ test("no roles: every entry in one flat list, nothing under More", async ({ page
   await open(page, "/systems/fmeca");
   await expect(page).toHaveURL(/\/asset-register$/);
   await expect(page.getByText("Pick an asset to open it in the Explorer.")).toBeVisible();
-  await expect(page.locator("tr.lib-row a.lib-name").first()).toHaveAttribute("href", /root=.*tab=fmea|tab=fmea.*root=/);
+  await expect(page.locator("tr.is-clickable a.lib-name").first()).toHaveAttribute("href", /root=.*tab=fmea|tab=fmea.*root=/);
   await expect(mainMenu(page).locator(".side-item.active")).toHaveText("Assets");
   // RCM studies are a page under Maintenance.
   await open(page, "/maintenance/rcm");
@@ -146,7 +146,7 @@ test("no roles: every entry in one flat list, nothing under More", async ({ page
   // A stale address that names one of the hidden tabs: the asset picked opens on Summary.
   await open(page, "/asset-register/explorer?tab=parts&scope=all");
   await expect(page).toHaveURL(/\/asset-register$/);
-  await page.locator("tr.lib-row a.lib-name").first().click();
+  await page.locator("tr.is-clickable a.lib-name").first().click();
   await expect(page).toHaveURL(/\/asset-register\/explorer\?.*root=/);
   await expect(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Parts and stock" })).toHaveCount(0);

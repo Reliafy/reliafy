@@ -72,7 +72,7 @@ function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
                     action={<button type="button" onClick={onNew}><PlusIcon /> New report</button>} />
       ) : (
         <div className="lib maint-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead>
               <tr>
                 <th style={{ width: "44%" }}>Report</th>
@@ -82,7 +82,7 @@ function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="lib-row" onClick={() => onOpen(r.id)}>
+                <tr key={r.id} className="is-clickable" onClick={() => onOpen(r.id)}>
                   <td>
                     <button type="button" className="linkish lib-name" onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}>
                       {r.title || "Untitled report"}
@@ -120,7 +120,7 @@ function SavedAnalyses() {
         <EmptyState card={false} title="No saved analyses yet" body={<>Run a <Link to="/strategy">Strategy</Link> tool and save its result.</>} />
       ) : (
         <div className="lib maint-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead>
               <tr>
                 <th style={{ width: "36%" }}>Analysis</th>
@@ -131,7 +131,7 @@ function SavedAnalyses() {
             </thead>
             <tbody>
               <SampleGroups rows={rows} cols={4} render={(a) => (
-                <tr key={a.id} className="lib-row" onClick={() => open(a.id)}>
+                <tr key={a.id} className="is-clickable" onClick={() => open(a.id)}>
                   <td>
                     <Link className="lib-name lib-link" to={`/strategy/analyses/${a.id}`} onClick={(e) => e.stopPropagation()}>
                       {itemName(a)}
@@ -180,7 +180,7 @@ function SharedLinks({ reports, inTeam }) {
           : "No shared links yet. Use the Share button on a model, diagram, forecast, analysis or report to get a link anyone can open."} />
       ) : (
         <div className="lib maint-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead>
               <tr>
                 <th style={{ width: "34%" }}>Shows</th>

@@ -347,7 +347,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
         </p>
       ) : (
         <ScrollCue className="rbd-design-scroll">
-          <table className="calc-table rbd-design-table">
+          <table className="table table-numbers rbd-design-table">
             <thead>
               <tr>
                 <th>Block</th>
@@ -626,7 +626,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
           </button>
         )}
       </div>
-      <table className="calc-table rbd-design-out">
+      <table className="table table-numbers rbd-design-out">
         <thead>
           <tr>
             <th>Block</th>

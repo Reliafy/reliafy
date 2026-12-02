@@ -74,7 +74,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
             <p className="muted-line">No saved diagram matches “{query}”.</p>
           ) : (
             <div className="rbd-sub-picker-rows" ref={body}>
-              <table className="lib-table">
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Name</th>
@@ -87,7 +87,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
                     <tr
                       key={r.id}
                       data-row={i}
-                      className={"lib-row" + (i === at ? " is-highlighted" : "")}
+                      className={"is-clickable" + (i === at ? " is-highlighted" : "")}
                       tabIndex={0}
                       aria-selected={i === at}
                       onMouseEnter={() => setHi(i)}

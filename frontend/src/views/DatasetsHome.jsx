@@ -132,7 +132,7 @@ export default function DatasetsHome() {
           <th key="a" style={{ width: 48 }}><span className="sr-only">Actions</span></th>,
         ]}
         render={(d) => (
-          <tr key={d.id} className="lib-row" onClick={rowOpen(navigate, datasetPath(d.id))}>
+          <tr key={d.id} className="is-clickable" onClick={rowOpen(navigate, datasetPath(d.id))}>
             <td>
               <div className="ds-name">
                 <span className="ds-ic"><FileIcon /></span>

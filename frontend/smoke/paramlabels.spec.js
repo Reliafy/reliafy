@@ -11,7 +11,7 @@ test("wear process: the block table labels every row by meaning", async ({ page,
   await open(page, `${await kindUrl(request, kind("wear-process"))}?tab=data`);
   const card = page.getByRole("region", { name: "As a block diagram’s wear block" });
   await expect(card.locator("td").first()).toBeVisible();
-  const labels = await card.locator("table.mini-table tr td:first-child").allTextContents();
+  const labels = await card.locator("table.table tr td:first-child").allTextContents();
   expect(labels).toContain("How it wears");
   expect(labels).toContain("Shape α (per hour)");
   expect(labels).toContain("Rate β (per mm)");

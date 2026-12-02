@@ -53,7 +53,7 @@ test("a component: a standby pump's failure modes together, and its chance of fa
   await expect(page).toHaveURL(/\/libraries\/nrc-inl-2020\/components\/motor-driven-pump-normally-standby$/);
   await expect(page.getByRole("heading", { name: PUMP })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How its modes combine" })).toBeVisible();
-  const modes = page.locator(".lib-table tbody tr");
+  const modes = page.locator("table.table tbody tr");
   await expect(modes).toHaveCount(5);
   await expect(modes.first()).toContainText("Fails to start");
   // Try it: 12 starts and 24 running hours over a year (the defaults filled in).

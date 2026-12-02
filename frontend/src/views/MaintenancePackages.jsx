@@ -101,7 +101,7 @@ export default function MaintenancePackages() {
         ) : shown.length === 0 ? (
           <p className="lib-date">No package matches.</p>
         ) : (
-          <div className="maint-scroll"><table className="lib-table">
+          <div className="maint-scroll"><table className="table">
             <thead><tr><th>Name</th><th>On</th><th>Timing</th><th>{planWords(workOrders).next}</th><th>Tasks</th><th>Status</th></tr></thead>
             <tbody>
               {shown.map((p) => <PackageRow key={p.id} p={p} navigate={navigate} />)}
@@ -116,7 +116,7 @@ export default function MaintenancePackages() {
 function PackageRow({ p, navigate }) {
   const wo = p.open_work_order;
   return (
-    <tr className="lib-row" onClick={rowOpen(navigate, packagePath(p.id))}>
+    <tr className="is-clickable" onClick={rowOpen(navigate, packagePath(p.id))}>
       <td>
         <RowLink to={packagePath(p.id)}>{p.name}</RowLink>
         {p.parent && <div className="lib-date">a layer on {p.parent.name}</div>}

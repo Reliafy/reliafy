@@ -421,7 +421,7 @@ export function CutSetTable({ result }) {
         <p className="muted-line">No cut sets of up to {cuts.max_order} events.</p>
       ) : (
         <ScrollCue className="ft-table-scroll">
-          <table className="calc-table ft-table ft-cuts">
+          <table className="table table-numbers ft-table ft-cuts">
             <thead>
               <tr>
                 <th>#</th>
@@ -545,7 +545,7 @@ export function ImportanceTable({ result }) {
     <div className="ft-section">
       <div className="rbd-section-head">Basic events: importance to the top event</div>
       <ScrollCue className="ft-table-scroll">
-        <table className="calc-table ft-table">
+        <table className="table table-numbers ft-table">
           <thead>
             <tr>
               <th>Basic event</th>

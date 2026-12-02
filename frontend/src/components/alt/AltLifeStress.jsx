@@ -216,7 +216,7 @@ function Side({ results, modelId, use, onUse, edited, state }) {
       </Panel>
       <ScrollCard title={modelId ? "Acceleration factor" : "Life at each tested level"}
                   sub={modelId ? "use ÷ each level" : null}>
-        <table className="mini-table">
+        <table className="table table-compact">
           <thead>
             <tr>
               <th>Tested at</th>

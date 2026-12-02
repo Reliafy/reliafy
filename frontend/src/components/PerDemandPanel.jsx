@@ -6,9 +6,9 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { Select } from "./ui/Controls.jsx";
 
-import { formatPercentDecimals } from "../format.js";
+import { demandPct, successRunReliability } from "../perDemand.js";
 const isCount = (v, min) => v !== "" && Number.isInteger(Number(v)) && Number(v) >= min;
-const pct = (v) => formatPercentDecimals(v, { decimals: v > 0.99 || v < 0.01 ? 2 : 1 });
+const pct = demandPct;
 
 // Per-demand (Binomial) reliability for one-shot and protective equipment,
 // where "reliability" is per demand, not over time. One count, or several
@@ -169,8 +169,8 @@ export default function PerDemandPanel({ onCreated, onBack }) {
 
       {entered && (rLower != null ? (
         <p className="muted-line mb-0">
-          Success run — {N} demand{N === 1 ? "" : "s"}, zero failures demonstrates
-          reliability <b>≥ {pct(rLower)}</b> at {nc}% confidence.
+          Success run — {N} demand{N === 1 ? "" : "s"}, zero failures: reliability{" "}
+          <b>{successRunReliability(rLower, nc)}</b>.
         </p>
       ) : (
         <p className="muted-line mb-0">

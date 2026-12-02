@@ -19,8 +19,8 @@
 .cal-block h3 { margin: 0 0 var(--space-2); font-size: var(--fs-16); }
 .cal-rule { margin: 0; padding-left: var(--space-5); line-height: 1.6; }
 .cal-rule .cal-unused { color: var(--text-secondary); }
-.cal-block .mini-table td, .cal-block .mini-table th { white-space: nowrap; }
-.cal-block .mini-table td:first-child { white-space: normal; min-width: 10rem; }
+.cal-block .table td, .cal-block .table th { white-space: nowrap; }
+.cal-block .table td:first-child { white-space: normal; min-width: 10rem; }
 .cal-now { border-top: 1px solid var(--border); padding-top: var(--space-6); }
 .cal-now-answer { margin: var(--space-3) 0; }
 .cal-best td { font-weight: 600; }

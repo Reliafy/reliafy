@@ -107,7 +107,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
 
   const table = rows.length > 0 && (
     <ScrollCard title="Failure modes" sub="mark how each is fixed" className="gp-card">
-      <table className="lib-table gp-table">
+      <table className="table gp-table">
         <thead>
           <tr>
             <th>Mode</th>

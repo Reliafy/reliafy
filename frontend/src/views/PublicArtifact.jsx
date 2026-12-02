@@ -96,7 +96,7 @@ function FleetView({ a }) {
       {(a.items || []).length > 0 && (
         <div className="card mt-4">
           <h2>Items</h2>
-          <table className="lib-table">
+          <table className="table">
             <thead>
               <tr>
                 <th>Item</th>
@@ -109,7 +109,7 @@ function FleetView({ a }) {
               {a.items.map((it) => {
                 const r = (f.per_item || []).find((p) => p.id === it.id) || {};
                 return (
-                  <tr key={it.id} className="lib-row">
+                  <tr key={it.id} className="is-clickable">
                     <td>{it.name}</td>
                     <td className="lib-n">{formatCount(it.current_use)}</td>
                     <td className="lib-n">{formatChance(r.prob_any)}</td>

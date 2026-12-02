@@ -34,15 +34,15 @@
   overflow: auto;
   margin-bottom: 0;
 }
-.preview-wrap.ds-allrows .preview-table thead th {
+.preview-wrap.ds-allrows .table thead th {
   position: sticky;
   top: 0;
   z-index: var(--z-raised);
   background: var(--bg-subtle);
 }
 /* The row numbers: quiet, narrow, right-aligned. */
-.ds-allrows .preview-table th:first-child,
-.ds-allrows .preview-table td:first-child {
+.ds-allrows .table th:first-child,
+.ds-allrows .table td:first-child {
   color: var(--text-secondary);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -58,7 +58,7 @@
   font-size: var(--fs-13);
 }
 /* Each column's type, under its name. */
-.preview-table .pv-type {
+.table .pv-type {
   display: block;
   font-size: var(--fs-12);
   font-weight: 400;
@@ -195,7 +195,7 @@
    sideways. */
 .ds-units-more { font-size: var(--fs-12); margin-top: 1px; }
 /* The name is what people scan: it keeps room, and a long unbroken one wraps. */
-.ds-lib .lib-table td:first-child, .ds-lib .lib-table th:first-child { min-width: 220px; }
+.ds-lib .table td:first-child, .ds-lib .table th:first-child { min-width: 220px; }
 .ds-lib .ds-row-link { overflow-wrap: anywhere; }
 .ds-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-dropdown); min-width: 260px;
   display: flex; flex-direction: column; background: var(--bg-surface); border: 1px solid var(--border);

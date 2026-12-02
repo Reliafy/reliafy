@@ -189,7 +189,7 @@ export default function ApiAccessPanel() {
           !creating && <p className="muted-line">No tokens yet.</p>
         ) : (
           <ScrollCue className="usage-table-wrap">
-            <table className="lib-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -202,7 +202,7 @@ export default function ApiAccessPanel() {
               </thead>
               <tbody>
                 {tokens.map((t) => (
-                  <tr key={t.id} className="lib-row">
+                  <tr key={t.id} className="is-clickable">
                     <td>{t.name}</td>
                     <td className="lib-date"><code>{t.prefix}…</code></td>
                     <td className="lib-date">

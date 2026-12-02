@@ -482,7 +482,7 @@ function PackagesHere({ scope, where, onOpen, version }) {
       {list && list.length === 0 && <EmptyState body="No packages here yet. Tick the tasks done on the same visit in What it needs, then Package selected…." />}
       {list && list.length > 0 && (
         <div className="maint-scroll">
-          <table className="lib-table pk-here">
+          <table className="table pk-here">
             <thead><tr><th>Package</th><th>How often</th><th>Trade</th><th>Tasks</th><th>Status</th></tr></thead>
             <tbody>
               {list.map((p) => (

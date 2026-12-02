@@ -79,7 +79,7 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
       {d && (
         <>
           <p className="zero-failure-answer">{d.answer}</p>
-          <table className="mini-table">
+          <table className="table table-compact table-numbers">
             <tbody>
               <tr><td>Reliability over {formatNumber(d.mission, { sig: 4 })}{u}</td><td>at least {formatPercentDecimals(d.reliability_lower, { decimals: 2 })}</td></tr>
               <tr><td>B10 life</td><td>at least {formatNumber(d.b10_lower, { sig: 4 })}{u}</td></tr>

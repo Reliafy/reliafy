@@ -1,5 +1,6 @@
 @import "./tokens.css";
 @import "./utilities.css";
+@import "./table.css";
 
 :root {
   --mono: var(--font-mono);
@@ -797,25 +798,11 @@ h6 {
   overflow-x: auto;
 }
 
-.demo-table-wrap .calc-table {
-  margin-top: 0;
+.demo-table-wrap .table {
   min-width: 420px;
 }
 
-.demo-table-wrap .calc-table .calc-row-label {
-  display: table-cell;
-  white-space: nowrap;
-}
-
-.demo-table-wrap .calc-table thead th:first-child {
-  text-align: left;
-}
-
-.demo-table-wrap .calc-table tr.demo-selected {
-  background: var(--accent-wash);
-}
-
-.demo-table-wrap .calc-table td.strategy-best {
+.demo-table-wrap .table td.strategy-best {
   background: var(--accent-subtle);
   color: var(--text);
   font-weight: 600;
@@ -1753,37 +1740,8 @@ h6 {
   -webkit-overflow-scrolling: touch;
 }
 
-.lib-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.lib-table thead th {
-  text-align: left;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-  font-weight: 500;
-  padding: 0 var(--space-3) var(--space-3);
-  border-bottom: 1px solid var(--border);
-}
-
-/* A column's unit on its own line under the heading ("Failure rate" / "per
-   million hours"), so a long unit never looks like a clipped heading. */
-.th-unit { display: block; font-weight: 400; white-space: nowrap; }
-
-.lib-row {
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.lib-row:hover td {
-  background: var(--accent-wash);
-}
-
 /* The sub-system picker (Select a saved RBD): search and sort above rows that scroll in the dialog;
    the row the arrow keys are on is tinted as a hovered one is. */
-.lib-row.is-highlighted td { background: var(--accent-wash); }
-.lib-row:focus-visible { outline-offset: -2px; }
 .rbd-sub-picker { display: flex; flex-direction: column; gap: var(--space-3); }
 .rbd-sub-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .rbd-sub-picker-bar.tablebar { margin: 0; }
@@ -1794,13 +1752,6 @@ h6 {
    indented a step per level, marked ↳. */
 .lib-row-under td:first-child { padding-left: calc(14px + var(--under, 1) * var(--space-6)); }
 .lib-row-under td:first-child .lib-name::before { content: "↳"; margin-right: var(--space-2); color: var(--text-tertiary); }
-
-.lib-row td {
-  padding: var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-14);
-  vertical-align: middle;
-}
 
 .lib-name {
   font-weight: 600;
@@ -1876,7 +1827,7 @@ a.lib-name:hover, a.lib-name:focus-visible { color: var(--accent-text); text-dec
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border);
 }
-.lib-table tbody .lib-group:first-child th {
+.table tbody .lib-group:first-child th {
   padding-top: var(--space-3);
 }
 
@@ -4059,38 +4010,6 @@ h1 .chip,
 }
 
 /* Multi-series at-t table */
-.calc-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin-bottom: var(--space-4);
-  font-variant-numeric: tabular-nums;
-}
-
-.calc-table th,
-.calc-table td {
-  text-align: right;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--fs-14);
-}
-
-.calc-table thead th {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.calc-table thead th:first-child {
-  font-family: inherit;
-}
-
-.calc-table .calc-row-label {
-  text-align: left;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 500;
-}
-
 /* Calculator */
 .calc-controls {
   display: flex;
@@ -4443,60 +4362,6 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   border-radius: var(--radius-md); color: var(--text); padding: var(--space-1) var(--space-2); font-size: var(--fs-14); font-family: inherit;
 }
 
-/* Coefficients table */
-.coef-table {
-  border-collapse: collapse;
-  width: 100%;
-  max-width: 540px;
-}
-
-.coef-table th,
-.coef-table td {
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-}
-
-.coef-table thead th {
-  color: var(--text-secondary);
-  font-weight: 600;
-  font-size: var(--fs-13);
-}
-
-.coef-table td {
-  font-weight: 600;
-}
-
-.coef-table .coef-name {
-  color: var(--accent-text);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Goodness-of-fit table */
-.gof-table {
-  border-collapse: collapse;
-  width: 100%;
-  max-width: 420px;
-}
-
-.gof-table th,
-.gof-table td {
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
-}
-
-.gof-table th {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.gof-table td {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
 /* Result header */
 .result-head {
   margin-bottom: var(--space-3);
@@ -4531,8 +4396,6 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   border-radius: var(--radius-md);
   margin-bottom: var(--space-5);
 }
-.preview-table thead th { position: sticky; top: 0; }
-
 /* Fit modal steps: one consistent vertical rhythm between sections instead
    of each sub-component contributing its own margin. */
 .fit-step { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -4627,30 +4490,6 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
-}
-
-.preview-table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: var(--fs-13);
-}
-
-.preview-table th,
-.preview-table td {
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-
-.preview-table tr:last-child td {
-  border-bottom: none;
-}
-
-.preview-table th {
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-weight: 600;
 }
 
 /* Column mapper */
@@ -5684,8 +5523,6 @@ select:disabled {
   .api-params td { border-top: none; }
   .api-params td.api-pdesc { grid-column: 1 / -1; width: auto; padding-top: 0; }
 }
-/* A wide table scrolls inside its card on a phone, not the page. */
-.table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 /* Client function reference: signature + the endpoint it maps to. */
 .api-fn-head { justify-content: space-between; gap: var(--space-3); }
@@ -7254,9 +7091,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .foot-links a { color: var(--text-secondary); text-decoration: none; }
 .foot-links a:hover { color: var(--accent-text); }
 
-/* Selected fleet row */
-.selected-row { background: var(--accent-subtle); }
-
 /* A muted one-line caption under a chart (how it was made). */
 .plot-caption {
   margin: var(--space-1-5) 0 0;
@@ -8299,13 +8133,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 
 /* ---- Accelerated Life Testing (ALT) ---- */
 .alt-model-pick { display: flex; gap: var(--space-4); flex-wrap: wrap; }
-.mini-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
-.mini-table th, .mini-table td {
-  text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--border);
-}
-.mini-table th { color: var(--text-secondary); font-weight: 600; }
-.mini-table td:last-child, .mini-table th:last-child { text-align: right; }
-
 /* Column mapping on the new-model Data step */
 .alt-map { display: flex; flex-direction: column; gap: var(--space-2); max-width: 620px; }
 .alt-map-row { display: flex; align-items: center; gap: var(--space-2); }
@@ -8393,11 +8220,9 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-avail-imp { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 /* The calculator's table of functions at t for several combinations (Calculator.jsx). */
 .calc-multi-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
-.calc-multi-scroll .calc-table { margin-bottom: 0; }
 .rbd-avail-imp-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
-.rbd-avail-imp-scroll .calc-table { margin-bottom: 0; min-width: 560px; }
-.rbd-avail-imp-scroll .calc-table th { white-space: nowrap; cursor: help; }
-.rbd-avail-imp-scroll .calc-table .calc-row-label { display: table-cell; white-space: nowrap; }
+.rbd-avail-imp-scroll .table { min-width: 560px; }
+.rbd-avail-imp-scroll .table th { white-space: nowrap; cursor: help; }
 .rbd-avail-pin { margin-left: var(--space-1-5); font-size: var(--fs-12); font-weight: 500; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 var(--space-1); }
 .rbd-avail-legend { margin: 0; padding-left: var(--space-4); font-size: var(--fs-12); color: var(--text-secondary); display: flex; flex-direction: column; gap: var(--space-0-5); }
 .rbd-avail-legend b { color: var(--text); font-weight: 600; }
@@ -8480,7 +8305,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-compare-table { margin-bottom: 0; }
 .rbd-compare-table th:first-child { text-align: left; }
 .rbd-compare-table td, .rbd-compare-table th { font-variant-numeric: tabular-nums; }
-.rbd-compare-table .calc-row-label { display: table-cell; white-space: nowrap; }
+.rbd-compare-table .calc-row-label { white-space: nowrap; }
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
 .rbd-compare-diff .muted { font-weight: 400; color: var(--text-secondary); }
 .rbd-compare-tag { display: inline-block; min-width: 16px; margin-right: var(--space-1-5); font-size: var(--fs-12); font-weight: 600; text-align: center; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -8503,7 +8328,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-improve-more { align-self: flex-start; }
 /* Narrow screens: the effects stay in view beside the lever (only the cost
    inputs, when open, make the table scroll). */
-.rbd-avail-imp-scroll .calc-table.rbd-improve-table { min-width: 0; }
+.rbd-avail-imp-scroll .table.rbd-improve-table { min-width: 0; }
 .rbd-improve-narrow { display: none; }
 @media (max-width: 620px) {
   .rbd-improve-table th, .rbd-improve-table td { padding: var(--space-1-5) var(--space-1); }
@@ -9198,8 +9023,8 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .xl-sheet-name b { color: var(--text); }
 .xl-dim { color: var(--text-secondary); font-size: var(--fs-13); }
 .xl-preview { overflow: auto; max-height: 300px; border: 1px solid var(--border); border-radius: var(--radius-md); }
-.xl-preview .preview-table td { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.xl-preview .preview-table tbody tr:hover td { background: var(--accent-subtle); }
+.xl-preview .table td { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.xl-preview .table tbody tr:hover td { background: var(--table-hover); }
 .xl-preview .xl-rn { color: var(--text-secondary); font-size: var(--fs-12); width: 2.4rem; text-align: right; background: var(--bg-subtle); font-variant-numeric: tabular-nums; }
 .xl-preview tr.xl-above td:not(.xl-rn) { color: var(--text-disabled); }
 .xl-preview tr.xl-head td { background: var(--accent-subtle); font-weight: 600; color: var(--accent-text); }
@@ -9330,17 +9155,14 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
   }
   /* ...and keep only the name, the key detail and Delete: a tap on the row
      opens it, and a long detail chip wraps rather than pushing Delete off. */
-  .lib-table .lib-opt,
+  .table .lib-opt,
   .lib-acts .act-open {
     display: none;
   }
-  .lib-table td .chip {
+  .table td .chip {
     white-space: normal;
     line-height: 1.35;
     padding-block: var(--space-0-5);
-  }
-  .lib-row td {
-    padding: var(--space-3) var(--space-3);
   }
   .lib-acts .act {
     width: 44px;
@@ -9529,7 +9351,7 @@ input.rbd-rename {
   display: inline-block; vertical-align: middle; width: 48px; height: 6px; margin-right: var(--space-2); border-radius: var(--radius-full);
   background: linear-gradient(90deg, var(--accent) calc(var(--share) * 100%), var(--border-subtle) 0);
 }
-.rbd-avail-imp-scroll .calc-table.rbd-sif-shares-table { min-width: 0; }
+.rbd-avail-imp-scroll .table.rbd-sif-shares-table { min-width: 0; }
 .rbd-avail-imp-scroll .rbd-sif-shares-table .calc-row-label { white-space: normal; }
 @media (max-width: 640px) {
   .rbd-sif-bar { display: none; }
@@ -9799,8 +9621,8 @@ main.content:focus { outline: none; }
   .fleet-bulk-bar .login-field { width: calc(50% - var(--space-2)); }
 }
 .fleet-items tr.selected td { background: var(--accent-subtle); }
-.lib-table .fleet-items-sel { width: 36px; text-align: center; }
-.fleet-compare .mini-table th[scope="row"] { color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
+.table .fleet-items-sel { width: 36px; text-align: center; }
+.fleet-compare .table th[scope="row"] { color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
 .fleet-items-tools button { white-space: normal; text-align: left; max-width: 100%; }
 
 /* Select's search box (searchable): the first row of the open list. */

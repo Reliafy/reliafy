@@ -405,7 +405,7 @@ function PathRankingCheck({ r }) {
     <CheckCard question="Which path shape fits the readings best?" term="AICc ranking" tone={ranking.tone}
                verdict={ranking.words}
                footer={<p className="muted-line">Every shape fitted to every item's readings; lower AICc is better, and the best is used.</p>}>
-      <table className="mini-table compare-table">
+      <table className="table table-compact table-numbers compare-table">
         <thead><tr><th>Path</th><th>ΔAICc</th><th>Verdict</th></tr></thead>
         <tbody>
           {ranking.rows.map((row) => (
@@ -495,7 +495,7 @@ function DataTab({ r, datasetId }) {
                    r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
                  ]} />
           <ScrollCard className="deg-crossings" title="Crossing times" sub="when each item's path reaches the threshold: the life model is fitted to these">
-            <table className="mini-table">
+            <table className="table table-compact">
               <thead><tr><th>Item</th><th className="mf-num">Readings</th><th className="mf-num">Crossing{u}</th></tr></thead>
               <tbody>
                 {units.map((x) => (
@@ -517,7 +517,7 @@ function DataTab({ r, datasetId }) {
       side={
         <>
           <ScrollCard title="Every parameter" className="deg-params">
-            <table className="mini-table">
+            <table className="table table-compact">
               <thead><tr><th>Parameter</th><th className="mf-num">Estimate</th></tr></thead>
               <tbody>
                 <tr className="deg-part"><th colSpan={2}>Life: {r.life_model?.distribution || "—"}</th></tr>
