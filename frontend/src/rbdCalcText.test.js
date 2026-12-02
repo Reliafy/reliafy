@@ -108,7 +108,9 @@ test("every result states its bounds, or why it has none", async () => {
   const on = boundsStatement({ band: { level: 0.9, uncertain: [{ id: "a" }] }, asked: true });
   assert.equal(on.bounds, true);
   assert.match(on.text, /90% one-sided lower bound/);
-  assert.match(on.text, /90% two-sided interval/);
+  assert.match(on.text, /chance of surviving get a 90% one-sided lower bound/);
+  assert.match(on.text, /shaded band is 90% two-sided/);
+  assert.match(boundsStatement({ band: null, asked: false }).text, /90% one-sided lower bound on lives and on reliability/);
   assert.match(boundsStatement({ band: { level: 0.9, uncertain: [] }, asked: true }).text, /^No bounds: every block's model was entered by hand/);
   // A saved, fitted AFT block isn't hand-entered.
   const aft = boundsStatement({ band: { level: 0.9, uncertain: [], fixed: [{ id: "b", label: "Seal", reason: "regression (covariate) model — kept at its fitted curve" }] }, asked: true });
@@ -146,4 +148,25 @@ test("up and down over a window add up to the window as shown", async () => {
   assert.deepEqual(upDownSplit(43800, 23.64), { down: "23.6", up: "43,776" });
   assert.deepEqual(upDownSplit(100, 0), { down: "0", up: "100" });
   assert.deepEqual(upDownSplit(100, 120), { down: "100", up: "0" });
+});
+
+test("a chance of surviving states its one-sided lower bound, its chance of failing the upper one", async () => {
+  const { reliabilityBoundOf, reliabilitySentence, failureSentence, reliabilityRow } = await import("./rbdCalcText.js");
+  const at = (ys) => ys[1];
+  // The one-sided bound along the curve (sf_bound), at the band's level.
+  const band = { level: 0.9, sf_lower: [1, 0.88, 0.7], sf_upper: [1, 0.97, 0.9], sf_bound: [1, 0.9123, 0.75] };
+  const b = reliabilityBoundOf(band, at);
+  assert.deepEqual(b, { value: 0.9123, level: 0.9 });
+  assert.equal(reliabilitySentence(b), "at least 0.9123, 90% one-sided");
+  assert.equal(failureSentence(b), "at most 8.8%, 90% one-sided");
+  assert.equal(reliabilityRow(b, "sf"), "≥ 0.9123 · 90% one-sided");
+  assert.equal(reliabilityRow(b, "ff"), "≤ 0.0877 · 90% one-sided");
+  // Never the old two-sided lower end, which sits below it (a 95% one-sided bound).
+  assert.ok(b.value > band.sf_lower[1]);
+  // A result saved before the rule: the two-sided band's lower end, at the level it really is.
+  assert.deepEqual(reliabilityBoundOf({ level: 0.9, sf_lower: [1, 0.88], sf_upper: [1, 0.97] }, at), { value: 0.88, level: 0.95 });
+  assert.equal(reliabilitySentence(reliabilityBoundOf({ level: 0.9, sf_lower: [1, 0.88] }, at)), "at least 0.88, 95% one-sided");
+  assert.equal(reliabilityBoundOf(null, at), null);
+  assert.equal(reliabilityBoundOf({ level: 0.9, sf_bound: [1, null] }, at), null);
+  assert.equal(reliabilitySentence(null), null);
 });

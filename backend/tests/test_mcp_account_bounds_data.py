@@ -219,6 +219,27 @@ def test_bounds_match_surpyval_exactly_at_the_requested_times(env):
         assert flo == pytest.approx(1 - hi, abs=1e-12) and fhi == pytest.approx(1 - lo, abs=1e-12)
 
 
+
+def test_the_reliability_to_quote_is_one_sided_lower(env):
+    """A chance of surviving gets a one-sided lower bound (the app's rule): SurPyval's bound="lower" at
+    alpha 0.1, the same as the lower end of the two-sided 80% interval, and above the old two-sided 90% one."""
+    saved = _saved_weibull(env)
+    times = [300.0, 1000.0, 2500.0]
+    out = _ok(_call(env.token[A], "analyse", {"action": "reliability_at", "model_id": saved["model_id"],
+                                              "times": times, "confidence": 0.9}))
+    ref = surpyval.Weibull.fit(x=TIMES, c=FLAGS)
+    one = np.ravel(ref.cb(np.array(times), on="sf", alpha_ci=0.1, bound="lower"))
+    eighty = ref.cb(np.array(times), on="sf", alpha_ci=0.2, bound="two-sided")
+    f_up = np.ravel(ref.cb(np.array(times), on="ff", alpha_ci=0.1, bound="upper"))
+    assert "one-sided" in out["bounds_note"]
+    for i, p in enumerate(out["points"]):
+        assert p["reliability_lower"] == pytest.approx(one[i], rel=1e-9)
+        assert p["reliability_lower"] == pytest.approx(eighty[i][0], rel=1e-6)
+        assert p["reliability_bounds"][0] <= p["reliability_lower"] <= p["reliability"]
+        assert p["failure_upper"] == pytest.approx(f_up[i], rel=1e-9)
+        assert p["failure_upper"] == pytest.approx(1 - p["reliability_lower"], abs=1e-9)
+
+
 def test_bounds_agree_with_the_apps_confidence_band(env):
     """The app's band endpoint and the MCP give the same numbers at the same times."""
     from backend.services import models as models_service

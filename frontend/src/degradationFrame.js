@@ -74,8 +74,11 @@ function valueAt(x, y, t) {
   return null;
 }
 
-// The reliability at a time with its band: { value, lower, upper, beyond }.
+// The reliability at a time with its band: { value, lower, upper, beyond, bound }.
 // ``beyond``: the time is past the curve's end (where 99% have failed).
+// ``bound``: the figure to state with it, by the app's rule for a chance of surviving: its
+// one-sided lower bound off the curves' one-sided curve (``life_lower``, at ``lifeBoundLevel``);
+// null on curves from before it, which show the band's two-sided ends instead.
 export function reliabilityAt(curves, t) {
   const time = Number(t);
   if (!hasCurve(curves) || !Number.isFinite(time) || time < 0) return null;
@@ -86,6 +89,7 @@ export function reliabilityAt(curves, t) {
     lower: curves.lower ? valueAt(x, curves.lower, time) : null,
     upper: curves.upper ? valueAt(x, curves.upper, time) : null,
     beyond: false,
+    bound: curves.life_lower ? valueAt(x, curves.life_lower, time) : null,
   };
 }
 

@@ -222,6 +222,10 @@ def test_points_with_conditional_age_and_bounds():
     cb = ref.cb_tvc([1000, 4000], s, alpha_ci=0.1, bound="two-sided")
     assert np.array([p["reliability_bounds"] for p in out["points"]]) == pytest.approx(cb)
     assert out["mean_life"] == pytest.approx(ref.mean_tvc(s))
+    # The bound to quote: one-sided lower (the app's rule), at least the two-sided interval's lower end.
+    low = np.ravel(ref.cb_tvc([1000, 4000], s, alpha_ci=0.1, bound="lower"))
+    assert [p["reliability_lower"] for p in out["points"]] == pytest.approx(low)
+    assert all(p["reliability_bounds"][0] <= p["reliability_lower"] <= p["reliability"] for p in out["points"])
 
 
 # ---- Readings ----------------------------------------------------------------

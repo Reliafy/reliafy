@@ -4,6 +4,7 @@
 import { formatNumber, formatPercent } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { windowWords } from "./lifeResults.js";
+import { LEVEL_TEXT } from "./levels.js";
 
 const MISSING = "—";
 // Below this a failure probability is rounding, not a result.
@@ -115,6 +116,44 @@ export function reliabilityBoundText(bound, level) {
   return `≥ ${(Number(bound) * 100).toFixed(2)}% · ${boundPct(Number(level) || 0.9)} one-sided`;
 }
 
+// A chance of surviving (the reliability at a time, the chance of no stoppage) and its lower
+// bound from the fitted blocks' draws, as the app's rule has it: the complement of a chance of
+// failing, so one-sided lower at the band's level (``band.sf_bound``), while the band drawn
+// stays two-sided. ``read(ys)`` reads one of the band's arrays at the time asked about. A result
+// from before the rule has only the two-sided band: its lower end, a lower bound at
+// (1 + level) / 2, is given at that level. ``{ value, level }``, or null with no bound.
+export function reliabilityBoundOf(band, read) {
+  if (!band) return null;
+  const lv = Number(band.level);
+  if (!(lv > 0 && lv < 1)) return null;
+  const at = (ys) => {
+    const v = Array.isArray(ys) ? read(ys) : null;
+    return v != null && Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : null;
+  };
+  const one = at(band.sf_bound);
+  if (one != null) return { value: one, level: lv };
+  const two = at(band.sf_lower);
+  return two != null ? { value: two, level: (1 + lv) / 2 } : null;
+}
+
+// Its sentence form: "at least 0.9123, 90% one-sided".
+export function reliabilitySentence(b) {
+  return b ? `at least ${formatReliability(b.value)}, ${boundPct(b.level)} one-sided` : null;
+}
+
+// The chance of failing it bounds, on the other side: "at most 8.77%, 90% one-sided".
+export function failureSentence(b) {
+  return b ? `at most ${formatProbability(1 - b.value)}, ${boundPct(b.level)} one-sided` : null;
+}
+
+// The row form under a figure: R(t) "≥ 0.9123 · 90% one-sided", F(t) "≤ 0.0877 · 90% one-sided".
+export function reliabilityRow(b, fn = "sf") {
+  if (!b) return null;
+  return fn === "sf"
+    ? `≥ ${formatReliability(b.value)} · ${boundPct(b.level)} one-sided`
+    : `≤ ${formatNumber(1 - b.value, { sig: 3 })} · ${boundPct(b.level)} one-sided`;
+}
+
 // Is the importance table at a different time from the one in "Evaluate at
 // t"? Compared at the four figures both are shown to, so a time typed as
 // shown never counts as different.
@@ -167,7 +206,7 @@ export function boundsStatement({ band, asked, reason = null }) {
     const lv = pct(band.level ?? 0.9);
     return {
       bounds: true,
-      text: `Bounds: lives (MTTF, B-lives, design life) get a ${lv} one-sided lower bound; reliability a ${lv} two-sided interval.`,
+      text: `Bounds: lives (MTTF, B-lives, design life) and the chance of surviving get a ${lv} one-sided lower bound; the shaded band is ${lv} two-sided.`,
     };
   }
   if (asked && band) {
@@ -194,14 +233,14 @@ export function boundsStatement({ band, asked, reason = null }) {
     return { bounds: false, text: "No bounds: this result was worked out without the confidence band, so it shows point values only." };
   }
   if (reason === "hand") {
-    return { bounds: false, text: "No bounds: the blocks' models were entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for a 90% one-sided lower bound on lives and a 90% two-sided interval on reliability." };
+    return { bounds: false, text: `No bounds: the blocks' models were entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for a ${LEVEL_TEXT} one-sided lower bound on lives and on reliability.` };
   }
   const why = reason === "mixed" ? "some blocks' models were entered by hand, so the band is off"
     : reason === "big" ? `the band is off by default on a diagram this size (over ${BAND_AUTO_MAX_BLOCKS} blocks), as it takes a while`
     : "the confidence band is off";
   return {
     bounds: false,
-    text: `No bounds: ${why}. Turn on Confidence band for a 90% one-sided lower bound on lives and a 90% two-sided interval on reliability.`,
+    text: `No bounds: ${why}. Turn on Confidence band for a ${LEVEL_TEXT} one-sided lower bound on lives and on reliability.`,
   };
 }
 

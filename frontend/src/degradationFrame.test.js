@@ -67,6 +67,10 @@ test("the curve is read at a time and at a reliability, with the band's ends", (
   assert.ok(Math.abs(r.value - 0.75) < 1e-9);
   assert.ok(Math.abs(r.lower - 0.65) < 1e-9);
   assert.ok(Math.abs(r.upper - 0.85) < 1e-9);
+  assert.equal(r.bound, null); // curves from before the rule: no one-sided curve
+  // With the one-sided curve, the stated bound is read off it (between the band's lower end and the value).
+  const one = reliabilityAt({ ...curves, life_lower: curves.lower.map((v, i) => (v + curves.sf[i]) / 2), life_level: 0.9 }, 250);
+  assert.ok(Math.abs(one.bound - 0.7) < 1e-9 && one.bound > one.lower && one.bound < one.value);
   assert.deepEqual(reliabilityAt(curves, 5000), { value: null, lower: null, upper: null, beyond: true });
   assert.equal(reliabilityAt(curves, -1), null);
   assert.equal(reliabilityAt(curves, "x"), null);

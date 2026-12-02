@@ -60,7 +60,8 @@ method bayes and prior {kind: library, record_id} (e.g. a motor-operated valve's
 library): on an exponential its gamma is the prior exactly (conjugate). On a maintenance position, maintenance models.link \
 with fit and baseline saves one and attaches it.
 - Weibull beta < 1 = infant mortality, ≈ 1 = random failures, > 1 = wear-out.
-- Every bound is at 90%: life quantities (B-lives, mean life, life left) one-sided lower, a chance of \
+- Every bound is at 90%: life quantities (B-lives, mean life, life left) and a chance of surviving (R(t), \
+no failure or stoppage over t: quote reliability_lower, lower_bound, survival_lower) one-sided lower, a chance of \
 failing one-sided upper, everything else (parameters, ratios, bands, forecast ranges) two-sided. Say the level \
 with each bound; a result's ci_level or confidence field gives it (95% on some fits saved before Nov 2026).
 - Read saved models: list kind models, get kind model (parameters with 90% CIs, goodness of fit, B-lives with \

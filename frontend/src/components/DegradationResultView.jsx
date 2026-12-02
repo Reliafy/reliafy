@@ -83,7 +83,7 @@ function pathTraces(r, xTitle, yTitle, tUnit, mUnit) {
 // chosen time's reading when there is one.
 function relTraces(curves, xTitle, rel, life, atTime) {
   const data = [];
-  if (curves.lower && curves.upper) data.push(...bandPair(curves.x, curves.lower, curves.upper, { name: "Confidence band" }));
+  if (curves.lower && curves.upper) data.push(...bandPair(curves.x, curves.lower, curves.upper, { name: `${pct(bandLevel(curves))}% confidence band (two-sided)` }));
   data.push(fitLine({ x: curves.x, y: curves.sf, name: "Reliability" }));
   const layout = {
     showlegend: false,
@@ -252,7 +252,11 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
               <Panel mode="inline" compact title={`Reliability at ${formatNumber(t)}${u}`}
                      facts={at.beyond ? [] : [{
                        key: "rel", label: "Best estimate", value: formatPercent(at.value, { sig: 3 }),
-                       bound: at.lower != null ? boundText({ lo: formatPercent(at.lower, { sig: 3 }), hi: formatPercent(at.upper, { sig: 3 }), level }) : null,
+                       // A chance of surviving: its one-sided lower bound (the app's rule); curves from
+                       // before it have only the plotted band, shown two-sided as it is.
+                       bound: at.bound != null ? boundText({ lo: formatPercent(at.bound, { sig: 3 }), level: os, side: "lower" })
+                         : at.lower != null ? boundText({ lo: formatPercent(at.lower, { sig: 3 }), hi: formatPercent(at.upper, { sig: 3 }), level }) : null,
+                       title: at.bound != null ? "At least this likely to survive to that time: a one-sided lower bound" : undefined,
                      }]}>
                 {at.beyond && <p className="mf-note">Past the curve's end, where 99% have failed.</p>}
               </Panel>
@@ -261,7 +265,8 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
           <p className="life-method">
             The design life is a one-sided {pct(os)}% lower bound on the time to that reliability
             {curves?.life_lower ? "" : ` (the lower end of the two-sided ${pct(level)}% band)`}, the cautious figure to plan with.
-            The band is the uncertainty in the population curve from tracking only {r.n_units ?? (r.units || []).length} items.
+            {curves?.life_lower ? ` The reliability at a time gets a one-sided ${pct(os)}% lower bound too (at least this likely to survive).` : ""}{" "}
+            The shaded band, two-sided {pct(level)}%, is the uncertainty in the population curve from tracking only {r.n_units ?? (r.units || []).length} items.
           </p>
         </>
       }

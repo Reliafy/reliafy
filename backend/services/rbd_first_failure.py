@@ -369,7 +369,8 @@ def _markov_band(graph, rbd, labels, state, resolve_model, grid, band: dict, tar
     fractions, times = ru.parse_targets(band)
     graphs, uncertain, fixed, kind = _drawn_graphs(graph, resolve_model, BAND_DRAWS)
     out: dict = {"level": level, "kind": kind, "n_draws": len(graphs) or BAND_DRAWS, "seed": BAND_SEED,
-                 "uncertain": uncertain, "fixed": fixed, "sf_lower": None, "sf_upper": None, "mttf": None,
+                 "uncertain": uncertain, "fixed": fixed, "sf_lower": None, "sf_upper": None,
+                 "sf_bound": None, "sf_bound_side": ru.LIFE_BOUND, "mttf": None,
                  "blife": None, **({"design_life": None} if target is not None else {})}
     if not graphs:
         return out
@@ -387,8 +388,11 @@ def _markov_band(graph, rbd, labels, state, resolve_model, grid, band: dict, tar
     samples = np.vstack(rows)
     n_grid, n_life = len(grid), len(life)
     on_grid, on_life, on_at = samples[:, :n_grid], samples[:, n_grid:n_grid + n_life], samples[:, n_grid + n_life:]
-    lower, upper = UncertaintyResult(samples=on_grid, nominal=None, n_draws=len(graphs)).interval(level)
+    drawn_grid = UncertaintyResult(samples=on_grid, nominal=None, n_draws=len(graphs))
+    lower, upper = drawn_grid.interval(level)
     out["sf_lower"], out["sf_upper"] = ra._clean(lower), ra._clean(upper)
+    # The stated chance of no stoppage gets a one-sided lower bound (the app's rule); the band stays two-sided.
+    out["sf_bound"] = ru.sf_bound(drawn_grid, level)
     out["mttf"] = ru._interval(np.asarray(means), level, life=True)
     out["blife"] = {"b10": ru._interval(ru._b_lives(life, on_life, 0.10), level, life=True),
                     "b50": ru._interval(ru._b_lives(life, on_life, 0.50), level, life=True)}

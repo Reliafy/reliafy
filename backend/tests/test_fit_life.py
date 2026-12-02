@@ -132,7 +132,14 @@ def test_a_refusal_still_carries_the_history(m, db):
     assert ctx["counts"] == {"failures": 1, "suspensions": 1} and len(ctx["rows"]) == 2 and ctx["method"] == "mle"
     plain = fit_life.fit(m, db, OWNERS, set(), new, data="class", method="mle", age=300)
     assert plain["plot"]["scatter"]["x"] and 0 < plain["at_age"]["reliability"] < 1
-    assert plain["at_age"]["lower"] < plain["at_age"]["reliability"] < plain["at_age"]["upper"]
+    # A chance of surviving: its 90% one-sided lower bound (the app's rule), at or above the plotted
+    # two-sided 90% band's lower end there, which is the 95% one-sided bound.
+    at = plain["at_age"]
+    assert at["bound"] == "lower" and at["upper"] is None and 0 < at["lower"] < at["reliability"]
+    import numpy as np
+
+    c = plain["curves"]
+    assert at["lower"] >= float(np.interp(300.0, c["x"], c["sf_lower"])) - 1e-3
 
 
 def test_a_prior_around_a_value_between_two_bounds(m, db):

@@ -166,9 +166,33 @@ def test_the_band_on_a_redundant_pair_brackets_its_exact_values():
         assert interval["bound_side"]  # a one-sided lower bound on lives (the app's rule)
     target = band["targets"]["reliability"][0]
     assert target["lower"] <= target["value"] <= target["upper"]
+    # The stated chance of no stoppage: a one-sided lower bound along the curve (the app's rule), between
+    # the old two-sided lower end and the exact value; the band drawn stays two-sided.
+    bound = np.asarray(band["sf_bound"], dtype=float)
+    assert band["sf_bound_side"] == "lower" and bound.shape == sf.shape
+    assert np.all(lo <= bound + 1e-12) and np.all(bound <= sf + 1e-9)
     # Reproducible: the same diagram gives the same band.
     again = ff.first_failure(g, resolve_model=lambda mid: {"model": fit} if mid == "m1" else None, band={"level": 0.9})
     assert again["band"]["mttf"] == band["mttf"]
+
+
+def test_the_one_sided_bound_on_no_stoppage_is_the_80_percent_bands_lower_end():
+    fit = surv.Exponential.fit(np.array([60.0, 80, 95, 110, 130, 150, 170, 200]))
+    g = _graph([_node("a", model=_saved_exp("m1", float(fit.params[0])), repair=_exp(0.1)),
+                _node("b", model=_saved_exp("m1", float(fit.params[0])), repair=_exp(0.1))],
+               [("input", "a"), ("input", "b"), ("a", "output"), ("b", "output")])
+
+    def run(level):
+        return ff.first_failure(g, resolve_model=lambda mid: {"model": fit} if mid == "m1" else None,
+                                band={"level": level, "times": [50.0]})
+
+    ninety, eighty = run(0.9), run(0.8)
+    bound = np.asarray(ninety["band"]["sf_bound"], dtype=float)
+    assert np.asarray(eighty["band"]["sf_lower"], dtype=float) == pytest.approx(bound, abs=1e-12)
+    # The target row at 50 h is the same bound, from the same draws.
+    row = ninety["band"]["targets"]["reliability"][0]
+    assert float(np.interp(50.0, ninety["time"], bound)) == pytest.approx(row["bound"], abs=5e-3)
+    assert row["bound"] >= row["lower"] - 1e-12
 
 
 def test_hand_entered_blocks_give_no_band_and_say_why():
