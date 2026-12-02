@@ -136,9 +136,9 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
               <li key={c} className="reading-z-item">
                 <Checkbox className="reading-z-pick" checked disabled={disabled} onChange={() => update((cur) => toggleZ(cur, c))}
                           label={c} />
-                <input className="units-input reading-z-unit" type="text" aria-label={`Unit of ${c}`} disabled={disabled}
-                       placeholder="unit (optional)" value={reading.z_units?.[c] || ""}
-                       onChange={(e) => { const u = e.target.value; update((cur) => ({ ...cur, z_units: { ...(cur.z_units || {}), [c]: u } })); }} />
+                <TextInput size="compact" className="reading-z-unit" aria-label={`Unit of ${c}`} disabled={disabled}
+                           placeholder="unit (optional)" value={reading.z_units?.[c] || ""}
+                           onChange={(e) => { const u = e.target.value; update((cur) => ({ ...cur, z_units: { ...(cur.z_units || {}), [c]: u } })); }} />
               </li>
             ))}
             {off.map((c) => (

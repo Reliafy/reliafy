@@ -10,6 +10,9 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { formatWithUnit } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // Health badge from a cached prediction: how worried should the owner be?
 export function healthBadge(pred) {
@@ -179,14 +182,12 @@ function AddMeasurementModal({ model, item, onClose, onAdded }) {
         </p>
       )}
       <div className="row gap-2">
-        <label className="login-field" style={{ flex: 1 }}>
-          <span>Time{unit ? ` (${unit})` : ""}</span>
-          <input type="number" step="any" value={t} onChange={(e) => setT(e.target.value)} autoFocus />
-        </label>
-        <label className="login-field" style={{ flex: 1 }}>
-          <span>Measurement{mUnit ? ` (${mUnit})` : ""}</span>
-          <input type="number" step="any" value={y} onChange={(e) => setY(e.target.value)} />
-        </label>
+        <Field label="Time">
+          <QuantityInput label={`Time${unit ? ` (${unit})` : ""}`} suffix={unit || null} value={t} onChange={setT} autoFocus />
+        </Field>
+        <Field label="Measurement">
+          <QuantityInput label={`Measurement${mUnit ? ` (${mUnit})` : ""}`} suffix={mUnit || null} value={y} onChange={setY} />
+        </Field>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
     </Modal>
@@ -240,21 +241,20 @@ function RegisterItemModal({ model, fleetId, onClose, onCreated }) {
         </div>
       }
     >
-      <label className="login-field">
-        <span>Item name</span>
-        <input type="text" value={name} placeholder="e.g. Truck 14 — front left"
-               onChange={(e) => setName(e.target.value)} />
-      </label>
+      <Field label="Item name">
+        <TextInput value={name} placeholder="e.g. Truck 14 — front left"
+                   onChange={(e) => setName(e.target.value)} />
+      </Field>
 
       <div className="trk-readings" role="group" aria-label="Initial measurements">
         <span className="trk-readings-h" id="trk-reg-t">Time{unit ? ` (${unit})` : ""}</span>
         <span className="trk-readings-h" id="trk-reg-y">Measurement{mUnit ? ` (${mUnit})` : ""}</span>
         {rows.map((r, idx) => (
-          <div className="login-field trk-readings-row" key={idx}>
-            <input type="number" step="any" value={r.t} aria-labelledby="trk-reg-t"
-                   onChange={(e) => setRow(idx, "t", e.target.value)} />
-            <input type="number" step="any" value={r.y} aria-labelledby="trk-reg-y"
-                   onChange={(e) => setRow(idx, "y", e.target.value)} />
+          <div className="trk-readings-row" key={idx}>
+            <TextInput type="number" step="any" inputMode="decimal" value={r.t} aria-labelledby="trk-reg-t"
+                       onChange={(e) => setRow(idx, "t", e.target.value)} />
+            <TextInput type="number" step="any" inputMode="decimal" value={r.y} aria-labelledby="trk-reg-y"
+                       onChange={(e) => setRow(idx, "y", e.target.value)} />
           </div>
         ))}
       </div>

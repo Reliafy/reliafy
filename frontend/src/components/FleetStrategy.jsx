@@ -5,6 +5,9 @@
 // 90% ranges, from the forecast's own simulation (backend/services/fleet_strategy.py).
 import Select from "./Select.jsx";
 import { CardHeader } from "./ui/Card.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
@@ -24,24 +27,26 @@ const OPTIONS = [
 export function FleetStrategyFields({ settings, unit, readOnly, onSetting }) {
   const kind = settings.strategy || "run_to_failure";
   const u = unit ? ` (${unit})` : "";
-  const field = (key, text, extra = {}) => (
-    <label className="login-field" style={{ width: 170 }}>
-      <span>{text}</span>
-      {readOnly ? <span>{blank(settings[key]) ? "—" : formatNumber(settings[key], { sig: 6 })}</span> : (
-        <input type="number" inputMode="decimal" min="0" step="any" value={settings[key] ?? ""}
-               onChange={(e) => onSetting(key, e.target.value === "" ? null : e.target.value)} {...extra} />
+  // A number with a unit (the age) is a QuantityInput; a cost carries its currency in the label.
+  const field = (key, text, extra = {}, suffix = null) => (
+    <Field label={text} className="fleet-fld-num">
+      {readOnly ? <span>{blank(settings[key]) ? "—" : formatNumber(settings[key], { sig: 6 })}</span> : suffix ? (
+        <QuantityInput label={text} suffix={suffix} min="0" value={settings[key] ?? ""}
+                       onChange={(text) => onSetting(key, text === "" ? null : text)} {...extra} />
+      ) : (
+        <TextInput type="number" inputMode="decimal" min="0" step="any" value={settings[key] ?? ""}
+                   onChange={(e) => onSetting(key, e.target.value === "" ? null : e.target.value)} {...extra} />
       )}
-    </label>
+    </Field>
   );
   return (
     <>
       <h3 className="fleet-assume-h">Maintenance strategy</h3>
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-        <label className="login-field" style={{ minWidth: 200 }}>
-          <span>Strategy</span>
+        <Field label="Strategy" className="fleet-fld-strategy">
           <Select value={kind} onChange={(v) => onSetting("strategy", v)} options={OPTIONS} disabled={readOnly} />
-        </label>
-        {kind === "age" && field("replace_at", `Replace at age${u}`, { placeholder: "required" })}
+        </Field>
+        {kind === "age" && field("replace_at", `Replace at age${u}`, { placeholder: "required" }, unit || null)}
         {field("failure_cost", costLabel("Cost of a failure", workspaceCurrency()), { placeholder: "optional" })}
         {kind === "age" && field("planned_cost", costLabel("Cost of a planned replacement", workspaceCurrency()),
                                  { placeholder: "optional" })}
@@ -60,14 +65,13 @@ export function FleetStrategyFields({ settings, unit, readOnly, onSetting }) {
 export function FailureCostField({ settings, readOnly, onSetting }) {
   const label = costLabel("Cost of a failure", workspaceCurrency());
   return (
-    <label className="login-field" style={{ width: 190 }}>
-      <span>{label}</span>
+    <Field label={label} className="fleet-fld-cost">
       {readOnly ? <span>{blank(settings.failure_cost) ? "—" : formatNumber(settings.failure_cost, { sig: 6 })}</span> : (
-        <input type="number" inputMode="decimal" min="0" step="any" value={settings.failure_cost ?? ""}
-               placeholder="optional" title="With it, the forecast adds what failures cost each year."
-               onChange={(e) => onSetting("failure_cost", e.target.value === "" ? null : e.target.value)} />
+        <TextInput type="number" inputMode="decimal" min="0" step="any" value={settings.failure_cost ?? ""}
+                   placeholder="optional" title="With it, the forecast adds what failures cost each year."
+                   onChange={(e) => onSetting("failure_cost", e.target.value === "" ? null : e.target.value)} />
       )}
-    </label>
+    </Field>
   );
 }
 

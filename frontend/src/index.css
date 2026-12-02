@@ -8244,6 +8244,14 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* #234: warranty limits, per-item conditions, the at-risk list. */
 .fleet-warranty { gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; margin-top: var(--space-2); }
 .fleet-warranty .muted-line { margin: 0; flex: 1 1 220px; }
+/* Fleet forecast settings: the text and drop-down fields' widths (number fields fit their numbers). */
+.field.fleet-fld-period { width: 130px; }
+.field.fleet-fld-cov { width: 190px; }
+.field.fleet-fld-select { min-width: 230px; }
+.field.fleet-fld-strategy { min-width: 200px; }
+.field.fleet-fld-num { width: 170px; }
+.field.fleet-fld-cost { width: 190px; }
+.field.fleet-fld-spares { min-width: 150px; }
 .fleet-items-scroll { overflow-x: auto; max-width: 100%; }
 .fleet-items-scroll .sel-trigger { min-width: 0; }
 /* Items table (#311): editable cells that look editable; the item column takes
@@ -9131,6 +9139,8 @@ main.content:focus { outline: none; }
 .fleet-import-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
   flex-wrap: wrap; margin-bottom: var(--space-3); }
 .fleet-import-paste { width: 100%; }
+.field.fleet-import-pick { width: 220px; }
+.field.fleet-import-ageunit { margin-top: var(--space-2); }
 .fleet-import-paste textarea { width: 100%; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-13);
   box-sizing: border-box; }
 .fleet-import-file { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -9145,7 +9155,7 @@ main.content:focus { outline: none; }
 .fleet-items-tools { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 .fleet-bulk-bar { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-2);
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--accent-subtle); font-size: var(--fs-14); }
-.fleet-bulk-bar .login-field { width: 150px; margin: 0; }
+.fleet-bulk-bar .field { margin: 0; }
 .fleet-bulk-bar b { align-self: center; }
 .fleet-compare { margin-top: var(--space-4); }
 .fleet-compare table { min-width: 560px; }
@@ -9153,7 +9163,6 @@ main.content:focus { outline: none; }
 @media (max-width: 520px) {
   .fleet-import-map .alt-map-row { flex-wrap: wrap; }
   .fleet-import-map .alt-map-k { flex: 1 1 100%; }
-  .fleet-bulk-bar .login-field { width: calc(50% - var(--space-2)); }
 }
 .table .fleet-items-sel { width: 36px; text-align: center; }
 .fleet-compare .table th[scope="row"] { color: var(--text-secondary); font-weight: 600; white-space: nowrap; }

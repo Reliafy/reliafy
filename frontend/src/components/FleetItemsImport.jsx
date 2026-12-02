@@ -17,6 +17,8 @@ import {
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextArea } from "./ui/Controls.jsx";
 
 const PREVIEW_ROWS = 5;
 
@@ -146,12 +148,12 @@ export default function FleetItemsImport({
       </div>
 
       {mode === "paste" && (
-        <label className="login-field fleet-import-paste">
-          <span>Paste rows from Excel or a CSV: a name and the current use{u} for each item, a header row optional</span>
-          <textarea rows={6} value={text} spellCheck={false} autoFocus
+        <Field className="fleet-import-paste"
+               label={`Paste rows from Excel or a CSV: a name and the current use${u} for each item, a header row optional`}>
+          <TextArea rows={6} value={text} spellCheck={false} autoFocus
                     placeholder={"Pump\tHours\nPU-01\t12500\nPU-02\t8300"}
                     onChange={(e) => { setText(e.target.value); setMapping(null); }} />
-        </label>
+        </Field>
       )}
       {mode === "file" && (
         <div className="fleet-import-file">
@@ -169,15 +171,14 @@ export default function FleetItemsImport({
                    aria-label="Items file" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
           </div>
           {workbook && workbook.sheets.length > 1 && (
-            <label className="login-field" style={{ width: 220 }}>
-              <span>Sheet</span>
+            <Field label="Sheet" className="fleet-import-pick">
               <Select value={workbook.sheet}
                       options={workbook.sheets.map((s) => ({ value: s.name, label: s.name, hint: `${s.rows} rows` }))}
                       onChange={(name) => {
                         setWorkbook((w) => ({ ...w, sheet: name }));
                         readSheet(workbook.file, workbook.sheets.find((s) => s.name === name));
                       }} />
-            </label>
+            </Field>
           )}
         </div>
       )}
@@ -206,11 +207,10 @@ export default function FleetItemsImport({
             ))}
           </div>
           {ageCol >= 0 && modelCal && (
-            <label className="login-field" style={{ width: 220, marginTop: "0.6rem" }}>
-              <span>Ages in the file are in</span>
+            <Field label="Ages in the file are in" className="fleet-import-pick fleet-import-ageunit">
               <Select value={fromUnit || modelCal} onChange={setAgeUnit}
                       options={CONVERTIBLE_UNITS.map((x) => ({ value: x, label: x, hint: x === modelCal ? "the model's unit" : undefined }))} />
-            </label>
+            </Field>
           )}
           {ageCol >= 0 && !modelCal && unit && (
             <p className="muted-line">Ages are read in the model's unit ({unit}).</p>

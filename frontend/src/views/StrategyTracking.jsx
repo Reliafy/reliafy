@@ -24,6 +24,8 @@ import { atLevel, crossingBound, twoSidedFor } from "../lifeBound.js";
 import Loading from "../components/ui/Loading.jsx";
 import { formatDecimals } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
 
 // One-sided levels for the lower bound on the crossing time (a life bound: 90% by default).
 const CONFIDENCE_LEVELS = [
@@ -250,14 +252,12 @@ export default function StrategyTracking() {
           />
           {!(selected.read_only ?? selected.is_sample) && (
             <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
-              <label className="login-field" style={{ flex: 1 }}>
-                <span>New reading — time{unit ? ` (${unit})` : ""}</span>
-                <input type="number" step="any" value={mt} onChange={(e) => setMt(e.target.value)} />
-              </label>
-              <label className="login-field" style={{ flex: 1 }}>
-                <span>Measurement{mUnit ? ` (${mUnit})` : ""}</span>
-                <input type="number" step="any" value={my} onChange={(e) => setMy(e.target.value)} />
-              </label>
+              <Field label="New reading — time">
+                <QuantityInput label={`New reading — time${unit ? ` (${unit})` : ""}`} suffix={unit || null} value={mt} onChange={setMt} />
+              </Field>
+              <Field label="Measurement">
+                <QuantityInput label={`Measurement${mUnit ? ` (${mUnit})` : ""}`} suffix={mUnit || null} value={my} onChange={setMy} />
+              </Field>
               <button onClick={onAddMeasurement} disabled={adding || mt === "" || my === ""}>
                 {adding ? "Predicting…" : "Add & re-predict"}
               </button>

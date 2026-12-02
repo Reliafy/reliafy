@@ -18,7 +18,8 @@ import "./MeasurementViews.css";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 import { formatDecimals } from "../format.js";
 import LoadFailed from "./LoadFailed.jsx";
@@ -63,14 +64,14 @@ export function ConsumableUseModal({ consumable: c, onClose, onDone }) {
                  ...(c.part ? { part_id: c.part.id } : { name: c.name, unit: c.unit }),
                })).consumable)}>
       <Field label={`How much${c.unit ? ` (${c.unit})` : ""}`}>
-        <input type="number" inputMode="decimal" step="any" min="0" autoFocus value={qty} onChange={(e) => setQty(e.target.value)} />
+        <QuantityInput label={`How much${c.unit ? ` (${c.unit})` : ""}`} suffix={c.unit || null} min="0" autoFocus value={qty} onChange={setQty} />
       </Field>
       <Field label="Added on"><DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} /></Field>
       <Field label="Cost (optional)">
-        <input type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)}
-               placeholder={unitCost != null && n > 0 ? `${formatDecimals(n * unitCost, { min: 2, max: 2 })} at ${unitCost} each` : ""} />
+        <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)}
+                   placeholder={unitCost != null && n > 0 ? `${formatDecimals(n * unitCost, { min: 2, max: 2 })} at ${unitCost} each` : ""} />
       </Field>
-      <Field label="Note (optional)" text={note}><input value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
+      <Field label="Note (optional)" text={note}><TextInput value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
       <p className="lib-date">{stockText(c)}.</p>
     </FormModal>
   );
@@ -126,9 +127,9 @@ export function AddConsumableModal({ position, onClose, onDone }) {
       )}
       {mode === "new" && (
         <>
-          <Field label="Name" text={name}><input value={name} autoFocus placeholder="e.g. Pool salt" onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="Counted in"><input value={unit} placeholder="kg, L, mL, bags" onChange={(e) => setUnit(e.target.value)} /></Field>
-          <Field label="Cost of one (optional)"><input type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+          <Field label="Name" text={name}><TextInput value={name} autoFocus placeholder="e.g. Pool salt" onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="Counted in"><TextInput value={unit} placeholder="kg, L, mL, bags" onChange={(e) => setUnit(e.target.value)} /></Field>
+          <Field label="Cost of one (optional)"><TextInput type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
         </>
       )}
     </FormModal>

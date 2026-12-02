@@ -26,7 +26,9 @@ import FleetItemsImport, { runningUnitsLabel, useRunningUnits } from "../compone
 import { mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox } from "../components/ui/Controls.jsx";
+import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
+import Field from "../components/ui/Field.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
@@ -63,12 +65,13 @@ const coerce = (field, raw) =>
 // One covariate (regression) or stress (ALT) input (#234): a number box, or
 // the model's levels for a categorical covariate. Blank = the default shown.
 // ``compact`` (an item's cell) shows the inherited value alone, greyed.
-function CovariateInput({ field, value, placeholder, disabled, onChange, className, compact = false }) {
+function CovariateInput({ field, value, placeholder, disabled, onChange, className, compact = false, ariaLabel }) {
   const inherited = blank(placeholder) ? null : compact ? String(placeholder) : `default (${placeholder})`;
   if (field.type !== "number" && (field.options || []).length) {
     return (
       <Select
         value={blank(value) ? "" : String(value)}
+        ariaLabel={ariaLabel}
         onChange={(v) => onChange(v)}
         disabled={disabled}
         placeholder={inherited || "choose…"}
@@ -80,11 +83,12 @@ function CovariateInput({ field, value, placeholder, disabled, onChange, classNa
     );
   }
   return (
-    <input className={className} type={field.type === "number" ? "number" : "text"} step="any"
-           value={blank(value) ? "" : value}
-           placeholder={inherited || "required"}
-           disabled={disabled}
-           onChange={(e) => onChange(coerce(field, e.target.value))} />
+    <TextInput className={className} type={field.type === "number" ? "number" : "text"} step="any"
+               size={compact ? "compact" : undefined} aria-label={ariaLabel}
+               value={blank(value) ? "" : value}
+               placeholder={inherited || "required"}
+               disabled={disabled}
+               onChange={(e) => onChange(coerce(field, e.target.value))} />
   );
 }
 
@@ -452,26 +456,25 @@ export default function FleetForecastPage() {
       {formOpen && (
         <div className="card">
           <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-            <label className="login-field" style={{ width: 190 }}>
-              <span>Usage per {settingsWord}{unit ? ` (${unit})` : ""}</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={usageInputValue(settings.default_rate)}
-                     placeholder="required" required aria-invalid={noUsage > 0}
-                     aria-describedby={noUsage > 0 ? "fleet-usage-missing" : undefined}
-                     onChange={(e) => setSetting("default_rate", e.target.value)} />
-            </label>
-            <label className="login-field" style={{ width: 110 }}>
-              <span>Horizon</span>
-              <input type="number" inputMode="decimal" min="1" max="120" value={settings.periods ?? 12}
-                     onChange={(e) => setSetting("periods", e.target.value)} />
-            </label>
-            <label className="login-field" style={{ width: 130 }}>
-              <span>Period</span>
-              <input type="text" value={periodDraft ?? settings.period_label ?? "months"} list="fleet-period-options"
-                     onChange={(e) => setPeriod(e.target.value)} onBlur={() => setPeriodDraft(null)} />
+            <Field label={`Usage per ${settingsWord}`}>
+              <QuantityInput label={`Usage per ${settingsWord}${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0"
+                             value={usageInputValue(settings.default_rate)}
+                             placeholder="required" required invalid={noUsage > 0}
+                             aria-describedby={noUsage > 0 ? "fleet-usage-missing" : undefined}
+                             onChange={(text) => setSetting("default_rate", text)} />
+            </Field>
+            <Field label="Horizon">
+              <QuantityInput label="Horizon" suffix={settings.period_label || "months"} chars={4} min="1" max="120"
+                             value={settings.periods ?? 12}
+                             onChange={(text) => setSetting("periods", text)} />
+            </Field>
+            <Field label="Period" className="fleet-fld-period">
+              <TextInput value={periodDraft ?? settings.period_label ?? "months"} list="fleet-period-options"
+                         onChange={(e) => setPeriod(e.target.value)} onBlur={() => setPeriodDraft(null)} />
               <datalist id="fleet-period-options">
                 {["days", "weeks", "months", "quarters", "years"].map((p) => <option key={p} value={p} />)}
               </datalist>
-            </label>
+            </Field>
           </div>
           {periodNote && <p className="hint mb-0" data-testid="fleet-period-note">{periodNote}</p>}
           {noUsage > 0 && (
@@ -503,11 +506,10 @@ export default function FleetForecastPage() {
               </p>
               <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
                 {fields.map((f) => (
-                  <label key={f.name} className="login-field" style={{ width: 190 }}>
-                    <span>{fieldLabel(f)}</span>
+                  <Field key={f.name} label={fieldLabel(f)} className="fleet-fld-cov">
                     <CovariateInput field={f} value={fleetCovariates[f.name]} placeholder={f.default}
                                     onChange={(v) => setFleetCovariate(f.name, v)} />
-                  </label>
+                  </Field>
                 ))}
               </div>
             </>
@@ -516,21 +518,19 @@ export default function FleetForecastPage() {
           <ResultDetails summary="Advanced">
             <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
               {!repairable && (
-                <label className="login-field" style={{ minWidth: 230 }}>
-                  <span>Counting method</span>
+                <Field label="Counting method" className="fleet-fld-select">
                   <Select value={settings.method || "renewals"} onChange={(v) => setSetting("method", v)}
                           options={byConditions
                             ? METHOD_OPTIONS.map((o) => (o.value === "renewals"
                               ? { ...o, disabled: true, hint: "Each item is forecast at its own conditions: first failures only." }
                               : o))
                             : METHOD_OPTIONS} />
-                </label>
+                </Field>
               )}
-              <label className="login-field" style={{ minWidth: 250 }}>
-                <span>Usage rate</span>
+              <Field label="Usage rate" className="fleet-fld-select">
                 <Select value={settings.rate_source || "manual"} onChange={(v) => setSetting("rate_source", v)}
                         options={RATE_SOURCE_OPTIONS} />
-              </label>
+              </Field>
             </div>
             {repairable && (
               <p className="rs-note">
@@ -541,16 +541,16 @@ export default function FleetForecastPage() {
             )}
             {single && !repairable && (
               <div className="row fleet-warranty">
-                <label className="login-field" style={{ width: 200 }}>
-                  <span>Warranty: use{unit ? ` (${unit})` : ""}</span>
-                  <input type="number" inputMode="decimal" min="0" step="any" value={settings.warranty_use ?? ""} placeholder="no limit"
-                         onChange={(e) => setSetting("warranty_use", e.target.value === "" ? null : e.target.value)} />
-                </label>
-                <label className="login-field" style={{ width: 200 }}>
-                  <span>Warranty: {settings.period_label || "periods"} in service</span>
-                  <input type="number" inputMode="decimal" min="0" step="any" value={settings.warranty_periods ?? ""} placeholder="no limit"
-                         onChange={(e) => setSetting("warranty_periods", e.target.value === "" ? null : e.target.value)} />
-                </label>
+                <Field label="Warranty: use">
+                  <QuantityInput label={`Warranty: use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0"
+                                 value={settings.warranty_use ?? ""} placeholder="no limit"
+                                 onChange={(text) => setSetting("warranty_use", text === "" ? null : text)} />
+                </Field>
+                <Field label="Warranty: time in service">
+                  <QuantityInput label={`Warranty: ${settings.period_label || "periods"} in service`} suffix={settings.period_label || "periods"}
+                                 min="0" value={settings.warranty_periods ?? ""} placeholder="no limit"
+                                 onChange={(text) => setSetting("warranty_periods", text === "" ? null : text)} />
+                </Field>
                 <p className="muted-line">
                   Failures after an item's warranty ends (whichever limit comes first) aren't counted.
                   {forecast.out_of_warranty
@@ -691,21 +691,19 @@ export default function FleetForecastPage() {
           {!readOnly && selected.size > 0 && (
             <div className="fleet-bulk-bar" role="group" aria-label="Change the selected items" data-testid="fleet-bulk-bar">
               <b>{selected.size} selected</b>
-              <label className="login-field">
-                <span>Current use{unit ? ` (${unit})` : ""}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={bulk.current_use}
-                       onChange={(e) => setBulk((b) => ({ ...b, current_use: e.target.value }))}
-                       onKeyDown={(e) => e.key === "Enter" && setForSelected("current_use")} />
-              </label>
+              <Field label="Current use" size="compact">
+                <QuantityInput label={`Current use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0" value={bulk.current_use}
+                               onChange={(text) => setBulk((b) => ({ ...b, current_use: text }))}
+                               onKeyDown={(e) => e.key === "Enter" && setForSelected("current_use")} />
+              </Field>
               <button className="secondary sm" onClick={() => setForSelected("current_use")} disabled={bulk.current_use === ""}>
                 Set
               </button>
-              <label className="login-field">
-                <span>Own rate a {settingsWord}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={bulk.rate} placeholder="blank: fleet's"
-                       onChange={(e) => setBulk((b) => ({ ...b, rate: e.target.value }))}
-                       onKeyDown={(e) => e.key === "Enter" && setForSelected("rate")} />
-              </label>
+              <Field label={`Own rate a ${settingsWord}`} size="compact">
+                <QuantityInput label={`Own rate a ${settingsWord}`} suffix={unit || null} min="0" value={bulk.rate} placeholder="blank: fleet's"
+                               chars={9} onChange={(text) => setBulk((b) => ({ ...b, rate: text }))}
+                               onKeyDown={(e) => e.key === "Enter" && setForSelected("rate")} />
+              </Field>
               <button className="secondary sm" onClick={() => setForSelected("rate")}>Set</button>
               <button className="secondary sm danger" onClick={() => replaceItems(removeSelected(items, selected))}>
                 Remove {selected.size}
@@ -761,7 +759,7 @@ export default function FleetForecastPage() {
                         {readOnly ? (
                           <span className="fleet-item-name">{it.name}</span>
                         ) : (
-                          <input className="cell-input fleet-item-name" type="text" value={it.name}
+                          <TextInput size="compact" className="cell-input fleet-item-name" type="text" value={it.name}
                                  placeholder="e.g. Truck 07" aria-label="Item name"
                                  onChange={(e) => setItem(idx, "name", e.target.value)} />
                         )}
@@ -769,7 +767,7 @@ export default function FleetForecastPage() {
                       {hasCounts && (
                         <td className="num">
                           {readOnly ? asText(it.count ?? 1) : (
-                            <input className="cell-input" type="number" inputMode="numeric" min="1" step="1"
+                            <TextInput size="compact" className="cell-input" type="number" inputMode="numeric" min="1" step="1"
                                    value={it.count ?? 1} aria-label={`Units of ${it.name || "item"}`}
                                    onChange={(e) => setItem(idx, "count", e.target.value === "" ? null : e.target.value)} />
                           )}
@@ -792,14 +790,14 @@ export default function FleetForecastPage() {
                       )}
                       <td className="num">
                         {readOnly ? asText(it.current_use) : (
-                          <input className="cell-input" type="number" inputMode="decimal" min="0" step="any" value={it.current_use}
+                          <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any" value={it.current_use}
                                  aria-label={`Current use of ${it.name || "item"}`}
                                  onChange={(e) => setItem(idx, "current_use", e.target.value)} />
                         )}
                       </td>
                       <td className="num">
                         {readOnly ? asText(it.rate) : (
-                          <input className="cell-input" type="number" inputMode="decimal" min="0" step="any"
+                          <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any"
                                  value={it.rate ?? ""} placeholder="—"
                                  aria-label={`Own usage rate of ${it.name || "item"}`}
                                  title={`Blank uses the fleet's ${asText(settings.default_rate || 0)} per ${settingsWord}`}
@@ -816,6 +814,7 @@ export default function FleetForecastPage() {
                       {fields.map((f) => (
                         <td key={f.name}>
                           <CovariateInput field={f} className="cell-input" value={it.covariates?.[f.name]}
+                                          ariaLabel={`${fieldLabel(f)} of ${it.name || "item"}`}
                                           placeholder={fleetDefault(f)} disabled={readOnly} compact
                                           onChange={(v) => setItemCovariate(idx, f.name, v)} />
                         </td>
@@ -823,8 +822,9 @@ export default function FleetForecastPage() {
                       {showService && (
                         <td className="num">
                           {readOnly ? asText(it.service_periods) : (
-                            <input className="cell-input" type="number" inputMode="decimal" min="0" step="any"
+                            <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any"
                                    value={it.service_periods ?? ""} placeholder="from use ÷ rate"
+                                   aria-label={`Time in service of ${it.name || "item"}`}
                                    title="How long the item has been in service; blank estimates it from its use at its rate."
                                    onChange={(e) => setItem(idx, "service_periods", e.target.value === "" ? null : e.target.value)} />
                           )}
@@ -833,8 +833,9 @@ export default function FleetForecastPage() {
                       {repairable && (
                         <td className="num">
                           {readOnly ? asText(it.next_service_at) : (
-                            <input className="cell-input" type="number" inputMode="decimal" min="0" step="any"
+                            <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any"
                                    value={it.next_service_at ?? ""} placeholder="—"
+                                   aria-label={`Next service of ${it.name || "item"}`}
                                    title={`The use${unit ? ` (${unit})` : ""} the item is next serviced at`}
                                    onChange={(e) => setItem(idx, "next_service_at", e.target.value === "" ? null : e.target.value)} />
                           )}

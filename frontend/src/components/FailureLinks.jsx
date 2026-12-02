@@ -5,7 +5,8 @@ import { saveErrorText } from "../confirm.js";
 import { filterChoices, linkChoices, linkSectionTitle } from "../explorerRcm.js";
 import { FUNCTION_MAX } from "../rcmWorksheet.js";
 import "./FailureLinks.css";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import { InlineError } from "./ui/Callout.jsx";
@@ -264,30 +265,30 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
                  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setForm(null); }
                }}>
             <h4>New functional failure</h4>
-            <label className="fl-f"><span>Position</span>
+            <Field size="compact" label="Position">
               <Select value={form.position_id} disabled={busy}
                       onChange={(e) => setForm({ ...form, position_id: e.target.value,
                         function_id: groups.find((g) => g.id === e.target.value)?.functions[0]?.id || "" })}>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </Select>
-            </label>
-            <label className="fl-f"><span>Function</span>
+            </Field>
+            <Field size="compact" label="Function">
               <Select value={newFunction ? "" : form.function_id} disabled={busy}
                       onChange={(e) => setForm({ ...form, function_id: e.target.value })}>
                 {formGroup?.functions.map((f) => <option key={f.id} value={f.id}>{shorter(f.text, 60)}</option>)}
                 <option value="">New function…</option>
               </Select>
-            </label>
+            </Field>
             {newFunction && (
-              <label className="fl-f"><span>What must it do?</span>
-                <input type="text" className="ctl" value={form.function_text} maxLength={FUNCTION_MAX} disabled={busy}
-                       onChange={(e) => setForm({ ...form, function_text: e.target.value })} autoFocus />
-              </label>
+              <Field size="compact" label="What must it do?">
+                <TextInput value={form.function_text} maxLength={FUNCTION_MAX} disabled={busy}
+                           onChange={(e) => setForm({ ...form, function_text: e.target.value })} autoFocus />
+              </Field>
             )}
-            <label className="fl-f"><span>How does it fail to do it?</span>
-              <input type="text" className="ctl" value={form.text} disabled={busy} onChange={(e) => setForm({ ...form, text: e.target.value })}
-                     autoFocus={!newFunction} />
-            </label>
+            <Field size="compact" label="How does it fail to do it?">
+              <TextInput value={form.text} disabled={busy} onChange={(e) => setForm({ ...form, text: e.target.value })}
+                         autoFocus={!newFunction} />
+            </Field>
             <div className="fl-new-acts">
               <button type="button" className="secondary" onClick={() => setForm(null)} disabled={busy}>Cancel</button>
               <button type="button" onClick={addNew} disabled={!formOk || busy}>Add to the list</button>

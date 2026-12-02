@@ -10,6 +10,8 @@ import "./ReadingsTable.css";
 import { typedNumber } from "../typedNumber.js";
 import { DateInput, TimeInput } from "./ui/DateTimeInput.jsx";
 import Callout from "./ui/Callout.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // A measuring point's readings, newest first (the point's page and the
 // Explorer's Readings dialog share it): the date on one line, the value (its
@@ -116,14 +118,15 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                       <div className="rcm-form">
                         {edit.mode === "correct" && <>
                           <Field label={`Right value${unit ? ` (${unit})` : ""}`}>
-                            <input type="text" inputMode="decimal" value={edit.value} onChange={set("value")} />
+                            <QuantityInput type="text" label={`Right value${unit ? ` (${unit})` : ""}`} suffix={unit || null} chars={8}
+                                           value={edit.value} onChange={(text) => setEdit({ ...edit, value: text })} />
                           </Field>
                           <Field label="Really read on"><DateInput value={edit.on} max={today()} onChange={set("on")} /></Field>
                           <Field label={`At, ${workspaceZoneName()} time (optional)`}><TimeInput value={edit.time} onChange={set("time")} /></Field>
                         </>}
                         <Field label={edit.mode === "void" ? "Why it's voided" : "Why it's corrected"}>
-                          <input autoFocus value={edit.reason} placeholder={edit.mode === "void" ? "e.g. entered twice" : "e.g. an old reading entered as today"}
-                                 onChange={set("reason")} />
+                          <TextInput autoFocus value={edit.reason} placeholder={edit.mode === "void" ? "e.g. entered twice" : "e.g. an old reading entered as today"}
+                                     onChange={set("reason")} />
                         </Field>
                       </div>
                       <p className="lib-date rt-edit-hint">
