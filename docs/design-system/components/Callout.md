@@ -17,7 +17,7 @@ Never write an error or warning box or line by hand: no `card error`, bare `.err
 `tone` ("danger" | "warning" | "info"), `title` (optional, one line, said first), children (what happened, then what to do), `actions` (optional buttons, under the words), `role`, `className` (layout only), and any other attribute (`style`, `id`, `data-*`, a `ref`).
 
 - **Look:** the tone's `-bg` box with its `-border` (info: `bg-subtle` and `border`), `-text` words at 13/20, `radius-md`, `space-2` × `space-3` padding. A round glyph before the words (✕ danger, ! warning, i info, white on the tone's fill) so the tone isn't colour alone; it's `aria-hidden`, the words carry the meaning. Links and link buttons inside take the words' colour, semibold. A `Fold` inside keeps the words' colour.
-- **Placement:** `space-3` above it, none when it's the first thing in its container; `className` moves it (`mt-0`, a grid column), never recolours it.
+- **Placement:** `space-3` above and below it, none above when it's the first thing in its container and none below when it's the last; `className` moves it (`mt-0`, a grid column), never recolours it.
 - **Roles:** danger is `role="alert"` (read out as it appears); warning is `role="status"` (read politely); info has none. A warning or note that's on the page from the start, rather than appearing after an action, passes `role={null}` (or `"note"`), so it isn't read out on load.
 - **Words:** say what happened, then what to do next ("Couldn't save the plan. Check the dates, then save again."). Never a raw server message; `plainLoadError` turns one into words. A server's sentence written for people (a 4xx's "That name is taken.") is kept. Don't start the words with "⚠", "!" or "Error:": the glyph says it.
 
