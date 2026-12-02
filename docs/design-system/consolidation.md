@@ -82,7 +82,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 ### 7. Muted text: `planned` (priority 5)
 
-- **Use:** two utility classes (planned): `.text-secondary` (body size, `text-secondary` colour) and `.text-meta` (13px `small` style, `text-secondary`).
+- **Use (Derryn, 2 Dec 2026: one design over several sizes):** one muted-text style, `.text-muted` (`text-secondary` colour, regular weight), at the type scale's sizes as needed: body (14px, the default), `.text-muted.sm` (13px) and `.text-muted.xs` (12px, captions only). No other class sets muted text.
 - **Retire:** `lib-date` used as general muted text, `muted`, `muted-line`, `hint`, `rim-tquiet` (an RCM class used across the app), `td-quiet`, `mf-note`, `rs-note`, `ds-hint`.
 - **Size:** medium.
 
@@ -102,6 +102,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 ### 10. Row actions: `planned` (priority 5)
 
 - **Use:** the rule already in the README: a list row's actions are one ⋯ (`RowActions`, `RowMenu`, `MoreMenu`; existing).
+- **Confirmed (Derryn, 2 Dec 2026):** one ⋯ menu per row; double-click or Enter opens the row. The only exception is a chip or row whose single job is to be removed (a picked item in a picker), which keeps its ✕.
 - **Retire:** inline Edit, Remove and Delete buttons in list rows (about 18 files); `act del` icon buttons.
 - **Size:** medium.
 
