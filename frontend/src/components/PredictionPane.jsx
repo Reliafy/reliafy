@@ -25,6 +25,7 @@ import Toast from "./ui/Toast.jsx";
 import "./ModelTable.css";
 import "./PredictionPane.css";
 import Loading from "./ui/Loading.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Add a prediction (parts count)…" on the Modelling tab, in the Explorer's table area (Derryn,
 // 9 Nov 2026: reliability prediction "by the parts/component method; this is the only place that
@@ -227,14 +228,12 @@ export default function PredictionPane({ position, link = null, phone = false, h
           {error && <p className="field-error" role="alert">{error}</p>}
           {lines === null && !error && <Loading inline as="p" label="Reading its parts list…" />}
           {lines?.length === 0 && (
-            <div className="pred2-empty">
-              <p className="rim-tquiet">{noPartsText(position.name)}</p>
-              <div className="maint-row">
-                <button type="button" className="sm" onClick={() => setModal("new")}><PlusIcon /> Add a part</button>
-                <button type="button" className="secondary sm" onClick={() => setModal("existing")}>Add an existing part…</button>
-                <button type="button" className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
-              </div>
-            </div>
+            <EmptyState card={false} body={noPartsText(position.name)}
+                        action={<>
+                          <button type="button" className="sm" onClick={() => setModal("new")}><PlusIcon /> Add a part</button>
+                          <button type="button" className="secondary sm" onClick={() => setModal("existing")}>Add an existing part…</button>
+                          <button type="button" className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
+                        </>} />
           )}
           {lines?.length > 0 && (
             <div className="maint-scroll pred2-lines">
@@ -372,8 +371,8 @@ export default function PredictionPane({ position, link = null, phone = false, h
                   </dl>
                 </>
               ) : (
-                <p className="pred2-none">Give the parts their handbook part types to see the predicted failure rate:
-                  MIL-HDBK-217F for electronic parts, NSWC-11 (with its conditions) for mechanical ones.</p>
+                <EmptyState inline>Give the parts their handbook part types to see the predicted failure rate:
+                  MIL-HDBK-217F for electronic parts, NSWC-11 (with its conditions) for mechanical ones.</EmptyState>
               )}
               {out.rate && !out.reliability && <p className="pred2-sub">Give a mission time to see the chance of getting through it with no failure.</p>}
               <p className="pred2-sub">{out.counted}{out.environment ? ` · ${out.environment}` : ""}</p>

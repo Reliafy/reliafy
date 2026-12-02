@@ -12,6 +12,7 @@ import "./RbdMeasures.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // What to improve's other measures (#225, #325), one tab each beside the
 // ranked steps: RePyability's importance over time, shares of a change, joint
@@ -215,31 +216,23 @@ function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
     // No exact route (cold standby units with limited crews, say): say so
     // plainly and point at the view that works, the backend's reason folded.
     return (
-      <div className="card note rbd-measure-empty" role="status">
-        <p className="m-0">
-          <b>This view needs exact figures, and this diagram has none.</b> The ranked steps simulate
-          each change instead, so they still answer what to improve.
-        </p>
-        {onUseSteps && (
-          <div className="rbd-upgrade-actions">
-            <button type="button" onClick={onUseSteps}>Show the ranked steps</button>
-          </div>
-        )}
+      <EmptyState status title="This view needs exact figures, and this diagram has none"
+                  body="The ranked steps simulate each change instead, so they still answer what to improve."
+                  actions={onUseSteps ? [{ id: "use-steps", label: "Show the ranked steps", primary: true, onSelect: onUseSteps }] : []}>
         {data.message && (
           <Fold className="rbd-measure-why" title="Why">
             <p className="muted-line m-0">{data.message}</p>
           </Fold>
         )}
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
-      </div>
+      </EmptyState>
     );
   }
   if (data.status !== "ok") {
     return (
-      <div className="rbd-measure-empty" role="status">
-        <p className="muted-line m-0">{data.message}</p>
+      <EmptyState status card={false} body={data.message}>
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
-      </div>
+      </EmptyState>
     );
   }
   const View = { over_time: OverTime, shares: Shares, joint: Joint, rate: Rate, uncertainty: Uncertainty }[data.measure];

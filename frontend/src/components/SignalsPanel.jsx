@@ -25,6 +25,7 @@ import "./SignalsPanel.css";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 const flag = (key, fallback = false) => {
   try {
@@ -125,18 +126,16 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
           <Link className="sg-help" to={GUIDE}>Guide</Link>
         </div>
       ) : (
-        <div className="card sg-empty">
-          <h3>No sensor channels here yet</h3>
-          <p>
+        <EmptyState title="No sensor channels here yet"
+          action={<>
+            <button type="button" onClick={() => setAdding(true)}>Add a channel</button>
+            <Link to={GUIDE}>How signal channels work</Link>
+          </>}
+          body={<>
             A signal channel takes snapshots from a sensor on this {what}: a
             vibration burst, a spectrum the device already made, or a pressure. Reliafy works out the spectrum,
             lets you watch a frequency band over time, and raises an inspection when a band passes its limit.
-          </p>
-          <div className="sg-actions">
-            <button type="button" onClick={() => setAdding(true)}>Add a channel</button>
-            <Link to={GUIDE}>How signal channels work</Link>
-          </div>
-        </div>
+          </>} />
       ))}
       {adding && (
         <NewChannel target={target} onCancel={() => setAdding(false)}
@@ -537,14 +536,11 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
         )}
       </p>
       {ch.snapshots.count === 0 && (
-        <div className="card sg-empty">
-          <h3>Waiting for the first snapshot</h3>
-          <p>
+        <EmptyState title="Waiting for the first snapshot" action={<Link to={GUIDE}>How to send snapshots</Link>}
+          body={<>
             Send a snapshot from the sensor{ch.tag ? <> under the tag <code>{ch.tag}</code></> : null}, with an API token
             that can ingest, to <code>POST /api/ingest/maintenance/snapshots</code>. The guide has the format and an example.
-          </p>
-          <div className="sg-actions"><Link to={GUIDE}>How to send snapshots</Link></div>
-        </div>
+          </>} />
       )}
       {notice && <p className="sg-note" role="status">{notice} <button type="button" className="link" onClick={() => setNotice(null)}>Dismiss</button></p>}
 

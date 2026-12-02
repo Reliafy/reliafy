@@ -18,6 +18,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import "./RegisterList.css";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The landing page of a register: Assets (the places you look after) and
 // Products (what you design and build) share it, so the two look and work the
@@ -66,15 +67,11 @@ export default function RegisterList({
       ) : rows === null ? (
         !error && <Loading card />
       ) : all.length === 0 && !after ? (
-        <div className="card empty section-empty">
-          <h2>{empty.title}</h2>
-          <p>{empty.text}</p>
-          <div className="section-empty-action">{primary}{empty.sample}</div>
-          <p className="section-empty-more">
-            {empty.more}{empty.more && help ? " " : ""}
-            {help && <ShowMe help={help}>{empty.guide}</ShowMe>}
-          </p>
-        </div>
+        <EmptyState level={2} title={empty.title} body={empty.text} action={<>{primary}{empty.sample}</>}
+                    more={(empty.more || help) && <>
+                      {empty.more}{empty.more && help ? " " : ""}
+                      {help && <ShowMe help={help}>{empty.guide}</ShowMe>}
+                    </>} />
       ) : (
         <>
           <div className="tablebar section-tablebar">

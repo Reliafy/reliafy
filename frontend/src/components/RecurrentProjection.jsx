@@ -8,6 +8,7 @@ import Panel from "./Panel.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatNumber, formatPlain } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 const fmt = (v, d = 4) =>
   v == null || !Number.isFinite(v)
@@ -245,9 +246,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
               </ResultDetails>
             </>
           ) : view.available ? (
-            <div className="rec-plan-empty">
-              <p className="muted-line">Mark how each failure mode is fixed, then press <b>Project MTBF</b> to see the MTBF the fixes reach.</p>
-            </div>
+            <EmptyState className="rec-plan-before" body={<>Mark how each failure mode is fixed, then press <b>Project MTBF</b> to see the MTBF the fixes reach.</>} />
           ) : null}
         </>
       }

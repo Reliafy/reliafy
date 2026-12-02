@@ -28,6 +28,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -674,22 +675,16 @@ export default function FleetForecastPage() {
         )}
         {items.length === 0 ? (
           !importMode && (
-            <div className="fleet-items-empty">
-              <p className="muted-line">
-                No items yet. Paste a list from Excel, upload a file{runningUnits?.running ? ", use the units in the model's data" : ""}, or
-                add each in-service unit with its accumulated use.
-              </p>
-              {!readOnly && (
-                <div className="fleet-items-tools" style={{ justifyContent: "flex-start" }}>
-                  {runningUnits?.running > 0 && <button onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
-                  <button className={runningUnits?.running ? "secondary" : undefined} onClick={() => setImportMode("paste")}>
-                    Paste from Excel
-                  </button>
-                  <button className="secondary" onClick={() => setImportMode("file")}>Upload file</button>
-                  <button className="secondary" onClick={addItem}><PlusIcon /> Add item</button>
-                </div>
-              )}
-            </div>
+            <EmptyState card={false} title="No items yet"
+                        body={`Paste a list from Excel, upload a file${runningUnits?.running ? ", use the units in the model's data" : ""}, or add each in-service unit with its accumulated use.`}
+                        action={!readOnly && <>
+                          {runningUnits?.running > 0 && <button onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
+                          <button className={runningUnits?.running ? "secondary" : undefined} onClick={() => setImportMode("paste")}>
+                            Paste from Excel
+                          </button>
+                          <button className="secondary" onClick={() => setImportMode("file")}>Upload file</button>
+                          <button className="secondary" onClick={addItem}><PlusIcon /> Add item</button>
+                        </>} />
           )
         ) : (
           <>

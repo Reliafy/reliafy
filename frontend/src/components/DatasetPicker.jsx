@@ -10,6 +10,7 @@ import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -96,9 +97,9 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
       </div>
       <div className="dsp-pane" aria-live="polite" ref={pane}>
         {children || (
-          <p className="dsp-quiet dsp-pane-empty">
+          <EmptyState inline className="dsp-pane-note">
             {out.usable > 0 ? empty || "Pick a dataset to see its first rows and how its columns will be read." : null}
-          </p>
+          </EmptyState>
         )}
       </div>
     </div>

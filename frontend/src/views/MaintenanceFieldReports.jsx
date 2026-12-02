@@ -18,6 +18,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const STATUSES = [
   { value: "", label: "All" },
@@ -72,12 +73,8 @@ export default function MaintenanceFieldReports() {
           <ListSearch value={query} onChange={setQuery} placeholder="Search reports…" />
         </div>
         {rows == null ? null : rows.length === 0 ? (
-          <div className="empty">
-            <p className="lib-date">
-              {status ? "No reports with that status." : "No field reports yet. They arrive from the field app, or from the API "
-                + "(reliafy capture new)."}
-            </p>
-          </div>
+          <EmptyState body={status ? "No reports with that status." : "No field reports yet. They arrive from the field app, or from the API "
+                + "(reliafy capture new)."} />
         ) : shown.length === 0 ? (
           <p className="lib-date">No report matches.</p>
         ) : (

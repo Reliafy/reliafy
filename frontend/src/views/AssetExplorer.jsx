@@ -27,7 +27,7 @@ import {
   rollupText as missionRollupText, newMissionLabel,
 } from "../explorerMissions.js";
 import TaskOptimisePane from "../components/TaskOptimisePane.jsx";
-import TabLanding from "../components/TabLanding.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 import {
   DraftPackagesPane, PackageCell, PackagePane, PackageSide, TASK_COLUMNS, TASK_TREE_HEAD, TaskCell, TaskSide, levelDue, taskPhoneRow,
   useTreeTasks,
@@ -2898,45 +2898,35 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     locations: ["No locations yet", "Add the places you look after (a site, a house), the areas and rooms inside them, and the stores."],
   };
   const emptyDetail = error?.gone ? (
-    <div className="card empty">
-      <h2>That asset isn&apos;t here</h2>
-      <p>It may have been deleted, or the link is an old one.</p>
-      <p><Link to={ASSETS_LIST_PATH}>See the assets</Link></p>
-    </div>
+    <EmptyState level={2} title="That asset isn’t here" body="It may have been deleted, or the link is an old one."
+                action={<Link to={ASSETS_LIST_PATH}>See the assets</Link>} />
   ) : error?.notAllowed ? (
-    <div className="card empty">
-      <h2>Not on for this account</h2>
-      <p>Reliafy Maintenance (positions, locations and work orders) isn't on for this account yet.</p>
-    </div>
+    <EmptyState level={2} title="Not on for this account"
+                body="Reliafy Maintenance (positions, locations and work orders) isn't on for this account yet." />
   ) : error ? (
     <LoadFailed onRetry={load} what="Couldn't load the tree." error={error.text} />
   ) : !data ? (
     <Loading card />
   ) : nothing ? (
-    <div className="card empty section-empty">
-      <h2>{EMPTY[mode]?.[0] || "No positions yet"}</h2>
-      <p>{EMPTY[mode]?.[1]
-        || "Add the first position, or bring your hierarchy in from Excel."}</p>
-      <div className="section-empty-action">
-        {mode === "locations" ? (
-          <button type="button" onClick={() => setModal("location")}><PlusIcon /> New location</button>
-        ) : (
-          <>
-            <button type="button" onClick={() => setModal("position")}><PlusIcon /> New position</button>
-            <button type="button" className="secondary" onClick={() => openSheet("import")}>Import from Excel</button>
-          </>
-        )}
-      </div>
-      <p className="section-empty-more">
-        <ShowMe help={HELP_TREE}>How to build your asset tree</ShowMe>
-        {" · "}
-        <ShowMe help={HELP}>How to build RCM on your asset tree</ShowMe>
-        {" · "}
-        <ShowMe help={HELP_FMEA}>How to score an FME(C)A on your asset tree</ShowMe>
-      </p>
-    </div>
+    <EmptyState level={2} title={EMPTY[mode]?.[0] || "No positions yet"}
+                body={EMPTY[mode]?.[1] || "Add the first position, or bring your hierarchy in from Excel."}
+                action={mode === "locations" ? (
+                  <button type="button" onClick={() => setModal("location")}><PlusIcon /> New location</button>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => setModal("position")}><PlusIcon /> New position</button>
+                    <button type="button" className="secondary" onClick={() => openSheet("import")}>Import from Excel</button>
+                  </>
+                )}
+                more={<>
+                  <ShowMe help={HELP_TREE}>How to build your asset tree</ShowMe>
+                  {" · "}
+                  <ShowMe help={HELP}>How to build RCM on your asset tree</ShowMe>
+                  {" · "}
+                  <ShowMe help={HELP_FMEA}>How to score an FME(C)A on your asset tree</ShowMe>
+                </>} />
   ) : (
-    <div className="card empty">Pick a row in the tree to see it here.</div>
+    <EmptyState body="Pick a row in the tree to see it here." />
   );
 
   const paneEmpty = !data ? (error?.gone ? "That asset isn't here." : error?.notAllowed ? "Not on for this account." : error ? "Couldn't load the tree." : "Loading the tree…")
@@ -3013,7 +3003,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // On the Operations tab the operating plan is the position's details: beside the table, not across it.
   // The Missions tab on a position with no missions here or below: its landing state fills the table
   // area (what a mission is for, New mission…, Read the guide), as a section page's empty state does.
-  // Not on a phone, where the tree is the screen (TabLanding): there the row's ⋯ menu has New mission….
+  // Not on a phone, where the tree is the screen (EmptyState): there the row's ⋯ menu has New mission….
   const missionsLanding = missionTabOn && !phone && !panePosition && !!pmissions.links && posRow?.type === "pos"
     && (display.rows.get(posRow.key)?.mall?.missions || 0) === 0;
   const paneWide = ((!!panePosition && !(opsOn && paneKind === "plan")) || (tasksOn && !!pkgPane) || missionsLanding) && !phone;
@@ -3471,7 +3461,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     // Expanded with a position picked: the room says what to pick (the tree beside it).
     <div className="rw tt-side">
       {/* Only "Back to table" (and Esc): there's nothing to close. (onExpand is never offered here.) */}
-      <Panel mode="wide" className="rw-panel-empty" ariaLabel="Details" kind="Details" onExpand={() => {}} onCollapse={collapseDetails}>
+      <Panel mode="wide" className="rw-panel-pick" ariaLabel="Details" kind="Details" onExpand={() => {}} onCollapse={collapseDetails}>
         <p className="rw-inside">{fmeaOn ? "Pick a function or failure mode in the tree to see it here." : "Pick a function, performance standard, functional failure or failure mode in the tree to see it here."}</p>
       </Panel>
     </div>
@@ -3617,13 +3607,13 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   ) : modelsLanding ? (
     <div className="rw tt-side">
       {neverFailsHere ? (
-        <TabLanding title={`${posRow.ref.name || "This position"}: ${NEVER_FAILS.toLowerCase()}`} guide="models-on-your-asset-tree" className="models-landing"
+        <EmptyState title={`${posRow.ref.name || "This position"}: ${NEVER_FAILS.toLowerCase()}`} guide="models-on-your-asset-tree" className="models-landing"
                     actions={[{ id: "can-fail", label: "It can fail", onSelect: () => markNeverFails(posRow.key, false), ...landingOff }]}>
           Marked as never failing, so it needs no life model. An RBD built from what it sits in draws it as a block
           that is always working.
-        </TabLanding>
+        </EmptyState>
       ) : (
-        <TabLanding title={`No model on ${posRow.ref.name || "this position"} yet`} guide="models-on-your-asset-tree" className="models-landing"
+        <EmptyState title={`No model on ${posRow.ref.name || "this position"} yet`} guide="models-on-your-asset-tree" className="models-landing"
                     actions={[
                       { id: "life-add", label: "Add a life model…", primary: true, onSelect: () => setLifeAdd(posRow.key), ...landingOff },
                       { id: "model-attach-fit-life", label: "Fit from failure history…", onSelect: () => attachAt(posRow.key, "model-attach-fit-life"), ...landingOff },
@@ -3632,7 +3622,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
           A life model says how this position fails over time. Add one from numbers you have (a data sheet, a handbook,
           an MTBF), or fit one from its failure history. A part that never fails (a frame) needs none: mark it so. The
           row's ⋯ menu has the other ways: a saved model, the data library, its class, an RBD or a parts-count prediction.
-        </TabLanding>
+        </EmptyState>
       )}
     </div>
   ) : null;

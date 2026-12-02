@@ -24,6 +24,7 @@ import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import Callout from "./ui/Callout.jsx";
 import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // A measuring point, or a sensor channel, open in full inside the Explorer's
 // Measurements tab (?tab=measurements&point=<id> or &channel=<id>): the tree
@@ -95,9 +96,9 @@ function ReadingsChart({ point }) {
   const { points, limits, step, range } = useMemo(() => chartData(point, workspaceToday()), [point]);
   if (points.length < 2) {
     return (
-      <p className="lib-date mp-chart-empty">
+      <EmptyState inline>
         {points.length ? "One reading so far: the chart starts with the second." : "No readings to chart yet."}
-      </p>
+      </EmptyState>
     );
   }
   const unit = point.unit ? ` ${point.unit}` : "";
@@ -244,12 +245,10 @@ export function PointView({ id, onMenu = null, onChanged }) {
             <ReadingsTable point={point} onChanged={(p) => { setPoint(p); onChanged?.(); }} />
           </>
         ) : (
-          <div className="card empty mp-empty">
-            {readable
-              ? <><p className="mt-0">No readings yet.</p><button type="button" className="sm" onClick={() => setModal("read")}>Add a reading</button></>
-              : point.source === "automated" ? `No readings yet: they arrive from its feed${point.tag ? ` (${point.tag})` : ""}.`
-                : "No readings yet."}
-          </div>
+          <EmptyState card={false}
+                      body={readable || point.source !== "automated" ? "No readings yet."
+                        : `No readings yet: they arrive from its feed${point.tag ? ` (${point.tag})` : ""}.`}
+                      actions={readable ? [{ id: "reading-add", label: "Add a reading", primary: true, onSelect: () => setModal("read") }] : []} />
         )}
       </Panel.Section>
 

@@ -22,6 +22,7 @@ import { Select } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // How each kind of item is renamed (the picker's Rename).
 const RENAME = {
@@ -55,8 +56,8 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
   const kinds = useMemo(() => pickerKinds(items), [items]);
   const rows = useMemo(() => pickerRows(items, sections, { query, kind }), [items, sections, query, kind]);
   const dupes = useMemo(() => duplicateNames(items), [items]);
-  if (!items) return <Loading inline as="p" label="Loading items…" className="rc-empty" />;
-  if (full) return <p className="muted-line rc-empty">A report holds up to {MAX_SECTIONS} items.</p>;
+  if (!items) return <Loading inline as="p" label="Loading items…" className="rc-line" />;
+  if (full) return <EmptyState inline className="rc-line">A report holds up to {MAX_SECTIONS} items.</EmptyState>;
   return (
     <div className="rc-picker">
       <div className="rc-picker-tools">
@@ -71,7 +72,7 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
         </label>
       </div>
       {rows.length === 0 ? (
-        <p className="muted-line rc-empty">{query || kind ? "Nothing matches. Try other words or All kinds." : "Nothing left to add."}</p>
+        <EmptyState inline className="rc-line">{query || kind ? "Nothing matches. Try other words or All kinds." : "Nothing left to add."}</EmptyState>
       ) : (
         <ul className="rc-picker-list" aria-label="Items you can add">
           {rows.map((it) => (
@@ -377,7 +378,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
 
       <div className="rc-sections">
         <span className="field-label">Sections</span>
-        {form.sections.length === 0 && <p className="muted-line rc-empty">Add an item below.</p>}
+        {form.sections.length === 0 && <EmptyState inline className="rc-line">Add an item below.</EmptyState>}
         <ol>
           {form.sections.map((s, i) => {
             const known = byKey.get(`${s.collection}:${s.artifact_id}`);

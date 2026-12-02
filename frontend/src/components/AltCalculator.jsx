@@ -17,6 +17,7 @@ import Panel from "./Panel.jsx";
 import { missionPlaceholder } from "./calcRail.js";
 import "./CalcRail.css";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Four figures; very small or large values as "5.16 × 10⁻²⁶".
 const fmt = (v) => formatReadable(v, { sig: 4 });
@@ -307,11 +308,9 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             </PlotCard>
           </>
         ) : (
-          <div className="alt-calc-empty">
-            <p>Enter your use stress on the right and press{" "}
+          <EmptyState className="alt-calc-before" body={<>Enter your use stress on the right and press{" "}
               <button type="button" className="link" onClick={run} disabled={busy}>Compute at use level</button>:
-              the life, the B-lives and the reliability there, with their bounds.</p>
-          </div>
+              the life, the B-lives and the reliability there, with their bounds.</>} />
         )}
       </div>
 

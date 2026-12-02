@@ -9,6 +9,7 @@ import { Checkbox, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // A functional failure caused by others on its tree, in the Explorer's RCM tab:
 // the two sections of its details panel (Caused by; Causes), each row naming the
@@ -233,9 +234,9 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
           {!query && groups.filter((g) => g.items.length === 0 && g.section !== "rest").map((g) => (
             <div key={g.id} className="lp-group">
               <h4 className="lp-pos" style={{ paddingLeft: 12 + g.depth * 14 }}>{g.name}</h4>
-              <p className="lp-none" style={{ paddingLeft: 12 + g.depth * 14 }}>
+              <EmptyState inline className="lp-note" style={{ paddingLeft: 12 + g.depth * 14 }}>
                 No functional failures yet · <button type="button" className="link" onClick={() => openForm(g.id)} disabled={busy}>New…</button>
-              </p>
+              </EmptyState>
             </div>
           ))}
           {made.length > 0 && (
@@ -252,9 +253,9 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
             </div>
           )}
           {!groups.length && (
-            <p className="lp-none lp-empty">There are no other functional failures on this tree yet.</p>
+            <EmptyState inline className="lp-note lp-alone">There are no other functional failures on this tree yet.</EmptyState>
           )}
-          {groups.length > 0 && query && !shown.length && <p className="lp-none lp-empty">Nothing matches “{query}”.</p>}
+          {groups.length > 0 && query && !shown.length && <EmptyState inline className="lp-note lp-alone">Nothing matches “{query}”.</EmptyState>}
         </div>
         {groups.length > 0 && (form ? (
           <div className="fl-new" role="group" aria-label="New functional failure"

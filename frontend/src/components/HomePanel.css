@@ -11,8 +11,5 @@
 .home-panel .pnl-sec-bare > .lib { margin-top: 0; }
 /* An empty or loading state is one compact line, not a tall box. */
 .home-panel .pnl-sec-bare > .card { margin: 0; border: 0; box-shadow: none; background: transparent; }
-.home-panel .pnl-sec-bare .empty { padding: var(--space-4) var(--space-2); }
-.home-panel .pnl-sec-bare .empty p { margin: 0 auto; }
-.home-panel .pnl-sec-bare .empty > button { margin-top: var(--space-3); }
 /* The class forecast opened under the list keeps the body's spacing. */
 .home-panel > .pnl-body > .class-forecast-open { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }

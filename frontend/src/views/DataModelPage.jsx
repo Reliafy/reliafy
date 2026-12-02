@@ -14,6 +14,7 @@ import "./DataModelPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import ListSearch from "../components/ListSearch.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // The diagram (and cytoscape.js with it) loads only when it's first shown.
 const DataModelDiagram = lazy(() => import("../components/DataModelDiagram.jsx"));
@@ -100,11 +101,8 @@ export default function DataModelPage() {
 
 function Empty({ title, children }) {
   return (
-    <div className="card empty section-empty dm-empty">
-      <h2>{title}</h2>
-      <p>{children}</p>
-      <p className="section-empty-more"><Link to="/home">Back to Home</Link></p>
-    </div>
+    <EmptyState level={2} title={title} body={children}
+                more={<Link to="/home">Back to Home</Link>} />
   );
 }
 

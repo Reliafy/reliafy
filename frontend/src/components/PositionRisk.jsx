@@ -6,6 +6,7 @@ import { UnitCharts, UnitSummary } from "./model/RiskTable.jsx";
 import { tabPlace } from "../explorerTabs.js";
 import "./PositionRisk.css";
 import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // One position's risk now, the one implementation for both places it shows in
 // the Explorer: a position's Condition monitoring tab, and the member chosen
@@ -63,27 +64,23 @@ export default function PositionRisk({ positionId, version, onModelling = null, 
     );
   }
   return (
-    <section className="pr pr-none card" aria-label={label}>
-      <p className="pr-lead">
-        {say.state === "no-model"
-          ? "No risk to show yet: no condition and life model is linked to this position."
-          : <>No risk to show yet: the condition and life model linked here ({model}) can't score this position.</>}
-      </p>
-      {say.why && <p className="pr-why">{say.why}</p>}
+    <EmptyState className="pr-blank" as="section"
+                title={say.state === "no-model"
+                  ? "No risk to show yet: no condition and life model is linked to this position."
+                  : <>No risk to show yet: the condition and life model linked here ({model}) can&apos;t score this position.</>}
+                body={say.why}
+                action={onModelling && say.state === "no-model" && (
+                  <button type="button" className="link" onClick={onModelling} title="Show the life models on this position, and link one">
+                    Open {tabPlace("models")}
+                  </button>
+                )}>
       {say.state === "no-model" && (
-        <p className="pr-why">
-          A condition and life model gives the chance of failing from an item's age and its condition readings.
-          To link one, open this position's {tabPlace("models")} and choose Life model, then “Assign a saved model…”.
+        <p>
+          A condition and life model gives the chance of failing from an item&apos;s age and its condition readings.
+          To link one, open this position&apos;s {tabPlace("models")} and choose Life model, then “Assign a saved model…”.
         </p>
       )}
       {say.facts && <p className="hint pr-facts">{say.facts}</p>}
-      {onModelling && say.state === "no-model" && (
-        <p className="pr-go">
-          <button type="button" className="link" onClick={onModelling} title="Show the life models on this position, and link one">
-            Open {tabPlace("models")}
-          </button>
-        </p>
-      )}
-    </section>
+    </EmptyState>
   );
 }

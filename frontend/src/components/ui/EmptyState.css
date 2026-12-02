@@ -1,0 +1,44 @@
+/* EmptyState (EmptyState.jsx): docs/design-system/components/EmptyState.md.
+   One look for every empty list, tab, panel and page. The block sets body type
+   (14/20) itself, so a line or a small form inside is never larger than its
+   fields; it wraps and never makes a 400px phone wider. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 68ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text);
+}
+/* Inside a card or pane that already draws one: no frame, a little air. */
+.empty-state:not(.card) { padding: var(--space-4) 0; }
+.empty-state .empty-state-title { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; color: var(--text); }
+.empty-state p { margin: 0; }
+.empty-state-body { color: var(--text-secondary); }
+.empty-state ul { margin: 0; padding-left: var(--space-4); color: var(--text-secondary); }
+.empty-state li { margin: var(--space-1) 0; }
+.empty-state kbd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+.empty-state-art { width: 100%; max-width: 220px; }
+.empty-state-art svg { width: 100%; height: auto; display: block; }
+.empty-state-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; max-width: 100%; }
+/* A long label (New mission on <a long name>…) wraps inside the card rather than widening the page. */
+.empty-state-actions > button { max-width: 100%; white-space: normal; text-align: left; }
+.empty-state-sample { color: var(--accent-text); font-weight: 500; }
+.empty-state-none { color: var(--text-secondary); }
+.empty-state-more { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.empty-state-more button.link { font-size: var(--fs-13); }
+
+/* The inline form: one quiet line. */
+.empty-state-inline { margin: 0; color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
+.empty-state-inline a { color: var(--accent-text); font-weight: 500; }

@@ -51,7 +51,7 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.rc-empty { margin: 0 0 var(--space-2); font-size: var(--fs-13); }
+.rc-line { margin: 0 0 var(--space-2); }
 .rc-section {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

@@ -307,16 +307,6 @@
 .rw-flabel-count .char-count.near, .rw-flabel-count .char-count.over { font-weight: 600; }
 .rw-field textarea[aria-invalid="true"], .rw-field input[aria-invalid="true"], .rw .rw-edit[aria-invalid="true"] { border-color: var(--danger); }
 
-.rw-empty {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 64px;
-  padding: var(--space-6);
-  text-align: center;
-  color: var(--text-secondary);
-}
-.rw-empty p { margin: 0 0 var(--space-2); }
 
 /* Compact rows. */
 .rw.compact .rw-row { font-size: var(--fs-13); }
@@ -751,10 +741,9 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
 .rw-howbad .rw-eyebrow .field-label { font-size: var(--fs-12); }
 .rim-dcard { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .rim-dhead { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.rim-dhead > .rim-lines, .rim-dhead > .rim-none { flex: 1 1 auto; min-width: 0; }
+.rim-dhead > .rim-lines { flex: 1 1 auto; min-width: 0; }
 .rim-dhead > button.sm { flex: none; }
 .rim-dhead .more-btn { margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1-5)) calc(-1 * var(--space-1)) 0; flex: none; }
-.rim-none { margin: 0; font-size: var(--fs-14); font-weight: 600; align-self: center; }
 .rim-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .rim-line { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .rim-line .rim-tname { font-weight: 400; }

@@ -10,6 +10,7 @@ import GuideBody from "./GuideBody.jsx";
 import ReferenceEntry from "./ReferenceEntry.jsx";
 import ListSearch from "./ListSearch.jsx";
 import { trapTab, useDialogFocus } from "./focusTrap.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Open the Help drawer at a specific guide from anywhere (contextual
 // "How do I…?" links on features). No shared store needed — a window event.
@@ -144,10 +145,10 @@ export default function HelpButton({ openSlug = null }) {
                   </p>
                 </>
               ) : groups.length === 0 ? (
-                <p className="help-none" role="status">
+                <EmptyState inline status className="help-nomatch">
                   No guide matches “{query.trim()}”.{" "}
                   <button type="button" className="link" onClick={() => setQuery("")}>Show all guides</button>
-                </p>
+                </EmptyState>
               ) : (
                 // Same grouping as the public /guides index, so the two read
                 // the same way round.

@@ -4,6 +4,7 @@ import PublicNav from "../components/PublicNav.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import { posts, formatDate } from "../blog.js";
 import { articles } from "../learn.js";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // The single writing index: dated posts and evergreen Learn articles in one
 // list, tagged so you can tell them apart, with a filter for each. Learn
@@ -69,7 +70,7 @@ export default function Blog() {
         </div>
 
         {shown.length === 0 ? (
-          <p className="blog-empty">Nothing here yet — check back soon.</p>
+          <EmptyState inline>Nothing here yet — check back soon.</EmptyState>
         ) : (
           <ul className="blog-posts">
             {shown.map((e) => (

@@ -43,10 +43,12 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** the base styles `lib-table`, `calc-table`, `mini-table`, `ml-params`, `preview-table`; about 30 one-off table classes; the div grids `pk-table`, the RCM study tree grid and `TreePane`'s own cells.
 - **Size:** large.
 
-### 4. Empty states: `planned` (priority 3)
+### 4. Empty states: `done` (priority 3)
 
-- **Use:** `EmptyState` (planned, [`components/EmptyState.md`](components/EmptyState.md)), grown from `TabLanding` and `SectionEmpty`; an `inline` form for a small spot.
-- **Retire:** `RbdEmptyState`, `.empty` / `card empty`, and the one-offs `home-none`, `fr-empty`, `ds-part-empty`, `rsw-empty`, `tp-empty`, `team-empty`, `chat-empty` and about 30 more.
+- **Use:** `EmptyState` (built, [`components/EmptyState.md`](components/EmptyState.md)): the block form (title, line, actions, sample, guide, a quiet last line) for a list, tab, panel or page; `inline` for one quiet line in a small spot. `SectionEmpty` and `RbdEmptyState` are built on it (a section list's words and an RBD tab's words and sketch).
+- **Retired (December 2026):** `TabLanding` (grown into `EmptyState`) and `TabEmptyState`; the `.empty` / `card empty` class (25 files) and `section-empty*`; the one-offs `home-none`, `fr-empty`, `ds-part-empty`, `ds-empty-aside`, `rsw-empty`, `tp-empty`, `team-empty`, `chat-empty` (defined twice) and `chat-empty-head`, `empty-note`, `pk-empty`, `pk-none`, `rbd-empty*`, `sg-empty`, `cg-empty`, `alt-calc-empty`, `ft-empty`, `rec-plan-empty`, `pred2-empty`, `pred2-none`, `pr-none`, `mp-empty`, `mp-chart-empty`, `lp-none`, `lp-empty`, `lib-pick-empty`, `rc-empty`, `help-none`, `guides-none`, `ref-empty`, `blog-empty`, `fleet-items-empty`, `maint-empty-add`, `rbd-plan-empty`, `rbd-measure-empty`, `to-none`, `dsp-pane-empty`, `connect-empty`, and the dead `home-empty`, `rw-empty`, `rim-none` rules. Two `card empty` boxes that held a load error are now `LoadFailed`; two that held a wait line ("Working out the spares…", "Working out the forecast…") are now `Loading`.
+- **Guard:** `frontend/src/components/emptyStateGuard.test.js` fails on any `empty`, `*-empty`, `empty-*`, `*-empty-*` or `*-none` class in JSX or a stylesheet, and on `TabLanding` / `TabEmptyState`. Left on purpose, listed in the test with the reason: a control's own no-match row (`sel-none`, `cf-none`), a missing-value dash in a cell (`rt-none`, `ms-rec-none`, `ds-tu-none`), the "+ Decision" chip (`chip-empty`), a tree-table cell hint (`tt-empty-hint`), words inside an RBD canvas block (`rbd-comp-empty`), RCM worksheet field values (`rim-empty`, `rw-notes-none`, `rw-basedon-none`), and the state modifiers `is-none` / `is-empty`.
+- **Not yet:** "nothing here" lines written in a general muted class (`td-quiet`, `muted-line`, `lib-date`, `hint`) rather than an empty class aren't caught by the guard; they move with the muted-text job (7).
 - **Size:** medium.
 
 ### 5. Loading: `done` (priority 2)

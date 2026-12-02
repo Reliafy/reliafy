@@ -9,6 +9,7 @@ import { countsText, libraryPath } from "../libraries.js";
 import "./PublicPage.css";
 import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // A public library as anyone sees it, signed out (and the owner's "Preview as public", ?as=public):
 // like a share page (/p/:token), a slim logo bar, "Create free account" when signed out, then the
@@ -54,10 +55,7 @@ export default function PublicLibraryPage({ id, preview = false }) {
             </p>
           )}
           {error && (
-            <div className="card empty" style={{ margin: "3rem auto", maxWidth: 520 }}>
-              <h2>Library unavailable</h2>
-              <p>{error}</p>
-            </div>
+            <EmptyState level={2} title="Library unavailable" body={error} style={{ margin: "3rem auto", maxWidth: 520 }} />
           )}
           {!error && !lib && <div style={{ margin: "3rem auto", maxWidth: 520 }}><Loading card /></div>}
           {lib && (

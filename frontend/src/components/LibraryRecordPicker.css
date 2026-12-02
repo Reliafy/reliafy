@@ -20,8 +20,7 @@
 .lib-pick-name { font-weight: 600; }
 .lib-pick-now { font-weight: 400; color: var(--text-secondary); }
 .lib-pick-detail { display: none; }
-.lib-pick-empty { padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-.lib-pick-empty p { margin: 0; }
+.lib-pick-nomatch { padding: var(--space-6) var(--space-4); }
 @media (max-width: 640px) {
   .overlay.lib-pick-overlay { padding: 0; }
   .modal.lib-pick { max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }

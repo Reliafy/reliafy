@@ -2501,23 +2501,6 @@ h1 .chip,
 .method-tag { margin-left: var(--space-1-5); cursor: help; }
 .chip-row { display: inline-flex; gap: var(--space-1-5); flex-wrap: wrap; align-items: center; }
 
-/* Empty state */
-.empty {
-  text-align: center;
-  padding: var(--space-12) var(--space-6);
-  color: var(--text-secondary);
-}
-
-.empty h2 {
-  color: var(--text);
-  margin: 0 0 var(--space-1-5);
-  font-size: var(--fs-20);
-}
-
-.empty p {
-  margin: 0 0 var(--space-5);
-}
-
 /* Modal */
 .overlay {
   position: fixed;
@@ -3065,10 +3048,8 @@ h1 .chip,
 .rec-plan-panel .result-summary .stats .stat { padding: var(--space-2) var(--space-3); }
 .rec-plan-panel .rs-details { margin-top: var(--space-2); }
 .rec-plan-panel .gp-card .mf-scroll { overflow: auto; }
-.rec-plan-empty { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: var(--space-6);
-  text-align: center; border: 1px dashed var(--border); border-radius: var(--radius-lg); background: var(--bg-subtle); }
-.rec-plan-empty .muted-line { margin: 0; max-width: 34em; }
-.mf-plot-card > .rec-plan-empty { border: 0; background: none; }
+/* Before the first answer: the EmptyState fills the answer's place. */
+.rec-plan-before { flex: 1 1 auto; justify-content: center; margin-top: 0; }
 /* The recurrent Data step's optional cause, covariates and windows (#65). */
 .rec-map-row { margin-bottom: var(--space-3); }
 .rec-map-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
@@ -3079,7 +3060,7 @@ h1 .chip,
 .rec-map-note { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
 @media (max-width: 720px) {
   .detail-panel .aside.mf-side.rec-plan-side { width: auto; }
-  .rec-plan-empty { min-height: 160px; }
+  .rec-plan-before { min-height: 160px; }
 }
 /* Every distribution on the same data, in the fit-statistics dialog (#293). */
 .compare-dists { margin-top: var(--space-5); }
@@ -3706,34 +3687,14 @@ h1 .chip,
 .rbd-check-todo .rbd-check-icon { color: var(--accent-text); }
 
 /* A builder tab while the diagram has nothing to analyse (#271). */
-.rbd-empty {
-  max-width: 34rem;
-  margin: 2.5rem auto;
-  padding: var(--space-6) var(--space-6);
-  text-align: center;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-}
-.rbd-empty h3 { margin: var(--space-3) 0 var(--space-1-5); font-size: var(--fs-16); line-height: var(--lh-16); }
-.rbd-empty-tab { max-width: 42rem; }
-.rbd-empty-tab h3 { margin-top: 0; }
-.rbd-empty p { margin: 0 0 var(--space-4); color: var(--text-secondary); font-size: var(--fs-14); line-height: var(--lh-14); }
-.rbd-empty p:last-child { margin-bottom: 0; }
-.rbd-empty kbd {
-  font-family: inherit; font-size: var(--fs-12); font-weight: 600;
-  border: 1px solid var(--border); border-bottom-width: 2px;
-  border-radius: var(--radius-md); padding: 0 var(--space-1); background: var(--bg-subtle);
-}
-.rbd-empty-art { width: 100%; max-width: 220px; height: auto; display: block; margin: 0 auto; }
-.rbd-empty-end { fill: var(--bg-subtle); stroke: var(--text-secondary); stroke-width: 1.5; }
-.rbd-empty-wire { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; }
-.rbd-empty-block { fill: var(--accent-subtle); stroke: var(--accent); stroke-width: 1.5; }
-.rbd-empty-wire.missing { stroke: var(--text-disabled); stroke-dasharray: 4 4; }
-.rbd-empty-block.missing { fill: none; stroke: var(--text-disabled); stroke-dasharray: 5 4; }
-@media (max-width: 520px) {
-  .rbd-empty { margin: var(--space-5) 0; padding: var(--space-5) var(--space-4); }
-}
+/* The RBD tabs' empty state (RbdEmptyState, an EmptyState): centred in the tab, with its small
+   diagram of Input, a block and Output, the missing parts dashed. */
+.rbd-gap { margin-left: auto; margin-right: auto; }
+.rbd-gap-end { fill: var(--bg-subtle); stroke: var(--text-secondary); stroke-width: 1.5; }
+.rbd-gap-wire { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; }
+.rbd-gap-block { fill: var(--accent-subtle); stroke: var(--accent); stroke-width: 1.5; }
+.rbd-gap-wire.missing { stroke: var(--text-disabled); stroke-dasharray: 4 4; }
+.rbd-gap-block.missing { fill: none; stroke: var(--text-disabled); stroke-dasharray: 5 4; }
 
 .rbd-check-type {
   color: var(--text-secondary);
@@ -5112,11 +5073,7 @@ select:disabled {
   flex: none;
 }
 
-.ds-empty-aside {
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-}
+.ds-aside-note { padding: var(--space-3) var(--space-4); }
 
 /* ---- Auth: login screen + sign-out --------------------------------------- */
 .auth-loading {
@@ -6287,18 +6244,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   white-space: nowrap;
 }
 
-.home-empty {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-
-.home-empty a {
-  color: var(--accent-text);
-  font-weight: 500;
-}
 
 .home-figures {
   list-style: none;
@@ -6333,7 +6278,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   padding: var(--space-3) var(--space-4);
 }
 
-.wc-card > .home-figures + .home-none {
+.wc-card > .home-figures + .home-note {
   padding-top: 0;
 }
 
@@ -6519,10 +6464,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   font-size: var(--fs-13);
   font-weight: 600;
   color: var(--accent-text);
-}
-
-.blog-empty {
-  color: var(--text-secondary);
 }
 
 /* Single post */
@@ -6914,12 +6855,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-.chat-empty p {
-  margin: var(--space-1) 0 var(--space-3);
-  color: var(--text-secondary);
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
 }
 .chat-suggest { display: flex; flex-direction: column; gap: var(--space-2); }
 .chat-suggest button {
@@ -7467,7 +7402,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .set-plan-acts { gap: var(--space-2) var(--space-4); align-items: center; flex-wrap: wrap; margin-top: var(--space-3); }
 .set-plan-acts .evidence-link { font-size: var(--fs-14); }
 /* /team in the personal workspace: switch to a team or create one. */
-.team-empty p { margin: 0 0 var(--space-3); }
+.team-pick p { margin: 0 0 var(--space-3); }
 .team-switch { gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
 /* Settings > API access: the form opens inside the tokens card; a new token
    shows once, in the mono copy field, with a request to try. */
@@ -7478,10 +7413,10 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .token-curl { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); overflow-x: auto; font-size: var(--fs-12); background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
 /* Settings > Connected apps, before any app: connect Claude in three steps. */
 .connect-lead { margin: 0 0 var(--space-1); font-size: var(--fs-14); }
-.connect-empty .pl-link-url { max-width: 460px; }
+.connect-how .pl-link-url { max-width: 460px; }
 .connect-steps { margin: var(--space-3) 0 0; padding-left: var(--space-5); font-size: var(--fs-13); color: var(--text-secondary); line-height: var(--lh-13); }
 @media (max-width: 720px) {
-  .connect-empty .pl-link-url > *, .token-minted .pl-link-url > * { min-height: 44px; }
+  .connect-how .pl-link-url > *, .token-minted .pl-link-url > * { min-height: 44px; }
 }
 .set-check { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; font-size: var(--fs-14); }
 .set-check input { margin-top: var(--space-1); flex-shrink: 0; }
@@ -8155,10 +8090,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   flex-direction: column;
   gap: var(--space-4);
 }
-.chat-empty { color: var(--text-secondary); }
-.chat-empty-head { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--text-secondary); }
-.chat-empty ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); }
-.chat-empty li { margin: var(--space-1) 0; }
 
 .chat-row { display: flex; }
 .chat-row.user { justify-content: flex-end; }
@@ -8420,8 +8351,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   .alt-map-k { flex: 1 0 100%; }
 }
 
-.empty-note { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
-.empty-note button { margin-top: var(--space-1-5); }
 
 /* Reliability Agent — saved-runs landing list */
 .agent-sess-list { display: flex; flex-direction: column; }
@@ -8689,8 +8618,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* The public /guides page's filter box (GuidesIndex.jsx). */
 .guides-filter.tablebar { margin: 0 0 var(--space-6); }
 .guides-filter .search { flex: 1; width: auto; max-width: 420px; min-width: 0; }
-.guides-none { color: var(--text-secondary); }
-.help-none { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--fs-14); color: var(--text-secondary); }
+.help-nomatch { padding: var(--space-2) var(--space-3); }
 /* Help trigger in the top bar + inline "how do I…" links */
 .nav-help-btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -8737,7 +8665,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .ref-hits a:hover { background: var(--accent-subtle); }
 .ref-hits code { font-size: var(--fs-12); color: var(--text-secondary); }
 .ref-hit-family { margin-left: auto; font-size: var(--fs-13); color: var(--text-secondary); }
-.ref-empty { padding: var(--space-3); color: var(--text-secondary); }
+.ref-nomatch { padding: var(--space-3); }
 
 .ref-modifier-intro { color: var(--text-secondary); font-size: var(--fs-14); margin: 0 0 var(--space-2); }
 .ref-modifiers { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
@@ -8934,8 +8862,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .fleet-items .cell-input:disabled { border-color: transparent; background: transparent; color: var(--text); }
 .fleet-items .cell-input::placeholder { font-size: var(--fs-14); }
 .fleet-items .lib-acts { justify-content: flex-end; }
-.fleet-items-empty { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.fleet-items-empty .muted-line { margin: 0; flex: 1 1 260px; }
 /* The assumptions line under the page header, and the form it opens. */
 .fleet-assume-line {
   display: flex;
@@ -9695,9 +9621,6 @@ input.rbd-rename {
 .section-tablebar { flex-wrap: wrap; }
 .section-tablebar .section-type-filter { min-width: 170px; }
 .section-nomatch { margin: var(--space-3) var(--space-1); font-size: var(--fs-13); color: var(--text-secondary); }
-.section-empty .section-empty-action { margin-top: var(--space-4); }
-.section-empty .section-empty-more { margin-top: var(--space-4); font-size: var(--fs-13); color: var(--text-secondary); }
-.section-empty .section-empty-more button.link { font-size: var(--fs-13); }
 @media (max-width: 720px) {
   .section-tablebar .grow { display: none; }
   .section-tablebar .count { flex-basis: 100%; }
@@ -9718,9 +9641,11 @@ a.ovm-item svg { width: 15px; height: 15px; flex: none; }
 .home-note { font-size: var(--fs-13); color: var(--text-secondary); text-align: right; }
 /* A long note wraps beside the heading; the heading itself stays on one line. */
 .home-list .recent-models-head h2 { flex-shrink: 0; white-space: nowrap; }
-.home-none { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--fs-14); color: var(--text-secondary); }
-.home-none a { color: var(--accent-text); font-weight: 500; text-decoration: none; }
-.home-none a:hover, .home-none a:focus-visible { text-decoration: underline; }
+/* A line inside a Home list's card, inset like its rows (a note, or the list's EmptyState). */
+.home-note { margin: 0; padding: var(--space-3) var(--space-4); }
+.home-note:not(.empty-state-inline) { font-size: var(--fs-14); color: var(--text-secondary); }
+.home-note a { color: var(--accent-text); font-weight: 500; text-decoration: none; }
+.home-note a:hover, .home-note a:focus-visible { text-decoration: underline; }
 /* Needs attention's count of late work, above its rows (the words Orders and Assets use). */
 .home-late { color: var(--text); font-weight: 500; border-bottom: 1px solid var(--border-subtle); }
 /* A list that couldn't be read (LoadFailed): the error card in place of the rows. */

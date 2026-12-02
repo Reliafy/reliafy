@@ -15,6 +15,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { formatCount, formatNumber } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The History tab's Ranking view (FRACAS): the groups below the row (the position opened
 // and everything inside it; a product's design: the items built from it), ranked by
@@ -108,10 +109,8 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
   else if (!data) body = <Loading />;
   else if (!data.totals.failures) {
     body = (
-      <div className="fr-empty">
-        <p>No failures recorded in this window.</p>
-        {onAdd && <p><button type="button" className="link" onClick={onAdd}>Add a failure report</button></p>}
-      </div>
+      <EmptyState card={false} body="No failures recorded in this window."
+                  action={onAdd && <button type="button" className="link" onClick={onAdd}>Add a failure report</button>} />
     );
   } else {
     const rows = data.rows;

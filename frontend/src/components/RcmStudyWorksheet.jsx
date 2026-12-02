@@ -17,6 +17,7 @@ import "./RcmStudyWorksheet.css";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The RCM study's worksheet as an outline grid: the study's hierarchy in the
 // first column (function → functional failure → failure mode: indent, arrow,
@@ -853,16 +854,15 @@ export default function RcmStudyWorksheet({
             })}
           </div>
           {!list.length && (
-            <div className="rsw-empty">
-              {filter ? (
-                <p>Nothing matches. <button type="button" className="link" onClick={() => { setQuery(""); setChips([]); }}>Clear filters</button></p>
-              ) : (
-                <>
-                  <p><b>No functions yet.</b> Start with a function: what the system must do, ideally with a performance standard.</p>
-                  {!readOnly && <button type="button" onClick={() => add(null)}>Add function</button>}
-                </>
-              )}
-            </div>
+            filter ? (
+              <EmptyState inline as="div" className="rsw-blank">
+                Nothing matches. <button type="button" className="link" onClick={() => { setQuery(""); setChips([]); }}>Clear filters</button>
+              </EmptyState>
+            ) : (
+              <EmptyState card={false} className="rsw-blank" title="No functions yet"
+                          body="Start with a function: what the system must do, ideally with a performance standard."
+                          actions={readOnly ? [] : [{ id: "add-function", label: "Add function", primary: true, onSelect: () => add(null) }]} />
+            )
           )}
         </div>
         {panel && row && (

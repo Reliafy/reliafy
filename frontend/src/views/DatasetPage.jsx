@@ -30,6 +30,7 @@ import { useDatasetReading } from "../useDatasetReading.js";
 import LifetimesView from "../components/LifetimesView.jsx";
 import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Where each kind of model fitted to a dataset opens.
 const MODEL_PATH = {
@@ -332,45 +333,29 @@ export default function DatasetPage() {
                     )}
                   </>
                 ) : part === "measurements" && parts.combined ? (
-                  <div className="ds-part-empty">
-                    <p>
-                      <strong>The readings are in the one table</strong> with the life data: a reading on every row, each
-                      unit's outcome on one of its rows. Split the table to keep them here as the dataset's own
-                      measurements.
-                    </p>
-                    {writable ? (
-                      <button type="button" onClick={onSplit} disabled={!!busy}>{busy === "split" ? "Splitting…" : "Split the table"}</button>
-                    ) : (
-                      <p className="muted-line">This dataset is read-only; a condition and life model reads the table as it is.</p>
-                    )}
-                  </div>
+                  <EmptyState title="The readings are in the one table"
+                              body="They sit with the life data: a reading on every row, each unit's outcome on one of its rows. Split the table to keep them here as the dataset's own measurements."
+                              action={writable && <button type="button" onClick={onSplit} disabled={!!busy}>{busy === "split" ? "Splitting…" : "Split the table"}</button>}
+                              none={writable ? null : "This dataset is read-only; a condition and life model reads the table as it is."} />
                 ) : part === "measurements" ? (
-                  <div className="ds-part-empty">
-                    <p>
-                      <strong>No measurements yet.</strong> Readings taken on these units over time (vibration, wear, oil
+                  <EmptyState title="No measurements yet"
+                              actions={writable ? [{ id: "add-measurements", label: "Add measurements", primary: true, onSelect: () => setPartModal({ part: "measurements", replacing: false }) }] : []}
+                              none={writable ? null : "This dataset is read-only, so none can be added here."}
+                              body={<>
+                      Readings taken on these units over time (vibration, wear, oil
                       debris) go here: one row per reading, with the unit's id, its age when read and the value. With them,
                       a <Link to="/guides/condition-based-risk">condition and life model</Link> gives each running unit its
                       own risk.
-                    </p>
-                    {writable ? (
-                      <button type="button" onClick={() => setPartModal({ part: "measurements", replacing: false })}>Add measurements</button>
-                    ) : (
-                      <p className="muted-line">This dataset is read-only, so none can be added here.</p>
-                    )}
-                  </div>
+                    </>} />
                 ) : (
-                  <div className="ds-part-empty">
-                    <p>
-                      <strong>No life data yet.</strong> This dataset holds readings alone. Add one row per unit (its id, its age
+                  <EmptyState title="No life data yet"
+                              actions={writable ? [{ id: "add-life", label: "Add life data", primary: true, onSelect: () => setPartModal({ part: "life", replacing: false }) }] : []}
+                              none={writable ? null : "This dataset is read-only, so none can be added here."}
+                              body={<>
+                      This dataset holds readings alone. Add one row per unit (its id, its age
                       at failure or now, and whether it failed) and the readings become its measurements, ready for a{" "}
                       <Link to="/guides/condition-based-risk">condition and life model</Link>.
-                    </p>
-                    {writable ? (
-                      <button type="button" onClick={() => setPartModal({ part: "life", replacing: false })}>Add life data</button>
-                    ) : (
-                      <p className="muted-line">This dataset is read-only, so none can be added here.</p>
-                    )}
-                  </div>
+                    </>} />
                 )}
               </div>
             </div>
@@ -379,7 +364,7 @@ export default function DatasetPage() {
             <aside className="ds-aside">
               <Panel mode="inline" compact className="ds-models" title="Models from this dataset" headingLevel={2}>
                 {nModels === 0 ? (
-                  <div className="ds-empty-aside">No models fitted yet.</div>
+                  <EmptyState inline as="div" className="ds-aside-note">No models fitted yet.</EmptyState>
                 ) : (
                   <>
                     {ds.models.map((m) => (

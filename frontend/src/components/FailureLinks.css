@@ -27,8 +27,8 @@
 .lp-fn { color: var(--text-secondary); }
 .lp-s { flex: none; font-size: var(--fs-12); color: var(--text-secondary); }
 .lp-item.linked .lp-s { color: var(--accent-text); }
-.lp-none { margin: 0; padding: var(--space-1-5) var(--space-3); font-size: var(--fs-13); font-style: italic; color: var(--text-secondary); }
-.lp-empty { padding: var(--space-4); text-align: center; font-style: normal; }
+.lp-note { padding: var(--space-1-5) var(--space-3); }
+.lp-note.lp-alone { padding: var(--space-4); text-align: center; }
 .lp-newrow { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border-subtle); }
 .lp-newbtn { font-size: var(--fs-13); text-align: left; }
 .fl-new { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-1); border-top: 1px solid var(--border-subtle); }

@@ -44,19 +44,8 @@
 .mf-alt-calc .alt-calc-cis .mini-table td:nth-child(2),
 .mf-alt-calc .alt-calc-cis .mini-table td:nth-child(3),
 .mf-alt-calc .alt-calc-cis .mini-table th:nth-child(3) { text-align: right; white-space: nowrap; }
-.alt-calc-empty {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: var(--fs-14);
-}
-.alt-calc-empty p { max-width: 36em; margin: 0; }
+/* Before the first Compute: the EmptyState fills the answer's place. */
+.alt-calc-before { flex: 1 1 auto; margin-top: 0; max-width: none; }
 
 /* Diagnostics: four checks over the whole width (no side column), two by two. */
 .detail-panel.mf-l3.alt-checks { grid-template-columns: minmax(0, 1fr); }
@@ -71,5 +60,5 @@
   /* The inputs first on a phone: enter, then read the answer below. */
   .mf-alt-calc .alt-calc-rail { order: -1; overflow: visible; }
   .mf-alt-calc .alt-calc-out > .mf-plot-card { flex: none; }
-  .alt-calc-empty { flex: none; }
+  .alt-calc-before { flex: none; }
 }

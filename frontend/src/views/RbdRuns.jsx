@@ -13,6 +13,7 @@ import { RowLink, rowOpen } from "../components/LibRows.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const MAX_COMPARE = 6;
 const PURPOSE = "Availability simulations from the app and your connectors.";
@@ -101,11 +102,9 @@ export default function RbdRuns() {
       {data === null && !error ? (
         <Loading card />
       ) : runs.length === 0 && !error ? (
-        <div className="card empty">
-          <h2>No simulation runs yet</h2>
-          <p>Run a simulation from a repairable diagram&rsquo;s Calculator tab to see it here.</p>
-          {rbdId && <p><Link to={`/systems/b/${rbdId}`}>Open the diagram</Link></p>}
-        </div>
+        <EmptyState level={2} title="No simulation runs yet"
+                    body="Run a simulation from a repairable diagram’s Calculator tab to see it here."
+                    action={rbdId && <Link to={`/systems/b/${rbdId}`}>Open the diagram</Link>} />
       ) : (
         <div className="lib">
           <table className="lib-table rbd-runs-table">

@@ -7,8 +7,6 @@
 .mv-meta { margin: 0; }
 .mv-view > .pnl-facts { margin: 0; }
 .mp-intro { margin: 0 0 var(--space-2); }
-.mp-chart-empty { margin: 0; }
-.mp-empty { margin: 0; }
 
 /* A setting's changes: one line each, newest first. */
 .mv-summary { margin: 0 0 var(--space-2); }

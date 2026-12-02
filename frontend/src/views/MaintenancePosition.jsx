@@ -70,6 +70,7 @@ import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -928,7 +929,7 @@ export function ReadingsModal({ point: initial, onClose }) {
       </div>
       {point.readings.length
         ? <ReadingsTable point={point} onChanged={setPoint} idPrefix="rdm" />
-        : <div className="card empty">No readings yet.</div>}
+        : <EmptyState body="No readings yet." />}
     </Modal>
   );
 }

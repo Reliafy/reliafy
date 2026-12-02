@@ -14,6 +14,7 @@ import { parseAdd, reportHref } from "../reportComposer.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import "../components/HomePanel.css";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
 const ReportPreview = lazy(() => import("../components/ReportPreview.jsx"));
@@ -66,13 +67,9 @@ function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
       {error ? <LoadFailed what="Couldn't load your reports." error={error} onRetry={onRetry} /> : rows === null ? (
         <Loading card />
       ) : rows.length === 0 ? (
-        <div className="card empty">
-          <p>
-            No reports yet. A report puts several models, diagrams, forecasts or analyses on one page, with
-            your notes, {team ? "for the team to read and print." : "to print or share as one link."}
-          </p>
-          <button type="button" onClick={onNew}><PlusIcon /> New report</button>
-        </div>
+        <EmptyState card={false} title="No reports yet"
+                    body={`A report puts several models, diagrams, forecasts or analyses on one page, with your notes, ${team ? "for the team to read and print." : "to print or share as one link."}`}
+                    action={<button type="button" onClick={onNew}><PlusIcon /> New report</button>} />
       ) : (
         <div className="lib maint-scroll">
           <table className="lib-table">
@@ -120,7 +117,7 @@ function SavedAnalyses() {
         : rows === null ? (
         <Loading card />
       ) : rows.length === 0 ? (
-        <div className="card empty"><p>No saved analyses yet. Run a <Link to="/strategy">Strategy</Link> tool and save its result.</p></div>
+        <EmptyState card={false} title="No saved analyses yet" body={<>Run a <Link to="/strategy">Strategy</Link> tool and save its result.</>} />
       ) : (
         <div className="lib maint-scroll">
           <table className="lib-table">
@@ -178,16 +175,9 @@ function SharedLinks({ reports, inTeam }) {
         : links === null ? (
         <Loading card />
       ) : links.length === 0 ? (
-        <div className="card empty">
-          {inTeam ? (
-            <p>
-              Public links are for items in your Personal workspace for now, so this team has none.
-              The team's reports are read here, by its members.
-            </p>
-          ) : (
-            <p>No shared links yet. Use the Share button on a model, diagram, forecast, analysis or report to get a link anyone can open.</p>
-          )}
-        </div>
+        <EmptyState card={false} body={inTeam
+          ? "Public links are for items in your Personal workspace for now, so this team has none. The team's reports are read here, by its members."
+          : "No shared links yet. Use the Share button on a model, diagram, forecast, analysis or report to get a link anyone can open."} />
       ) : (
         <div className="lib maint-scroll">
           <table className="lib-table">

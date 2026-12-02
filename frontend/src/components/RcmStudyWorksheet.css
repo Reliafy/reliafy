@@ -339,16 +339,14 @@
 .rsw-flabel-count .char-count.near, .rsw-flabel-count .char-count.over { font-weight: 600; }
 .rsw-field textarea[aria-invalid="true"], .rsw-field input[aria-invalid="true"], .rsw .rsw-edit[aria-invalid="true"] { border-color: var(--danger); }
 
-.rsw-empty {
+/* Where the rows would be when there are none (an EmptyState). */
+.rsw-blank {
   position: absolute;
   left: 0;
   right: 0;
   top: 64px;
   padding: var(--space-6);
-  text-align: center;
-  color: var(--text-secondary);
 }
-.rsw-empty p { margin: 0 0 var(--space-2); }
 
 /* Compact rows. */
 .rsw.compact .rsw-row { font-size: var(--fs-13); }

@@ -21,6 +21,7 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import "./PositionForecast.css";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // The one forecast view (Derryn, 23 Nov 2026): a task's or a package's Forecast row opened, and a
 // level's Forecast… (that position and everything inside it), the same component. Choose the basis
@@ -168,7 +169,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
       </div>
       {waiting && <p className="lib-date">Pick the last day of the forecast.</p>}
       {error && <Callout tone="danger">Couldn&apos;t work out the forecast: {error}</Callout>}
-      {!d && !error && !waiting && <div className="card empty">Working out the forecast…</div>}
+      {!d && !error && !waiting && <Loading card label="Working out the forecast…" />}
       {d && (
         <div className={"fcd-body" + (busy ? " is-busy" : "")}>
           <ResultSummary className="fc-summary" tone={(d.states || []).length || left.length || d.assumed ? "caveat" : "neutral"} sentence={boldNumbers(d.answer)}>

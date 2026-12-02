@@ -17,6 +17,7 @@ import { PACKAGES_LABEL } from "../navigation.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 // Packages are made where the tasks are: the Explorer's LSA tab (tick tasks, then package them),
@@ -96,11 +97,7 @@ export default function MaintenancePackages() {
           <ListSearch value={query} onChange={setQuery} placeholder="Search packages…" />
         </div>
         {rows == null ? null : rows.length === 0 ? (
-          <div className="empty">
-            <p className="lib-date">
-              {status ? "No packages with that status." : <>No packages yet. Pick tasks on the Explorer's <Link to={LSA_PATH}>{tabPlace("maintenance")}</Link> tab and package them into visits.</>}
-            </p>
-          </div>
+          <EmptyState body={status ? "No packages with that status." : <>No packages yet. Pick tasks on the Explorer&apos;s <Link to={LSA_PATH}>{tabPlace("maintenance")}</Link> tab and package them into visits.</>} />
         ) : shown.length === 0 ? (
           <p className="lib-date">No package matches.</p>
         ) : (

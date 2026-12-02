@@ -12,6 +12,7 @@ import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { beyondDataWords } from "../recurrentResults.js";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Optimal overhaul interval for a saved recurrent model: minimal repair between
 // overhauls, an overhaul renews the system. Minimises the long-run cost rate
@@ -76,11 +77,8 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
       plot={
         <PlotCard title="Long-run cost rate against the overhaul interval">
           {plot || (
-            <div className="rec-plan-empty">
-              <p className="muted-line">
-                {result && !opt ? result.reason : "Enter the cost of a repair and of an overhaul to see the cost rate at each interval and the cheapest one."}
-              </p>
-            </div>
+            <EmptyState card={false} className="rec-plan-before"
+                        body={result && !opt ? result.reason : "Enter the cost of a repair and of an overhaul to see the cost rate at each interval and the cheapest one."} />
           )}
         </PlotCard>
       }

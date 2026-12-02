@@ -5,6 +5,7 @@ import { runTurn } from "../llm.js";
 import { getAssistantInfo } from "../api.js";
 import { renderAgentMarkdown } from "../agentMarkdown.js";
 import { formatCount } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 const OPEN_KEY = "reliafy_chat_open";
 const WIDTH_KEY = "reliafy_chat_width";
@@ -238,12 +239,11 @@ export default function ChatPanel() {
 
       <div className="chat-scroll" ref={scroller}>
         {messages.length === 0 && (
-          <div className="chat-empty">
-            {info && !info.enabled ? (
-              <p>The AI assistant isn't available yet. Please check back soon.</p>
-            ) : (
+          <EmptyState card={false} body={info && !info.enabled
+            ? "The AI assistant isn't available yet. Please check back soon."
+            : "I can help with reliability engineering and act in Reliafy — fit models, build RBDs, run replacement and failure-finding calculations, track degradation, forecast fleet failures, and save the analyses your RCM decisions cite as evidence."}>
+            {!(info && !info.enabled) && (
               <>
-                <p>I can help with reliability engineering and act in Reliafy — fit models, build RBDs, run replacement and failure-finding calculations, track degradation, forecast fleet failures, and save the analyses your RCM decisions cite as evidence.</p>
                 <div className="chat-suggest">
                   {[
   "What can you do?",
@@ -254,7 +254,7 @@ export default function ChatPanel() {
                 )}
               </>
             )}
-          </div>
+          </EmptyState>
         )}
 
         {messages.map((m) => {

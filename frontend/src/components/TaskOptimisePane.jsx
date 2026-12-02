@@ -19,6 +19,7 @@ import { bodyFor, breakEvenTiles, every, modelSource, modelWords, startText, use
 import Chip from "./ui/Chip.jsx";
 import "./TaskOptimisePane.css";
 import { roundSig } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Optimise… on a maintenance task, in the Explorer's table area beside the tree (the Maintenance
 // tab's task row ⋯, and the task's panel; Derryn, 22 Nov 2026: "an 'optimise' option for a task").
@@ -54,8 +55,8 @@ export default function TaskOptimisePane({ task, position, phone = false, headin
         {!state.data && !state.error && <Loading shape="fields" rows={4} label="Working out the interval…" />}
         {state.data?.support && <SupportBreakEven b={state.data.support} />}
         {state.data && !modes.length && !state.data.support && (
-          <p className="to-none">This task prevents no failure mode yet, so there&apos;s no failure model to work its interval
-            out from. Link the failure modes it prevents on its panel, or decide them on the RCM tab.</p>
+          <EmptyState inline>This task prevents no failure mode yet, so there&apos;s no failure model to work its interval
+            out from. Link the failure modes it prevents on its panel, or decide them on the RCM tab.</EmptyState>
         )}
         {modes.map((row) => (
           <ModeOptimise key={row.id} task={t} start={row} many={modes.length > 1} position={position}
@@ -143,7 +144,7 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
   if (!row.calculator) {
     return (
       <Section title={title} className="ruled to-mode">
-        <p className="to-none">{row.nothing}</p>
+        <EmptyState inline>{row.nothing}</EmptyState>
       </Section>
     );
   }

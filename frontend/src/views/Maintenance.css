@@ -599,7 +599,6 @@ tr.field-report-open {
 .maint-group-btn { margin-left: var(--space-2); vertical-align: middle; }
 
 /* A place with no positions yet: the sentence, then its main action under it. */
-.maint-empty-add { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 
 /* Assets' Excel import and export (TreeSheetPane): a card under the header, above the list
    (on a phone it takes the screen, TreeSheetPane.css). */
