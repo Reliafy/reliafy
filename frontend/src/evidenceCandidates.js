@@ -3,6 +3,7 @@
 // by where each comes from (this failure mode, this position, its class, the library).
 
 import { formatDay } from "./dates.js";
+import { formatCount } from "./format.js";
 
 export const SCOPE_ORDER = ["mode", "position", "class", "library"];
 
@@ -42,9 +43,9 @@ export function windowWords(w) {
   if (!w || (!w.since && !w.until)) return "";
   const span = w.since && w.until ? `between ${day(w.since)} and ${day(w.until)}`
     : w.since ? `since ${day(w.since)}` : `up to ${day(w.until)}`;
-  const head = w.lives != null ? `${w.lives.toLocaleString("en-AU")} li${w.lives === 1 ? "fe" : "ves"} fitted ${span}`
+  const head = w.lives != null ? `${formatCount(w.lives)} li${w.lives === 1 ? "fe" : "ves"} fitted ${span}`
     : `lives fitted ${span}`;
-  return w.failures != null ? `${head} (${w.failures.toLocaleString("en-AU")} failed)` : head;
+  return w.failures != null ? `${head} (${formatCount(w.failures)} failed)` : head;
 }
 
 // A window from two date fields ("" each: none), or null with neither.

@@ -33,6 +33,15 @@ export function formatCount(v) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(n));
 }
 
+// A number rounded to `sig` significant figures, kept a number (not text): for data
+// handed on rather than shown (an export cell, a tool result, a URL value).
+// 0.9999999999999997 → 1 (sig 4); 1234.5678 → 1230 (sig 3). Anything not a finite
+// number is returned as it is.
+export function roundSig(v, sig = 3) {
+  if (typeof v !== "number" || !Number.isFinite(v)) return v;
+  return Number(v.toPrecision(sig));
+}
+
 // A number in plain figures at any size, never scientific notation: 2.01e-7 → "0.000000201",
 // 2.5e8 → "250,000,000". For an answer someone acts on (a test interval), where "2.01e-7" hides
 // how wrong an input was.

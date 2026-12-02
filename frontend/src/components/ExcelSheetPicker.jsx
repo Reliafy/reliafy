@@ -3,6 +3,7 @@ import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
 import { excelToCsvFile, inspectExcel, isSpreadsheetFile } from "../api.js";
 import { nextSheet, rememberSheet, usedSheets } from "../sheetChoice.js";
+import { formatCount } from "../format.js";
 
 // Choose a sheet of an Excel workbook and the row holding its column headers.
 // ``inspection`` is the /api/excel/inspect response; ``value`` = { sheet,
@@ -45,7 +46,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
               options={sheets.map((s) => ({
                 value: s.name,
                 label: s.name,
-                hint: s.rows ? `${s.rows.toLocaleString()} rows × ${s.cols} cols` : "empty",
+                hint: s.rows ? `${formatCount(s.rows)} rows × ${s.cols} cols` : "empty",
               }))}
             />
           </label>
@@ -59,7 +60,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
           <Select value={String(header)} onChange={(v) => setHeader(Number(v))} options={rowOptions} />
         </label>
         <span className="xl-dim">
-          {current.rows.toLocaleString()} non-blank row{current.rows === 1 ? "" : "s"} · {current.cols} column{current.cols === 1 ? "" : "s"}
+          {formatCount(current.rows)} non-blank row{current.rows === 1 ? "" : "s"} · {current.cols} column{current.cols === 1 ? "" : "s"}
         </span>
       </div>
 

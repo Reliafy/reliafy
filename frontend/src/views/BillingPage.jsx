@@ -11,10 +11,11 @@ import ScrollCue from "../components/ui/ScrollCue.jsx";
 import { CAPPED_KINDS } from "../plan.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import { formatCount } from "../format.js";
 
 // AI usage is denominated in "credits" — users never see a dollar balance.
 // (Internally 1 credit == 1 cent; only pack purchase prices show as dollars.)
-const credits = (cents) => (cents || 0).toLocaleString();
+const credits = (cents) => formatCount(cents || 0);
 
 // Capped artifact kinds, in display order: [label, key]. Keys match `caps` /
 // `usage` in the GET /api/billing response (backend/services/billing.py
@@ -75,7 +76,7 @@ export default function BillingPage() {
   const myCaps = data.plan_caps || caps; // the caps that apply to this user
   const usage = data.usage || {};
   const mcp = data.mcp || {};
-  const num = (v) => (v ?? 0).toLocaleString();
+  const num = (v) => formatCount(v ?? 0);
 
   // Free vs Pro comparison. Only non-Pro cloud users have something to
   // compare against: operators are exempt from caps, and self-hosted

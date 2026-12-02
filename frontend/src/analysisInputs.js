@@ -2,7 +2,7 @@
 // reviewer reads ("Planned replacement cost: $2,500"), and a link that opens
 // the tool again on the same model and figures, to rerun with a new price.
 // Pure functions (node --test covers them).
-import { formatNumber, formatTarget } from "./format.js";
+import { formatNumber, formatTarget, roundSig } from "./format.js";
 import { formatCost } from "./money.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
@@ -108,7 +108,7 @@ export function reopenLink(kind, inputs) {
     return { to: `/strategy/replacement?${q}`, label: "Open in Optimal replacement" };
   }
   if (kind === "failure_finding") {
-    if (!blank(i.target_availability)) q.set("target", String(Number((i.target_availability * 100).toPrecision(10))));
+    if (!blank(i.target_availability)) q.set("target", String(roundSig(i.target_availability * 100, 10)));
     return { to: `/strategy/failure-finding?${q}`, label: "Open in Failure finding" };
   }
   if (kind === "overhaul_replace") {

@@ -6,6 +6,7 @@ import { API_DOCS_PAGES, apiDocsNeighbours, apiDocsPath, legacyApiDocsTarget } f
 import McpOnRequest from "./McpOnRequest.jsx";
 import Tabs from "./ui/Tabs.jsx";
 import { Select } from "./ui/Controls.jsx";
+import { LEVEL_TEXT } from "../levels.js";
 
 // A copyable code block (monospace, with a copy button).
 function Code({ children }) {
@@ -1119,7 +1120,7 @@ const MCP_TOOLS = [
     ["model_fit", "The same fit as analyse fit, saved as a model; with demand_batches, a per-demand model. Pro."],
     ["model_save", "Save a model from parameters your agent fitted itself (e.g. locally with SurPyval) or that you know: a distribution, a life on two clocks (with k), a gamma or Wiener wear process (with its limit) or a Crow-AMSAA model (with a horizon)."],
     ["model_fit_alt", "Fit and save an accelerated life test model — failure times at several stress levels and a life-stress relationship (or \"best\" to rank them all), inspection data and delayed entry included. Pro."],
-    ["model_fit_degradation", "Fit and save a degradation model: readings that drift to a failure threshold (wear, crack length), each unit’s crossing time and the life they imply, with B-lives and their 90% one-sided lower bounds; dry_run reports without saving. Pro."],
+    ["model_fit_degradation", `Fit and save a degradation model: readings that drift to a failure threshold (wear, crack length), each unit’s crossing time and the life they imply, with B-lives and their ${LEVEL_TEXT} one-sided lower bounds; dry_run reports without saving. Pro.`],
     ["model_fit_recurrent", "Fit and save a repairable model (recurrent events): Crow-AMSAA and the other minimal-repair models, the software reliability growth models (Goel-Okumoto, Yamada delayed S-shaped, inflection S-shaped, Musa-Okumoto: faults left and the testing to find 95% of them), proportional intensity, or imperfect repair (Kijima I/II, ARA, ARI, G1). Pro."],
     ["model_update / model_delete", "Rename or annotate your own models, or delete one (never shared samples; not one a fleet forecast runs on)."],
     ["dataset_upload", "Save CSV text, or a CSV or Excel file sent with change upload_create."],

@@ -7,9 +7,7 @@ import Chip from "./ui/Chip.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { PlusIcon } from "./LibRows.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
-
-const fmt = (v, digits = 0) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });
+import { formatWithUnit } from "../format.js";
 
 // Health badge from a cached prediction: how worried should the owner be?
 export function healthBadge(pred) {
@@ -78,9 +76,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
                     <td><Chip tone={badge.tone}>{badge.label}</Chip></td>
                     <td className="lib-n">{rulText(pred, unit)}</td>
                     <td className="lib-n">
-                      {pred.failure_time === null || pred.failure_time === undefined
-                        ? "—"
-                        : `${fmt(pred.failure_time)}${unit ? ` ${unitInText(unit)}` : ""}`}
+                      {formatWithUnit(pred.failure_time, unit ? unitInText(unit) : "")}
                     </td>
                     <td className="lib-n">{it.n_measurements}</td>
                     <td className="lib-actions">

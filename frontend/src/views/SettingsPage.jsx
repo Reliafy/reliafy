@@ -29,6 +29,7 @@ import Tabs from "../components/ui/Tabs.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../editorPrefs.js";
+import { formatCount } from "../format.js";
 
 const TABS = [
   { id: "general", label: "General" },
@@ -58,7 +59,7 @@ function PlanCard() {
 
   const plan = data?.plan || "free";
   const mcp = data?.mcp || {};
-  const n = (v) => (v ?? 0).toLocaleString();
+  const n = (v) => formatCount(v ?? 0);
   const quota = mcp.quota != null ? ` / ${n(mcp.quota)}` : "";
   return (
     <Card style={{ marginTop: "1rem" }}>

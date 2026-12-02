@@ -33,6 +33,7 @@ import { rangeLevelText } from "../levels.js";
 import "./Predictions.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
+import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
 
 // Public, read-only view of a shared artifact (/p/:token) — no account
 // needed. Renders the same payloads as the in-app detail pages through the
@@ -74,9 +75,6 @@ function ModelAnswer({ result, split = null }) {
 
 const art = (data) => data.artifact || {};
 
-const fmt = (v, dp = 1) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: dp });
-
 function FleetView({ a }) {
   const f = a.forecast || {};
   const unit = f.unit || "";
@@ -87,8 +85,8 @@ function FleetView({ a }) {
       )}
       {f.status === "ok" && (
         <div className="stats">
-          <div className="stat"><div className="k">Expected failures</div><div className="v">{fmt(f.expected)}</div></div>
-          <div className="stat"><div className="k">Likely range ({rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)</div><div className="v sm">{fmt(f.interval?.[0])} – {fmt(f.interval?.[1])}</div></div>
+          <div className="stat"><div className="k">Expected failures</div><div className="v">{formatNumber(f.expected)}</div></div>
+          <div className="stat"><div className="k">Likely range ({rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)</div><div className="v sm">{formatRange(f.interval?.[0], f.interval?.[1])}</div></div>
           <div className="stat"><div className="k">Horizon</div><div className="v sm">{f.periods} {f.period_label}</div></div>
           <div className="stat"><div className="k">Counting</div><div className="v sm">{f.method === "renewals" ? "with replacement" : "first failures"}</div></div>
         </div>
@@ -111,9 +109,9 @@ function FleetView({ a }) {
                 return (
                   <tr key={it.id} className="lib-row">
                     <td>{it.name}</td>
-                    <td className="lib-n">{fmt(it.current_use, 0)}</td>
-                    <td className="lib-n">{r.prob_any === undefined ? "—" : `${(r.prob_any * 100).toFixed(0)}%`}</td>
-                    <td className="lib-n">{r.expected === undefined ? "—" : fmt(r.expected, 2)}</td>
+                    <td className="lib-n">{formatCount(it.current_use)}</td>
+                    <td className="lib-n">{formatChance(r.prob_any)}</td>
+                    <td className="lib-n">{formatNumber(r.expected)}</td>
                   </tr>
                 );
               })}
@@ -216,7 +214,7 @@ export function Body({ collection, a, token, unlock, framed = false }) {
           )}
           {a.measurements?.preview?.length > 0 && (
             <>
-              <div className="ds-section-h">Measurements · first {a.measurements.preview.length} of {a.measurements.n_rows.toLocaleString()} readings</div>
+              <div className="ds-section-h">Measurements · first {a.measurements.preview.length} of {formatCount(a.measurements.n_rows)} readings</div>
               <PreviewTable columns={a.measurements.preview_columns} rows={a.measurements.preview} />
             </>
           )}

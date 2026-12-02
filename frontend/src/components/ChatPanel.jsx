@@ -4,6 +4,7 @@ import { makeExecutor } from "../agent.js";
 import { runTurn } from "../llm.js";
 import { getAssistantInfo } from "../api.js";
 import { renderAgentMarkdown } from "../agentMarkdown.js";
+import { formatCount } from "../format.js";
 
 const OPEN_KEY = "reliafy_chat_open";
 const WIDTH_KEY = "reliafy_chat_width";
@@ -30,7 +31,7 @@ const TOOL_LABEL = {
 };
 
 // Users see AI usage as "credits", never dollars (1 credit == 1 cent internally).
-const credits = (cents) => (cents || 0).toLocaleString();
+const credits = (cents) => formatCount(cents || 0);
 
 // Right-side assistant. Runs on Reliafy's metered backend (no API key needed);
 // usage is billed against the signed-in user's AI credit balance.

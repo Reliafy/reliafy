@@ -1,3 +1,6 @@
+import { formatPlain } from "./format.js";
+import { prefixCurrency } from "./money.js";
+
 // A position's class costs (what a failure and a planned replacement cost, a failure's time out
 // of use and an hour's cost), set where people look for them: beside the position's class on its
 // Summary and on a model's details (components/ClassCosts.jsx). They're the class's, so every
@@ -5,7 +8,8 @@
 
 const FIELDS = ["planned_cost", "failure_cost", "downtime_hours", "downtime_rate"];
 const num = (v) => (v === "" || v == null || Number.isNaN(Number(v)) ? null : Number(v));
-const money = (v) => `$${Number(v).toLocaleString("en-AU", { maximumFractionDigits: 2 })}`;
+// Typed figures shown as typed (not rounded to three figures), in the workspace's currency.
+const money = (v) => prefixCurrency(formatPlain(Number(v), { sig: 12 }));
 
 // The class a position's costs are kept under: its design position's ("design:<id>") when it's
 // a product's design row or built from one, else its free-text class; "" with none.
@@ -20,7 +24,7 @@ export function costsSummary(costs) {
   const parts = [
     num(c.failure_cost) != null && `failure ${money(c.failure_cost)}`,
     num(c.planned_cost) != null && `planned ${money(c.planned_cost)}`,
-    num(c.downtime_hours) != null && `${Number(c.downtime_hours).toLocaleString("en-AU")} h out of use`,
+    num(c.downtime_hours) != null && `${formatPlain(Number(c.downtime_hours), { sig: 12 })} h out of use`,
   ].filter(Boolean).join(" · ");
   return parts ? parts[0].toUpperCase() + parts.slice(1) : "";
 }
