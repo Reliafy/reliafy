@@ -20,6 +20,7 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 import LifeModelModal from "./LifeModelModal.jsx";
 import CcfModal from "./CcfModal.jsx";
+import { groupWith, methodTag } from "../ccfModels.js";
 import KNodeModal from "./KNodeModal.jsx";
 import CountModal from "./CountModal.jsx";
 import StandbyModal from "./StandbyModal.jsx";
@@ -2126,24 +2127,19 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setCcfCtx({ members: selectedComponentIds, beta: 0.1 });
     setModal("ccf");
   };
-  // A group keeps a basis only when it isn't the rate (the default, #210).
-  const withBasis = (g, beta, basis, mgl) => {
-    const { basis: _old, mgl: _letters, ...rest } = g;
-    // The multiple Greek letter model's letters after β, when chosen (#84).
-    const out = basis === "probability" ? { ...rest, beta, basis } : { ...rest, beta };
-    return mgl?.length ? { ...out, mgl } : out;
-  };
-  const submitCcf = ({ beta, basis, mgl }) => {
+  // A group keeps a basis only when it isn't the rate (the default, #210), and
+  // only its own model's settings: MGL's letters (#84) or the alpha factors (ccfModels.js).
+  const submitCcf = (answer) => {
     setCcfGroups((prev) => {
-      if (ccfCtx?.groupId) return prev.map((g) => (g.id === ccfCtx.groupId ? withBasis(g, beta, basis, mgl) : g));
+      if (ccfCtx?.groupId) return prev.map((g) => (g.id === ccfCtx.groupId ? groupWith(g, answer) : g));
       const id = `ccf-${Date.now().toString(36)}-${Math.round(Math.random() * 1e4)}`;
-      return [...prev, withBasis({ id, members: ccfCtx.members }, beta, basis, mgl)];
+      return [...prev, groupWith({ id, members: ccfCtx.members }, answer)];
     });
     setModal(null);
     setCcfCtx(null);
   };
   const editCcf = (g) => {
-    setCcfCtx({ members: g.members, beta: g.beta, basis: g.basis, mgl: g.mgl, groupId: g.id });
+    setCcfCtx({ members: g.members, beta: g.beta, basis: g.basis, mgl: g.mgl, alpha: g.alpha, testing: g.testing, groupId: g.id });
     setModal("ccf");
   };
   const removeCcf = (gid) => setCcfGroups((prev) => prev.filter((g) => g.id !== gid));
@@ -2268,7 +2264,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
                     <span className="rbd-ccf-row-members" title={(g.members || []).map(labelFor).join(", ")}>
                       {(g.members || []).map(labelFor).join(" · ")}
                     </span>
-                    <button className="rbd-ccf-row-beta" onClick={() => editCcf(g)} title="Edit β">β {formatPercent(g.beta)}{g.mgl?.length ? " · MGL" : ""}{g.basis === "probability" ? " (prob.)" : ""}</button>
+                    <button className="rbd-ccf-row-beta" onClick={() => editCcf(g)} title="Edit the group's model">β {formatPercent(g.beta)}{methodTag(g)}{g.basis === "probability" ? " (prob.)" : ""}</button>
                     <button className="rbd-ccf-row-x" onClick={() => removeCcf(g.id)} title="Ungroup" aria-label="Ungroup">×</button>
                   </div>
                 ))}

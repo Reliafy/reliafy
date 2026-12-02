@@ -1445,15 +1445,14 @@ def _ccf_groups(graph: dict, reliabilities: dict, repairable: bool = False) -> l
                    and not isinstance(reliabilities[m], str)]
         if len(set(members)) < 2:
             continue
-        try:
-            beta = float(g.get("beta"))
-        except (TypeError, ValueError):
-            continue
-        if not (0.0 < beta < 1.0):
+        from backend.services import rbd_ccf_models
+
+        # An alpha-factor group's beta is the one its alpha factors imply.
+        beta = rbd_ccf_models.effective_beta(g)
+        if beta is None or not (0.0 < beta < 1.0):
             continue
         members = list(dict.fromkeys(members))
-        # The beta factor, or the multiple Greek letter model for 3+ (#84).
-        from backend.services import rbd_ccf_models
+        # The beta factor, the multiple Greek letter model for 3+ (#84), or the alpha factors.
 
         model = rbd_ccf_models.group_model(g, len(members), ccf_basis(g, repairable))
         out.append(CCFGroup(members=members, model=model))
@@ -3371,10 +3370,11 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
             ccf = {
                 "groups": [
                     {"members": [labels.get(m, str(m)) for m in (g.get("members") or [])],
-                     "beta": float(g.get("beta")), "basis": ccf_basis(g)}
+                     "beta": _group_beta(g), "basis": ccf_basis(g),
+                     **({"alpha": g["alpha"], "method": "alpha"} if g.get("alpha") else {})}
                     for g in (graph.get("ccf_groups") or [])
                     if len([m for m in (g.get("members") or []) if m in reliabilities]) >= 2
-                    and _valid_beta(g.get("beta"))
+                    and _valid_beta(_group_beta(g))
                 ],
                 "time": t_rep,
                 "time_basis": t_basis,
@@ -3449,6 +3449,16 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
                 for row, v in zip(targets["reliability"], _clean(_conditional_sf(system, at_t, s, **overrides))):
                     row["value"] = v
     return result, labels, notes
+
+
+def _group_beta(g) -> Optional[float]:
+    """A group's beta, or the one its alpha factors imply (None when neither is fit to use)."""
+    from backend.services import rbd_ccf_models
+
+    try:
+        return rbd_ccf_models.effective_beta(g)
+    except (AnalysisError, TypeError, ValueError):
+        return None
 
 
 def _valid_beta(v) -> bool:

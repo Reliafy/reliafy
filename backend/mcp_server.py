@@ -4951,7 +4951,8 @@ class SetOp(_Op):
 class AddCcfOp(_Op):
     op: Literal["add_ccf"]
     members: list[str] = Field(min_length=2, description="2+ component block ids not already in a group.")
-    beta: float = Field(description="Beta factor: shared-cause fraction of each member's failures, 0 < beta < 1.")
+    beta: Optional[float] = Field(None, description=(
+        "Beta factor: shared-cause fraction of each member's failures, 0 < beta < 1. Give this or alpha."))
     basis: Optional[Literal["rate", "probability"]] = Field(None, description=(
         "What beta is a fraction of: 'rate' (default) splits each member's failure rate and holds over the whole "
         "life; 'probability' is the PRA basic-event split, for small failure probabilities only (a short mission "
@@ -4960,6 +4961,13 @@ class AddCcfOp(_Op):
         "Groups of 3+: the multiple Greek letter model's letters after beta — [gamma] for 3 members, [gamma, "
         "delta] for 4, … — each 0 to 1 (gamma = the chance a shared failure takes at least three). Omit for the "
         "beta factor (a shared cause takes the whole group)."))
+    alpha: Optional[list[float]] = Field(None, description=(
+        "Instead of beta: the alpha factors as common-cause data sources publish them, [alpha_1, …, alpha_m], one "
+        "per member — alpha_k is the share of the group's failure events that failed exactly k members — adding up "
+        "to 1, e.g. [0.95, 0.035, 0.015] for 3."))
+    testing: Optional[Literal["staggered", "non-staggered"]] = Field(None, description=(
+        "With alpha: how the alpha factors were counted, staggered (default; members tested one after another) or "
+        "non-staggered (all at once). Use the scheme the source gives."))
     id: Optional[str] = Field(None, description="Group id (default ccf-1, ccf-2, …).")
 
 
@@ -5040,7 +5048,7 @@ def edit_rbd(
     ops[i]). Ops (field op): add_node {node, between | after | before | parallel_to}; remove_node {id, reconnect};
     update_node {id | ids, fields to change, clear}; add_edge / remove_edge {source, target}; set {name, unit,
     repairable, repair_crews, maintenance_groups, safety_function, target_sil, costs, production, phases,
-    network}; add_ccf {members, beta, basis, mgl, id} / remove_ccf {id}. dry_run checks without saving;
+    network}; add_ccf {members, beta | alpha, basis, mgl, testing, id} / remove_ccf {id}. dry_run checks without saving;
     if_updated_at refuses if it changed since. Returns a line per op, structure_summary and the warnings this
     edit added."""
     user, db = _caller(ctx), _db()

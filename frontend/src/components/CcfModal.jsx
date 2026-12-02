@@ -4,14 +4,17 @@ import { openGuide } from "./HelpButton.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import "./RbdBlockOptions.css";
 import { Select } from "./ui/Controls.jsx";
+import { alphaCheck, defaultAlphas, impliedBeta, methodOf } from "../ccfModels.js";
 
 // The letters after β of the multiple Greek letter model (#84): γ for a group
 // of three, γ and δ for four, …; each the chance a shared failure that takes
 // k members takes at least one more.
 const LETTERS = [["γ", 3], ["δ", 4], ["ε", 5], ["ζ", 6], ["η", 7], ["θ", 8]];
 
-// Set the beta-factor for a common-cause group: the fraction of each member's
-// failures that are shared-cause (and take out the whole group at once).
+// Set a common-cause group's model: the beta factor (the fraction of each
+// member's failures that are shared-cause, taking out the whole group at
+// once), the multiple Greek letter model (groups of three or more) or the
+// alpha factors a common-cause data source publishes (ccfModels.js).
 // β is entered as a percentage (#298) and stored as a fraction.
 const toPct = (b) => String(Number((Number(b) * 100).toPrecision(6)));
 
@@ -27,20 +30,38 @@ export default function CcfModal({ initial, memberLabels, repairable, onClose, o
   const n = memberLabels.length;
   // The multiple Greek letter model for groups of three or more (#84).
   const lettersNeeded = Math.max(n - 2, 0);
-  const [model, setModel] = useState(initial?.mgl?.length && n >= 3 ? "mgl" : "beta");
+  const startMethod = methodOf(initial);
+  const [model, setModel] = useState(startMethod === "mgl" && n < 3 ? "beta" : startMethod);
   const [mgl, setMgl] = useState(() =>
     Array.from({ length: lettersNeeded }, (_, i) => initial?.mgl?.[i] ?? 0.3));
   const useMgl = model === "mgl" && lettersNeeded > 0;
   const mglNums = mgl.map(Number);
   const validMgl = !useMgl || mglNums.every((x) => Number.isFinite(x) && x >= 0 && x <= 1);
-  const valid = validBeta && validMgl;
+  // The alpha factors: one per member, from a data source (RePyability's AlphaFactor).
+  const [alpha, setAlpha] = useState(() =>
+    initial?.alpha?.length === n ? initial.alpha.map(String) : defaultAlphas(n).map(String));
+  const [testing, setTesting] = useState(initial?.testing === "non-staggered" ? "non-staggered" : "staggered");
+  const useAlpha = model === "alpha";
+  const alphaOk = alphaCheck(alpha, n);
+  const alphaBeta = alphaOk.ok ? impliedBeta(alpha, testing) : NaN;
+  const shownPct = useAlpha ? (Number.isFinite(alphaBeta) ? Number((alphaBeta * 100).toPrecision(3)) : 0) : pct;
+  const valid = useAlpha ? alphaOk.ok : validBeta && validMgl;
+  const answer = () => (useAlpha
+    ? { beta: alphaBeta, basis, alpha: alpha.map(Number), testing }
+    : { beta: b, basis, mgl: useMgl ? mglNums : null });
+  const options = [
+    { value: "beta", label: "Beta factor" },
+    ...(n >= 3 ? [{ value: "mgl", label: "Multiple Greek letter" }] : []),
+    { value: "alpha", label: "Alpha factors" },
+  ];
+  const splitWord = useAlpha ? "The alpha factors split" : "β splits";
 
   const footer = (
     <>
-      <span className="hint">Typical β is 1–20%.</span>
+      <span className="hint">{useAlpha ? "Typical α1 is 0.9–0.99." : "Typical β is 1–20%."}</span>
       <div className="row m-0">
         <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={() => valid && onSubmit({ beta: b, basis, mgl: useMgl ? mglNums : null })} disabled={!valid}>
+        <button onClick={() => valid && onSubmit(answer())} disabled={!valid}>
           {initial?.groupId ? "Update group" : "Create group"}
         </button>
       </div>
@@ -51,9 +72,42 @@ export default function CcfModal({ initial, memberLabels, repairable, onClose, o
     <Modal title="Common-cause group" onClose={onClose} footer={footer}>
       <p className="muted-line mt-0">
         These redundant components share a failure cause:{" "}
-        <strong>{memberLabels.join(", ")}</strong>. Give the <em>β-factor</em> —
-        the fraction of each one's failures that are common-cause.
+        <strong>{memberLabels.join(", ")}</strong>.{" "}
+        {useAlpha
+          ? <>Give the <em>alpha factors</em> from your common-cause data: of all the failure events in a group like
+            this, the share that failed one member alone, two together, and so on.</>
+          : <>Give the <em>β-factor</em> — the fraction of each one's failures that are common-cause.</>}
       </p>
+      <div className="ccf-model">
+        <SegmentedControl label="Common-cause model" showLabel value={model} onChange={setModel} options={options} />
+      </div>
+      {useAlpha && (
+        <div className="ccf-model">
+          <div className="param-fields">
+            {alpha.map((v, i) => (
+              <label className="param-field" key={`a${i + 1}`}
+                     title={`The share of the group's failure events that failed exactly ${i + 1} of the ${n}.`}>
+                <span>α{i + 1} — {i === 0 ? "one alone" : i === n - 1 ? `all ${n} together` : `${i + 1} together`}</span>
+                <input type="number" inputMode="decimal" step="any" min="0" max="1" value={v}
+                       onChange={(e) => setAlpha((a) => a.map((x, j) => (j === i ? e.target.value : x)))} />
+              </label>
+            ))}
+          </div>
+          {!alphaOk.ok && <p className="hint" role="alert">{alphaOk.message}</p>}
+          <label className="login-field">
+            <span>Counted with the members tested</span>
+            <Select value={testing} onChange={(e) => setTesting(e.target.value)}>
+              <option value="staggered">One after another (staggered) — most published tables</option>
+              <option value="non-staggered">All at once (non-staggered)</option>
+            </Select>
+          </label>
+          <p className="hint">
+            Use the testing scheme your source gives: the two count a failure of several members differently, so
+            the same alpha factors mean a different share of shared failures.
+          </p>
+        </div>
+      )}
+      {!useAlpha && (
       <label className="login-field">
         <span>β-factor (%)</span>
         <div className="ccf-slider-row">
@@ -66,12 +120,9 @@ export default function CcfModal({ initial, memberLabels, repairable, onClose, o
           </span>
         </div>
       </label>
-      {n >= 3 && (
+      )}
+      {useMgl && (
         <div className="ccf-model">
-          <SegmentedControl label="Common-cause model" showLabel value={model} onChange={setModel}
-                            options={[{ value: "beta", label: "Beta factor" },
-                                      { value: "mgl", label: "Multiple Greek letter" }]} />
-          {useMgl && (
             <>
               <div className="param-fields">
                 {mgl.map((v, i) => (
@@ -89,12 +140,11 @@ export default function CcfModal({ initial, memberLabels, repairable, onClose, o
                 by how many members they take, so a cause can take two of {n} without taking all {n}.
               </p>
             </>
-          )}
         </div>
       )}
       {!repairable && (
         <label className="login-field">
-          <span>β splits each component's</span>
+          <span>{splitWord} each component's</span>
           <Select value={basis} onChange={(e) => setBasis(e.target.value)}>
             <option value="rate">Failure rate — holds over the whole life (recommended)</option>
             <option value="probability">Failure probability — short missions only (PRA basic events)</option>
@@ -109,7 +159,7 @@ export default function CcfModal({ initial, memberLabels, repairable, onClose, o
       )}
       {repairable && (
         <p className="hint">
-          β splits each member's failure rate. The group is followed over time in every availability
+          {splitWord} each member's failure rate. The group is followed over time in every availability
           figure — the long run, A(t), events and costs, the simulation — when its members have exponential
           lives (revealed failures with exponential repairs, or proof-tested ones repaired in no time, a fixed
           time or an exponential one), no scheduled maintenance and a crew for every repair. Otherwise it's
@@ -118,9 +168,9 @@ export default function CcfModal({ initial, memberLabels, repairable, onClose, o
         </p>
       )}
       <p className="hint">
-        {pct}% of each component's failures are shared-cause — they take out{" "}
-        {useMgl ? `two or more of the ${n}` : `all ${n} at once`}; the remaining{" "}
-        {Number((100 - pct).toPrecision(3))}% are independent. Higher β erodes the benefit of the redundancy.{" "}
+        {shownPct}% of each component's failures are shared-cause{useAlpha ? " (as these alpha factors have it)" : ""} — they take out{" "}
+        {useMgl || useAlpha ? `two or more of the ${n}` : `all ${n} at once`}; the remaining{" "}
+        {Number((100 - shownPct).toPrecision(3))}% are independent. A higher share erodes the benefit of the redundancy.{" "}
         <button type="button" className="link" onClick={() => openGuide("common-cause-group")}>
           How do I use this?
         </button>

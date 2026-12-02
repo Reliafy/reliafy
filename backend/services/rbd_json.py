@@ -267,9 +267,8 @@ class _Exporter:
         ccf = []
         for group in graph.get("ccf_groups") or []:
             members = list(dict.fromkeys(m for m in (group.get("members") or []) if m in present))
-            try:
-                beta = float(group.get("beta"))
-            except (TypeError, ValueError):
+            beta = ra._group_beta(group)
+            if beta is None:
                 continue
             if len(members) >= 2 and 0.0 < beta < 1.0:
                 # As the analysis builds it (#210): the rate basis unless the
