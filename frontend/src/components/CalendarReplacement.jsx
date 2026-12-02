@@ -22,6 +22,9 @@ import { useProTags } from "./ProTag.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Fold from "./ui/Fold.jsx";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextArea, TextInput } from "./ui/Controls.jsx";
+import { QuantityInput } from "./ui/QuantityInput.jsx";
 
 const POLL_FIRST_MS = 1500;
 const POLL_MAX_MS = 6000;
@@ -145,15 +148,13 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         <ModelPicker key={wanted || ""} label="Life model (non-repairable or degradation)" value={model} onChange={pickModel} preferSaved degradationModels
                      wanted={wanted} />
         <div className="strategy-costs">
-          <label className="calc-t">
-            <span>Model time unit</span>
+          <Field label="Model time unit">
             <Select value={unit} onChange={setUnit} ariaLabel="Model time unit" placeholder="Choose…"
                     options={TIME_UNITS.map((t) => ({ value: t, label: t }))} />
-          </label>
-          <label className="calc-t">
-            <span>Today (time 0)</span>
+          </Field>
+          <Field label="Today (time 0)">
             <DateInput value={today} onChange={(e) => setToday(e.target.value || today0)} />
-          </label>
+          </Field>
         </div>
 
         <h3 className="cal-h">Shuts</h3>
@@ -161,41 +162,32 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         <div className="cal-shuts">
           {shuts.map((s, i) => (
             <fieldset key={i} className="cal-shut" aria-label={`Shut ${i + 1}`}>
-              <label className="calc-t">
-                <span>Name</span>
-                <input type="text" value={s.name} onChange={(e) => setShut(i, { name: e.target.value })} />
-              </label>
-              <label className="calc-t">
-                <span>{costLabel("Replacing at it costs", currency)}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={s.cost}
-                       onChange={(e) => setShut(i, { cost: e.target.value })} />
-              </label>
-              <label className="calc-t">
-                <span>When</span>
+              <Field label="Name" className="cal-name">
+                <TextInput value={s.name} onChange={(e) => setShut(i, { name: e.target.value })} />
+              </Field>
+              <Field label={costLabel("Replacing at it costs", currency)} className="cal-cost">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={s.cost}
+                           onChange={(e) => setShut(i, { cost: e.target.value })} />
+              </Field>
+              <Field label="When">
                 <Select value={s.how} onChange={(v) => setShut(i, { how: v })} ariaLabel={`When ${s.name} comes`}
                         options={[{ value: "every", label: "Repeats" }, { value: "dates", label: "On dates" }]} />
-              </label>
+              </Field>
               {s.how === "dates" ? (
-                <label className="calc-t cal-dates">
-                  <span>Dates (YYYY-MM-DD, one per line)</span>
-                  <textarea rows={3} value={s.dates} onChange={(e) => setShut(i, { dates: e.target.value })} />
-                </label>
+                <Field label="Dates (YYYY-MM-DD, one per line)" className="cal-dates">
+                  <TextArea rows={3} value={s.dates} onChange={(e) => setShut(i, { dates: e.target.value })} />
+                </Field>
               ) : (
                 <>
-                  <label className="calc-t cal-every">
-                    <span>Every</span>
-                    <span className="cal-every-row">
-                      <input type="number" inputMode="decimal" min="0" step="any" value={s.every}
-                             aria-label={`Every how many ${s.everyUnit}`}
-                             onChange={(e) => setShut(i, { every: e.target.value })} />
-                      <Select value={s.everyUnit} onChange={(v) => setShut(i, { everyUnit: v })}
-                              ariaLabel="Every unit" options={EVERY_UNITS.map((x) => ({ value: x, label: x }))} />
-                    </span>
-                  </label>
-                  <label className="calc-t">
-                    <span>Starting</span>
+                  <Field label="Every">
+                    <QuantityInput label={`Every how many ${s.everyUnit}`} value={s.every} min="0" chars={5}
+                                   onChange={(v) => setShut(i, { every: v })}
+                                   units={EVERY_UNITS} unit={s.everyUnit} unitLabel="Every unit"
+                                   onUnitChange={(v) => setShut(i, { everyUnit: v })} />
+                  </Field>
+                  <Field label="Starting">
                     <DateInput value={s.start} onChange={(e) => setShut(i, { start: e.target.value })} />
-                  </label>
+                  </Field>
                 </>
               )}
               {shuts.length > 1 && (
@@ -211,31 +203,27 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         )}
 
         <div className="strategy-costs">
-          <label className="calc-t">
-            <span>{costLabel("Failure (unplanned) cost", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={failureCost}
-                   onChange={(e) => setFailureCost(e.target.value)} />
-          </label>
-          <label className="calc-t">
-            <span>{costLabel("Replacing between shuts costs", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={anytimeCost} placeholder="not allowed"
-                   onChange={(e) => setAnytimeCost(e.target.value)} />
-          </label>
+          <Field label={costLabel("Failure (unplanned) cost", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={failureCost}
+                       onChange={(e) => setFailureCost(e.target.value)} />
+          </Field>
+          <Field label={costLabel("Replacing between shuts costs", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={anytimeCost} placeholder="not allowed"
+                       onChange={(e) => setAnytimeCost(e.target.value)} />
+          </Field>
         </div>
         <Fold className="cal-advanced" title="Method and limits"
               summary={[METHODS.find((m) => m.value === method)?.label, maxAge !== "" && maxAge != null ? `oldest age ${maxAge}${u ? ` ${u}` : ""}` : null]
                 .filter(Boolean).join(" · ")}>
           <div className="strategy-costs">
-            <label className="calc-t">
-              <span>Method</span>
+            <Field label="Method">
               <Select value={method} onChange={setMethod} ariaLabel="Method"
                       options={METHODS.map((m) => ({ value: m.value, label: m.pro && proTags ? `${m.label} · Pro` : m.label, hint: m.hint }))} />
-            </label>
-            <label className="calc-t">
-              <span>Oldest age to consider{u ? ` (${u})` : ""}</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={maxAge} placeholder="automatic"
-                     onChange={(e) => setMaxAge(e.target.value)} />
-            </label>
+            </Field>
+            <Field label="Oldest age to consider">
+              <QuantityInput label="Oldest age to consider" value={maxAge} min="0" placeholder="automatic" chars={8}
+                             unit={u || undefined} onChange={setMaxAge} />
+            </Field>
           </div>
         </Fold>
         <p className="muted-line">
@@ -319,16 +307,13 @@ function UnitNow({ body, unit }) {
       <h3>One unit now</h3>
       <p className="muted-line">The unit in service: replace it now, at the next shut, the one after, or later?</p>
       <div className="strategy-costs">
-        <label className="calc-t">
-          <span>Its age today ({u})</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={age}
-                 onChange={(e) => setAge(e.target.value)} />
-        </label>
-        <label className="calc-t">
-          <span>{costLabel("Replacing it now costs", currency)}</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={nowCost} placeholder="default"
-                 onChange={(e) => setNowCost(e.target.value)} />
-        </label>
+        <Field label="Its age today">
+          <QuantityInput label="Its age today" value={age} min="0" chars={8} unit={u || undefined} onChange={setAge} />
+        </Field>
+        <Field label={costLabel("Replacing it now costs", currency)}>
+          <TextInput type="number" inputMode="decimal" min="0" step="any" value={nowCost} placeholder="default"
+                     onChange={(e) => setNowCost(e.target.value)} />
+        </Field>
         <button className="secondary" onClick={check} disabled={busy}>{busy ? "Checking…" : "Check this unit"}</button>
       </div>
       <ComputeWait running={busy} doing="Pricing each choice for this unit" />

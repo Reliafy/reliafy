@@ -15,6 +15,9 @@ import {
   TYPED_FORMS, modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, usableRepairable,
 } from "../overhaulReplace.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import { QuantityInput } from "./ui/QuantityInput.jsx";
 
 // Overhaul every X, replace after N overhauls: the one tool for it, on Strategy › Overhaul and
 // replace, a repairable model's Plan ahead tab and the Explorer's table pane (a model's Strategy).
@@ -97,16 +100,14 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
   };
 
   const money = (k, label, hint) => (
-    <label className="calc-t">
-      <span>{costLabel(label, currency)}</span>
-      <input type="number" inputMode="decimal" min="0" step="any" value={f[k] ?? ""} onChange={set(k)} placeholder={hint} />
-    </label>
+    <Field label={costLabel(label, currency)}>
+      <TextInput type="number" inputMode="decimal" min="0" step="any" value={f[k] ?? ""} onChange={set(k)} placeholder={hint} />
+    </Field>
   );
   const hours = (k, label) => (
-    <label className="calc-t">
-      <span>{label}</span>
-      <input type="number" inputMode="decimal" min="0" step="any" value={f[k] ?? ""} onChange={set(k)} placeholder="optional" />
-    </label>
+    <Field label={label}>
+      <TextInput type="number" inputMode="decimal" min="0" step="any" value={f[k] ?? ""} onChange={set(k)} placeholder="optional" />
+    </Field>
   );
 
   return (
@@ -117,12 +118,11 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
             options={[{ value: "saved", label: "Saved model" }, { value: "params", label: "Parameters" }]} />
         )}
         {!lockModel && source === "saved" && (
-          <label className="calc-t or-model">
-            <span>Repairable model (minimal repair)</span>
+          <Field label="Repairable model (minimal repair)" className="or-model">
             <Select value={savedId} onChange={setSavedId} searchable ariaLabel="Repairable model"
               placeholder={saved && !saved.length ? "No saved repairable models yet" : "— choose —"}
               options={(saved || []).map((m) => ({ value: m.id, label: m.name, hint: [m.model, m.unit].filter(Boolean).join(" · ") }))} />
-          </label>
+          </Field>
         )}
         {lockModel && model && (
           <p className="hint or-model-fixed">Model: <b>{model.name}</b>{model.unit ? ` · ${unitInText(model.unit)}` : ""}</p>
@@ -130,38 +130,33 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
         {modelError && <p className="hint" role="note">! {modelError}</p>}
         {source === "params" && !lockModel && (
           <div className="strategy-costs">
-            <label className="calc-t">
-              <span>Form</span>
+            <Field label="Form">
               <Select value={form} onChange={setForm} ariaLabel="Model form" options={TYPED_FORMS} />
-            </label>
-            <label className="calc-t">
-              <span>Scale alpha</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={alpha} onChange={(e) => setAlpha(e.target.value)} />
-            </label>
-            <label className="calc-t">
-              <span>Shape beta</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={beta} onChange={(e) => setBeta(e.target.value)} />
-            </label>
-            <label className="calc-t">
-              <span>Unit of the model's times</span>
-              <input type="text" placeholder="e.g. flight hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
-            </label>
+            </Field>
+            <Field label="Scale alpha">
+              <TextInput type="number" inputMode="decimal" min="0" step="any" value={alpha} onChange={(e) => setAlpha(e.target.value)} />
+            </Field>
+            <Field label="Shape beta">
+              <TextInput type="number" inputMode="decimal" min="0" step="any" value={beta} onChange={(e) => setBeta(e.target.value)} />
+            </Field>
+            <Field label="Unit of the model's times">
+              <TextInput placeholder="e.g. flight hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
+            </Field>
           </div>
         )}
         <div className="strategy-costs">
           {money("cost_repair", "Repair cost, per failure")}
           {money("cost_overhaul", "Overhaul cost")}
           {money("cost_replace", "Replacement cost")}
-          <label className="calc-t">
-            <span>An overhaul takes off (% of its age)</span>
-            <input type="number" inputMode="decimal" min="0" max="100" step="any" value={f.overhaul_restores ?? ""}
-              onChange={set("overhaul_restores")} aria-describedby="or-restores-help" />
-          </label>
-          <label className="calc-t">
-            <span>Most overhauls to search</span>
-            <input type="number" inputMode="numeric" min="1" max="60" step="1" value={f.max_overhauls ?? ""}
+          <Field label="An overhaul takes off (% of its age)">
+            <QuantityInput label="An overhaul takes off (% of its age)" unit="%" chars={4} min="0" max="100"
+              value={f.overhaul_restores ?? ""} onChange={(v) => setF((x) => ({ ...x, overhaul_restores: v }))}
+              aria-describedby="or-restores-help" />
+          </Field>
+          <Field label="Most overhauls to search">
+            <TextInput type="number" inputMode="numeric" min="1" max="60" step="1" value={f.max_overhauls ?? ""}
               onChange={set("max_overhauls")} placeholder="19" />
-          </label>
+          </Field>
         </div>
         <p className="field-help" id="or-restores-help">100% makes it as good as new; 50% takes off half its age. Ask whoever does the overhaul.</p>
         <Fold className="or-downtime" title="Downtime (optional)" summary={downtimeSummary(f, currency)}>

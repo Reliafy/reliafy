@@ -12,6 +12,8 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { percentApiMessage } from "../percent.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 const num = (s) => (s === "" || s == null ? null : Number(s));
 
@@ -135,10 +137,9 @@ export default function DemonstrationTest({ initial = null }) {
   };
 
   const field = (label, value, set, props = {}) => (
-    <label className="calc-t">
-      <span>{label}</span>
-      <input type="number" step="any" value={value} onChange={(e) => set(e.target.value)} {...props} />
-    </label>
+    <Field label={label}>
+      <TextInput type="number" step="any" value={value} onChange={(e) => set(e.target.value)} {...props} />
+    </Field>
   );
 
   const defaultName = result
@@ -211,10 +212,9 @@ export default function DemonstrationTest({ initial = null }) {
           {byB && field("Life required", missionTime, setMissionTime, { min: "0" })}
           <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
           {attribute && !byB && field("Mission time (optional)", missionTime, setMissionTime, { min: "0" })}
-          <label className="calc-t">
-            <span>Unit</span>
-            <input type="text" placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
-          </label>
+          <Field label="Unit">
+            <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
+          </Field>
           {field("Failures allowed", twoRisk ? "" : failures, setFailures, {
             min: "0",
             max: "100",

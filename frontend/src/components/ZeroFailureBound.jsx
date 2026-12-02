@@ -6,7 +6,10 @@ import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import { perUnit } from "../lifeResults.js";
 import { levelPct } from "../levels.js";
-import Callout, { InlineError } from "./ui/Callout.jsx";
+import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import { QuantityInput } from "./ui/QuantityInput.jsx";
 
 // No failures in the data: nothing to fit, but a lower bound on life still
 // follows once the shape of the life distribution is assumed (the zero-failure
@@ -61,19 +64,14 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
         follows once you state the shape of the life distribution: 1 for a constant failure rate.
       </p>
       <div className="zero-failure-fields">
-        <label className="calc-t">
-          <span>Assumed shape β</span>
-          <input type="text" inputMode="decimal" value={shape} aria-invalid={!shapeOk || undefined}
-                 onChange={(e) => setShape(e.target.value)} />
-          {!shapeOk && <InlineError as="span">Enter a shape above 0 (at most 20).</InlineError>}
-        </label>
+        <Field label="Assumed shape β" error={shapeOk ? null : "Enter a shape above 0 (at most 20)."}>
+          <TextInput inputMode="decimal" value={shape} onChange={(e) => setShape(e.target.value)} />
+        </Field>
         <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={level} />
-        <label className="calc-t">
-          <span>Mission time{u ? ` (${u.trim()})` : ""}</span>
-          <input type="text" inputMode="decimal" value={mission} placeholder="the longest run"
-                 aria-invalid={!missionOk || undefined} onChange={(e) => setMission(e.target.value)} />
-          {!missionOk && <InlineError as="span">Enter a time above 0, or leave it blank.</InlineError>}
-        </label>
+        <Field label="Mission time" error={missionOk ? null : "Enter a time above 0, or leave it blank."}>
+          <QuantityInput label="Mission time" type="text" value={mission} placeholder="the longest run" chars={10}
+                         unit={u ? u.trim() : undefined} onChange={setMission} />
+        </Field>
       </div>
       {state?.error && <Callout tone="danger">{state.error}</Callout>}
       {d && (

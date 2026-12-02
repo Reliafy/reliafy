@@ -9,6 +9,8 @@ import { failureFinding } from "../api.js";
 import { analysisName, modelFromSearch } from "../modelNext.js";
 import PercentField from "./PercentField.jsx";
 import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import { QuantityInput } from "./ui/QuantityInput.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import StrategyUnit from "./StrategyUnit.jsx";
 import { readPercents } from "../percentForms.js";
@@ -105,16 +107,14 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
           <PercentField label="Target availability" value={availability} onChange={setAvailability}
             check={availCheck} />
           <StrategyUnit model={model} unit={unit} onUnit={setUnit} />
-          <label className="calc-t">
-            <span>Each test takes{u ? ` (${u})` : ""}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={duration} placeholder="0 (on-line test)"
-                   onChange={(e) => setDuration(e.target.value)} />
-          </label>
-          <label className="calc-t">
-            <span>{costLabel("Cost per test", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={testCost} placeholder="optional"
-                   onChange={(e) => setTestCost(e.target.value)} />
-          </label>
+          <Field label="Each test takes">
+            <QuantityInput label="Each test takes" value={duration} min="0" placeholder="0 (on-line test)" chars={10}
+                           unit={u || undefined} onChange={setDuration} />
+          </Field>
+          <Field label={costLabel("Cost per test", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={testCost} placeholder="optional"
+                       onChange={(e) => setTestCost(e.target.value)} />
+          </Field>
           {/* Asked, not a pre-ticked box: the answer can move by a factor of 3 (both are shown with the result). */}
           <Field label="Does a test overhaul or replace the device?"
                  help="Changes the interval; the result shows the answer both ways.">

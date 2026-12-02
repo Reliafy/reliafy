@@ -7,34 +7,34 @@ import { cancelRbdJob, downloadTestPlanPython, getRbdJob, simulateTestPlan, test
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
 import { percentApiMessage } from "../percent.js";
 import ProTag from "./ProTag.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import UiField from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 
+// The shared Field (label above) round a TextInput; the value comes back as text.
 export function Field({ label, value, onChange, type = "number", ...props }) {
   return (
-    <label className="calc-t">
-      <span>{label}</span>
-      <input
+    <UiField label={label}>
+      <TextInput
         type={type}
         step={type === "number" ? "any" : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         {...props}
       />
-    </label>
+    </UiField>
   );
 }
 
 export function Choice({ label, value, onChange, options }) {
   return (
-    <label className="calc-t">
-      <span>{label}</span>
+    <UiField label={label}>
       <Select value={value} onChange={(e) => onChange(e.target.value)}>
         {Object.entries(options).map(([v, text]) => (
           <option key={v} value={v}>{text}</option>
         ))}
       </Select>
-    </label>
+    </UiField>
   );
 }
 

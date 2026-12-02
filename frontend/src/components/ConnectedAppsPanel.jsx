@@ -10,6 +10,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 
@@ -22,7 +23,7 @@ function ConnectClaude() {
     <EmptyState card={false} className="connect-how">
       <p className="connect-lead">Connect Claude: add this address as a connector.</p>
       <div className="pl-link-url">
-        <input type="text" readOnly value={url} aria-label="MCP address" onFocus={(e) => e.target.select()} />
+        <TextInput readOnly value={url} aria-label="MCP address" onFocus={(e) => e.target.select()} />
         <button type="button" onClick={copy}>{copied ? "Copied ✓" : "Copy"}</button>
       </div>
       <ol className="connect-steps">

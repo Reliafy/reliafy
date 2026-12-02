@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import Modal from "./Modal.jsx";
 import { saveStrategyAnalysis } from "../api.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 export const SAVED_EVENT = "reliafy:strategy-analysis-saved";
 
@@ -61,10 +63,9 @@ export default function SaveAnalysisButton({ kind, inputs, defaultName }) {
             </div>
           }
         >
-          <label className="login-field">
-            <span>Name</span>
-            <input type="text" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
-          </label>
+          <Field label="Name">
+            <TextInput value={name} autoFocus onChange={(e) => setName(e.target.value)} />
+          </Field>
           <p className="muted-line">
             Saved analyses can be linked as evidence for RCM decisions. The result
             is recomputed on the server from your inputs when saved.

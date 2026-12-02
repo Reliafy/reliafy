@@ -27,6 +27,8 @@ import { changedText, renamePrompt } from "../confirm.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 const TrashIcon = () => (
@@ -202,16 +204,17 @@ export default function TeamSettingsPage() {
         <CardHeader title="Members" />
         {isOwner && (
           <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end", marginBottom: "0.6rem" }}>
-            <label className="login-field" style={{ flex: 1, maxWidth: 420 }}>
-              <span>Invite by email</span>
-              <input
-                type="email"
-                value={email}
-                placeholder="colleague@company.com"
-                onChange={(e) => setEmail(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && onInvite()}
-              />
-            </label>
+            <div style={{ flex: 1, minWidth: 0, maxWidth: 420 }}>
+              <Field label="Invite by email">
+                <TextInput
+                  type="email"
+                  value={email}
+                  placeholder="colleague@company.com"
+                  onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && onInvite()}
+                />
+              </Field>
+            </div>
             <button onClick={onInvite} disabled={inviting || !email.trim()}>
               {inviting ? "Inviting…" : "Invite"}
             </button>
@@ -325,15 +328,13 @@ export default function TeamSettingsPage() {
             items, analyses and forecasts — for all members. This can't be
             undone.
           </p>
-          <label className="login-field">
-            <span>Type the team name to confirm</span>
-            <input
-              type="text"
+          <Field label="Type the team name to confirm">
+            <TextInput
               value={deleteName}
               placeholder={team.name}
               onChange={(e) => setDeleteName(e.target.value)}
             />
-          </label>
+          </Field>
         </Modal>
       )}
     </div>
