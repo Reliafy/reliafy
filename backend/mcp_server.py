@@ -92,7 +92,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, validate_call
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator, validate_call
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
@@ -4253,7 +4253,42 @@ def get_rbd(
     return out
 
 
+class OneShotBound(BaseModel):
+    """A per-demand block's one-sided lower bound, as get kind rbd reads it back."""
+    model_config = ConfigDict(extra="forbid")
+    reliability_lower: float = Field(gt=0, le=1)
+    confidence: Optional[float] = Field(None, gt=0, lt=1)
+    demands: Optional[int] = Field(None, ge=0)
+    failures: Optional[int] = Field(None, ge=0)
+
+
+#: BlockModel's fields by the block shape they belong to (kind), for its check.
+_PER_DEMAND_FIELDS = ("reliability", "demands", "demand_rate", "demand_rate_unit", "demands_per", "bound")
+_WEAR_FIELDS = ("process", "alpha", "beta", "mu", "sigma", "threshold", "y0", "unit", "level_unit")
+_LIFE_FIELDS = ("distribution_id", "base_distribution_id", "params", "mean", "given", "usage_rate", "extras",
+                "joint_unit")
+_REPAIRABLE_FIELDS = ("repairable_model_id", "repairable_form", "repairable_options")
+#: The fields each kind takes (besides kind and placeholder).
+_KIND_FIELDS = {
+    "per_demand": {*_PER_DEMAND_FIELDS, "saved_model_id"},
+    "wear": {*_WEAR_FIELDS, "wear_model_id", "saved_model_id"},
+    "degrading": {"stages"},
+    "repairable": {*_REPAIRABLE_FIELDS, "params"},
+    "bound": {"binding"},
+}
+_KIND_WORDS = {"per_demand": "a one-shot (per-demand) block", "wear": "a wear block", "degrading": "a degrading block",
+               "repairable": "a repairable-model block", "bound": "a bound covariate block"}
+
+
 class BlockModel(BaseModel):
+    # Unknown fields are refused, never dropped: an agent's block is stored as given or not at all.
+    model_config = ConfigDict(extra="forbid")
+    kind: Optional[Literal["per_demand", "wear", "degrading", "repairable", "bound"]] = Field(None, description=(
+        "Leave out for a life (distribution_id + params, mean or saved_model_id). per_demand: a one-shot block "
+        "(reliability, demands | demand_rate + demand_rate_unit | demands_per). wear: wear to a limit (process, "
+        "alpha + beta or mu + sigma, threshold, y0, unit, level_unit; or wear_model_id). degrading: stages. "
+        "repairable: repairable_form + params or repairable_model_id. bound: binding, as get kind rbd reads it. "
+        "guide('rbds')."))
     distribution_id: Optional[str] = Field(None, description=(
         "Inline distribution: weibull, exponential, normal, lognormal, gamma, loglogistic, expo_weibull, "
         "gumbel, logistic. Pair with params. Give this OR saved_model_id. 'mixture' = two (or more) failure "
@@ -4299,7 +4334,83 @@ class BlockModel(BaseModel):
     stages: Optional[list["DegradingStage"]] = Field(None, min_length=1, max_length=6, description=(
         "Instead of one life, component blocks: a degrading block's stages in order, each {capacity, model} — its "
         "output in that stage and how long it stays there (a pump: 100 then 50). It fails when the last ends; the "
-        "production availability counts each stage at its capacity. No other fields with it."))
+        "production availability counts each stage at its capacity. No other fields with it (kind degrading "
+        "optional)."))
+    extras: Optional[dict[str, float]] = Field(None, description=(
+        "A fitted life's extras, as get kind rbd reads them back: gamma (offset), p (limited failure population), "
+        "f0 (zero-inflated), hr."))
+    # kind per_demand: a one-shot block.
+    reliability: Optional[float] = Field(None, gt=0, le=1, description=(
+        "kind per_demand: the chance it works on each demand (0.9995)."))
+    demands: Optional[int] = Field(None, ge=0, description=(
+        "kind per_demand (or a saved per-demand fit): demands over the mission (default 1)."))
+    demand_rate: Optional[float] = Field(None, ge=0, description=(
+        "kind per_demand: demands per demand_rate_unit through time (40 per Days), instead of demands."))
+    demand_rate_unit: Optional[str] = Field(None, description="With demand_rate: its unit (default the diagram's).")
+    demands_per: Optional[str] = Field(None, description=(
+        "kind per_demand: called on once per what a mission phase counts (Landings, Starts, Cycles)."))
+    bound: Optional[OneShotBound] = Field(None, description=(
+        "kind per_demand: its 90% one-sided lower bound {reliability_lower, confidence, demands, failures}, as "
+        "get kind rbd reads it back."))
+    # kind wear: a wear process to a limit.
+    process: Optional[Literal["gamma", "wiener"]] = Field(None, description=(
+        "kind wear: gamma (alpha shape per time unit, beta rate per wear unit) or wiener (mu drift, sigma)."))
+    alpha: Optional[float] = Field(None, gt=0, description="kind wear, process gamma: shape per unit of time.")
+    beta: Optional[float] = Field(None, gt=0, description="kind wear, process gamma: rate per unit of wear.")
+    mu: Optional[float] = Field(None, description="kind wear, process wiener: drift per unit of time.")
+    sigma: Optional[float] = Field(None, gt=0, description="kind wear, process wiener: spread.")
+    threshold: Optional[float] = Field(None, description="kind wear: the wear limit at which it fails.")
+    y0: Optional[float] = Field(None, description="kind wear: the wear when new (default 0).")
+    unit: Optional[str] = Field(None, description="kind wear: the unit of time (or use) its rates are per.")
+    level_unit: Optional[str] = Field(None, description="kind wear: the unit wear is measured in (mm).")
+    # kind bound: a covariate model with covariates left open at its position.
+    binding: Optional[dict[str, Any]] = Field(None, description=(
+        "kind bound: {source, ref, fixed, roles}, as get kind rbd reads it back."))
+
+    @model_validator(mode="after")
+    def _one_shape(self):
+        """One block shape, with the fields it needs and none of another's: refused in words
+        (which fields, what to add), never stored half-read."""
+        given = {k for k in self.model_fields_set if getattr(self, k) is not None and k not in ("kind", "placeholder")}
+        kind = self.kind
+        if kind is None:  # the shape some fields already say
+            if self.stages is not None:
+                kind = "degrading"
+            elif given & set(_REPAIRABLE_FIELDS):
+                kind = "repairable"
+            elif self.wear_model_id:
+                kind = "wear"
+        if kind is None:
+            stray = sorted(given & {*_WEAR_FIELDS, "binding", "reliability", "bound"})
+            if not self.saved_model_id:
+                stray = sorted(given & {*_WEAR_FIELDS, *_PER_DEMAND_FIELDS, "binding"})
+            if stray:
+                hint = ("kind: wear" if given & set(_WEAR_FIELDS)
+                        else "kind: bound" if "binding" in given else "kind: per_demand")
+                raise ValueError(f"{', '.join(stray)} belong to another block shape: add {hint} (guide('rbds')).")
+            return self
+        takes = _KIND_FIELDS[kind]
+        stray = sorted(given - takes)
+        if stray:
+            raise ValueError(f"{_KIND_WORDS[kind]} doesn't take {', '.join(stray)} (it takes "
+                             f"{', '.join(sorted(takes))}; guide('rbds')).")
+        missing = None
+        if kind == "per_demand" and self.reliability is None and not self.saved_model_id:
+            missing = "reliability (the chance it works per demand) or saved_model_id (a per-demand fit)"
+        elif kind == "wear" and not (self.wear_model_id or self.saved_model_id):
+            need = ["alpha", "beta"] if (self.process or "gamma") == "gamma" else ["mu", "sigma"]
+            lack = [k for k in (*need, "threshold") if getattr(self, k) is None]
+            if lack:
+                missing = f"{', '.join(lack)} (or wear_model_id, a saved wear-process model)"
+        elif kind == "degrading" and not self.stages:
+            missing = "stages, each {capacity, model}"
+        elif kind == "repairable" and not self.repairable_model_id and not (self.repairable_form and self.params):
+            missing = "repairable_form + params, or repairable_model_id"
+        elif kind == "bound" and not self.binding:
+            missing = "binding"
+        if missing:
+            raise ValueError(f"{_KIND_WORDS[kind]} needs {missing} (guide('rbds')).")
+        return self
 
 
 class DegradingStage(BaseModel):

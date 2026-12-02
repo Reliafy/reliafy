@@ -544,7 +544,7 @@ def _model(model, where: str, resolve_saved_model) -> dict:
     from backend.services import rbd_degrading
 
     if model.get("stages") and not model.get("kind") and not model.get("distribution_id"):
-        model = {**model, "kind": rbd_degrading.KIND}  # an agent's stages (MCP's BlockModel has no kind)
+        model = {**model, "kind": rbd_degrading.KIND}  # an agent's stages, kind left out
     if rbd_degrading.is_degrading(model):
         # Stages, each a capacity and a life model (any a block takes): each life normalised as a block's.
         try:
@@ -948,6 +948,11 @@ def _compact_model(m: dict) -> dict:
               if m.get(k) is not None}
         if m.get("modelId"):
             cm["saved_model_id"] = m["modelId"]
+    if m.get("kind") == "degrading":  # stages, each a capacity and a life in the same compact form
+        cm = {"kind": "degrading", "stages": [
+            {"capacity": st.get("capacity"),
+             "model": _compact_model(st["model"]) if isinstance(st.get("model"), dict) else st.get("model")}
+            for st in m.get("stages") or [] if isinstance(st, dict)]}
     if m.get("placeholder"):
         cm["placeholder"] = True
     if m.get("usage_rate") and m.get("kind") in (None, "", "distribution", "regression"):
