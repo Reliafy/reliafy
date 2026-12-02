@@ -30,6 +30,7 @@ import "./Maintenance.css";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import { formatCost, workspaceCurrency } from "../money.js";
+import Panel from "../components/Panel.jsx";
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") : unit);
@@ -207,15 +208,12 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
   // Raise the next visit's work order now, on its own (nothing else that's due).
   const canRaise = canRaiseAny && pkg.status === "active" && !pkg.parent && visits.length > 0 && !visits[0].open_work_order && !!visits[0].on;
   return (
-    <section className="card">
-      <div className="maint-head maint-wrap"><h2>{!canRaiseAny ? "Planned visits" : visits[0]?.open_work_order ? "Open and next visits" : "Next visits"}</h2>
-        {canRaise && (
+    <Panel.Section title={!canRaiseAny ? "Planned visits" : visits[0]?.open_work_order ? "Open and next visits" : "Next visits"} headingLevel={2} className="maint-card" aside={<>{canRaise && (
           <button type="button" className="secondary sm" disabled={busy}
                   onClick={async () => { setBusy(true); await onRaise(); setBusy(false); }}>
             {busy ? "Raising…" : `Raise the ${fmtDate(visits[0].on)} visit now`}
           </button>
-        )}
-      </div>
+        )}</>}>
       {visits.length === 0 ? (
         <p className="lib-date">
           {pkg.status === "paused" ? "None while it's paused."
@@ -247,15 +245,14 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
           </tbody>
         </table></div>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
 function Tasks({ pkg, workOrders = true }) {
   const tasks = pkg.tasks || [];
   return (
-    <section className="card">
-      <div className="maint-head"><h2>Tasks ({tasks.length})</h2></div>
+    <Panel.Section title="Tasks" count={tasks.length} headingLevel={2} className="maint-card">
       {tasks.length === 0 ? <p className="lib-date">No tasks in it yet. Add them from the Explorer&apos;s {tabPlace("maintenance")} tab.</p> : (
         <div className="maint-scroll"><table className="lib-table">
           <thead><tr><th>Task</th><th>On</th><th>On which visits</th><th>Interval</th><th>{planWords(workOrders).next}</th><th>Last done</th></tr></thead>
@@ -278,15 +275,14 @@ function Tasks({ pkg, workOrders = true }) {
           </tbody>
         </table></div>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
 function WorkOrders({ pkg, navigate }) {
   const rows = pkg.work_orders || [];
   return (
-    <section className="card">
-      <div className="maint-head"><h2>Recent work orders</h2></div>
+    <Panel.Section title="Recent work orders" headingLevel={2} className="maint-card">
       {rows.length === 0 ? <p className="lib-date">None raised yet.</p> : (
         <div className="maint-scroll"><table className="lib-table">
           <thead><tr><th>#</th><th>Visit</th><th>Outcome</th><th>Lines</th></tr></thead>
@@ -302,7 +298,7 @@ function WorkOrders({ pkg, navigate }) {
           </tbody>
         </table></div>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 

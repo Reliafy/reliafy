@@ -100,7 +100,9 @@ test("attach a sample model to a position, see its row and its details, then unl
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: SAMPLE }) });
   await expect(model.locator(".mt-c-kind")).toHaveText("Weibull");
   await expect(model.locator(".mt-c-source")).toContainText(`Assigned: ${SAMPLE}`);
-  await expect(model.locator(".mt-c-numbers")).toContainText(/Life [\d,]+ hours \([\d,]+–[\d,]+\) · shape/);
+  await expect(model.locator(".mt-c-numbers")).toContainText(/Scale η [\d,]+ hours \([\d,]+–[\d,]+\) · shape β/);
+  // The parameters by their meaning, never SurPyval's names.
+  await expect(model.locator(".mt-c-numbers")).not.toContainText(/alpha|beta/);
   await expect(model.locator(".mt-c-quality")).toContainText("Good");
 
   // Spread across the table (a double-click): the plot, the parameters with bounds, the data.
@@ -130,7 +132,7 @@ test("the Modelling tab at 400 px: a model's line under it, its details as a she
   await page.setViewportSize({ width: 400, height: 860 });
   await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=models`);
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: SAMPLE }) });
-  await expect(model.locator(".tt-l2")).toContainText("Weibull · Life");
+  await expect(model.locator(".tt-l2")).toContainText("Weibull · Scale η");
   expect(await sideways(page)).toBeLessThanOrEqual(400);
   await model.locator(".tp-nm").click();
   await expect(side(page).getByRole("heading", { name: SAMPLE })).toBeVisible();
@@ -162,7 +164,7 @@ test("update a baseline with a position's one failure, and save it as the positi
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: "Bayesian update of" }) });
   await expect(model.locator(".mt-c-kind")).toHaveText("Weibull (Bayesian)");
   await expect(model.locator(".mt-c-source")).toContainText(/^Bayesian update of .* · 1 failure, 1 suspension/);
-  await expect(model.locator(".mt-c-numbers")).toContainText(/Life [\d,.]+ hours, 90% credible [\d,.]+–[\d,.]+/);
+  await expect(model.locator(".mt-c-numbers")).toContainText(/Scale η [\d,.]+ hours, 90% credible [\d,.]+–[\d,.]+/);
   // Its details: the credible interval named as such, and the curve with its credible band.
   await model.locator(".tp-nm").click();
   await expect(side(page).locator(".ml-params thead")).toContainText("90% credible interval");
@@ -590,7 +592,8 @@ test("a position's row menu on the Modelling tab is two levels, and Enter parame
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Menu pump ${tag}` }) })
     .filter({ has: page.locator(".mt-c-kind", { hasText: "Weibull" }) });
   await expect(model.locator(".mt-c-kind")).toContainText("Weibull");
-  await expect(model.locator(".mt-c-numbers")).toContainText("Life 5,000 hours");
+  await expect(model.locator(".mt-c-numbers")).toContainText("Scale η 5,000 hours");
+  await expect(model.locator(".mt-c-numbers")).not.toContainText(/alpha|beta/);
   await expectHealthy(page, problems, { label: "the Modelling row menu" });
 });
 

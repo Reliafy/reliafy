@@ -1,20 +1,5 @@
 /* Reliafy Maintenance pages. */
 
-.maint-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-3);
-}
-
-.maint-head h2 {
-  margin: 0;
-}
-/* A picker in a card's heading (Open work orders: In <location>): a long
-   location path shortens the box rather than widening the page on a phone. */
-.maint-head > label { min-width: 0; max-width: 100%; }
-.maint-head > label select, .maint-head > label .sel-trigger { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 .maint-row {
   display: flex;
@@ -571,7 +556,6 @@ button.maint-toggle {
   font-size: var(--fs-14);
 }
 .maint-nowrap { white-space: nowrap; }
-.maint-head.maint-wrap { flex-wrap: wrap; }
 .maint-create {
   display: flex;
   align-items: center;
@@ -657,7 +641,6 @@ tr.field-report-open {
 
 /* A place with no positions yet: the sentence, then its main action under it. */
 .maint-empty-add { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-.maint-head { flex-wrap: wrap; gap: var(--space-2); }
 
 /* Assets' Excel import and export (TreeSheetPane): a card under the header, above the list
    (on a phone it takes the screen, TreeSheetPane.css). */
@@ -719,6 +702,10 @@ tr.field-report-open {
 .maint-record.pnl-inline { display: block; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
 .pnl-sec.maint-card, .maint-record > .pnl-sec { margin-top: var(--space-6); box-shadow: var(--shadow-sm); }
 /* A section's own buttons sit on its head's row, and wrap under the title on a phone. */
+/* A picker in a section's head (Open work orders: In <location>): a long location path shortens the
+   box rather than widening the page on a phone. */
+.pnl-sec-head > label { min-width: 0; max-width: 100%; }
+.pnl-sec-head > label select, .pnl-sec-head > label .sel-trigger { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .pnl-sec-head > .maint-row { margin: 0; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 /* A wide table in a card scrolls inside it, never the page sideways. */
 .pnl-sec.maint-card > .pnl-sec-body, .maint-record > .pnl-sec > .pnl-sec-body { overflow-x: auto; }

@@ -26,6 +26,7 @@ function preview(how, task, subject) {
 
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
+import Panel from "./Panel.jsx";
 
 // What a task on each kind of subject is for, under the Add task form.
 const SUBJECT_NOTES = {
@@ -88,11 +89,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   ));
 
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Tasks</h2>
-        <button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button>
-      </div>
+    <Panel.Section title="Tasks" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
       {error && <div className="card error">{error}</div>}
       {tasks.length === 0 && itemTasks.length === 0 ? (
         <p className="lib-date">{emptyText || "No scheduled tasks yet."}</p>
@@ -106,7 +103,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
       {modal === "add" && <AddTaskModal subject={subject} modes={modes} counters={counters} onClose={() => setModal(null)} onDone={done} />}
       {modal?.task && <TaskModal task={modal.task} modes={modes} onClose={() => setModal(null)} onDone={done} />}
       {modal?.lastDone && <LastDoneModal task={modal.lastDone} onClose={() => setModal(null)} onDone={done} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -299,8 +296,7 @@ export function WorkOrdersCard({ workOrders, emptyText = "None yet." }) {
   const shown = useWorkManagementOn();
   if (!shown) return null;
   return (
-    <section className="card">
-      <div className="maint-head"><h2>Work orders</h2></div>
+    <Panel.Section title="Work orders" headingLevel={2} className="maint-card">
       {workOrders.length === 0 ? <p className="lib-date">{emptyText}</p> : (
         <div className="maint-scroll"><table className="lib-table">
           <thead><tr><th>#</th><th>Title</th><th>Type</th><th>Status</th><th>Opened</th><th>Closed</th></tr></thead>
@@ -316,6 +312,6 @@ export function WorkOrdersCard({ workOrders, emptyText = "None yet." }) {
           </tbody>
         </table></div>
       )}
-    </section>
+    </Panel.Section>
   );
 }
