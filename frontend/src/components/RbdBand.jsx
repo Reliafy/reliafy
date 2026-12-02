@@ -3,7 +3,7 @@ import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber } from "../format.js";
 import { BAND_FILL } from "../plotTheme.js";
-import { lifeBoundText } from "../rbdCalcText.js";
+import { lifeBoundText, reliabilityBoundText, reliabilityIntervalText } from "../rbdCalcText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
 
@@ -69,12 +69,14 @@ export function bandTraces(band, x, active) {
   ];
 }
 
-// "90%: 115 – 168" under a headline figure; a life (``life``: the MTTF, a
-// B-life) its one-sided lower bound instead, "≥ 115 at 90%" (the app's rule).
-export function BandInterval({ band, interval, life = false }) {
+// The bound under a headline figure, in the design system's row form: a life
+// (``life``: the MTTF, a B-life) its one-sided lower bound, "≥ 1,880 hours ·
+// 90% one-sided" (the app's rule); anything else its two-sided interval,
+// "0.8763–0.9521 · 90% two-sided".
+export function BandInterval({ band, interval, life = false, unit = "" }) {
   if (!band || !interval || (interval.lower == null && interval.upper == null)) return null;
   if (life) {
-    const text = lifeBoundText(interval, band.level);
+    const text = lifeBoundText(interval, band.level, unit);
     return text ? (
       <div className="rbd-band-iv" title="One-sided lower bound from the fitted models' uncertainty: at least this long, at this confidence">
         {text}
@@ -82,8 +84,8 @@ export function BandInterval({ band, interval, life = false }) {
     ) : null;
   }
   return (
-    <div className="rbd-band-iv" title={`${pct(band.level)} confidence interval from the fitted models' uncertainty`}>
-      {pct(band.level)}: {fmtLife(interval.lower)} – {fmtLife(interval.upper)}
+    <div className="rbd-band-iv" title={`${pct(band.level)} two-sided interval from the fitted models' uncertainty`}>
+      {fmtLife(interval.lower)}–{fmtLife(interval.upper)} · {pct(band.level)} two-sided
     </div>
   );
 }
@@ -113,7 +115,8 @@ export function BandNote({ band }) {
           the fitted models' parameters ({band.kind === "credible" ? "from each Bayesian update's posterior"
             : band.kind === "mixed" ? "from each fit's covariance, and each Bayesian update's posterior"
             : "from each fit's covariance"}). Blocks using the same saved
-          model share each draw. Carrying uncertainty:{" "}
+          model share each draw. The values shown are exact; each bound is read off the draws, each draw worked
+          out exactly, so it can move a little from run to run with a different seed. Carrying uncertainty:{" "}
           {[...byModel].map(([model, labels]) => `${labels.join(", ")} (${model})`).join(" · ")}.
         </p>
       )}
@@ -153,12 +156,13 @@ export function BandTargets({ band, unit, onChange }) {
       key: `b${r.fraction}`, label: `B${Number((r.fraction * 100).toPrecision(3))} life`,
       value: r.value == null ? "—" : `${formatNumber(r.value)}${u}`,
       // A life: its one-sided lower bound (the app's rule), not a two-sided interval.
-      iv: lifeBoundText(r, band.level) || "—",
+      iv: lifeBoundText(r, band.level, unit) || "—",
     })),
     ...(targets?.reliability || []).map((r) => ({
       key: `t${r.t}`, label: `R(${formatNumber(r.t)}${u})`,
       value: r.value == null ? "—" : `${(r.value * 100).toFixed(2)}%`,
-      iv: r.lower == null ? "—" : `${(r.lower * 100).toFixed(2)}% – ${(r.upper * 100).toFixed(2)}%`,
+      // A reliability: its one-sided lower bound by the rule; a result from before it, its two-sided interval.
+      iv: reliabilityBoundText(r.bound, band.level) || reliabilityIntervalText(r.lower, r.upper, band.level) || "—",
     })),
   ];
   return (
@@ -166,7 +170,7 @@ export function BandTargets({ band, unit, onChange }) {
       {rows.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll">
           <table className="calc-table rbd-band-targets">
-            <thead><tr><th>Target</th><th>Best estimate</th><th title="B-lives: the one-sided lower bound. Reliability: the two-sided interval.">{pct(band.level)} bound or interval</th></tr></thead>
+            <thead><tr><th>Target</th><th>Best estimate</th><th title="B-lives: at least this long. Reliability: at least this likely to survive. Both one-sided.">{pct(band.level)} lower bound</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key}><td className="calc-row-label">{r.label}</td><td>{r.value}</td><td>{r.iv}</td></tr>
@@ -194,8 +198,8 @@ export function BandTargets({ band, unit, onChange }) {
       )}
       <p className="muted-line m-0">
         Every bound and interval comes from the same {band.n_draws?.toLocaleString()} draws of the fitted models, in
-        one run. A B-life gets a lower bound (at least this long, {pct(band.level)} sure); a reliability its
-        two-sided {pct(band.level)} interval.
+        one run. A B-life gets a one-sided lower bound (at least this long, {pct(band.level)} sure), and so does a
+        reliability (at least this likely to survive).
       </p>
     </ResultDetails>
   );

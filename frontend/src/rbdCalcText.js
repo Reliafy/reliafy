@@ -72,23 +72,47 @@ export function answerAtTime({ r, t, unit, now = false, survived = 0 }) {
   return { over, reliability: formatReliability(r), failure };
 }
 
-// A life's (MTTF, B-life, design life) confidence from the fitted blocks'
-// draws as the app's rule has it: the one-sided lower bound, "≥ 1,240 at 90%".
-// A result from before the rule has only the two-sided interval: its lower
-// end, which is a lower bound at (1 + level) / 2, is shown at that level.
-// Null when there is no bound.
-export function lifeBoundText(interval, level) {
+// A life's (MTTF, B-life, design life) lower bound from the fitted blocks'
+// draws, as the app's rule has it: one-sided, at the band's level. A result
+// from before the rule has only the two-sided interval: its lower end, which
+// is a lower bound at (1 + level) / 2, is given at that level. ``{ value,
+// level }``, or null when there is no bound.
+export function lifeBoundOf(interval, level) {
   if (!interval) return null;
   const lv = Number(level);
   if (!(lv > 0 && lv < 1)) return null;
-  const pct = (v) => `${Number((v * 100).toFixed(1))}%`;
-  if (interval.bound != null && Number.isFinite(Number(interval.bound))) {
-    return `≥ ${formatNumber(Number(interval.bound), { sig: 4 })} at ${pct(lv)}`;
-  }
-  if (interval.lower != null && Number.isFinite(Number(interval.lower))) {
-    return `≥ ${formatNumber(Number(interval.lower), { sig: 4 })} at ${pct((1 + lv) / 2)}`;
-  }
+  if (interval.bound != null && Number.isFinite(Number(interval.bound))) return { value: Number(interval.bound), level: lv };
+  if (interval.lower != null && Number.isFinite(Number(interval.lower))) return { value: Number(interval.lower), level: (1 + lv) / 2 };
   return null;
+}
+
+const boundPct = (lv) => `${Number((lv * 100).toFixed(1))}%`;
+const unitTail = (unit) => (unit ? ` ${unitInText(unit)}` : "");
+
+// The design system's row form, where the bound has its own line or cell:
+// "≥ 1,880 hours · 90% one-sided". Null when there is no bound.
+export function lifeBoundText(interval, level, unit = "") {
+  const b = lifeBoundOf(interval, level);
+  return b ? `≥ ${formatNumber(b.value, { sig: 4 })}${unitTail(unit)} · ${boundPct(b.level)} one-sided` : null;
+}
+
+// Its sentence form, inside running text: "at least 1,880 hours, 90% one-sided".
+export function lifeBoundSentence(interval, level, unit = "") {
+  const b = lifeBoundOf(interval, level);
+  return b ? `at least ${formatNumber(b.value, { sig: 4 })}${unitTail(unit)}, ${boundPct(b.level)} one-sided` : null;
+}
+
+// A reliability's two-sided interval in the row form: "87.63%–95.21% · 90% two-sided".
+export function reliabilityIntervalText(lower, upper, level) {
+  if (lower == null || upper == null || !Number.isFinite(Number(lower)) || !Number.isFinite(Number(upper))) return null;
+  const p = (v) => `${(Number(v) * 100).toFixed(2)}%`;
+  return `${p(lower)}–${p(upper)} · ${boundPct(Number(level) || 0.9)} two-sided`;
+}
+
+// A reliability's one-sided lower bound in the row form: "≥ 89.22% · 90% one-sided".
+export function reliabilityBoundText(bound, level) {
+  if (bound == null || !Number.isFinite(Number(bound))) return null;
+  return `≥ ${(Number(bound) * 100).toFixed(2)}% · ${boundPct(Number(level) || 0.9)} one-sided`;
 }
 
 // Is the importance table at a different time from the one in "Evaluate at

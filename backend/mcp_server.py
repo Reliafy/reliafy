@@ -5188,7 +5188,10 @@ def _as_of_now_summary(result: dict, labels: dict) -> dict:
         out["confidence"] = {
             "level": band.get("level"), "n_draws": band.get("n_draws"),
             # Lives (MTTF, B-lives, design life): quote `bound`, the one-sided lower bound at `level`.
-            "lives": "quote bound (one-sided lower at level); lower-upper is the two-sided interval",
+            "lives": "quote bound (one-sided lower at level); lower-upper is the two-sided interval. "
+                     "targets.reliability carries a one-sided lower bound too",
+            "method": "the values are exact; each bound comes from n_draws draws of the fitted blocks' "
+                      "parameters, each draw worked out exactly",
             "mttf": band.get("mttf"), "b_life": band.get("blife"),
             **({"design_life": band["design_life"]} if "design_life" in band else {}),
             # Several targets from the same draws (#325): B-lives and reliability at times.
