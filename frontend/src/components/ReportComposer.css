@@ -3,7 +3,6 @@
 .report-composer { display: flex; flex-direction: column; gap: var(--space-4); max-width: 760px; min-width: 0; }
 .report-composer .rc-heading { margin: 0; font-size: var(--fs-16); }
 .report-composer .rc-lede { margin: 0; font-size: var(--fs-13); }
-.report-composer textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .rc-foot {
   display: flex;
   flex-wrap: wrap;
@@ -18,15 +17,9 @@
 .rc-title { flex: 3 1 240px; min-width: 0; }
 .rc-author { flex: 2 1 200px; min-width: 0; }
 
-.rc-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  font-weight: 500;
-}
+/* The Introduction field, with "Draft notes" at its label's right end. */
+.rc-intro { position: relative; min-width: 0; }
+.rc-intro-draft { position: absolute; top: calc(-1 * var(--space-1)); right: 0; }
 
 .rc-draft {
   margin-top: calc(-1 * var(--space-2));
@@ -78,16 +71,6 @@
 .rc-section-kind { font-size: var(--fs-12); font-weight: 400; color: var(--text-secondary); }
 .rc-section-acts { display: flex; flex: none; gap: var(--space-0-5); }
 .rc-section-acts button { padding: var(--space-1-5); min-width: 30px; justify-content: center; }
-.rc-section textarea {
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  font-size: var(--fs-13);
-  color: var(--text);
-  background: var(--bg-canvas);
-}
-.rc-section textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 
 .rc-publish .pl-section { margin-top: 0; }
 .rc-hint { margin: 0 0 var(--space-2); font-size: var(--fs-13); }

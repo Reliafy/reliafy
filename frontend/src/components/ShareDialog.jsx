@@ -10,7 +10,8 @@ import {
 import Chip from "./ui/Chip.jsx";
 import { formatDate } from "../dates.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 
 
@@ -104,7 +105,7 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
         </button>
       </div>
       <div className="pl-link-url">
-        <input type="text" readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link URL" />
+        <TextInput readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link URL" />
         <button type="button" onClick={() => onCopy(link, url)}>{copied ? "Copied ✓" : "Copy"}</button>
       </div>
       <div className="pl-link-acts">
@@ -227,22 +228,19 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 
       <div className="pl-new">
         <div className="pl-new-row">
-          <label className="login-field pl-new-label">
-            <span>{links?.length ? "New link · label" : "Label (optional)"}</span>
-            <input
-              type="text"
+          <Field label={links?.length ? "New link · label" : "Label (optional)"} className="pl-new-label">
+            <TextInput
               value={label}
               maxLength={80}
               placeholder="e.g. for the client"
               onChange={(e) => setLabel(e.target.value)}
             />
-          </label>
-          <label className="login-field pl-new-expiry">
-            <span>Expires</span>
+          </Field>
+          <Field label="Expires" className="pl-new-expiry">
             <Select value={expires} onChange={(e) => setExpires(e.target.value)}>
               {EXPIRY_OPTIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
             </Select>
-          </label>
+          </Field>
         </div>
         <Checkbox
           className="pl-check"
@@ -251,16 +249,14 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
           label="Require password"
         />
         {requirePassword && (
-          <label className="login-field">
-            <span>Password</span>
-            <input
-              type="text"
+          <Field label="Password">
+            <TextInput
               value={ownPassword}
               autoComplete="off"
               placeholder="Leave blank to generate one"
               onChange={(e) => setOwnPassword(e.target.value)}
             />
-          </label>
+          </Field>
         )}
         {tooShort && <p className="muted-line pl-hint">Use at least 8 characters, or leave it blank.</p>}
         <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
@@ -343,17 +339,18 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
         one relies on. They need a Reliafy account. You can revoke at any time.
       </p>
       <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
-        <label className="login-field" style={{ flex: 1 }}>
-          <span>Share with (email)</span>
-          <input
-            type="email"
-            autoFocus
-            value={email}
-            placeholder="colleague@company.com"
-            onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && onShare()}
-          />
-        </label>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Field label="Share with (email)">
+            <TextInput
+              type="email"
+              autoFocus
+              value={email}
+              placeholder="colleague@company.com"
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && onShare()}
+            />
+          </Field>
+        </div>
         <button onClick={onShare} disabled={busy || !email.trim()}>
           {busy ? "Sharing…" : "Share"}
         </button>

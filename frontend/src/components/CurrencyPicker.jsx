@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import Button from "./ui/Button.jsx";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 const COMMON = ["$", "€", "£", "¥", "₹", "R"];
 
@@ -36,14 +38,15 @@ export default function CurrencyPicker({ value, onSave, readOnly = false }) {
     <>
       <form className="row" style={{ gap: "0.6rem", alignItems: "flex-end", flexWrap: "wrap" }}
             onSubmit={(e) => { e.preventDefault(); save(text); }}>
-        <label className="login-field" style={{ width: 140, marginBottom: 0 }}>
-          <span>Currency symbol</span>
-          <input type="text" value={text} maxLength={4} list="currency-symbols" disabled={saving}
-                 onChange={(e) => { setText(e.target.value); setSaved(false); }} />
-          <datalist id="currency-symbols">
-            {COMMON.map((c) => <option key={c} value={c} />)}
-          </datalist>
-        </label>
+        <div style={{ width: 140 }}>
+          <Field label="Currency symbol">
+            <TextInput value={text} maxLength={4} list="currency-symbols" disabled={saving}
+                       onChange={(e) => { setText(e.target.value); setSaved(false); }} />
+            <datalist id="currency-symbols">
+              {COMMON.map((c) => <option key={c} value={c} />)}
+            </datalist>
+          </Field>
+        </div>
         <Button type="submit" variant="secondary" disabled={saving || !dirty || !text.trim()}>
           {saving ? "Saving…" : "Save"}
         </Button>

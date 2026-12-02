@@ -820,6 +820,9 @@ h6 {
   margin-top: var(--space-4);
 }
 
+/* A tool's text and number boxes share one width on the row (a QuantityInput sizes itself). */
+.strategy-costs > .field > input.ctl { width: 160px; }
+
 /* Why Compute is greyed out: on the button's line, wrapping under it on a phone. */
 .strategy-costs .compute-why {
   margin: 0;
@@ -2482,34 +2485,6 @@ h1 .chip,
 .confirm-body + .confirm-field {
   margin-top: var(--space-3);
 }
-.confirm-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-}
-.confirm-field > span {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-.confirm-field input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-14);
-  font-family: inherit;
-  color: var(--text);
-  background: var(--bg-canvas);
-}
-.confirm-field input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-.confirm-field input[aria-invalid="true"] { border-color: var(--danger); }
 /* A box with a soft limit: the nudge, and the counter (amber near the limit,
    red past it). */
 .confirm-count-row {
@@ -5492,17 +5467,7 @@ button.pl-revoke {
 }
 button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger-text); }
 .pl-link-url { display: flex; gap: var(--space-1-5); margin-top: var(--space-2); }
-.pl-link-url input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-13);
-  font-family: var(--font-mono);
-  color: var(--text);
-  background: var(--bg-canvas);
-}
+.pl-link-url > .ctl { flex: 1; font-size: var(--fs-13); font-family: var(--font-mono); }
 .pl-link-url button { padding: var(--space-2) var(--space-3); font-size: var(--fs-13); }
 .pl-link-acts { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-1-5); font-size: var(--fs-13); }
 .pl-phrase {
@@ -5529,7 +5494,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
-.pl-new > .login-field { align-self: stretch; }
+.pl-new > .field { align-self: stretch; }
 .pl-new-row { display: flex; gap: var(--space-2); align-self: stretch; flex-wrap: wrap; }
 .pl-new-label { flex: 1 1 200px; min-width: 0; }
 .pl-new-expiry { flex: 0 0 130px; }
@@ -7103,7 +7068,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 /* Settings > API access: the form opens inside the tokens card; a new token
    shows once, in the mono copy field, with a request to try. */
 .token-form { padding-bottom: var(--space-3); margin-bottom: var(--space-1-5); border-bottom: 1px solid var(--border-subtle); }
-.token-form .login-field { max-width: 340px; }
+.token-form .token-name { max-width: 340px; }
 .token-form-acts { gap: var(--space-2); margin-top: var(--space-3); }
 .card.token-minted { margin-bottom: var(--space-4); }
 .token-curl { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); overflow-x: auto; font-size: var(--fs-12); background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }

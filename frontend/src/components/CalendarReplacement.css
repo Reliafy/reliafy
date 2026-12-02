@@ -5,14 +5,9 @@
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); margin: 0; min-width: 0;
 }
-.cal-shut .calc-t input[type="text"] { width: 180px; }
-.cal-shut .calc-t input[type="number"] { width: 120px; }
-.cal-every-row { display: flex; gap: var(--space-2); align-items: center; }
-.cal-every-row input[type="number"] { width: 80px !important; }
-.cal-dates textarea {
-  width: 220px; max-width: 100%; font: inherit; font-size: var(--fs-14); color: var(--text);
-  background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
-}
+.cal-name .ctl { width: 180px; }
+.cal-cost .ctl { width: 120px; }
+.cal-dates { width: 220px; max-width: 100%; }
 .cal-remove { align-self: center; }
 .cal-advanced { margin-top: var(--space-4); }
 .cal-block { margin-top: var(--space-6); }
@@ -26,8 +21,6 @@
 .cal-best td { font-weight: 600; }
 
 @media (max-width: 520px) {
-  .cal-shut .calc-t, .cal-shut .calc-t input[type="text"], .cal-shut .calc-t input[type="number"] { width: 100%; }
-  .cal-shut .calc-t { flex: 1 1 100%; }
-  .cal-form .strategy-costs .calc-t { flex: 1 1 100%; }
-  .cal-form .strategy-costs .calc-t input { width: 100%; }
+  .cal-shut > .field, .cal-form .strategy-costs > .field { flex: 1 1 100%; width: 100%; }
+  .cal-shut > .field > input.ctl, .cal-form .strategy-costs > .field > input.ctl { width: 100%; }
 }

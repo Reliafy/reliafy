@@ -8,7 +8,8 @@ import Card, { CardHeader } from "./ui/Card.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 
 // What a token may do. Each token carries a subset; a token created before
@@ -122,8 +123,8 @@ export default function ApiAccessPanel() {
             actions={<Button variant="ghost" size="sm" onClick={() => setMinted(null)}>Done</Button>}
           />
           <div className="pl-link-url">
-            <input type="text" readOnly value={minted.token} aria-label="New token"
-                   onFocus={(e) => e.target.select()} />
+            <TextInput readOnly value={minted.token} aria-label="New token"
+                       onFocus={(e) => e.target.select()} />
             <button type="button" onClick={onCopy}>{copied ? "Copied ✓" : "Copy"}</button>
           </div>
           <pre className="token-curl"><code>{exampleCurl(origin, minted.token, minted.scopes || scopes)}</code></pre>
@@ -143,17 +144,15 @@ export default function ApiAccessPanel() {
 
         {creating && (
           <div className="token-form">
-            <label className="login-field">
-              <span>Token name</span>
-              <input
-                type="text"
+            <Field label="Token name" className="token-name">
+              <TextInput
                 autoFocus
                 value={name}
                 placeholder="e.g. CMMS nightly export"
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && scopes.length > 0 && onCreate()}
               />
-            </label>
+            </Field>
             <fieldset className="token-scopes">
               <legend>This token can</legend>
               {SCOPES.map((s) => (

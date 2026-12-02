@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Logo from "../components/Logo.jsx";
 import { useAuth } from "../AuthProvider.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
 
 // Friendly messages for the common Firebase auth error codes.
 const MESSAGES = {
@@ -105,18 +107,16 @@ export default function Login() {
         {mode !== "reset" && <div className="login-or"><span>or</span></div>}
 
         <form onSubmit={onSubmit} className="login-form">
-          <label className="login-field">
-            <span>Email</span>
-            <input type="email" value={email} autoComplete="email" required
+          <Field label="Email">
+            <TextInput type="email" value={email} autoComplete="email" required
               onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
-          </label>
+          </Field>
           {mode !== "reset" && (
-            <label className="login-field">
-              <span>Password</span>
-              <input type="password" value={password}
+            <Field label="Password">
+              <TextInput type="password" value={password}
                 autoComplete={mode === "signin" ? "current-password" : "new-password"} required
                 onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-            </label>
+            </Field>
           )}
           {mode === "signin" && (
             <div className="login-forgot">

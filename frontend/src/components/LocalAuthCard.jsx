@@ -1,5 +1,6 @@
-import { useId } from "react";
 import Logo from "./Logo.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import "./LocalAuthCard.css";
 
 // The card every local-accounts screen sits in (sign in, first set-up, choose
@@ -21,16 +22,13 @@ export default function LocalAuthCard({ title, sub, children, foot }) {
   );
 }
 
-// One labelled input in a local-accounts form.
+// One labelled input in a local-accounts form: the shared Field (label above, help under it,
+// wired by aria-describedby). Every input prop (type, autoComplete, required, autoFocus…) goes
+// on the box unchanged, so password managers and the form's submit behave as before.
 export function AuthField({ label, help, ...input }) {
-  const id = useId();
   return (
-    <div className="local-auth-field">
-      <label className="login-field">
-        <span>{label}</span>
-        <input {...input} aria-describedby={help ? id : undefined} />
-      </label>
-      {help && <span id={id} className="local-auth-help">{help}</span>}
-    </div>
+    <Field label={label} help={help || null}>
+      <TextInput {...input} />
+    </Field>
   );
 }

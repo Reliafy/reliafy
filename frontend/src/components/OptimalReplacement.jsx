@@ -13,6 +13,9 @@ import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel } from "../money.js";
 import { savedInputs } from "../analysisInputs.js";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import { QuantityInput } from "./ui/QuantityInput.jsx";
 
 // Optimal preventive-replacement tool: the age that minimises the long-run
 // cost rate given planned vs. unplanned costs.
@@ -99,27 +102,23 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
           </p>
         )}
         <div className="strategy-costs" data-wt="repl-costs">
-          <label className="calc-t">
-            <span>{costLabel("Planned replacement cost", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={cp}
+          <Field label={costLabel("Planned replacement cost", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={cp}
               onChange={(e) => setCp(e.target.value)} />
-          </label>
-          <label className="calc-t">
-            <span>{costLabel("Unplanned (failure) cost", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={cu}
+          </Field>
+          <Field label={costLabel("Unplanned (failure) cost", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={cu}
               onChange={(e) => setCu(e.target.value)} />
-          </label>
+          </Field>
           <StrategyUnit model={model} unit={unit} onUnit={setUnit} />
-          <label className="calc-t">
-            <span>Use a year, per unit{strategyUnit(model, unit) ? ` (${unitInText(strategyUnit(model, unit))})` : ""}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={useYear} placeholder="optional"
-              onChange={(e) => setUseYear(e.target.value)} />
-          </label>
-          <label className="calc-t">
-            <span>Units in the fleet</span>
-            <input type="number" inputMode="numeric" min="0" step="1" value={units} placeholder="optional"
+          <Field label="Use a year, per unit">
+            <QuantityInput label="Use a year, per unit" value={useYear} min="0" placeholder="optional" chars={8}
+              unit={strategyUnit(model, unit) ? unitInText(strategyUnit(model, unit)) : undefined} onChange={setUseYear} />
+          </Field>
+          <Field label="Units in the fleet">
+            <TextInput type="number" inputMode="numeric" min="0" step="1" value={units} placeholder="optional"
               onChange={(e) => setUnits(e.target.value)} />
-          </label>
+          </Field>
           <button data-wt="repl-run" onClick={run} disabled={!canRun || loading}
                   aria-describedby={missing ? "repl-why" : undefined}>
             {loading ? "Computing…" : "Compute"}

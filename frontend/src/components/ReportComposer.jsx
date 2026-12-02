@@ -18,7 +18,8 @@ import {
   pickerRows, removeSection, renameItem, reportBody, setNote,
 } from "../reportComposer.js";
 import "./ReportComposer.css";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -323,42 +324,39 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
       )}
 
       {initial && reports?.length > 0 && (
-        <label className="login-field">
-          <span>Add it to</span>
+        <Field label="Add it to">
           <Select value={reportId} onChange={(e) => choose(e.target.value)} disabled={!!busy}>
             <option value="">New report</option>
             {reports.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
           </Select>
-        </label>
+        </Field>
       )}
 
       <div className="rc-row">
-        <label className="login-field rc-title">
-          <span>Title</span>
-          <input type="text" value={form.title} maxLength={160} placeholder="e.g. Pump station review, Q3"
+        <Field label="Title" className="rc-title">
+          <TextInput value={form.title} maxLength={160} placeholder="e.g. Pump station review, Q3"
             onChange={(e) => change({ title: e.target.value })} />
-        </label>
-        <label className="login-field rc-author">
-          <span>Author or organisation</span>
-          <input type="text" value={form.author} maxLength={160} placeholder="e.g. Jane Doe, Acme Mining"
+        </Field>
+        <Field label="Author or organisation" className="rc-author">
+          <TextInput value={form.author} maxLength={160} placeholder="e.g. Jane Doe, Acme Mining"
             onChange={(e) => change({ author: e.target.value })} />
-        </label>
+        </Field>
       </div>
 
-      <div className="login-field">
-        <div className="rc-label-row">
-          <span id="rc-intro-label">Introduction</span>
-          {ai && (
-            <button type="button" className="secondary sm" onClick={onDraft}
-              disabled={!!busy || form.sections.length === 0}
-              title="The assistant words the items' saved figures. Uses AI credits.">
-              {busy === "draft" ? "Drafting…" : "Draft notes"}
-            </button>
-          )}
-        </div>
-        <textarea rows={4} value={form.introduction} maxLength={5000} aria-labelledby="rc-intro-label"
-          placeholder="What the report covers and what it found (optional)"
-          onChange={(e) => change({ introduction: e.target.value })} />
+      {/* The Draft button sits at the label's right end, outside the label (it's a control of its own). */}
+      <div className="rc-intro">
+        {ai && (
+          <button type="button" className="secondary sm rc-intro-draft" onClick={onDraft}
+            disabled={!!busy || form.sections.length === 0}
+            title="The assistant words the items' saved figures. Uses AI credits.">
+            {busy === "draft" ? "Drafting…" : "Draft notes"}
+          </button>
+        )}
+        <Field label="Introduction">
+          <TextArea rows={4} value={form.introduction} maxLength={5000}
+            placeholder="What the report covers and what it found (optional)"
+            onChange={(e) => change({ introduction: e.target.value })} />
+        </Field>
       </div>
 
       {draft && (
@@ -405,9 +403,11 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
                     </button>
                   </span>
                 </div>
-                <textarea rows={2} value={s.note} maxLength={3000} aria-label={`Note for ${s.name}`}
-                  placeholder="Note (optional)"
-                  onChange={(e) => setSections((x) => setNote(x, i, e.target.value))} />
+                <Field label={`Note for ${s.name}`} labelHidden>
+                  <TextArea rows={2} value={s.note} maxLength={3000}
+                    placeholder="Note (optional)"
+                    onChange={(e) => setSections((x) => setNote(x, i, e.target.value))} />
+                </Field>
               </li>
             );
           })}

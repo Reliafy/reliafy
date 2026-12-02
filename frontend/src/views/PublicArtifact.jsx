@@ -35,6 +35,8 @@ import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Public, read-only view of a shared artifact (/p/:token) — no account
@@ -284,16 +286,15 @@ function PasswordGate({ token, onUnlocked }) {
       <div className="share-gate-icon"><LockIcon /></div>
       <h2>This share is password-protected</h2>
       <p className="muted-line">Enter the password you were sent with the link.</p>
-      <label className="login-field">
-        <span>Password</span>
-        <input
+      <Field label="Password">
+        <TextInput
           type="password"
           autoFocus
           autoComplete="off"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-      </label>
+      </Field>
       {error && <Callout tone="danger">{error}</Callout>}
       <button type="submit" disabled={busy || !password}>{busy ? "Checking…" : "Unlock"}</button>
     </form>

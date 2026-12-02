@@ -6,6 +6,8 @@ import { normaliseConfirm, normalisePrompt, saveErrorText } from "../confirm.js"
 import { SHORT_TEXT, charCount } from "../maintenanceText.js";
 import { useBackdropClose } from "./backdropClose.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // The app's own confirm dialog (replaces window.confirm and window.prompt).
 // Mounted once near the root; any component asks with
@@ -180,11 +182,9 @@ function ConfirmDialog({ request, onAnswer }) {
           <div className="modal-body">
             {request.body && <p id={`${id}-body`} className="confirm-body">{request.body}</p>}
             {asking && (
-              <label className="confirm-field">
-                <span>{request.label}</span>
-                <input
+              <Field label={request.label} className="confirm-field">
+                <TextInput
                   ref={inputRef}
-                  type="text"
                   value={text}
                   maxLength={limit ? limit.max : SHORT_TEXT}
                   autoComplete="off"
@@ -194,7 +194,7 @@ function ConfirmDialog({ request, onAnswer }) {
                   aria-describedby={count ? `${id}-count${limit.nudge ? ` ${id}-nudge` : ""}` : undefined}
                   onChange={(e) => setText(e.target.value)}
                 />
-              </label>
+              </Field>
             )}
             {count && (
               <div className="confirm-count-row">

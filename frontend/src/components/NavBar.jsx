@@ -9,6 +9,8 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // Instrument top bar: cobalt mark + wordmark on the left, the workspace
 // (Personal/team) selector on the right. Section navigation lives in the
@@ -71,17 +73,15 @@ export function CreateTeamModal({ onClose, onCreated }) {
         </p>
       ) : (
         <>
-          <label className="login-field">
-            <span>Team name</span>
-            <input
-              type="text"
+          <Field label="Team name">
+            <TextInput
               autoFocus
               value={name}
               placeholder="e.g. Reliability squad"
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && onCreate()}
             />
-          </label>
+          </Field>
           <p className="muted-line">
             Everyone you invite can view everything in the team workspace —
             editing needs their own Pro plan. Your personal workspace stays
