@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
-import Modal from "./Modal.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import { LOCAL_AUTH, publicUrl } from "../firebase.js";
 import { useRoles } from "../RolesProvider.jsx";
 import { activeTrail } from "../navigation.js";
@@ -251,8 +251,7 @@ export default function Sidebar({ collapsed, onToggle, phone = false, open = fal
   useEffect(() => {
     if (moreActive) setMoreOpen(true);
   }, [moreActive]);
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+  const confirm = useConfirm();
 
   const drawerOpen = phone && open;
   useEffect(() => {
@@ -296,16 +295,13 @@ export default function Sidebar({ collapsed, onToggle, phone = false, open = fal
     if (e.target.closest("a[href]")) onClose?.();
   };
 
-  const onSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await signOut();
-      navigate("/");
-    } finally {
-      setSigningOut(false);
-      setConfirmSignOut(false);
-    }
-  };
+  // A question, not a form: the app's confirm, which signs out in place ("Signing out…").
+  const askSignOut = () => confirm({
+    title: "Sign out?",
+    body: "You'll be signed out and returned to the login page. Your saved models, RBDs, and datasets stay safe in your account.",
+    confirmLabel: "Sign out", pendingLabel: "Signing out…", failedWhat: "sign you out", destructive: false,
+    run: async () => { await signOut(); navigate("/"); return true; },
+  });
 
   return (
     <>
@@ -451,40 +447,12 @@ export default function Sidebar({ collapsed, onToggle, phone = false, open = fal
           <button
             className="side-signout"
             title="Sign out"
-            onClick={() => setConfirmSignOut(true)}
+            onClick={askSignOut}
           >
             <SignOutIcon />
           </button>
         )}
       </div>
-
-      {confirmSignOut && (
-        <Modal
-          title="Sign out?"
-          className="modal-sm"
-          locked={signingOut}
-          onClose={() => setConfirmSignOut(false)}
-          footer={
-            <div style={{ display: "flex", gap: "0.6rem", marginLeft: "auto" }}>
-              <button
-                className="secondary"
-                onClick={() => setConfirmSignOut(false)}
-                disabled={signingOut}
-              >
-                Cancel
-              </button>
-              <button onClick={onSignOut} disabled={signingOut}>
-                {signingOut ? "Signing out…" : "Sign out"}
-              </button>
-            </div>
-          }
-        >
-          <p className="text-muted m-0">
-            You'll be signed out and returned to the login page. Your saved
-            models, RBDs, and datasets stay safe in your account.
-          </p>
-        </Modal>
-      )}
     </aside>
     </>
   );

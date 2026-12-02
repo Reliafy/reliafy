@@ -131,8 +131,6 @@
 }
 
 /* ---- New dataset ----------------------------------------------------------------- */
-/* The one primary sits on the right, with or without a Back beside it. */
-.ds-foot-primary { margin-left: auto; }
 /* Its previews show their five rows whole, not in a scroller. */
 .ds-new .preview-wrap { max-height: none; margin-bottom: 0; }
 .ds-new-alt {

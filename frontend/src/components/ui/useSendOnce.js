@@ -10,15 +10,18 @@ export function sendErrorText(err) {
 
 // A form's send, wherever the form is drawn (a dialog, a panel beside the tree):
 // sent once while it's in flight, a refusal kept in the server's words (or what
-// to do when there was no answer at all). {busy, error, submit}. `onSubmit`
-// may also be synchronous (no promise): then it's never busy.
+// to do when there was no answer at all). {busy, error, failure, submit}:
+// `failure` is the refusal itself (its `code` says a Free plan limit, say).
+// `onSubmit` may also be synchronous (no promise): then it's never busy.
 export function useSendOnce(onSubmit, canSubmit = true) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [failure, setFailure] = useState(null);
   const inFlight = useRef(false);
   const submit = async () => {
     if (inFlight.current || !canSubmit) return;
     setError(null);
+    setFailure(null);
     // A submit that edits in place (a block dialog's Apply) returns no promise:
     // it's done at once, with no busy wording; one that throws shows its words.
     let result;
@@ -26,6 +29,7 @@ export function useSendOnce(onSubmit, canSubmit = true) {
       result = onSubmit();
     } catch (err) {
       setError(sendErrorText(err));
+      setFailure(err || null);
       return;
     }
     if (!result || typeof result.then !== "function") return;
@@ -35,10 +39,11 @@ export function useSendOnce(onSubmit, canSubmit = true) {
       await result;
     } catch (err) {
       setError(sendErrorText(err));
+      setFailure(err || null);
     }
     // A step that keeps the form open (check, then import) needs the button back.
     inFlight.current = false;
     setBusy(false);
   };
-  return { busy, error, submit };
+  return { busy, error, failure, submit };
 }

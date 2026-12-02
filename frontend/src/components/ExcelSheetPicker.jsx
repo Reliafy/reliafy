@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import Button from "./ui/Button.jsx";
+import { useSendOnce } from "./ui/useSendOnce.js";
 import Select from "./Select.jsx";
 import { excelToCsvFile, inspectExcel, isSpreadsheetFile } from "../api.js";
 import { nextSheet, rememberSheet, usedSheets } from "../sheetChoice.js";
@@ -148,64 +150,53 @@ export function useExcelInspection(file) {
 function SheetModal({ file, confirmLabel, onDone, convert, inline = false }) {
   const { inspection, error, loading } = useExcelInspection(file);
   const [value, setValue] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [convError, setConvError] = useState(null);
   useEffect(() => {
     // A sheet not used yet from this workbook (its readings after its life data).
     const first = nextSheet(inspection?.sheets, usedSheets(file));
     if (first) setValue({ sheet: first.name, headerRow: first.guessed_header_row });
   }, [inspection, file]);
 
+  // Converting the sheet can be refused: the dialog stays open, saying why.
   const confirm = async () => {
     rememberSheet(file, value?.sheet);
     if (!convert) return onDone(value);
-    setBusy(true);
-    setConvError(null);
-    try {
-      onDone(await excelToCsvFile(file, value.sheet, value.headerRow));
-    } catch (e) {
-      setConvError(e.message);
-      setBusy(false);
-    }
+    return onDone(await excelToCsvFile(file, value.sheet, value.headerRow));
   };
   const current = inspection?.sheets?.find((s) => s.name === value?.sheet);
-  const buttons = (
-    <>
-      <button className="secondary" onClick={() => onDone(null)} disabled={busy}>Cancel</button>
-      <button onClick={confirm} disabled={busy || !value || !current?.rows}>
-        {busy ? "Reading…" : confirmLabel}
-      </button>
-    </>
-  );
+  const ready = !!value && !!current?.rows;
+  const why = ready ? null : error ? "This workbook couldn't be read." : !value ? "Reading the workbook…" : "This sheet is empty: pick another.";
   const body = (
     <>
       {loading && <Loading inline as="p" label="Reading the workbook…" />}
-      {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
+      {error && <Callout tone="danger" className="m-0">{error}</Callout>}
       {inspection && value && (
         <ExcelSheetPicker inspection={inspection} value={value} onChange={setValue} />
       )}
-      {convError && <Callout tone="danger">{convError}</Callout>}
     </>
   );
-  if (inline) {
-    return (
-      <section className="xl-inline-panel" aria-label={`Import from ${file.name}`}>
-        <h3 className="xl-inline-title">Which sheet of {file.name}?</h3>
-        {body}
-        <div className="row xl-inline-actions">{buttons}</div>
-      </section>
-    );
-  }
+  if (inline) return <InlineSheetPanel file={file} body={body} ready={ready} confirmLabel={confirmLabel} onConfirm={confirm} onCancel={() => onDone(null)} />;
   return (
-    <Modal
-      title={`Import from ${file.name}`}
-      className="modal-xl"
-      locked={busy}
-      onClose={() => onDone(null)}
-      footer={buttons}
-    >
+    <FormModal title={`Import from ${file.name}`} className="modal-xl" submitLabel={confirmLabel} pendingLabel="Reading…"
+               canSubmit={ready} missing={why} onClose={() => onDone(null)} onSubmit={confirm}>
       {body}
-    </Modal>
+    </FormModal>
+  );
+}
+
+// The picker drawn in the page it was opened from (the fit flow's source step), with the same
+// send as the dialog: once, "Reading…" meanwhile, a refusal said under it.
+function InlineSheetPanel({ file, body, ready, confirmLabel, onConfirm, onCancel }) {
+  const { busy, error, submit } = useSendOnce(onConfirm, ready);
+  return (
+    <section className="xl-inline-panel" aria-label={`Import from ${file.name}`}>
+      <h3 className="xl-inline-title">Which sheet of {file.name}?</h3>
+      {body}
+      {error && <Callout tone="danger">{error}</Callout>}
+      <div className="row xl-inline-actions">
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
+        <Button onClick={submit} disabled={busy || !ready} aria-busy={busy || undefined}>{busy ? "Reading…" : confirmLabel}</Button>
+      </div>
+    </section>
   );
 }
 

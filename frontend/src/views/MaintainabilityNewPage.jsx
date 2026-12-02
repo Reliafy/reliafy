@@ -1,12 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { SectionHeader } from "../components/SectionPage.jsx";
-import { CapRefusal } from "../components/StorageCap.jsx";
 import Card from "../components/ui/Card.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
 import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
-import Modal from "../components/Modal.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import Select from "../components/Select.jsx";
 import MaintainabilityResult from "../components/MaintainabilityResult.jsx";
 import { PlusIcon, TrashIcon } from "../components/LibRows.jsx";
@@ -35,7 +34,6 @@ export default function MaintainabilityNewPage() {
   const [ranWith, setRanWith] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [capError, setCapError] = useState(null); // a save refused at the Free storage limit
   const [paste, setPaste] = useState(null); // the pasted text while the dialog is open
   const [products, setProducts] = useState(null);
   const [productNote, setProductNote] = useState(null);
@@ -109,24 +107,11 @@ export default function MaintainabilityNewPage() {
     }
   };
 
+  // A refusal, the Free plan's limit with its upgrade link included, shows in the dialog.
   const onSave = async () => {
-    setBusy(true);
-    setError(null);
-    setCapError(null);
-    try {
-      const doc = await saveMaintainabilityPrediction(saving.name.trim(), ranWith);
-      setSavedId(doc.id);
-      setSaving(null);
-    } catch (e) {
-      if (e.code === "cap") {
-        setSaving(null);
-        setCapError(e);
-      } else {
-        setError(e.message);
-      }
-    } finally {
-      setBusy(false);
-    }
+    const doc = await saveMaintainabilityPrediction(saving.name.trim(), ranWith);
+    setSavedId(doc.id);
+    setSaving(null);
   };
 
   const defaultName = form.product?.name ? `${form.product.name} — maintainability` : (state?.name || "Maintainability prediction");
@@ -256,13 +241,12 @@ export default function MaintainabilityNewPage() {
 
         <div className="mp-compute">
           <button onClick={run} disabled={!!problem || busy} aria-describedby={problem ? "mp-why" : undefined}>
-            {busy && !saving ? "Computing…" : "Compute"}
+            {busy ? "Computing…" : "Compute"}
           </button>
           {problem && <span id="mp-why" className="compute-why text-muted sm">{problem}</span>}
         </div>
 
         {error && <Callout tone="danger">{error}</Callout>}
-        <CapRefusal error={capError} />
 
         {result && (
           <MaintainabilityResult
@@ -280,18 +264,10 @@ export default function MaintainabilityNewPage() {
       </Card>
 
       {paste !== null && (
-        <Modal
-          title="Paste a parts list"
-          onClose={() => setPaste(null)}
-          footer={
-            <div className="row m-0 ml-auto">
-              <button className="secondary" onClick={() => setPaste(null)}>Cancel</button>
-              <button onClick={() => { replaceLines(parsePartsList(paste)); setPaste(null); }} disabled={!parsePartsList(paste).length}>
-                Use these lines
-              </button>
-            </div>
-          }
-        >
+        <FormModal title="Paste a parts list" submitLabel="Use these lines" onClose={() => setPaste(null)}
+                   canSubmit={parsePartsList(paste).length > 0}
+                   missing={parsePartsList(paste).length ? null : "Paste or type at least one line."}
+                   onSubmit={() => { replaceLines(parsePartsList(paste)); setPaste(null); }}>
           <div className="mp-paste">
             <p className="text-muted">
               One line per row, from a spreadsheet or typed: <code>part number, name, quantity</code> (or just the
@@ -302,27 +278,18 @@ export default function MaintainabilityNewPage() {
               placeholder={"SQ-M2210, Brushless motor, 4\nSQ-ESC30, Speed controller, 4\nFlight controller, 1"} autoFocus />
             <p className="text-muted">{parsePartsList(paste).length} lines found. These replace the lines in the table.</p>
           </div>
-        </Modal>
+        </FormModal>
       )}
 
       {saving && (
-        <Modal
-          title="Save this prediction"
-          className="modal-sm"
-          onClose={() => setSaving(null)}
-          locked={busy}
-          footer={
-            <div className="row m-0 ml-auto">
-              <button className="secondary" onClick={() => setSaving(null)} disabled={busy}>Cancel</button>
-              <button onClick={onSave} disabled={busy || !saving.name.trim()}>{busy ? "Saving…" : "Save"}</button>
-            </div>
-          }
-        >
+        <FormModal title="Save this prediction" className="modal-sm" submitLabel="Save" submitOnEnter
+                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."}
+                   onClose={() => setSaving(null)} onSubmit={onSave}>
           <Field label="Name">
             <TextInput value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />
           </Field>
-          <p className="text-muted">The lines are kept with the result, computed again on the server when saved.</p>
-        </Modal>
+          <p className="text-muted m-0">The lines are kept with the result, computed again on the server when saved.</p>
+        </FormModal>
       )}
     </div>
   );

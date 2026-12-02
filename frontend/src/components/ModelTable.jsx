@@ -14,7 +14,8 @@ import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import ChoiceTile from "./ui/ChoiceTile.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import { useSendOnce } from "./ui/useSendOnce.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import WearFields from "./WearFields.jsx";
 import Plot from "./Plot.jsx";
@@ -23,7 +24,6 @@ import { predictionPath } from "../predictions.js";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { ACCENT, BAND_FILL } from "../plotTheme.js";
-import { saveErrorText } from "../confirm.js";
 import { optimisePath, setsLine } from "../taskOptimise.js";
 import { explorerHere } from "../products.js";
 import {
@@ -413,28 +413,15 @@ function RbdDetails({ d, model, age, onAge }) {
 export function RbdLinkModal({ position, onClose, onDone }) {
   const [list, setList] = useState(null);
   const [chosen, setChosen] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(null);
   useEffect(() => { listRbds().then((d) => setList(d.rbds || d.items || []), () => setList([])); }, []);
   const save = async () => {
-    setBusy(true);
-    try {
-      const made = await linkPositionModel(position.id, { rbd_id: chosen });
-      onDone(made, `Linked ${made.name} to ${position.name}.`);
-    } catch (e) {
-      setBusy(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
-    }
+    const made = await linkPositionModel(position.id, { rbd_id: chosen });
+    onDone(made, `Linked ${made.name} to ${position.name}.`);
   };
   const groups = [["Yours", (list || []).filter((x) => !x.is_sample)], ["Samples", (list || []).filter((x) => x.is_sample)]];
   return (
-    <Modal title="Link an existing RBD" onClose={onClose} locked={busy} className="ml-dialog"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               <button type="button" onClick={save} disabled={busy || !chosen} aria-busy={busy || undefined}>{busy ? "Linking…" : "Link"}</button>
-             </>
-           )}>
+    <FormModal title="Link an existing RBD" onClose={onClose} className="ml-dialog" submitLabel="Link" pendingLabel="Linking…"
+               canSubmit={!!chosen} missing={chosen ? null : "Pick a diagram to link."} onSubmit={save}>
       <p className="rw-fhelp text-muted xs">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
       {list === null ? <Loading inline as="p" label="Loading diagrams…" /> : !list.length ? <EmptyState inline>No RBDs yet.</EmptyState> : (
         <div className="evidence-picker">
@@ -444,8 +431,7 @@ export function RbdLinkModal({ position, onClose, onDone }) {
                       }))} />
         </div>
       )}
-      {failed && <p className="field-error" role="alert">{failed}</p>}
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -456,26 +442,13 @@ export function RbdLinkModal({ position, onClose, onDone }) {
 export function NewRbdModal({ position, hasInside = false, hasModel = false, onClose, onDone }) {
   const [repairable, setRepairable] = useState(false);
   const [start, setStart] = useState(!hasInside ? "self" : "blank");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(null);
   const save = async () => {
-    setBusy(true);
-    try {
-      const made = await linkPositionModel(position.id, { new_rbd: { repairable, start } });
-      onDone(made, `Started ${made.name}.${made.placeholders?.length ? " Its block is a placeholder until the position has a life model." : ""}`);
-    } catch (e) {
-      setBusy(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
-    }
+    const made = await linkPositionModel(position.id, { new_rbd: { repairable, start } });
+    onDone(made, `Started ${made.name}.${made.placeholders?.length ? " Its block is a placeholder until the position has a life model." : ""}`);
   };
   return (
-    <Modal title="New blank RBD" onClose={onClose} locked={busy} className="ml-dialog"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Starting…" : "Start the RBD"}</button>
-             </>
-           )}>
+    <FormModal title="New blank RBD" onClose={onClose} className="ml-dialog" submitLabel="Start the RBD" pendingLabel="Starting…"
+               onSubmit={save}>
       <p className="rw-fhelp text-muted xs">A new diagram for {position.name}, saved in your RBDs and linked here as its RBD. It opens beside the tree.</p>
       <Field label="Kind">
         <SegmentedControl label="Kind of RBD" value={repairable ? "repairable" : "non"} onChange={(v) => setRepairable(v === "repairable")}
@@ -492,8 +465,7 @@ export function NewRbdModal({ position, hasInside = false, hasModel = false, onC
                       { value: "blank", title: "Empty", body: "just In and Out: draw the blocks yourself" },
                     ]} />
       </div>
-      {failed && <p className="field-error" role="alert">{failed}</p>}
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -540,8 +512,6 @@ function useParamsForm(position, link, onDone) {
   // Named for what it is, the part it's for ("Motor 5"), never "Motor 5 (entered)":
   // where it came from is in the model's record, not its name.
   const [name, setName] = useState(link ? (link.model?.name || link.name || "") : defaultModelName(position));
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(null);
   // Where the numbers come from (#1013): kept with the model, shown as its Source.
   const [source, setSource] = useState("");
   const [sourceRef, setSourceRef] = useState("");
@@ -563,50 +533,37 @@ function useParamsForm(position, link, onDone) {
     : !unit ? `Pick the unit its life is counted in: ${position?.name || "it"} is counted in ${counterUnits.join(" and ")}.`
       : paramsMissing(distribution, names, values, expAs, unit)) || (!link && !name.trim() ? "Give the model a name." : "");
   const ok = !missing;
-  const useExisting = async () => {
-    if (!existing) return;
-    setBusy(true);
-    setFailed(null);
-    try {
-      const made = await linkPositionModel(position.id, { model_id: existing.id, model_type: isWear ? "degradation_model" : "model" });
-      onDone(made, `Attached ${existing.name} to ${position.name}.`);
-    } catch (e) {
-      setBusy(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
-    }
-  };
+  // "Use it here": the model of that name attached instead, sent once, its refusal said under the name.
+  const other = useSendOnce(async () => {
+    const made = await linkPositionModel(position.id, { model_id: existing.id, model_type: isWear ? "degradation_model" : "model" });
+    onDone(made, `Attached ${existing.name} to ${position.name}.`);
+  }, !!existing);
+  // The save: throws on a refusal, for the dialog (FormModal) or the panel's send to show.
   const save = async () => {
-    setBusy(true);
-    setFailed(null);
-    try {
-      if (isWear) {
-        const { process } = wear;
-        const params = process === "wiener" ? { mu: wear.mu, sigma: wear.sigma } : { alpha: wear.alpha, beta: wear.beta };
-        const model = await createWearProcessFromParams({ name: name.trim(), process, params, threshold: wear.threshold,
-          y0: wear.y0 ?? null, unit, measurement_unit: wear.level_unit || "",
-          notes: enteredNotes(source, sourceRef) || null });
-        const made = await linkPositionModel(position.id, { model_id: model.id, model_type: "degradation_model" });
-        onDone(made, `Saved ${model.name} and attached it to ${position.name}.`);
-        return;
-      }
-      const params = enteredParams(distribution, names, values, expAs);
-      if (link) {
-        const model = await updateModelParams(link.model_id, { distribution, params, unit });
-        const v = model?.spec?.version;
-        onDone(null, `Saved ${v ? `version ${v} of ` : ""}${model.name}: everything using it takes the new numbers, and the earlier version is kept.`);
-        return;
-      }
-      const model = await createModelFromParams(name.trim(), distribution, params, { unit, notes: enteredNotes(source, sourceRef) });
-      const made = await linkPositionModel(position.id, { model_id: model.id, model_type: "model" });
+    if (isWear) {
+      const { process } = wear;
+      const params = process === "wiener" ? { mu: wear.mu, sigma: wear.sigma } : { alpha: wear.alpha, beta: wear.beta };
+      const model = await createWearProcessFromParams({ name: name.trim(), process, params, threshold: wear.threshold,
+        y0: wear.y0 ?? null, unit, measurement_unit: wear.level_unit || "",
+        notes: enteredNotes(source, sourceRef) || null });
+      const made = await linkPositionModel(position.id, { model_id: model.id, model_type: "degradation_model" });
       onDone(made, `Saved ${model.name} and attached it to ${position.name}.`);
-    } catch (e) {
-      setBusy(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
+      return;
     }
+    const params = enteredParams(distribution, names, values, expAs);
+    if (link) {
+      const model = await updateModelParams(link.model_id, { distribution, params, unit });
+      const v = model?.spec?.version;
+      onDone(null, `Saved ${v ? `version ${v} of ` : ""}${model.name}: everything using it takes the new numbers, and the earlier version is kept.`);
+      return;
+    }
+    const model = await createModelFromParams(name.trim(), distribution, params, { unit, notes: enteredNotes(source, sourceRef) });
+    const made = await linkPositionModel(position.id, { model_id: model.id, model_type: "model" });
+    onDone(made, `Saved ${model.name} and attached it to ${position.name}.`);
   };
   return { position, link, distribution, setDistribution, values, setValues, unit, setUnit, units, expAs, setExpAs, counterUnits,
-    name, setName, busy, failed, names, ok, missing, save, source, setSource, sourceRef, setSourceRef,
-    isWear, wear, setWear, existing, useExisting };
+    name, setName, names, ok, missing, save, source, setSource, sourceRef, setSourceRef,
+    isWear, wear, setWear, existing, useExisting: other.submit, usingExisting: other.busy, existingFailed: other.error };
 }
 
 // The Unit field's help: where its unit came from, or (a unit no counter ageing it counts: an engine's
@@ -624,7 +581,7 @@ function unitHelp(f, link, unit) {
   return `Its counters count ${words}: pick the one its life is in.`;
 }
 
-function ParamsFields({ f }) {
+function ParamsFields({ f, busy = false, failed = null }) {
   const { link, distribution, values, unit, expAs, names } = f;
   return (
     <>
@@ -667,7 +624,9 @@ function ParamsFields({ f }) {
         <p className="ml-existing text-muted sm" role="status">
           Models already has “{f.existing.name}”{[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).length
             ? ` (${[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).join(", ")})` : ""}.{" "}
-          <button type="button" className="link" onClick={f.useExisting} disabled={f.busy}>Use it here</button>
+          <button type="button" className="link" onClick={f.useExisting} disabled={busy || f.usingExisting}>
+            {f.usingExisting ? "Attaching…" : "Use it here"}
+          </button>
           {" "}instead of saving a second model, or change the name.
         </p>
       )}
@@ -682,32 +641,28 @@ function ParamsFields({ f }) {
           <TextInput value={f.sourceRef} maxLength={200} onChange={(e) => f.setSourceRef(e.target.value)} />
         </Field>
       )}
-      {f.failed && <p className="field-error" role="alert">{f.failed}</p>}
+      {f.existingFailed && <p className="field-error" role="alert">{f.existingFailed}</p>}
+      {failed && <p className="field-error" role="alert">{failed}</p>}
     </>
   );
 }
 
 export function ParamsModal({ position, link = null, onClose, onDone }) {
   const f = useParamsForm(position, link, onDone);
-  const { busy, ok, save, name } = f;
+  const { ok, save, name } = f;
   return (
-    <Modal title={link ? `Edit ${name || "the model"}'s unit and parameters` : `Enter parameters for ${position.name}`} onClose={onClose} locked={busy} className="ml-dialog"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               {f.missing && !busy && <span className="ml-why text-muted sm">{f.missing}</span>}
-               <button type="button" onClick={save} disabled={busy || !ok} aria-busy={busy || undefined}>
-                 {busy ? "Saving…" : link ? "Save" : "Save and attach"}
-               </button>
-             </>
-           )}>
+    <FormModal title={link ? `Edit ${name || "the model"}'s unit and parameters` : `Enter parameters for ${position.name}`}
+               onClose={onClose} className="ml-dialog" submitLabel={link ? "Save" : "Save and attach"}
+               canSubmit={ok && !f.usingExisting} missing={f.missing || null} onSubmit={save}>
+      {({ busy }) => (<>
       <p className="rw-fhelp text-muted xs">
         {link
           ? `${name || "This model"}'s parameters were typed in. Change its unit or numbers here: saving makes a new version (the earlier one is kept), which every position, RBD block and calculation that uses it takes; a mission worked out before says so until it's worked out again.`
           : `A life model from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to Models (with no data behind it, so its row says where the numbers came from) and attached to ${position.name}.`}
       </p>
-      <ParamsFields f={f} />
-    </Modal>
+      <ParamsFields f={f} busy={busy} />
+      </>)}
+    </FormModal>
   );
 }
 
@@ -716,7 +671,9 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
 // from the position's failure history instead.
 export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
   const f = useParamsForm(position, null, onDone);
-  const { busy, ok, save } = f;
+  // Beside the table, the same send as the dialog's: once, "Saving…" meanwhile, a refusal said under the fields.
+  const { busy, error, submit } = useSendOnce(f.save, f.ok && !f.usingExisting);
+  const { ok } = f;
   return (
     <section className="card tab-landing ml-add-life" aria-label={`Add a life model to ${position.name}`}>
       <h3>Add a life model to {position.name}</h3>
@@ -726,10 +683,10 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
         {onFit && <> Have its failure history? <button type="button" className="link" onClick={onFit}>Fit one from it instead</button>.</>}
       </p>
       <div className="ml-add-life-form">
-        <ParamsFields f={f} />
+        <ParamsFields f={f} busy={busy} failed={error} />
       </div>
       <div className="tab-landing-actions">
-        <button type="button" onClick={save} disabled={busy || !ok} aria-busy={busy || undefined}>
+        <button type="button" onClick={submit} disabled={busy || !ok || f.usingExisting} aria-busy={busy || undefined}>
           {busy ? "Saving…" : "Save and attach"}
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
@@ -751,28 +708,16 @@ export function LibraryAttachModal({ position, onClose, onDone, onBind = null })
   const [picking, setPicking] = useState(false);
   // Opened once this dialog is up, so the picker stacks above it (Escape closes the picker first).
   useEffect(() => setPicking(true), []);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(null);
   const save = async () => {
-    setBusy(true);
-    try {
-      const made = await linkPositionModel(position.id, { library_record_id: rec.id,
-                                                          ...(hrAsk.hazardRatio ? { hazard_ratio: hrAsk.hazardRatio } : {}) });
-      onDone(made, hrAsk.hazardRatio ? `Attached ${rec.label} (${rec.source}) to ${position.name}, at ${hrAsk.hazardRatio} times its hazard.`
-        : `Attached ${rec.label} (${rec.source}) to ${position.name}.`);
-    } catch (e) {
-      setBusy(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
-    }
+    const made = await linkPositionModel(position.id, { library_record_id: rec.id,
+                                                        ...(hrAsk.hazardRatio ? { hazard_ratio: hrAsk.hazardRatio } : {}) });
+    onDone(made, hrAsk.hazardRatio ? `Attached ${rec.label} (${rec.source}) to ${position.name}, at ${hrAsk.hazardRatio} times its hazard.`
+      : `Attached ${rec.label} (${rec.source}) to ${position.name}.`);
   };
+  const why = !rec ? "Pick a library record to attach." : hrAsk.error ? "Correct the hazard ratio." : null;
   return (
-    <Modal title="From the data library" onClose={onClose} locked={busy} className="ml-dialog"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               <button type="button" onClick={save} disabled={busy || !rec || !!hrAsk.error} aria-busy={busy || undefined}>{busy ? "Attaching…" : "Attach"}</button>
-             </>
-           )}>
+    <FormModal title="From the data library" onClose={onClose} className="ml-dialog" submitLabel="Attach" pendingLabel="Attaching…"
+               canSubmit={!why} missing={why} onSubmit={save}>
       <p className="rw-fhelp text-muted xs">A published failure rate as {position.name}’s model: an exponential at the record’s mean rate, its 5–95% range as the source’s uncertainty, and the record cited.</p>
       <PickedRecord record={rec} onPick={() => setPicking(true)} />
       {rec && (
@@ -781,7 +726,6 @@ export function LibraryAttachModal({ position, onClose, onDone, onBind = null })
           <TextInput inputMode="decimal" value={hr} placeholder="1" onChange={(e) => setHr(e.target.value)} />
         </Field>
       )}
-      {failed && <p className="field-error" role="alert">{failed}</p>}
       {picking && (
         <LibraryRecordPicker use={onBind ? "attach" : "model"} selectedId={rec?.id} onClose={() => setPicking(false)}
                              onPick={(r) => {
@@ -792,7 +736,7 @@ export function LibraryAttachModal({ position, onClose, onDone, onBind = null })
                                else setRec(r);
                              }} />
       )}
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -889,40 +833,24 @@ function AttachModal({ modal, onClose, onDone }) {
   const [chosen, setChosen] = useState(() => (link?.failure_modes || []).map((f) => f.id));
   const [mkind, setMkind] = useState(link?.model?.family === "condition" ? "joint" : link?.model_type || "model");
   const [modelId, setModelId] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(null);
   const title = link && kind === "assign" ? "Replace with another model" : TITLES[kind];
   const save = async () => {
-    setBusy(true);
-    setFailed(null);
     const body = { failure_mode_ids: chosen, ...(link ? { replace_link_id: link.id } : {}),
       ...(kind === "class" ? { from_class: true } : { model_id: modelId, model_type: assignType(mkind) }) };
-    try {
-      const made = await linkPositionModel(position.id, body);
-      onDone(made, `Attached ${made.name} to ${position.name}.`);
-    } catch (e) {
-      setBusy(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
-    }
+    const made = await linkPositionModel(position.id, body);
+    onDone(made, `Attached ${made.name} to ${position.name}.`);
   };
+  const why = kind === "assign" && !modelId ? "Pick a saved model." : null;
   return (
-    <Modal title={title} onClose={onClose} locked={busy} className="ml-dialog"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               <button type="button" onClick={save} disabled={busy || (kind === "assign" && !modelId)} aria-busy={busy || undefined}>
-                 {busy ? "Saving…" : link ? "Replace" : "Attach"}
-               </button>
-             </>
-           )}>
+    <FormModal title={title} onClose={onClose} className="ml-dialog" submitLabel={link ? "Replace" : "Attach"}
+               pendingLabel={link ? "Replacing…" : "Attaching…"} canSubmit={!why} missing={why} onSubmit={save}>
       <p className="rw-fhelp text-muted xs">
         {kind === "assign" && <>Links a model from your library (or a sample) to {position.name}. It isn’t copied: a change in Models shows here.</>}
         {kind === "class" && <>Links the model fitted to {position.name}’s position class, pooled from every position of that class.</>}
       </p>
       {kind === "assign" && <ModelPicker kind={mkind} onKind={setMkind} value={modelId} onChange={setModelId} positionId={position.id} />}
       <ModesField modes={modes} value={chosen} onChange={setChosen} />
-      {failed && <p className="field-error" role="alert">{failed}</p>}
-    </Modal>
+    </FormModal>
   );
 }
 

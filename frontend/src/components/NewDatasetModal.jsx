@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Fold from "./ui/Fold.jsx";
 import { LibraryChoice, libraryChoiceReady, resolveLibraryChoice } from "./LibraryParts.jsx";
 import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import Button from "./ui/Button.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
@@ -24,7 +26,6 @@ import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
-import { InlineError } from "./ui/Callout.jsx";
 
 // ---- structured form fields (SurPyval survival inputs, no covariates) --------
 // One comma-separated value list per field. Canonical column order for the CSV.
@@ -114,7 +115,8 @@ export default function NewDatasetModal({
   // No header row: the user's choice, or null to guess from the data (#434:
   // a first row of only numbers is data).
   const [headerChoice, setHeaderChoice] = useState(null);
-  const [busy, setBusy] = useState(false);
+  // Leaving out the blank rows can fail (the file can't be changed here); a refused save shows in
+  // the dialog's own error place (FormModal).
   const [error, setError] = useState(null);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
@@ -136,7 +138,7 @@ export default function NewDatasetModal({
     if (id && library.libraryId === "new") setLibrary({ libraryId: id, newName: "" });
     return id;
   };
-  const libraryBox = libraryChoice && (
+  const libraryBox = (busy) => libraryChoice && (
     <LibraryChoice value={library} onChange={setLibrary} disabled={busy} />
   );
   const addMeasurements = async (ds, typedName) => {
@@ -234,7 +236,7 @@ export default function NewDatasetModal({
   };
   const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
-  const readingBox = (readingSource || up.reading) && (
+  const readingBox = (busy) => (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
       <div className="ds-section-h">How the columns are read for modelling</div>
       <p className="text-muted m-0">
@@ -244,7 +246,7 @@ export default function NewDatasetModal({
       <ErrorNotice error={up.error} />
       {reading && (
         <ReadingEditor columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
-                       onChange={up.setReading} disabled={busy || split.saving} readings={readings}
+                       onChange={up.setReading} disabled={busy} readings={readings}
                        onLeaveOut={readings ? null : leaveOutBlank} />
       )}
       {leftOut && (
@@ -303,34 +305,24 @@ export default function NewDatasetModal({
     onFile(initialFile);
   }, [initialFile]); // eslint-disable-line react-hooks/exhaustive-deps
   const onUpload = async () => {
-    setBusy(true); setError(null);
-    try {
-      const { file, excel } = picked;
-      const libId = await libraryTarget();
-      await addMeasurements(await uploadDataset(file, name.trim() || undefined, excel ? false : noHeader, excel || null,
-                                                payload, libId), name.trim());
-    } catch (e) { setError(e); } finally { setBusy(false); }
+    const { file, excel } = picked;
+    const libId = await libraryTarget();
+    await addMeasurements(await uploadDataset(file, name.trim() || undefined, excel ? false : noHeader, excel || null,
+                                              payload, libId), name.trim());
   };
 
   // --- paste ---
   const pasteValid = name.trim() && preview && preview.nCols > 1;
   const onPaste = async () => {
-    setBusy(true); setError(null);
-    try {
-      const libId = await libraryTarget();
-      await addMeasurements(await pasteDataset(name.trim(), text, noHeader, payload, libId), name.trim());
-    }
-    catch (e) { setError(e); } finally { setBusy(false); }
+    const libId = await libraryTarget();
+    await addMeasurements(await pasteDataset(name.trim(), text, noHeader, payload, libId), name.trim());
   };
 
   // --- typed in ---
   const typedValid = name.trim() && unitSettled(typedUnit) && typedView.state === "ok";
   const onTyped = async () => {
-    setBusy(true); setError(null);
-    try {
-      const libId = await libraryTarget();
-      await addMeasurements(await createNotationDataset(name.trim(), typed, typedUnit, libId), name.trim());
-    } catch (e) { setError(e); } finally { setBusy(false); }
+    const libId = await libraryTarget();
+    await addMeasurements(await createNotationDataset(name.trim(), typed, typedUnit, libId), name.trim());
   };
 
   // --- form ---
@@ -363,72 +355,61 @@ export default function NewDatasetModal({
   const moreSummary = moreSet.map((f) => FIELDS[f].label).join(", ");
 
   const onForm = async () => {
-    setBusy(true); setError(null);
-    try {
-      // Output columns: the filled-in fields plus defaulted c/n for x data.
-      const outFields = FIELD_ORDER.filter(
-        (f) => !fieldDisabled(f) && (listLen(vals[f]) > 0 || isDefaulted(f))
-      );
-      const header = outFields.join(",");
-      const lists = Object.fromEntries(outFields.map((f) => {
-        if (isDefaulted(f)) return [f, Array(rowCount).fill(DEFAULTS[f])];
-        const parts = splitList(vals[f]);
-        while (parts.length && parts[parts.length - 1] === "") parts.pop();
-        return [f, isBroadcast(f) ? Array(rowCount).fill(parts[0]) : parts];
-      }));
-      const rows = Array.from({ length: rowCount }, (_, i) =>
-        outFields.map((f) => (lists[f][i] ?? "").trim()).join(",")
-      );
-      const csv = [header, ...rows].join("\n");
-      const file = new File([csv], `${name.trim() || "dataset"}.csv`, { type: "text/csv" });
-      // The fields name their roles, so the reading is theirs: x (or its range), c, n, tl, tr.
-      const typed = { ...emptyReading(), ...Object.fromEntries(outFields.map((f) => [f, f])) };
-      const libId = await libraryTarget();
-      await addMeasurements(await uploadDataset(file, name.trim() || undefined, null, null, readingPayload(typed), libId),
-                            name.trim());
-    } catch (e) { setError(e); } finally { setBusy(false); }
+    // Output columns: the filled-in fields plus defaulted c/n for x data.
+    const outFields = FIELD_ORDER.filter(
+      (f) => !fieldDisabled(f) && (listLen(vals[f]) > 0 || isDefaulted(f))
+    );
+    const header = outFields.join(",");
+    const lists = Object.fromEntries(outFields.map((f) => {
+      if (isDefaulted(f)) return [f, Array(rowCount).fill(DEFAULTS[f])];
+      const parts = splitList(vals[f]);
+      while (parts.length && parts[parts.length - 1] === "") parts.pop();
+      return [f, isBroadcast(f) ? Array(rowCount).fill(parts[0]) : parts];
+    }));
+    const rows = Array.from({ length: rowCount }, (_, i) =>
+      outFields.map((f) => (lists[f][i] ?? "").trim()).join(",")
+    );
+    const csv = [header, ...rows].join("\n");
+    const file = new File([csv], `${name.trim() || "dataset"}.csv`, { type: "text/csv" });
+    // The fields name their roles, so the reading is theirs: x (or its range), c, n, tl, tr.
+    const typed = { ...emptyReading(), ...Object.fromEntries(outFields.map((f) => [f, f])) };
+    const libId = await libraryTarget();
+    await addMeasurements(await uploadDataset(file, name.trim() || undefined, null, null, readingPayload(typed), libId),
+                          name.trim());
   };
 
-  // ---- footer: Back on the left (entering data), the one primary on the right ----
+  // ---- the one submit: what it does, and why it's greyed (said beside it) ----
   const enter = step === "enter";
   // The reading must be settled (x and c at least) before a file or paste is saved.
   // (Typed text and the form name their own columns.)
   const needsReading = !(enter && (enterMode === "form" || enterMode === "notation"));
   const enterValid = { paste: pasteValid, notation: typedValid, form: formValid }[enterMode];
-  const valid = (enter ? enterValid : !!picked) && (!needsReading || !readingWait)
-    && (!libraryChoice || libraryChoiceReady(library));
+  const libraryReady = !libraryChoice || libraryChoiceReady(library);
+  const valid = (enter ? enterValid : !!picked) && (!needsReading || !readingWait) && libraryReady;
   const run = enter ? { paste: onPaste, notation: onTyped, form: onForm }[enterMode] : onUpload;
-  // Why Create is greyed for typed text, beside it.
-  const typedWait = enter && enterMode === "notation" && !busy && (
-    !typed.trim() ? "Type the lives first." : typedView.state === "error" ? "Correct the text above."
-      : !unitSettled(typedUnit) ? "Say the unit of the times." : !name.trim() ? "Give the dataset a name." : null);
-  const footer = split.saved ? (
-    <button className="ds-foot-primary" onClick={onClose}>Done</button>
-  ) : split.active ? (
-    <>
-      {(split.waitingFor || readingWait) && (
-        <InlineError as="span" warning className="ds-next-why">{split.waitingFor || readingWait}</InlineError>
-      )}
-      <button className="ds-foot-primary" onClick={onSaveSplit}
-              disabled={!split.canSave || !!readingWait || (libraryChoice && !libraryChoiceReady(library))}>{split.saveLabel}</button>
-    </>
-  ) : created ? (
-    <button className="ds-foot-primary" onClick={() => onCreated(created.ds, created.typedName)}>Open the dataset</button>
-  ) : (
-    <>
-      {enter && <button className="secondary" onClick={() => go("upload")} disabled={busy}>Back</button>}
-      {needsReading && readingWait && (step === "upload" ? !!picked : true) && (
-        <InlineError as="span" warning className="ds-next-why">{readingWait}</InlineError>
-      )}
-      {typedWait && <InlineError as="span" warning className="ds-next-why">{typedWait}</InlineError>}
-      <button className="ds-foot-primary" onClick={run} disabled={!valid || busy}>
-        {busy ? "Creating…" : "Create dataset"}
-      </button>
-    </>
-  );
+  const libraryWait = libraryReady ? null : "Name the new library.";
+  // Why Create is greyed: the reading, then what the chosen way of entering still needs.
+  const createWait = !enter ? (!picked ? "Choose a file first." : readingWait || libraryWait)
+    : enterMode === "notation" ? (!typed.trim() ? "Type the lives first." : typedView.state === "error" ? "Correct the text above."
+      : !unitSettled(typedUnit) ? "Say the unit of the times." : !name.trim() ? "Give the dataset a name." : libraryWait)
+      : enterMode === "paste" ? (!name.trim() ? "Give the dataset a name." : !(preview && preview.nCols > 1) ? "Paste a header row and at least one row of data, in two or more columns." : readingWait || libraryWait)
+        : (!name.trim() ? "Give the dataset a name." : !hasValue || rowCount === 0 ? "Fill in the times." : !lengthsMatch ? `Give each list one value per unit: ${rowCount} here.` : libraryWait);
+  const submit = split.active ? {
+    submitLabel: split.saveLabel, pendingLabel: "Saving…", onSubmit: onSaveSplit,
+    canSubmit: split.canSave && !readingWait && libraryReady, missing: split.waitingFor || readingWait || libraryWait,
+  } : created ? {
+    // The dataset exists but its measurements didn't go in: open it (the refusal said why).
+    submitLabel: "Open the dataset", pendingLabel: "Opening…", onSubmit: async () => onCreated(created.ds, created.typedName),
+    canSubmit: true, missing: null,
+  } : {
+    submitLabel: "Create dataset", pendingLabel: "Creating…", onSubmit: run,
+    // Entering data: Back to the file drop.
+    onBack: enter ? () => go("upload") : null,
+    canSubmit: !!valid, missing: valid ? null : createWait || "Settle the notes above first.",
+  };
 
   // The optional second table: readings on the dataset's units.
-  const measurementsBox = withMeasurements && (
+  const measurementsBox = (busy) => withMeasurements && (
     <Fold className="ds-more ds-meas" title="Add measurements for these units (optional)"
           summary={partHasData(measurements) ? "Readings added" : ""}
           open={measOpen ?? partHasData(measurements)} onToggle={setMeasOpen}>
@@ -456,10 +437,12 @@ export default function NewDatasetModal({
     </>
   );
 
+  // Saved as several datasets: the list of them (links to each), and Done.
+  if (split.saved) return <SplitSavedDialog title={title} list={split.savedList} onClose={onClose} />;
   return (
-    <Modal title={title} className="ds-new" onClose={onClose} locked={busy || split.saving} footer={footer}>
-      {split.saved && <div className="fit-step">{split.savedList}</div>}
-      {step === "upload" && !split.saved && (
+    <FormModal title={title} className="ds-new" onClose={onClose} {...submit}>
+      {({ busy }) => (<>
+      {step === "upload" && (
         <div className="fit-step">
           {!picked ? (
             <>
@@ -500,7 +483,7 @@ export default function NewDatasetModal({
                 {picked.excel?.sheet && <span className="text-muted">Sheet “{picked.excel.sheet}”</span>}
                 {picked.excel && (
                   // Another sheet (or header row) of the same workbook: the picker again, the file kept.
-                  <button className="link" disabled={busy || split.saving}
+                  <button className="link" disabled={busy}
                           onClick={async () => {
                             const excel = await chooseSheet(picked.file);
                             if (excel) { setError(null); setKeep(null); setLeftOut(null); setPicked({ file: picked.file, excel }); }
@@ -509,7 +492,7 @@ export default function NewDatasetModal({
                   </button>
                 )}
                 <button className="link" onClick={() => { setPicked(null); setHeaderChoice(null); setError(null); setKeep(null); setLeftOut(null); }}
-                        disabled={busy || split.saving}>
+                        disabled={busy}>
                   Choose another file
                 </button>
               </div>
@@ -523,9 +506,9 @@ export default function NewDatasetModal({
               {picked.text != null && noHeaderBox(false)}
               {split.picker}
               {split.summary}
-              {readingBox}
-              {libraryBox}
-              {!split.active && measurementsBox}
+              {readingBox(busy)}
+              {libraryBox(busy)}
+              {!split.active && measurementsBox(busy)}
             </>
           )}
           <input ref={fileRef} type="file" accept={`.csv,text/csv,${SPREADSHEET_ACCEPT}`} hidden
@@ -557,8 +540,8 @@ export default function NewDatasetModal({
             <>
               <NotationEntry text={typed} onText={setTyped} unit={typedUnit} onUnit={setTypedUnit} view={typedView}
                              disabled={busy} />
-              {libraryBox}
-              {measurementsBox}
+              {libraryBox(busy)}
+              {measurementsBox(busy)}
             </>
           ) : enterMode === "paste" ? (
             <>
@@ -575,9 +558,9 @@ export default function NewDatasetModal({
                 </div>
               ) : text.trim() ? <p className="text-muted">Add a header row and at least one data row.</p> : null}
               {noHeaderBox(false)}
-              {readingBox}
-              {libraryBox}
-              {measurementsBox}
+              {readingBox(busy)}
+              {libraryBox(busy)}
+              {measurementsBox(busy)}
             </>
           ) : (
             <div className="ds-form">
@@ -608,13 +591,23 @@ export default function NewDatasetModal({
               {hasValue && !lengthsMatch && (
                 <p className="text-muted">Each list needs one value per unit: {rowCount} here.</p>
               )}
-              {libraryBox}
-              {measurementsBox}
+              {libraryBox(busy)}
+              {measurementsBox(busy)}
             </div>
           )}
           <ErrorNotice error={error} />
         </div>
       )}
+      </>)}
+    </FormModal>
+  );
+}
+
+// What a split saved: each dataset, with its link. Nothing more to send, so Done is its one button.
+function SplitSavedDialog({ title, list, onClose }) {
+  return (
+    <Modal title={title} className="ds-new" onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+      <div className="fit-step">{list}</div>
     </Modal>
   );
 }

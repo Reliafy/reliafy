@@ -8,7 +8,7 @@ The one form in a dialog: a [`Modal`](Modal.md) with the form, Cancel and the su
 - **Busy wording.** While `onSubmit`'s promise runs, the submit says `pendingLabel` ("Saving…" by default; "Creating…", "Moving…", "Deleting…"), is `aria-busy`, and both buttons wait.
 - **Sent once.** A second click, a double-click or Enter sends nothing more (a ref set before React draws again).
 - **`locked` while busy.** Escape, × and an overlay click don't close it mid-save.
-- **One error place.** A refusal shows as one danger `Callout` (`role="alert"`) under the form, just above the footer: the server's words, or "Couldn't save. Check your connection and try again." when there was no answer. The form keeps what was typed, to fix and try again.
+- **One error place.** A refusal shows as one danger `Callout` (`role="alert"`) under the form, just above the footer: the server's words, or "Couldn't save. Check your connection and try again." when there was no answer. The form keeps what was typed, to fix and try again. A save refused at the Free plan's storage limit shows in the same place as the upgrade card: its words, then "Upgrade to Pro".
 - **`missing`.** A greyed submit always says why: pass the words, naming the field ("Give the product a name to create it."). They show as the footer's note beside the buttons and as the button's tooltip, and the note's place is kept so the footer doesn't jump.
 - **Steps.** A dialog that goes in steps (a file, then its sheet, then its columns) keeps one FormModal and changes its props per step. `onBack` adds a secondary **Back** between Cancel and the submit (`backLabel` names it), waiting while busy. The step's action is the submit ("Next: map columns", then "Add to …"), each with its own `pendingLabel` and `missing`. A step with nothing to send yet (choose a file) keeps the submit greyed with `missing` saying what to do.
 - **`note`.** What the submit will do, in the footer's note place while nothing is missing ("Adds 2 functions · 4 failure modes."). When the submit is greyed, `missing` takes that place instead.
@@ -17,11 +17,14 @@ The one form in a dialog: a [`Modal`](Modal.md) with the form, Cancel and the su
 - **A submit that edits in place.** A block dialog that changes the diagram and asks no server (Add block, Update group, Done) passes an `onSubmit` that returns nothing: it's done at once, with no "Saving…" flash and no lock; a throw still shows in the error place.
 - **`start`.** One quieter action at the footer's start, away from Cancel and the submit: "Remove the phases", which asks with `useConfirm` first. Pass `({busy}) => …` to make it wait while the request runs. Never a second primary; a step's Back is `onBack`.
 - The error scrolls into view when it shows, so a long form's refusal isn't missed.
+- **Fields that wait.** Pass the children as a function, `({ busy }) => …`, to disable a field or a link in the body while the request runs.
 - Focus, Escape and the focus trap are the Modal's.
 
 ## Props
 
-`title`, `submitLabel` (the action, never "OK"), `pendingLabel`, `onSubmit` (returns a promise, or nothing when it edits in place; throw to show a refusal), `onClose`, `canSubmit`, `missing`, `danger`, `onBack` and `backLabel`, `note`, `submitOnEnter`, `className`, `start`, children (the fields: `Field` with the shared controls, laid out in a column).
+`title`, `submitLabel` (the action, never "OK"), `pendingLabel`, `onSubmit` (returns a promise, or nothing when it edits in place; throw to show a refusal), `onClose`, `canSubmit`, `missing`, `danger`, `onBack` and `backLabel`, `note`, `submitOnEnter`, `className`, `start`, children (the fields: `Field` with the shared controls, laid out in a column; or a function of `{ busy }`).
+
+A dialog whose work is done (a list of what was saved, with links) is a plain `Modal` with one **Done** button, drawn once the FormModal has sent: not a FormModal with nothing left to send.
 
 ```jsx
 <FormModal title="New product" submitLabel="Create" pendingLabel="Creating…"

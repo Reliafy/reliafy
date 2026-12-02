@@ -218,3 +218,19 @@ test("an async submit is busy while it runs, then gives the button back", async 
   await refused.hook().submit();
   assert.equal(refused.state[1].v, "That name is taken.");
 });
+
+test("the fields can be drawn from the send's state (to grey them while it saves)", async () => {
+  const { render } = await load();
+  let seen = null;
+  const html = render(base, ({ busy }) => { seen = busy; return "fields while idle"; });
+  assert.equal(seen, false);
+  assert.match(html, /<div class="rcm-form">fields while idle<\/div>/);
+});
+
+test("a save refused at the plan's limit says so in the one error place, with the upgrade link", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./FormModal.jsx", import.meta.url), "utf8");
+  assert.match(src, /error && \(isCapRefusal\(failure\)[\s\S]*Upgrade to Pro[\s\S]*<Callout tone="danger"/);
+  const once = readFileSync(new URL("./useSendOnce.js", import.meta.url), "utf8");
+  assert.match(once, /return \{ busy, error, failure, submit \}/);
+});

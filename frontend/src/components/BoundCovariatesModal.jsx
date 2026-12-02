@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import BoundBlockFields from "./BoundBlockFields.jsx";
 import { cleanConditions } from "../covariate.js";
 import "./CovariateCalculator.css";
@@ -21,13 +21,8 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
   const conditions = cleanConditions(rows);
   const set = (i, change) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...change } : r)));
   return (
-    <Modal title="Covariates for the blocks" onClose={onClose} className="cov-modal"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-               <button type="button" onClick={() => onApply({ conditions, nodeData })}>Apply</button>
-             </>
-           )}>
+    <FormModal title="Covariates for the blocks" onClose={onClose} className="cov-modal" submitLabel="Apply"
+               onSubmit={() => onApply({ conditions, nodeData })}>
       <Section id="bcm-diagram" title="The diagram’s Use and Environment values">
         <p className="text-muted sm wrap-anywhere m-0">Every block with a covariate of the same name and unit takes these unless it sets its own
           below (or picks one of these under another name).</p>
@@ -60,6 +55,6 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
                             onChange={(d) => setNodeData((x) => ({ ...x, [n.id]: d }))} />
         </Section>
       ))}
-    </Modal>
+    </FormModal>
   );
 }
