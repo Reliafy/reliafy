@@ -70,7 +70,7 @@ export default function AltData({ results, datasetId }) {
                 ))}
                 {(r.coefficients || []).map((c) => (
                   <tr key={`c-${c.name}`}>
-                    <td>{c.name} <span className="gof-sub">(life-stress)</span></td>
+                    <td>{c.name} <span className="text-muted xs">(life-stress)</span></td>
                     <td className="mf-num">{formatReadable(c.value, { sig: 4 })}</td>
                     <td className="mf-num">{ci(c.ci)}</td>
                   </tr>
@@ -92,7 +92,7 @@ export default function AltData({ results, datasetId }) {
                    ...counts.filter(([, v]) => Number.isFinite(v)).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
                    ...(r.stresses || []).map((s, j) => ({
                      key: `s-${s.key || j}`, label: `Stress ${j + 1}`,
-                     value: <>{stressName(s)}{s.column && s.column !== s.label ? <span className="gof-sub"> · column {s.column}</span> : null}</>,
+                     value: <>{stressName(s)}{s.column && s.column !== s.label ? <span className="text-muted xs"> · column {s.column}</span> : null}</>,
                    })),
                    r.unit && { key: "unit", label: "Time unit", value: unit },
                  ]} />

@@ -129,7 +129,7 @@ export default function RbdRunsCompare() {
               {data.missing?.length ? `${data.missing.length} run${data.missing.length === 1 ? " isn't" : "s aren't"} shown: not finished, or no longer kept.` : null}
             </ResultSummary>
           ) : (
-            <p className="rbd-runs-note">These runs have no simulated figures to compare.</p>
+            <p className="rbd-runs-note text-muted sm">These runs have no simulated figures to compare.</p>
           )}
           <OverlayChart runs={runs} unit={unit} />
           <div className="lib">
@@ -156,7 +156,7 @@ export default function RbdRunsCompare() {
                       </td>
                       <td className="lib-n">
                         {a.value}
-                        {a.interval && <span className="rbd-runs-ci"> {a.interval}</span>}
+                        {a.interval && <span className="rbd-runs-ci text-muted sm"> {a.interval}</span>}
                       </td>
                       <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}</td>
                       <td className="lib-opt lib-n">{r.window != null ? `${formatNumber(r.window)}${u}` : "—"}</td>

@@ -209,7 +209,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
                className="pred-pane">
       <div className="pred2">
         <div className="pred2-in">
-          <p className="rw-fhelp pred2-help">
+          <p className="rw-fhelp text-muted xs pred2-help">
             A parts count predicts {position.name}’s failure rate from its parts, before there’s failure data: each
             electronic part’s handbook base rate (MIL-HDBK-217F), times factors for the environment and its quality, and
             each mechanical part’s NSWC-11 model under its conditions, added up as if every part were needed. It compares
@@ -264,7 +264,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
                         <td className="pred2-c-part">
                           <span className="pred2-name">{l.name}</span>
                           {(l.reference || l.assembly?.length) ? (
-                            <span className="pred2-ref">{[l.reference, l.assembly?.length ? l.assembly.join(" › ") : null].filter(Boolean).join(" · ")}</span>
+                            <span className="pred2-ref text-muted xs">{[l.reference, l.assembly?.length ? l.assembly.join(" › ") : null].filter(Boolean).join(" · ")}</span>
                           ) : null}
                         </td>
                         <td className="num pred2-c-qty">
@@ -359,7 +359,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
           )}
         </div>
         <div className="pred2-out" role="region" aria-label="The prediction">
-          <h3 className="ml-h">The prediction{busy && lines ? <span className="rw-sum"> · updating…</span> : null}</h3>
+          <h3 className="ml-h">The prediction{busy && lines ? <span className="rw-sum text-muted xs"> · updating…</span> : null}</h3>
           {!out ? <p className="text-muted sm wrap-anywhere m-0">Working it out…</p> : (
             <div role="status" className="pred2-status">
               {out.rate ? (
@@ -374,25 +374,25 @@ export default function PredictionPane({ position, link = null, phone = false, h
                 <EmptyState inline>Give the parts their handbook part types to see the predicted failure rate:
                   MIL-HDBK-217F for electronic parts, NSWC-11 (with its conditions) for mechanical ones.</EmptyState>
               )}
-              {out.rate && !out.reliability && <p className="pred2-sub">Give a mission time to see the chance of getting through it with no failure.</p>}
-              <p className="pred2-sub">{out.counted}{out.environment ? ` · ${out.environment}` : ""}</p>
+              {out.rate && !out.reliability && <p className="pred2-sub text-muted xs">Give a mission time to see the chance of getting through it with no failure.</p>}
+              <p className="pred2-sub text-muted xs">{out.counted}{out.environment ? ` · ${out.environment}` : ""}</p>
               {out.notElectronic.length > 0 && (
-                <p className="pred2-sub"><b>Left out, not electronic:</b> {out.notElectronic.join(", ")}. The total is for the electronics.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out, not electronic:</b> {out.notElectronic.join(", ")}. The total is for the electronics.</p>
               )}
               {out.needsConditions.length > 0 && (
-                <p className="pred2-sub"><b>Left out, needs its conditions:</b> {out.needsConditions.join(", ")}. Open Conditions… on the line.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out, needs its conditions:</b> {out.needsConditions.join(", ")}. Open Conditions… on the line.</p>
               )}
-              {out.handbooks && <p className="pred2-sub"><b>Handbooks:</b> {out.handbooks}.</p>}
-              {out.disclaimer && <p className="pred2-sub pred2-disclaimer">NSWC-11: {out.disclaimer}</p>}
+              {out.handbooks && <p className="pred2-sub text-muted xs"><b>Handbooks:</b> {out.handbooks}.</p>}
+              {out.disclaimer && <p className="pred2-sub pred2-disclaimer text-muted xs">NSWC-11: {out.disclaimer}</p>}
               {out.noType.length > 0 && (
-                <p className="pred2-sub"><b>Left out, no part type yet:</b> {out.noType.join(", ")}.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out, no part type yet:</b> {out.noType.join(", ")}.</p>
               )}
               {out.leftOut.length > 0 && (
-                <p className="pred2-sub"><b>Left out of this prediction:</b> {out.leftOut.join(", ")}. Still on the parts list.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out of this prediction:</b> {out.leftOut.join(", ")}. Still on the parts list.</p>
               )}
             </div>
           )}
-          <p className="pred2-sub pred2-how">It updates as you change the parts. Saved, it’s an exponential model at this rate, on this position and the Reliability prediction page.</p>
+          <p className="pred2-sub pred2-how text-muted xs">It updates as you change the parts. Saved, it’s an exponential model at this rate, on this position and the Reliability prediction page.</p>
           <div className="pred2-foot">
             <button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
             <button type="button" onClick={save} disabled={saving || !out?.rate} aria-busy={saving || undefined}

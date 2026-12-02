@@ -6,8 +6,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .rbd-run-quote a,
@@ -30,12 +28,6 @@
   font-size: var(--fs-14);
 }
 
-.rbd-runs-ci,
-.rbd-runs-via {
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-}
-
 .rbd-runs-pick {
   width: 36px;
 }
@@ -45,12 +37,6 @@
 
 .rbd-runs-note {
   margin: var(--space-2) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-}
-
-.rbd-runs-pending {
-  color: var(--text-secondary);
 }
 
 .rbd-runs .card + .card {
@@ -70,8 +56,6 @@
 /* How long runs are kept: one quiet line under the list. */
 .rbd-runs-kept {
   margin: var(--space-3) 0 0;
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 .rbd-runs-kept a {
   color: var(--accent-text);

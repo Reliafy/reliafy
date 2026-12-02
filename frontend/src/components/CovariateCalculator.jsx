@@ -81,12 +81,12 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
         )}
         {generic && (
           <>
-            <p className="cov-big"><b>{generic.big}</b>{busy ? <span className="rw-sum"> · updating…</span> : null}</p>
-            {generic.sub.map((x) => <p key={x} className="cov-sub">{x}</p>)}
+            <p className="cov-big"><b>{generic.big}</b>{busy ? <span className="rw-sum text-muted xs"> · updating…</span> : null}</p>
+            {generic.sub.map((x) => <p key={x} className="cov-sub text-muted">{x}</p>)}
             {generic.modes.length > 0 && (
               <ul className="cov-modes" aria-label="Its failure modes">
                 {generic.modes.map((m) => (
-                  <li key={m.name + m.words}><span>{m.name}<span className="cov-mode-words">{m.words}</span></span><span className="num">{fmtRate(m.value)}</span></li>
+                  <li key={m.name + m.words}><span>{m.name}<span className="cov-mode-words text-muted xs">{m.words}</span></span><span className="num">{fmtRate(m.value)}</span></li>
                 ))}
               </ul>
             )}
@@ -100,9 +100,9 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
         )}
         {answer?.ok && !generic && (
           <>
-            <p className="cov-big"><b>{fmtRate(answer.result.total)}</b> {unitShort(answer.result.unit).replace("per ", "failures per ")}{busy ? <span className="rw-sum"> · updating…</span> : null}</p>
-            {perHour != null && <p className="cov-sub">= <b>{fmtRate(perHour)}</b> failures per 10⁶ h at {fmtRate(cph)} {cycleWord(unit)} an hour</p>}
-            {cyc && !(cph > 0) && <p className="cov-sub">Give the {cycleWord(unit)} an hour to turn it into a rate per hour.</p>}
+            <p className="cov-big"><b>{fmtRate(answer.result.total)}</b> {unitShort(answer.result.unit).replace("per ", "failures per ")}{busy ? <span className="rw-sum text-muted xs"> · updating…</span> : null}</p>
+            {perHour != null && <p className="cov-sub text-muted">= <b>{fmtRate(perHour)}</b> failures per 10⁶ h at {fmtRate(cph)} {cycleWord(unit)} an hour</p>}
+            {cyc && !(cph > 0) && <p className="cov-sub text-muted">Give the {cycleWord(unit)} an hour to turn it into a rate per hour.</p>}
             {answer.result.modes.length > 1 && (
               <ul className="cov-modes">
                 {answer.result.modes.map((m) => (
@@ -111,7 +111,7 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
               </ul>
             )}
             {answer.result.modes.length === 1 && answer.result.modes[0].factors?.length > 0 && (
-              <p className="cov-sub">{answer.result.modes[0].base.symbol} {fmtRate(answer.result.modes[0].base.value)} × {answer.result.modes[0].factors.map((f) => `${f.symbol} ${fmtRate(f.value)}`).join(" × ")}</p>
+              <p className="cov-sub text-muted">{answer.result.modes[0].base.symbol} {fmtRate(answer.result.modes[0].base.value)} × {answer.result.modes[0].factors.map((f) => `${f.symbol} ${fmtRate(f.value)}`).join(" × ")}</p>
             )}
             {answer.warnings?.length > 0 && (
               <div className="cov-warnings">

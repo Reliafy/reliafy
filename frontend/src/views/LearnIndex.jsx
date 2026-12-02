@@ -23,11 +23,11 @@ export default function LearnIndex() {
           {articles.map((a) => (
             <li key={a.slug}>
               <Link className="blog-card" to={`/learn/${a.slug}`}>
-                <div className="blog-card-meta">
+                <div className="blog-card-meta text-muted sm">
                   <span>{a.readingMinutes} min read</span>
                 </div>
                 <h2>{a.title}</h2>
-                <p>{a.description}</p>
+                <p className="text-muted">{a.description}</p>
                 <span className="blog-more">Read the guide →</span>
               </Link>
             </li>

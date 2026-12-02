@@ -296,7 +296,7 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
                   <span>
                     {pkg.parent ? "↳ " : ""}{pkg.name}{" "}
                     <span className="text-muted sm">· {cadenceWords(pkg)}{pkg.trade ? ` · ${pkg.trade}` : ""}{pkg.subject?.name ? ` · on ${pkg.subject.name}` : ""} · {plural(pkg.task_count || 0, "task")}</span>
-                    {why && <span className="mt-pk-why" id={`mt-pk-why-${pkg.id}`}>{why}</span>}
+                    {why && <span className="mt-pk-why text-muted xs" id={`mt-pk-why-${pkg.id}`}>{why}</span>}
                   </span>
                 </label>
               </li>

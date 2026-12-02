@@ -111,7 +111,7 @@ export default function NewModelPage() {
                       ]} />
           <div className="new-model-sample">
             <h3 className="new-model-sample-h">Try a sample dataset</h3>
-            <p className="new-model-sample-b">
+            <p className="new-model-sample-b text-muted sm">
               Just looking? Fit one of the built-in datasets to see what a
               finished model looks like.
             </p>
@@ -133,9 +133,9 @@ export default function NewModelPage() {
                     </span>
                     <span className="sample-pick-text">
                       <span className="recent-name">{d.name.replace(/\s*\(sample\)\s*$/i, "")}</span>
-                      {d.blurb && <span className="sample-pick-blurb">{d.blurb}</span>}
+                      {d.blurb && <span className="text-muted xs">{d.blurb}</span>}
                     </span>
-                    <span className="recent-meta">{formatCount(d.n_rows)} rows</span>
+                    <span className="recent-meta text-muted xs">{formatCount(d.n_rows)} rows</span>
                   </button>
                 ))
               )}

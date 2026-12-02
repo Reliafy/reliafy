@@ -41,7 +41,7 @@ function HomeList({ id, title, note, all, rows, empty, loading = false, failed =
     <section className="wc-panel home-list" aria-labelledby={id} data-card={id}>
       <div className="recent-models-head">
         <h2 id={id}>{title}</h2>
-        {note && <span className="home-note">{note}</span>}
+        {note && <span className="home-note text-muted">{note}</span>}
         {all && <Link to={all.to}>{all.label} →</Link>}
       </div>
       {failed && !loading && <LoadFailed error={failed.text} onRetry={failed.onRetry} />}
@@ -177,7 +177,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
                   empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW}>
           {maintenance && <Figures items={planFigures(maintenance)} />}
           {maintenance && (
-            <p className="home-note">
+            <p className="home-note text-muted">
               The plan is hypothetical: <Link to={PACKAGES_PATH}>its packages</Link> and tasks feed the forecasts.
             </p>
           )}

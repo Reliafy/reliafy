@@ -66,7 +66,7 @@ function Actions({ rec, inline = false }) {
   return (
     <span className="lib-actions-col">
       {buttons}
-      {why.map((w) => <span key={w} className="lib-why">{w}</span>)}
+      {why.map((w) => <span key={w} className="lib-why text-muted sm">{w}</span>)}
     </span>
   );
 }
@@ -152,7 +152,7 @@ export function LibrarySource({ sourceId: given = null }) {
             <option value="name">By name</option><option value="mean">By mean, lowest first</option>
           </Select>
         </div>
-        {offWhy.length > 0 && !covariateRows && <p className="lib-why">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
+        {offWhy.length > 0 && !covariateRows && <p className="lib-why text-muted sm">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
         {rows !== null && covariateRows ? (
           <CovariateTable rows={covariateRows} total={rows.length} shown={shown.length} />
         ) : rows === null ? <Loading inline as="p" label="Loading the records…" /> : (
@@ -186,7 +186,7 @@ function ComponentTable({ comps, q, setQ }) {
   const shown = comps.filter((c) => !t || `${c.label} ${c.mode_names.join(" ")} ${c.equipment_type}`.toLowerCase().includes(t));
   return (
     <section className="card" aria-label="Components">
-      <p className="rw-fhelp">Each component brings its failure modes together: those per demand (fails to start, open or close),
+      <p className="rw-fhelp text-muted xs">Each component brings its failure modes together: those per demand (fails to start, open or close),
         per hour of running (fails to run) and per calendar hour (leaks, spurious operation). Open one for its chance of failing
         over a period, with the demands and hours you give.</p>
       <div className="lib-filters">
@@ -255,7 +255,7 @@ export function LibraryComponent() {
           </section>
           <section className="card">
             <h2 className="lib-h">Try it</h2>
-            <p className="rw-fhelp">The demands, running hours and calendar hours over the period you have in mind (a year is 8,760 hours; a 24-hour mission with one start is 1 demand and 24 running hours).</p>
+            <p className="rw-fhelp text-muted xs">The demands, running hours and calendar hours over the period you have in mind (a year is 8,760 hours; a 24-hour mission with one start is 1 demand and 24 running hours).</p>
             <CovariateCalculator recordId={id} inputs={d.inputs} values={values} onChange={setValues} idPrefix="comp" />
           </section>
           <section className="card">
@@ -331,7 +331,7 @@ function RecordTry({ rec, inputs }) {
   return (
     <section className="card">
       <h2 className="lib-h">Try it</h2>
-      <p className="rw-fhelp">What it needs before it gives a rate (its covariates). The same inputs appear wherever it’s used: Use as a model…, a prior in a fit, a position, an RBD block.</p>
+      <p className="rw-fhelp text-muted xs">What it needs before it gives a rate (its covariates). The same inputs appear wherever it’s used: Use as a model…, a prior in a fit, a position, an RBD block.</p>
       <CovariateCalculator recordId={rec.id} inputs={inputs} values={values} onChange={setValues} idPrefix="try" />
     </section>
   );
@@ -531,7 +531,7 @@ export function LibraryRecord() {
           {(d.components || []).length > 0 && (
             <section className="card">
               <h2 className="lib-h">Part of {d.components.length === 1 ? "a component" : "these components"}</h2>
-              <p className="rw-fhelp">With the component’s other failure modes, for its chance of failing over a period.</p>
+              <p className="rw-fhelp text-muted xs">With the component’s other failure modes, for its chance of failing over a period.</p>
               <ul>{d.components.map((c) => <li key={c.id}><Link to={componentPath(c.id)}>{c.label}</Link> ({c.modes} failure modes)</li>)}</ul>
             </section>
           )}

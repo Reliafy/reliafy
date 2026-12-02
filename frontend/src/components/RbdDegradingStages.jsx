@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ModelPicker from "./ModelPicker.jsx";
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { MAX_STAGES, degradingFrom, stageRows } from "../rbdDegrading.js";
 
@@ -45,7 +46,7 @@ export default function RbdDegradingStages({ initial, unit, capacityUnit = "", o
         <button type="button" className="secondary sm" onClick={add} disabled={rows.length >= MAX_STAGES}>
           Add a stage
         </button>
-        {check.error && <span className="text-muted" role="alert">{check.error}</span>}
+        {check.error && <InlineError as="span">{check.error}</InlineError>}
       </div>
       <p className="text-muted">
         The block fails when its last stage ends. Its reliability is the chance it is in any stage; the production

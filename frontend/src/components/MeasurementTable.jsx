@@ -152,7 +152,7 @@ export function MeasCell({ r, col, onSaved }) {
       return row.value == null ? <span className="rw-blank">—</span> : (
         <span className="mt-latest" title={whenText(row.when)}>
           <strong>{withUnit(numberText(row.value), row.unit)}</strong>
-          <span className="rw-sum">{whenText(row.when)}</span>
+          <span className="rw-sum text-muted xs">{whenText(row.when)}</span>
         </span>
       );
     case "state": return <Chip tone={row.state.tone} className="ms-chip" title={[row.state.title, row.stock].filter(Boolean).join(". ")}>{row.state.label}</Chip>;

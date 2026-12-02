@@ -86,11 +86,6 @@
   max-width: 17rem;
 }
 
-.rbd-design-block small {
-  color: var(--text-secondary);
-  font-size: var(--fs-12);
-}
-
 .ctl.rbd-design-num {
   width: 6rem;
   text-align: right;
@@ -133,8 +128,6 @@
 }
 
 .rbd-design-type-note {
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
   text-align: left !important;
 }
 

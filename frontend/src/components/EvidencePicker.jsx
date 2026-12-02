@@ -158,7 +158,7 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
     <div className="evidence-kinds">
       <SegmentedControl size="sm" label="Kind of evidence" value={shown} onChange={setKind}
                         options={kinds.map((k) => ({ value: k, label: EVIDENCE_KIND_LABEL[k] }))} />
-      <p className="option-hint">{shown === "model" && expectedType === "strategy_analysis" && analysisKind !== "failure_finding"
+      <p className="option-hint text-muted xs">{shown === "model" && expectedType === "strategy_analysis" && analysisKind !== "failure_finding"
         ? "A saved analysis is checked: the evidence check says whether it supports the interval. A life model is linked, not checked: it shows how the item fails."
         : KIND_HINT[shown]}</p>
       {shown === "found" ? (
@@ -253,11 +253,11 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
               <TextInput type="date" value={value?.window?.until || ""} onChange={(e) => setWindow(value?.window?.since || "", e.target.value)} />
             </Field>
           </div>
-          {value?.window && <p className="option-hint">The rationale will say it rests on {windowWords(value.window)}.</p>}
+          {value?.window && <p className="option-hint text-muted xs">The rationale will say it rests on {windowWords(value.window)}.</p>}
         </fieldset>
       )}
       {value?.type === "model" && value.window && !windowed && (
-        <p className="option-hint">This model was fitted on {windowWords(value.window)}; the rationale says so.</p>
+        <p className="option-hint text-muted xs">This model was fitted on {windowWords(value.window)}; the rationale says so.</p>
       )}
       <Fold className="evidence-fit" title="Fit a life model on part of the history…" open={fit.open}
             onToggle={(open) => setFit((f) => (f.open === open ? f : { ...f, open }))}>
@@ -272,7 +272,7 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
               <TextInput type="date" value={fit.until} onChange={(e) => setFit((f) => ({ ...f, until: e.target.value }))} />
             </Field>
           </div>
-          <p className="option-hint">A Weibull fitted only on the items that went in between these dates, saved to Models,
+          <p className="option-hint text-muted xs">A Weibull fitted only on the items that went in between these dates, saved to Models,
             attached here{modeId ? " for this failure mode" : ""} and picked as the evidence.</p>
           {fit.error && <p className="field-error" role="alert">{fit.error}</p>}
           <Button variant="secondary" size="sm" onClick={runFit} disabled={fit.busy} aria-busy={fit.busy || undefined}>

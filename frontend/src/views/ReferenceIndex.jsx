@@ -58,8 +58,8 @@ export default function ReferenceIndex() {
               <li key={`${e.family}/${e.id}`}>
                 <Link to={`/reference/${e.family}#${e.id}`}>
                   <strong>{e.name}</strong>
-                  <code>{e.id}</code>
-                  <span className="ref-hit-family">{e.familyTitle}</span>
+                  <code className="text-muted xs">{e.id}</code>
+                  <span className="ref-hit-family text-muted sm">{e.familyTitle}</span>
                 </Link>
               </li>
             ))}
@@ -70,11 +70,11 @@ export default function ReferenceIndex() {
             {families.map((f) => (
               <li key={f.id}>
                 <Link className="blog-card" to={`/reference/${f.id}`}>
-                  <div className="blog-card-meta">
+                  <div className="blog-card-meta text-muted sm">
                     <span>{f.entries.length} models</span>
                   </div>
                   <h3>{f.title}</h3>
-                  <p>{f.description}</p>
+                  <p className="text-muted">{f.description}</p>
                   <span className="blog-more">Open reference →</span>
                 </Link>
               </li>
@@ -85,7 +85,7 @@ export default function ReferenceIndex() {
         {!query && (
           <div className="guide-group">
             <h2 className="guide-group-h">Modifiers</h2>
-            <p className="ref-modifier-intro">
+            <p className="ref-modifier-intro text-muted">
               These aren't models in their own right — they change how a model is
               fitted, and can be combined with the families above.
             </p>
@@ -93,7 +93,7 @@ export default function ReferenceIndex() {
               {modifiers.map((m) => (
                 <li key={m.id}>
                   <strong>{m.name}</strong>
-                  <span>{m.applies_to}</span>
+                  <span className="text-muted">{m.applies_to}</span>
                 </li>
               ))}
             </ul>

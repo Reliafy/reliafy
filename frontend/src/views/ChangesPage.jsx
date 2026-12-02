@@ -54,7 +54,7 @@ export default function ChangesPage() {
             </div>
           )}
           <ResultDetails summary="What can't be compared">
-            <ul className="wc-not-compared">
+            <ul className="wc-not-compared text-muted sm">
               {data.not_compared.map((n) => (
                 <li key={n.what}>
                   <b>{n.what}.</b> {n.why}

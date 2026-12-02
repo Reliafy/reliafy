@@ -82,7 +82,7 @@ export default function ReplacementResult({ result, name = null, actions = null,
           }
           stats={[
             { label: "Replace at",
-              value: <>≈ {age}{ageAlso && <span className="friendly-unit">{ageAlso}</span>}</>,
+              value: <>≈ {age}{ageAlso && <span className="friendly-unit text-muted xs">{ageAlso}</span>}</>,
               hint: range ? `${range}${rangeAlso ? ` (${rangeAlso})` : ""} across the fit's 90% bounds` : undefined },
             { label: "Saves", value: saving, hint: "of the run-to-failure cost rate" },
             yearly?.saving_per_year != null && {

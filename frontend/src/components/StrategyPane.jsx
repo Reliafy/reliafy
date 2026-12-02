@@ -89,7 +89,7 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
               {saved.map((a) => (
                 <li key={a.id}>
                   <Link to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{a.name}</Link>
-                  {a.headline && <span className="strategy-saved-result">{a.headline}</span>}
+                  {a.headline && <span className="strategy-saved-result text-muted">{a.headline}</span>}
                 </li>
               ))}
             </ul>
@@ -102,7 +102,7 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
                     tabs={choices.map((c) => ({ id: c.id, label: c.label, title: c.words }))} />
             )}
             <div id="sp-panel" role={choices.length > 1 ? "tabpanel" : undefined} className="sp-tool">
-              <p className="sp-what">{tool.words}{from ? ` ${from}` : ""}</p>
+              <p className="sp-what text-muted sm">{tool.words}{from ? ` ${from}` : ""}</p>
               {body}
             </div>
           </>

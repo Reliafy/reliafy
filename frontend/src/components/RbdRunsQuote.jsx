@@ -25,7 +25,7 @@ export default function RbdRunsQuote({ graph, tMax = null, quick = false, curren
   }, [key]);
   if (!quote && !rbdId) return null;
   return (
-    <span className="rbd-run-quote">
+    <span className="rbd-run-quote text-muted sm">
       {quote && (
         <span title="Estimated from past runs' times: the typical time, and the time 9 in 10 runs finish within">
           {quote.text.charAt(0).toUpperCase() + quote.text.slice(1)}

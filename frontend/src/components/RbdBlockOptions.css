@@ -18,8 +18,6 @@
 .rbd-mix-rest output {
   display: block;
   padding: var(--space-1) 0;
-  font-size: var(--fs-14);
-  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .rbd-mean-check { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1-5); }

@@ -233,8 +233,8 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               </span>
               <span className="calc-answer-value">
                 <b aria-live="polite">{life?.time != null ? fmtTime(life.time) : res && data.key === key ? "it doesn't fall that far on this schedule" : "—"}</b>
-                {life?.further != null && <span className="calc-answer-ci"> (a further {fmtTime(life.further)})</span>}
-                {lifeWords && <span className="calc-answer-ci"> — {lifeWords}</span>}
+                {life?.further != null && <span className="calc-answer-ci text-muted"> (a further {fmtTime(life.further)})</span>}
+                {lifeWords && <span className="calc-answer-ci text-muted"> — {lifeWords}</span>}
               </span>
             </div>
           ) : (
@@ -245,7 +245,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               </span>
               <span className="calc-answer-value">
                 <b aria-live="polite">{fmtFn(active, value)}</b>
-                {words && <span className="calc-answer-ci"> — {words}</span>}
+                {words && <span className="calc-answer-ci text-muted"> — {words}</span>}
               </span>
             </div>
           )}
@@ -303,7 +303,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                                invalid={givenBad || undefined} onChange={(v) => set({ given: v })} />
               </Field>
               <div className="tvc-schedule" role="group" aria-label="Covariate schedule">
-                <span className="tvc-schedule-h">Covariate schedule <span className="tvc-schedule-sub">· each row holds until the next</span></span>
+                <span className="tvc-schedule-h">Covariate schedule <span className="text-muted sm">· each row holds until the next</span></span>
                 <ScrollCue className="tvc-table-wrap">
                   <table className="table table-compact">
                     <thead>
@@ -317,7 +317,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                       {rows.map((r, k) => (
                         <tr key={r.id}>
                           <td>
-                            {k === 0 ? <span className="tvc-zero">0</span> : (
+                            {k === 0 ? <span className="tvc-zero text-muted">0</span> : (
                               <TextInput size="compact" type="number" inputMode="decimal" min={0} step="any" aria-label={`Row ${k + 1} starts at`}
                                          value={r.t} onChange={(e) => setRow(r.id, { t: e.target.value })} />
                             )}

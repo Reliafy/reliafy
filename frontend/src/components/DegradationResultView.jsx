@@ -172,7 +172,7 @@ function PathsTab({ r, name, design, onDiag, onCalc }) {
                                        ariaLabel: `Path comparison: ${best.name} has the lowest AICc. Open Diagnostics` },
                  ]} />
           {design && <DesignLife design={design} onCalc={onCalc} />}
-          <p className="life-method">
+          <p className="life-method text-muted xs">
             Each item's path is extended to the threshold; the {r.life_model?.distribution || "life"} model is fitted
             to those crossing times. Hover a point for its item.
           </p>
@@ -264,7 +264,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
               </Panel>
             )}
           </div>
-          <p className="life-method">
+          <p className="life-method text-muted xs">
             The design life is a one-sided {pct(os)}% lower bound on the time to that reliability
             {curves?.life_lower ? "" : ` (the lower end of the two-sided ${pct(level)}% band)`}, the cautious figure to plan with.
             {curves?.life_lower ? ` The reliability at a time gets a one-sided ${pct(os)}% lower bound too (at least this likely to survive).` : ""}{" "}
@@ -298,8 +298,8 @@ function BandInput({ band }) {
                        onChange={setText} onBlur={commit}
                        onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
       </Field>
-      {!band.can && <span className="life-method">{SIGN_IN}</span>}
-      {band.busy && <span className="life-method">Working…</span>}
+      {!band.can && <span className="life-method text-muted xs">{SIGN_IN}</span>}
+      {band.busy && <span className="life-method text-muted xs">Working…</span>}
     </>
   );
 }
@@ -340,7 +340,7 @@ function CharsTab({ r, curves, band, onCalc }) {
                  bound: median.lower != null ? bandBound(median.lower, median.upper, "", level) : null,
                },
              ]}>
-        <div className="model-chars-what">
+        <div className="model-chars-what text-muted sm">
           {mean.kind === "mean" ? (
             <p>The average time to reach the threshold, from the life model fitted to the items' crossing times (the
               fit gives the mean alone, with no band). Half the items reach it by the median.</p>
@@ -411,7 +411,7 @@ function PathRankingCheck({ r }) {
         <tbody>
           {ranking.rows.map((row) => (
             <tr key={row.id} className={row.current ? "is-selected" : undefined}>
-              <td>{row.name}{row.current && <span className="gof-sub"> · used</span>}</td>
+              <td>{row.name}{row.current && <span className="text-muted xs"> · used</span>}</td>
               <td>{row.delta === 0 ? "—" : `+${formatDecimals(row.delta, { min: 1, max: 1 })}`}</td>
               <td className="lbl">{row.verdict === "best" ? "Best" : row.verdictLabel}</td>
             </tr>

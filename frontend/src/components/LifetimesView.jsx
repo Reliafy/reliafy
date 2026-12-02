@@ -106,8 +106,8 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
       ) : (
         <>
           <p className="lt-summary" data-testid="lifetimes-summary">
-            {draft && <span className="lt-draft">With your changes, not saved yet: </span>}
-            {given && <span className="lt-draft">Not saved yet: </span>}
+            {draft && <span className="text-muted">With your changes, not saved yet: </span>}
+            {given && <span className="text-muted">Not saved yet: </span>}
             <strong>{summaryText(payload)}</strong>
           </p>
           {hint && <Callout tone="warning" className="lt-msg">{hint}</Callout>}

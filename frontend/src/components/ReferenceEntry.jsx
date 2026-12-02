@@ -31,7 +31,7 @@ export default function ReferenceEntry({ entry, headingLevel = 3 }) {
               {params.map((p) => (
                 <span className="ref-param" key={p.name}>
                   <code>{symbol(p.name)}</code>
-                  <span className="ref-bound">{boundsLabel(p)}</span>
+                  <span className="text-muted sm">{boundsLabel(p)}</span>
                 </span>
               ))}
             </dd>

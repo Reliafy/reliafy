@@ -244,7 +244,7 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
         )}
       </span>
       {series.map((s) => s.error && <InlineError as="span" key={s.id}>{s.error}</InlineError>)}
-      {note && <span className="calc-cov-note">{note}</span>}
+      {note && <span className="calc-cov-note text-muted xs">{note}</span>}
     </div>
   );
 }
@@ -778,11 +778,11 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 : working ? WORKING : "—"}</b>
               {spread && !confidencePath && rValid && (() => {
                 const r = spreadTime(spread, rNum / 100);
-                return r ? <span className="calc-answer-ci"> — {spreadRangeText(r.lower, r.upper, fmtTime)}</span> : null;
+                return r ? <span className="calc-answer-ci text-muted"> — {spreadRangeText(r.lower, r.upper, fmtTime)}</span> : null;
               })()}
               {ci.bound !== "none" && tarPoint && (() => {
                 const words = boundWords(ciLevel, tar.data.bound, tarPoint.lower, tarPoint.upper, fmtTime);
-                return words ? <span className="calc-answer-ci"> — {words}</span> : null;
+                return words ? <span className="calc-answer-ci text-muted"> — {words}</span> : null;
               })()}
             </span>
           )}
@@ -796,7 +796,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
             {ci.bound !== "none" && remNow?.data && (() => {
               const d = remNow.data;
               const words = boundWords(ciLevel, d.bound, d.lower, d.upper, fmtTime);
-              return words ? <span className="calc-answer-ci"> — {words}</span> : null;
+              return words ? <span className="calc-answer-ci text-muted"> — {words}</span> : null;
             })()}
           </span>
         </div>
@@ -806,7 +806,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           {fnLabel(active, meta)} {cond > 0 ? "for a further" : "at"}{" "}
           <b>{timeInWords(tCheck.ok ? tCheck.value : null, unit)}</b>
           {cond > 0 ? `, having survived ${sLabel}` : ""}{multi ? "" : ":"}
-          {ageWindow && <span className="calc-answer-window"> (ages {ageWindow})</span>}
+          {ageWindow && <span className="calc-answer-window text-muted"> (ages {ageWindow})</span>}
         </span>
         {!multi && (
           <span className="calc-answer-value">
@@ -819,16 +819,16 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 const lo = sp?.lower?.[0];
                 const hi = sp?.upper?.[0];
                 return lo != null && hi != null
-                  ? <span className="calc-answer-ci"> — {spreadRangeText(lo, hi, (v) => fmtFn(active, v, unit))}</span> : null;
+                  ? <span className="calc-answer-ci text-muted"> — {spreadRangeText(lo, hi, (v) => fmtFn(active, v, unit))}</span> : null;
               }
               if (cond > 0 && condPoint) {
                 const words = boundWords(ciLevel, bound, condPoint.lower, condPoint.upper, (v) => fmtFn(active, v, unit));
-                return words ? <span className="calc-answer-ci"> — {words}</span> : null;
+                return words ? <span className="calc-answer-ci text-muted"> — {words}</span> : null;
               }
               const pb = wantPtBand && ptBand.key === ptBandKey ? ptBand.data : null;
               if (!pb) return null;
               const words = boundWords(ciLevel, pb.bound, pb.lower, pb.upper, (v) => fmtFn(active, v, unit));
-              return words ? <span className="calc-answer-ci"> — {words}</span> : null;
+              return words ? <span className="calc-answer-ci text-muted"> — {words}</span> : null;
             })()}
           </span>
         )}
@@ -1061,17 +1061,17 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 )}
                 {/* A Bayesian update's bounds are credible intervals: say so beside the level. */}
                 {spread && !confidencePath && (
-                  <p className="calc-note">Shaded: {SPREAD_LABEL.toLowerCase()}, not a confidence band.</p>
+                  <p className="calc-note text-muted xs">Shaded: {SPREAD_LABEL.toLowerCase()}, not a confidence band.</p>
                 )}
                 {(!confidencePath || credible) && functions.bands_note && (
-                  <p className="calc-note">{functions.bands_note}</p>
+                  <p className="calc-note text-muted xs">{functions.bands_note}</p>
                 )}
                 <div className="calc-axis">
                   <button type="button" className="secondary calc-axis-btn" onClick={() => setAxisOpen(true)}
                           aria-haspopup="dialog">
                     Axes
                   </button>
-                  <span className="calc-axis-now">{axisWords}</span>
+                  <span className="calc-axis-now text-muted sm">{axisWords}</span>
                 </div>
               </div>
             </Panel>
@@ -1088,7 +1088,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                        value: formatNumber(p.value, { sig: 4 }),
                        bound: p.ci ? paramBound(formatNumber(p.ci[0]), formatNumber(p.ci[1]), ciLabel) : null,
                      }))}>
-                {ciNote ? <p className="param-ci-note">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
+                {ciNote ? <p className="param-ci-note text-muted xs">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
               </Panel>
             )}
             {/* A saved single-distribution model: its stress-strength interference with another. */}

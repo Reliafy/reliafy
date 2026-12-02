@@ -40,11 +40,11 @@ export default function StatusMeanings({ column, values, blanks = 0, mapping, on
             <span className="ds-status-pair" key={v.label}>
               <span className="ds-status-value">
                 {v.label === "" ? <i>{BLANK_LABEL}</i> : v.label}
-                <span className="ds-status-rows">{rowsText(v.rows)}</span>
+                <span className="ds-status-rows text-muted xs">{rowsText(v.rows)}</span>
               </span>
               <span aria-hidden="true">→</span>
               {FIXED[m] ? (
-                <span className="ds-status-fixed">{FIXED[m]}</span>
+                <span className="text-muted sm">{FIXED[m]}</span>
               ) : (
                 <SegmentedControl size="sm" label={`${v.label || BLANK_LABEL} is read as`} options={CODES} value={m}
                                   onChange={(meaning) => onChange(setStatusMeaning(mapping, all, v.label, meaning))} />
@@ -52,7 +52,7 @@ export default function StatusMeanings({ column, values, blanks = 0, mapping, on
             </span>
           );
         })}
-        {read && <span className="ds-status-rows" role="status">{read}</span>}
+        {read && <span className="ds-status-rows text-muted xs" role="status">{read}</span>}
       </div>
     );
   }
@@ -64,10 +64,10 @@ export default function StatusMeanings({ column, values, blanks = 0, mapping, on
           <div className="ds-status-row" key={v.label}>
             <span className="ds-status-value">
               {v.label === "" ? <i>{BLANK_LABEL}</i> : v.label}
-              <span className="ds-status-rows">{formatCount(v.rows)} {v.rows === 1 ? "row" : "rows"}</span>
+              <span className="ds-status-rows text-muted xs">{formatCount(v.rows)} {v.rows === 1 ? "row" : "rows"}</span>
             </span>
             {FIXED[m] ? (
-              <span className="ds-status-fixed">{FIXED[m]}</span>
+              <span className="text-muted sm">{FIXED[m]}</span>
             ) : (
               <SegmentedControl
                 size="sm"

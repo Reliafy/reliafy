@@ -22,7 +22,7 @@ export function SafetyNotes({ safety }) {
   return (
     <div className="rbd-policy-card">
       <div className="ds-section-h">Safety function</div>
-      <ul className="rbd-policy-notes">
+      <ul className="rbd-policy-notes text-muted sm">
         <li>
           PFDavg {formatNumber(safety.pfd_avg)}: the long-run unavailability averaged over the proof-test cycle
           (low-demand SIL bands, IEC 61508), {safety.basis === "simulated" ? "simulated" : safety.basis === "numerical" ? "numerical" : "exact"}.

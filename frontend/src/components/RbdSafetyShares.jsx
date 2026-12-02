@@ -19,7 +19,7 @@ export default function RbdSafetyShares({ shares }) {
     <div className="rbd-sif-shares">
       <div className="ds-section-h">Where the PFDavg comes from</div>
       {hasPfd && top?.pfd_share != null && (
-        <p className="rbd-details-p">
+        <p className="rbd-details-p text-muted sm">
           <b>{top.label}</b> makes up {formatPercent(top.pfd_share)} of the PFDavg: a shorter proof-test interval, a
           better element or more redundancy there does the most good.
         </p>

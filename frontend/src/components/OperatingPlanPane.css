@@ -52,7 +52,7 @@
 /* The strip: one row a day, its 24 hours as a bar. */
 .op-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); max-width: 48rem; }
 .op-day { display: grid; grid-template-columns: 6.5em 1fr 3.5em; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
-.op-day-name { white-space: nowrap; color: var(--text-secondary); }
+.op-day-name { white-space: nowrap; }
 .op-day-hours { text-align: right; font-variant-numeric: tabular-nums; }
 .op-bar { position: relative; height: var(--space-4); border-radius: var(--radius-sm); background: var(--bg-subtle); overflow: hidden; min-width: 0;
   background-image: linear-gradient(to right, transparent calc(25% - 1px), var(--border-subtle) 25%, transparent calc(25% + 1px),

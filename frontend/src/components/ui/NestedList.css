@@ -52,11 +52,6 @@
   color: var(--accent-text);
 }
 
-/* The quieter text after the name (counts, where it's used). */
-.nl-meta {
-  color: var(--text-secondary);
-}
-
 .nl-controls {
   display: flex;
   flex-wrap: wrap;

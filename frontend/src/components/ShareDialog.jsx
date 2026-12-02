@@ -70,7 +70,7 @@ function PassphraseNote({ phrase, onDismiss }) {
           {copied ? "Copied ✓" : "Copy"}
         </button>
       </div>
-      <p>
+      <p className="text-muted sm">
         Shown only now. Send the password separately from the link (say, the
         link by email and the password by message).{" "}
         <button type="button" className="link" onClick={onDismiss}>Done</button>

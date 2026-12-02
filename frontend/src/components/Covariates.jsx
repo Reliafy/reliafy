@@ -33,7 +33,7 @@ export default function Covariates({
         />
       </div>
 
-      <p className="cov-hint">
+      <p className="cov-hint text-muted sm">
         Add covariates to fit a regression model (proportional-hazards or
         accelerated-failure-time). Leave empty to fit a plain distribution. A
         text column (a site, a supplier) is compared as groups, each against
@@ -74,7 +74,7 @@ export default function Covariates({
       )}
       {!advanced && onSetUnit && selected.length > 0 && (
         <div className="cov-units">
-          <span className="map-help">Units (optional) — shown with each covariate's input and coefficient.</span>
+          <span className="map-help text-muted xs">Units (optional) — shown with each covariate's input and coefficient.</span>
           {selected.map((col) => (
             <Field key={col} label={col}>
               <TextInput

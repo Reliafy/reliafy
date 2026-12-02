@@ -332,10 +332,10 @@ function TreeBit({ r, v, open, phone, query, rcm, table, pinRoot, onGoto, info =
         {r.ref?.via && <span className="sr-only"> (not at this place)</span>}
       </span>
       {/* A name another row has too: the row it sits in, so the right one is picked. */}
-      {r.where && !isRcmRow(r) && <span className="tp-on" title={`${label(r)} in ${r.where}`}>in {r.where}</span>}
-      {r.type === "cause" && <span className="tp-on" title={causeTip(r)}>on {r.ref.on}</span>}
+      {r.where && !isRcmRow(r) && <span className="tp-on text-muted xs" title={`${label(r)} in ${r.where}`}>in {r.where}</span>}
+      {r.type === "cause" && <span className="tp-on text-muted xs" title={causeTip(r)}>on {r.ref.on}</span>}
       {/* A work package's task, listed under it: where the task is (it shows there too). */}
-      {r.type === "mpref" && r.ref.on && <span className="tp-on" title={`${label(r)} is on ${r.ref.on}`}>on {r.ref.on}</span>}
+      {r.type === "mpref" && r.ref.on && <span className="tp-on text-muted xs" title={`${label(r)} is on ${r.ref.on}`}>on {r.ref.on}</span>}
       {/* In a redundancy set (Redundancy inside… on its parent): "1 of 2", or "Standby set". */}
       {r.type === "pos" && r.ref?.redundancy && (() => {
         const b = redundancyBadge(r.ref.redundancy);
@@ -343,7 +343,7 @@ function TreeBit({ r, v, open, phone, query, rcm, table, pinRoot, onGoto, info =
       })()}
       {/* A check's task: what's done when it finds it, quietly after its name (the rows are one line high). */}
       {r.type === "task" && r.ref.on_found && !phone && (
-        <span className="tp-on tp-found" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
+        <span className="tp-on text-muted xs tp-found" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
           {ROLE[r.ref.outcome]?.then || "Then, if found:"} {r.ref.on_found}
         </span>
       )}
@@ -499,7 +499,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
           {status && <span className="tt-st">{status}</span>}
           {unpin}{more}
         </div>
-        {line && <div className="tt-l2" style={{ paddingLeft: Math.min(v.depth, 8) * 14 + 40 }}>{line}</div>}
+        {line && <div className="tt-l2 text-muted xs" style={{ paddingLeft: Math.min(v.depth, 8) * 14 + 40 }}>{line}</div>}
       </div>
     );
   }
@@ -516,7 +516,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
           {(isRcmRow(r) || (table.fmea && r.type === "pos")) && <span className="tt-st"><PhoneStatus r={cellRow(r)} fmea={!!table.fmea} /></span>}
           {unpin}{more}
         </div>
-        {line && <div className="tt-l2" style={{ paddingLeft: Math.min(v.depth, 8) * 14 + 40 }}>{line}</div>}
+        {line && <div className="tt-l2 text-muted xs" style={{ paddingLeft: Math.min(v.depth, 8) * 14 + 40 }}>{line}</div>}
       </div>
     );
   }
@@ -546,7 +546,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
               </div>
             ))}
             <div role="gridcell" aria-colspan={spanCols.length} className="rw-c tt-rollup-c" style={{ width: allW }}>
-              {span && <span className="rw-sum tt-rollup-t" style={{ width: Math.max(0, allW - 16) }} title={typeof span === "string" ? span : undefined}>{span}</span>}
+              {span && <span className="rw-sum tt-rollup-t text-muted xs" style={{ width: Math.max(0, allW - 16) }} title={typeof span === "string" ? span : undefined}>{span}</span>}
             </div>
           </>
         ) : table.cols.map((c) => (
@@ -593,7 +593,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
         if (rollRun && ci < rollRun) {
           return (
             <div key={c.id} role="gridcell" className={"rw-c" + (ci === 0 ? " tt-rollup-c" : "")} style={{ width: table.widths[c.id] }}>
-              {ci === 0 && <span className="rw-sum tt-rollup-t" style={{ width: Math.max(0, rollW - 16) }} title={rollup}>{rollup}</span>}
+              {ci === 0 && <span className="rw-sum tt-rollup-t text-muted xs" style={{ width: Math.max(0, rollW - 16) }} title={rollup}>{rollup}</span>}
             </div>
           );
         }
@@ -934,7 +934,7 @@ export default function TreePane({
   const dim = (key) => filter && !filter.match.has(key);
   // A tab's own chips (the RCM's, the FME(C)A's) show on that tab only.
   const chipList = chipsFor({ tab: table ? table.tab || "rcm" : null, design });
-  const status = statusText ? <p className="tp-status" role="status" title={statusText}>{statusText}</p> : null;
+  const status = statusText ? <p className="tp-status text-muted xs" role="status" title={statusText}>{statusText}</p> : null;
   const titleRow = (
     <div className="tp-title-row">
       {/* Cut short where the pane is narrow (the switch keeps its words): the whole title in its tooltip. */}
@@ -1012,7 +1012,7 @@ export default function TreePane({
   ) : null;
   // Nothing picked yet: a quiet one-line hint that several rows can be (no boxes to show it).
   const selHint = table?.multi && !selHead && !focusHead && table.multi.hint
-    ? <span className="tt-select-hint" title={table.multi.hint}>{table.multi.hint}</span> : null;
+    ? <span className="tt-select-hint text-muted xs" title={table.multi.hint}>{table.multi.hint}</span> : null;
   // The two slim rows over the tree (a wide screen, both tabs): the tree's
   // title, counts and ⋯ over the tree column, beside the panel's heading (the
   // way up over the row's name, and its actions); then the search box over the
@@ -1043,7 +1043,7 @@ export default function TreePane({
         </div>
       )}
       {notice}
-      {branchNote && !branch ? <p className="tp-status" role="status">{branchNote}</p> : status}
+      {branchNote && !branch ? <p className="tp-status text-muted xs" role="status">{branchNote}</p> : status}
     </div>
   );
 

@@ -171,7 +171,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
 
   return (
     <div className="strategy-tool">
-      <p className="tp-explain">
+      <p className="tp-explain text-muted">
         An accelerated test runs units hotter (or at a higher voltage or load) so they fail sooner, then reads the
         life at normal use off the life-stress model. Testing at the highest safe stress gives failures quickly, but
         the further it is from use, the further the answer is extrapolated. The plan picks the lowest stress and

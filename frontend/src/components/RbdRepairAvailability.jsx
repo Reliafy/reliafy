@@ -167,7 +167,7 @@ function AvailabilityAnswer({ result, graph }) {
               <li key={d.id}>
                 <span className="rbd-repair-bar" style={{ width: `${Math.max(2, Math.round(d.share * 100))}%` }} aria-hidden="true" />
                 <span>{d.label}</span>
-                <span className="rbd-repair-share">{formatPercent(d.share, { sig: 2 })}</span>
+                <span className="rbd-repair-share text-muted sm">{formatPercent(d.share, { sig: 2 })}</span>
               </li>
             ))}
           </ol>
@@ -216,7 +216,7 @@ function RepairTimes({ result, typed, onType, onKeep }) {
                   <td className="lbl" title={SOURCE_HINT[r.source] || ""}>
                     {r.pinned ? "Pinned: needs none"
                       : missing ? <span className="rbd-repair-missing">! None yet</span>
-                        : <>{r.source_words}{r.detail ? <span className="rbd-mission-needs">{r.detail}</span> : null}</>}
+                        : <>{r.source_words}{r.detail ? <span className="rbd-mission-needs text-muted xs">{r.detail}</span> : null}</>}
                   </td>
                 </tr>
               );

@@ -306,7 +306,7 @@ export default function DemoTestResult({ result, actions = null }) {
         {assumptions.length > 0 && (
           <>
             <h3 className="demo-h">Assumptions</h3>
-            <ul className="demo-assumptions">
+            <ul className="demo-assumptions text-muted">
               {assumptions.map((a) => (
                 <li key={a}>{a}</li>
               ))}

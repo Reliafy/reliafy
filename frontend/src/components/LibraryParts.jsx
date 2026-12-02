@@ -53,7 +53,7 @@ export function RecordCovariatesField({ recordId, cov, idPrefix = "rc" }) {
   if (!cov.inputs.length) return null;
   return (
     <div className="lib-cov" role="group" aria-label="Its covariates">
-      <p className="rw-fhelp">What it needs before it gives a rate. Left blank, a covariate takes its default; one with no default is needed.</p>
+      <p className="rw-fhelp text-muted xs">What it needs before it gives a rate. Left blank, a covariate takes its default; one with no default is needed.</p>
       <CovariateCalculator recordId={recordId} inputs={cov.inputs} values={cov.values} onChange={cov.setValues} idPrefix={idPrefix} stacked />
     </div>
   );
@@ -88,19 +88,19 @@ export function UseAsModelDialog({ record, onClose }) {
              </>
            )}>
       {isComponentId(record.id) ? (
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           Saves an exponential model at the component’s constant rate over the period below: its failure modes as
           competing risks, −ln(R) ÷ the calendar hours. The modes’ 5–95% range across plants is the interval. The
           component and the covariates are named on the model.
         </p>
       ) : isLife(record) ? (
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           Saves a {familyName(record.family || record.distribution?.family)} model with the record’s parameters
           {record.params ? ` (${lifeWords({ family: record.family, params: record.params, level: record.level }, record.units)})` : ""},
           its bounds as the interval. The record and its library are named on the model.
         </p>
       ) : (
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           Saves an exponential model at the record’s mean rate ({sig(record.mean)} {record.units}) under the covariates
           below. Where the source gives a spread (a gamma or lognormal across plants), the model keeps it, so its page
           shows the 5–95% range ({rangeText(record)}, scaled by the covariates): the source’s spread, not a fit’s
@@ -178,7 +178,7 @@ export function UseAsPriorDialog({ record, onClose }) {
                </button>
              </>
            )}>
-      <p className="rw-fhelp">
+      <p className="rw-fhelp text-muted xs">
         {life
           ? `The record’s ${familyName(family)} is the prior (each parameter about its value${record.params?.some((p) => p.ci) ? ", between its bounds" : ", within about 30%"}); your own failures and running units move it.`
           : "The record’s distribution is the prior, under its covariates; your own failures and running units move it."}
@@ -268,7 +268,7 @@ function LibraryForm({ library, onClose, onDone }) {
              </>
            )}>
       {!library && (
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           A library holds copies of your datasets and models, to keep, share with other workspaces or publish. Add to it
           with <strong>Add to library…</strong> on a dataset’s page or in a model’s ⋯ menu.
         </p>
@@ -372,7 +372,7 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
         </p>
       ) : (
         <>
-          <p className="rw-fhelp">
+          <p className="rw-fhelp text-muted xs">
             Adds <strong>{name || (datasetId ? "this dataset" : "this model")}</strong> to a library of yours. The library keeps
             a copy as it is now; later edits here don’t change it.
           </p>
@@ -428,7 +428,7 @@ export function LibraryChoice({ value, onChange, disabled = false }) {
     // Without Pro: say where the choice went, quietly, instead of a control that would be refused.
     return (
       <section className="ds-library" aria-label="Also add to a library">
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           Also add to a library <ProTag always /> {LIBRARIES_PRO_TITLE}. <Link to="/billing">See what Pro adds</Link>
         </p>
       </section>

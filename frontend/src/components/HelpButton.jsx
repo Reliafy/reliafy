@@ -160,7 +160,7 @@ export default function HelpButton({ openSlug = null }) {
                         <li key={g.slug}>
                           <button onClick={() => setSlug(g.slug)}>
                             {g.title}
-                            <span className="help-item-task">{g.task}</span>
+                            <span className="help-item-task text-muted sm">{g.task}</span>
                           </button>
                         </li>
                       ))}

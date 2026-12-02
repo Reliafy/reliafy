@@ -24,8 +24,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
-  color: var(--text-secondary);
-  font-size: var(--fs-14);
 }
 .report-text p {
   margin: 0 0 var(--space-3);
@@ -39,8 +37,6 @@
 .report-section + .report-section { margin-top: var(--space-12); }
 .report-section-head { margin-bottom: var(--space-4); }
 .report-section-kind {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
   margin-bottom: var(--space-1);
 }
 .report-section-head h2 {

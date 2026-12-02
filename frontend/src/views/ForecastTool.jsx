@@ -72,14 +72,14 @@ function Lines({ out, view, money }) {
             <tr key={l.id}>
               <th scope="row">
                 <span className="ft-owner">{l.owner_kind === "failure" ? `${l.owner}: failures` : l.owner}</span>
-                <span className="ft-owner-meta">{l.owner_kind === "failure" ? "If it fails (corrective)"
+                <span className="ft-owner-meta text-muted xs">{l.owner_kind === "failure" ? "If it fails (corrective)"
                   : l.replaces ? `Replaces the part every ${formatDecimals(l.every.value)} ${l.every.unit}`
                     : `Every ${formatDecimals(l.every.value)} ${l.every.unit}`}</span>
-                {l.note && <span className="ft-owner-meta">{l.note}</span>}
+                {l.note && <span className="ft-owner-meta text-muted xs">{l.note}</span>}
               </th>
               <td className="num">{c.times}</td>
               <td className="num">{c.amount ?? <span className="ft-gap" title={c.gap || ""}>{c.gap ? "not given" : "—"}</span>}</td>
-              <td><span className="ft-kind">{kindWords(l)}</span></td>
+              <td><span className="ft-kind text-muted xs">{kindWords(l)}</span></td>
             </tr>
           );
         })}</tbody>
@@ -299,7 +299,7 @@ function FromRecords({ view, from, root }) {
     <div className="app ft">
       <ToolHeader view={view} />
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
-      {(!got.error || refused) && <p className="ft-from" role="note">
+      {(!got.error || refused) && <p className="ft-from text-muted sm" role="note">
         {!out ? "Reading the records…"
             : <>From: <Link to={out.from.link} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
               {out.from.kind === "task" ? ` · ${out.from.name}` : out.from.kind === "package" ? ` · ${out.from.name} (package)` : " and everything below it"}</>}
@@ -310,23 +310,23 @@ function FromRecords({ view, from, root }) {
           <CardHeader title={view.title} subtitle={metaLine(out)}
                       actions={(
                         <div className="ft-window" role="group" aria-label="The forecast's window">
-                          <span className="ft-window-word">From</span>
+                          <span className="text-muted sm">From</span>
                           <DateInput aria-label="The window's first day" value={firstDay} min={today()}
                                      onChange={(e) => setFirstDay(e.target.value || today())} />
-                          <span className="ft-window-word">for</span>
+                          <span className="text-muted sm">for</span>
                           <QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={!!ask.invalid}
                                          units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
                                          onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
                                          onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
                           {/* The last day, shown and editable: a campaign (14 to 24 Dec) is asked by its dates; picking
                               one sets the window in days. Operating hours end where the server puts them. */}
-                          <span className="ft-window-word">to</span>
+                          <span className="text-muted sm">to</span>
                           <DateInput aria-label="The window's last day" min={firstDay}
                                      value={windowLastDay(firstDay, span) || (span.unit === HOURS_WINDOW && !busy ? out.of?.end : "") || ""}
                                      onChange={(e) => { const got = e.target.value && spanToDay(firstDay, e.target.value); if (got) setSpan(got); }} />
                         </div>
                       )} />
-          <p className="ft-window-note" role="status">{windowNote(span, out, refused)}</p>
+          <p className="ft-window-note text-muted xs" role="status">{windowNote(span, out, refused)}</p>
           {refused ? <LoadFailed what="Can't forecast this window." error={refused} /> : <>
           <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>
             {h.gap ? `${h.gap} ` : ""}{h.chance ? `${h.chance} ` : ""}{RANGE_NOTE} Each task is counted from its schedule; failures from
@@ -349,12 +349,12 @@ function FromRecords({ view, from, root }) {
                   <tr key={r.id} className={r.depth ? "ft-sub" : r.group ? "ft-group" : undefined}>
                     <th scope="row">
                       <span className="ft-owner">{r.link && !r.depth ? <Link to={r.link}>{r.owner}</Link> : r.owner}</span>
-                      {r.meta && <span className="ft-owner-meta">{r.meta}</span>}
+                      {r.meta && <span className="ft-owner-meta text-muted xs">{r.meta}</span>}
                       {r.marker?.assumed && <Chip tone="warning" className="ft-assumed" title={r.marker.title}>Assumed</Chip>}
                     </th>
                     <td className="num">{c.times}</td><td className="num">{amount(c.hours)}</td><td className="num">{amount(c.cost)}</td>
                     {alt && <td className="num ft-alt">{r.group ? "" : altOf(r.id)}</td>}
-                    <td className="ft-spares">{c.spares}</td><td><span className="ft-kind">{c.number}</span></td>
+                    <td className="ft-spares">{c.spares}</td><td><span className="ft-kind text-muted xs">{c.number}</span></td>
                   </tr>
                 );
               })}</tbody>
@@ -414,7 +414,7 @@ function RecordsHold({ out }) {
                 <th scope="col" className="num">Chance of enough</th><th scope="col" className="num">With one fewer</th></tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.key} className={r.total ? "ft-group" : undefined}>
-                  <th scope="row"><span className="ft-owner">{r.name}</span>{r.where && <span className="ft-owner-meta">{r.where}</span>}</th>
+                  <th scope="row"><span className="ft-owner">{r.name}</span>{r.where && <span className="ft-owner-meta text-muted xs">{r.where}</span>}</th>
                   <td className="num">{countText(r.expected)}</td><td className="num"><b>{r.hold}</b></td>
                   <td className="num">{percentText(r.enough)}</td><td className="num">{r.hold > 0 ? percentText(r.oneLess) : "\u2014"}</td>
                 </tr>
@@ -496,7 +496,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
               <thead><tr><th scope="col" /><th scope="col" className="num">As planned</th><th scope="col" className="num">What if</th><th scope="col" className="num">Change</th></tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.key} className={r.task ? "ft-plan-task" : undefined}>
-                  <th scope="row">{r.task ? <>{r.label}<span className="ft-owner-meta">Falls due</span></> : r.label}</th>
+                  <th scope="row">{r.task ? <>{r.label}<span className="ft-owner-meta text-muted xs">Falls due</span></> : r.label}</th>
                   <td className={r.task ? "ft-plan-dates" : "num"}>{r.now}</td><td className={r.task ? "ft-plan-dates" : "num"}>{r.alt}</td>
                   <td className="num">{r.change}</td>
                 </tr>
@@ -607,14 +607,14 @@ function SupportWhatIf({ worth, changes, setChanges, alt, busy }) {
           return (
             <li key={w.task_id}>
               <span className="ft-owner">{w.name}</span>
-              <span className="ft-owner-meta">Every {sig3(w.interval)} {w.unit} (its life assumes every {sig3(w.reference)} {w.unit}) · {w.words}{w.avoids_cost != null ? " in the horizon" : ""} (failure rate × {sig3(w.k)} if it isn&apos;t done).</span>
+              <span className="ft-owner-meta text-muted xs">Every {sig3(w.interval)} {w.unit} (its life assumes every {sig3(w.reference)} {w.unit}) · {w.words}{w.avoids_cost != null ? " in the horizon" : ""} (failure rate × {sig3(w.k)} if it isn&apos;t done).</span>
               <div className="ft-clause">
                 <Select ariaLabel={`What if: ${w.name}`} value={c.mode} options={WHATIFS} onChange={(v) => set(w.task_id, { mode: v })} />
                 {c.mode === "stretch" && (
                   <QuantityInput type="text" label={`${w.name}: stretched to every`} suffix={w.unit} value={c.every}
                                  onChange={(x) => set(w.task_id, { every: x })} />
                 )}
-                {ratio && <span className="ft-words">failure rate × {formatNumber(ratio.mult)} on average</span>}
+                {ratio && <span className="text-muted">failure rate × {formatNumber(ratio.mult)} on average</span>}
                 {ratio?.approximate && <Chip tone="warning" title="The interval is more than a fifth of the part's mean life: the averaged ratio is a rough guide">Approximate</Chip>}
               </div>
             </li>
@@ -718,7 +718,7 @@ function SentenceTool({ view }) {
           <Section title="Work on a schedule" className="ft-sec"
                    action={form.work ? { label: "Remove", onClick: () => set({ work: null }), ariaLabel: "Remove the work on a schedule" }
                      : { label: "Add", plus: true, onClick: () => set({ work: { ...BLANK_WORK } }), ariaLabel: "Add work on a schedule" }}>
-            {!form.work ? <p className="ft-quiet">Not included. Add work done on a schedule (greasing, a test, a planned replacement): no model needed.</p> : (
+            {!form.work ? <p className="ft-quiet text-muted sm">Not included. Add work done on a schedule (greasing, a test, a planned replacement): no model needed.</p> : (
               <div className="ft-fields">
                 <Field label="What's done" optional>
                   <TextInput placeholder="e.g. Grease deck spindles" value={form.work.name} onChange={(e) => setWork({ name: e.target.value })} />
@@ -776,7 +776,7 @@ function SentenceTool({ view }) {
           <Section title="A part that fails" className="ft-sec"
                    action={form.part ? { label: "Remove", onClick: () => set({ part: false }), ariaLabel: "Remove the part that fails" }
                      : { label: "Add", plus: true, onClick: () => set({ part: true }), ariaLabel: "Add a part that fails" }}>
-            {!form.part ? <p className="ft-quiet">Not included. Add a part with a life model to forecast its failures.</p> : (
+            {!form.part ? <p className="ft-quiet text-muted sm">Not included. Add a part with a life model to forecast its failures.</p> : (
               <>
                 <div id="ft-life" className="ft-life">
                   <ModelPicker layout="grid" savedFirst typeLabel="Type parameters" value={model} onChange={setModel} preferSaved unit={unit}
@@ -815,7 +815,7 @@ function SentenceTool({ view }) {
                     </Field>
                   )}
                 </div>
-                {view.value === "spares" && <p className="ft-quiet">If it fails: a like part each time.</p>}
+                {view.value === "spares" && <p className="ft-quiet text-muted sm">If it fails: a like part each time.</p>}
               </>
             )}
           </Section>
@@ -868,7 +868,7 @@ function SentenceTool({ view }) {
       {run.out && run.out.status !== "ok" && <Callout tone="danger">{run.out.reason}</Callout>}
       {!run.out && !run.error && (
         <EmptyState className="ft-result" title={run.busy ? "Working it out…" : <>Set the inputs and press Calculate</>}>
-          <p className="ft-quiet">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over {formWindowWords(form)}, by period, with the likely range ({LEVEL_TEXT} two-sided). Nothing is saved.</p>
+          <p className="ft-quiet text-muted sm">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over {formWindowWords(form)}, by period, with the likely range ({LEVEL_TEXT} two-sided). Nothing is saved.</p>
         </EmptyState>
       )}
       {out && (

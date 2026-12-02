@@ -311,7 +311,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
               return (
                 <li key={c.name}>
                   <button type="button" className="link" onClick={() => onSelect?.(covKey(rbd.id, m.id, index, c.name))}>{c.name}</button>
-                  <span className={st.flag ? "" : "msd-val"} title={st.title}>
+                  <span className={st.flag ? "" : "msd-val text-muted"} title={st.title}>
                     {st.flag === "needs" ? <Chip tone="warning">Needs a value</Chip> : st.flag === "unset" ? <Chip tone="neutral">{st.text}</Chip> : st.text}
                   </span>
                 </li>
@@ -328,7 +328,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
             {settings.rules.map((x) => (
               <li key={x.block}>
                 <button type="button" className="link" onClick={() => onSelect?.(ruleKey(rbd.id, m.id, index, x.block))}>{x.label}</button>
-                <span className="msd-val">{ruleText(x)}</span>
+                <span className="msd-val text-muted">{ruleText(x)}</span>
               </li>
             ))}
           </ul>

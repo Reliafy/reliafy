@@ -85,14 +85,14 @@ function ModesAside({ result, onGroups }) {
                  key: `m-${k.name}`, className: "cr-mode-row",
                  label: <>
                    <ModeName name={k.name} i={i} />
-                   <span className="cr-mode-sub">
+                   <span className="cr-mode-sub text-muted xs">
                      {pct(k.at?.cif)} of units{k.at?.lower != null && k.at?.upper != null ? ` (${ciPct(result)} two-sided ${band(k.at.lower, k.at.upper)})` : ""}
                    </span>
-                   <span className="cr-mode-sub">
+                   <span className="cr-mode-sub text-muted xs">
                      {formatNumber(k.failures_by ?? k.failures)} failure{(k.failures_by ?? k.failures) === 1 ? "" : "s"} by then
                      {k.failures_by != null && k.failures_by !== k.failures ? ` (${formatNumber(k.failures)} in all)` : ""}
                    </span>
-                   <span className="cr-mode-sub">{b10Text(lives.find((b) => b.mode === k.name), unit, ciPct(result))}</span>
+                   <span className="cr-mode-sub text-muted xs">{b10Text(lives.find((b) => b.mode === k.name), unit, ciPct(result))}</span>
                  </>,
                  value: <><span className="sr-only">Share of failures: </span>{pct(k.share)}</>,
                })),
@@ -100,10 +100,10 @@ function ModesAside({ result, onGroups }) {
                  key: "any", className: "cr-mode-row",
                  label: <>
                    Any mode
-                   <span className="cr-mode-sub">
+                   <span className="cr-mode-sub text-muted xs">
                      {pct(any.cif)} of units{any.lower != null && any.upper != null ? ` (${ciPct(result)} two-sided ${band(any.lower, any.upper)})` : ""}
                    </span>
-                   <span className="cr-mode-sub">{b10Text(lives[0], unit, ciPct(result))}</span>
+                   <span className="cr-mode-sub text-muted xs">{b10Text(lives[0], unit, ciPct(result))}</span>
                  </>,
                  value: <><span className="sr-only">Share of failures: </span>100%</>,
                },
@@ -141,7 +141,7 @@ function EliminatedCard({ result }) {
            facts={[
              now && {
                key: "now",
-               label: <>As now, every mode<span className="cr-mode-sub">from the curves, no distribution assumed</span></>,
+               label: <>As now, every mode<span className="cr-mode-sub text-muted xs">from the curves, no distribution assumed</span></>,
                value: now.time != null ? at(now.time, unit) : "not reached within the data",
                bound: now.time != null && now.lower != null && now.bound === "lower"
                  ? boundText({ lo: at(now.lower, unit), level: now.level ?? 0.9, side: "lower" }) : null,
@@ -150,14 +150,14 @@ function EliminatedCard({ result }) {
                key: `no-${r.cause}`,
                label: <>
                  No {r.cause.toLowerCase()}
-                 <span className="cr-mode-sub">
+                 <span className="cr-mode-sub text-muted xs">
                    {r.remaining.length === 1 ? `${cap(r.remaining[0])} alone` : `${r.remaining.map(cap).join(", ")} left`}
                    {r.beta != null ? ` · Weibull shape ${formatNumber(r.beta, { sig: 3 })}` : ""}
                  </span>
                  {r.b_life != null && now?.time != null && (
-                   <span className="cr-mode-sub">{r.b_life >= now.time ? "+" : "−"}{at(Math.abs(r.b_life - now.time), unit)} on now</span>
+                   <span className="cr-mode-sub text-muted xs">{r.b_life >= now.time ? "+" : "−"}{at(Math.abs(r.b_life - now.time), unit)} on now</span>
                  )}
-                 {r.reason && <span className="cr-mode-sub">{r.reason}</span>}
+                 {r.reason && <span className="cr-mode-sub text-muted xs">{r.reason}</span>}
                </>,
                value: r.b_life != null ? at(r.b_life, unit) : "—",
                bound: r.lower != null ? boundText({ lo: at(r.lower, unit), level: r.confidence ?? 0.9, side: "lower" }) : null,
@@ -232,7 +232,7 @@ function EffectsTab({ result, name }) {
               {words.flatMap((m) => m.lines.map((l) => (
                 <li key={`${m.mode}|${l.covariate}`}>
                   {l.text}
-                  {l.p != null && <span className="mf-effect-p"> p {l.p < 0.001 ? "" : "= "}{pText(l.p)}.</span>}
+                  {l.p != null && <span className="text-muted sm"> p {l.p < 0.001 ? "" : "= "}{pText(l.p)}.</span>}
                 </li>
               )))}
             </ul>
@@ -340,7 +340,7 @@ function CrCalculator({ result, name, state, setState }) {
         </span>
         <span className="calc-answer-value">
           {r?.time != null ? <b>{at(r.time, unit)}</b> : <b>—</b>}
-          {range && <span className="calc-answer-ci"> — {range}</span>}
+          {range && <span className="calc-answer-ci text-muted"> — {range}</span>}
         </span>
       </div>
     );
@@ -410,7 +410,7 @@ function CrCalculator({ result, name, state, setState }) {
                     <QuantityInput min={0.01} max={99.99} unit="%" chars={5}
                                    value={state.p} onChange={(v) => set({ p: v })} />
                   </Field>
-                  {!pOk && state.p !== "" && <p className="calc-note">Give a share between 0 and 100%.</p>}
+                  {!pOk && state.p !== "" && <InlineError>Give a share between 0 and 100%.</InlineError>}
                 </>
               ) : (
                 <Field size="compact" label="By">
@@ -418,7 +418,7 @@ function CrCalculator({ result, name, state, setState }) {
                                  value={state.t} onChange={(v) => set({ t: v })} />
                 </Field>
               )}
-              <p className="calc-note">
+              <p className="calc-note text-muted xs">
                 Read off the curves on the Failure modes tab
                 {result.mode_bounds === false ? ", whose modes have no band of their own" : `, with their ${ciPct(result)} bands`}.
                 {last != null && ` The data ends at ${at(last, unit)}.`}

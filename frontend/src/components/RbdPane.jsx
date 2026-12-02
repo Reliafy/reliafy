@@ -115,7 +115,7 @@ export function NewRbdPane({ position, kids = [], phone = false, headingRef = nu
                help="Saved under this name on Systems › RBDs and on this position's Models tab.">
           <TextInput value={name} maxLength={200} autoFocus disabled={busy} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <p className="rbd-new-what">
+        <p className="rbd-new-what text-muted sm">
           One block for each of the {kids.length} position{kids.length === 1 ? "" : "s"} inside {position.name}
           {shown.length ? `: ${shown.join(", ")}${kids.length > shown.length ? ", …" : ""}` : ""}. A part with no model
           of its own gets a diagram of its own, made from its parts, named after it and listed under this one; a

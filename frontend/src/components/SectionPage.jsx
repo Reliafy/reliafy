@@ -80,8 +80,8 @@ export function SectionStarter({ icon, title, body, terms, to, state, onClick, c
       {icon && <span className="sif-card-ic">{icon}</span>}
       <div className="sif-card-body">
         <b>{title}</b>
-        <span>{body}</span>
-        {terms && <small className="sif-card-terms">{terms}</small>}
+        <span className="text-muted sm">{body}</span>
+        {terms && <small className="sif-card-terms text-muted xs">{terms}</small>}
       </div>
       {to ? (
         <Link className="sif-card-cta" to={to} state={state} onClick={onClick}>{cta} →</Link>
@@ -172,7 +172,7 @@ export function SectionList({
             <SampleGroups rows={visible} cols={Array.isArray(head) ? head.length : 5} render={render} />
           </tbody>
         </table>
-        {!visible.length && <p className="section-nomatch">Nothing matches.</p>}
+        {!visible.length && <EmptyState inline className="section-nomatch">Nothing matches.</EmptyState>}
       </div>
     </>
   );

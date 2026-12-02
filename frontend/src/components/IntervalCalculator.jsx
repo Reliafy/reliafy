@@ -277,13 +277,14 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
       </button>
     </>
   );
+  const what = inline ? "ivc-what text-muted sm" : "ivc-what text-muted";
   const content = (
     <>
-      <p className="ivc-what">
+      <p className={what}>
         {LEAD[calc.key]}{" "}
         <button type="button" className="link ivc-why" aria-expanded={why} onClick={() => setWhy((o) => !o)}>{why ? "Less" : "Why?"}</button>
       </p>
-      {why && <p className="ivc-what ivc-whytext">{WHAT[calc.key]}</p>}
+      {why && <p className={`${what} ivc-whytext`}>{WHAT[calc.key]}</p>}
       <form className="ivc-form" onSubmit={(e) => { e.preventDefault(); work(); }}>
         {calc.key === "pf" && (
           <>
@@ -452,13 +453,13 @@ const sameUse = (a, b) => !!a && !!b && Number(a.value) === Number(b.value) && a
 function CostsToggle({ safety, show, onShow, words }) {
   if (safety && !show) {
     return (
-      <p className="ivc-costs">
+      <p className="ivc-costs text-muted sm">
         A safety or environmental failure: the task must make the risk tolerable whatever it costs.{" "}
         <button type="button" className="link" onClick={onShow}>Show costs</button>
       </p>
     );
   }
-  return <p className="ivc-costs">{words}</p>;
+  return <p className="ivc-costs text-muted sm">{words}</p>;
 }
 
 function useOf(key, result) {
@@ -499,7 +500,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
             </dd></>
           )}
         </dl>
-        {!priced && <p className="rw-fhelp">{leftOut || "Costs only matter for whether the check pays for itself, not for the P-F interval."}</p>}
+        {!priced && <p className="rw-fhelp text-muted xs">{leftOut || "Costs only matter for whether the check pays for itself, not for the P-F interval."}</p>}
       </div>
     );
   }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createSignalChannel } from "../api.js";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import "./SignalsPanel.css";
 
@@ -40,7 +41,7 @@ export default function NewChannel({ target, onDone, onCancel }) {
         <Field label="Running speed, rpm (optional)" size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.rpm} onChange={set("rpm")} /></Field>
         <Field label="Tag the device sends" size="compact"><TextInput value={f.tag} onChange={set("tag")} maxLength={200} placeholder="pump.vib" /></Field>
       </div>
-      {err && <p className="sg-note sg-bad" role="alert">{err}</p>}
+      {err && <InlineError className="sg-note">{err}</InlineError>}
       <div className="sg-actions">
         <button type="submit" disabled={busy || !f.name.trim() || !f.unit.trim()}>{busy ? "Adding…" : "Add the channel"}</button>
         <button type="button" className="secondary" onClick={onCancel}>Cancel</button>

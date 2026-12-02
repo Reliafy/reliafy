@@ -55,11 +55,11 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
         {loading ? (
           <Loading inline as="p" label="Loading your datasets…" />
         ) : out.total === 0 ? (
-          <p className="dsp-quiet">
+          <EmptyState inline>
             No saved data yet. Paste values or upload a file instead, or add a dataset under <Link to="/data">Data</Link>.
-          </p>
+          </EmptyState>
         ) : out.shown === 0 ? (
-          <p className="dsp-quiet">Nothing matches “{query.trim()}”.</p>
+          <EmptyState inline>Nothing matches “{query.trim()}”.</EmptyState>
         ) : (
           <div className="dsp-scroll" role="radiogroup" aria-label="Saved datasets">
             {out.groups.map((g) => (
@@ -81,12 +81,12 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
                       onClick={() => onPick(d)}
                     >
                       <span className="dsp-name">{shownName(d)}</span>
-                      <span className="dsp-rows">{rowsWords(d.n_rows)}</span>
+                      <span className="dsp-rows text-muted sm">{rowsWords(d.n_rows)}</span>
                       <span className="dsp-tags">
                         {(d.tags || []).map((t) => <Chip key={t}>{t}</Chip>)}
                       </span>
-                      <span className="dsp-date">{shortDate(d.created_at) && `Added ${shortDate(d.created_at)}`}</span>
-                      {reason && <span className="dsp-why">{reason}</span>}
+                      <span className="dsp-date text-muted xs">{shortDate(d.created_at) && `Added ${shortDate(d.created_at)}`}</span>
+                      {reason && <span className="dsp-why text-muted xs">{reason}</span>}
                     </button>
                   );
                 })}
@@ -119,7 +119,7 @@ export function DatasetGlance({ summary, detail, error, rows = 5, part = null, c
     <div className="dsp-glance">
       <div className="dsp-glance-h">
         <b>{shownName(detail)}</b>
-        <span className="dsp-quiet-inline">
+        <span className="text-muted sm">
           {table !== detail ? `${formatCount(table.n_rows ?? 0)} readings` : rowsWords(detail.n_rows)} · {cols.length} column{cols.length === 1 ? "" : "s"}
           {detail.summary ? ` · ${detail.summary}` : ""}
         </span>

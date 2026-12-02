@@ -71,8 +71,7 @@
 }
 .ft-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .ft-row-label { font-weight: 600; overflow-wrap: anywhere; }
-.ft-row-top { font-weight: 400; color: var(--text-secondary); font-size: var(--fs-12); }
-.ft-row-sub { font-size: var(--fs-12); color: var(--text-secondary); overflow-wrap: anywhere; }
+.ft-row-sub { overflow-wrap: anywhere; }
 .ft-row-dots { min-width: var(--control-md); min-height: var(--control-md); padding: 0 var(--space-1-5); }
 @media (max-width: 720px) { .ft-row-dots { min-width: var(--control-lg); min-height: var(--control-lg); } }
 .ft-row-menu .ovm-menu { min-width: 210px; }

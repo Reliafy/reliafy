@@ -306,7 +306,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
+      {job && <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">{jobText(job)}</p>}
       {phase === "running" && !job && <p className="text-muted m-0" role="status">Working out what to improve…</p>}
 
       {data?.status === "pro_required" && (
@@ -403,7 +403,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                       {a == null ? "—" : safety ? (
                         <>
                           {signed(-a, two)}
-                          {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
+                          {r.effect_basis === "linear" && <span className="rbd-improve-approx text-muted sm" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
                             <div className="text-muted xs rbd-improve-iv">
                               {formatBound(null, { lower: signed(-iv[1], two), upper: signed(-iv[0], two) })}
@@ -413,7 +413,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                       ) : (
                         <>
                           {signed(a * 100, two)}
-                          {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
+                          {r.effect_basis === "linear" && <span className="rbd-improve-approx text-muted sm" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
                             <div className="text-muted xs rbd-improve-iv">
                               {formatBound(null, { lower: signed(iv[0] * 100, two), upper: signed(iv[1] * 100, two) })}
@@ -515,7 +515,7 @@ function LimitInput({ row, unit, limits, setLimits }) {
   // A sentence with a field in it ("Can't go below [4 | hours]"): the words before, the number and its unit after.
   return (
     <div className="rbd-improve-limit">
-      <span aria-hidden="true">{side === "min" ? "Can't go below" : "Can't go above"}</span>
+      <span className="text-muted xs" aria-hidden="true">{side === "min" ? "Can't go below" : "Can't go above"}</span>
       <QuantityInput size="compact" chars={6} value={value} placeholder="—"
                      unit={timeLike && leverUnit(row, unit) ? leverUnit(row, unit) : null}
                      label={`${side === "min" ? "Lowest" : "Highest"} ${row.name} for ${row.block}`}

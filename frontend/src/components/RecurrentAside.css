@@ -14,7 +14,6 @@ button.rec-cause-row.on { background: var(--accent-subtle); }
 .rec-cause-k { color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; }
 button.rec-cause-row.on .rec-cause-k { color: var(--text); font-weight: 500; }
 .rec-cause-v { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-.rec-cause-v .gof-sub { font-weight: 400; }
 @media (max-width: 760px) {
   button.rec-cause-row { min-height: var(--control-touch); }
 }

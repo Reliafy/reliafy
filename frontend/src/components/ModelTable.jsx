@@ -115,7 +115,7 @@ export function ModelCell({ r, col }) {
       return (
         <span className="ml-src" title={`${link.source_text}. For: ${forText(link)}.`}>
           {link.source_text}
-          {link.failure_modes?.length > 0 && <span className="rw-sum">For: {forText(link)}</span>}
+          {link.failure_modes?.length > 0 && <span className="rw-sum text-muted xs">For: {forText(link)}</span>}
         </span>
       );
     case "numbers": {
@@ -130,7 +130,7 @@ export function ModelCell({ r, col }) {
           {link.stale ? <Chip tone="warning" title={link.stale}>Stale</Chip>
             : link.unit_check ? <Chip tone="warning" title={link.unit_check}>Check unit</Chip>
             : model.quality?.word ? <Chip tone={QUALITY_TONE[model.quality.tone] || "neutral"} title={model.quality.why}>{model.quality.word}</Chip> : null}
-          <span className="rw-sum">{countsText(model)}</span>
+          <span className="rw-sum text-muted xs">{countsText(model)}</span>
         </span>
       );
     case "used": {
@@ -285,7 +285,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
             {d && !d.two_clock && <ModelPlot curves={d.curves} unit={unit} name={r.ref.name} />}
             {d?.prediction && (
               <section aria-label="The parts count">
-                <h3 className="ml-h">The parts count <Link className="rw-sum" to={predictionPath(d.prediction.id)}>Open in Predictions</Link></h3>
+                <h3 className="ml-h">The parts count <Link className="rw-sum text-muted xs" to={predictionPath(d.prediction.id)}>Open in Predictions</Link></h3>
                 <PredictionResult results={d.prediction.results} name={d.prediction.name} />
               </section>
             )}
@@ -316,7 +316,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
                 <dt>Time starts</dt><dd>{d?.origin || "…"}</dd>
                 {(model.numbers || []).filter((n) => n.id === "mean" || n.id === "b10").map((n) => (
                   <span key={n.id} className="ml-dlrow"><dt>{n.label}</dt><dd>{withBounds(n, model.credible_level)}
-                    {n.note && <span className="rw-sum"> · {n.note}</span>}</dd></span>
+                    {n.note && <span className="rw-sum text-muted xs"> · {n.note}</span>}</dd></span>
                 ))}
               </dl>
             </section>
@@ -337,17 +337,17 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
               {(link.used_by?.decisions || []).map((x) => (
                 <li key={x.failure_mode_id}>
                   <Link to={explorerHere(location.pathname, location.search, { sel: x.failure_mode_id, tab: "rcm" })}>{x.text}</Link>
-                  <span className="rw-sum"> · decision on {x.position}</span>
+                  <span className="rw-sum text-muted xs"> · decision on {x.position}</span>
                 </li>
               ))}
               {(link.used_by?.rbds || []).map((x) => (
-                <li key={x.id}><Link to={`/systems/b/${x.id}`}>{x.name}</Link><span className="rw-sum"> · RBD block</span></li>
+                <li key={x.id}><Link to={`/systems/b/${x.id}`}>{x.name}</Link><span className="rw-sum text-muted xs"> · RBD block</span></li>
               ))}
               {(link.used_by?.tasks || []).map((x) => (
                 <li key={`t:${x.task_id}`}>
-                  <span className="rw-sum">Sets the interval of </span>
+                  <span className="rw-sum text-muted xs">Sets the interval of </span>
                   <Link to={optimisePath(x, location)}>{setsLine(x)}</Link>
-                  {x.moved && <span className="rw-sum"> · ! refitted since: re-optimise</span>}
+                  {x.moved && <span className="rw-sum text-muted xs"> · ! refitted since: re-optimise</span>}
                 </li>
               ))}
             </ul>
@@ -440,7 +440,7 @@ export function RbdLinkModal({ position, onClose, onDone }) {
                <button type="button" onClick={save} disabled={busy || !chosen} aria-busy={busy || undefined}>{busy ? "Linking…" : "Link"}</button>
              </>
            )}>
-      <p className="rw-fhelp">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
+      <p className="rw-fhelp text-muted xs">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
       {list === null ? <Loading inline as="p" label="Loading diagrams…" /> : !list.length ? <EmptyState inline>No RBDs yet.</EmptyState> : (
         <div className="evidence-picker">
           <ChoiceTile size="sm" label="RBDs" value={chosen} onChange={setChosen}
@@ -481,12 +481,12 @@ export function NewRbdModal({ position, hasInside = false, hasModel = false, onC
                <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Starting…" : "Start the RBD"}</button>
              </>
            )}>
-      <p className="rw-fhelp">A new diagram for {position.name}, saved in your RBDs and linked here as its RBD. It opens beside the tree.</p>
+      <p className="rw-fhelp text-muted xs">A new diagram for {position.name}, saved in your RBDs and linked here as its RBD. It opens beside the tree.</p>
       <Field label="Kind">
         <SegmentedControl label="Kind of RBD" value={repairable ? "repairable" : "non"} onChange={(v) => setRepairable(v === "repairable")}
                           options={[{ value: "non", label: "Non-repairable" }, { value: "repairable", label: "Repairable" }]} />
       </Field>
-      <p className="rw-fhelp">{repairable
+      <p className="rw-fhelp text-muted xs">{repairable
         ? "Repairable: blocks are repaired when they fail, and the answer is availability (with maintenance read from the tree)."
         : "Non-repairable: the answer is the system's reliability and life."}</p>
       <div className="evidence-picker">
@@ -669,7 +669,7 @@ function ParamsFields({ f }) {
       {!link && <Field label="Name"><TextInput value={f.name} onChange={(e) => f.setName(e.target.value)} /></Field>}
       {f.existing && (
         // A name already in Models: offer that model rather than saving a second one with the same name.
-        <p className="ml-existing" role="status">
+        <p className="ml-existing text-muted sm" role="status">
           Models already has “{f.existing.name}”{[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).length
             ? ` (${[f.existing.distribution || f.existing.path_model, f.existing.unit].filter(Boolean).join(", ")})` : ""}.{" "}
           <button type="button" className="link" onClick={f.useExisting} disabled={f.busy}>Use it here</button>
@@ -700,13 +700,13 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
            footer={(
              <>
                <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-               {f.missing && !busy && <span className="ml-why">{f.missing}</span>}
+               {f.missing && !busy && <span className="ml-why text-muted sm">{f.missing}</span>}
                <button type="button" onClick={save} disabled={busy || !ok} aria-busy={busy || undefined}>
                  {busy ? "Saving…" : link ? "Save" : "Save and attach"}
                </button>
              </>
            )}>
-      <p className="rw-fhelp">
+      <p className="rw-fhelp text-muted xs">
         {link
           ? `${name || "This model"}'s parameters were typed in. Change its unit or numbers here: saving makes a new version (the earlier one is kept), which every position, RBD block and calculation that uses it takes; a mission worked out before says so until it's worked out again.`
           : `A life model from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to Models (with no data behind it, so its row says where the numbers came from) and attached to ${position.name}.`}
@@ -739,7 +739,7 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>
-      {f.missing && !busy && <p className="ml-why">{f.missing}</p>}
+      {f.missing && !busy && <p className="ml-why text-muted sm">{f.missing}</p>}
     </section>
   );
 }
@@ -778,7 +778,7 @@ export function LibraryAttachModal({ position, onClose, onDone, onBind = null })
                <button type="button" onClick={save} disabled={busy || !rec || !!hrAsk.error} aria-busy={busy || undefined}>{busy ? "Attaching…" : "Attach"}</button>
              </>
            )}>
-      <p className="rw-fhelp">A published failure rate as {position.name}’s model: an exponential at the record’s mean rate, its 5–95% range as the source’s uncertainty, and the record cited.</p>
+      <p className="rw-fhelp text-muted xs">A published failure rate as {position.name}’s model: an exponential at the record’s mean rate, its 5–95% range as the source’s uncertainty, and the record cited.</p>
       <PickedRecord record={rec} onPick={() => setPicking(true)} />
       {rec && (
         <Field label="Adjust for conditions here" optional error={hrAsk.error || null}
@@ -920,7 +920,7 @@ function AttachModal({ modal, onClose, onDone }) {
                </button>
              </>
            )}>
-      <p className="rw-fhelp">
+      <p className="rw-fhelp text-muted xs">
         {kind === "assign" && <>Links a model from your library (or a sample) to {position.name}. It isn’t copied: a change in Models shows here.</>}
         {kind === "class" && <>Links the model fitted to {position.name}’s position class, pooled from every position of that class.</>}
       </p>

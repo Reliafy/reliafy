@@ -18,7 +18,7 @@ export default function WatchedBandsNote() {
   const link = channelPath;
   return (
     <section className="card" aria-label="Signal channels">
-      <p className="sg-meta">
+      <p className="sg-meta text-muted sm">
         Signal channels: see when a watched band is expected to reach its limit, and send its trend here.{" "}
         {channels.slice(0, 5).map((c, i) => (
           <span key={c.id}>{i ? ", " : ""}<Link to={link(c)}>{c.name}</Link></span>

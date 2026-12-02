@@ -121,7 +121,7 @@ export default function RcmFunctionStandards({ r, ops, readOnly = false, addStar
                 {canMove && <span className="rfs-grip" title="Drag to reorder (or use ⋯: Move up, Move down)" aria-hidden="true"><GripIcon /></span>}
                 <span className="rfs-main">
                   <span className="rfs-text">{st.text}</span>
-                  {limitWords(st) && <span className="rw-fhelp">{limitWords(st)}</span>}
+                  {limitWords(st) && <span className="rw-fhelp text-muted xs">{limitWords(st)}</span>}
                   {!st.legacy && st.failures === 0 && <span><Chip tone="warning">No functional failure yet</Chip></span>}
                 </span>
                 {!readOnly && (
@@ -217,7 +217,7 @@ function StandardForm({ st, busy, failed, onCancel, onSubmit }) {
       )}
       {failed && <p className="field-error" role="alert">{failed}</p>}
       <div className="rim-tform-acts">
-        {!can && !busy && <p className="rim-why">Write the performance standard first.</p>}
+        {!can && !busy && <p className="rim-why text-muted xs">Write the performance standard first.</p>}
         <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>
         <button type="submit" className="sm" disabled={!can} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save performance standard"}</button>
       </div>
@@ -235,7 +235,7 @@ function SplitForm({ text, busy, failed, onCancel, onSubmit }) {
   return (
     <form className="rfs-form" onSubmit={(e) => { e.preventDefault(); if (out && !busy) onSubmit(out); }}>
       <h4>Split into performance standards</h4>
-      <p className="rw-fhelp">
+      <p className="rw-fhelp text-muted xs">
         One performance standard per line, from the text's “;” and line breaks. Edit a line, drop one, or mark a “given …” clause as a
         condition of the performance standard before it. Nothing is written until you confirm; the text itself stays.
       </p>
@@ -251,7 +251,7 @@ function SplitForm({ text, busy, failed, onCancel, onSubmit }) {
           </li>
         ))}
       </ol>
-      {!out && <p className="rw-fhelp">Nothing left to write: keep at least one performance standard.</p>}
+      {!out && <p className="rw-fhelp text-muted xs">Nothing left to write: keep at least one performance standard.</p>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
       <div className="rim-tform-acts">
         <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>

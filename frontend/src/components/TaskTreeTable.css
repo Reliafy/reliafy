@@ -13,7 +13,7 @@
 }
 .mt-pk-differ { margin: 0; }
 .mt-pk-pick li.is-off .pk-check { color: var(--text-tertiary); cursor: not-allowed; }
-.mt-pk-why { display: block; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.mt-pk-why { display: block; }
 .mt-pk-rules { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .mt-pk-rules legend { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; margin-bottom: var(--space-2); }
 .mt-pk-rule { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; font-size: var(--fs-13); }

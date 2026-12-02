@@ -205,7 +205,7 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
         {radio && <span className="row-menu-tick" aria-hidden="true">{it.checked ? "✓" : ""}</span>}
         {it.label}
         {it.pro && <> <ProTag /></>}
-        {why && <span id={why} className="row-menu-why">{it.reason}</span>}
+        {why && <span id={why} className="row-menu-why text-muted xs">{it.reason}</span>}
       </button>
     );
   };

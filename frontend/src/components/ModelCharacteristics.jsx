@@ -133,7 +133,7 @@ function BLivesCard({ life, level, pending, unit, noun = "time", credible = fals
              label: B_NAMES[b.label] || b.label,
              value: <>{b.value != null ? `${formatNumber(b.value)}${u}`
                : b.between ? `${formatNumber(b.between[0])}–${formatNumber(b.between[1])}${u}` : "—"}
-               {b.value != null && also(b.value) && <span className="friendly-unit">{also(b.value)}</span>}</>,
+               {b.value != null && also(b.value) && <span className="friendly-unit text-muted xs">{also(b.value)}</span>}</>,
              bound: spread ? (across(b) ? `${across(b)}${u} · ${SPREAD_LABEL}` : null)
                : b.lower != null ? lowerBound(`${formatNumber(b.lower)}${u}`, level, credible)
                : pending ? "…" : b.lower_note ? "no bound" : null,
@@ -210,7 +210,7 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
     rows = [[
       "mean",
       answer.kind === "restricted" ? `Mean to ${withUnit(answer.tau)}` : "Mean life (MTTF)",
-      <>{withUnit(answer.value)}{meanAlso && <span className="friendly-unit">{meanAlso}</span>}</>,
+      <>{withUnit(answer.value)}{meanAlso && <span className="friendly-unit text-muted xs">{meanAlso}</span>}</>,
       lower,
       null,
     ]];
@@ -251,7 +251,7 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
           </div>
         )}
         {life && (
-          <div className="model-chars-what">
+          <div className="model-chars-what text-muted sm">
             {answer.kind !== "none" && <p>
               {answer.kind === "restricted"
                 ? "The average time to failure, counting only up to that time: some units were still running at the end of the data, so the full mean can't be estimated. Move the time to see how the mean grows."

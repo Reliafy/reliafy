@@ -385,7 +385,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
         </span>
       </div>
       {job && (
-        <p className="rbd-job-status" role="status" aria-live="polite">
+        <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">
           {job.status === "running" ? "Searching the intervals…" : job.queue_position > 0 ? `Queued — ${job.queue_position} ahead of you…` : "Queued — you're next…"}
         </p>
       )}

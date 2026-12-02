@@ -158,7 +158,7 @@ function RepairCard({ rest, level }) {
            facts={[{
              key: "restores",
              label: rest.ratio != null ? "Gap ratio" : rest.parameter === "q"
-               ? <>Restores <span className="gof-sub">1 − q, q = {formatNumber(rest.value, { sig: 3 })}</span></> : "Restores",
+               ? <>Restores <span className="text-muted xs">1 − q, q = {formatNumber(rest.value, { sig: 3 })}</span></> : "Restores",
              value: rest.ratio != null ? ratioText(rest.ratio) : pct(shownEffectiveness(rest)),
              bound: shown ? `${shown} · ${level} two-sided` : null,
              title: `${rest.sentence} ${rest.scale || ""}`,
@@ -217,8 +217,8 @@ export function CausesSide({ r, chosen, onChoose }) {
                     aria-pressed={c === current} onClick={() => onChoose(c.label)}>
               <span className="rec-cause-k"><span className="rec-dot" style={{ background: COLORWAY[k % COLORWAY.length] }} />{c.label}</span>
               <span className="rec-cause-v">
-                <span className="pnl-v">{c.failures} <span className="gof-sub">({pct(c.share)})</span></span>
-                {c.fit && <span className="pnl-b">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
+                <span className="pnl-v">{c.failures} <span className="text-muted xs">({pct(c.share)})</span></span>
+                {c.fit && <span className="pnl-b text-muted xs">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
               </span>
             </button>
           ))}
@@ -230,7 +230,7 @@ export function CausesSide({ r, chosen, onChoose }) {
           <div>{reading.text}</div>
         </div>
       )}
-      <p className="life-method">
+      <p className="life-method text-muted xs">
         {bc.model || "Crow-AMSAA per cause"}{bc.aic != null ? ` · AIC ${formatNumber(bc.aic, { sig: 5 })} (not comparable with the all-failures AIC)` : ""}.
         {bc.note ? ` ${bc.note}` : ""} Choose a cause to see its {ciPct(r)} band.
       </p>

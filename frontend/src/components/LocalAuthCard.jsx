@@ -14,9 +14,9 @@ export default function LocalAuthCard({ title, sub, children, foot }) {
           <span className="brand-name">Reliafy</span>
         </div>
         <h1 className="login-h1">{title}</h1>
-        {sub && <p className="login-sub">{sub}</p>}
+        {sub && <p className="login-sub text-muted">{sub}</p>}
         {children}
-        {foot && <p className="login-legal">{foot}</p>}
+        {foot && <p className="login-legal text-muted xs">{foot}</p>}
       </div>
     </div>
   );

@@ -49,7 +49,7 @@ function Verdict({ check }) {
       <span className="checks-title">
         <Chip tone={TONE[check.tone] || "neutral"}>{check.title}</Chip>
       </span>
-      <p className="vread">{check.reading}</p>
+      <p className="vread text-muted sm">{check.reading}</p>
     </div>
   );
 }
@@ -60,11 +60,11 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
 
   let body;
   if (loading) {
-    body = <div className="vrow"><p className="vread">Running the checks…</p></div>;
+    body = <div className="vrow"><p className="vread text-muted sm">Running the checks…</p></div>;
   } else if (!d || error) {
     body = (
       <div className="vrow">
-        <p className="vread"><b>Not available.</b> {error ? "The checks couldn't be loaded." : "Not run for this model."}</p>
+        <p className="vread text-muted sm"><b>Not available.</b> {error ? "The checks couldn't be loaded." : "Not run for this model."}</p>
       </div>
     );
   } else {
@@ -76,17 +76,17 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
           <div className="vrow-head">
             <span className="vkey">
               Proportional hazards
-              <span className="vterm">{!ph.available && rob && rob.reason === ph.reason ? "test and robust errors" : "Grambsch-Therneau test"}</span>
+              <span className="vterm text-muted xs">{!ph.available && rob && rob.reason === ph.reason ? "test and robust errors" : "Grambsch-Therneau test"}</span>
             </span>
             {ph.available && <span className="vval">p {ph.global.p < 0.001 ? "" : "= "}{fmtP(ph.global.p)}</span>}
           </div>
           {ph.available ? (
             <>
               <Verdict check={ph} />
-              {ph.source_note && <div className="vsub">{ph.source_note}</div>}
+              {ph.source_note && <div className="vsub text-muted xs">{ph.source_note}</div>}
             </>
           ) : (
-            <p className="vread">{(ph.reason || "Not available.").replace(/^Not available:\s*/, "")}</p>
+            <p className="vread text-muted sm">{(ph.reason || "Not available.").replace(/^Not available:\s*/, "")}</p>
           )}
         </div>
         {/* Said once: a stratified fit has neither, for the same reason. */}
@@ -95,13 +95,13 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
             <div className="vrow-head">
               <span className="vkey">
                 Robust standard errors
-                <span className="vterm">{rob.cluster ? `clustered by ${rob.cluster}` : "sandwich"}</span>
+                <span className="vterm text-muted xs">{rob.cluster ? `clustered by ${rob.cluster}` : "sandwich"}</span>
               </span>
               {rob.available && rob.max_change != null && (
                 <span className="vval">{Math.abs(rob.max_change) < 0.005 ? "same" : `up to ${Math.round(Math.abs(rob.max_change) * 100)}% apart`}</span>
               )}
             </div>
-            {rob.available ? <Verdict check={rob} /> : <p className="vread">{rob.reason}</p>}
+            {rob.available ? <Verdict check={rob} /> : <p className="vread text-muted sm">{rob.reason}</p>}
           </div>
         )}
         {d.strata && (
@@ -110,7 +110,7 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
               <span className="vkey">Strata</span>
               <span className="vval">{d.strata.column}</span>
             </div>
-            <p className="vread">{d.strata.reading}</p>
+            <p className="vread text-muted sm">{d.strata.reading}</p>
           </div>
         )}
         {d.ties && (
@@ -119,7 +119,7 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
               <span className="vkey">Tied failure times</span>
               <span className="vval">{d.ties.label}</span>
             </div>
-            <p className="vread">{d.ties.reading}</p>
+            <p className="vread text-muted sm">{d.ties.reading}</p>
           </div>
         )}
         {(ph.available || rob?.available) && (
@@ -249,7 +249,7 @@ function ResidualPlots({ path, ph, unit }) {
             return (
               <div className="resid-panel" key={s.covariate}>
                 <p className="resid-name">{s.covariate}</p>
-                <p className="resid-p">
+                <p className="resid-p text-muted xs">
                   Coefficient {formatNumber(s.coef, { sig: 3 })}
                   {p != null && <> · test p {p < 0.001 ? "" : "= "}{fmtP(p)}</>}
                 </p>

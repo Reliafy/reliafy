@@ -29,11 +29,11 @@ export default function CompetingRisksStep({ options, value, onChange, columns, 
         <Select value={selected?.id} onChange={onChange}
                 options={options.map((o) => ({ value: o.id, label: o.name }))} />
       </Field>
-      {selected && <p className="dist-blurb">{selected.blurb}</p>}
+      {selected && <p className="dist-blurb text-muted">{selected.blurb}</p>}
       <Field className="cr-group-field" label="Compare groups (optional)">
         <Select value={mapping.g || ""} onChange={(g) => onMapping({ ...mapping, g })} options={groupOptions} />
       </Field>
-      <p className="dist-blurb">
+      <p className="dist-blurb text-muted">
         Pick a column such as site or supplier: Gray's test then asks whether each mode's chance differs
         between its groups.
       </p>

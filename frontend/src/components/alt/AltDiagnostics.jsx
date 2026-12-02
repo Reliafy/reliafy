@@ -148,9 +148,9 @@ function CompareTable({ diag, unit }) {
           <tr key={r.name} className={r.current ? "current" : undefined}>
             <td>
               {r.name}
-              {r.current && <span className="gof-sub"> · this model</span>}
+              {r.current && <span className="text-muted xs"> · this model</span>}
               {!r.current && !r.life_model_id && (
-                <span className="gof-sub" title={NOT_OFFERED[r.name] || "A form the library compares against; Reliafy doesn't fit it as a model."}>
+                <span className="text-muted xs" title={NOT_OFFERED[r.name] || "A form the library compares against; Reliafy doesn't fit it as a model."}>
                   {" "}· for comparison only
                 </span>
               )}

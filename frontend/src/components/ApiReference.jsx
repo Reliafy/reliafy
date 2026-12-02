@@ -38,9 +38,9 @@ function Fields({ title, rows }) {
           {rows.map((r) => (
             <tr key={r.name}>
               <td><code>{r.name}</code></td>
-              <td className="api-ptype">{r.type}</td>
+              <td className="api-ptype text-muted xs">{r.type}</td>
               <td className={"api-preq " + (r.req ? "yes" : "no")}>{r.req ? "required" : "optional"}</td>
-              <td className="api-pdesc">{r.desc}</td>
+              <td className="api-pdesc text-muted sm">{r.desc}</td>
             </tr>
           ))}
         </tbody>
@@ -100,7 +100,7 @@ function ClientFn({ sig, endpoint, desc, params, returns, fold = false }) {
   const head = (
     <div className="api-ep-head api-fn-head">
       <code className="api-path api-sig">{sig}</code>
-      {endpoint && <span className="api-maps">{endpoint}</span>}
+      {endpoint && <span className="api-maps text-muted xs">{endpoint}</span>}
     </div>
   );
   return (
@@ -134,7 +134,7 @@ function ClientDocs() {
 
 from reliafy import Client
 rf = Client(token="rlf_...")      # or RELIAFY_TOKEN, or the token saved by \`reliafy login\``}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>
           Version 0.3 needs a Reliafy server with the tools API: reliafy.com has it from this
           release; a self-hosted server needs a build where <code>GET /api/v1/tools</code> answers.
@@ -165,7 +165,7 @@ rf.call("analyse", "rbd", rbd_id="…", simulate=True, wait=True)
 
 rf.tools()     # the tools and actions you may call (GET /api/v1/tools)
 rf.spec()      # the OpenAPI spec`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Shortcuts: <code>rf.list(kind)</code>, <code>rf.get(kind, id)</code>, <code>rf.fit(data, distribution=…, censored=…)</code>, <code>rf.reliability(model_id, times)</code>, <code>rf.guide(topic)</code>, <code>rf.wait(job_id)</code>.</li>
         <li><code>reliafy.call(tool, action, **args)</code> does the same with the configured token.</li>
         <li>A refused call raises <code>reliafy.ReliafyError</code> with <code>status</code> (the HTTP status) and <code>detail</code> (what Reliafy said).</li>
@@ -348,7 +348,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
         returns={`{ "fleet": {id, name, model_id}, "forecast": {status, method, periods, expected_failures, …} }`}
       />
 
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Errors raise <code>reliafy.ReliafyError</code>; reads/writes are scoped to your own data.</li>
         <li>Full request and response field tables are on <Link className="evidence-link" to={apiDocsPath("v1-routes")}>Original routes and ingest</Link>.</li>
       </ul>
@@ -365,7 +365,7 @@ function HttpDocs({ base }) {
         exactly as before, with the same token and scopes. For anything new, use{" "}
         <Link className="evidence-link" to={apiDocsPath("tools")}>the tools API</Link>: it covers all of these and much more.
       </p>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Bodies are JSON; the ingest routes also take raw CSV (<code>Content-Type: text/csv</code>).</li>
         <li>Open a route for its fields, an example and its response.</li>
         <li>Errors: <code>422</code> (bad input, with a message), <code>404</code> (unknown or someone else’s id), <code>401</code> (bad token), <code>403</code> (the token lacks the scope), <code>429</code> (over 120 requests a minute).</li>
@@ -569,7 +569,7 @@ function HttpDocs({ base }) {
   --data-binary @meter_readings.csv          # name,current_use,read_at`}
         returns={`{ "fleet": "…", "updated_items": 8, "forecast": { … }, "alerts_fired": 0 }`}
       />
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>
           <b>Usage-rate estimate.</b> Each reading at least a day after the previous one updates the item's
           estimated usage per period: Δuse ÷ elapsed periods, smoothed (EWMA, α = 0.3). Elapsed time is
@@ -737,7 +737,7 @@ reliafy models list`}</Code>
         {API_DOCS_PAGES.filter((p) => p.slug).map((p) => (
           <Link key={p.slug} className="api-docs-card" to={apiDocsPath(p.slug)}>
             <b>{p.label}</b>
-            <span>{p.slug === "tools" ? count : ""}{p.blurb}</span>
+            <span className="text-muted sm">{p.slug === "tools" ? count : ""}{p.blurb}</span>
           </Link>
         ))}
       </div>
@@ -760,15 +760,15 @@ function Authentication({ base }) {
           <tbody>
             <tr>
               <td><code>read</code></td>
-              <td className="api-pdesc">Reads and calculations: the tools that change nothing (<code>guide</code>, <code>get</code>, <code>list</code>, the analysis tools, <code>strategy</code>, <code>upgrade_link</code>).</td>
+              <td className="api-pdesc text-muted sm">Reads and calculations: the tools that change nothing (<code>guide</code>, <code>get</code>, <code>list</code>, the analysis tools, <code>strategy</code>, <code>upgrade_link</code>).</td>
             </tr>
             <tr>
               <td><code>write</code></td>
-              <td className="api-pdesc">Everything that saves, changes, shares or deletes (<code>models</code>, <code>datasets</code>, <code>rbd</code>, <code>uploads</code>, <code>sharing</code>, <code>fleet</code>), and photo uploads.</td>
+              <td className="api-pdesc text-muted sm">Everything that saves, changes, shares or deletes (<code>models</code>, <code>datasets</code>, <code>rbd</code>, <code>uploads</code>, <code>sharing</code>, <code>fleet</code>), and photo uploads.</td>
             </tr>
             <tr>
               <td><code>ingest</code></td>
-              <td className="api-pdesc">Push data only (“Push data” in the app): the ingest routes and model import. An ingest-only token can never read your analyses.</td>
+              <td className="api-pdesc text-muted sm">Push data only (“Push data” in the app): the ingest routes and model import. An ingest-only token can never read your analyses.</td>
             </tr>
           </tbody>
         </table>
@@ -779,7 +779,7 @@ function Authentication({ base }) {
       </p>
 
       <h2 id="limits">Limits and errors</h2>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li><b>Rate limit:</b> 120 requests a minute per account. Ingest routes take at most 5,000 rows a request.</li>
         <li>Calls are gated exactly as over the Claude connector: Pro accounts get every tool with no monthly allowance, and a few heavy calculations can run at once per account.</li>
         <li>Every refusal is JSON, <code>{`{"detail": "…"}`}</code>, said plainly.</li>
@@ -799,7 +799,7 @@ function Authentication({ base }) {
             ].map(([code, text]) => (
               <tr key={code}>
                 <td><code>{code}</code></td>
-                <td className="api-pdesc">{text}</td>
+                <td className="api-pdesc text-muted sm">{text}</td>
               </tr>
             ))}
           </tbody>
@@ -892,12 +892,12 @@ function LiveToolList({ specUrl }) {
         <details className="api-tool" key={t.name}>
           <summary>
             <code>{t.name}</code>
-            <span className="api-tool-meta">
+            <span className="api-tool-meta text-muted xs">
               {t.actions[0].action ? `${t.actions.length} action${t.actions.length === 1 ? "" : "s"}` : t.actions[0].summary}
               {" · "}{t.scope}
             </span>
           </summary>
-          <ul className="api-list">
+          <ul className="api-list text-muted sm">
             {t.actions.map((a) => (
               <li key={a.path}>
                 <code className="api-path" title={`POST ${a.path}`}>{a.action ? <b>{a.action}</b> : `POST ${a.path}`}</code>
@@ -972,7 +972,7 @@ reliafy import rbd plant.xml          # the same three steps
 reliafy upload bearings.xlsx --name Bearings
 reliafy upload --notation "120, 310, [400, 450], 1000+" --name Seals --unit hours   # a few lives typed in`}
       />
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li><code>PUT /api/uploads/{"{upload_id}"}?t=…</code> (or <code>POST</code> with the raw body) — no sign-in: the link’s token is the credential. It works once and expires after 15 minutes. Answers <code>{`{ upload_id, size, sha256, detected_format }`}</code>.</li>
         <li>Errors: <code>404</code> (no such upload, or a wrong token), <code>409</code> (already used), <code>410</code> (expired), <code>413</code> (over the size limit — 30 MB at most), <code>429</code> (too many attempts).</li>
         <li>Uploads are private to you, are never served back, and are deleted once imported or after an hour.</li>
@@ -1011,7 +1011,7 @@ function CliDocs() {
 reliafy login                     # asks for your token and saves it
 reliafy whoami                    # your account and plan
 reliafy logout                    # forget the saved token`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>
           <code>reliafy login</code> saves the token in <code>~/.config/reliafy/config.json</code>{" "}
           (<code>%APPDATA%\reliafy</code> on Windows; set <code>RELIAFY_CONFIG_DIR</code> to choose),
@@ -1029,7 +1029,7 @@ reliafy analyse optimal_replacement --distribution-id weibull \\
     --planned-cost 200 --unplanned-cost 1500
 reliafy models list
 reliafy call get model --args '{"id": "MODEL_ID"}'`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Values are read as their argument’s type: text, numbers, <code>true</code>/<code>false</code>, JSON for lists and objects (<code>--times 100,500,1000</code> works too). <code>@file</code> reads a file.</li>
         <li><code>--args '{"{…}"}'</code> gives every argument as one JSON object.</li>
         <li>Long jobs are waited for; <code>--no-wait</code> prints the <code>job_id</code> instead.</li>
@@ -1052,7 +1052,7 @@ reliafy mission create --position POSITION_ID --name "10 flight-hour sortie" --l
   --hours-called "flight hours" --phase Take-off:0.2 --phase Transit:2 --phase Survey:5.6 \\
   --phase Return:2 --phase Landing:0.2       # a mission on a position (Reliafy Maintenance users)
 reliafy mission get RBD_ID                     # its chance of completing and the failures to expect`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li><code>reliafy fit</code> never guesses what a flag column means: Reliafy reads 0 = failed, 1 = still running. If yours is 1 = failed, add <code>--c-invert</code>.</li>
         <li>Reliafy Maintenance users also have <code>reliafy ingest readings</code>, <code>reliafy photo link|move|unlink</code>, and <code>reliafy document add FILE.pdf --to ID</code> / <code>reliafy document get ID -o FILE.pdf</code> for PDFs.</li>
         <li><code>reliafy mission create</code> changes the mission already on the position with the same <code>--ref</code> (or, with no ref, the same name), so running it again never makes a second one. <code>reliafy mission list --position ID</code> lists them.</li>
@@ -1222,7 +1222,7 @@ function McpDocs({ tokenNote }) {
         <Code>{`curl -X PUT --data-binary @plant.rsgz \\
   -H "Content-Type: application/octet-stream" \\
   "${base}/api/uploads/UPLOAD_ID?t=TOKEN"`}</Code>
-        <ul className="api-list">
+        <ul className="api-list text-muted sm">
           <li>The link works once, expires after 15 minutes and takes at most 30 MB. Its answer, errors and privacy: <Link className="evidence-link" to={apiDocsPath("files")}>Files and photos</Link>.</li>
           <li>The upload URL points straight at Reliafy’s app service, which is fastest. Some sandboxes and corporate proxies refuse that host (for example <code>CONNECT tunnel failed, response 403</code>). For those, <code>change upload_create</code> also returns <code>url_fallback</code> (with a ready <code>curl_fallback</code>): the same link on reliafy.com. Send the same PUT there once. It’s slower for large files. A PUT that a proxy refused never reached Reliafy, so the link is still unused.</li>
           <li>If Claude’s environment can’t reach either URL (no network), small text files (up to 200 KB) can be pasted instead — CSV into <code>change dataset_upload</code> or <code>change rbd_upload_outage_log</code>, Open-PSA or Galileo text into <code>change import_rbd</code>. Other files of up to a few hundred KB (an Excel workbook, a BlockSim project) can go through the MCP connection itself with <code>change upload_send_part</code>: base64 parts into the same upload, checked against the file’s SHA-256. An FMEA / RCM worksheet goes onto a position’s RCM with <code>change import_excel</code> (target <code>rcm</code> and a <code>position_id</code>). Anything larger is uploaded in the app.</li>
@@ -1240,9 +1240,9 @@ function McpDocs({ tokenNote }) {
             <details className="api-tool" key={name}>
               <summary>
                 <code>{name}</code>
-                <span className="api-tool-meta">{desc}</span>
+                <span className="api-tool-meta text-muted xs">{desc}</span>
               </summary>
-              <ul className="api-list">
+              <ul className="api-list text-muted sm">
                 {actions.map(([action, text]) => (
                   <li key={action}><code>{action}</code> — {text}</li>
                 ))}
@@ -1251,11 +1251,11 @@ function McpDocs({ tokenNote }) {
           ) : (
             <div className="api-tool api-tool-flat" key={name}>
               <code>{name}</code>
-              <span className="api-tool-meta">{desc}</span>
+              <span className="api-tool-meta text-muted xs">{desc}</span>
             </div>
           )))}
         </div>
-        <ul className="api-list">
+        <ul className="api-list text-muted sm">
           <li>Censoring follows Reliafy’s convention: <b>0 = failed</b>, <b>1 = still running</b>. Data coded the other way round can be fitted with the inverted-flags option.</li>
           <li>Reading and calculating tools (<code>guide</code>, <code>get</code>, <code>list</code> and <code>analyse</code>) are marked read-only; <code>change</code>, which saves, changes, shares or deletes in your workspace, is marked as a write, so Claude asks before running them, and deletes only what you ask it to, after confirming by name.</li>
           <li>Errors: <code>401</code> (not signed in, or a missing, expired or revoked token), <code>403</code> (an API token whose owner isn’t on Pro — tokens are Pro-only; a signed-in Claude connection without Pro connects, and each tool says it needs Pro), <code>429</code> (over 120 requests/minute), <code>503</code> (the MCP connector isn’t switched on — it’s available on request).</li>
@@ -1271,7 +1271,7 @@ function ApiDocsNav({ page }) {
   return (
     <nav className="api-docs-nav" aria-label="API docs pages">
       <label className="api-docs-select">
-        <span>Page</span>
+        <span className="text-muted sm">Page</span>
         <Select value={apiDocsPath(page)} onChange={(e) => navigate(e.target.value)}>
           {API_DOCS_PAGES.map((p) => (
             <option key={p.slug} value={apiDocsPath(p.slug)}>{p.label}</option>
@@ -1301,13 +1301,13 @@ function PrevNext({ page }) {
     <div className="api-docs-pager">
       {prev ? (
         <Link className="api-docs-prev" to={apiDocsPath(prev.slug)}>
-          <span>Previous</span>
+          <span className="text-muted xs">Previous</span>
           <b>{prev.label}</b>
         </Link>
       ) : <span />}
       {next && (
         <Link className="api-docs-next" to={apiDocsPath(next.slug)}>
-          <span>Next</span>
+          <span className="text-muted xs">Next</span>
           <b>{next.label}</b>
         </Link>
       )}

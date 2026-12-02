@@ -47,7 +47,7 @@ export default function UnsavedFitReminder() {
     <section className="card unsaved-fit" aria-label="Unsaved fit">
       <div className="unsaved-fit-text">
         <b>You left a fit without saving it</b>
-        <span>{fit.name} · {relativeTime(fit.at)}</span>
+        <span className="text-muted sm">{fit.name} · {relativeTime(fit.at)}</span>
       </div>
       <div className="unsaved-fit-actions">
         {canSaveAgain(fit) ? (

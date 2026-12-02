@@ -14,14 +14,12 @@
 .mission-phase-result { flex: 1 1 12rem; font-size: var(--fs-13); font-variant-numeric: tabular-nums; min-width: 0; }
 .mission-phase-tools { display: inline-flex; gap: var(--space-0-5); margin-left: auto; }
 .mission-phase-tools button { min-width: 36px; min-height: 36px; }
-.mission-phase-line { margin: var(--space-1) 0 0; font-size: var(--fs-12); color: var(--text-secondary); overflow-wrap: anywhere; }
-.mission-sub { color: var(--text-secondary); font-weight: 400; }
+.mission-phase-line { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 .mission-phase-body { margin-top: var(--space-2); display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; min-width: 0; }
 .mission-phase-body > * { max-width: 100%; }
 .mission-phase-body > section { width: 100%; }
 .mission-k { margin: 0 0 var(--space-1-5); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
 .mission-feeds { font-size: var(--fs-12); display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.mission-feeds-what { color: var(--text-secondary); }
 .mission-feeds ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .mission-feeds li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-0-5) var(--space-2); min-width: 0; }
 .mission-feed-label { font-weight: 600; overflow-wrap: anywhere; }
@@ -47,7 +45,7 @@
 .mission-grid-scroll select, .mission-grid-scroll .sel-trigger { min-height: 36px; font-size: var(--fs-13); }
 .mission-grid-scroll td.is-standby select, .mission-grid-scroll td.is-standby .sel-trigger { font-style: italic; }
 .mission-grid-scroll td.is-off select, .mission-grid-scroll td.is-off .sel-trigger { color: var(--text-secondary); }
-.mission-grid-key { margin: 0; display: flex; flex-direction: column; gap: var(--space-0-5); font-size: var(--fs-12); color: var(--text-secondary); }
+.mission-grid-key { margin: 0; display: flex; flex-direction: column; gap: var(--space-0-5); }
 .mission-grid-key > div { display: flex; flex-wrap: wrap; gap: 0 var(--space-1-5); }
 .mission-grid-key dt { font-weight: 600; color: var(--text, inherit); }
 .mission-grid-key dd { margin: 0; }
@@ -58,7 +56,7 @@
 .mission-ph-most { border-color: var(--danger-border); background: var(--danger-bg); }
 .mission-ph-do { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1-5); }
 .mission-ph-do button { min-height: 32px; vertical-align: baseline; }
-.mission-ph-also, .mission-ph-out { margin: 0; color: var(--text-secondary); }
+.mission-ph-also, .mission-ph-out { margin: 0; }
 .mission-grid-scroll tbody th .chip { margin-left: var(--space-1); font-weight: 400; }
 /* A plain life model's mission: its length and the age it starts at, then the answer. */
 .mission-simple { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-6); min-width: 0; }
@@ -87,10 +85,9 @@
 .mission-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
 .mission-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin: 0; }
 .mission-figure b { font-size: var(--fs-24); line-height: var(--lh-24); font-weight: 600; font-variant-numeric: tabular-nums; }
-.mission-figure-sub { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 /* How a block's changing covariate is applied (CovariateMethod), under the chance. */
 .mission-method { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
-.mission-assumed { margin: var(--space-3) 0 0; padding-left: var(--space-4); color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
+.mission-assumed { margin: var(--space-3) 0 0; padding-left: var(--space-4); }
 .mission-plan { margin-top: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .mission-blocked-list { margin: 0; padding-left: var(--space-4); }
 
@@ -115,4 +112,3 @@
 .mission-plan ul { margin: 0; }
 /* A standby cell's "Chance it starts" (MissionBlockGrid), under the state. */
 .mission-grid-start { display: flex; align-items: center; gap: var(--space-1-5); margin-top: var(--space-1); white-space: nowrap; }
-.mission-grid-start-k { color: var(--text-secondary); font-size: var(--fs-12); line-height: var(--lh-12); }

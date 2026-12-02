@@ -264,7 +264,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
                 ))}
               </div>
               {preview.notes?.length > 0 && (
-                <ul className="outage-notes">
+                <ul className="outage-notes text-muted sm">
                   {preview.notes.map((n, i) => <li key={i}>{n}</li>)}
                 </ul>
               )}
@@ -443,7 +443,7 @@ function Ranking({ history }) {
             <span className="rbd-avail-bar-track">
               <span className="rbd-avail-bar-fill" style={{ width: `${Math.round((c.share || 0) * 100)}%` }} />
             </span>
-            <span className="rbd-avail-bar-pct">{pct(c.share || 0, 1)}</span>
+            <span className="rbd-avail-bar-pct text-muted sm">{pct(c.share || 0, 1)}</span>
           </div>
         ))}
       </div>
@@ -574,7 +574,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                 Use on the ticked blocks
               </button>
               {applied != null && (
-                <span className="rbd-saved-note">
+                <span className="rbd-saved-note text-muted sm">
                   Put on {applied} block{applied === 1 ? "" : "s"} in the builder — save the diagram to keep them.
                 </span>
               )}
@@ -594,7 +594,7 @@ function HistoryView({ history, labels }) {
     <div className="rbd-avail">
       <div className="rbd-avail-hero">
         <div className="rbd-avail-big">{pct(k.availability, 3)}</div>
-        <div className="rbd-avail-cap">
+        <div className="text-muted sm">
           Observed availability over {formatNumber(k.window, { sig: 4 })}
           {u}
           {history.window_dates ? ` (${when(history.window_dates.start)} to ${when(history.window_dates.end)})` : ""}
@@ -611,7 +611,7 @@ function HistoryView({ history, labels }) {
       <OutageTable history={history} />
       <Ranking history={history} />
       {history.notes?.length > 0 && (
-        <ul className="outage-notes">
+        <ul className="outage-notes text-muted sm">
           {history.notes.map((n, i) => <li key={i}>{n}</li>)}
         </ul>
       )}

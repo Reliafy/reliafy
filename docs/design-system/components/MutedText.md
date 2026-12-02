@@ -23,6 +23,6 @@ Pick the size for the spot, not the words: the same sentence is `sm` inside a de
 
 ## Retired
 
-`muted-line`, `hint`, `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note`, `ds-hint`, `muted` and `lib-date` (December 2026), and their CSS. `frontend/src/components/mutedTextGuard.test.js` fails on any of them in a component or a stylesheet, on a rule round `.text-muted` that sets its colour or size, and on more `color: var(--text-secondary)` declarations in a stylesheet than `mutedTextGuard.baseline.json` allows (it may only shrink).
+`muted-line`, `hint`, `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note`, `ds-hint`, `muted` and `lib-date` (December 2026), and their CSS. `frontend/src/components/mutedTextGuard.test.js` fails on any of them in a component or a stylesheet, on a rule round `.text-muted` that sets its colour or size, and on a grey text colour (`color: var(--text-secondary)` or `var(--text-tertiary)`) in any stylesheet that isn't on the component allow-list in `mutedTextGuard.baseline.json`, or above its count there. The list holds component stylesheets whose own parts are grey (a table header, a field label, a fact key, a tab, a chip, an icon, a disabled or dimmed state), each with its reason; grey words anywhere else are `text-muted` on the element.
 
 Source: `frontend/src/text.css`.

@@ -233,7 +233,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
           <div className="decision-apply">
             {(failed || !canSave) && (
               failed ? <InlineError id={`${id}-why`} className="decision-why">{failed}</InlineError>
-                : <p className="decision-why" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
+                : <p className="decision-why text-muted sm" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
             )}
             <button onClick={save} disabled={!canSave || saving} aria-busy={saving || undefined}
                     aria-describedby={failed || !canSave ? `${id}-why` : undefined}>
@@ -248,7 +248,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
         <ChoiceChips label="Would the crew notice the failure on its own?" value={hiddenKey}
                      onChange={(v) => setHidden(v === "hidden")}
                      options={evidentHidden.map((c) => ({ value: c.id, label: c.label }))} />
-        {hiddenOpt && <p className="option-hint">{hiddenOpt.hint}</p>}
+        {hiddenOpt && <p className="option-hint text-muted xs">{hiddenOpt.hint}</p>}
       </div>
 
       <div className="decision-step">
@@ -258,7 +258,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
         <ChoiceChips label={hidden ? "What would the multiple failure do?" : "Consequence of failure"} value={consequence}
                      onChange={setConsequence}
                      options={options.consequences.filter((c) => c.id !== "hidden").map((c) => ({ value: c.id, label: c.label }))} />
-        <p className="option-hint">
+        <p className="option-hint text-muted xs">
           {consequenceOpt
             ? [consequenceOpt.hint, consequenceOpt.worth_doing].filter(Boolean).join(" ")
             : hidden
@@ -287,7 +287,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                        onChange={(v) => { if (v) setUse(v); }} />
           {existingTask && (
             available === null ? <Loading inline as="p" label="Reading the tasks…" />
-              : available.length === 0 ? <p className="option-hint">No other task on this position or above it: choose New task.</p>
+              : available.length === 0 ? <p className="option-hint text-muted xs">No other task on this position or above it: choose New task.</p>
                 : (
                   <>
                     <Select value={picked} onChange={setPicked} ariaLabel="Existing task" placeholder="Choose a task…"
@@ -295,7 +295,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                               value: t.id,
                               label: `${t.name}${t.interval ? ` · every ${t.interval} ${t.unit || ""}`.trimEnd() : ""}${t.position?.id && t.position.id !== mode.position_id ? ` · on ${t.position.name}` : ""}`,
                             }))]} />
-                    <p className="option-hint">It keeps its own interval and cost for every failure mode it serves.</p>
+                    <p className="option-hint text-muted xs">It keeps its own interval and cost for every failure mode it serves.</p>
                   </>
                 )
           )}
@@ -338,10 +338,10 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               </Field>
             )}
           </div>
-          {sharedNote && outcome !== "rtf" && <p className="option-hint decision-shared" id={`${id}-shared`} role="note">{sharedNote}</p>}
-          {check.notice && <p className="option-hint decision-notice" role="note">{check.notice}</p>}
+          {sharedNote && outcome !== "rtf" && <p className="option-hint text-muted xs decision-shared" id={`${id}-shared`} role="note">{sharedNote}</p>}
+          {check.notice && <p className="option-hint text-muted xs decision-notice" role="note">{check.notice}</p>}
           {fields.includes("interval") && expectedEvidence && (
-            <p className="option-hint">
+            <p className="option-hint text-muted xs">
               Use the same time unit as the linked analysis — mismatched units
               resolve as inconclusive.
             </p>
@@ -378,7 +378,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               );
             })}
           </div>
-          <p className="option-hint">
+          <p className="option-hint text-muted xs">
             A combination of tasks: a regular inspection plus a fixed-time replacement, say. Only where no single task
             makes the risk tolerable and the failure could hurt someone or harm the environment.
             Each task is scheduled on its own, and one kind can come more than once (a weekly top-up and an annual
@@ -413,7 +413,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               )}
               <Fold className="decision-extra-evidence" title="Evidence for this task (optional)"
                     summary={x.evidence ? "Linked" : ""} defaultOpen={!!x.evidence}>
-                <p className="option-hint">
+                <p className="option-hint text-muted xs">
                   Only when the decision's evidence (step 4) doesn't cover this task: a replacement analysis for a
                   fixed-interval task, say, beside a degradation model for the inspection.
                 </p>
@@ -434,7 +434,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
         <div className="decision-step">
           <label className="field-label">4. Link the evidence (optional)</label>
           {extras.some((x) => SCHEDULED.includes(x.outcome)) && (
-            <p className="option-hint">
+            <p className="option-hint text-muted xs">
               In a combination this evidence counts for every task it fits (a report or function notes fit any). A task
               it doesn't cover can link its own above; the decision shows as partly evidenced until each task has some.
             </p>
@@ -451,7 +451,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
 
       {/* The rationale is the failure mode's notes and rationale, under its title in the
           details: one place (Derryn, 9 Nov 2026), so no notes box here. */}
-      <p className="option-hint">Write why in the failure mode's Notes and rationale, under its title.</p>
+      <p className="option-hint text-muted xs">Write why in the failure mode's Notes and rationale, under its title.</p>
     </Modal>
   );
 }

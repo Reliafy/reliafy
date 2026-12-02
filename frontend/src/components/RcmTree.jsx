@@ -233,7 +233,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                               )}
                             </div>
                             {(mode.consequence || mode.effects || mode.notes) && (
-                              <div className="mode-detail">
+                              <div className="mode-detail text-muted xs">
                                 {/* The consequence is plain text: a mode row carries at most two
                                     chips, the decision and its evidence status (#311). */}
                                 {(mode.consequence || mode.effects) && (
@@ -247,7 +247,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                               </div>
                             )}
                             {(d?.summary || d?.reason || d?.artifact_name) && (
-                              <div className="mode-evidence" data-wt="rcm-evidence">
+                              <div className="mode-evidence text-muted xs" data-wt="rcm-evidence">
                                 {d.artifact_name && d.artifact_link_path && (
                                   <Link to={d.artifact_link_path} className="evidence-link">
                                     {d.artifact_name}

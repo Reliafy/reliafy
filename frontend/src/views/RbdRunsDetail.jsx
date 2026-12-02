@@ -157,14 +157,14 @@ export default function RbdRunsDetail() {
         id={run.run_id}
       >
         {inputs.diagram_changed_since && (
-          <p className="rbd-runs-note">The diagram has changed since this run. Re-run uses it as it was then.</p>
+          <p className="rbd-runs-note text-muted sm">The diagram has changed since this run. Re-run uses it as it was then.</p>
         )}
       </PageHeader>
 
       {error && <Callout tone="danger">{error}</Callout>}
 
       {(run.status === "queued" || run.status === "running") && (
-        <div className="card rbd-runs-pending" role="status" aria-live="polite">
+        <div className="card text-muted" role="status" aria-live="polite">
           {jobStatusLine(run)}
           {run.by?.you && (
             <div className="rbd-upgrade-actions">

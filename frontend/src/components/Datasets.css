@@ -5,8 +5,6 @@
 /* ---- List ------------------------------------------------------------------ */
 /* "Used by 2 models": a quiet fact, not a figure to compare. */
 .ds-used {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
   white-space: nowrap;
 }
 .ds-row-link { display: inline-flex; color: inherit; text-decoration: none; }
@@ -60,9 +58,6 @@
 /* Each column's type, under its name. */
 .table .pv-type {
   display: block;
-  font-size: var(--fs-12);
-  font-weight: 400;
-  color: var(--text-secondary);
 }
 /* A long model name shortens with an ellipsis instead of running into its chip. */
 .ds-model-row .ds-model-name {
@@ -142,8 +137,6 @@
 .ds-new .preview-wrap { max-height: none; margin-bottom: 0; }
 .ds-new-alt {
   margin: 0;
-  font-size: var(--fs-14);
-  color: var(--text-secondary);
   text-align: center;
 }
 .ds-file-line {
@@ -170,7 +163,6 @@
 .section-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-left: var(--space-3); }
 .section-tags .chip { font-size: var(--fs-12); padding: 1px var(--space-2); }
 .section-tags .linkish { font-size: var(--fs-12); }
-.ds-units { font-size: var(--fs-13); color: var(--text-secondary); }
 /* The breakdown after a dataset's first two facts wraps beneath them, so one
    long summary (interval data) can't stretch the column and push the page
    sideways. */
@@ -183,7 +175,7 @@
   border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: var(--space-1); text-align: left; }
 .ds-menu button { text-align: left; background: none; border: 0; box-shadow: none; min-height: 0; color: inherit; font-size: var(--fs-13); font-weight: 400; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
 .ds-menu button:hover, .ds-menu button:focus { background: var(--bg-subtle); }
-.ds-menu-h { font-size: var(--fs-12); font-weight: 400; color: var(--text-secondary); opacity: .75; padding: var(--space-2) var(--space-3) var(--space-0-5); pointer-events: none; }
+.ds-menu-h { padding: var(--space-2) var(--space-3) var(--space-0-5); pointer-events: none; }
 .ds-menu-h + button, .ds-menu-h ~ button:not(.ds-menu-del) { padding-left: var(--space-4); }
 .ds-menu-sep { height: 1px; background: var(--border); margin: var(--space-1) var(--space-1-5); }
 .ds-menu .ds-menu-del { color: var(--danger); }
@@ -193,7 +185,6 @@
   .section-tags { margin-left: 0; }
   .ds-units { font-size: var(--fs-12); }
 }
-.ds-tu { font-size: var(--fs-13); color: var(--text-secondary); }
 .ds-tu-none { color: var(--text-disabled); }
 
 /* The dataset page's fit action can be a long label ("Fit a non-repairable
@@ -211,7 +202,6 @@
 .ds-notation-rules { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; }
 .ds-notation-rule { display: grid; grid-template-columns: minmax(9em, auto) 1fr; gap: var(--space-3); }
 .ds-notation-rule dt, .ds-notation-rule dd { margin: 0; }
-.ds-notation-rule dd { color: var(--text-secondary); }
 .ds-notation-read { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .ds-notation-summary { font-size: var(--fs-16); line-height: var(--lh-16); }
 @media (max-width: 480px) {

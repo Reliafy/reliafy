@@ -2172,7 +2172,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         {/* In place first, when something is selected (#282); then anywhere. */}
         {inPlace && (
           <>
-            {inPlace.name && <p className="rbd-menu-note">Next to {inPlace.name}:</p>}
+            {inPlace.name && <p className="rbd-menu-note text-muted xs">Next to {inPlace.name}:</p>}
             {inPlace.items.map((i) => (
               <button key={i.key} className="ovm-item" disabled={!!i.reason} title={i.reason || i.title || undefined}
                       onClick={() => addInPlace(i.key)}>
@@ -2214,7 +2214,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           </button>
         ))}
         {repairable && (
-          <p className="rbd-menu-note">
+          <p className="rbd-menu-note text-muted xs">
             Greyed: not on repairable diagrams yet. For more units side by side, select a block and use New block beside it;
             for k of n, a voting node; for a spare that starts when needed, a standby group.
           </p>
@@ -2491,7 +2491,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           (tap a dot, then another). What an action did flashes in the toolbar,
           off the canvas, so it never covers the blocks it talks about. */}
       {(edges.length === 0 || unwired.length > 0) && (
-        <div className="rbd-hint" role="note">
+        <div className="rbd-hint text-muted sm" role="note">
           <span className="rbd-hint-mouse">
             {edges.length === 0 ? "Add blocks with + Add block · " : `${unwiredText(unwired.length)} · `}
             To connect: drag from a block's dot to another's, or select two blocks and press C · or right-click › Connect to

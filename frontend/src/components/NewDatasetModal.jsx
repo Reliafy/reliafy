@@ -78,7 +78,7 @@ function ListField({ f, v, onChange, disabled, placeholder, broadcast, bad }) {
   // The count sits at the label's end (aria-hidden there) and is read with the box.
   return (
     <Field id={id} className="ds-fieldwrap" label={FIELDS[f].label} title={FIELDS[f].title}
-           count={count ? <span id={`${id}-count`} className={"ds-listcount" + (bad ? " bad" : "")}>{count}</span> : null}>
+           count={count ? <span id={`${id}-count`} className={"ds-listcount text-muted xs" + (bad ? " bad" : "")}>{count}</span> : null}>
       <TextInput className="ds-listinput" value={v || ""} disabled={disabled}
                  placeholder={placeholder} spellCheck={false} aria-invalid={bad || undefined}
                  aria-describedby={count ? `${id}-count` : undefined}
@@ -480,7 +480,7 @@ export default function NewDatasetModal({
                 </span>
                 <span className="dz-big">Drop a CSV or Excel file here or <strong>click to browse</strong></span>
               </div>
-              <p className="ds-new-alt">
+              <p className="ds-new-alt text-muted">
                 No file? <button className="link" onClick={() => { setEnterMode("paste"); go("enter"); }}>Paste the data</button>
                 {" · "}
                 <button className="link" onClick={() => { setEnterMode("notation"); go("enter"); }}>Type it in</button>

@@ -86,7 +86,6 @@
 .rbd-plan-from a { font-weight: 400; font-size: var(--fs-12); }
 .rbd-plan-tree-task span { display: block; }
 .rbd-plan-treenote td { padding-top: 0; font-size: var(--fs-13); white-space: normal; }
-.rbd-plan-flag { color: var(--text-secondary); }
 .rbd-plan-edit-tree { font-weight: 600; }
 
 /* Sub-system blocks a repairable diagram can't take: said, with Expand. */
@@ -98,7 +97,7 @@
 .rbd-plan-pending { color: var(--warning-text); font-style: italic; }
 .rbd-plan-scroll small.rbd-plan-pending { display: block; white-space: normal; max-width: 12rem; }
 /* The duty a running-hours meter suggests, beside the block's own. */
-.rbd-plan-proposal { display: block; font-size: var(--fs-12); color: var(--text-secondary); }
+.rbd-plan-proposal { display: block; }
 .rbd-plan-proposal button.link { font-size: inherit; margin-left: var(--space-1-5); min-height: 24px; }
 /* Shutdowns read from the tree. */
 .rbd-plan-shuts { margin: var(--space-2) 0; font-size: var(--fs-13); line-height: var(--lh-13); }

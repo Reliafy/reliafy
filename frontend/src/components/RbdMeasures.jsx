@@ -171,7 +171,7 @@ export default function RbdMeasure({ graph, rbdId = null, measure, windowLen = n
     <div className="rbd-measure">
       {controls && <div className="rbd-improve-controls">{controls}</div>}
       {error && <Callout tone="danger">{error}</Callout>}
-      {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
+      {job && <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">{jobText(job)}</p>}
       {busy && !job && <p className="text-muted m-0" role="status">Working it out…</p>}
       {shown && !busy && <MeasureBody data={shown} unit={unit} colorOf={colorOf} onUseSteps={onUseSteps} />}
     </div>

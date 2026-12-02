@@ -424,7 +424,7 @@ function TreeRow({ row, tree, unit, u, crews, listId, open, onToggle, onChange, 
             {used?.crew ? <span className="text-muted sm"> · {used.crew}</span> : null}
             {others.length > 0 && <span className="text-muted sm"> · also on {pos.name}, not modelled: {others.map((t) => t.name).join(", ")}</span>}
             {[...tree.flags, ...tree.notes.filter((n) => !/a block takes one today/.test(n)), ...(tree.repair_missing ? [tree.repair_missing] : [])]
-              .map((t) => <span key={t} className="rbd-plan-flag"> {t}</span>)}
+              .map((t) => <span key={t} className="text-muted sm"> {t}</span>)}
             {pending.map((t) => <span key={t} className="rbd-plan-pending"> {t}</span>)}
           </span>
         </td>
@@ -444,7 +444,7 @@ function DutyProposal({ proposal, data, name, onChange }) {
   if (!proposal) return null;
   const same = hasDuty(data) ? Math.abs(Number(data.duty) - proposal.duty) < 0.0005 : proposal.duty >= 0.9995;
   return (
-    <small className="rbd-plan-proposal" title={`${proposal.words}, ${proposal.basis}`}>
+    <small className="rbd-plan-proposal text-muted xs" title={`${proposal.words}, ${proposal.basis}`}>
       Meter: {proposal.percent}%
       {!same && (
         <button type="button" className="link" onClick={() => onChange(setDuty(data, proposal.duty))}
@@ -474,7 +474,7 @@ function Shutdowns({ shutdowns, unit, onTreeLink }) {
               {s.blocks.length > 0 && (
                 <span className="text-muted sm"> · done at it: {s.blocks.map((b) => b.label + (b.older_than ? ` (if older than ${b.older_than.value} ${b.older_than.unit})` : "")).join(", ")}</span>
               )}
-              {s.flags.map((f) => <span key={f} className="rbd-plan-flag"> {f}</span>)}
+              {s.flags.map((f) => <span key={f} className="text-muted sm"> {f}</span>)}
               {s.pending && <span className="rbd-plan-pending"> {s.pending} Until then the results have no shutdowns.</span>}
             </li>
           );

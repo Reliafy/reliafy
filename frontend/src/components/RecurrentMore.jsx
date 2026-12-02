@@ -33,7 +33,7 @@ export default function RecurrentMore({ columns, mapping, onChange, windows = ""
           </Field>
         </div>
         {covariates && <Field as="fieldset" className="rec-map-cov"
-                                label={<>Covariates <span className="gof-sub">for proportional intensity</span></>}>
+                                label={<>Covariates <span className="text-muted xs">for proportional intensity</span></>}>
           {covariateCols.length > 0 ? (
             <span className="chip-row">
               {covariateCols.map((c) => (
@@ -48,7 +48,7 @@ export default function RecurrentMore({ columns, mapping, onChange, windows = ""
         {onWindowsChange && (
           typing ? (
             <Field className="rec-map-windows"
-                   label={<>Windows by hand <span className="gof-sub">one a line: system, start, end</span></>}>
+                   label={<>Windows by hand <span className="text-muted xs">one a line: system, start, end</span></>}>
               <TextArea rows={3} value={windows} placeholder={"P-01, 0, 3000\nP-01, 4000, 8760"}
                         onChange={(e) => onWindowsChange(e.target.value)} />
             </Field>

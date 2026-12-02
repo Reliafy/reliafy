@@ -12,7 +12,7 @@ export default function PreviewTable({ columns, rows, types = null, className = 
             {columns.map((c) => (
               <th key={c}>
                 {c}
-                {types?.[c] && <span className="pv-type">{types[c]}</span>}
+                {types?.[c] && <span className="pv-type text-muted xs">{types[c]}</span>}
               </th>
             ))}
           </tr>

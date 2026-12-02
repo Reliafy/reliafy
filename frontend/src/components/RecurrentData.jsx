@@ -201,21 +201,21 @@ function Parameters({ r }) {
           })}
           {coefs.map((c) => (
             <tr key={c.name}>
-              <td>{c.name.replace(": ", " ")} <span className="gof-sub">coefficient</span></td>
+              <td>{c.name.replace(": ", " ")} <span className="text-muted xs">coefficient</span></td>
               <td>{sig(c.coef)}</td>
               <td>{ciText(c.coef_ci) || "—"}</td>
             </tr>
           ))}
           {coefs.filter((c) => c.ratio != null).map((c) => (
             <tr key={`${c.name}-ratio`}>
-              <td>{c.name.replace(": ", " ")} <span className="gof-sub">rate ratio</span></td>
+              <td>{c.name.replace(": ", " ")} <span className="text-muted xs">rate ratio</span></td>
               <td>{ratioText(c.ratio)}</td>
               <td>{ratioCiText(c.ratio_ci) || "—"}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {boundsWords(r).map((w) => <p className="param-ci-note" key={w}>{w}</p>)}
+      {boundsWords(r).map((w) => <p className="param-ci-note text-muted xs" key={w}>{w}</p>)}
       {coefs.length > 0 && (
         <p className="text-muted sm mf-pad">
           The baseline is a system with every covariate at 0 and each text covariate at its reference level; a

@@ -36,7 +36,7 @@ export default function SaveAnalysisButton({ kind, inputs, defaultName }) {
 
   if (savedId) {
     return (
-      <span className="saved-note" role="status">
+      <span className="saved-note text-muted sm" role="status">
         <span className="saved-note-tick" aria-hidden="true">✓</span> Saved ·{" "}
         <Link to={`/strategy/analyses/${savedId}`}>Open analysis</Link>
       </span>

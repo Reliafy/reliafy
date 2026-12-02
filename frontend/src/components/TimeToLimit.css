@@ -10,10 +10,6 @@
   color: var(--text-secondary);
 }
 
-.ttl-warn {
-  color: var(--warning);
-}
-
 .ttl-progress {
   width: min(320px, 100%);
   margin-bottom: var(--space-2);
@@ -21,8 +17,6 @@
 
 .ttl-assume {
   margin-top: var(--space-2);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 
 .ttl-assume p {

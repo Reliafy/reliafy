@@ -209,7 +209,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
                 {dataOptions({ positionCounts, cls: ctx?.class_history, hasClass: !!classKey(position) })
                   .map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
-              <p className="fit2-sum">
+              <p className="fit2-sum text-muted xs">
                 {state.data === "class" && cls ? `${cls.positions} positions of ${cls.name}: ${countsWords(cls)}`
                   : ctx?.counts ? countsWords(ctx.counts) : "…"}
                 {state.data === "both" && cls ? ` · prior: the class ${cls.name}'s other positions` : ""}
@@ -270,7 +270,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
           </div>
         </section>
         <section className="fit2-out" aria-label="The fit" aria-busy={preview.busy || undefined}>
-          <p className="fit2-sub">{METHOD_LINE[eff.method]}</p>
+          <p className="fit2-sub text-muted sm">{METHOD_LINE[eff.method]}</p>
           {preview.busy && <p className="text-muted sm wrap-anywhere m-0">Working it out…</p>}
           {!preview.busy && wanting && <p className="text-muted sm wrap-anywhere m-0">{wanting}</p>}
           {!preview.busy && preview.refused && (

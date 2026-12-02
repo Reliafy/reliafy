@@ -3388,7 +3388,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   ) : summaryRow && (
     <SlimHeader display={whole} row={summaryRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} heading={heading} menu={headMenu(summaryRow, tabMenu || [])}
-                meta={rowKind(summaryRow) ? <span className="tt-kind">{rowKind(summaryRow)}</span> : null}
+                meta={rowKind(summaryRow) ? <span className="tt-kind text-muted xs">{rowKind(summaryRow)}</span> : null}
                 message={message?.fade ? msg : null} />
   );
   // On a tree-table tab the tabs are for the position picked; any other row that has the tab on
@@ -3462,7 +3462,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     <div className="rw tt-side">
       {/* Only "Back to table" (and Esc): there's nothing to close. (onExpand is never offered here.) */}
       <Panel mode="wide" className="rw-panel-pick" ariaLabel="Details" kind="Details" onExpand={() => {}} onCollapse={collapseDetails}>
-        <p className="rw-inside">{fmeaOn ? "Pick a function or failure mode in the tree to see it here." : "Pick a function, performance standard, functional failure or failure mode in the tree to see it here."}</p>
+        <p className="rw-inside text-muted sm">{fmeaOn ? "Pick a function or failure mode in the tree to see it here." : "Pick a function, performance standard, functional failure or failure mode in the tree to see it here."}</p>
       </Panel>
     </div>
   );
@@ -3471,7 +3471,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const phoneTabs = phone && posRow && tabsFor(posRow).length > 1 && (
     <div className="tp-tabs-wrap">
       {/* Its name opens its details, as a tap on its row does. */}
-      <p className="tp-tabs-for">For{" "}
+      <p className="tp-tabs-for text-muted xs">For{" "}
         <button type="button" className="link tp-tabs-for-name" onClick={() => pick(posRow.key, { go: true })}
                 title={`Open ${posRow.ref.name || "this row"}'s details`}>
           <strong>{posRow.ref.name || "(no name)"}</strong>

@@ -116,7 +116,7 @@ export default function ComparisonPlan() {
 
   return (
     <div className="strategy-tool">
-      <p className="tp-explain">
+      <p className="tp-explain text-muted">
         After a change (a new design, a new supplier, a new maintenance procedure) you want to know whether it
         really reduced failures, or whether the drop is luck. That takes enough operating time, or enough failures,
         for the difference to stand out from chance. Plan it before you start, so you know how long to wait before

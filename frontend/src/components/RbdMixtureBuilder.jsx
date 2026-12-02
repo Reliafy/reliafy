@@ -7,6 +7,7 @@ import { PARAMS, paramLabel } from "../paramLabels.js";
 import "./RbdBlockOptions.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A life of two failure modes in one population (#318) — early failures and
 // wear-out, say — built in the block dialog: one distribution for both modes,
@@ -140,15 +141,15 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
                 ) : (
                   <div className="rbd-mix-rest">
                     <span className="rbd-mix-rest-label">Share of units (%)</span>
-                    <output>{validShare ? formatNumber(100 - Number(share)) : "—"}</output>
+                    <output className="text-muted">{validShare ? formatNumber(100 - Number(share)) : "—"}</output>
                   </div>
                 )}
               </div>
             </fieldset>
           ))}
-          {!validShare && <p className="text-muted">The first mode's share must be between 0 and 100%.</p>}
+          {!validShare && <InlineError>The first mode's share must be between 0 and 100%.</InlineError>}
           {mean != null && (
-            <p className="rbd-dlg-echo">Mean life {formatNumber(mean)}{u ? ` ${u}` : ""}</p>
+            <p className="rbd-dlg-echo text-muted sm">Mean life {formatNumber(mean)}{u ? ` ${u}` : ""}</p>
           )}
         </>
       )}
