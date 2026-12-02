@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import {
   addPositionPart, createMaintenancePart, listMaintenanceParts, listMeasurementPoints, recordConsumableUse, removePositionPart,
 } from "../api.js";
-import { Field, FormModal, today as workspaceToday } from "./MaintenanceParts.jsx";
+import { Field, today as workspaceToday } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Plot from "./Plot.jsx";
 import Panel from "./Panel.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";

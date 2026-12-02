@@ -85,7 +85,9 @@ test("the working goes in a function's notes: the hint, Markdown shown, inert HT
   await shot(page, "04-pdf-chip");
   await section(page).locator(".rw-pdf .ovm-trigger").click();
   await section(page).getByRole("button", { name: "Remove…" }).click();
-  await section(page).getByRole("button", { name: "Remove", exact: true }).click();
+  const ask = page.getByRole("alertdialog", { name: "Remove this PDF?" });
+  await expect(ask).toContainText("is deleted from this function");
+  await ask.getByRole("button", { name: "Remove PDF" }).click();
   await expect(section(page).locator(".rw-pdf")).toHaveCount(0);
 
   // From the performance standard: a line that opens the function's notes.

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { addPositionPart, createMaintenancePart, listMaintenanceParts, updatePositionPart } from "../api.js";
-import { Field, FormModal, PositionPicker } from "./MaintenanceParts.jsx";
+import { Field, PositionPicker } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { ClassPicker } from "./MaintenanceItemClasses.jsx";
 import { PART_ROLES } from "../maintenanceSpares.js";
 import { partsPath } from "../redirects.js";

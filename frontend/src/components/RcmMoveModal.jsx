@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dragSource, keptMoveTarget, moveOpenAtStart, moveSourceKey, moveTree, planMoveTo, sourceWords, visibleNodes } from "../rcmDrag.js";
 import { tasksOf } from "../rcmWorksheet.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import { Field } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { Chevron, Highlight } from "./OutlineBits.jsx";
 import { RowIcon } from "./TreePane.jsx";
 import { Select } from "./ui/Controls.jsx";

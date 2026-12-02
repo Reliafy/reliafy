@@ -27,9 +27,8 @@ import {
 import PageHeader from "../components/ui/PageHeader.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
-import {
-  DocumentsCard, Field, FormModal, LifeTable, Proposals, fmtDate, today as workspaceToday,
-} from "../components/MaintenanceParts.jsx";
+import { DocumentsCard, Field, LifeTable, Proposals, fmtDate, today as workspaceToday } from "../components/MaintenanceParts.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import { NewPositionModal } from "./MaintenanceHome.jsx";
 import { costText, costValue } from "../maintenanceFields.js";
 import { roleLabel } from "../maintenanceSpares.js";
@@ -58,7 +57,7 @@ import { nameMissing, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { isNotFound } from "../components/loadFailed.js";
-import { DeleteTreeModal } from "../components/DeleteTree.jsx";
+import { useDeleteTree } from "../components/DeleteTree.jsx";
 import { NewPartModal } from "../components/PartForms.jsx";
 import { partsInBranch } from "../explorerTabs.js";
 import { countIsOld, countedText } from "../sparesYear.js";
@@ -158,6 +157,7 @@ export function MaintenanceLocation() {
   const workOrders = useWorkManagementOn();
   const { id } = useParams();
   const navigate = useNavigate();
+  const deleteTree = useDeleteTree();
   const [loc, setLoc] = useState(null);
   const [all, setAll] = useState([]);
   const [modal, setModal] = useState(null);
@@ -195,7 +195,11 @@ export function MaintenanceLocation() {
         menu={(
           <>
             {canHoldPositions && <button className="ovm-item" onClick={() => setModal("rename")}>Rename…</button>}
-            <button className="ovm-item danger" onClick={() => setModal("delete")}>Delete…</button>
+            <button className="ovm-item danger" onClick={async () => {
+              // Gone with the places inside and the positions there: the Assets list shows the toast with Undo.
+              const done = await deleteTree({ kind: "location", id: loc.id, name: loc.name });
+              if (done) navigate(ASSETS_LIST_PATH, { state: { deleted: done.toast } });
+            }}>Delete…</button>
           </>
         )}
       />
@@ -257,11 +261,6 @@ export function MaintenanceLocation() {
                               onCreated={() => { setModal(null); refresh(); }} />
       )}
       {modal === "rename" && <RenameLocation loc={loc} onClose={() => setModal(null)} onDone={(d) => { setLoc(d); setModal(null); }} />}
-      {modal === "delete" && (
-        // Gone with the places inside and the positions there: the Assets list shows the toast with Undo.
-        <DeleteTreeModal kind="location" id={loc.id} name={loc.name} onClose={() => setModal(null)}
-                         onDone={(answer, done) => navigate(ASSETS_LIST_PATH, { state: { deleted: done } })} />
-      )}
       </Panel>
     </div>
   );

@@ -497,7 +497,6 @@
 .rw-pdf { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); }
 .rw-pdf-mark { flex: none; font-size: var(--fs-12); font-weight: 600; letter-spacing: .03em; color: var(--text-on-fill); background: var(--danger); border-radius: var(--radius-sm); padding: var(--space-0-5) var(--space-1); }
 .rw-pdf-title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: left; flex: 0 1 auto; }
-.rw-pdf-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
 .rw-pdf .ovm { margin-left: auto; }
 .rw-pdf .ovm-trigger { min-height: 28px; padding: 0 var(--space-1-5); }
 

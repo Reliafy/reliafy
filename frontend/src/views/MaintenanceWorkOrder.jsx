@@ -7,7 +7,8 @@ import {
   setWorkStatus, updateWorkOrder,
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { Field, FormModal, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
+import { Field, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
 import PackageLines from "../components/PackageLines.jsx";

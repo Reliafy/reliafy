@@ -11,14 +11,12 @@ import {
   undeleteMaintenanceItem,
   updateMaintenanceItem,
 } from "../api.js";
-import DeleteItemModal from "../components/DeleteItem.jsx";
+import { useDeleteItem } from "../components/DeleteItem.jsx";
 import { deletedBanner } from "../itemDelete.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
-import {
-  DocumentsCard, Field, FormModal, LocationPicker, NotesCard, PositionPicker, RoughDateField, flatten, fmtDate,
-  fmtDated, roughDate, today,
-} from "../components/MaintenanceParts.jsx";
+import { DocumentsCard, Field, LocationPicker, NotesCard, PositionPicker, RoughDateField, flatten, fmtDate, fmtDated, roughDate, today } from "../components/MaintenanceParts.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import { costText, costValue, roughDateValue } from "../maintenanceFields.js";
 import { itemWhere } from "../maintenanceLocations.js";
 import { explorerPath } from "../assetTree.js";
@@ -52,6 +50,7 @@ const ITEM_DATES = [
 export default function MaintenanceItem() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const deleteItem = useDeleteItem();
   const [item, setItem] = useState(null);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState(null);
@@ -104,7 +103,9 @@ export default function MaintenanceItem() {
           : <button onClick={() => setModal("edit")}>Edit details</button>}
         // Delete… (last in the menu): the item is retired, its history kept; a built item takes its tree.
         menu={item.retired ? null : (
-          <button type="button" className="ovm-item danger" onClick={() => setModal("delete")}>Delete…</button>
+          <button type="button" className="ovm-item danger" onClick={async () => {
+            if (await deleteItem(item)) { refresh(); window.scrollTo?.(0, 0); }
+          }}>Delete…</button>
         )}
       />
       {error && <Callout tone="danger">{error}</Callout>}
@@ -221,10 +222,6 @@ export default function MaintenanceItem() {
       {modal === "more" && <DetailsModal item={item} onClose={() => setModal(null)} onDone={(d) => { setItem(d); setModal(null); }} />}
       {modal === "move" && <MoveModal item={item} onClose={() => setModal(null)} onDone={(d) => { setItem(d); setModal(null); }} />}
       {modal === "place" && <PlaceModal item={item} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
-      {modal === "delete" && (
-        <DeleteItemModal item={item} onClose={() => setModal(null)}
-                         onDone={() => { setModal(null); refresh(); window.scrollTo?.(0, 0); }} />
-      )}
       {modal === "child" && (
         <ChildModal item={item} onClose={() => setModal(null)} onDone={(p) => navigate(`/asset-register/positions/${p.id}`)} />
       )}

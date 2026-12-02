@@ -156,7 +156,7 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   // Delete…: a confirm naming it; gone, the row it was inside picked.
   menu = await menuOf(page, `Menu heater ${tag}`);
   await menu.getByRole("menuitem", { name: "Delete…" }).click();
-  dialog = page.getByRole("dialog", { name: `Delete “Menu heater ${tag}”?` });
+  dialog = page.getByRole("alertdialog", { name: `Delete “Menu heater ${tag}”?` });
   await expect(dialog).toContainText("Its history stays");
   await dialog.getByRole("button", { name: "Delete the position" }).click();
   await expect(dialog).toHaveCount(0);

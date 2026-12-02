@@ -194,8 +194,8 @@ test("adding from each row's menu grows the tree: a function, its failures and m
   expect(sheet.positions[0].functions[0].failures[0].modes.map((m) => m.text)).toEqual([`Winding burnt ${tag}`, `Bearing worn ${tag}`]);
   // A failure mode's menu: decide, edit, delete; Delete asks first (the counted dialog), then offers Undo.
   await fromMenu(page, `^Failure mode: Bearing worn ${tag}`, `Failure mode: Bearing worn ${tag}`, "Delete…");
-  const delMode = page.getByRole("dialog", { name: `Delete “Bearing worn ${tag}”?` });
-  await expect(delMode.getByTestId("delete-counts")).toContainText("Nothing else is under it.");
+  const delMode = page.getByRole("alertdialog", { name: `Delete “Bearing worn ${tag}”?` });
+  await expect(delMode).toContainText("Nothing else is under it.");
   await delMode.getByRole("button", { name: "Delete the failure mode" }).click();
   await expect(trow(page, `^Failure mode: Bearing worn ${tag}`)).toHaveCount(0);
   await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
@@ -808,7 +808,7 @@ test("adding, deleting and deciding go once: a double-click, three clicks at onc
   // Deleting: a double-click on the dialog's button deletes once (the count before it is a dry run).
   const deletes = sent(page, "DELETE", "");
   await fromMenu(page, `^Function: Triple ${tag}`, `Function: Triple ${tag}`, "Delete…");
-  const confirm = page.getByRole("dialog", { name: new RegExp(`^Delete “Triple ${tag}”`) });
+  const confirm = page.getByRole("alertdialog", { name: new RegExp(`^Delete “Triple ${tag}”`) });
   await confirm.getByRole("button", { name: "Delete the function" }).dblclick();
   await expect(confirm).toHaveCount(0);
   await expect(trow(page, `^Function: Triple ${tag}`)).toHaveCount(0);

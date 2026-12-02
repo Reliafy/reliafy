@@ -2,3 +2,6 @@
    frame's own layout: no border, shadow or scroll of its own (the frame scrolls it), the slim rows
    pulled up to the frame's top edge as before (AssetExplorer.css .td-head). */
 .pnl.td { display: block; border: 0; border-radius: 0; box-shadow: none; overflow: visible; background: transparent; font-size: inherit; min-height: 0; }
+
+/* The detail's paragraphs: a small gap under each (this rule used to come from the delete dialog's stylesheet). */
+.td-body p { margin: 0 0 var(--space-2); }

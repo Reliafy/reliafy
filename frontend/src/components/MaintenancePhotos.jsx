@@ -19,7 +19,8 @@ import {
   PLACE_KINDS, alsoOnText, assetLists, inAsset, photoLabel, photoStep, placeKindWord, placeOptions, placePath, suggestions,
 } from "../maintenancePhotoPlaces.js";
 import Modal from "./Modal.jsx";
-import { Field, FormModal, flatten, fmtDate } from "./MaintenanceParts.jsx";
+import { Field, flatten, fmtDate } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { EXPLORER_PATH } from "../navigation.js";
 import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";

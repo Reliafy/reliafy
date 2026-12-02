@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { buildProductItem, createProduct, getDesignRollup } from "../api.js";
-import { Field, FormModal, RoughDateField, fmtDate, roughDate, today } from "./MaintenanceParts.jsx";
+import { Field, RoughDateField, fmtDate, roughDate, today } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { roughDateValue } from "../maintenanceFields.js";
 import { consequenceShort, isOpen, statusLabel } from "../failureReports.js";

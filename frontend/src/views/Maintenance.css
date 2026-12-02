@@ -314,15 +314,6 @@
   text-align: left;
 }
 
-/* "Remove it?" asked in the row itself. */
-.maint-confirm {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin-left: var(--space-1);
-}
-
 .maint-pdf-meta {
   margin-top: 0;
 }

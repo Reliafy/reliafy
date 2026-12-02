@@ -13,6 +13,7 @@ import { formatDate } from "../dates.js";
 import { locationOptions } from "../maintenanceLocations.js";
 import { SHORT_TEXT, lengthNote } from "../maintenanceText.js";
 import Modal from "./Modal.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import Select from "./Select.jsx";
 import { positionOptions } from "../positionPicker.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -166,7 +167,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [viewing, setViewing] = useState(null);
-  const [confirming, setConfirming] = useState(null);
+  const confirm = useConfirm();
   const fileProblem = adding === "pdf" && f.file ? documentFileProblem(f.file) : null;
   const close = () => { setAdding(null); setF(blank); setError(null); };
   const add = async () => {
@@ -182,10 +183,17 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
       onChanged?.();
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  const remove = async (id) => {
+  // Remove: the app's confirm says what goes (a kept PDF is deleted; a link only leaves the list).
+  const remove = async (d) => {
     setError(null);
-    setConfirming(null);
-    try { await removeMaintenanceDocument(id); onChanged?.(); } catch (e) { setError(e.message); }
+    await confirm({
+      title: d.stored ? "Remove this PDF?" : "Remove this link?",
+      body: d.stored ? `“${d.title}” is deleted from this workspace.` : `“${d.title}” leaves this list. The page it links to isn't touched.`,
+      confirmLabel: d.stored ? "Remove PDF" : "Remove link",
+      pendingLabel: "Removing…",
+      failedWhat: "remove it",
+      run: async () => { await removeMaintenanceDocument(d.id); onChanged?.(); },
+    });
   };
   const ready = adding === "pdf" ? !!f.file && !fileProblem : !!f.url.trim();
   return (
@@ -238,16 +246,8 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                 <span className="text-muted">
                   {" "}· {d.kind}{d.stored ? ` · PDF, ${fileSizeText(d.size)}` : " · link"}
                 </span>{" "}
-                {confirming === d.id ? (
-                  <span className="maint-confirm" role="group" aria-label={`Remove ${d.title}?`}>
-                    <span>{d.stored ? "Remove it? The PDF is deleted." : "Remove this link?"}</span>
-                    <button className="sm danger secondary" autoFocus onClick={() => remove(d.id)}>Remove</button>
-                    <button className="sm secondary" onClick={() => setConfirming(null)}>Keep</button>
-                  </span>
-                ) : (
-                  <Button variant="link" size="sm" onClick={() => setConfirming(d.id)}
-                          aria-label={`Remove ${d.title}`}>remove</Button>
-                )}
+                <Button variant="link" size="sm" onClick={() => remove(d)}
+                        aria-label={`Remove ${d.title}`}>remove</Button>
               </li>
             );
           })}
@@ -279,67 +279,6 @@ export function LocationPicker({ locations, value, onChange, emptyLabel = "Choos
       <option value="">{locations === null ? "Loading…" : emptyLabel}</option>
       {locationOptions(locations).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
     </FormSelect>
-  );
-}
-
-// A form's send, wherever the form is drawn (a dialog, a panel beside the tree):
-// sent once while it's in flight, a refusal kept in the server's words (or what
-// to do when there was no answer at all). {busy, error, submit}.
-export function useSendOnce(onSubmit, canSubmit = true) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const inFlight = useRef(false);
-  const submit = async () => {
-    if (inFlight.current || !canSubmit) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      await onSubmit();
-    } catch (err) {
-      const msg = err?.message || "";
-      setError(!msg || msg === "Failed to fetch" || /NetworkError|Load failed/i.test(msg)
-        ? "Couldn't save. Check your connection and try again." : msg);
-    }
-    // A step that keeps the form open (check, then import) needs the button back.
-    inFlight.current = false;
-    setBusy(false);
-  };
-  return { busy, error, submit };
-}
-
-// A modal with a form: `onSubmit` returns a promise; errors show in the modal.
-// Sent once: while it's in flight the button is disabled and says
-// `pendingLabel` (default "Saving…"), and a second click, double-click or
-// Enter sends nothing more (a ref, set before React draws again). A refusal
-// shows in the modal, in the server's words, or what to do when there was no
-// answer at all. `missing`: what the form still needs while the button is greyed ("Give the
-// product a name."), said beside the button, so it's never greyed without a reason.
-export function FormModal({ title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, missing = null, children }) {
-  const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
-  const why = !canSubmit && !busy && missing ? missing : null;
-  const buttons = (
-    <>
-      <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-      <button className={danger ? "secondary danger" : undefined} onClick={submit} disabled={busy || !canSubmit} aria-busy={busy || undefined}
-              title={why || undefined}>{busy ? pendingLabel : submitLabel}</button>
-    </>
-  );
-  return (
-    <Modal
-      title={title}
-      locked={busy}
-      onClose={onClose}
-      footer={missing == null ? buttons : (
-        <>
-          <span className="text-muted sm" role="status">{why}</span>
-          <div className="row">{buttons}</div>
-        </>
-      )}
-    >
-      {error && <Callout tone="danger">{error}</Callout>}
-      <div className="rcm-form">{children}</div>
-    </Modal>
   );
 }
 

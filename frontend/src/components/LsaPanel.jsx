@@ -6,7 +6,9 @@ import {
   addPackageTask, changePackage, createPackage, createPackages, getPackage, getTaskTable, listPackages, proposePackages,
   listTradeRates, removePackageTask,
 } from "../api.js";
-import { Field, FormModal, fmtDate, today as workspaceToday, useSendOnce } from "./MaintenanceParts.jsx";
+import { Field, fmtDate, today as workspaceToday } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import { useSendOnce } from "./ui/useSendOnce.js";
 import HowOften from "./HowOften.jsx";
 import PackageParts from "./PackageParts.jsx";
 import { CALENDAR, HOURS_PACKAGE_NOTE, cadenceOf, formFromPackage, howOftenProblem, packageBody, previewFor, stepChoices } from "../howOften.js";

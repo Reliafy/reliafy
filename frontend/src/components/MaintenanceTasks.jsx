@@ -4,7 +4,8 @@ import {
   createSubjectTask, openWorkOrder, retireMaintenanceTask, setTaskLastDone, updateMaintenanceTask,
 } from "../api.js";
 import { PlusIcon, RowLink, rowOpen } from "./LibRows.jsx";
-import { DueChip, Field, FormModal, TASK_SOURCES, everyText, fmtDate, today } from "./MaintenanceParts.jsx";
+import { DueChip, Field, TASK_SOURCES, everyText, fmtDate, today } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { subjectPath, taskUnits, whileStoredText } from "../maintenanceSubjects.js";
 import { AGE_NOTE, TASK_HINT, tooLong } from "../maintenanceText.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";

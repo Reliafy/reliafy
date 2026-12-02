@@ -579,7 +579,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                          ].filter(Boolean)} />
 
       <Panel.Section title="History" count={historyRows(report.history).length || null} fold={false} className="fr-card">
-        <ul className="td-list fr-history">
+        <ul className="fr-history">
           {historyRows(report.history).map((h, i) => (
             <li key={i}><span className="text-muted sm">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
           ))}

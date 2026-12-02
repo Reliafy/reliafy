@@ -17,7 +17,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import { PlusIcon } from "../components/LibRows.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { NewProductModal } from "../components/ProductPanels.jsx";
-import { DeleteTreeModal, DeletedToast } from "../components/DeleteTree.jsx";
+import { DeletedToast, useDeleteTree } from "../components/DeleteTree.jsx";
 import AssetExplorer from "./AssetExplorer.jsx";
 import { PRODUCTS_GUIDE, PRODUCTS_PATH, productPath, productTab } from "../products.js";
 import "./Maintenance.css";
@@ -39,7 +39,11 @@ export default function MaintenanceProducts() {
   // Delete… on a row (or on a product's own tree, arriving here): its design
   // with everything inside it ({id, name}), then the toast with Undo. Items
   // built from it stay.
-  const [deleting, setDeleting] = useState(null);
+  const deleteTree = useDeleteTree();
+  const onDelete = async (p) => {
+    const done = await deleteTree({ kind: "position", id: p.id, name: p.name });
+    if (done) { setDeleted(done.toast); reload(); }
+  };
   const location = useLocation();
   const [deleted, setDeleted] = useState(() => location.state?.deleted || null);
   useEffect(() => {
@@ -73,7 +77,7 @@ export default function MaintenanceProducts() {
           sub: [p.description, p.part?.part_number && `Part ${p.part.part_number}`,
             `${p.positions} ${p.positions === 1 ? "position" : "positions"}`].filter(Boolean).join(" · "),
         })}
-        columns={columns} onDelete={setDeleting}
+        columns={columns} onDelete={onDelete}
         empty={{
           title: "No products yet",
           text: "A product is a design: what each part of it does (its functional structure, with its FME(C)A and RCM) and the part it is, with its bill of materials. Build items from it by serial number; their failures roll up to the design.",
@@ -81,10 +85,6 @@ export default function MaintenanceProducts() {
         }}
       />
       {modal && <NewProductModal onClose={() => setModal(false)} onDone={(p) => navigate(productPath(p.id))} />}
-      {deleting && (
-        <DeleteTreeModal kind="position" id={deleting.id} name={deleting.name} onClose={() => setDeleting(null)}
-                         onDone={(answer, done) => { setDeleting(null); setDeleted(done); reload(); }} />
-      )}
       {deleted && <DeletedToast key={deleted.id} deleted={deleted} onClose={() => setDeleted(null)} onRestored={reload} />}
     </>
   );

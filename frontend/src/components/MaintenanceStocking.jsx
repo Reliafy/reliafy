@@ -5,7 +5,8 @@
 import { CardHeader } from "./ui/Card.jsx";
 import { useState } from "react";
 import { updateMaintenancePart } from "../api.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import { Field } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
 import { formatNumber } from "../format.js";
 import { money, periodLabels } from "../maintenanceForecast.js";

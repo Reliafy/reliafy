@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { updateMaintenanceItem, updateMaintenanceLocation, updateMaintenancePosition } from "../api.js";
 import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import { Field } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 
 // The dialogs behind the Explorer's row menu on the Summary tab

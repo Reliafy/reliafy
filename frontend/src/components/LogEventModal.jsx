@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { logPositionEvent } from "../api.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import { Field } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { TextArea, TextInput } from "./ui/Controls.jsx";

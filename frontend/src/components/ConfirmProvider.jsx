@@ -2,12 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import { buttonClass } from "./ui/Button.jsx";
-import { normaliseConfirm, normalisePrompt, saveErrorText } from "../confirm.js";
+import { confirmDetails, normaliseConfirm, normalisePrompt, saveErrorText } from "../confirm.js";
 import { SHORT_TEXT, charCount } from "../maintenanceText.js";
 import { useBackdropClose } from "./backdropClose.js";
 import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // The app's own confirm dialog (replaces window.confirm and window.prompt).
 // Mounted once near the root; any component asks with
@@ -25,6 +26,12 @@ import { TextInput } from "./ui/Controls.jsx";
 // settles. It resolves to what run returned; if run throws, the error shows in
 // the dialog, with the text as typed, to try again or cancel. Either way the
 // dialog answers once: a second click, double-click or Enter does nothing.
+//
+// What goes with it, under the sentence: `lines` (one each, counts in words),
+// a quiet `note`, an amber `warning`. When the server has to be asked first (a
+// dry run), `load` (and `loadingLabel`) fills those in once the dialog is open;
+// `blocked` in its answer, or a refusal, keeps the button greyed with the reason.
+// `typeToConfirm` ({label, value}): the button waits for the name typed exactly.
 const ConfirmContext = createContext(null);
 
 export function useConfirm() {
@@ -78,15 +85,20 @@ export function ConfirmProvider({ children }) {
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
-function ConfirmDialog({ request, onAnswer }) {
+function ConfirmDialog({ request: asked, onAnswer }) {
   const id = useId();
   const box = useRef(null);
   const cancelBtn = useRef(null);
   const inputRef = useRef(null);
-  const asking = !!request.input;
-  const [text, setText] = useState(asking ? request.value : "");
+  const asking = !!asked.input;
+  const [text, setText] = useState(asking ? asked.value : "");
+  const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
+  // A dry run first: its details, or why it couldn't be read.
+  const [loaded, setLoaded] = useState(asked.load ? null : {});
+  const [loadFailed, setLoadFailed] = useState(null);
+  const request = loaded ? { ...asked, ...loaded } : asked;
   const answered = useRef(false); // set at once, before React draws the dialog again
   const cancel = useCallback(() => {
     if (answered.current) return;
@@ -99,7 +111,18 @@ function ConfirmDialog({ request, onAnswer }) {
   // A box with a soft limit (a function's text): its counter.
   const limit = asking ? request.limit : null;
   const count = limit ? charCount(text, { max: limit.max, before: limit.before }) : null;
-  const canGo = (!asking || text.trim() !== "") && !count?.blocked;
+  const typeTo = request.typeToConfirm;
+  const canGo = (!asking || text.trim() !== "") && !count?.blocked && !!loaded && !loadFailed && !request.blocked
+    && (!typeTo || typed === typeTo.value);
+
+  useEffect(() => {
+    if (!asked.load) return undefined;
+    let live = true;
+    Promise.resolve().then(() => asked.load())
+      .then((d) => { if (live) setLoaded(confirmDetails(d || {})); })
+      .catch((err) => { if (live) setLoadFailed(saveErrorText(err, { what: "check what goes with it", offline: navigator.onLine === false })); });
+    return () => { live = false; };
+  }, [asked]);
 
   useEffect(() => {
     const before = document.activeElement;
@@ -162,6 +185,10 @@ function ConfirmDialog({ request, onAnswer }) {
     }
   };
 
+  const details = !!(request.lines?.length || request.note || request.warning || request.blocked);
+  const hasBody = request.body || asking || details || typeTo || (asked.load && !loaded) || loadFailed || failed;
+  const describedBy = [request.body && `${id}-body`, details && `${id}-details`].filter(Boolean).join(" ") || undefined;
+
   return createPortal(
     <div className="overlay confirm-overlay" {...backdrop}>
       <form
@@ -170,7 +197,8 @@ function ConfirmDialog({ request, onAnswer }) {
         role={asking ? "dialog" : "alertdialog"}
         aria-modal="true"
         aria-labelledby={`${id}-title`}
-        aria-describedby={request.body ? `${id}-body` : undefined}
+        aria-describedby={describedBy}
+        aria-busy={(asked.load && !loaded && !loadFailed) || undefined}
         onClick={(e) => e.stopPropagation()}
         onSubmit={onSubmit}
         noValidate
@@ -178,9 +206,18 @@ function ConfirmDialog({ request, onAnswer }) {
         <div className="modal-head">
           <h3 id={`${id}-title`}>{request.title}</h3>
         </div>
-        {(request.body || asking) && (
+        {hasBody && (
           <div className="modal-body">
             {request.body && <p id={`${id}-body`} className="confirm-body">{request.body}</p>}
+            {asked.load && !loaded && !loadFailed && <Loading inline as="p" label={request.loadingLabel} />}
+            {details && (
+              <div id={`${id}-details`} className="confirm-details" data-testid="confirm-details">
+                {request.lines?.length > 0 && <ul className="confirm-list">{request.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
+                {request.blocked && <InlineError warning role="alert">{request.blocked}</InlineError>}
+                {request.warning && <InlineError warning role="note">{request.warning}</InlineError>}
+                {request.note && <p className="confirm-note text-muted sm">{request.note}</p>}
+              </div>
+            )}
             {asking && (
               <Field label={request.label} className="confirm-field">
                 <TextInput
@@ -196,6 +233,12 @@ function ConfirmDialog({ request, onAnswer }) {
                 />
               </Field>
             )}
+            {typeTo && (
+              <Field label={typeTo.label} className="confirm-field">
+                <TextInput value={typed} autoComplete="off" spellCheck="false" readOnly={busy}
+                           onChange={(e) => setTyped(e.target.value)} />
+              </Field>
+            )}
             {count && (
               <div className="confirm-count-row">
                 {limit.nudge && <span id={`${id}-nudge`} className="confirm-nudge">{limit.nudge}</span>}
@@ -204,6 +247,7 @@ function ConfirmDialog({ request, onAnswer }) {
               </div>
             )}
             {count?.over && <InlineError className="mt-2">{count.message}</InlineError>}
+            {loadFailed && <InlineError className="mt-2">{loadFailed}</InlineError>}
             {failed && <InlineError className="mt-2">{failed}</InlineError>}
           </div>
         )}

@@ -1185,7 +1185,7 @@ test("the prediction's lines: add a part on a child, leave one out and put it ba
   // Remove the opto-isolator from its parts list (right-click), asked first; Undo puts it back.
   await optoRow.click({ button: "right" });
   await page.getByRole("menu", { name: `Actions for Opto-isolator ${tag}` }).getByRole("menuitem", { name: "Remove from the parts list…" }).click();
-  const ask = page.getByRole("dialog", { name: "Remove from the parts list" });
+  const ask = page.getByRole("alertdialog", { name: "Remove from the parts list?" });
   await expect(ask).toContainText(`Remove Opto-isolator ${tag} from Power ${tag}’s parts list? It also leaves the BOM and the LSA. The part itself stays in your parts.`);
   await ask.getByRole("button", { name: "Remove" }).click();
   await expect(rows).toHaveCount(1);
