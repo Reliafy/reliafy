@@ -1284,10 +1284,10 @@ test("a built RBD opens whole, and its like-blocks hints fold into one line", as
     await expect.poll(async () => { const b = await blocksInView(pane); return b.all > 10 && b.inside === b.all; }).toBe(true);
     await pane.getByRole("tab", { name: "Calculator" }).click();
     await pane.getByRole("button", { name: "Calculate" }).click();
-    const fold = pane.locator("details.rbd-check-fold:visible").first();
-    await expect(fold.locator("summary")).toHaveText("⚠ 3 groups of like blocks are in series: check whether any are redundant");
+    const fold = pane.locator(".rbd-check-fold:visible").first();
+    await expect(fold.locator(".fold-title")).toHaveText("⚠ 3 groups of like blocks are in series: check whether any are redundant");
     await expect(fold.locator("li").first()).toBeHidden();
-    await fold.locator("summary").click();
+    await fold.locator(".fold-head").click();
     await expect(fold.locator("li")).toHaveCount(3);
     await expect(fold.locator("li").filter({ hasText: "“Motor 1”, “Motor 2”, “Motor 3” and “Motor 4”" })).toHaveCount(1);
     expect(await sideways(page)).toBeLessThanOrEqual(width);

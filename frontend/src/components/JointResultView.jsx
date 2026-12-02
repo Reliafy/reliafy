@@ -244,19 +244,19 @@ function JointData({ results }) {
       }
       side={
         <>
-          <section className="gof-card mf-flex-none">
-            <div className="gofh">What it was fitted to</div>
-            {rows.filter(([, v]) => v != null).map(([k, v]) => (
-              <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{Number(v).toLocaleString()}</span></div>
-            ))}
-            <div className="gofr"><span className="gk">Reading</span><span className="gv">{r.marker}{r.marker_unit ? ` (${r.marker_unit})` : ""}</span></div>
-          </section>
-          <section className="gof-card mf-flex-none">
-            <div className="gofh">How it was fitted</div>
-            <div className="gofr"><span className="gk">What the risk follows</span><span className="gv">{r.link_label || "Level"}</span></div>
-            {r.exposure_above != null && (
-              <div className="gofr"><span className="gk">Exposure counted above</span><span className="gv">{formatNumber(r.exposure_above)}{r.marker_unit ? ` ${r.marker_unit}` : ""}</span></div>
-            )}
+          <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+                 facts={[
+                   ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: Number(v).toLocaleString() })),
+                   { key: "reading", label: "Reading", value: `${r.marker ?? ""}${r.marker_unit ? ` (${r.marker_unit})` : ""}` },
+                 ]} />
+          <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted"
+                 facts={[
+                   { key: "link", label: "What the risk follows", value: r.link_label || "Level" },
+                   r.exposure_above != null && {
+                     key: "exposure", label: "Exposure counted above",
+                     value: `${formatNumber(r.exposure_above)}${r.marker_unit ? ` ${r.marker_unit}` : ""}`,
+                   },
+                 ]}>
             <p className="mf-note">
               The reading follows a {r.path_label?.toLowerCase()} path ({r.path_formula}) for each unit, with the units'
               paths spread about the mean; the failure risk is Weibull, raised or lowered by {jointLinkWords(r.link)}
@@ -266,7 +266,7 @@ function JointData({ results }) {
             {(r.covariates || []).length > 0 && (
               <p className="mf-note">Covariates: {r.covariates.join(", ")}.</p>
             )}
-          </section>
+          </Panel>
         </>
       }
     />

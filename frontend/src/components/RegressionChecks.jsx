@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Modal from "./Modal.jsx";
+import Panel from "./Panel.jsx";
 import Plot from "./Plot.jsx";
 import Chip from "./ui/Chip.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -73,11 +74,11 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
       <>
         <div className="vrow">
           <div className="vrow-head">
-            <span className="gk">
+            <span className="vkey">
               Proportional hazards
               <span className="vterm">{!ph.available && rob && rob.reason === ph.reason ? "test and robust errors" : "Grambsch-Therneau test"}</span>
             </span>
-            {ph.available && <span className="gv">p {ph.global.p < 0.001 ? "" : "= "}{fmtP(ph.global.p)}</span>}
+            {ph.available && <span className="vval">p {ph.global.p < 0.001 ? "" : "= "}{fmtP(ph.global.p)}</span>}
           </div>
           {ph.available ? (
             <>
@@ -92,12 +93,12 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
         {rob && !(!rob.available && rob.reason === ph.reason) && (
           <div className="vrow">
             <div className="vrow-head">
-              <span className="gk">
+              <span className="vkey">
                 Robust standard errors
                 <span className="vterm">{rob.cluster ? `clustered by ${rob.cluster}` : "sandwich"}</span>
               </span>
               {rob.available && rob.max_change != null && (
-                <span className="gv">{Math.abs(rob.max_change) < 0.005 ? "same" : `up to ${Math.round(Math.abs(rob.max_change) * 100)}% apart`}</span>
+                <span className="vval">{Math.abs(rob.max_change) < 0.005 ? "same" : `up to ${Math.round(Math.abs(rob.max_change) * 100)}% apart`}</span>
               )}
             </div>
             {rob.available ? <Verdict check={rob} /> : <p className="vread">{rob.reason}</p>}
@@ -106,8 +107,8 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
         {d.strata && (
           <div className="vrow">
             <div className="vrow-head">
-              <span className="gk">Strata</span>
-              <span className="gv">{d.strata.column}</span>
+              <span className="vkey">Strata</span>
+              <span className="vval">{d.strata.column}</span>
             </div>
             <p className="vread">{d.strata.reading}</p>
           </div>
@@ -115,8 +116,8 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
         {d.ties && (
           <div className="vrow">
             <div className="vrow-head">
-              <span className="gk">Tied failure times</span>
-              <span className="gv">{d.ties.label}</span>
+              <span className="vkey">Tied failure times</span>
+              <span className="vval">{d.ties.label}</span>
             </div>
             <p className="vread">{d.ties.reading}</p>
           </div>
@@ -133,13 +134,12 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
   }
 
   return (
-    <div className="gof-metrics-card validation-card">
-      <div className="gofh">Does the model hold?</div>
+    <Panel mode="inline" compact className="validation-card" title="Does the model hold?">
       {body}
       {open && d && (
         <ChecksModal d={d} residualsPath={residualsPath} unit={unit} onClose={() => setOpen(false)} />
       )}
-    </div>
+    </Panel>
   );
 }
 

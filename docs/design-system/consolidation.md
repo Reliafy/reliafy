@@ -15,10 +15,10 @@ A review of the frontend (December 2026) found the same job done by several hand
 4. **Fields and tables** (1, 3).
 5. **Then the rest**, in the order below.
 
-## Detail panels and card sections: `in progress`
+## Detail panels and card sections: `done`
 
-- **Use:** `Panel` (built; see [`components/panel.md`](components/panel.md)). The remaining detail panels and card sections move onto it.
-- **Retire:** hand-built detail-panel heads, key-fact grids and card sections.
+- **Use:** `Panel` (built; see [`components/panel.md`](components/panel.md)). Every detail panel and card section is on it (December 2026).
+- **Retired:** hand-built detail-panel heads, key-fact grids and card sections, and the old card family (`gof-card`, `gofh`, `gofr`, `gk`, `gv`, `gof-metrics-card`, `calc-rail-card`) with its CSS. `panel.test.js` fails if any of the family comes back.
 
 ## The jobs
 
@@ -103,7 +103,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 ### 14. Key figures: `planned` (priority 5)
 
 - **Use:** `StatTile` (planned, [`components/StatTile.md`](components/StatTile.md)), taken out of `ResultSummary`, which keeps using it.
-- **Retire:** `.stats` / `.stat`, `calc-answer`, `alt-metric`, `rbd-answer-*`, `gof-metrics-card` and about 10 big-number one-offs.
+- **Retire:** `.stats` / `.stat`, `calc-answer`, `alt-metric`, `rbd-answer-*` and about 10 big-number one-offs.
 - **Size:** medium.
 
 ### 15. Charts: `planned` (priority 5)

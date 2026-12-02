@@ -744,27 +744,6 @@ h6 {
   border-top: 1px solid var(--border-subtle);
   padding-top: var(--space-3);
 }
-.rs-details > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  cursor: pointer;
-  list-style: none;
-  font-size: var(--fs-14);
-  font-weight: 500;
-  color: var(--text-secondary);
-  border-radius: var(--radius-md);
-}
-.rs-details > summary::-webkit-details-marker { display: none; }
-.rs-details > summary::before {
-  content: "›";
-  display: inline-block;
-  font-size: var(--fs-16);
-  line-height: 1;
-  transition: transform 0.15s;
-}
-.rs-details[open] > summary::before { transform: rotate(90deg); }
-.rs-details > summary:hover { color: var(--text); }
 .rs-details-body { padding-top: var(--space-3); }
 .rs-dl {
   display: grid;
@@ -3018,54 +2997,6 @@ h1 .chip,
   gap: var(--space-3);
 }
 
-.detail-panel .gof-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.detail-panel .gof-card .gofh {
-  font-size: var(--fs-14);
-  color: var(--text);
-  padding: var(--space-3) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  font-weight: 600;
-}
-
-.detail-panel .gofr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-13);
-}
-
-.detail-panel .gofr:last-child {
-  border-bottom: none;
-}
-
-.detail-panel .gofr .gk {
-  color: var(--text-secondary);
-}
-
-.detail-panel .gofr .gv {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Parameter rows carry a value with its confidence interval stacked beneath. */
-.detail-panel .gofr .gv-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
-}
-.detail-panel .gofr .gv-col .param-ci {
-  margin-top: 0;
-}
-
 /* A fitted non-repairable model's reading, quietly under its parameters (#311). */
 .detail-panel .life-reading,
 .mf-before.life-reading {
@@ -3088,9 +3019,7 @@ h1 .chip,
    (the mean life first), its reading under them and the way to the B-lives. */
 .detail-panel.model-chars { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 .detail-panel .model-chars-card { width: 100%; max-width: 560px; }
-.detail-panel .model-chars-h { margin: 0; font-size: inherit; font-weight: inherit; }
 .model-chars-card .model-chars-conf.sel-trigger { padding: var(--space-1) var(--space-2); font-size: var(--fs-12); font-weight: 400; }
-.detail-panel .gofr.model-chars-input { padding-top: var(--space-2); padding-bottom: var(--space-2); }
 .model-chars-input .calc-t { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; }
 .model-chars-input .calc-t span { color: var(--text-secondary); }
 .model-chars-input .calc-t input { width: 8em; }
@@ -3114,37 +3043,19 @@ h1 .chip,
 /* A Bayesian update's words in the parameters panel: four lines, the rest on hover (in full on Model characteristics). */
 .life-bayes { font-size: var(--fs-13); margin: 0 0 var(--space-1-5); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .detail-panel .life-help { font-size: var(--fs-12); font-weight: 400; }
-/* A card's heading with a control or a note at its right, and rows of a
-   value with its bound (a recurrent model's MTBF, a failure mode's share). */
 /* "What do these mean?": the parameters in plain words, folded open under the heading. */
 .life-meanings { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle);
   font-size: var(--fs-13); line-height: var(--lh-13); }
 .life-meanings dl { margin: 0 0 var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
 .life-meanings dt { font-weight: 600; }
 .life-meanings dd { margin: 0; color: var(--text-secondary); }
-.detail-panel .life-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-2); padding-bottom: var(--space-2); }
-.detail-panel .life-card-head .gof-sub { margin-left: var(--space-1-5); }
-.detail-panel .gofr.life-row { display: grid; grid-template-columns: 1fr auto minmax(4.4em, auto); gap: var(--space-2); padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .detail-panel.life-panel .aside { gap: var(--space-3); }
-.detail-panel .life-row .gv { text-align: right; }
-.detail-panel .gofr.life-row-cols { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
-.detail-panel .gofr.life-row-cols .gk, .detail-panel .gofr.life-row-cols .gv { color: var(--text-secondary); font-weight: 500; }
-.detail-panel .life-row .life-lo { text-align: right; font-size: var(--fs-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 /* A repairable model's tabs (RecurrentResultView.jsx, in the model frame):
    cause rows that pick a band, effects in words, the next-failure and
    per-system tables, the window in the calculator, and Plan ahead's tools. */
-.detail-panel .gofr.rec-cause-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border-subtle);
-  border-radius: 0; text-align: left; color: inherit; font: inherit; font-size: var(--fs-13); cursor: pointer; }
-.detail-panel .gofr.rec-cause-row:last-child { border-bottom: none; }
-.detail-panel .gofr.rec-cause-row:hover { background: var(--accent-wash); }
-.detail-panel .gofr.rec-cause-row:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
-.detail-panel .gofr.rec-cause-row.on { background: var(--accent-subtle); }
-.detail-panel .gofr.rec-cause-row.on .gk { color: var(--text); font-weight: 500; }
 .rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-full); margin-right: var(--space-2); vertical-align: 1px; }
 .mf-effects-words li.rec-effect-line { display: flex; align-items: flex-start; gap: var(--space-2); }
 .mf-effects-words li.rec-effect-line .chip { flex: none; }
-.gof-card .rec-nf-table th:first-child, .gof-card .rec-nf-table td:first-child { padding-left: var(--space-4); }
-.gof-card .rec-nf-table th:last-child, .gof-card .rec-nf-table td:last-child { padding-right: var(--space-4); }
 .rec-nf-table th:not(:first-child), .rec-nf-table td:not(:first-child),
 .rec-stats-table th:not(:first-child), .rec-stats-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .rec-stats-dl { margin: 0; display: grid; gap: var(--space-1-5); font-size: var(--fs-13); }
@@ -3194,16 +3105,13 @@ h1 .chip,
   border-radius: var(--radius-md); resize: vertical; box-sizing: border-box; }
 .mapper button.link.rec-map-link { font-size: var(--fs-13); padding: 0; align-self: flex-start; min-height: 0; }
 .rec-map-note { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
-@media (max-width: 760px) {
-  .detail-panel .gofr.rec-cause-row { min-height: 44px; }
-}
 @media (max-width: 720px) {
   .detail-panel .aside.mf-side.rec-plan-side { width: auto; }
   .rec-plan-empty { min-height: 160px; }
 }
 /* Every distribution on the same data, in the fit-statistics dialog (#293). */
 .compare-dists { margin-top: var(--space-5); }
-.compare-dists .gofh { font-size: var(--fs-14); font-weight: 600; color: var(--text); padding-bottom: var(--space-2); margin-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+.compare-dists-title { margin: 0 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
 .compare-dists .muted-line { margin: var(--space-2) 0 0; }
 .compare-sentence { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
 .compare-table { margin-top: var(--space-2); }
@@ -3217,52 +3125,6 @@ h1 .chip,
 @media (max-width: 760px) {
   .detail-panel { flex-direction: column; }
   .detail-panel .aside { width: auto; }
-}
-
-/* Goodness-of-fit tab: same card format as the side-rail cards. */
-.gof-test-card { margin-top: var(--space-4); }
-.gof-test-card .gof-test-words { margin: 0; padding: var(--space-2) var(--space-4); }
-.gof-test-bare .gof-test-words { margin: var(--space-2) 0 0; }
-.gof-metrics-card {
-  max-width: 420px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  overflow: hidden;
-}
-.gof-metrics-card .gofh {
-  font-size: var(--fs-14);
-  color: var(--text);
-  padding: var(--space-3) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  font-weight: 600;
-}
-.gof-metrics-card .gofr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-13);
-}
-.gof-metrics-card .gofr:last-child {
-  border-bottom: none;
-}
-.gof-metrics-card .gk {
-  color: var(--text-secondary);
-}
-.gof-metrics-card .gv {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.gof-metrics-card .gv-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
-}
-.gof-metrics-card .gv-col .param-ci {
-  margin-top: 0;
 }
 
 /* "How good is this model?" (regression validation, #176). */
@@ -3935,12 +3797,6 @@ h1 .chip,
   margin: var(--space-1-5) 0 0;
   font-size: var(--fs-14);
 }
-.rbd-check-fold > summary {
-  cursor: pointer;
-}
-.rbd-check-fold > summary:hover {
-  text-decoration: underline;
-}
 
 .rbd-section-head {
   font-size: var(--fs-14);
@@ -4099,12 +3955,6 @@ h1 .chip,
   gap: var(--space-3);
   min-width: 0;
 }
-.calc-rail-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  overflow: hidden;
-}
 .calc-cov-rail-head {
   display: flex;
   align-items: center;
@@ -4115,14 +3965,6 @@ h1 .chip,
 }
 .calc-cov-rail.collapsed .calc-cov-rail-head {
   border-bottom: none;
-}
-
-.calc-eval-card .gofh {
-  font-size: var(--fs-14);
-  color: var(--text);
-  padding: var(--space-3) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  font-weight: 600;
 }
 .calc-eval-body {
   display: flex;
@@ -4270,42 +4112,6 @@ h1 .chip,
   background: transparent;
   color: var(--text);
   border-color: var(--border);
-}
-/* Baseline parameters card at the top of the rail (PH models). */
-.calc-rail-params .gofh {
-  font-size: var(--fs-14);
-  color: var(--text);
-  padding: var(--space-3) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  font-weight: 600;
-}
-.calc-rail-params .gofr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-13);
-}
-.calc-rail-params .gofr:last-child {
-  border-bottom: none;
-}
-.calc-rail-params .gk {
-  color: var(--text-secondary);
-}
-.calc-rail-params .gv {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.calc-rail-params .gv-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
-}
-.calc-rail-params .gv-col .param-ci {
-  margin-top: 0;
 }
 
 .calc-cov-rail-body {
@@ -5090,8 +4896,6 @@ h1 .chip,
 .xcn-row:last-child { border-bottom: 0; padding-bottom: 0; }
 /* "More columns": the less common roles folded after x, c and n (ResultDetails). */
 .xcn > .rs-details { margin-top: 0; }
-.xcn > .rs-details > summary { flex-wrap: wrap; row-gap: var(--space-0-5); min-height: 32px; }
-.xcn > .rs-details > summary .xcn-words { font-weight: 400; }
 .xcn > .rs-details .rs-details-body > .xcn { margin-top: 0; }
 .xcn-key { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .xcn-key code, .xcn-pair code, .xcn-fields > code { font-weight: 600; color: var(--text); font-size: var(--fs-14); white-space: nowrap; }
@@ -5139,7 +4943,6 @@ h1 .chip,
   font-size: var(--fs-13);
   line-height: var(--lh-13);
 }
-.xcn-warning summary { cursor: pointer; }
 .ds-status-compact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
 .ds-status-pair { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); }
 .ds-status-pair .ds-status-value { overflow-wrap: anywhere; }
@@ -5308,21 +5111,6 @@ select:disabled {
   font-size: var(--fs-14);
   color: var(--text);
   margin-bottom: var(--space-2);
-  font-weight: 600;
-}
-
-.ds-aside .gof-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.ds-aside .gofh {
-  font-size: var(--fs-14);
-  color: var(--text);
-  padding: var(--space-3) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
   font-weight: 600;
 }
 
@@ -6529,9 +6317,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 }
 
 /* ---- Home ------------------------------------------------------------ */
-.home-card {
-  margin-top: var(--space-6);
-}
 
 .home .recent-model-when {
   width: auto;
@@ -7651,9 +7436,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   font-weight: 400;
   color: var(--text-secondary);
 }
-.gofh .gof-sub {
-  margin-left: var(--space-1-5);
-}
 .rs-table-wrap {
   overflow-x: auto;
   max-width: 640px;
@@ -7672,12 +7454,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   font-size: var(--fs-12);
   line-height: var(--lh-12);
   color: var(--text-secondary);
-}
-/* Inside a parameters card it sits under the rows, inset like them. */
-.gof-card .param-ci-note,
-.calc-rail-params .param-ci-note {
-  margin: 0;
-  padding: var(--space-2) var(--space-4) var(--space-3);
 }
 .verdict-line {
   margin: var(--space-1-5) 0 0;
@@ -8081,7 +7857,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .evidence-window { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin: 0; min-width: 0; }
 .evidence-window-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .evidence-window-row .field { flex: 1 1 10rem; min-width: 0; }
-.evidence-fit > summary { cursor: pointer; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--accent-text); }
 .evidence-fit-body { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); align-items: flex-start; }
 .evidence-fit-body .evidence-window-row { align-self: stretch; }
 .rw-evwindow { color: var(--text-secondary); }
@@ -8169,10 +7944,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   margin-top: var(--space-1-5);
   font-size: var(--fs-13);
 }
-/* A fit with no finite maximum (#230): its numbers aren't estimates. */
-.no-max-notice details { margin-top: var(--space-1-5); }
-.no-max-notice summary { cursor: pointer; font-weight: 600; }
-.no-max-notice details p { margin: var(--space-1-5) 0 0; }
 /* Per-demand batches (#233): label, demands, failures, remove. */
 .pd-batches { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .pd-batch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: center; max-width: 460px; }
@@ -8608,46 +8379,12 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .agent-stack > * { max-width: 100%; align-self: stretch; }
 .agent-stack > .chat-bubble.agent { align-self: flex-start; max-width: 100%; }
 
-/* Sandbox activity: a compact collapsed "step" chip, distinct from messages.
-   Collapsed by default (the <details> has no `open`); a chevron flips on open. */
+/* Sandbox activity: a compact folded "step" (a Fold, folded by default), distinct from messages. */
 .agent-step {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
   overflow: hidden;
-}
-.agent-step > summary {
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-  padding: var(--space-1-5) var(--space-3);
-  user-select: none;
-  font-variant-numeric: tabular-nums;
-}
-.agent-step > summary:hover { color: var(--text); }
-.agent-step > summary::-webkit-details-marker { display: none; }
-.agent-step > summary::after {
-  content: "▸";
-  margin-left: auto;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-  transition: transform 0.12s ease;
-}
-.agent-step[open] > summary::after { transform: rotate(90deg); }
-.agent-step-k {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-md);
-  background: var(--border-subtle);
-  color: var(--text-secondary);
-  font-weight: 600;
 }
 .agent-step pre {
   margin: 0;
@@ -8871,7 +8608,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-sim-actions .rbd-upgrade-actions { align-items: center; }
 .rbd-sim-actions .muted { font-size: var(--fs-13); color: var(--text-secondary); }
 .rbd-routes { font-size: var(--fs-12); color: var(--text-secondary); }
-.rbd-routes summary { cursor: pointer; }
 .rbd-routes ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
 .rbd-routes code { font-size: var(--fs-12); }
 .rbd-asof { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-1-5); }
@@ -8916,7 +8652,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-answer + .rbd-design-life { margin-top: var(--space-2); }
 /* The importance columns in words, folded under the table. */
 .rbd-imp-help { margin-top: var(--space-1-5); font-size: var(--fs-13); color: var(--text-secondary); }
-.rbd-imp-help summary { cursor: pointer; color: var(--accent-text); width: max-content; }
 .rbd-imp-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
 .rbd-imp-help dt { font-weight: 600; color: var(--text); }
 .rbd-imp-help dd { margin: 0; }
@@ -9437,23 +9172,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* Repairable RBDs: costs and maintenance (#99, #100) */
 .rbd-instant-repair { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); margin: 0 0 var(--space-3); cursor: pointer; }
 .rbd-instant-repair input { width: auto; margin: 0; }
-/* The block dialog's sections (#314): Failure · Repair · Maintenance (or
-   Proof test) · Costs, the last two folding when nothing is set. */
-.rbd-dlg-sec { display: flex; flex-direction: column; gap: var(--space-2); }
-.rbd-dlg-sec + .rbd-dlg-sec, .rbd-dlg-sec + .rbd-dlg-fold, .rbd-dlg-fold + .rbd-dlg-fold, .rbd-dlg-fold + .rbd-dlg-sec {
-  margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle);
-}
-.rbd-dlg-sec > h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--text); }
 /* The block's planned work in words; edited in the Maintenance plan (RbdMaintenancePlan.jsx). */
-.rbd-dlg-plan { align-items: flex-start; }
-.rbd-dlg-plan-sum { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
-.rbd-dlg-plan > p.muted { margin: 0; font-size: var(--fs-13); }
-.rbd-dlg-sec .param-fields, .rbd-dlg-fold-body .param-fields { margin-top: 0; }
-.rbd-dlg-sec .hint, .rbd-dlg-fold-body .hint { margin: 0; }
-.rbd-dlg-sec .rbd-instant-repair { margin: 0; }
-.rbd-dlg-fold > summary { cursor: pointer; font-size: var(--fs-16); font-weight: 600; color: var(--text); border-radius: var(--radius-md); }
-.rbd-dlg-fold > summary .muted { font-size: var(--fs-13); font-weight: 400; color: var(--text-secondary); }
-.rbd-dlg-fold-body { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); }
 .rbd-dlg-echo { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .rbd-dlg-echo.is-error { color: var(--danger-text); }
 .rbd-dlg-echo.is-warn { color: var(--warning-text); }
@@ -9989,18 +9708,6 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 @media (hover: none), (max-width: 720px) { .plot-reset { height: var(--control-lg); } }
 @media print { .plot-reset { display: none; } }
 
-/* Fit statistics in their modal: the table is the dialog's content, not a card in it. */
-.modal .gof-metrics-card { border: none; border-radius: 0; max-width: none; width: 100%; box-shadow: none; }
-.modal .gof-metrics-card .gofh { padding-left: 0; padding-right: 0; }
-.modal .gof-metrics-card .gofr { padding-left: 0; padding-right: 0; }
-/* A parameters-panel row that opens more (the fit statistics). */
-.detail-panel .gofr.gofr-link {
-  width: 100%; background: none; border: none; border-radius: 0; cursor: pointer;
-  font: inherit; font-size: var(--fs-13); font-weight: 400; color: inherit; text-align: left; white-space: normal;
-}
-.detail-panel .gofr.gofr-link .gv { color: var(--accent-text); }
-.detail-panel .gofr.gofr-link:hover { background: var(--accent-wash); }
-.detail-panel .gofr.gofr-link:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 
 /* ---- RBD builder usability (#289, #298, #299) --------------------------- */
 /* A block's name at the top of its dialog, and renamed in place on the canvas. */
@@ -10480,7 +10187,6 @@ main.content:focus { outline: none; }
 .csv-btn > svg { width: 14px; height: 14px; }
 .life-head-actions { display: inline-flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; justify-content: flex-end; }
 .life-head-actions .csv-btn { margin-left: 0; }
-.calc-params-h { display: flex; align-items: center; gap: var(--space-2); }
 
 /* The zero-failure bound on the fit form's model step (ZeroFailureBound.jsx). */
 .zero-failure {

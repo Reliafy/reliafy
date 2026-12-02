@@ -17,7 +17,6 @@
   gap: var(--space-4);
   align-items: start;
 }
-.tvc-coef .gof-metrics-card { max-width: none; }
 .tvc-coef-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .tvc-reading {
   margin: 0;
