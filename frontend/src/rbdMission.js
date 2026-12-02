@@ -11,6 +11,8 @@
 // Both ride with the graph wherever it goes (save, validate, analyse, the
 // assistant), exactly like the diagram's costs and policies.
 
+import { formatNumber } from "./format.js";
+
 //   missions: [{ id, name, phases }]  more named missions over the same blocks, and
 //   mission_name: the name of the diagram's own (phases), both set on the Explorer's Missions tab
 //   (explorerMissions.js) and carried through the builder untouched.
@@ -173,7 +175,7 @@ export function usageUnits(nodes) {
 // "50 landings · 2 starts" for a phase's usage.
 export function usageText(usage) {
   return Object.entries(usage || {}).filter(([, v]) => v != null && v !== "")
-    .map(([u, v]) => `${Number(v).toLocaleString("en-GB")} ${String(u).toLowerCase()}`).join(" · ");
+    .map(([u, v]) => `${formatNumber(v, { sig: 6 })} ${String(u).toLowerCase()}`).join(" · ");
 }
 
 // The diagram's blocks on a life on two clocks (hours and starts): a phase can set how many starts an
@@ -285,7 +287,7 @@ export function reliabilityPercent(v) {
   const q = 1 - r;
   if (r < 0.99 || q <= 0) {
     if (q <= 0) return "100%";
-    return `${(r * 100).toPrecision(3)}%`;
+    return `${formatNumber(r * 100)}%`;
   }
   const decimals = Math.min(8, Math.max(1, Math.ceil(-Math.log10(q * 100)) + 1));
   return `${(r * 100).toFixed(decimals)}%`;

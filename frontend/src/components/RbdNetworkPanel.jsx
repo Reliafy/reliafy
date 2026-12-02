@@ -7,7 +7,7 @@ import { networkGap, reliabilityPercent, terminalOptions, terminals, topBlocks }
 import { graphSignature } from "./RbdValidation.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { fitLine, pointMarker } from "../plotTheme.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMission.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -109,7 +109,7 @@ function NetworkAnswer({ result, unit, name, dim }) {
     <>
       <b>{result.source.label}</b> and <b>{result.target.label}</b> stay connected
       for <b>{formatNumber(result.t)}{u}</b> with probability <b>{pct(result.reliability)}</b>
-      {simulated ? `, simulated from ${result.simulation?.n_samples?.toLocaleString() || "many"} networks` : ", worked out exactly"}.
+      {simulated ? `, simulated from ${result.simulation?.n_samples ? formatCount(result.simulation.n_samples) : "many"} networks` : ", worked out exactly"}.
     </>
   );
   const stats = [

@@ -10,6 +10,7 @@ import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
 import { PYTHON_EXPORT_TIP, downloadPublicRbdPython } from "../api.js";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
+import { roundSig } from "../format.js";
 
 // Read-only rendering of a publicly linked RBD: the diagram on a non-editable
 // React Flow canvas (pan/zoom only, no drag/connect/select) using the builder's
@@ -68,7 +69,7 @@ export default function PublicRbd({ a, token, unlock }) {
   const evalT = useMemo(() => {
     const time = analysis?.time;
     if (!time?.length) return null;
-    return Number((time[time.length - 1] / 2).toPrecision(4));
+    return roundSig(time[time.length - 1] / 2, 4);
   }, [analysis]);
 
   return (

@@ -5,6 +5,7 @@ import { analyzeRbd, getRbd, listRbds } from "../api.js";
 import { formatReliability, timeInWords } from "../rbdCalcText.js";
 import { bestOf, designRow, unitClash } from "../rbdCompareDesigns.js";
 import { unitInText } from "./unitText.js";
+import { formatNumber } from "../format.js";
 
 // "Compare with other designs" on a non-repairable diagram's Calculator
 // results: this diagram (as it is in the builder) beside up to four saved
@@ -13,7 +14,6 @@ import { unitInText } from "./unitText.js";
 // the Calculator: nothing is simulated.
 
 const MAX_OTHERS = 4;
-const fmtLife = (v) => (v == null ? "—" : Number(v.toPrecision(4)).toLocaleString("en-US"));
 
 export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
   const [rbds, setRbds] = useState(null);
@@ -143,9 +143,9 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
                   <tr key={r.id}>
                     <td className="calc-row-label">{r.name}</td>
                     <td>{r.id === best ? <b>{formatReliability(r.reliability)}</b> : formatReliability(r.reliability)}</td>
-                    <td>{fmtLife(r.mttf)}</td>
-                    <td>{fmtLife(r.b10)}</td>
-                    <td>{fmtLife(r.b50)}</td>
+                    <td>{formatNumber(r.mttf, { sig: 4 })}</td>
+                    <td>{formatNumber(r.b10, { sig: 4 })}</td>
+                    <td>{formatNumber(r.b50, { sig: 4 })}</td>
                     <td>{r.singlePoints}</td>
                   </tr>
                 ))}

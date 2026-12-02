@@ -5,10 +5,6 @@
       "toLocaleString": 3,
       "toPrecision": 1
     },
-    "ccfModels.js": {
-      "toLocaleString": 1,
-      "toPrecision": 1
-    },
     "components/AdjustModelPanel.jsx": {
       "toPrecision": 1
     },
@@ -16,24 +12,9 @@
       "toLocaleString": 1,
       "toPrecision": 1
     },
-    "components/AvailabilityCompare.jsx": {
-      "toLocaleString": 2,
-      "toPrecision": 1
-    },
-    "components/AvailabilityCosts.jsx": {
-      "toLocaleString": 5,
-      "toPrecision": 3
-    },
-    "components/AvailabilityPolicies.jsx": {
-      "toLocaleString": 1,
-      "toPrecision": 2
-    },
     "components/Calculator.jsx": {
       "toLocaleString": 1,
       "toPrecision": 1
-    },
-    "components/CcfModal.jsx": {
-      "toPrecision": 5
     },
     "components/CompareGroups.jsx": {
       "toLocaleString": 8,
@@ -76,12 +57,6 @@
     "components/LifetimesView.jsx": {
       "toLocaleString": 6
     },
-    "components/MissionAnswers.jsx": {
-      "toLocaleString": 1
-    },
-    "components/MissionPane.jsx": {
-      "toPrecision": 1
-    },
     "components/ModelCharacteristics.jsx": {
       "toPrecision": 1
     },
@@ -91,75 +66,11 @@
     "components/NewDatasetModal.jsx": {
       "toLocaleString": 2
     },
-    "components/OneShotFields.jsx": {
-      "typed level": 1
-    },
-    "components/OutageHistory.jsx": {
-      "toLocaleString": 1,
-      "toPrecision": 1
-    },
     "components/PriorFit.jsx": {
       "typed level": 1
     },
     "components/ProbabilityPlot.jsx": {
       "toLocaleString": 1
-    },
-    "components/PublicRbd.jsx": {
-      "toPrecision": 1
-    },
-    "components/RbdBand.jsx": {
-      "toLocaleString": 3,
-      "toPrecision": 3
-    },
-    "components/RbdBlockCosts.jsx": {
-      "toLocaleString": 1,
-      "toPrecision": 3
-    },
-    "components/RbdCalculator.jsx": {
-      "toLocaleString": 5,
-      "toPrecision": 8
-    },
-    "components/RbdCheapestDesign.jsx": {
-      "toLocaleString": 1,
-      "toPrecision": 1
-    },
-    "components/RbdCompareDesigns.jsx": {
-      "toLocaleString": 1,
-      "toPrecision": 1
-    },
-    "components/RbdDesignPanel.jsx": {
-      "toLocaleString": 2,
-      "toPrecision": 4
-    },
-    "components/RbdEditor.jsx": {
-      "toLocaleString": 1
-    },
-    "components/RbdFaultTree.jsx": {
-      "toLocaleString": 2,
-      "toPrecision": 1
-    },
-    "components/RbdIntervals.jsx": {
-      "toLocaleString": 2,
-      "toPrecision": 4
-    },
-    "components/RbdMeasures.jsx": {
-      "toLocaleString": 3
-    },
-    "components/RbdNetworkPanel.jsx": {
-      "toLocaleString": 1
-    },
-    "components/RbdNextFailure.jsx": {
-      "toLocaleString": 2,
-      "toPrecision": 1
-    },
-    "components/RbdNodes.jsx": {
-      "toPrecision": 2
-    },
-    "components/RbdPhasesResult.jsx": {
-      "toLocaleString": 1
-    },
-    "components/RbdTargets.jsx": {
-      "toPrecision": 1
     },
     "components/RecurrentCalculator.jsx": {
       "toLocaleString": 1,
@@ -175,26 +86,13 @@
     "components/RegressionChecks.jsx": {
       "toLocaleString": 2
     },
-    "components/StandbySettings.jsx": {
-      "toLocaleString": 1
-    },
     "components/TvcResult.jsx": {
       "toLocaleString": 2,
       "toPrecision": 4
     },
-    "components/TwoClockLife.jsx": {
-      "typed level": 1
-    },
-    "components/TwoClockResult.jsx": {
-      "typed level": 1
-    },
     "components/WearProcessView.jsx": {
       "toLocaleString": 1,
       "toPrecision": 1
-    },
-    "components/WhatToImprove.jsx": {
-      "toLocaleString": 4,
-      "toPrecision": 3
     },
     "components/XRangeWarning.jsx": {
       "toLocaleString": 2
@@ -204,10 +102,6 @@
     },
     "components/alt/AltDiagnostics.jsx": {
       "toLocaleString": 1
-    },
-    "components/availabilityPrecision.js": {
-      "toLocaleString": 1,
-      "toPrecision": 1
     },
     "components/calcRail.js": {
       "toPrecision": 1
@@ -236,22 +130,9 @@
     "degradationFrame.js": {
       "toLocaleString": 2
     },
-    "explorerMissions.js": {
-      "toLocaleString": 7,
-      "toPrecision": 3
-    },
-    "faultTree.js": {
-      "toPrecision": 1
-    },
     "fitDialog.js": {
       "toLocaleString": 1,
       "toPrecision": 1
-    },
-    "fmea.js": {
-      "toPrecision": 1
-    },
-    "fmeaWorksheet.js": {
-      "toLocaleString": 1
     },
     "libraryModels.js": {
       "toLocaleString": 2,
@@ -270,10 +151,6 @@
     "lifetimes.js": {
       "toLocaleString": 8
     },
-    "missionSetup.js": {
-      "toLocaleString": 2,
-      "toPrecision": 1
-    },
     "modelAdjust.js": {
       "typed level": 1
     },
@@ -283,9 +160,6 @@
     },
     "modelNext.js": {
       "toPrecision": 1
-    },
-    "oneShot.js": {
-      "toPrecision": 3
     },
     "percent.js": {
       "toPrecision": 2
@@ -298,54 +172,14 @@
       "toLocaleString": 1,
       "Intl.NumberFormat": 1
     },
-    "rbdAgesNow.js": {
-      "toPrecision": 1
-    },
-    "rbdAtTime.js": {
-      "typed level": 1
-    },
-    "rbdCalcText.js": {
-      "toLocaleString": 3,
-      "toPrecision": 5
-    },
-    "rbdCapacity.js": {
-      "toPrecision": 1
-    },
-    "rbdMaintenancePlan.js": {
-      "toLocaleString": 1,
-      "toPrecision": 6
-    },
-    "rbdMission.js": {
-      "toLocaleString": 1,
-      "toPrecision": 1
-    },
-    "rbdOwnership.js": {
-      "toLocaleString": 1,
-      "toPrecision": 1
-    },
-    "rbdPlaceholders.js": {
-      "toLocaleString": 1
-    },
-    "rbdTvc.js": {
-      "toPrecision": 2
-    },
     "recurrentResults.js": {
       "toLocaleString": 6
     },
     "recurrentStock.js": {
       "toLocaleString": 1
     },
-    "redundancy.js": {
-      "toPrecision": 2
-    },
-    "standbyWords.js": {
-      "toPrecision": 1
-    },
     "tvcData.js": {
       "toLocaleString": 4,
-      "toPrecision": 1
-    },
-    "twoClocks.js": {
       "toPrecision": 1
     },
     "views/AltLibrary.jsx": {
@@ -360,9 +194,6 @@
     "views/DegradationNewPage.jsx": {
       "toLocaleString": 1
     },
-    "views/FaultTreeEditor.jsx": {
-      "toPrecision": 1
-    },
     "views/JointHome.jsx": {
       "toLocaleString": 2
     },
@@ -370,15 +201,6 @@
       "toLocaleString": 2
     },
     "views/NewModelPage.jsx": {
-      "toLocaleString": 1
-    },
-    "views/RbdHome.jsx": {
-      "toLocaleString": 2
-    },
-    "views/RbdRunsCompare.jsx": {
-      "toLocaleString": 1
-    },
-    "views/RbdRunsDetail.jsx": {
       "toLocaleString": 1
     },
     "views/RecurrentLibrary.jsx": {

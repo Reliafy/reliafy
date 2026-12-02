@@ -6,6 +6,8 @@ import Tabs from "./ui/Tabs.jsx";
 import RbdMeasure, { TABS } from "./RbdMeasures.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency, workspaceCurrency } from "../money.js";
+import { formatBound, formatCount, formatNumber } from "../format.js";
+import { intervalWords } from "../levels.js";
 
 // "What to improve" on a repairable diagram's availability results (#225):
 // every lever RePyability exposes (a block's mean life and repair time, its
@@ -22,14 +24,10 @@ const SHOWN = 8; // rows before "Show all"
 const POLL_FIRST_MS = 1500;
 const POLL_MAX_MS = 6000;
 
-const sig = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(d)).toString());
-const num = (v) => {
-  if (v == null || !Number.isFinite(v)) return "—";
-  const r = Number(v.toPrecision(3));
-  return Math.abs(r) >= 1000 ? Math.round(r).toLocaleString() : r.toString();
-};
+const two = (v) => formatNumber(v, { sig: 2 });
 const signed = (v, f) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${f(Math.abs(v))}`);
-const money = (v) => prefixCurrency(Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString());
+// A hundred or more in whole units, smaller amounts at three figures.
+const money = (v) => prefixCurrency(Math.abs(v) >= 100 ? formatCount(v) : formatNumber(v));
 const per = (unit) => (unit ? `/${unit.toLowerCase().replace(/s$/, "")}` : "/unit time");
 
 const BASIS_TEXT = {
@@ -40,7 +38,7 @@ const BASIS_TEXT = {
     "Each effect is RePyability's numerical (deterministic, to about 1e-7) value recomputed with the lever moved — no simulation.",
   simulation:
     "Each effect is simulated: the diagram with the lever moved against the diagram as it is, with common random numbers, " +
-    "with its 90% interval.",
+    `with its ${intervalWords()}.`,
 };
 
 // The method's one word, leading the line under the table.
@@ -66,7 +64,7 @@ const leverUnit = (row, unit) => (row.kind === "mean" || row.kind === "time")
 function span(row, unit) {
   if (row.shown_value == null || row.shown_to == null) return null;
   const u = leverUnit(row, unit) ? ` ${leverUnit(row, unit)}` : "";
-  return `${num(row.shown_value)} → ${num(row.shown_to)}${u}`;
+  return `${formatNumber(row.shown_value)} → ${formatNumber(row.shown_to)}${u}`;
 }
 
 // ``onTop`` hears the top lever for the calculator's answer card (#311):
@@ -375,8 +373,8 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                 const iv = r.interval?.availability;
                 const dTitle = slope != null
                   ? safety
-                    ? `RePyability's slope: ${sig(-slope, 3)} PFD per unit of ${r.kind === "mean" ? r.name.toLowerCase() : r.lever}`
-                    : `RePyability's slope: ${sig(slope * 100, 3)} points per unit of ${r.kind === "mean" ? r.name.toLowerCase() : r.lever}`
+                    ? `RePyability's slope: ${formatNumber(-slope)} PFD per unit of ${r.kind === "mean" ? r.name.toLowerCase() : r.lever}`
+                    : `RePyability's slope: ${formatNumber(slope * 100)} points per unit of ${r.kind === "mean" ? r.name.toLowerCase() : r.lever}`
                   : undefined;
                 return (
                   <tr key={r.id} className={r.kind === "shape" ? "is-shape" : ""}>
@@ -393,7 +391,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                       {editLimits && r.direction && <LimitInput row={r} unit={unit} limits={limits} setLimits={setLimits} />}
                       {!editLimits && r.limit && (
                         <div className="muted">
-                          {r.limit.min != null ? `Can't go below ${num(r.limit.min)}` : `Can't go above ${num(r.limit.max)}`}
+                          {r.limit.min != null ? `Can't go below ${formatNumber(r.limit.min)}` : `Can't go above ${formatNumber(r.limit.max)}`}
                           {leverUnit(r, unit) ? ` ${leverUnit(r, unit)}` : ""}
                         </div>
                       )}
@@ -401,21 +399,21 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                     <td title={dTitle}>
                       {a == null ? "—" : safety ? (
                         <>
-                          {signed(-a, (v) => sig(v, 2))}
+                          {signed(-a, two)}
                           {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
                             <div className="muted rbd-improve-iv">
-                              {signed(-iv[1], (v) => sig(v, 2))} to {signed(-iv[0], (v) => sig(v, 2))}
+                              {formatBound(null, { lower: signed(-iv[1], two), upper: signed(-iv[0], two) })}
                             </div>
                           )}
                         </>
                       ) : (
                         <>
-                          {signed(a * 100, (v) => sig(v, 2))}
+                          {signed(a * 100, two)}
                           {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
                             <div className="muted rbd-improve-iv">
-                              {signed(iv[0] * 100, (v) => sig(v, 2))} to {signed(iv[1] * 100, (v) => sig(v, 2))}
+                              {formatBound(null, { lower: signed(iv[0] * 100, two), upper: signed(iv[1] * 100, two) })}
                             </div>
                           )}
                         </>
@@ -443,8 +441,8 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                           : rankBy === "cost"
                           ? money(r.benefit_per_cost * 1000)
                           : safety
-                          ? `−${sig(r.benefit_per_cost * 1000, 2)}`
-                          : `${sig(r.benefit_per_cost * 100 * 1000, 2)} pts`}
+                          ? `−${two(r.benefit_per_cost * 1000)}`
+                          : `${two(r.benefit_per_cost * 100 * 1000)} pts`}
                       </td>
                     )}
                   </tr>
@@ -493,8 +491,8 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
         <p className="muted-line m-0">
           {BASIS_WORD[sim ? "simulation" : basis] || ""}each lever moved {Math.round(step * 100)}% the way that helps
           (longer life, shorter repair or test interval, one more crew), ranked by its gain
-          {data.of === "window" ? ` over the first ${num(windowLen)}${unit ? ` ${unit.toLowerCase()}` : ""}` : " in the long run"}
-          {sim && data.n_simulations ? ` (${data.n_simulations.toLocaleString()} simulations of each)` : ""}.
+          {data.of === "window" ? ` over the first ${formatNumber(windowLen)}${unit ? ` ${unit.toLowerCase()}` : ""}` : " in the long run"}
+          {sim && data.n_simulations ? ` (${formatCount(data.n_simulations)} simulations of each)` : ""}.
           {(data.notes || []).map((n) => ` ${n}`)}
           {data.pinned?.length ? ` Pinned blocks (${data.pinned.join(", ")}) are left out.` : ""}
         </p>

@@ -8,6 +8,7 @@ import { standbyRoute } from "../api.js";
 import { describeStandby, MAX_OWN_UNITS, standbyUnits, tidyOwn } from "../standbyWords.js";
 import "./RbdBlockOptions.css";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // The standby settings of a standby block (#84, #363: standby as plants run
 // it): how many units run (k), how many spares, how they wait (cold, warm at
@@ -189,7 +190,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
               <Checkbox className="rbd-instant-repair" checked={simulate} onChange={(e) => setSimulate(e.target.checked)}
                 label={<span>
                   Simulate this block <span className="muted">— Pro: its reliability is estimated from{" "}
-                  {Number(route.lives || 200000).toLocaleString("en-GB")} simulated lifetimes, the same every run</span>
+                  {formatCount(route.lives || 200000)} simulated lifetimes, the same every run</span>
                 </span>} />
             </>
           )}

@@ -25,6 +25,7 @@ import Chip from "./ui/Chip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatNumber } from "../format.js";
 
 const FIELDS = [
   { key: "asset", label: "Asset", help: "The block (its label or id) each outage belongs to", req: true },
@@ -48,12 +49,6 @@ function unitSeconds(unit) {
 const FAIL = DANGER;
 const PLANNED = CATEGORY.pink;
 
-function fmt(v, digits = 4) {
-  if (v == null || !Number.isFinite(Number(v))) return "—";
-  const n = Number(v);
-  if (n !== 0 && (Math.abs(n) >= 1e6 || Math.abs(n) < 1e-3)) return n.toExponential(2);
-  return Number(n.toPrecision(digits)).toLocaleString();
-}
 const pct = (v, d = 2) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
 const when = (iso) => (iso ? iso.replace("T", " ") : "");
 
@@ -252,7 +247,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
             <div className="outage-check">
               <p>
                 <b>{preview.n_outages}</b> outage{preview.n_outages === 1 ? "" : "s"} over a window of{" "}
-                <b>{fmt(preview.window.end - preview.window.start)}</b> {preview.unit}
+                <b>{formatNumber(preview.window.end - preview.window.start, { sig: 4 })}</b> {preview.unit}
                 {preview.origin ? ` from ${when(preview.origin)}` : ""}.
               </p>
               <div className="outage-assets">
@@ -324,7 +319,7 @@ function TimelineChart({ history, labels }) {
       y: bars.map((b) => labels[b.node_id] || b.node_id),
       base: bars.map((b) => toX(b.start)),
       x: bars.map((b) => span(b.start, b.end)),
-      customdata: bars.map((b) => [fmt(b.end - b.start), b.ongoing ? " (still down)" : ""]),
+      customdata: bars.map((b) => [formatNumber(b.end - b.start, { sig: 4 }), b.ongoing ? " (still down)" : ""]),
       hovertemplate: `%{y}: down %{customdata[0]} ${unit}%{customdata[1]}<extra></extra>`,
       marker: { color: planned ? PLANNED : FAIL, line: { width: 0 } },
       xaxis: "x",
@@ -413,9 +408,9 @@ function OutageTable({ history }) {
             {rows.map((o) => (
               <tr key={o.n}>
                 <td>{o.n}</td>
-                <td>{o.start_at ? when(o.start_at) : fmt(o.start, 6)}</td>
+                <td>{o.start_at ? when(o.start_at) : formatNumber(o.start, { sig: 6 })}</td>
                 <td>
-                  {fmt(o.duration)}
+                  {formatNumber(o.duration, { sig: 4 })}
                   {o.ongoing && <Chip tone="danger" style={{ marginLeft: 6 }}>Still down</Chip>}
                   {o.planned && <Chip style={{ marginLeft: 6 }}>Planned</Chip>}
                 </td>
@@ -470,10 +465,10 @@ function Ranking({ history }) {
               <tr key={c.node_id}>
                 <td className="calc-row-label">{c.label}</td>
                 <td>{c.system_outages}</td>
-                <td>{fmt(c.system_downtime)} {unit}</td>
+                <td>{formatNumber(c.system_downtime, { sig: 4 })} {unit}</td>
                 <td>{pct(c.share, 1)}</td>
                 <td>{c.outages}{c.planned_outages ? ` (${c.planned_outages} planned)` : ""}</td>
-                <td>{fmt(c.downtime)} {unit}</td>
+                <td>{formatNumber(c.downtime, { sig: 4 })} {unit}</td>
                 <td>{pct(c.availability, 2)}</td>
               </tr>
             ))}
@@ -484,7 +479,7 @@ function Ranking({ history }) {
   );
 }
 
-const paramText = (params) => (params || []).map((p) => `${p.name} ${fmt(p.value)}`).join(", ");
+const paramText = (params) => (params || []).map((p) => `${p.name} ${formatNumber(p.value, { sig: 4 })}`).join(", ");
 
 function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   const [result, setResult] = useState(null);
@@ -600,7 +595,7 @@ function HistoryView({ history, labels }) {
       <div className="rbd-avail-hero">
         <div className="rbd-avail-big">{pct(k.availability, 3)}</div>
         <div className="rbd-avail-cap">
-          Observed availability over {fmt(k.window)}
+          Observed availability over {formatNumber(k.window, { sig: 4 })}
           {u}
           {history.window_dates ? ` (${when(history.window_dates.start)} to ${when(history.window_dates.end)})` : ""}
         </div>
@@ -608,9 +603,9 @@ function HistoryView({ history, labels }) {
       <div className="rbd-avail-metrics">
         <div className="alt-metric"><span className="k">System outages</span><span className="v">{k.outages}</span></div>
         <div className="alt-metric"><span className="k">Failures / planned</span><span className="v">{k.failures} / {k.planned_outages}</span></div>
-        <div className="alt-metric"><span className="k">Total downtime</span><span className="v">{fmt(k.downtime)}{u}</span></div>
-        <div className="alt-metric"><span className="k">Mean downtime</span><span className="v">{fmt(k.mean_downtime)}{k.mean_downtime != null ? u : ""}</span></div>
-        <div className="alt-metric" title="Uptime per system failure"><span className="k">Observed MTBF</span><span className="v">{fmt(k.mtbf)}{k.mtbf != null ? u : ""}</span></div>
+        <div className="alt-metric"><span className="k">Total downtime</span><span className="v">{formatNumber(k.downtime, { sig: 4 })}{u}</span></div>
+        <div className="alt-metric"><span className="k">Mean downtime</span><span className="v">{formatNumber(k.mean_downtime, { sig: 4 })}{k.mean_downtime != null ? u : ""}</span></div>
+        <div className="alt-metric" title="Uptime per system failure"><span className="k">Observed MTBF</span><span className="v">{formatNumber(k.mtbf, { sig: 4 })}{k.mtbf != null ? u : ""}</span></div>
       </div>
       <TimelineChart history={history} labels={labels} />
       <OutageTable history={history} />

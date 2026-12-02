@@ -9,13 +9,15 @@
 // members: [{id, name}]}. A draft is what the pane edits: {id?, name, members: [ids], mode, k,
 // standby, start (percent text), ages (percent text)}.
 
+import { roundSig } from "./format.js";
+
 export const STANDBY_KINDS = [
   { value: "cold", label: "Cold", help: "Off while it waits: it doesn't age until it's started." },
   { value: "warm", label: "Warm", help: "Idling while it waits: it ages more slowly than when it runs." },
   { value: "hot", label: "Hot", help: "Running while it waits: it ages as fast as the duty one." },
 ];
 
-const pct = (x) => (x == null || x === "" || !Number.isFinite(Number(x)) ? "" : String(Number((Number(x) * 100).toPrecision(6))));
+const pct = (x) => (x == null || x === "" || !Number.isFinite(Number(x)) ? "" : String(roundSig(Number(x) * 100, 6)));
 
 export function blankDraft() {
   return { id: null, name: "", members: [], mode: "active", k: 1, standby: "cold", start: "", ages: "" };
@@ -33,7 +35,7 @@ export function parsePercent(text) {
   const t = String(text ?? "").trim().replace(/%$/, "").trim();
   if (!t) return null;
   const x = Number(t);
-  return Number.isFinite(x) ? Number((x / 100).toPrecision(12)) : NaN;
+  return Number.isFinite(x) ? roundSig(x / 100, 12) : NaN;
 }
 
 // What stops a draft being saved, in plain words (the backend checks the same).

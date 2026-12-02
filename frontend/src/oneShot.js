@@ -2,7 +2,7 @@
 // squib, a relay). The block's model is { kind: "per_demand", reliability, demands | demand_rate +
 // demand_rate_unit, source, modelId?, name?, bound? } (backend/services/rbd_one_shot.py). Tested in
 // oneShot.test.js.
-import { formatNumber } from "./format.js";
+import { formatNumber, roundSig } from "./format.js";
 import { typedNumber } from "./typedNumber.js";
 
 export const ONE_SHOT = "per_demand";
@@ -22,7 +22,7 @@ export function parseChance(text) {
   if (t === "") return null;
   const v = Number(t);
   if (!Number.isFinite(v) || v <= 0) return null;
-  const r = String(text).trim().endsWith("%") || v > 1 ? Number((v / 100).toPrecision(12)) : v;
+  const r = String(text).trim().endsWith("%") || v > 1 ? roundSig(v / 100, 12) : v;
   return r > 0 && r <= 1 ? r : null;
 }
 
@@ -96,7 +96,7 @@ export function oneShotEcho(model) {
   if (n === 1) return `Works when called on: ${chanceText(r)}; fails ${chanceText(1 - r)} of the time.`;
   const all = r ** n;
   const misses = formatNumber(n * (1 - r), { sig: 3 });
-  const tail = `${chanceText(Number(all.toPrecision(4)))} (at least one miss ${chanceText(Number((1 - all).toPrecision(4)))}, `
+  const tail = `${chanceText(roundSig(all, 4))} (at least one miss ${chanceText(roundSig(1 - all, 4))}, `
     + `${misses} expected).`;
   if (how === "rate") return `In one ${singular(model.demand_rate_unit) || "unit"} (${formatNumber(n)} demands), works on all of them: ${tail}`;
   return `Works on all ${formatNumber(n)} demands: ${tail}`;

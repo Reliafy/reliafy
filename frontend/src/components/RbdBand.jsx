@@ -1,7 +1,8 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatNumber } from "../format.js";
+import { formatBound, formatCount, formatNumber, roundSig } from "../format.js";
+import { levelPct } from "../levels.js";
 import { BAND_FILL } from "../plotTheme.js";
 import { lifeBoundText, reliabilityBoundText, reliabilityIntervalText } from "../rbdCalcText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -14,15 +15,15 @@ import { Checkbox } from "./ui/Controls.jsx";
 // uncertain, fixed } when asked with { band: { level } }.
 
 const LEVELS = [0.8, 0.9, 0.95, 0.99];
-const pct = (level) => `${Math.round(level * 100)}%`;
+const pct = levelPct;
 
 // What the band is, as RePyability says (band.kind): a confidence band from fits'
 // covariances, a credible band from Bayesian updates' posteriors, or both at once.
 export const bandWord = (band) =>
   band?.kind === "credible" ? "credible" : band?.kind === "mixed" ? "confidence and credible" : "confidence";
 
-const fmtLife = (v) =>
-  v == null ? "beyond the axis" : Math.abs(v) >= 1e-4 || v === 0 ? Number(v.toPrecision(4)).toLocaleString("en-US") : v.toExponential(2);
+// Interval ends at four figures, to tell close values apart.
+const four = (n) => formatNumber(n, { sig: 4 });
 
 // Toggle + level, shown with the calculator's other inputs.
 export function BandControls({ value, onChange }) {
@@ -84,11 +85,13 @@ export function BandInterval({ band, interval, life = false, unit = "" }) {
       </div>
     ) : null;
   }
-  return (
+  // An interval with an end beyond the axis isn't shown (its level would be wrong).
+  const text = formatBound(null, { lower: interval.lower, upper: interval.upper }, { level: band.level, fmt: four });
+  return text ? (
     <div className="rbd-band-iv" title={`${pct(band.level)} two-sided interval from the fitted models' uncertainty`}>
-      {fmtLife(interval.lower)}–{fmtLife(interval.upper)} · {pct(band.level)} two-sided
+      {text}
     </div>
-  );
+  ) : null;
 }
 
 // Which blocks carried uncertainty, and which were treated as fixed (and why).
@@ -112,7 +115,7 @@ export function BandNote({ band }) {
         </p>
       ) : (
         <p>
-          <b>Shaded: {pct(band.level)} two-sided {bandWord(band)} band</b> from {band.n_draws?.toLocaleString()} draws of
+          <b>Shaded: {pct(band.level)} two-sided {bandWord(band)} band</b> from {formatCount(band.n_draws)} draws of
           the fitted models' parameters ({band.kind === "credible" ? "from each Bayesian update's posterior"
             : band.kind === "mixed" ? "from each fit's covariance, and each Bayesian update's posterior"
             : "from each fit's covariance"}). Blocks using the same saved
@@ -141,7 +144,7 @@ export function BandNote({ band }) {
 // Intervals at several targets from the same draws (#325): B-lives (B1, B10,
 // B50 by default) and the reliability at chosen times, each with its point
 // value; editable when ``onChange`` is given ({b_lives, times}).
-const listText = (xs) => (xs || []).map((v) => Number(v.toPrecision(6))).join(", ");
+const listText = (xs) => (xs || []).map((v) => roundSig(v, 6)).join(", ");
 const parseList = (text) => text.split(/[\s,;]+/).filter(Boolean).map(Number);
 
 export function BandTargets({ band, unit, onChange }) {
@@ -155,7 +158,7 @@ export function BandTargets({ band, unit, onChange }) {
   const u = unit ? ` ${unit.toLowerCase()}` : "";
   const rows = [
     ...(targets?.b_lives || []).map((r) => ({
-      key: `b${r.fraction}`, label: `B${Number((r.fraction * 100).toPrecision(3))} life`,
+      key: `b${r.fraction}`, label: `B${formatNumber(r.fraction * 100)} life`,
       value: r.value == null ? "—" : `${formatNumber(r.value)}${u}`,
       // A life: its one-sided lower bound (the app's rule), not a two-sided interval.
       iv: lifeBoundText(r, band.level, unit) || "—",
@@ -199,7 +202,7 @@ export function BandTargets({ band, unit, onChange }) {
         </div>
       )}
       <p className="muted-line m-0">
-        Every bound and interval comes from the same {band.n_draws?.toLocaleString()} draws of the fitted models, in
+        Every bound and interval comes from the same {formatCount(band.n_draws)} draws of the fitted models, in
         one run. A B-life gets a one-sided lower bound (at least this long, {pct(band.level)} sure), and so does a
         reliability (at least this likely to survive).
       </p>

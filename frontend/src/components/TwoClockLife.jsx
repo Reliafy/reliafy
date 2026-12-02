@@ -19,9 +19,10 @@ import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import Button from "./ui/Button.jsx";
 import { bandPair, fitLine } from "../plotTheme.js";
-import { formatNumber } from "../format.js";
+import { formatBound, formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { bLife, clockWords, parseRate, rateHint, rateLabel, rateText } from "../twoClocks.js";
+import { intervalWords } from "../levels.js";
 
 export default function TwoClockLife({ atRate, unit, onRate, source = null, onReset = null, busy = false, compact = false,
                                        clocks = null, resetLabel = "Use the operating plan's rate" }) {
@@ -45,7 +46,7 @@ export default function TwoClockLife({ atRate, unit, onRate, source = null, onRe
   const mean = atRate?.life?.mttf?.value;
   const c = atRate?.curves || {};
   const traces = c.x ? [
-    ...(c.sf_lower && c.sf_upper ? bandPair(c.x, c.sf_lower, c.sf_upper, { name: "90% band" }) : []),
+    ...(c.sf_lower && c.sf_upper ? bandPair(c.x, c.sf_lower, c.sf_upper, { name: intervalWords("band") }) : []),
     fitLine({ x: c.x, y: c.sf, name: `Reliability at ${atRate.rate_words}` }),
   ] : [];
 
@@ -54,13 +55,12 @@ export default function TwoClockLife({ atRate, unit, onRate, source = null, onRe
       <div className="tc-left">
       {atRate && (
         <ResultSummary
-          sentence={<>At <b>{atRate.rate_words}</b>, its B10 life is <b>{formatNumber(b10?.value)} {u}</b>
-            {b10?.lower != null && <> (at least <b>{formatNumber(b10.lower)} {u}</b>, 90% one-sided)</>}.</>}
+          sentence={<>At <b>{atRate.rate_words}</b>, its B10 life is <b>{formatBound(b10?.value, { lower: b10?.lower }, { side: "lower", unit: u, form: "sentence" })}</b>.</>}
           stats={[
             { label: "B10 life", value: `${formatNumber(b10?.value)} ${u}`,
-              hint: b10?.lower != null ? `at least ${formatNumber(b10.lower)} ${u} (90%)` : undefined },
+              hint: formatBound(b10?.value, { lower: b10?.lower }, { side: "lower", unit: u }) || undefined },
             { label: "B1 life", value: `${formatNumber(b1?.value)} ${u}`,
-              hint: b1?.lower != null ? `at least ${formatNumber(b1.lower)} ${u} (90%)` : undefined },
+              hint: formatBound(b1?.value, { lower: b1?.lower }, { side: "lower", unit: u }) || undefined },
             mean != null && { label: "Mean life", value: `${formatNumber(mean)} ${u}` },
             { label: `Combined ${words.first_word} per ${words.first_one}`, value: formatNumber(atRate.acceleration),
               hint: `Each ${words.first_one} ages it this much, ${words.second_word} included` },

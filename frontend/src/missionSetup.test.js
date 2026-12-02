@@ -71,7 +71,7 @@ test("runs on: every saved non-repairable RBD here and below, then the tree (or 
 test("the answers in plain words, the bound and the range saying which side", () => {
   assert.equal(chanceSentence({ value: 0.9713 }), "About 97 in 100 missions like this finish without a system failure.");
   assert.equal(chanceSentence({ value: 0.9999 }), "Almost all missions like this finish without a system failure.");
-  assert.equal(boundText({ value: 0.97, lower_bound: { lower: 0.952, confidence: 0.9 } }), "At least 95.2% (90% one-sided lower bound)");
+  assert.equal(boundText({ value: 0.97, lower_bound: { lower: 0.952, confidence: 0.9 } }), "≥ 95.2% · 90% one-sided");
   assert.equal(boundText({ value: 0.97, lower_bound: null, bound_note: "No bound yet." }), "No bound yet.");
   assert.equal(failuresSentence({ expected: 0.6, range: { lower: 0, upper: 2 } }, 30, "hours"),
     "Expect about 0.6 part failures over the 30 hours. In 90 of 100 missions like this, between 0 and 2 (two-sided).");
@@ -81,7 +81,7 @@ test("the answers in plain words, the bound and the range saying which side", ()
     "Expect about 0.0235 part failures over the 720 hours. In more than 9 of 10 missions like this, nothing fails; about 1 in 43 has a failure.");
   assert.equal(rangeSentence({ lower: 0, upper: 0, p_any: 0, runs: 2000 }), "None of the 2,000 simulated missions had a failure.");
   assert.equal(rangeShort({ lower: 0, upper: 0, p_any: 0.02 }), "nothing fails in more than 9 of 10 missions");
-  assert.equal(rangeShort({ lower: 1, upper: 4 }), "90% range 1 to 4 (two-sided)");
+  assert.equal(rangeShort({ lower: 1, upper: 4 }), "1–4 · 90% two-sided");
   assert.equal(failuresSentence({ expected: null, note: "Not yet." }, 10, "hours"), "Not yet.");
   assert.equal(calendarText({ start: "2026-12-01", end: "2026-12-15", clock: { text: "its own duty: 8 h a day, 5 days a week" } }),
     "1 Dec 2026 to about 15 Dec 2026 · its own duty: 8 h a day, 5 days a week");

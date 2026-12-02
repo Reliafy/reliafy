@@ -11,6 +11,7 @@ import ProTag from "./ProTag.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatNumber } from "../format.js";
 
 // The Design tab for a repairable diagram (#99): how many copies of each block
 // with a purchase price own the system at the lowest total cost over a
@@ -24,7 +25,6 @@ import { Checkbox } from "./ui/Controls.jsx";
 // the blocks of a chain in series — a pump with its valve and motor — and the
 // search weighs whole copies of it, each another path into the node the train
 // feeds (a vote there gains a branch: 2-out-of-3 becomes 2-out-of-4).
-const fmtT = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(5)).toLocaleString());
 // About four significant figures; above 99.9% with the downtime beside it.
 const pct = (v) =>
   v == null || !Number.isFinite(v) ? "—" : v > HIGH_AVAILABILITY ? `${availabilityPct(v)} (down ${downPct(v)})` : availabilityPct(v);
@@ -197,9 +197,9 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
           {stale && <p className="hint">The diagram changed since this design was found — find it again.</p>}
           <p className={`rbd-compare-verdict ${result.changed ? "b_higher" : ""}`}>
             {!result.changed
-              ? <>The design as drawn is already the cheapest over {fmtT(result.horizon)}{unit}{pv}: extra copies cost more than the downtime they save.</>
+              ? <>The design as drawn is already the cheapest over {formatNumber(result.horizon, { sig: 5 })}{unit}{pv}: extra copies cost more than the downtime they save.</>
               : result.saving >= 0
-                ? <>Adding copies saves <b>{fmtMoney(result.saving)}</b> over {fmtT(result.horizon)}{unit}{pv}: {fmtMoney(result.current.total_cost)} → <b>{fmtMoney(result.design.total_cost)}</b>.</>
+                ? <>Adding copies saves <b>{fmtMoney(result.saving)}</b> over {formatNumber(result.horizon, { sig: 5 })}{unit}{pv}: {fmtMoney(result.current.total_cost)} → <b>{fmtMoney(result.design.total_cost)}</b>.</>
                 : <>Meeting {pct(result.min_availability)} availability at the lowest cost takes <b>{fmtMoney(-result.saving)}</b> more than the design as drawn (which is {pct(result.current.availability)} available).</>}
           </p>
           <ScrollCue className="rbd-avail-imp-scroll">
@@ -235,7 +235,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 <tr><th></th><th>As drawn</th><th>Cheapest</th></tr>
               </thead>
               <tbody>
-                <tr><td className="calc-row-label">Total cost over {fmtT(result.horizon)}{unit}{result.discount_rate > 0 && <><br /><small className="muted">present value, {result.discount_rate}% a year</small></>}</td><td>{fmtMoney(result.current.total_cost)}</td><td><b>{fmtMoney(result.design.total_cost)}</b></td></tr>
+                <tr><td className="calc-row-label">Total cost over {formatNumber(result.horizon, { sig: 5 })}{unit}{result.discount_rate > 0 && <><br /><small className="muted">present value, {result.discount_rate}% a year</small></>}</td><td>{fmtMoney(result.current.total_cost)}</td><td><b>{fmtMoney(result.design.total_cost)}</b></td></tr>
                 <tr><td className="calc-row-label">Purchase</td><td>{fmtMoney(result.current.acquisition_cost)}</td><td>{fmtMoney(result.design.acquisition_cost)}</td></tr>
                 <tr><td className="calc-row-label">Running cost{unit ? ` /${graph.unit.replace(/s$/, "")}` : " per unit time"}</td><td>{fmtMoney(result.current.cost_rate)}</td><td>{fmtMoney(result.design.cost_rate)}</td></tr>
                 <tr><td className="calc-row-label">Long-run availability</td><td>{pct(result.current.availability)}</td><td>{pct(result.design.availability)}</td></tr>

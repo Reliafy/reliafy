@@ -12,6 +12,8 @@
 // multiple failure differently. The group keeps the beta they imply, so
 // anything that shows a group's beta shows the same share of shared failures.
 
+import { formatNumber, roundSig } from "./format.js";
+
 // Within this of 1 a rounded table is scaled to 1 (RePyability's tolerance).
 export const ALPHA_TOLERANCE = 0.01;
 
@@ -25,7 +27,7 @@ export const rateFromEvery = (every) => {
 };
 export const everyFromRate = (rate) => {
   const r = Number(rate);
-  return Number.isFinite(r) && r > 0 ? Number((1 / r).toPrecision(6)) : null;
+  return Number.isFinite(r) && r > 0 ? roundSig(1 / r, 6) : null;
 };
 
 // Whether a shock group's settings are usable: once every N (above 0), and the
@@ -108,7 +110,7 @@ export function groupSummary(g, unitText = "", formatPercent = (v) => `${v}`) {
   if (methodOf(g) === "shocks") {
     const every = everyFromRate(g.shocks.rate);
     const p = Number(g.shocks.p ?? 1);
-    return `Shocks, once every ${every == null ? "—" : every.toLocaleString("en-US")}${unitText ? ` ${unitText}` : ""}` +
+    return `Shocks, once every ${every == null ? "—" : formatNumber(every, { sig: 6 })}${unitText ? ` ${unitText}` : ""}` +
       (p < 1 ? `, ${formatPercent(p)} each` : "");
   }
   return `β ${formatPercent(g.beta)}${methodTag(g)}${g.basis === "probability" ? " (prob.)" : ""}`;

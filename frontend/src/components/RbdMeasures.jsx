@@ -6,7 +6,7 @@ import Plot from "./Plot.jsx";
 import { CATEGORY, COLORWAY, DATA_INK } from "../plotTheme.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMeasures.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -489,11 +489,11 @@ function Uncertainty({ data, unit }) {
           </ScrollCue>
         )}
         <p className="muted-line">
-          {(data.n_draws || 0).toLocaleString()} draws of the fitted models' parameters (each fit's covariance); blocks
+          {formatCount(data.n_draws || 0)} draws of the fitted models' parameters (each fit's covariance); blocks
           sharing a saved model are drawn together. Shares: {sobol
-            ? `Sobol indices from ${(data.n_draws_sobol || 0).toLocaleString()} draws a set (the total counts interactions)`
+            ? `Sobol indices from ${formatCount(data.n_draws_sobol || 0)} draws a set (the total counts interactions)`
             : "the delta method (each input's slopes against its covariance)"}.
-          {data.at_times?.length ? ` Over time: ${(data.n_draws_over_time || 0).toLocaleString()} draws.` : ""}
+          {data.at_times?.length ? ` Over time: ${formatCount(data.n_draws_over_time || 0)} draws.` : ""}
         </p>
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
       </ResultDetails>

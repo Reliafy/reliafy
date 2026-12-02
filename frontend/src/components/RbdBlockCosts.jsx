@@ -4,6 +4,7 @@ import Panel from "./Panel.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
 import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
+import { formatChanceSig, formatNumber } from "../format.js";
 
 // A repairable block's costs and maintenance (#99, #100, #156, #157). The block
 // dialog edits its costs and crew priority here; its planned work (schedule,
@@ -40,7 +41,6 @@ const isBlank = (v) => v == null || String(v).trim() === "";
 const nonNeg = (v) => isBlank(v) || (Number.isFinite(Number(v)) && Number(v) >= 0);
 const positive = (v) => !isBlank(v) && Number.isFinite(Number(v)) && Number(v) > 0;
 const numOrNull = (v) => (isBlank(v) ? null : Number(v));
-const fmt = (v) => (Number.isFinite(Number(v)) ? Number(Number(v).toPrecision(4)).toLocaleString() : "?");
 
 // A cost's editing state: a single value, or a min–max range.
 const isRange = (v) => v != null && typeof v === "object";
@@ -231,7 +231,7 @@ function CostField({ label, hint, cost, onChange, title }) {
                onChange={(e) => onChange({ ...cost, value: e.target.value })} />
       )}
       {(hint || mean != null) && (
-        <small>{[hint, mean != null ? `uniform, mean ${fmt(mean)}` : null].filter(Boolean).join(" · ")}</small>
+        <small>{[hint, mean != null ? `uniform, mean ${formatNumber(mean, { sig: 4 })}` : null].filter(Boolean).join(" · ")}</small>
       )}
     </div>
   );
@@ -331,39 +331,39 @@ export function maintenanceChips(raw, unit) {
   if (pm) {
     out.push({
       key: "pm",
-      text: `${cbm ? "◎" : "↻"} ${fmt(pm.interval)}${u}`,
+      text: `${cbm ? "◎" : "↻"} ${formatNumber(pm.interval, { sig: 4 })}${u}`,
       title: cbm
-        ? `Inspected every ${fmt(pm.interval)}${u}, replaced when P(failing before the next inspection) > ${pm.threshold}`
-        : `Scheduled ${pm.policy === "block" ? "block" : "age"} replacement every ${fmt(pm.interval)}${u}`
-          + (pm.opportunity != null ? `, renewed early from age ${fmt(pm.opportunity)}${u} at a group stop` : ""),
+        ? `Inspected every ${formatNumber(pm.interval, { sig: 4 })}${u}, replaced when P(failing before the next inspection) > ${pm.threshold}`
+        : `Scheduled ${pm.policy === "block" ? "block" : "age"} replacement every ${formatNumber(pm.interval, { sig: 4 })}${u}`
+          + (pm.opportunity != null ? `, renewed early from age ${formatNumber(pm.opportunity, { sig: 4 })}${u} at a group stop` : ""),
     });
   }
   if (test) {
     const notes = [
-      test.offset ? `first test at ${fmt(test.offset)}${u}` : null,
+      test.offset ? `first test at ${formatNumber(test.offset, { sig: 4 })}${u}` : null,
       test.coverage != null && Number(test.coverage) < 1
-        ? `${Math.round(Number(test.coverage) * 100)}% coverage, full test every ${fmt(test.full_test)}${u}` : null,
+        ? `${Math.round(Number(test.coverage) * 100)}% coverage, full test every ${formatNumber(test.full_test, { sig: 4 })}${u}` : null,
     ].filter(Boolean);
     out.push({
       key: "test",
-      text: `⏱ ${fmt(test.interval)}${u}${notes.length ? " *" : ""}`,
-      title: `Hidden failures, proof-tested every ${fmt(test.interval)}${u}${notes.length ? ` (${notes.join("; ")})` : ""}`,
+      text: `⏱ ${formatNumber(test.interval, { sig: 4 })}${u}${notes.length ? " *" : ""}`,
+      title: `Hidden failures, proof-tested every ${formatNumber(test.interval, { sig: 4 })}${u}${notes.length ? ` (${notes.join("; ")})` : ""}`,
     });
   }
   if (data.duty != null && Number(data.duty) > 0 && Number(data.duty) < 1) {
-    const pct = Number((Number(data.duty) * 100).toPrecision(3));
+    const pct = formatChanceSig(Number(data.duty));
     out.push({
       key: "duty",
-      text: `▷ ${pct}%`,
-      title: `Duty: runs ${pct}% of the time. Its life is in running time, stretched onto the calendar.`,
+      text: `▷ ${pct}`,
+      title: `Duty: runs ${pct} of the time. Its life is in running time, stretched onto the calendar.`,
     });
   }
   if (data.start_chance != null && Number(data.start_chance) >= 0 && Number(data.start_chance) < 1) {
-    const pct = Number((Number(data.start_chance) * 100).toPrecision(4));
+    const pct = formatChanceSig(Number(data.start_chance), { sig: 4 });
     out.push({
       key: "start",
-      text: `⏻ ${pct}%`,
-      title: `Starts on demand ${pct}% of the time: counted once, at the start of the window. After a repair it's taken to start.`,
+      text: `⏻ ${pct}`,
+      title: `Starts on demand ${pct} of the time: counted once, at the start of the window. After a repair it's taken to start.`,
     });
   }
   if (data.maintenance_group) {

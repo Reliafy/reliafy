@@ -5,6 +5,7 @@
 
 import { fmt, lengthText, pct } from "./explorerMissions.js";
 import { formatDate } from "./dates.js";
+import { formatBound, formatCount, roundSig } from "./format.js";
 
 // A mission's clock (Derryn, 23 Nov 2026: "allow a mission to be in operational time as well as
 // calendar time"): operating time (a 10-flight-hour sortie: its length and phases in operating units,
@@ -169,13 +170,13 @@ export function phaseShown(duration, { clock = "operating", perDay = null, calUn
 // And back: a duration typed on the calendar, in the RBD's running units (a string, as the editor keeps them).
 export function phaseStored(typed, { clock = "operating", perDay = null, calUnit = "days" } = {}) {
   if (clock !== "calendar" || !(perDay > 0) || typed === "" || !Number.isFinite(Number(typed))) return typed;
-  return String(Number((Number(typed) * DAYS[calUnit] * perDay).toPrecision(10)));
+  return String(roundSig(Number(typed) * DAYS[calUnit] * perDay, 10));
 }
 
-// The bound, in words: "At least 95.2% (90% one-sided lower bound)", or why there's none.
+// The bound under the chance, in the row form: "≥ 95.2% · 90% one-sided", or why there's none.
 export function boundText(chance) {
   const lb = chance?.lower_bound;
-  if (lb?.lower != null) return `At least ${pct(lb.lower)} (${Math.round((lb.confidence || 0.9) * 100)}% one-sided lower bound)`;
+  if (lb?.lower != null) return formatBound(chance.value, { lower: lb.lower }, { side: "lower", level: lb.confidence || 0.9, fmt: pct });
   return chance?.bound_note || "";
 }
 
@@ -196,17 +197,17 @@ export function rangeSentence(range) {
   if (!range) return "";
   if (Number(range.upper) === 0) {
     const p = Number(range.p_any);
-    if (!(p > 0)) return `None of the ${(range.runs || 0).toLocaleString("en-AU")} simulated missions had a failure.`;
-    return `In more than 9 of 10 missions like this, nothing fails; about 1 in ${Math.round(1 / p).toLocaleString("en-AU")} has a failure.`;
+    if (!(p > 0)) return `None of the ${formatCount(range.runs || 0)} simulated missions had a failure.`;
+    return `In more than 9 of 10 missions like this, nothing fails; about 1 in ${formatCount(1 / p)} has a failure.`;
   }
   return `In 90 of 100 missions like this, between ${fmt(range.lower)} and ${fmt(range.upper)} (two-sided).`;
 }
 
-// The range beside the card's figure: "90% range 1 to 4 (two-sided)", or "nothing fails in more than 9 of 10".
+// The range beside the card's figure: "1–4 · 90% two-sided", or "nothing fails in more than 9 of 10".
 export function rangeShort(range) {
   if (!range) return "";
   return Number(range.upper) === 0 ? "nothing fails in more than 9 of 10 missions"
-    : `90% range ${fmt(range.lower)} to ${fmt(range.upper)} (two-sided)`;
+    : formatBound(null, { lower: range.lower, upper: range.upper }, { level: range.level, fmt });
 }
 
 // "1 Dec 2026 to about 1 Dec 2027 · at 8 h a day" (or the start alone when it can't be put on the calendar).

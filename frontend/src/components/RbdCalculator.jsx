@@ -37,7 +37,7 @@ import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent, formatTarget, roundSig } from "../format.js";
 import { AT_TIME_NOTE, atTimeLead } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
@@ -52,6 +52,7 @@ import { readPercents } from "../percentForms.js";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
+import { intervalWords } from "../levels.js";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -70,10 +71,8 @@ function interp(x, y, xq) {
   return null;
 }
 
-// Times and lives to four significant figures with separators (fmtLife,
-// below); importance measures to three ("∞" where a block's worth is
-// unbounded).
-const fmt = (v) => fmtLife(v);
+// Importance measures to three significant figures ("∞" where a block's worth is
+// unbounded); times and lives to four (formatNumber's sig).
 const fmtImp = (v) => (v === Infinity ? "∞" : formatNumber(v, { sig: 3 }));
 
 const FUNCS = [
@@ -84,14 +83,6 @@ const FUNCS = [
 const NODE_COLORS = COLORWAY.slice(1);
 
 
-// "4,200" — a life to four significant figures, with thousands separators.
-const fmtLife = (v) =>
-  v == null || !Number.isFinite(v)
-    ? "—"
-    : Math.abs(v) >= 1e-3 || v === 0
-    ? Number(v.toPrecision(4)).toLocaleString()
-    : v.toExponential(2);
-const fmtPctLevel = (v) => `${Number((v * 100).toPrecision(4))}%`;
 
 // The design life at R = 90% and the B10 life are the same number.
 export function designLifeIsB10(result) {
@@ -117,8 +108,8 @@ export function DesignLife({ result }) {
       {dl.time != null ? (
         <>
           <span>
-            R ≥ {fmtPctLevel(dl.target)} {lead}{" "}
-            <b className="rbd-design-life-value">{fmtLife(dl.time)}</b>
+            R ≥ {formatTarget(dl.target)} {lead}{" "}
+            <b className="rbd-design-life-value">{formatNumber(dl.time, { sig: 4 })}</b>
             {unit}
           </span>
           {iv && level && lifeBoundSentence(iv, level, result.unit) && (
@@ -172,8 +163,8 @@ function AnswerAtTime({ result, t, now, survived }) {
       <CovariateMethod schedules={result.covariate_schedules} className="rbd-answer-words" />
       {shotLow != null && (
         <span className="rbd-answer-words" title={shot.note}>
-          At least <b>{formatReliability(shotLow)}</b> ({Math.round((shot.level || 0.9) * 100)}% one-sided lower bound,
-          from the tests behind {shot.blocks.join(", ")}; the other blocks at their point values).
+          With the tests behind {shot.blocks.join(", ")} (the other blocks at their point values):{" "}
+          <b>{formatBound(r, { lower: shotLow }, { side: "lower", level: shot.level || 0.9, form: "sentence", fmt: formatReliability })}</b>.
         </span>
       )}
     </div>
@@ -231,9 +222,9 @@ function AsOfNote({ result, idToLabel }) {
   const unit = result.unit ? ` ${unitInText(result.unit)}` : "";
   const parts = Object.entries(result.current_state || {}).map(([id, st]) =>
     st.failed ? `${idToLabel[id] || id} failed`
-      : st.down ? `${idToLabel[id] || id} down, ${fmtLife(st.since)}${unit} into its repair`
+      : st.down ? `${idToLabel[id] || id} down, ${formatNumber(st.since, { sig: 4 })}${unit} into its repair`
       : st.level != null ? `${idToLabel[id] || id} at its measured wear of ${st.level}`
-        : `${idToLabel[id] || id} running ${fmtLife(st.age)}${unit}`
+        : `${idToLabel[id] || id} running ${formatNumber(st.age, { sig: 4 })}${unit}`
   );
   const failed = parts.length > 0 && result.reliability_now === 0;
   const asNew = takenAsNew(result);
@@ -246,7 +237,7 @@ function AsOfNote({ result, idToLabel }) {
         : failed
         ? (result.kind === "first_failure" ? "The system is down now: the blocks in repair leave no working path."
           : "The system has failed: the failed blocks leave no working path.")
-        : `Curves, lives and importance run from now (system reliability now ${fmtPctLevel(result.reliability_now ?? 1)}).`}
+        : `Curves, lives and importance run from now (system reliability now ${formatChanceSig(result.reliability_now ?? 1, { sig: 4 })}).`}
     </div>
   );
 }
@@ -260,7 +251,7 @@ function JointAgesNote({ result }) {
   return (
     <p className="muted-line rbd-joint-note" role="note">
       Condition and life {blocks.length === 1 ? "block" : "blocks"}{" "}
-      {blocks.map((b) => `${b.label} (runs from age ${fmtLife(b.joint_age)}${unit})`).join(", ")}:{" "}
+      {blocks.map((b) => `${b.label} (runs from age ${formatNumber(b.joint_age, { sig: 4 })}${unit})`).join(", ")}:{" "}
       {blocks.length === 1 ? "its" : "their"} reliability is from now, given {blocks.length === 1 ? "its" : "their"} readings.
     </p>
   );
@@ -277,8 +268,8 @@ function FirstFailureMethod({ result }) {
       <MethodTag method={ff.exact ? "exact" : "simulated"} /> {ff.words}
       {sim && <> From {formatNumber(sim.n_simulations)} histories{sim.quick ? ": a quick estimate" : ""}.</>}
       {sim && sim.mean != null && sim.mean_lower != null && sim.mean_upper != null && (
-        <> Mean {sim.mean_is_lower_bound ? "at least " : ""}{formatNumber(sim.mean, { sig: 4 })} ({formatNumber(sim.mean_lower, { sig: 4 })} to{" "}
-          {formatNumber(sim.mean_upper, { sig: 4 })}{result.unit ? ` ${unitInText(result.unit)}` : ""}, {Math.round((sim.confidence || 0.9) * 100)}% two-sided, from the sampling).</>
+        <> Mean {sim.mean_is_lower_bound ? "at least " : ""}{formatBound(sim.mean, { lower: sim.mean_lower, upper: sim.mean_upper },
+          { level: sim.confidence || 0.9, unit: result.unit ? unitInText(result.unit) : "", form: "sentence", fmt: (n) => formatNumber(n, { sig: 4 }) })}, from the sampling.</>
       )}
       {ff.why_simulated && <> No exact route: {ff.why_simulated}</>}
       {sim?.quick && <> <Link to="/billing">Pro runs the full simulation</Link> for a tighter estimate.</>}
@@ -370,7 +361,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // The table is at one time; the Evaluate box may say another (a time
   // typed since, or the automatic half-window): say so, with the rerun.
   const impOff = importanceOutOfDate(importance.time, t);
-  const tWords = impOff ? timeInWords(Number(Number(t).toPrecision(4)), unit) : null;
+  const tWords = impOff ? timeInWords(roundSig(Number(t), 4), unit) : null;
   // One statement on bounds, on every result: what they are, or why there are none.
   const bounds = bandAsked == null ? null : boundsStatement({ band, asked: bandAsked, reason: bandReason });
   const counts = blockCounts(result.nodes, graphNodes);
@@ -386,7 +377,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           <span className="muted-line m-0">
             ({result.ccf.groups.map((g) => (g.shocks
               ? `${g.members.join(" & ")} shocks once every ${formatNumber(1 / g.shocks.rate, { sig: 4 })}${unit ? ` ${unitInText(unit)}` : ""}`
-              : `${g.members.join(" & ")} ${g.alpha?.length ? `α ${g.alpha.map((a) => formatNumber(a, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`)).join("; ")}, at t={fmt(result.ccf.time)}{unit ? ` ${unitInText(unit)}` : ""})
+              : `${g.members.join(" & ")} ${g.alpha?.length ? `α ${g.alpha.map((a) => formatNumber(a, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`)).join("; ")}, at t={formatNumber(result.ccf.time, { sig: 4 })}{unit ? ` ${unitInText(unit)}` : ""})
           </span>
         </div>
       )}
@@ -405,7 +396,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       <DesignLife result={result} />
       <div className="params">
         <div className="stat">
-          <div className="value">{fmt(result.mttf)}</div>
+          <div className="value">{formatNumber(result.mttf, { sig: 4 })}</div>
           <div className="name">
             {result.kind === "first_failure" ? `Mean time to first failure${now ? " from now" : ""}`
               : now ? "Mean remaining life" : cond ? "Mean residual life" : "MTTF"}
@@ -417,14 +408,14 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         {result.blife && (
           <>
             <div className="stat">
-              <div className="value">{fmt(result.blife.b10)}</div>
+              <div className="value">{formatNumber(result.blife.b10, { sig: 4 })}</div>
               <div className="name" title={`Time${now ? " from now" : ""} by which 10% of systems have failed: the design life at R = 90%`}>
                 B10 life{now ? " from now" : ""}{unit ? ` (${unit})` : ""}
               </div>
               <BandInterval band={band} interval={band?.blife?.b10} life unit={unit} />
             </div>
             <div className="stat">
-              <div className="value">{fmt(result.blife.b50)}</div>
+              <div className="value">{formatNumber(result.blife.b50, { sig: 4 })}</div>
               <div className="name" title={`Median system life${now ? " from now" : ""} (50% failed)`}>
                 B50 life{now ? " from now" : ""}{unit ? ` (${unit})` : ""}
               </div>
@@ -463,7 +454,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       {impNodes.length > 0 && (
         <div className="rbd-importance">
           <div className="rbd-section-head">
-            Importance at {impHead ? impHead.at : fmt(importance.time)}
+            Importance at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}
             {impR != null && <span className="muted"> (system reliability {formatReliability(impR)} there)</span>}
           </div>
           {impHead && <p className="hint rbd-importance-why">{impHead.why.charAt(0).toUpperCase() + impHead.why.slice(1)}. The ranking can change with time.</p>}
@@ -471,7 +462,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             <div className="rbd-importance-stale" role="status">
               <span>
                 <span aria-hidden="true">! </span>
-                These are at {impHead ? impHead.at : fmt(importance.time)}, not at the {tWords} in Evaluate at t.
+                These are at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}, not at the {tWords} in Evaluate at t.
               </span>
               {onRankAt && (
                 <button type="button" className="secondary sm" disabled={ranking} onClick={() => onRankAt(Number(t))}>
@@ -526,7 +517,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           <div className="rbd-section-head">
             Minimal path sets
             {result.structure.n_min_path_sets > result.structure.min_path_sets.length &&
-              ` — shortest ${result.structure.min_path_sets.length.toLocaleString()} of ${result.structure.n_min_path_sets.toLocaleString()}`}
+              ` — shortest ${formatCount(result.structure.min_path_sets.length)} of ${formatCount(result.structure.n_min_path_sets)}`}
           </div>
           <ul>
             {result.structure.min_path_sets.map((s, i) => (
@@ -558,9 +549,6 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
 // Availability results for a repairable RBD: the headline uptime, up/down-time
 // figures, and each component's share of downtime (what drags uptime down).
 // Also used by the public read-only view.
-const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(1)}%`);
-const fmt3 = (v) =>
-  v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 1e-3 || v === 0 ? Number(v.toPrecision(3)).toString() : v.toExponential(2);
 
 // Per-block importance columns for a repairable diagram. Birnbaum / share of
 // downtime / RAW are exact, at the blocks' long-run availabilities; the two
@@ -572,17 +560,17 @@ const fmt3 = (v) =>
 // availability), which is exactly 1 for every series block, so it can't rank
 // them — deliberately not shown here.
 const IMP_COLS = [
-  { key: "birnbaum", label: "Birnbaum", fmt: fmt3,
+  { key: "birnbaum", label: "Birnbaum", fmt: formatNumber,
     help: "How much system availability changes per unit change in this block's availability." },
-  { key: "crit", label: "Share of downtime", fmt: fmtPct,
+  { key: "crit", label: "Share of downtime", fmt: (v) => formatPercent(v, { sig: 3 }),
     help: "Long-run share of system downtime caused by this block (failure-oriented criticality: Birnbaum × block unavailability ÷ system unavailability). Exact, at the long-run availabilities." },
-  { key: "risk_achievement_worth", label: "RAW", fmt: fmt3,
+  { key: "risk_achievement_worth", label: "RAW", fmt: formatNumber,
     help: "Risk achievement worth: how many times worse system unavailability gets while this block is down." },
-  { key: "structural", label: "Structural", fmt: fmt3,
+  { key: "structural", label: "Structural", fmt: formatNumber,
     help: "From the diagram's structure alone: the share of the other blocks' up/down states in which this block decides whether the system is up. Needs no failure or repair data." },
-  { key: "failure_criticality", label: "Drives trips", fmt: fmtPct,
+  { key: "failure_criticality", label: "Drives trips", fmt: (v) => formatPercent(v, { sig: 3 }),
     help: "Share of simulated system failures this block's failure triggered." },
-  { key: "restoration_criticality", label: "Drives restoration", fmt: fmtPct,
+  { key: "restoration_criticality", label: "Drives restoration", fmt: (v) => formatPercent(v, { sig: 3 }),
     help: "Share of simulated system restorations this block's repair completed." },
 ];
 
@@ -904,7 +892,7 @@ function methodLine(result, exactOk, hasSim) {
   }
   let tail = "";
   if (hasSim) {
-    tail = ` The spread comes from ${result.n_simulations?.toLocaleString() || "the"} Monte-Carlo replications` +
+    tail = ` The spread comes from ${result.n_simulations ? formatCount(result.n_simulations) : "the"} Monte-Carlo replications` +
       `${result.quick ? " (a quick estimate)" : ""}.`;
   } else if (!parts.some((p) => p.includes("simulated"))) {
     tail = " No simulation.";
@@ -922,7 +910,7 @@ const POLL_FIRST_MS = 1500;
 const POLL_MAX_MS = 6000;
 
 // "~3 s" from a quick-run offer's seconds.
-const quickSeconds = (offer) => (offer ? Number(Number(offer.seconds).toPrecision(2)) : 3);
+const quickSeconds = (offer) => (offer ? roundSig(Number(offer.seconds), 2) : 3);
 
 // The way to run the simulation (Pro) — for a user without Pro, a
 // free quick run (#147) a few times a day. While a simulation is queued or
@@ -1079,7 +1067,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const basisNote = (k) =>
     basis[k] === "exact"
       ? "Exact steady-state value"
-      : `Simulation estimate over ${fmt(result.t_simulation)}${u}`;
+      : `Simulation estimate over ${formatNumber(result.t_simulation, { sig: 4 })}${u}`;
   // The exact A(t) over the simulated one, when both cover the same window from the same start.
   const sameWindow =
     exactOk && curve && Math.abs((exact.window || 0) - (result.t_simulation || 0)) <= 1e-9 * (exact.window || 1);
@@ -1129,7 +1117,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   // A simulated headline carries its range (the simulation's own interval), beside it, not only in Details.
   const prec = simulatedOnly && hasSim ? result.precision : null;
   const simRange = prec && prec.lower != null && prec.upper != null
-    ? `${Math.round((prec.confidence || 0.9) * 100)}% range ${availabilityPct(prec.lower)} to ${availabilityPct(prec.upper)}`
+    ? formatBound(null, { lower: prec.lower, upper: prec.upper }, { level: prec.confidence || 0.9, fmt: availabilityPct }) || null
     : null;
 
   const weakest = weakestLink(result);
@@ -1433,11 +1421,11 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             {chartOk && !sameWindow && <SimulatedChart curve={curve} unit={unit} />}
             <p className="rbd-details-p">
               {result.quick ? "Quick estimate: availability" : "Availability"} curve estimated by{" "}
-              {result.n_simulations?.toLocaleString()} Monte-Carlo
+              {formatCount(result.n_simulations)} Monte-Carlo
               replications{result.precision?.antithetic ? " (in antithetic pairs)" : ""}
-              {result.quick && result.time_budget_s ? `, a quick run of at most ${fmt3(result.time_budget_s)} s,` : ""}{" "}
-              over {fmt(result.t_simulation)}{u}
-              {curve?.lower?.length && !sameWindow ? `, with a ${Math.round((curve.confidence || 0.95) * 100)}% confidence band` : ""}.
+              {result.quick && result.time_budget_s ? `, a quick run of at most ${formatNumber(result.time_budget_s)} s,` : ""}{" "}
+              over {formatNumber(result.t_simulation, { sig: 4 })}{u}
+              {curve?.lower?.length && !sameWindow ? `, with a ${intervalWords("confidence band", curve.confidence || 0.95)}` : ""}.
               {precisionNote(result)}
               {result.horizon_shortened && " The window was shortened to keep the simulation quick; the long-run figures don't depend on it."}
             </p>
@@ -2031,12 +2019,12 @@ export default function RbdCalculator({
         // and adjust them (refreshed while they're still the auto values).
         const limit = res.time[res.time.length - 1];
         if (tSent == null) {
-          setTMax(Number(limit.toPrecision(4)));
+          setTMax(roundSig(limit, 4));
           setTMaxAuto(true);
         }
         // A "Rank at" run made the box's time a typed one: it stays.
         if (evaluateAt === undefined && (evalT === "" || evalTAuto)) {
-          setEvalT(Number((limit / 2).toPrecision(4)));
+          setEvalT(roundSig(limit / 2, 4));
           setEvalTAuto(true);
         }
       }
@@ -2313,7 +2301,7 @@ export default function RbdCalculator({
           }
           setCustomWindow(false);
           const p = WINDOW_PRESETS.find((w) => w.id === v);
-          const value = p ? String(Number((p.hours / hpu).toPrecision(6))) : "";
+          const value = p ? String(roundSig(p.hours / hpu, 6)) : "";
           setTMax(value);
           setTMaxAuto(!p);
           if (p) answerAtHorizon(value);

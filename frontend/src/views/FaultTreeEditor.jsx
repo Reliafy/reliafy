@@ -32,6 +32,7 @@ import "../components/RbdFaultTree.css";
 import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
+import { roundSig } from "../format.js";
 
 const DotsIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -583,7 +584,7 @@ export default function FaultTreeEditor() {
                     <label className="calc-t">
                       <span>Evaluate at t{result.unit ? ` (${result.unit})` : ""}</span>
                       <input type="number" inputMode="decimal" min="0" step="any" value={tInput}
-                             placeholder={result.t_default != null ? Number(result.t_default.toPrecision(4)).toString() : "auto"}
+                             placeholder={result.t_default != null ? String(roundSig(result.t_default, 4)) : "auto"}
                              onChange={(e) => setTInput(e.target.value)} />
                     </label>
                     <button type="submit" disabled={analysis.phase === "loading"}>

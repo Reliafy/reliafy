@@ -16,6 +16,7 @@
 // running hours in operating_interval: withTaskBasis reads them as a running-hours task.
 import { hoursPerUnit, unitAbbr } from "./components/rbdModelText.js";
 import { ungroup } from "./typedNumber.js";
+import { formatNumber, roundSig } from "./format.js";
 
 // What the installed library takes, when the server doesn't say (a tree plan carries its own
 // `supports`, found by capability). Restoration and shutdowns saved in the tree before the library
@@ -36,7 +37,7 @@ const TASK_IDS = new Set(TASKS.map((t) => t.id));
 const isBlank = (v) => v == null || String(v).trim() === "";
 const num = (v) => (isBlank(v) ? null : Number(v));
 const finite = (v) => v != null && Number.isFinite(Number(v));
-export const fmt = (v) => (finite(v) ? Number(Number(v).toPrecision(4)).toLocaleString("en-GB") : "?");
+export const fmt = (v) => (finite(v) ? formatNumber(Number(v), { sig: 4 }) : "?");
 
 // The block's task, from its data.
 export function taskOf(data = {}) {
@@ -75,9 +76,9 @@ export function parseDuty(text) {
   if (!Number.isFinite(x) || x <= 0 || x > 100) {
     return { value: null, error: "Runs is the share of the time it runs: more than 0% and at most 100%." };
   }
-  return { value: Number((x / 100).toPrecision(12)), error: null };
+  return { value: roundSig(x / 100, 12), error: null };
 }
-export const dutyText = (duty) => (finite(duty) ? String(Number((Number(duty) * 100).toPrecision(6))) : "");
+export const dutyText = (duty) => (finite(duty) ? String(roundSig(Number(duty) * 100, 6)) : "");
 export const hasDuty = (data = {}) => finite(data.duty) && Number(data.duty) > 0 && Number(data.duty) <= 1;
 
 // "Runs 25% of the time · about 6 h a day" (a day only makes sense on a calendar clock).
@@ -94,7 +95,7 @@ export const toCalendar = (operating, duty) => (finite(operating) && finite(duty
 export const toOperating = (calendar, duty) => (finite(calendar) && finite(duty) ? calendar * duty : null);
 // The times of a task that its basis applies to.
 export const TASK_TIMES = { preventive: ["interval", "opportunity"], inspection: ["interval", "offset", "full_test"] };
-const roundTime = (v) => Number(Number(v).toPrecision(12));
+const roundTime = (v) => roundSig(Number(v), 12);
 
 // The block's data with its task in the current shape: a replacement saved with operating_interval
 // (before tasks had a basis) as a running-hours task, its early-renewal age (then on the calendar)
@@ -161,9 +162,9 @@ export function parsePercent(text) {
   if (!t) return { value: null, error: null };
   const x = Number(t);
   if (!Number.isFinite(x) || x < 0 || x > 100) return { value: null, error: "Enter a percentage from 0 to 100." };
-  return { value: Number((x / 100).toPrecision(12)), error: null };
+  return { value: roundSig(x / 100, 12), error: null };
 }
-export const percentText = (v) => (finite(v) ? String(Number((Number(v) * 100).toPrecision(6))) : "");
+export const percentText = (v) => (finite(v) ? String(roundSig(Number(v) * 100, 6)) : "");
 
 export function parseNumber(text, { positive = false, max = null } = {}) {
   const t = ungroup(String(text ?? "").trim());

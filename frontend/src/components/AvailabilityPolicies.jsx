@@ -5,6 +5,8 @@
 // PFDavg and SIL lead the calculator, #311). Each part shows only when the
 // result carries it.
 
+import { formatNumber } from "../format.js";
+
 const ROUTE_LABELS = {
   exact: "Exact",
   numerical: "Numerical",
@@ -12,8 +14,6 @@ const ROUTE_LABELS = {
   refused: "Simulated",
 };
 
-const fmtPfd = (v) => (v == null || !Number.isFinite(v) ? "—" : v < 1e-3 ? v.toExponential(2) : v.toPrecision(3));
-const fmtN = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(3)).toLocaleString());
 
 // A safety function's notes, folded under Details: the PFDavg itself, its SIL
 // and any caveat are the calculator's answer card (#311).
@@ -24,7 +24,7 @@ export function SafetyNotes({ safety }) {
       <div className="ds-section-h">Safety function</div>
       <ul className="rbd-policy-notes">
         <li>
-          PFDavg {fmtPfd(safety.pfd_avg)}: the long-run unavailability averaged over the proof-test cycle
+          PFDavg {formatNumber(safety.pfd_avg)}: the long-run unavailability averaged over the proof-test cycle
           (low-demand SIL bands, IEC 61508), {safety.basis === "simulated" ? "simulated" : safety.basis === "numerical" ? "numerical" : "exact"}.
         </li>
         {!ccfLeftOut && safety.common_cause?.included && (
@@ -78,7 +78,7 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
         <div className="rbd-policy-card">
           <div className="ds-section-h">Opportunistic renewals</div>
           <p className="muted">Early renewals at a group stop, per simulated window:{" "}
-            {Object.entries(renewals).map(([label, n]) => `${label} ${fmtN(n)}`).join(" · ")}
+            {Object.entries(renewals).map(([label, n]) => `${label} ${formatNumber(n)}`).join(" · ")}
           </p>
         </div>
       )}
