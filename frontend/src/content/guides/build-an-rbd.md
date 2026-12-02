@@ -176,6 +176,28 @@ has a 98.6% chance of the next 1,000 hours; by its 9,000 hours alone it would
 look worse than it is. A wear block in a unit of use (tonnes) runs in a phased
 mission whose phases count that unit, so a busy month wears it faster.
 
+### Degrading blocks: stages of lower output
+
+Some parts don't go from working to failed in one step. A pump runs at full
+output, then at half output once it's worn, then fails. In the block's dialog,
+tick **Degrades in stages**. Each stage gets its **Capacity in this stage** (100
+for full, 50 for half, or the real output) and **How long it stays in this
+stage**, picked like any block's life: a mean, parameters or a saved fit.
+**Add a stage** adds another, up to six. The block fails when its last stage
+ends.
+
+The Calculator's reliability, MTTF and B-lives count the whole path, worked
+out exactly. A pump at full output for a Weibull time (scale 1,000 hours,
+shape 2) and then at half output for a mean of 500 hours has an MTTF of 1,386
+hours, and a 68.5% chance of still running at 1,000 hours. The **Production**
+section counts each stage at its own capacity: at 1,000 hours that pump is at
+full output with chance 36.8%, at half with 31.7%, and failed with 31.5%. The
+stages give the block its capacity, so the dialog hides the block's own
+capacity. In a repairable diagram a repair puts it back to stage 1.
+
+A part that can also recover (half output back to full after a clean) isn't
+a degrading block: its stages only go one way.
+
 ### One-shot blocks: a chance per demand
 
 Some parts don't wear out with time: they work or fail each time they're called

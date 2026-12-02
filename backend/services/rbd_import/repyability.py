@@ -505,6 +505,21 @@ class _Converter:
         if not isinstance(d, dict):
             return None, f"its {what} model isn't a model"
         kind = d.get("kind")
+        if kind == "degrading" and what == "life":
+            # Stages, each a capacity and the life spent in it (a degrading block).
+            from backend.services import rbd_degrading
+
+            stages = d.get("stages")
+            if not isinstance(stages, list) or not 1 <= len(stages) <= rbd_degrading.MAX_STAGES:
+                return None, f"its degrading model has no stages, or more than {rbd_degrading.MAX_STAGES}"
+            out = []
+            for i, stage in enumerate(stages, start=1):
+                cap = _finite(stage.get("capacity")) if isinstance(stage, dict) else None
+                life, why = self.life(stage.get("model") if isinstance(stage, dict) else None, label, f"stage {i}")
+                if life is None or cap is None or cap <= 0:
+                    return None, why or f"its stage {i} has no positive capacity"
+                out.append({"capacity": cap, "model": life})
+            return {"kind": "degrading", "stages": out}, None
         if kind == "surpyval":
             m = d.get("model")
             if not isinstance(m, dict):
@@ -736,6 +751,11 @@ class _Converter:
             if node is None or node["type"] not in rbd_capacity.CAPACITY_TYPES:
                 skipped.append(_label(name))
                 continue
+            if (node["data"].get("model") or {}).get("kind") == "degrading":
+                # Its stages give its capacity in Reliafy: the file's own is left out.
+                self.note(f"“{_label(name)}” is a degrading block, whose stages give its capacity, so the file's "
+                          f"capacity of {value} for it isn't imported.")
+                continue
             node["data"]["capacity"] = value
         if skipped:
             self.note(f"The capacities of {_names(skipped)} aren't imported: only single components and standby "
@@ -767,7 +787,7 @@ class _Converter:
             self.note(f"“{label}” has failed for good (perfect unreliability): it was imported pinned failed.")
             n = self.add(nid, "component", {"label": label, "state": "failed"})
             return n, n
-        if kind in ("surpyval", "parametric"):
+        if kind in ("surpyval", "parametric", "degrading"):
             model, why = self.life(value, label)
             n = self.add(nid, "component", {"label": label, "model": model}) if model else \
                 self.without_model(nid, label, why)

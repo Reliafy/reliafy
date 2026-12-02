@@ -71,6 +71,8 @@ export function capacitySummary(capacity, unit = "") {
 // Whether any block of a graph carries a capacity.
 export function hasCapacity(graph) {
   return (graph?.nodes || []).some((n) => {
+    // A degrading block's stages each carry a capacity.
+    if (n.data?.model?.kind === "degrading") return true;
     const c = n.data?.capacity;
     return c != null && c !== "" && !(Array.isArray(c) && !c.length);
   });

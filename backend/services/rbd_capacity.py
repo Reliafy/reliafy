@@ -118,12 +118,17 @@ def graph_capacities(graph: dict) -> dict:
     """``{node id: capacity as RePyability takes it}`` for the blocks given
     one. Raises :class:`CapacityError` for a bad value, or a capacity on a
     block type that can't carry one."""
+    from backend.services import rbd_degrading
+
     out = {}
     for node in _blocks(graph):
         data = node.get("data") or {}
         if data.get("capacity") in (None, "", []):
             continue
         label = data.get("label") or node.get("id")
+        if rbd_degrading.is_degrading(data.get("model")):
+            raise CapacityError(f"“{label}” is a degrading block: its stages give its capacity, so it takes none "
+                                "of its own. Clear its capacity, or set the stages' capacities.")
         if node.get("type") not in CAPACITY_TYPES or data.get("repeat_of"):
             raise CapacityError(
                 f"“{label}” can't carry a capacity: only single components and standby groups do (draw the "
@@ -134,8 +139,11 @@ def graph_capacities(graph: dict) -> dict:
 
 
 def has_capacity(graph: dict) -> bool:
-    """Whether any block of the diagram carries a capacity."""
-    return any((n.get("data") or {}).get("capacity") not in (None, "", []) for n in _blocks(graph or {}))
+    """Whether any block of the diagram carries a capacity (a degrading block's stages carry one)."""
+    from backend.services import rbd_degrading
+
+    return any((n.get("data") or {}).get("capacity") not in (None, "", [])
+               or rbd_degrading.is_degrading((n.get("data") or {}).get("model")) for n in _blocks(graph or {}))
 
 
 # ---------------------------------------------------------------------------
@@ -216,9 +224,12 @@ def production(
         "notes": [],
     }
     labels: dict = {}
+    from backend.services import rbd_degrading
+
     without = [
         (n.get("data") or {}).get("label") or n.get("id") for n in _blocks(graph)
         if n.get("id") not in capacities and n.get("type") not in ("knode",)
+        and not rbd_degrading.is_degrading((n.get("data") or {}).get("model"))
     ]
     if without:
         out["uncapped"] = without

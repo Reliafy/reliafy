@@ -34,3 +34,8 @@ test("units", () => {
   assert.equal(hoursPerUnit("Days"), 24);
   assert.equal(hoursPerUnit("Cycles"), null);
 });
+
+test("a degrading block's line says its stages", () => {
+  const model = { kind: "degrading", stages: [{ capacity: 100, model: {} }, { capacity: 50, model: {} }] };
+  assert.equal(lifeLine(model, "Hours"), "Degrading · 2 stages: 100 → 50");
+});

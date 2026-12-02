@@ -19,6 +19,8 @@ import RbdMixtureBuilder, { isMixture } from "./RbdMixtureBuilder.jsx";
 import RbdRepairQuality from "./RbdRepairQuality.jsx";
 import RbdRepairsReplacement from "./RbdRepairsReplacement.jsx";
 import RbdCapacityFold from "./RbdCapacityFields.jsx";
+import RbdDegradingStages from "./RbdDegradingStages.jsx";
+import { isDegrading } from "../rbdDegrading.js";
 import { Checkbox } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -110,6 +112,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const unit = useContext(RbdUnitContext) || "";
   // Two failure modes built here (#318); a saved mixture comes from the picker.
   const [mixture, setMixture] = useState(isMixture(initial?.model) && initial?.model?.source !== "saved");
+  // Degrades in stages, each with its own capacity (RePyability's DegradingNode): component blocks.
+  const canDegrade = !!capacity && !safety && !countKind;
+  const [degrading, setDegrading] = useState(canDegrade && isDegrading(initial?.model));
   // Imperfect repair / replacement at the N-th failure (#68).
   const [quality, setQuality] = useState({ value: initial?.repair_quality ?? null, valid: true });
   // A fitted repairable model and when it's replaced (#367): it brings its own repairs.
@@ -123,7 +128,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   // Ticking it sets the pin; unticking clears only a pin it set (a block pinned failed stays so).
   const stateExtras = !canNeverFail ? {} : neverFails ? { state: "working" }
     : initial?.state === "working" ? { state: null } : {};
-  const capExtras = { ...(capacity ? { capacity: cap.value } : {}), ...(keepBound && covExtras ? covExtras : {}),
+  // A degrading block's stages give its capacity: it keeps none of its own.
+  const capExtras = { ...(capacity ? { capacity: degrading ? null : cap.value } : {}), ...(keepBound && covExtras ? covExtras : {}),
     ...(wasBound && !keepBound ? { covariate_values: null, covariate_map: null } : {}) };
 
   const payload = () => {
@@ -277,7 +283,16 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                               onChange={setCovExtras} />
           </div>
         )}
-        {!mixture && !keepBound && (
+        {canDegrade && !keepBound && !processBlock && (
+          <Checkbox className="rbd-degrading-toggle" checked={degrading}
+                    title="A part that runs at full output, then at a lower output once worn, then fails: a pump at half output, a compressor with a fouled stage."
+                    onChange={(e) => {
+                      setDegrading(e.target.checked);
+                      setModel(e.target.checked ? null : isDegrading(initial?.model) ? null : initial?.model ?? null);
+                    }}
+                    label={<>Degrades in stages <span className="muted">— each with its own capacity, before it fails</span></>} />
+        )}
+        {!mixture && !keepBound && !degrading && (
           <>
             <ModelPicker label={safety ? "Non-repairable model (dangerous undetected failures, λDU)"
                            : repairable ? "Failure model (time to failure, or a repairable model)" : "Non-repairable model (time to failure)"}
@@ -293,12 +308,13 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
             {model?.kind !== "per_demand" && model?.kind !== "wear" && <MeanEcho model={model} unit={unit} label="Mean life" />}
           </>
         )}
-        {!keepBound && !processBlock && model?.kind !== "per_demand" && model?.kind !== "wear" && <RbdMixtureBuilder on={mixture} initial={initial?.model} unit={unit} onChange={setModel}
+        {!keepBound && !processBlock && !degrading && model?.kind !== "per_demand" && model?.kind !== "wear" && <RbdMixtureBuilder on={mixture} initial={initial?.model} unit={unit} onChange={setModel}
                            onToggle={(on) => {
                              setMixture(on);
                              if (!on) setModel(isMixture(initial?.model) ? null : initial?.model ?? null);
                            }} />}
       </Panel.Section>
+      {degrading && <RbdDegradingStages initial={initial?.model} unit={unit} onChange={setModel} />}
       {repairable && safety && maintenance}
       {repairable && (
         <Panel.Section title="Repair" fold={false}>
@@ -343,7 +359,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
           <CostFields ctl={ctl} unit={unit} />
         </Panel.Section>
       )}
-      {capacity && !safety && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />}
+      {capacity && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />}
       {repairable && <ExtrasErrors ctl={ctl} />}
       </>)}
     </Modal>

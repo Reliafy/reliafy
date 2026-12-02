@@ -8,6 +8,8 @@ Needs a server on the same release.
   member, adding up to 1) and `testing` (`staggered`, the default, or `non-staggered`) instead of `beta`.
 - **Shocks on common-cause groups**: `add_ccf` also takes `shocks` (`{rate, p}`: outside events per unit of the
   diagram's time, each failing a member with chance `p`) on non-repairable diagrams.
+- **Degrading blocks**: a block's `model` can be `{stages: [{capacity, model}, ...]}` (1 to 6 stages) on
+  `change rbd_create` and `rbd_edit`.
 - **Shorter maintenance action names** (the operator-only `maintenance` tool, to keep its schema within its
   size limit): `positions.add_many` and `fitments.fit_empty` (were `add_several` and `fit_every_empty`, new in
   this release), `positions.in_service` and `items.in_service` (were `back_in_service`),
