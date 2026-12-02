@@ -264,8 +264,8 @@ test("row menus: add a standard, a failure under it, change a failure's standard
   // Delete: the counted dialog; the failures breaching it go with it, and Undo brings them all back.
   menu = await menuOf(page, ph);
   await menu.getByRole("menuitem", { name: "Delete…" }).click();
-  const confirm = page.getByRole("dialog", { name: /and everything under it\?$/ });
-  await expect(confirm.getByTestId("delete-counts")).toContainText("2 functional failures");
+  const confirm = page.getByRole("alertdialog", { name: /and everything under it\?$/ });
+  await expect(confirm).toContainText("2 functional failures");
   await confirm.getByRole("button", { name: "Delete the performance standard" }).click();
   await expect(ph).toHaveCount(0);
   const high = trow(page, `^Functional failure: pH above 7.8 ${tag}`);

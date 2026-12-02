@@ -9,7 +9,8 @@ import {
   listMaintenanceParts, positionsFromStructure, removePartComponent, setPartLevel, setPartLevels,
   updatePartComponent, SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { Field, FormModal, PositionPicker, flatten } from "./MaintenanceParts.jsx";
+import { Field, PositionPicker, flatten } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
   bomFormatText, bomImportSummary, bomIsIndented, levelsIn, positionsPlanSummary, qtyNumber, qtyText,

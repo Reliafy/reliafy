@@ -4,7 +4,7 @@ import { listItemsOfProducts, listMaintenancePlaces } from "../api.js";
 import RegisterList, { CountCell } from "../components/RegisterList.jsx";
 import Select from "../components/Select.jsx";
 import { PlusIcon } from "../components/LibRows.jsx";
-import { DeleteTreeModal, DeletedToast } from "../components/DeleteTree.jsx";
+import { DeletedToast, useDeleteTree } from "../components/DeleteTree.jsx";
 import { fmtDate } from "../components/MaintenanceParts.jsx";
 import { NewLocationModal } from "./MaintenanceLists.jsx";
 import TreeSheetPane from "../components/TreeSheetPane.jsx";
@@ -48,7 +48,11 @@ export default function MaintenanceAssets() {
     listItemsOfProducts().then((d) => setProductItems(d.items || [])).catch(() => setProductItems([]));
   }, []);
   // Delete… on a row: the asset with everything at it ({id, name}), then the toast with Undo.
-  const [deleting, setDeleting] = useState(null);
+  const deleteTree = useDeleteTree();
+  const onDelete = async (p) => {
+    const done = await deleteTree({ kind: p.kind === "unplaced" ? "position" : "location", id: p.id, name: p.name });
+    if (done) { setDeleted(done.toast); reload(); }
+  };
   const location = useLocation();
   const [deleted, setDeleted] = useState(() => location.state?.deleted || null);
   // Sent here from the Explorer with no asset in its address (the Explorer is always one asset):
@@ -178,7 +182,7 @@ export default function MaintenanceAssets() {
             ? { id: "place", label: "Set a place…", onSelect: () => navigate(`/asset-register/positions/${p.id}`) }
             : { id: "merge", label: "Merge into another asset…", onSelect: () => navigate(assetOpenPath(p.id, "merge=1")) },
           { separator: true },
-          { id: "delete", label: "Delete…", danger: true, onSelect: () => setDeleting(p) },
+          { id: "delete", label: "Delete…", danger: true, onSelect: () => onDelete(p) },
         ]}
         empty={{
           title: "No assets yet",
@@ -188,10 +192,6 @@ export default function MaintenanceAssets() {
       />
       {modal && <NewLocationModal asset locations={[]} onClose={() => setModal(false)}
                                   onDone={(l) => navigate(placePath(l.id))} />}
-      {deleting && (
-        <DeleteTreeModal kind={deleting.kind === "unplaced" ? "position" : "location"} id={deleting.id} name={deleting.name} onClose={() => setDeleting(null)}
-                         onDone={(answer, done) => { setDeleting(null); setDeleted(done); reload(); }} />
-      )}
       {deleted && <DeletedToast key={deleted.id} deleted={deleted} onClose={() => setDeleted(null)} onRestored={reload} />}
     </>
   );

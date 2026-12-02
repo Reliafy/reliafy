@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { openWorkOrder } from "../api.js";
-import { Field, FormModal, PositionPicker } from "./MaintenanceParts.jsx";
+import { Field, PositionPicker } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { tooLong } from "../maintenanceText.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";

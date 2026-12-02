@@ -129,7 +129,8 @@ button.fr-step-btn:focus-visible {  }
 .fr-action-done td { color: var(--text-secondary); }
 .fr-action-btns { white-space: nowrap; }
 .fr-action-btns button + button { margin-left: var(--space-1); }
-.fr-history li { font-size: var(--fs-13); }
+.fr-history { margin: 0 0 var(--space-2); padding-left: var(--space-5); }
+.fr-history li { margin: var(--space-0-5) 0; overflow-wrap: anywhere; font-size: var(--fs-13); }
 
 @media (max-width: 720px) {
   .fr-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "label title" "label sub" "label when" "label pills"; }

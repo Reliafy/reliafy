@@ -8,7 +8,8 @@ import {
   createCondition, downloadConditions, getCondition, getConditions, importConditions, retireCondition,
   setTargetCondition, updateCondition,
 } from "../api.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import { Field } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { subtreeIds } from "../maintenanceItemClasses.js";
 import {
   conditionImportSummary, conditionKindText, conditionText, pickable, sourcePath, sourceText,

@@ -8,7 +8,7 @@ import TablePane from "./TablePane.jsx";
 import RowMenu from "./RowMenu.jsx";
 import { MoreIcon, PlusIcon } from "./icons.jsx";
 import { NewPartModal, PartEntryModal } from "./PartForms.jsx";
-import { FormModal } from "./MaintenanceParts.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import { ImportBomModal } from "./MaintenanceStructure.jsx";
 import { useKinds } from "./MaintenanceItemClasses.jsx";
 import Field from "./ui/Field.jsx";
@@ -63,10 +63,11 @@ export default function PredictionPane({ position, link = null, phone = false, h
   const [saving, setSavingState] = useState(false);
   const [branch, setBranch] = useState([]); // the position and those inside it, for "On"
   const [menu, setMenu] = useState(null); // {i, at}
-  const [modal, setModal] = useState(null); // "new" | "existing" | "bom" | {remove: line} | {conditions: i}
+  const [modal, setModal] = useState(null); // "new" | "existing" | "bom" | {conditions: i}
   const [toast, setToast] = useState(null); // {text, undo?}
   const [reload, setReload] = useState(0); // read the parts lists again
   const [kinds] = useKinds();
+  const confirm = useConfirm();
   const merging = useRef(false);
   const focusKey = useRef(null);
   const setSaving = (v) => { setSavingState(v); onSaving?.(v); };
@@ -180,7 +181,6 @@ export default function PredictionPane({ position, link = null, phone = false, h
     let was = null;
     try { was = (await getPositionParts(l.position.id)).parts_list.find((x) => x.id === l.listing_id) || null; } catch { was = null; }
     await removePositionPart(l.listing_id);
-    setModal(null);
     refresh();
     const back = was && {
       part_id: was.part.id, role: was.role, quantity: was.quantity, critical: was.critical, notes: was.notes,
@@ -201,7 +201,10 @@ export default function PredictionPane({ position, link = null, phone = false, h
     if (id === "quantity") setTimeout(() => { const el = document.getElementById(qtyId(i)); el?.focus(); el?.select?.(); }, 0);
     else if (id === "out") setLine(i, { left_out: true });
     else if (id === "back") setLine(i, { left_out: false });
-    else if (id === "remove") setModal({ remove: l });
+    else if (id === "remove") {
+      confirm({ title: "Remove from the parts list?", body: removeQuestion(l), confirmLabel: "Remove",
+                pendingLabel: "Removing…", failedWhat: "remove it", run: () => removeLine(l) });
+    }
   };
   const openMenu = (i, at) => setMenu({ i, at });
 
@@ -428,12 +431,6 @@ export default function PredictionPane({ position, link = null, phone = false, h
       {modal?.conditions != null && lines?.[modal.conditions] && (
         <ConditionsModal line={lines[modal.conditions]} environment={environment || null} onClose={() => setModal(null)}
                          onDone={(c) => { setLine(modal.conditions, c); setModal(null); }} />
-      )}
-      {modal?.remove && (
-        <FormModal title="Remove from the parts list" submitLabel="Remove" pendingLabel="Removing…" danger
-                   onClose={() => setModal(null)} onSubmit={() => removeLine(modal.remove)}>
-          <p>{removeQuestion(modal.remove)}</p>
-        </FormModal>
       )}
     </TablePane>
   );

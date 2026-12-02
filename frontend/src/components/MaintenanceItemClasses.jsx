@@ -9,7 +9,8 @@ import {
   loadStarterItemClasses, matchManufacturer, mergeManufacturers, retireItemClass, setItemAttributes, setItemPart,
   updateItemClass, updateManufacturer,
 } from "../api.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import { Field } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import {
   ATTRIBUTE_KINDS, attributeRows, attributeText, attributeValueText, attributesBody, flattenClasses, importSummary,
   subtreeIds, viaText,

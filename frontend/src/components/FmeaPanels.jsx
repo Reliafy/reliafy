@@ -6,7 +6,8 @@ import Section from "./ui/Section.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { PanelField } from "./PanelField.jsx";
-import { Field as FormField, FormModal } from "./MaintenanceParts.jsx";
+import { Field as FormField } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import {
   AP_LABEL, AP_TONE, CLASS_LABEL, RATE_FROM_LABEL, SCORES, SCORE_ENDS, SOURCE_LABEL, STATUS_LABEL, apOf, bandOf, bandWords, cmOf, cmWords, fmt3, rateOf, rateWords, rpnOf,
 } from "../fmea.js";

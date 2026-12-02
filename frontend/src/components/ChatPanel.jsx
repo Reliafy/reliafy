@@ -6,6 +6,7 @@ import { getAssistantInfo } from "../api.js";
 import { renderAgentMarkdown } from "../agentMarkdown.js";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
 
 const OPEN_KEY = "reliafy_chat_open";
 const WIDTH_KEY = "reliafy_chat_width";
@@ -282,10 +283,8 @@ export default function ChatPanel() {
             <div className="chat-confirm-title">{pending.title}</div>
             <p>{pending.body}</p>
             <div className="chat-confirm-actions">
-              <button type="button" className="chat-confirm-go" onClick={() => answer(true)}>
-                {pending.confirmLabel || "Continue"}
-              </button>
-              <button type="button" className="chat-confirm-cancel" onClick={() => answer(false)}>Cancel</button>
+              <Button variant="secondary" size="sm" onClick={() => answer(false)}>Cancel</Button>
+              <Button size="sm" onClick={() => answer(true)}>{pending.confirmLabel || "Continue"}</Button>
             </div>
           </div>
         )}

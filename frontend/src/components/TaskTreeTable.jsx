@@ -8,7 +8,7 @@ import RbdTaskUses from "./RbdTaskUses.jsx";
 import { LevelIcon } from "./PanelKind.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
-import { useSendOnce } from "./MaintenanceParts.jsx";
+import { useSendOnce } from "./ui/useSendOnce.js";
 import { AddPackageDialog, PackageTasks, PackageView, overdueNote } from "./LsaPanel.jsx";
 import { latestOnly } from "../explorerMissions.js";
 import { EXTRA_TYPE, PKG_REF_TYPE, PKG_TYPE, levelDueCell, packageCell, packageWhere, rankPackages, taskCell, visitFor } from "../explorerTasks.js";

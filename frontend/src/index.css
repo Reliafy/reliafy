@@ -2397,9 +2397,16 @@ h1 .chip,
 .modal-foot > .row.confirm-actions {
   gap: var(--space-2);
 }
-.confirm-body + .confirm-field {
+.confirm-body + .confirm-field,
+.confirm-details + .confirm-field {
   margin-top: var(--space-3);
 }
+/* What goes with it (a dry run's counts), under the sentence. */
+.confirm-body + .confirm-details { margin-top: var(--space-2); }
+.confirm-details > * { margin: 0; }
+.confirm-details > * + * { margin-top: var(--space-2); }
+.confirm-list { padding-left: var(--space-5); line-height: 1.5; }
+.confirm-list li { overflow-wrap: anywhere; }
 /* A box with a soft limit: the nudge, and the counter (amber near the limit,
    red past it). */
 .confirm-count-row {
@@ -6211,8 +6218,8 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 }
 .chat-confirm-title { font-weight: 600; margin-bottom: var(--space-1); }
 .chat-confirm p { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
-.chat-confirm-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.chat-confirm-actions button { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); border-radius: var(--radius-md); }
+/* Cancel, then the action (primary last), at the right like a dialog's footer. */
+.chat-confirm-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 
 /* Input */
 .chat-input {

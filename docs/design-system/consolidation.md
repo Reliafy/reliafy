@@ -114,10 +114,12 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** inline Edit, Remove and Delete buttons in list rows (about 18 files); `act del` icon buttons.
 - **Size:** medium.
 
-### 11. Modals: `planned` (priority 5)
+### 11. Modals: `in progress` (priority 5)
 
-- **Use:** `Modal` (existing), `useConfirm` for a confirmation (existing), and `FormModal` for every form in a dialog, moved from `MaintenanceParts.jsx` to `components/ui/` (planned).
-- **Retire:** modals that hand-roll their own busy state, error line and footer (about 25); the separate delete modals; inline confirms `rw-pdf-confirm`, `maint-confirm`, `chat-confirm`.
+- **Use:** `Modal` (existing), `useConfirm` for a confirmation, and `FormModal` (`components/ui/FormModal.jsx`) for every form in a dialog. Guidelines: [`components/Modal.md`](components/Modal.md), [`components/FormModal.md`](components/FormModal.md).
+- **Stage 1, done (December 2026):** `FormModal` moved out of `MaintenanceParts.jsx` into `components/ui/` (its send, `useSendOnce`, into `ui/useSendOnce.js`), with every import updated and no re-export; its buttons are the shared `Button`s, Cancel then the submit, and its one error place (a danger Callout, `role="alert"`) sits under the form, above the footer. `useConfirm` gained what a delete needs: `lines` (what goes, with counts), `note`, `warning`, a dry run first (`load`, the dialog saying "Counting…" meanwhile; `blocked` or a refusal greys the action) and `typeToConfirm`. Onto it: the private delete dialogs (`DeleteTreeModal`, `DeleteRcmModal`, `DeleteItemModal`, now the hooks `useDeleteTree`, `useDeleteRcm`, `useDeleteItem`, their toasts with Undo unchanged), the team's delete (type the name), a part-list line's remove, and the inline confirms `maint-confirm` (a document's remove) and `rw-pdf-confirm` (an RCM function's PDF), with their CSS and `DeleteTree.css`. The agent chat's confirm stays in the thread, on the shared `Button`s (Cancel, then the action).
+- **Guard:** `frontend/src/components/modalGuard.test.js` fails on FormModal imported from anywhere but `ui/`, on `maint-confirm` / `rw-pdf-confirm`, on a new private delete dialog, and on a component that hand-rolls a form in a `Modal` (its own in-flight state with its own error line or footer, or its own footer round fields; the test's header explains the heuristic). `modalGuard.baseline.json` counts what's left per file, grouped by area, and may only shrink; pickers and viewers that trip the heuristic are listed as not forms, with why.
+- **Stage 2, by area:** `models-data` (models, calculators, datasets, libraries, analyses, settings, share, team, nav and search; 17 files), `rbds` (the RBD and block dialogs; 12 files) and `maintenance` (maintenance, RCM, fleet, failures and tracked items; 8 files) move their hand-rolled dialogs onto FormModal (the sign-out question onto useConfirm).
 - **Size:** medium.
 
 ### 12. Stepper and the new-model wizard: `planned` (priority 5)

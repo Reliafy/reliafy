@@ -7,7 +7,8 @@ import {
   createSubjectTask, getFailureModeCosts, getFailureModeIntervalInputs, getStrategyAnalysis, getMaintenancePosition, getSupportFit, getTaskIntervalBasis, getTaskLsa, linkTaskFailureMode, listTradeRates,
   retireMaintenanceTask, setModeResponse, setTradeRate, unlinkTaskFailureMode, updateFailureMode, updateMaintenanceTask,
 } from "../api.js";
-import { today as workspaceToday, useSendOnce } from "./MaintenanceParts.jsx";
+import { today as workspaceToday } from "./MaintenanceParts.jsx";
+import { useSendOnce } from "./ui/useSendOnce.js";
 import Field from "./ui/Field.jsx";
 import { Checkbox, Select as NativeSelect, TextInput } from "./ui/Controls.jsx";
 import Section from "./ui/Section.jsx";

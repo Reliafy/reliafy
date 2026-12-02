@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getTaskMeasurement } from "../api.js";
-import { FormModal, fmtDate } from "./MaintenanceParts.jsx";
+import { fmtDate } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import {
   RELATION_WORDS, atLastDoneText, checkChoice, choiceBody, choiceLabel, fieldBody, measurementLines, pointLabel,
   readingText, startChoice,

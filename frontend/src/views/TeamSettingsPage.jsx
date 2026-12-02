@@ -13,7 +13,6 @@ import {
   removeTeamInvite,
   leaveTeam,
 } from "../api.js";
-import Modal from "../components/Modal.jsx";
 import TeamInvites from "../components/TeamInvites.jsx";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
@@ -87,9 +86,6 @@ export default function TeamSettingsPage() {
   const [email, setEmail] = useState("");
   const [inviting, setInviting] = useState(false);
   const [inviteNote, setInviteNote] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteName, setDeleteName] = useState("");
-  const [deleting, setDeleting] = useState(false);
 
   const refresh = useCallback(() => {
     if (workspace === "personal") return;
@@ -162,18 +158,22 @@ export default function TeamSettingsPage() {
     }
   };
 
+  // The whole workspace goes for everyone: the button waits for the team's name, typed.
   const onDelete = async () => {
-    setDeleting(true);
-    try {
-      await deleteTeam(team.id);
-      setWorkspaceId("personal");
-      refreshTeams();
-      navigate("/home");
-    } catch (err) {
-      setError(err.message);
-      setDeleting(false);
-      setConfirmDelete(false);
-    }
+    const done = await confirm({
+      title: "Delete team?",
+      body: "This permanently deletes the team and every artifact in its workspace (datasets, models, RBDs, "
+        + "degradation models, tracked items, analyses and forecasts) for all members. This can't be undone.",
+      typeToConfirm: { label: "Type the team name to confirm", value: team.name },
+      confirmLabel: "Delete everything",
+      pendingLabel: "Deleting…",
+      failedWhat: "delete the team",
+      run: async () => { await deleteTeam(team.id); return true; },
+    });
+    if (!done) return;
+    setWorkspaceId("personal");
+    refreshTeams();
+    navigate("/home");
   };
 
   return (
@@ -184,7 +184,7 @@ export default function TeamSettingsPage() {
         meta={`${team.members.length} member${team.members.length === 1 ? "" : "s"} · everyone sees everything in this workspace; editing needs a Pro plan`}
         actions={isOwner && <Button variant="secondary" onClick={onRename}>Rename</Button>}
         menu={isOwner ? (
-          <button className="ovm-item danger" onClick={() => { setDeleteName(""); setConfirmDelete(true); }}>
+          <button className="ovm-item danger" onClick={onDelete}>
             Delete team
           </button>
         ) : (
@@ -305,38 +305,6 @@ export default function TeamSettingsPage() {
         />
       </div>
 
-      {confirmDelete && (
-        <Modal
-          title="Delete team?"
-          className="modal-sm"
-          locked={deleting}
-          onClose={() => setConfirmDelete(false)}
-          footer={
-            <div style={{ display: "flex", gap: "0.6rem", marginLeft: "auto" }}>
-              <button className="secondary" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                Cancel
-              </button>
-              <button onClick={onDelete} disabled={deleting || deleteName !== team.name}>
-                {deleting ? "Deleting…" : "Delete everything"}
-              </button>
-            </div>
-          }
-        >
-          <p className="text-muted mt-0">
-            This permanently deletes the team and <b>every artifact in its
-            workspace</b> — datasets, models, RBDs, degradation models, tracked
-            items, analyses and forecasts — for all members. This can't be
-            undone.
-          </p>
-          <Field label="Type the team name to confirm">
-            <TextInput
-              value={deleteName}
-              placeholder={team.name}
-              onChange={(e) => setDeleteName(e.target.value)}
-            />
-          </Field>
-        </Modal>
-      )}
     </div>
   );
 }

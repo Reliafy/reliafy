@@ -16,11 +16,21 @@ The help drawer follows the same focus rules (`useDialogFocus` and `trapTab` in 
 
 `title` (the heading, which names the dialog for screen readers), `onClose`, `locked`, `footer` (its buttons, primary last), `className`, `overlayClassName` (e.g. a dialog that becomes a sheet on a phone), children.
 
-## A form in a dialog (FormModal)
+## A form in a dialog: FormModal
 
-`FormModal` (`MaintenanceParts.jsx`, to move to `components/ui/`) is a modal with Cancel and its submit button. A greyed submit always says why: pass `missing` (the words, naming the field: "Give the product a name to create it."), shown as the footer's note beside the buttons while it's greyed and as the button's tooltip. Examples go in a field's help line ("Such as PS-200"), never as a placeholder, which reads as a value already filled in.
+Every form in a dialog is [`FormModal`](FormModal.md) (`components/ui/FormModal.jsx`): Cancel and the submit (primary last), "Saving…" while it runs, `locked` meanwhile, one error place and `missing` for a greyed submit. Don't hand-roll a busy state, an error line or a footer round a form in a `Modal`; `modalGuard.test.js` fails on a new one.
 
-Every form in a dialog uses `FormModal`: don't hand-roll a busy state, an error line or a footer, and don't build a delete modal or an inline confirm of your own (use `useConfirm`). See `../consolidation.md` (role 11).
+## A confirmation: useConfirm
+
+A question before an action ("Delete this diagram?", "Remove this PDF?") is the app's confirm, `useConfirm()` (`components/ConfirmProvider.jsx`), never a dialog or an inline "Remove? Yes/No" of its own:
+
+- `title` asks the question; `body` says what happens; `confirmLabel` names the action ("Delete 3 positions", never "OK"); Cancel first, the action last (red when `destructive`, the default).
+- A delete names what goes and what goes with it: `lines` (one each, counts in words), a quiet `note` (it can be undone, the history is kept) and an amber `warning`.
+- When the server has to be asked first (a dry run), pass `load`: the dialog opens at once saying `loadingLabel` ("Counting what's inside it…"), then shows the answer's `title`, `body`, `lines`, `note`, `warning` and `confirmLabel`; its `blocked` (why it can't go yet) or a refusal keeps the action greyed, with the reason.
+- `run` (with `pendingLabel`) does the work in the dialog: it stays open, the button saying "Deleting…", until it settles; a refusal shows in it.
+- `typeToConfirm` ({label, value}): a delete that takes a whole workspace waits for its name, typed.
+
+The agent chat's confirm (a tool asking for the go-ahead) is the one exception: it stays in the chat thread (`chat-confirm`), with the shared `Button`s, Cancel then the action.
 
 ## Look
 

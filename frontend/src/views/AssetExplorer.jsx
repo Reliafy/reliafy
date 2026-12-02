@@ -134,7 +134,7 @@ import { addsFirst, focusNoun, isolateItems, liveKids, lsaLead, maintenanceImpor
 import { canIsolate, depthWords, focusFrom, focusKind, focusKinds, focusShown, isolateIncompleteItem, isolateIncompleteOpen, isolateKindOpen, isolateOpen, levelsBelow } from "../treeIsolate.js";
 import { removeTaskFromMode } from "../components/RcmModeTasks.jsx";
 import { MoveModal, RenameModal } from "../components/TreeRowModals.jsx";
-import { DeleteRcmModal, DeleteTreeModal } from "../components/DeleteTree.jsx";
+import { useDeleteRcm, useDeleteTree } from "../components/DeleteTree.jsx";
 import { DELETE_KIND, undoneText } from "../treeDelete.js";
 import { RCM_DELETE_KIND, deletesWithCascade, rcmDeleteId, rcmUndoneText } from "../rcmDelete.js";
 import NewFailureReportModal from "../components/NewFailureReportModal.jsx";
@@ -571,6 +571,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // The RCM tab: the RCM read into the tree, and what's being worked on.
   const askText = useAskText();
   const confirm = useConfirm();
+  const deleteTree = useDeleteTree();
+  const deleteRcm = useDeleteRcm();
   // Leaving the Explorer (the menu, a link to another page, closing the tab) with the pane's changes
   // unsaved asks first, as picking another row does (persona runs, Dec 2026: a phase of 50 landings
   // was lost on the way to another page, with no warning).
@@ -1544,7 +1546,37 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // standard, failure or mode goes with everything under it, in a dialog that
   // counts it first, then a toast with Undo; the old single standard text is
   // cleared as before.
-  const removeRow = (r) => (deletesWithCascade(r) ? setRowModal({ kind: "rcm-delete", row: r }) : remove(r));
+  const removeRow = (r) => (deletesWithCascade(r) ? deleteRcmRow(r) : remove(r));
+  const deleteRcmRow = async (row) => {
+    const done = await deleteRcm({ kind: RCM_DELETE_KIND[row.type], id: rcmDeleteId(row), name: row.ref.text });
+    if (!done) return;
+    // The RCM and the tree read again, the row it was under picked, and the toast with Undo.
+    const t = done.toast;
+    setRcmFocus(isRcmRow(display.rows.get(row.parent)) ? row.parent : null);
+    Promise.resolve(loadRcm()).then(() => load());
+    setToast({ text: t.text, restore: { rcm: true, id: t.id, name: t.name, focus: row.key }, at: Date.now() });
+    announce(`${t.text} Press Control Z to undo.`);
+  };
+  // Delete… on a position or location row: the confirm counts what goes first.
+  const deleteTreeRow = async (row) => {
+    const done = await deleteTree({ kind: DELETE_KIND[row.type], id: row.key, name: row.ref.name });
+    if (!done) return;
+    const t = done.toast;
+    // The tree's own top (a product's design, or a tree opened on its own): nothing left
+    // to show here, so Products (or the Assets list) shows the toast.
+    if (root && row.key === root) {
+      navigate(rootProp ? PRODUCTS_PATH : ASSETS_LIST_PATH, { state: { deleted: t } });
+      return;
+    }
+    // The tree read again, the row it was inside picked, and the toast with Undo.
+    const up = row.ref.parent_id && display.rows.has(row.ref.parent_id) ? row.ref.parent_id : null;
+    if (up != null) pending.current = up;
+    if (rcmOn) loadRcm();
+    load();
+    setToast({ text: t.text, restore: { kind: t.kind, id: t.id, name: t.name }, at: Date.now() });
+    announce(`${t.text} Press Control Z to undo.`);
+    if (up != null) setTimeout(() => document.getElementById(`tp-${up}`)?.focus({ preventScroll: true }), 300);
+  };
   // Linking functional failures (from a row's menu or the panel): the picker,
   // and taking a link off, with one confirm when it would leave the higher
   // failure with nothing explaining it.
@@ -2443,7 +2475,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       } else if (id === "tree-new") {
         setNewParent(r.key);
         setModal(r.type === "loc" ? "location" : "position");
-      } else if (id === "tree-rename" || id === "tree-move" || id === "tree-delete") setRowModal({ kind: id.slice(5), row: r });
+      } else if (id === "tree-delete") deleteTreeRow(r);
+      else if (id === "tree-rename" || id === "tree-move") setRowModal({ kind: id.slice(5), row: r });
       else if (id === "report-new") setReportFor({ id: r.key, name: r.ref.name, select: r.key });
       else if (id === "event-log") setEventFor({ id: r.key, name: r.ref.name });
       else if (id === "fit-change") {
@@ -4133,41 +4166,6 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                    topLabel={rowModal.row.type === "loc" && data?.scope ? `Top of ${data.scope.name || "its"} layout` : null}
                    onClose={() => setRowModal(null)}
                    onDone={(to) => rowChanged(rowModal.row, { text: to ? `Moved it inside “${to}”.` : "Moved it to the top level." })} />
-      )}
-      {rowModal?.kind === "delete" && (
-        <DeleteTreeModal kind={DELETE_KIND[rowModal.row.type]} id={rowModal.row.key} name={rowModal.row.ref.name}
-                         onClose={() => setRowModal(null)}
-                         onDone={(answer, done) => {
-                           // The tree read again, the row it was inside picked, and the toast with Undo.
-                           const row = rowModal.row;
-                           setRowModal(null);
-                           // The tree's own top (a product's design, or a tree opened on its own): nothing left
-                           // to show here, so Products (or the Assets list) shows the toast.
-                           if (root && row.key === root) {
-                             navigate(rootProp ? PRODUCTS_PATH : ASSETS_LIST_PATH, { state: { deleted: done } });
-                             return;
-                           }
-                           const up = row.ref.parent_id && display.rows.has(row.ref.parent_id) ? row.ref.parent_id : null;
-                           if (up != null) pending.current = up;
-                           if (rcmOn) loadRcm();
-                           load();
-                           setToast({ text: done.text, restore: { kind: done.kind, id: done.id, name: done.name }, at: Date.now() });
-                           announce(`${done.text} Press Control Z to undo.`);
-                           if (up != null) setTimeout(() => document.getElementById(`tp-${up}`)?.focus({ preventScroll: true }), 300);
-                         }} />
-      )}
-      {rowModal?.kind === "rcm-delete" && (
-        <DeleteRcmModal kind={RCM_DELETE_KIND[rowModal.row.type]} id={rcmDeleteId(rowModal.row)}
-                        name={rowModal.row.ref.text} onClose={() => setRowModal(null)}
-                        onDone={(answer, done) => {
-                          // The RCM and the tree read again, the row it was under picked, and the toast with Undo.
-                          const row = rowModal.row;
-                          setRowModal(null);
-                          setRcmFocus(isRcmRow(display.rows.get(row.parent)) ? row.parent : null);
-                          Promise.resolve(loadRcm()).then(() => load());
-                          setToast({ text: done.text, restore: { rcm: true, id: done.id, name: done.name, focus: row.key }, at: Date.now() });
-                          announce(`${done.text} Press Control Z to undo.`);
-                        }} />
       )}
       {reportFor && (
         <NewFailureReportModal positionId={reportFor.id} positionName={reportFor.name} today={data?.today || ""}

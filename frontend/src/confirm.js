@@ -18,18 +18,49 @@ export function normaliseConfirm(opts = {}) {
   if (!confirmLabel || VAGUE.has(confirmLabel.toLowerCase())) {
     throw new Error(`Label the confirm button with the action, not "${confirmLabel || "(blank)"}".`);
   }
+  const typed = opts.typeToConfirm && String(opts.typeToConfirm.value ?? "") !== "" ? {
+    label: String(opts.typeToConfirm.label || "").trim() || "Type the name to confirm",
+    value: String(opts.typeToConfirm.value),
+  } : null;
   return {
     title,
     body: opts.body ? String(opts.body) : "",
+    ...confirmDetails(opts),
     confirmLabel,
     cancelLabel: String(opts.cancelLabel || "Cancel"),
     destructive: opts.destructive !== false,
+    // What goes is asked first (a dry run): `load()` resolves to the details
+    // ({title, body, lines, note, warning, confirmLabel, blocked}); meanwhile the
+    // dialog says `loadingLabel` and its button waits. A refusal shows in the
+    // dialog and the button stays greyed.
+    ...(typeof opts.load === "function"
+      ? { load: opts.load, loadingLabel: String(opts.loadingLabel || "").trim() || "Checking what goes with it…" } : {}),
+    // A big delete: the button waits until the name is typed exactly.
+    ...(typed ? { typeToConfirm: typed } : {}),
     // The dialog does the work itself (ConfirmProvider.jsx), its button saying
     // pendingLabel meanwhile.
     // `failedWhat`: what a refusal says couldn't be done ("Couldn't save. …").
     ...(typeof opts.run === "function"
       ? { run: opts.run, pendingLabel: String(opts.pendingLabel || "").trim() || "Saving…", failedWhat: String(opts.failedWhat || "save") } : {}),
   };
+}
+
+// The parts of a confirm under its sentence: what goes with it, a line each
+// (`lines`, counts in words), a quiet `note` (it can be undone, history kept)
+// and a `warning` (amber: worth reading first). `blocked`: why it can't go
+// (yet), in the server's words; the button stays greyed. A dry run's answer
+// (`load`) gives the same, plus `title`, `body` and `confirmLabel`.
+export function confirmDetails(opts = {}) {
+  const out = {};
+  if (opts.title != null && String(opts.title).trim()) out.title = String(opts.title).trim();
+  if (opts.body != null && opts.body !== "") out.body = String(opts.body);
+  if (Array.isArray(opts.lines)) out.lines = opts.lines.map(String).filter((l) => l.trim());
+  if (opts.note) out.note = String(opts.note);
+  if (opts.warning) out.warning = String(opts.warning);
+  if (opts.blocked) out.blocked = String(opts.blocked);
+  const label = String(opts.confirmLabel || "").trim();
+  if (label && !VAGUE.has(label.toLowerCase())) out.confirmLabel = label;
+  return out;
 }
 
 // Fill in defaults for a question with a text box (a rename). Resolves to the

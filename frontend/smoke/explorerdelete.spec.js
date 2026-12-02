@@ -45,8 +45,8 @@ test("Delete a branch: the server's counts, one click, gone; Undo brings it all 
 
   await row(page, `Zdel propulsion ${tag}`).locator(".tp-nm").click({ button: "right" });
   await rowMenu(page, `Zdel propulsion ${tag}`).getByRole("menuitem", { name: "Delete…" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
-  const counts = dialog.getByTestId("delete-counts");
+  const dialog = page.getByRole("alertdialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
+  const counts = dialog;
   await expect(counts).toContainText("2 positions inside it");
   await expect(counts).toContainText("1 fitted item kept, unfitted: it stays on the Assets list");
   await expect(counts).toContainText("1 scheduled task: no longer scheduled");
@@ -84,8 +84,8 @@ test("Delete from the keyboard, Undo with Ctrl+Z; at 400 px the dialog fits", as
   await esc.click();
   await expect(esc).toBeFocused();
   await esc.press("Delete");
-  let dialog = page.getByRole("dialog", { name: `Delete “Zdel esc ${tag}”?` });
-  await expect(dialog.getByTestId("delete-counts")).toContainText("1 open work order: cancelled");
+  let dialog = page.getByRole("alertdialog", { name: `Delete “Zdel esc ${tag}”?` });
+  await expect(dialog).toContainText("1 open work order: cancelled");
   await dialog.getByRole("button", { name: "Delete the position" }).click();
   await expect(row(page, `Zdel esc ${tag}`)).toHaveCount(0);
   await expect(page.locator(".toast-screen")).toContainText(`Deleted Zdel esc ${tag}.`);
@@ -98,7 +98,7 @@ test("Delete from the keyboard, Undo with Ctrl+Z; at 400 px the dialog fits", as
   await open(page, `/asset-register/explorer?arrange=positions&sel=${p.top.id}`);
   await row(page, `Zdel propulsion ${tag}`).getByRole("button", { name: /^Actions for / }).click();
   await rowMenu(page, `Zdel propulsion ${tag}`).getByRole("menuitem", { name: "Delete…" }).click();
-  dialog = page.getByRole("dialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
+  dialog = page.getByRole("alertdialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
   await expect(dialog.getByRole("button", { name: "Delete 3 positions" })).toBeVisible();
   const box = await dialog.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -126,8 +126,8 @@ test("A location's Delete… takes the places inside it", async ({ page, request
   await open(page, `/asset-register/explorer?arrange=locations&sel=${site.id}`);
   await row(page, `Zdel site ${tag}`).locator(".tp-nm").click({ button: "right" });
   await rowMenu(page, `Zdel site ${tag}`).getByRole("menuitem", { name: "Delete…" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete “Zdel site ${tag}” and everything inside it?` });
-  await expect(dialog.getByTestId("delete-counts")).toContainText("1 location inside it");
+  const dialog = page.getByRole("alertdialog", { name: `Delete “Zdel site ${tag}” and everything inside it?` });
+  await expect(dialog).toContainText("1 location inside it");
   await dialog.getByRole("button", { name: "Delete 2 locations" }).click();
   // The asset opened was the site itself: nothing left to show, so the Assets list, with Undo.
   await expect(page).toHaveURL(/\/asset-register$/);
