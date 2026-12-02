@@ -29,6 +29,8 @@ import { csvFileName } from "../csv.js";
 import "./NonParametric.css";
 import "./CompetingRisks.css";
 import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const pText = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 }));
@@ -393,8 +395,7 @@ function CrCalculator({ result, name, state, setState }) {
               />
               {timeMode ? (
                 <>
-                  <label className="calc-t">
-                    <span>Failed from</span>
+                  <Field size="compact" label="Failed from">
                     <Select
                       value={state.which}
                       onChange={(v) => set({ which: v })}
@@ -404,20 +405,18 @@ function CrCalculator({ result, name, state, setState }) {
                         ...causes.map((k) => ({ value: k.name, label: cap(k.name) })),
                       ]}
                     />
-                  </label>
-                  <label className="calc-t">
-                    <span>Share of units failed %</span>
-                    <input type="number" inputMode="decimal" min={0.01} max={99.99} step="any"
-                           value={state.p} onChange={(e) => set({ p: e.target.value })} />
-                  </label>
+                  </Field>
+                  <Field size="compact" label="Share of units failed">
+                    <QuantityInput min={0.01} max={99.99} unit="%" chars={5}
+                                   value={state.p} onChange={(v) => set({ p: v })} />
+                  </Field>
                   {!pOk && state.p !== "" && <p className="calc-note">Give a share between 0 and 100%.</p>}
                 </>
               ) : (
-                <label className="calc-t">
-                  <span>By{unit ? ` (${unit})` : ""}</span>
-                  <input type="number" inputMode="decimal" min={0} step="any"
-                         value={state.t} onChange={(e) => set({ t: e.target.value })} />
-                </label>
+                <Field size="compact" label="By">
+                  <QuantityInput min={0} suffix={unit || null} chars={8}
+                                 value={state.t} onChange={(v) => set({ t: v })} />
+                </Field>
               )}
               <p className="calc-note">
                 Read off the curves on the Failure modes tab

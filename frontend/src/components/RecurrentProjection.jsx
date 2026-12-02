@@ -5,6 +5,9 @@ import { unitInText } from "./unitText.js";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatNumber, formatPlain } from "../format.js";
 import Callout from "./ui/Callout.jsx";
@@ -132,11 +135,11 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
                           onChange={(v) => setRow(idx, "kind", v)} />
                 </td>
                 <td className="num">
-                  <input className="cell-input gp-fef" type="number" inputMode="decimal" min="0" max="1" step="0.05"
-                         aria-label={`Fix effectiveness for ${r.label}`}
-                         value={r.kind === "BD" ? r.fef : ""} disabled={r.kind !== "BD"}
-                         placeholder={r.kind === "BD" ? "0.7" : "—"}
-                         onChange={(e) => setRow(idx, "fef", e.target.value)} />
+                  <TextInput size="compact" className="gp-fef" type="number" inputMode="decimal" min="0" max="1" step="0.05"
+                             aria-label={`Fix effectiveness for ${r.label}`}
+                             value={r.kind === "BD" ? r.fef : ""} disabled={r.kind !== "BD"}
+                             placeholder={r.kind === "BD" ? "0.7" : "—"}
+                             onChange={(e) => setRow(idx, "fef", e.target.value)} />
                 </td>
                 {result && <td className="num">{m ? fmt(m.intensity, 3) : "—"}</td>}
                 {result && (
@@ -165,20 +168,18 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
             </p>
             {view.available && (
               <div className="strategy-costs rec-plan-inputs">
-                <label className="calc-t">
-                  <span>Failure-mode column</span>
+                <Field size="compact" label="Failure-mode column">
                   <Select
                     value={modeColumn}
                     onChange={(v) => { setModeColumn(v); setResult(null); load(v); }}
                     placeholder="Choose a column…"
                     options={(view.columns || []).map((c) => ({ value: c, label: c }))}
                   />
-                </label>
-                <label className="calc-t" title="Every system is counted from 0 to the same time T. Blank: each system's own end of record when they all match, else the earliest one. Systems whose record stops before T are left out; failures after it too.">
-                  <span>End of test, T{u ? ` (${unit})` : ""}</span>
-                  <input type="number" inputMode="decimal" min="0" step="any" value={testEnd} placeholder="from the data"
-                         onChange={(e) => setTestEnd(e.target.value)} />
-                </label>
+                </Field>
+                <Field size="compact" label="End of test, T" title="Every system is counted from 0 to the same time T. Blank: each system's own end of record when they all match, else the earliest one. Systems whose record stops before T are left out; failures after it too.">
+                  <QuantityInput min="0" value={testEnd} placeholder="from the data" chars={12} suffix={unit || null}
+                                 onChange={setTestEnd} />
+                </Field>
                 <button onClick={run} disabled={loading || !rows.length || badFef || !!unlabelled}>
                   {loading ? "Projecting…" : "Project MTBF"}
                 </button>

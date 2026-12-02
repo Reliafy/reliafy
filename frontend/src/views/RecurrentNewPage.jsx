@@ -645,11 +645,10 @@ export default function RecurrentNewPage() {
 
         {step === 3 && result && (
           <div className="fit-step">
-            <label className="login-field">
-              <span>Model name</span>
-              <input type="text" autoFocus value={name} placeholder="e.g. Delivery trucks — engines"
-                     onChange={(e) => setName(e.target.value)} />
-            </label>
+            <Field label="Model name">
+              <TextInput autoFocus value={name} placeholder="e.g. Delivery trucks — engines"
+                         onChange={(e) => setName(e.target.value)} />
+            </Field>
             <p className="muted-line m-0">
               Review the fit below. Go <b>Back</b> to change the model or how the columns are read and fit again, or save it.
             </p>

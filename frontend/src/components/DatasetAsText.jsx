@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getDatasetNotation } from "../api.js";
 import Loading from "./ui/Loading.jsx";
+import { TextArea } from "./ui/Controls.jsx";
 
 // Up to this many rows, a dataset's page offers "Show as text" (the server's limit too).
 export const AS_TEXT_MAX_ROWS = 200;
@@ -36,7 +37,7 @@ export default function DatasetAsText({ datasetId, onClose }) {
       {error && <p className="muted-line m-0" role="status">{error}</p>}
       {out && (
         <>
-          <textarea className="paste-area" readOnly value={out.text} aria-label="The data as text"
+          <TextArea className="paste-area" readOnly value={out.text} aria-label="The data as text"
                     onFocus={(e) => e.target.select()} />
           <p className="hint m-0">
             Plain numbers failed there, <code>1000+</code> was still running at 1000, <code>[a, b]</code> failed

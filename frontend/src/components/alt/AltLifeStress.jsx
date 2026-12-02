@@ -23,6 +23,8 @@ import { ciLevelOf } from "../../levels.js";
 import Panel from "../Panel.jsx";
 import { boundText } from "../panel.js";
 import { InlineError } from "../ui/Callout.jsx";
+import Field from "../ui/Field.jsx";
+import { TextInput } from "../ui/Controls.jsx";
 
 const SERIES = COLORWAY;
 // The use point and line: the warning colour (the token, read as the chart draws).
@@ -156,12 +158,11 @@ function UseInputs({ results, use, onUse }) {
   return (
     <div className="alt-use-inputs">
       {(results.stresses || []).map((s, j) => (
-        <label key={s.key || j} className="alt-use-field">
-          <span>{inputStressName(s)}</span>
-          <input type="number" inputMode="decimal" step="any" value={use[j] ?? ""}
-                 aria-label={`Use stress: ${inputStressName(s)}`}
-                 onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
-        </label>
+        <Field key={s.key || j} size="compact" label={inputStressName(s)}>
+          <TextInput type="number" inputMode="decimal" step="any" value={use[j] ?? ""}
+                     aria-label={`Use stress: ${inputStressName(s)}`}
+                     onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
+        </Field>
       ))}
     </div>
   );

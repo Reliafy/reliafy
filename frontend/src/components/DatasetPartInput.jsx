@@ -6,7 +6,8 @@ import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import { SPREADSHEET_ACCEPT, isSpreadsheetFile, pasteDatasetPart, uploadDatasetPart } from "../api.js";
 import { firstRowIsData, parsePreview } from "../datasetGuess.js";
 import "./Datasets.css";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextArea } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 
@@ -90,12 +91,11 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
           </div>
         )
       ) : (
-        <label className="login-field">
-          <span>{label[0].toUpperCase() + label.slice(1)}</span>
-          <textarea className="paste-area" value={v.text} spellCheck={false} disabled={disabled}
+        <Field label={label[0].toUpperCase() + label.slice(1)}>
+          <TextArea className="paste-area" value={v.text} spellCheck={false} disabled={disabled}
                     placeholder={placeholder || "unit,age,value\nP1,0,2.1\nP1,10,2.4"}
                     onChange={(e) => set({ text: e.target.value, file: null, excel: null, fileText: null })} />
-        </label>
+        </Field>
       )}
       {preview && <PreviewTable columns={preview.columns} rows={preview.preview} />}
       {shownText != null && shownText.trim() && (

@@ -5,7 +5,7 @@ import { CapRefusal } from "../components/StorageCap.jsx";
 import Card from "../components/ui/Card.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
-import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
+import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Modal from "../components/Modal.jsx";
 import Select from "../components/Select.jsx";
 import MaintainabilityResult from "../components/MaintainabilityResult.jsx";
@@ -155,27 +155,27 @@ export default function MaintainabilityNewPage() {
     if (e) {
       return (
         <td className="mp-cell">
-          <input type="text" inputMode="decimal" aria-label={`Line ${i + 1} ${e.label.toLowerCase()}`} value={l.elements[e.key]}
+          <TextInput size="compact" inputMode="decimal" aria-label={`Line ${i + 1} ${e.label.toLowerCase()}`} value={l.elements[e.key]}
             onChange={(ev) => setElement(i, e.key, ev.target.value)} />
         </td>
       );
     }
-    if (col === "ref") return <td className="mp-cell"><input type="text" aria-label={`Line ${i + 1} ref`} value={l.ref} onChange={(ev) => setLine(i, { ref: ev.target.value })} placeholder="Part no." /></td>;
-    if (col === "name") return <td className="mp-text"><input type="text" aria-label={`Line ${i + 1} name`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} placeholder="What can fail" /></td>;
-    if (col === "assembly") return <td className="mp-text"><input type="text" aria-label={`Line ${i + 1} assembly`} value={l.assembly} onChange={(ev) => setLine(i, { assembly: ev.target.value })} placeholder="Propulsion › Arm 1" /></td>;
-    if (col === "quantity") return <td className="mp-cell mp-qty"><input type="text" inputMode="decimal" aria-label={`Line ${i + 1} quantity`} value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} /></td>;
-    if (col === "failure_rate") return <td className="mp-cell"><input type="text" inputMode="decimal" aria-label={`Line ${i + 1} failure rate`} value={l.failure_rate} onChange={(ev) => setLine(i, { failure_rate: ev.target.value })} placeholder="optional" /></td>;
+    if (col === "ref") return <td className="mp-cell"><TextInput size="compact" aria-label={`Line ${i + 1} ref`} value={l.ref} onChange={(ev) => setLine(i, { ref: ev.target.value })} placeholder="Part no." /></td>;
+    if (col === "name") return <td className="mp-text"><TextInput size="compact" aria-label={`Line ${i + 1} name`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} placeholder="What can fail" /></td>;
+    if (col === "assembly") return <td className="mp-text"><TextInput size="compact" aria-label={`Line ${i + 1} assembly`} value={l.assembly} onChange={(ev) => setLine(i, { assembly: ev.target.value })} placeholder="Propulsion › Arm 1" /></td>;
+    if (col === "quantity") return <td className="mp-cell mp-qty"><TextInput size="compact" inputMode="decimal" aria-label={`Line ${i + 1} quantity`} value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} /></td>;
+    if (col === "failure_rate") return <td className="mp-cell"><TextInput size="compact" inputMode="decimal" aria-label={`Line ${i + 1} failure rate`} value={l.failure_rate} onChange={(ev) => setLine(i, { failure_rate: ev.target.value })} placeholder="optional" /></td>;
     if (col === "mttr") {
       const t = lineMttr(l);
       return (
         <td className="mp-cell">
           {mttrIsSum(l)
             ? <span className="mp-sum" title="The sum of the elements">{t != null && !Number.isNaN(t) ? formatNumber(t, { sig: 4 }) : "—"}</span>
-            : <input type="text" inputMode="decimal" aria-label={`Line ${i + 1} MTTR`} value={l.mttr} onChange={(ev) => setLine(i, { mttr: ev.target.value })} />}
+            : <TextInput size="compact" inputMode="decimal" aria-label={`Line ${i + 1} MTTR`} value={l.mttr} onChange={(ev) => setLine(i, { mttr: ev.target.value })} />}
         </td>
       );
     }
-    if (col === "maximum") return <td className="mp-cell"><input type="text" inputMode="decimal" aria-label={`Line ${i + 1} most done by`} value={l.maximum} onChange={(ev) => setLine(i, { maximum: ev.target.value })} placeholder="optional" /></td>;
+    if (col === "maximum") return <td className="mp-cell"><TextInput size="compact" inputMode="decimal" aria-label={`Line ${i + 1} most done by`} value={l.maximum} onChange={(ev) => setLine(i, { maximum: ev.target.value })} placeholder="optional" /></td>;
     return (
       <td>
         {!isBlank(l) && (
@@ -298,7 +298,7 @@ export default function MaintainabilityNewPage() {
               name). A header row names the columns, so a sheet with <code>failure rate</code>, <code>mttr</code> or
               the elements fills those too.
             </p>
-            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Parts list"
+            <TextArea value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Parts list"
               placeholder={"SQ-M2210, Brushless motor, 4\nSQ-ESC30, Speed controller, 4\nFlight controller, 1"} autoFocus />
             <p className="muted-line">{parsePartsList(paste).length} lines found. These replace the lines in the table.</p>
           </div>
@@ -318,10 +318,9 @@ export default function MaintainabilityNewPage() {
             </div>
           }
         >
-          <label className="login-field">
-            <span>Name</span>
-            <input type="text" value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />
-          </label>
+          <Field label="Name">
+            <TextInput value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />
+          </Field>
           <p className="muted-line">The lines are kept with the result, computed again on the server when saved.</p>
         </Modal>
       )}

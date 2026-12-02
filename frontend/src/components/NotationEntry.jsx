@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Fold from "./ui/Fold.jsx";
 import Field from "./ui/Field.jsx";
+import { TextArea } from "./ui/Controls.jsx";
 import Units from "./Units.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -34,7 +35,7 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
   return (
     <div className="ds-notation">
       <Field label="Lives" help={NOTATION_HINT} error={view.state === "error" ? view.error : null}>
-        <textarea className="paste-area ds-notation-text" value={text} spellCheck={false} disabled={disabled}
+        <TextArea className="paste-area ds-notation-text" value={text} spellCheck={false} disabled={disabled}
                   placeholder={NOTATION_PLACEHOLDER} onChange={(e) => onText(e.target.value)} />
       </Field>
       <Fold className="ds-more" title="What can I type?">

@@ -7,6 +7,8 @@ import { recurrentOverhaul } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
@@ -87,14 +89,12 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
           <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Optimal overhaul interval">
             <p className="mf-note">Minimal repair between overhauls; an overhaul makes the system as good as new.</p>
             <div className="rec-oh-inputs">
-              <label className="calc-t">
-                <span>{costLabel("Repair cost per failure", workspaceCurrency())}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={cr} onChange={(e) => setCr(e.target.value)} />
-              </label>
-              <label className="calc-t">
-                <span>{costLabel("Overhaul cost", workspaceCurrency())}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={co} onChange={(e) => setCo(e.target.value)} />
-              </label>
+              <Field size="compact" label={costLabel("Repair cost per failure", workspaceCurrency())}>
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={cr} onChange={(e) => setCr(e.target.value)} />
+              </Field>
+              <Field size="compact" label={costLabel("Overhaul cost", workspaceCurrency())}>
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={co} onChange={(e) => setCo(e.target.value)} />
+              </Field>
               <p className="rs-note">Same currency for both.</p>
               <button onClick={run} disabled={!canRun || loading}>
                 {loading ? "Calculating…" : "Calculate"}

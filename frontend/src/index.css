@@ -668,19 +668,8 @@ h6 {
   margin-bottom: var(--space-3);
 }
 
-.compare-label {
-  border: none;
-  background: transparent;
-  font-size: var(--fs-16);
-  font-weight: 600;
-  color: inherit;
-  width: 100%;
-}
-
-.compare-label:focus {
-  outline: none;
-  border-bottom: 1px solid var(--border);
-}
+/* The side's name: a compact TextInput, in the heading's weight. */
+.ctl.compare-label { flex: 1; font-weight: 600; }
 
 .compare-data {
   margin-top: var(--space-3);
@@ -2816,9 +2805,6 @@ h1 .chip,
 .detail-panel.model-chars { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 .detail-panel .model-chars-card { width: 100%; max-width: 560px; }
 .model-chars-card .model-chars-conf.sel-trigger { padding: var(--space-1) var(--space-2); font-size: var(--fs-12); font-weight: 400; }
-.model-chars-input .calc-t { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; }
-.model-chars-input .calc-t span { color: var(--text-secondary); }
-.model-chars-input .calc-t input { width: 8em; }
 .model-chars-what { padding: var(--space-3) var(--space-4) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
 .model-chars-what p { margin: 0; }
 .model-chars-what p + p { margin-top: var(--space-2); }
@@ -2826,7 +2812,6 @@ h1 .chip,
 .detail-panel .model-chars-blives { font-size: var(--fs-13); text-align: left; }
 @media (max-width: 720px) {
   .model-chars-card .model-chars-conf.sel-trigger { min-height: 40px; }
-  .model-chars-input .calc-t input { min-height: 40px; }
   .detail-panel .model-chars-blives { min-height: 44px; }
 }
 /* One click to a usual B-life, under the reliability it sets. */
@@ -3570,37 +3555,6 @@ h1 .chip,
   gap: var(--space-3);
 }
 
-.calc-cov {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-}
-
-.calc-cov input,
-.calc-cov .select-wrap select {
-  width: 150px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-1-5) var(--space-3);
-  font-size: var(--fs-14);
-  font-family: inherit;
-}
-
-.calc-cov .select-wrap select {
-  width: 150px;
-  padding-right: var(--space-6);
-}
-
-.calc-cov input:focus,
-.calc-cov .select-wrap select:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
 
 /* Covariate combinations */
 .combo-row {
@@ -3705,23 +3659,7 @@ h1 .chip,
   font-weight: 500;
   min-height: 36px;
 }
-.calc-t-input {
-  width: 110px;
-  min-height: 36px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-1-5) var(--space-3);
-  font: inherit;
-  font-size: var(--fs-14);
-  font-variant-numeric: tabular-nums;
-}
-.calc-t-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
+.calc-t-input { width: 110px; font-variant-numeric: tabular-nums; }
 .calc-answer-value b {
   font-size: var(--fs-20);
   font-weight: 600;
@@ -3776,15 +3714,8 @@ h1 .chip,
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
 }
-.calc-axis-body .calc-cov {
-  width: 100%;
-}
-.calc-axis-body .calc-cov input {
-  width: 100%;
-}
 @media (max-width: 720px) {
   .calc-axis-btn { min-height: 44px; }
-  .calc-axis-body .calc-cov input { min-height: 44px; }
 }
 .cov-rail-toggle {
   background: transparent;
@@ -3837,13 +3768,6 @@ h1 .chip,
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-}
-.calc-cov-rail-body .calc-cov {
-  width: 100%;
-}
-.calc-cov-rail-body .calc-cov input,
-.calc-cov-rail-body .calc-cov .select-wrap select {
-  width: 100%;
 }
 
 /* Stack the rail under the chart on narrow viewports. */
@@ -4183,23 +4107,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   cursor: not-allowed;
 }
 
-.cov-formula input {
-  width: 100%;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-14);
-  font-family: var(--font-mono);
-  margin-bottom: var(--space-1-5);
-}
-
-.cov-formula input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
+.cov-formula .ctl { font-family: var(--font-mono); }
 
 /* Optional covariate units (#265) */
 .cov-units { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-3); align-items: center; margin-top: var(--space-2); }
@@ -4265,7 +4173,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 /* Fit-flow source step: where the data comes from (a SegmentedControl). */
 .seg.source-toggle { margin-bottom: var(--space-3); }
 .paste-source { display: flex; flex-direction: column; gap: var(--space-3); }
-.paste-source .paste-area { box-sizing: border-box; min-height: 180px; }
+.paste-source .ctl.paste-area { min-height: 180px; }
 
 /* "No header row" toggle on the upload / paste steps. */
 .ds-check {
@@ -4287,54 +4195,18 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 /* Structured entry: one comma-separated value list per field. */
 .ds-form { display: flex; flex-direction: column; gap: var(--space-2); }
 .ds-pair { display: flex; gap: var(--space-2); }
-.ds-listfield {
-  display: flex;
-  align-items: stretch;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.ds-listfield:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
-.ds-listfield.disabled { opacity: 0.5; }
-.ds-listinput {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-13);
-}
-.ds-listinput:focus { outline: none; }
-.ds-listcount {
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-3);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
+/* A list field's count, at its label's end ("5 values"). */
+.ds-listcount { font-size: var(--fs-12); color: var(--text-secondary); white-space: nowrap; }
 
 /* Paste-data textarea. */
-.paste-area {
-  width: 100%;
+/* Paste-data textarea: a TextArea (the look is .ctl's) that starts tall, scrolls and can be resized. */
+.ctl.paste-area {
   min-height: 150px;
   resize: vertical;
+  overflow: auto;
   font-family: var(--font-mono);
   font-size: var(--fs-13);
   line-height: var(--lh-13);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  color: var(--text);
-}
-.paste-area:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
 }
 
 /* Column mapper */
@@ -7007,23 +6879,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 }
 .fit-flow-foot .row { flex-wrap: wrap; }
 /* Result step: the model's name sits beside Save (#311). */
-.fit-save-name {
-  width: 280px;
-  max-width: 100%;
-  min-height: 40px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  font-size: var(--fs-14);
-}
-.fit-save-name:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
+.fit-save-name { width: 280px; }
 /* A phone: the stepper and the buttons wrap instead of scrolling the page. */
 @media (max-width: 560px) {
   .fit-flow-foot { flex-wrap: wrap; }
@@ -7420,12 +7276,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .pd-batch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: center; max-width: 460px; }
 .pd-batch.multi { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 34px; max-width: 640px; }
 .pd-batch-head { font-size: var(--fs-14); color: var(--text); font-weight: 600; }
-.pd-batch input {
-  width: 100%; min-width: 0; box-sizing: border-box;
-  border: 1px solid var(--border-control); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-14); font-family: inherit; color: var(--text); background: var(--bg-canvas);
-}
-.pd-batch input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.pd-batch .ctl { width: 100%; }
 .pd-remove { padding: var(--space-1-5) 0; width: 34px; line-height: 1; }
 .pd-add { align-self: flex-start; margin-top: var(--space-1); }
 .pd-batch-scroll { overflow-x: auto; margin-top: var(--space-2); max-width: 640px; }
@@ -9029,8 +8880,7 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 @media (prefers-reduced-motion: reduce) { .rbd-save-dot.is-busy { animation: none; } }
 
 /* Reliability growth projection panel (#232). */
-.growth-projection .strategy-costs .calc-t { min-width: 0; }
-.growth-projection .strategy-costs .calc-t .sel-trigger { min-width: 180px; }
+.growth-projection .strategy-costs .field .sel-trigger { min-width: 180px; }
 .gp-card .table { min-width: 680px; }
 .gp-card .gp-mode { font-weight: 500; min-width: 140px; overflow-wrap: break-word; }
 .gp-card .gp-kind { min-width: 190px; }

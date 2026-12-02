@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ErrorNotice } from "./StorageCap.jsx";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import Units from "./Units.jsx";
 import { unitSettled } from "../lifeData.js";
 import { whyCantCreate } from "../newModelWhy.js";
@@ -81,11 +82,10 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
         fit to data instead if you want a probability plot.
       </p>
 
-      <label className="login-field">
-        <span>Model name</span>
-        <input type="text" autoFocus value={name} placeholder="e.g. Bearing — MIL-HDBK value"
-               onChange={(e) => setName(e.target.value)} />
-      </label>
+      <Field label="Model name">
+        <TextInput autoFocus value={name} placeholder="e.g. Bearing — MIL-HDBK value"
+                   onChange={(e) => setName(e.target.value)} />
+      </Field>
 
       <div className="mt-3" style={{ maxWidth: 320 }}>
         <Field label="Distribution">
@@ -114,11 +114,12 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
       ) : (
         <div className="row" style={{ gap: "0.6rem", flexWrap: "wrap", marginTop: "0.8rem" }}>
           {paramNames.map((p) => (
-            <label key={p} className="login-field" style={{ minWidth: 130 }}>
-              <span>{paramLabel(distribution, p, unit)}</span>
-              <input type="number" step="any" value={values[p] ?? ""}
-                     onChange={(e) => setValues((v) => ({ ...v, [p]: e.target.value }))} />
-            </label>
+            <div key={p} style={{ minWidth: 130 }}>
+              <Field label={paramLabel(distribution, p, unit)}>
+                <TextInput type="number" step="any" value={values[p] ?? ""}
+                           onChange={(e) => setValues((v) => ({ ...v, [p]: e.target.value }))} />
+              </Field>
+            </div>
           ))}
         </div>
       )}
@@ -131,22 +132,25 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
           <div className="fitopts-body">
             <div className="row" style={{ gap: "0.6rem", flexWrap: "wrap" }}>
               {selected?.offsetable && (
-                <label className="login-field" style={{ width: 150 }}>
-                  <span>γ — offset</span>
-                  <input type="number" step="any" placeholder="0" value={extras.gamma ?? ""}
-                         onChange={(e) => setExtras((x) => ({ ...x, gamma: e.target.value }))} />
-                </label>
+                <div style={{ width: 150 }}>
+                  <Field label="γ — offset">
+                    <TextInput type="number" step="any" placeholder="0" value={extras.gamma ?? ""}
+                               onChange={(e) => setExtras((x) => ({ ...x, gamma: e.target.value }))} />
+                  </Field>
+                </div>
               )}
-              <label className="login-field" style={{ width: 150 }}>
-                <span>p — max failing</span>
-                <input type="number" step="any" placeholder="1" value={extras.p ?? ""}
-                       onChange={(e) => setExtras((x) => ({ ...x, p: e.target.value }))} />
-              </label>
-              <label className="login-field" style={{ width: 150 }}>
-                <span>f₀ — failed at t=0</span>
-                <input type="number" step="any" placeholder="0" value={extras.f0 ?? ""}
-                       onChange={(e) => setExtras((x) => ({ ...x, f0: e.target.value }))} />
-              </label>
+              <div style={{ width: 150 }}>
+                <Field label="p — max failing">
+                  <TextInput type="number" step="any" placeholder="1" value={extras.p ?? ""}
+                             onChange={(e) => setExtras((x) => ({ ...x, p: e.target.value }))} />
+                </Field>
+              </div>
+              <div style={{ width: 150 }}>
+                <Field label="f₀ — failed at t=0">
+                  <TextInput type="number" step="any" placeholder="0" value={extras.f0 ?? ""}
+                             onChange={(e) => setExtras((x) => ({ ...x, f0: e.target.value }))} />
+                </Field>
+              </div>
             </div>
           </div>
         )}

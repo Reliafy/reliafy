@@ -27,10 +27,9 @@
 /* The builder's rows: plain inputs in the cells (narrow enough to fit beside
    the conditions on a laptop; the card scrolls sideways on a phone). */
 .pred-edit > .table { min-width: 560px; }
-.pred-edit input[type="text"], .pred-edit input[type="number"] {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
+.pred-edit input[type="text"], .pred-edit input[type="number"] { width: 100%; min-width: 0; box-sizing: border-box; }
+/* Inputs in the cells that aren't the shared control yet (the part-type cell's rate). */
+.pred-edit input:not(.ctl)[type="text"], .pred-edit input:not(.ctl)[type="number"] {
   background: var(--bg-surface);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-md);

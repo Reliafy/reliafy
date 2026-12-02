@@ -4,7 +4,8 @@ import { createPerDemandModel, getDataset, listDatasets } from "../api.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 
 import { demandPct, successRunReliability } from "../perDemand.js";
 const isCount = (v, min) => v !== "" && Number.isInteger(Number(v)) && Number(v) >= min;
@@ -93,11 +94,10 @@ export default function PerDemandPanel({ onCreated, onBack }) {
         <b>zero failures</b> the lower bound is the success-run demonstration.
       </p>
 
-      <label className="login-field">
-        <span>Model name</span>
-        <input type="text" autoFocus value={name} placeholder="e.g. Relief valve — open on demand"
-               onChange={(e) => setName(e.target.value)} />
-      </label>
+      <Field label="Model name">
+        <TextInput autoFocus value={name} placeholder="e.g. Relief valve — open on demand"
+                   onChange={(e) => setName(e.target.value)} />
+      </Field>
 
       <SegmentedControl
         label="Source"
@@ -119,13 +119,13 @@ export default function PerDemandPanel({ onCreated, onBack }) {
           {rows.map((r, i) => (
             <div className={"pd-batch" + (rows.length > 1 ? " multi" : "")} key={i}>
               {rows.length > 1 && (
-                <input type="text" aria-label={`Batch ${i + 1} name`} placeholder={`Batch ${i + 1}`}
-                       value={r.label} onChange={(e) => setRow(i, "label", e.target.value)} />
+                <TextInput aria-label={`Batch ${i + 1} name`} placeholder={`Batch ${i + 1}`}
+                           value={r.label} onChange={(e) => setRow(i, "label", e.target.value)} />
               )}
-              <input type="number" inputMode="numeric" min="1" step="1" aria-label="Demands" placeholder="Demands"
-                     value={r.demands} onChange={(e) => setRow(i, "demands", e.target.value)} />
-              <input type="number" inputMode="numeric" min="0" step="1" aria-label="Failures" placeholder="Failures"
-                     value={r.failures} onChange={(e) => setRow(i, "failures", e.target.value)} />
+              <TextInput type="number" inputMode="numeric" min="1" step="1" aria-label="Demands" placeholder="Demands"
+                         value={r.demands} onChange={(e) => setRow(i, "demands", e.target.value)} />
+              <TextInput type="number" inputMode="numeric" min="0" step="1" aria-label="Failures" placeholder="Failures"
+                         value={r.failures} onChange={(e) => setRow(i, "failures", e.target.value)} />
               {rows.length > 1 && (
                 <button className="secondary pd-remove" aria-label={`Remove batch ${i + 1}`}
                         onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>×</button>
@@ -139,24 +139,24 @@ export default function PerDemandPanel({ onCreated, onBack }) {
         </div>
       ) : (
         <div className="pd-dataset">
-          <label className="login-field">
-            <span>Dataset (one row per batch)</span>
+          <Field label="Dataset (one row per batch)">
             <Select value={datasetId} onChange={(e) => pickDataset(e.target.value)}>
               <option value="">{datasets === null ? "Loading…" : "Choose a dataset"}</option>
               {(datasets || []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </Select>
-          </label>
+          </Field>
           {columns.length > 0 && (
             <div className="row" style={{ gap: "0.6rem", marginTop: "0.6rem", flexWrap: "wrap" }}>
-              {[["demands", "Demands column"], ["failures", "Failures column"], ["batch", "Batch name (optional)"]].map(
-                ([key, label]) => (
-                  <label className="login-field" key={key} style={{ flex: "1 1 160px" }}>
-                    <span>{label}</span>
-                    <Select value={cols[key]} onChange={(e) => setCols((c) => ({ ...c, [key]: e.target.value }))}>
-                      <option value="">—</option>
-                      {columns.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </Select>
-                  </label>
+              {[["demands", "Demands column"], ["failures", "Failures column"], ["batch", "Batch name", true]].map(
+                ([key, label, optional]) => (
+                  <div key={key} style={{ flex: "1 1 160px" }}>
+                    <Field label={label} optional={!!optional}>
+                      <Select value={cols[key]} onChange={(e) => setCols((c) => ({ ...c, [key]: e.target.value }))}>
+                        <option value="">—</option>
+                        {columns.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </Select>
+                    </Field>
+                  </div>
                 ))}
             </div>
           )}

@@ -423,11 +423,10 @@ export default function AltNewPage() {
 
         {step === 3 && result && (
           <div className="fit-step">
-            <label className="login-field">
-              <span>Model name</span>
-              <input type="text" autoFocus value={name} placeholder="e.g. Valve seal — Arrhenius"
-                     onChange={(e) => setName(e.target.value)} />
-            </label>
+            <Field label="Model name">
+              <TextInput autoFocus value={name} placeholder="e.g. Valve seal — Arrhenius"
+                         onChange={(e) => setName(e.target.value)} />
+            </Field>
             <p className="muted-line m-0">
               Review the fit below. Go <b>Back</b> to change anything and fit again, or save it: the Calculator and
               the Diagnostics tests run once it's saved.

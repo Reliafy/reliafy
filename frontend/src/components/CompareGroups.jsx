@@ -13,7 +13,9 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
 import { windowText } from "../compareWindow.js";
 import "./Datasets.css";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatCount, formatDecimals, formatNumber, formatRange } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
@@ -211,18 +213,15 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
         </div>
 
         <aside className="cg-aside" aria-label="Comparison settings">
-          <label className="calc-t">
-            <span>Time column</span>
+          <Field size="compact" label="Time column">
             <Select value={timeCol} onChange={setTimeCol} options={colOptions} />
-          </label>
-          <label className="calc-t">
-            <span>Group by</span>
+          </Field>
+          <Field size="compact" label="Group by">
             <Select value={groupCol} onChange={setGroupCol} options={colOptions} />
-          </label>
-          <label className="calc-t">
-            <span>Failed or still running?</span>
+          </Field>
+          <Field size="compact" label="Failed or still running?">
             <Select value={censorCol} onChange={pickCensor} options={optional(causeCol ? "— none: blank mode = running —" : "— none: every row failed —")} />
-          </label>
+          </Field>
           {censorCol && facts[censorCol]?.values ? (
             <StatusMeanings column={censorCol} values={facts[censorCol].values} mapping={status}
                             onChange={(m) => setStatus({ c_invert: !!m.c_invert, c_map: m.c_map || null })} />
@@ -239,10 +238,9 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
           {!censorCol && !causeCol && (
             <p className="muted-line cg-read-as">Every row is counted as a failure.</p>
           )}
-          <label className="calc-t">
-            <span>Failure mode (optional)</span>
+          <Field size="compact" label="Failure mode" optional>
             <Select value={causeCol} onChange={setCauseCol} options={optional("— none —")} />
-          </label>
+          </Field>
           {modeCol && (
             <p className="muted-line cg-read-as">
               {groupCol === modeCol
@@ -253,15 +251,12 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
             </p>
           )}
           <div className="cg-pair">
-            <label className="calc-t">
-              <span>Unit</span>
-              <input type="text" placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
-            </label>
-            <label className="calc-t">
-              <span>Window</span>
-              <input type="number" inputMode="decimal" min="0" placeholder="auto" value={tau} onChange={(e) => setTau(e.target.value)}
-                     title="The time to average life over. Auto: as far as every group has data." />
-            </label>
+            <Field size="compact" label="Unit">
+              <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
+            </Field>
+            <Field size="compact" label="Window" title="The time to average life over. Auto: as far as every group has data.">
+              <QuantityInput min="0" placeholder="auto" chars={5} suffix={unit.trim() || null} value={tau} onChange={setTau} />
+            </Field>
           </div>
           <button className="cg-run" onClick={() => run(null)} disabled={loading || !timeCol || !groupCol || unread.length > 0}
                   title={unread.length ? "Say what each status value means first" : undefined}>

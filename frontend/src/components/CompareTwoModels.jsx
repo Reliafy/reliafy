@@ -14,6 +14,7 @@ import Units from "./Units.jsx";
 import { unitInText } from "./unitText.js";
 import { parseColumn, sideUnit, statusReading } from "../compareData.js";
 import Callout from "./ui/Callout.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 
 // Editor for one side of the comparison: a parametric non-repairable model, or a CSV of
@@ -51,8 +52,10 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
     <div className="compare-side">
       <div className="compare-side-head">
         <span className="combo-dot" style={{ background: COLORS[tag] }} />
-        <input
+        <TextInput
+          size="compact"
           className="compare-label"
+          aria-label={tag === "a" ? "Name of item A" : "Name of item B"}
           value={side.label}
           placeholder={tag === "a" ? "Item A" : "Item B"}
           onChange={(e) => set({ label: e.target.value })}
