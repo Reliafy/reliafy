@@ -6,6 +6,7 @@ import { Field, FormModal } from "./MaintenanceParts.jsx";
 import { EXPLORER_PATH } from "../navigation.js";
 import "../views/AssetExplorer.css";
 import { Checkbox } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // "Move…" for a measuring point (the Measurements tab's ⋯ menu and the
 // point's own page): pick another position from the tree, searchable, and
@@ -48,7 +49,7 @@ export default function PointMoveModal({ point, onClose, onDone }) {
                   label={<>Any asset <span className="lib-date">(not only the one open)</span></>} />
       )}
       {error && <div className="card error">{error}</div>}
-      {positions === null && !error ? <p className="lib-date">Loading the tree…</p> : (
+      {positions === null && !error ? <Loading inline as="p" label="Loading the tree…" /> : (
         <ul className="rcm-move-tree" role="listbox" aria-label="Positions">
           {rows.map((r) => (
             <li key={r.id} role="option" aria-selected={r.id === to} aria-disabled={r.here || undefined}

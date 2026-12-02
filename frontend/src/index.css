@@ -9635,9 +9635,9 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .rbd-builder.is-cramped .rbd-toolbar, .rbd-builder.is-cramped .rbd-tb-tools, .rbd-builder.is-cramped .rbd-toolbar-actions { gap: var(--space-1); }
 .rbd-builder.is-cramped .rbd-save-main { padding-left: var(--space-2); padding-right: var(--space-2); }
 .rbd-save-icon { flex: none; }
-.rbd-save-spin { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: currentColor; border-radius: var(--radius-full); animation: rbd-spin 0.8s linear infinite; }
-@keyframes rbd-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .rbd-save-spin { animation-duration: 3s; } }
+/* Saving: the dot pulses with Loading's wait-pulse (Loading.css), not a spinner of its own. */
+.rbd-save-dot.is-busy { animation: wait-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rbd-save-dot.is-busy { animation: none; } }
 
 /* Reliability growth projection panel (#232). */
 .growth-projection .strategy-costs .calc-t { min-width: 0; }

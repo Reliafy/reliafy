@@ -30,7 +30,7 @@ import Loading from "./ui/Loading.jsx";
 const LazyPlot = lazy(() => import("./Plot.jsx"));
 function Plot(props) {
   return (
-    <Suspense fallback={<div className="muted-line">Loading chart…</div>}>
+    <Suspense fallback={<Loading inline as="p" label="Loading chart…" />}>
       <LazyPlot {...props} />
     </Suspense>
   );

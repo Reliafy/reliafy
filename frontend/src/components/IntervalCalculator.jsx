@@ -16,6 +16,7 @@ import {
   ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, taskUnit, withUnit,
 } from "../rcmIntervals.js";
 import { roundSig } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // "Calculate…" on an RCM task card (RcmModeTasks): how often to do the task, worked out
 // by the calculator its kind calls for (Derryn, 9 Nov 2026: "the RCM calculation functions
@@ -369,7 +370,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         {calc.key === "fixed" && (
           <>
             <Field label="The part's life" help={from.model || (form.model ? null : "A non-repairable model of its failures.")}>
-              {models === null && !form.model ? <p className="ivc-model">Reading your models…</p> : (
+              {models === null && !form.model ? <Loading inline as="p" label="Reading your models…" /> : (
                 <Select value={form.model?.model_id || (form.model ? "__given" : "")}
                         onChange={(e) => pick(e.target.value, (model) => setForm((f) => ({ ...f, model })))}>
                   {!form.model && <option value="">Choose a non-repairable model…</option>}

@@ -2,7 +2,7 @@
 
 What sits where something will be while it loads. It is the one loading state, so a page never shows a bare "Loading…" card, a spinner of its own, or the empty sentence ("Nothing here yet") before the answer is in.
 
-Never write "Loading…" by hand in a paragraph or a muted class (`lib-date`, `muted-line`, `rim-tquiet`, `dsp-quiet`, `sg-note`, `card empty`): use `<Loading inline as="p" label="Loading the models…" />`. A save in progress is a button's own busy words, not a spinner of its own (`rbd-save-spin` is to go). See `../consolidation.md` (role 5).
+Never write a wait line by hand ("Loading the models…", "Reading its covariates…", "Opening the mission…") in a paragraph or a muted class (`lib-date`, `muted-line`, `rim-tquiet`, `dsp-quiet`, `sg-note`, `hint`, `card empty`, `chat-empty-head`): use `<Loading inline as="p" label="Loading the models…" />`. It is announced politely (`role="status"`) and carries `view-loading`; a hand-written paragraph does neither. A save in progress is its status words with the status dot pulsing (the RBD toolbar), never a spinner of its own. `frontend/src/components/loadingGuard.test.js` fails on a hand-written wait line or a `*-spin` / `spinner` class. See `../consolidation.md` (role 5).
 
 ## Forms
 
@@ -21,7 +21,8 @@ Where the words themselves are the control's label (a button reading "Loading…
 ## Words
 
 - Block: `label` is what a screen reader hears, through `role="status"`. Say what is loading when you know: "Loading the task…", "Loading the trade rates…". The default is "Loading…". Pass `null` when a parent already says the page is loading.
-- Inline: the label is the visible text; keep it "Loading…" unless the spot needs the thing named.
+- Inline: the label is the visible text and what is announced; keep it "Loading…" unless the spot needs the thing named. "Reading …" (a file or a record being read) and "Opening …" (a pane opening) are wait words too and use the same component.
+- Extra layout (a margin, a pane's padding) goes in `className`; the colour and size are the component's.
 - Sentence case, the single ellipsis character (…), never "Please wait" or "Fetching".
 
 ## Behaviour

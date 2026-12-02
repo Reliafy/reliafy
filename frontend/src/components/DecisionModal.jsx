@@ -19,6 +19,7 @@ import {
   DEFAULT_OUTCOMES, INTERVAL_UNITS, NEEDS_INTERVAL, SCHEDULED, TASK_ORDER, analysisKindOf, checkDecision, combineChoices,
   defaultAction, extraBody, modeAnswers, pruneExtras, rememberUnit, startUnit,
 } from "../decisionCheck.js";
+import Loading from "./ui/Loading.jsx";
 
 // The first question's choices when the server's options don't carry them (an older server).
 const EVIDENT_HIDDEN = [
@@ -297,7 +298,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                        options={[{ value: "new", label: "New task" }, { value: "existing", label: "Existing task" }]}
                        onChange={(v) => { if (v) setUse(v); }} />
           {existingTask && (
-            available === null ? <p className="option-hint">Reading the tasks…</p>
+            available === null ? <Loading inline as="p" label="Reading the tasks…" />
               : available.length === 0 ? <p className="option-hint">No other task on this position or above it: choose New task.</p>
                 : (
                   <>

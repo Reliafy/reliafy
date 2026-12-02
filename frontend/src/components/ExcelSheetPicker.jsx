@@ -4,6 +4,7 @@ import Select from "./Select.jsx";
 import { excelToCsvFile, inspectExcel, isSpreadsheetFile } from "../api.js";
 import { nextSheet, rememberSheet, usedSheets } from "../sheetChoice.js";
 import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // Choose a sheet of an Excel workbook and the row holding its column headers.
 // ``inspection`` is the /api/excel/inspect response; ``value`` = { sheet,
@@ -177,7 +178,7 @@ function SheetModal({ file, confirmLabel, onDone, convert, inline = false }) {
   );
   const body = (
     <>
-      {loading && <p className="hint">Reading the workbook…</p>}
+      {loading && <Loading inline as="p" label="Reading the workbook…" />}
       {error && <div className="error mt-0">{error}</div>}
       {inspection && value && (
         <ExcelSheetPicker inspection={inspection} value={value} onChange={setValue} />

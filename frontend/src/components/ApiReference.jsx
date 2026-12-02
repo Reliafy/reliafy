@@ -7,6 +7,7 @@ import McpOnRequest from "./McpOnRequest.jsx";
 import Tabs from "./ui/Tabs.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { LEVEL_TEXT } from "../levels.js";
+import Loading from "./ui/Loading.jsx";
 
 // A copyable code block (monospace, with a copy button).
 function Code({ children }) {
@@ -872,7 +873,7 @@ function LiveToolList({ specUrl }) {
     </p>
   );
   if (state.status === "loading") {
-    return <>{<p className="muted-line">Loading the tool list…</p>}{fallback}</>;
+    return <><Loading inline as="p" label="Loading the tool list…" />{fallback}</>;
   }
   if (state.status === "error") {
     return <>{<p className="muted-line">The tool list couldn’t be loaded just now.</p>}{fallback}</>;

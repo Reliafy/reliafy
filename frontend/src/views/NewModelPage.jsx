@@ -6,6 +6,7 @@ import PerDemandPanel from "../components/PerDemandPanel.jsx";
 import { listDatasets } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { formatCount } from "../format.js";
+import Loading from "../components/ui/Loading.jsx";
 
 // Built-in sample datasets worth putting in front of a first-time visitor,
 // in display order, with a one-line hook each. Anything else flagged
@@ -122,7 +123,7 @@ export default function NewModelPage() {
               </span>
               <div className="sample-picks">
                 {samples.length === 0 ? (
-                  <span className="muted-line m-0">Loading samples…</span>
+                  <Loading inline label="Loading samples…" />
                 ) : (
                   samples.map((d) => (
                     <button

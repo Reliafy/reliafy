@@ -19,6 +19,7 @@ import {
 } from "../reportComposer.js";
 import "./ReportComposer.css";
 import { Select } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // How each kind of item is renamed (the picker's Rename).
 const RENAME = {
@@ -52,7 +53,7 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
   const kinds = useMemo(() => pickerKinds(items), [items]);
   const rows = useMemo(() => pickerRows(items, sections, { query, kind }), [items, sections, query, kind]);
   const dupes = useMemo(() => duplicateNames(items), [items]);
-  if (!items) return <p className="muted-line rc-empty">Loading items…</p>;
+  if (!items) return <Loading inline as="p" label="Loading items…" className="rc-empty" />;
   if (full) return <p className="muted-line rc-empty">A report holds up to {MAX_SECTIONS} items.</p>;
   return (
     <div className="rc-picker">

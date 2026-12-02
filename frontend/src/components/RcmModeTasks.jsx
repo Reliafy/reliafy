@@ -36,6 +36,7 @@ import { modeRestorationBody, modeRestorationForm, modeRestorationProblem, resto
 import { canSupport, COMBINE_HELP, SOURCE_WORD, impactWords, modeSupportBody, supportsMode } from "../taskSupport.js";
 import Switch from "./ui/Switch.jsx";
 import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // Step 3 of a failure mode's details, "Proactive task or default action" (the
 // Explorer's RCM tab), edited in place like step 2 (Derryn, 9 Nov 2026: the
@@ -697,7 +698,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
             <EveryInputs interval={interval} unit={unit} onInterval={setInterval_} onUnit={setUnit} busy={busy}
                          invalid={tried && !!intervalWhy(interval)} />
           </>
-        ) : choices === null ? <span className="rim-empty">Reading the tasks…</span> : choices.length === 0 ? (
+        ) : choices === null ? <Loading inline label="Reading the tasks…" /> : choices.length === 0 ? (
           <span className="rim-empty">No other task on this position or above it: choose New task.</span>
         ) : (
           <Select className="rim-in-name" value={picked} disabled={busy} onChange={(e) => setPicked(e.target.value)} aria-label="Existing task">
@@ -1139,7 +1140,7 @@ function TaskReading({ task, can, onSaid }) {
     getTaskLsa(task.id).then((d) => on && setData(d), () => on && setData({ failed: true }));
     return () => { on = false; };
   }, [task.id, tick]);
-  if (!data) return <span className="rim-tquiet">Reading…</span>;
+  if (!data) return <Loading inline label="Reading…" />;
   if (data.failed) return null;
   const tools = data.task?.resources?.tools || [];
   const reading = tools.find((x) => x.point_id);

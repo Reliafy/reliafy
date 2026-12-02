@@ -6,6 +6,7 @@ import { useConfirm } from "./ConfirmProvider.jsx";
 import TablePane from "./TablePane.jsx";
 import "./RedundancyPane.css";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // Redundancy inside a position, in the Explorer's table area beside the tree (Derryn, 12 Nov 2026;
 // no modal): the positions inside it that back each other up, as sets. Each set is either "any k of
@@ -91,7 +92,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
           each set as redundancy (any k of n, or duty and standby), never in series.
         </p>
         {error && <p className="field-error" role="alert">The positions inside didn&apos;t load: {error.message}</p>}
-        {!data && !error && <p className="rim-tquiet">Reading the positions inside…</p>}
+        {!data && !error && <Loading inline as="p" label="Reading the positions inside…" />}
         {data && kids.length < 2 && (
           <p className="rim-tquiet">{position.name} has {kids.length ? "one position" : "no positions"} inside: a set needs two or more.</p>
         )}

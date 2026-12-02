@@ -7,6 +7,7 @@ import { excelTable, importPositionRcm, previewPositionRcmImport } from "../api.
 import { WORKSHEET_ACCEPT, importSummary, isCsvFile, planFields, planMapping, planSummary } from "../rcmImport.js";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 const CONSEQUENCES = [
   ["safety", "Safety"],
@@ -206,7 +207,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
               </p>
             </>
           )}
-          {busy && <p className="hint">Reading the file…</p>}
+          {busy && <Loading inline as="p" label="Reading the file…" />}
           <div className="dropzone" onClick={() => fileRef.current?.click()}
                onDragOver={(e) => e.preventDefault()}
                onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
@@ -221,7 +222,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
 
       {step === "sheet" && (
         <div className="fit-step">
-          {loading && <p className="hint">Reading the workbook…</p>}
+          {loading && <Loading inline as="p" label="Reading the workbook…" />}
           {inspectError && <div className="error">{inspectError}</div>}
           {inspection && sel && <ExcelSheetPicker inspection={inspection} value={sel} onChange={setSel} />}
         </div>

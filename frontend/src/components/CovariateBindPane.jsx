@@ -8,6 +8,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import { adjustRequest } from "../modelAdjust.js";
 import { LIBRARY_SOURCES, bindSummary, bindingToSave, initialFix, initialValues } from "../covariate.js";
 import "./CovariateCalculator.css";
+import Loading from "./ui/Loading.jsx";
 
 // A covariate model at a position, in the Explorer's table area (Derryn, 9 Nov 2026: "the user can
 // choose to fix some, all, or none of the covariates. These could be design parameters or they
@@ -76,7 +77,7 @@ export default function CovariateBindPane({ position, binding, name = "", link =
           diagram as its Use and Environment values.
         </p>
         {error && <p className="field-error" role="alert">{error}</p>}
-        {!inputs && !error && <p className="rim-tquiet">Reading its covariates…</p>}
+        {!inputs && !error && <Loading inline as="p" label="Reading its covariates…" />}
         {inputs && (
           <CovariateInputs inputs={shown} values={values} idPrefix="bind"
                            onChange={(v) => { setValues(v); touch(); }}

@@ -23,6 +23,7 @@ import {
 } from "../predictionPane.js";
 import "./ModelTable.css";
 import "./PredictionPane.css";
+import Loading from "./ui/Loading.jsx";
 
 // "Add a prediction (parts count)…" on the Modelling tab, in the Explorer's table area (Derryn,
 // 9 Nov 2026: reliability prediction "by the parts/component method; this is the only place that
@@ -227,7 +228,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
             </Field>
           </div>
           {error && <p className="field-error" role="alert">{error}</p>}
-          {lines === null && !error && <p className="rim-tquiet">Reading its parts list…</p>}
+          {lines === null && !error && <Loading inline as="p" label="Reading its parts list…" />}
           {lines?.length === 0 && (
             <div className="pred2-empty">
               <p className="rim-tquiet">{noPartsText(position.name)}</p>

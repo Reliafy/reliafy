@@ -5,6 +5,7 @@ import { mergeChange, mergeCounts, mergeSentence, mergeSpots, mergeTargets } fro
 import TablePane from "./TablePane.jsx";
 import "../views/Maintenance.css";
 import "./MergeAssetPane.css";
+import Loading from "./ui/Loading.jsx";
 
 // Merge into another asset… (the asset's top row menu in the Explorer, or its row menu on the Assets
 // list): in the Explorer's table area beside the tree, not a dialog. Pick the asset it joins, then
@@ -92,7 +93,7 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
           <input type="search" value={assetQuery} onChange={(e) => setAssetQuery(e.target.value)} placeholder="Search assets…"
                  aria-label="Search assets" className="ma-search" />
           {listError && <p className="field-error" role="alert">{listError}</p>}
-          {places === null && !listError ? <p className="lib-date">Loading the assets…</p> : (
+          {places === null && !listError ? <Loading inline as="p" label="Loading the assets…" /> : (
             <ul className="rcm-move-tree ma-list" role="listbox" aria-label="Assets">
               {targets.map((p) => (
                 <li key={p.id} role="option" aria-selected={target?.id === p.id} tabIndex={0}
@@ -115,7 +116,7 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
             <input type="search" value={spotQuery} onChange={(e) => setSpotQuery(e.target.value)} placeholder="Name, tag or a row above it"
                    aria-label={`Search ${target.name || "the asset"}`} className="ma-search" />
             {treeError && <p className="field-error" role="alert">{treeError}</p>}
-            {tree === null && !treeError ? <p className="lib-date">Loading its tree…</p> : (
+            {tree === null && !treeError ? <Loading inline as="p" label="Loading its tree…" /> : (
               <ul className="rcm-move-tree ma-list" role="listbox" aria-label={`Where in ${target.name || "the asset"}`}>
                 {spots.rows.map((r) => (
                   <li key={`${r.kind}:${r.id}`} role="option" aria-selected={spot?.id === r.id} tabIndex={0}

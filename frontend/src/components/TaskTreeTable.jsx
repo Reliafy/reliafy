@@ -16,6 +16,7 @@ import { cadenceWords, ordinal, packageScope, taskOnText } from "../lsaTab.js";
 import "./LsaPanel.css";
 import "./TaskTreeTable.css";
 import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // The Explorer's Maintenance tab is the tree with each position's tasks in it (explorerTasks.js),
 // like the Modelling and Missions tabs: the read of every task in the asset opened, each task
@@ -278,7 +279,7 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
       <p className="lib-date">{tasks.map(taskOnText).join(", ")}.</p>
       {tasks.some((t) => t.overdue) && <p className="maint-overdue" role="status">{overdueNote(tasks.filter((t) => t.overdue).length)}</p>}
       {error && <div className="card error">Couldn&apos;t load the packages: {error}</div>}
-      {!ranked && !error && <p className="lib-date">Loading…</p>}
+      {!ranked && !error && <Loading inline as="p" />}
       {ranked && ranked.length === 0 && <p className="lib-date">No packages on this asset yet: use Package… to make one.</p>}
       {ranked && ranked.length > 0 && (
         <>

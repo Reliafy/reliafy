@@ -36,6 +36,7 @@ import { ErrorNotice } from "../components/StorageCap.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
 import { formatDecimals } from "../format.js";
+import Loading from "../components/ui/Loading.jsx";
 
 // The model families (#65): minimal repair (Poisson processes), covariates on
 // the repair rate, and imperfect repair.
@@ -540,7 +541,7 @@ export default function RecurrentNewPage() {
                                 options={[{ value: "all", label: "Every system" }, { value: "some", label: "Only some" }]}
                                 style={{ alignSelf: "flex-start", maxWidth: "100%" }} />
               {someOnly && (
-                allSystems == null ? <p className="muted-line m-0">Reading the systems…</p> : (
+                allSystems == null ? <Loading inline as="p" label="Reading the systems…" /> : (
                   <span className="chip-row" role="group" aria-label="Systems to fit">
                     {allSystems.map((sid) => (
                       <Chip key={sid} tone={systems.includes(sid) ? "accent" : "neutral"}

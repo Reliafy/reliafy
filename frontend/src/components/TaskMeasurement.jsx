@@ -7,6 +7,7 @@ import {
 } from "../taskMeasurement.js";
 import "./TaskMeasurement.css";
 import { Radio, Select } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
 
 const CALENDAR_UNITS = ["days", "weeks", "months", "years"];
 
@@ -74,7 +75,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
   }, [view, editing, pick, readingMode, reading]);
 
   if (failed) return <p className="tm-help tm-err" role="alert">{failed}</p>;
-  if (!view) return <p className="tm-help">Reading what it counts…</p>;
+  if (!view) return <Loading inline as="p" label="Reading what it counts…" />;
   if (!view.by_use) return null;
   const lines = measurementLines(view, fmtDate);
   const relation = view.measurement?.relation && view.measurement.relation !== "here" ? RELATION_WORDS[view.measurement.relation] : "";
