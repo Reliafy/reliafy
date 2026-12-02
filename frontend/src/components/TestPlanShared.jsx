@@ -131,7 +131,7 @@ export function Assumptions({ items, children = null, rows = [] }) {
       {items?.length > 0 && (
         <>
           <h3 className="demo-h">Assumptions</h3>
-          <ul className="demo-assumptions">
+          <ul className="demo-assumptions text-muted">
             {items.map((a) => (
               <li key={a}>{a}</li>
             ))}

@@ -230,7 +230,7 @@ export function CausesSide({ r, chosen, onChoose }) {
           <div>{reading.text}</div>
         </div>
       )}
-      <p className="life-method">
+      <p className="life-method text-muted xs">
         {bc.model || "Crow-AMSAA per cause"}{bc.aic != null ? ` · AIC ${formatNumber(bc.aic, { sig: 5 })} (not comparable with the all-failures AIC)` : ""}.
         {bc.note ? ` ${bc.note}` : ""} Choose a cause to see its {ciPct(r)} band.
       </p>

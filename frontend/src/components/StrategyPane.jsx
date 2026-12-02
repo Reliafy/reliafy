@@ -89,7 +89,7 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
               {saved.map((a) => (
                 <li key={a.id}>
                   <Link to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{a.name}</Link>
-                  {a.headline && <span className="strategy-saved-result">{a.headline}</span>}
+                  {a.headline && <span className="strategy-saved-result text-muted">{a.headline}</span>}
                 </li>
               ))}
             </ul>

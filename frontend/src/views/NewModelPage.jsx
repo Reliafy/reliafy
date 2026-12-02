@@ -135,7 +135,7 @@ export default function NewModelPage() {
                       <span className="recent-name">{d.name.replace(/\s*\(sample\)\s*$/i, "")}</span>
                       {d.blurb && <span className="sample-pick-blurb">{d.blurb}</span>}
                     </span>
-                    <span className="recent-meta">{formatCount(d.n_rows)} rows</span>
+                    <span className="recent-meta text-muted xs">{formatCount(d.n_rows)} rows</span>
                   </button>
                 ))
               )}

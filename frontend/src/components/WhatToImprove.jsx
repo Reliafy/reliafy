@@ -306,7 +306,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
+      {job && <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">{jobText(job)}</p>}
       {phase === "running" && !job && <p className="text-muted m-0" role="status">Working out what to improve…</p>}
 
       {data?.status === "pro_required" && (

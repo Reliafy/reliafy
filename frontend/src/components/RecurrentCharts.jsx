@@ -145,7 +145,7 @@ export function RecurrentEffects({ r, name }) {
                    },
                    ...cats.map((m) => ({ key: `cat-${m.column}`, label: `${m.column} compared with`, value: m.reference })),
                  ]} />
-          <p className="life-method">
+          <p className="life-method text-muted xs">
             A ratio of 2 means failures come twice as often; 0.5, half as often. A text covariate is compared with the
             level most systems have. Every coefficient is in the Data tab.
           </p>
@@ -195,7 +195,7 @@ export function NextFailureView({ r, name }) {
               </tbody>
             </table>
           </ScrollCard>
-          <p className="life-method mf-flex-none">
+          <p className="life-method text-muted xs mf-flex-none">
             Median: half the chance of a failure by then. 10% by: a 1-in-10 chance of a failure by then. {nf.note}
           </p>
         </>

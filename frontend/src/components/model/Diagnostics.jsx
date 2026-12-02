@@ -150,7 +150,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                   <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
                   <td className="lbl">
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
-                      : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
+                      : <span className={r.verdict === "about" ? "" : "text-muted sm"}>{r.verdictLabel}</span>}
                   </td>
                   {hasAd && <td>{formatAd(adOf[r.id])}</td>}
                 </tr>

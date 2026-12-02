@@ -791,9 +791,6 @@ h6 {
 .demo-assumptions {
   margin: 0;
   padding-left: var(--space-5);
-  color: var(--text-secondary);
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
 }
 
 /* A tool's inputs sit directly on its card (#310): no nested grey panel. */
@@ -858,7 +855,7 @@ h6 {
   border-top: 1px solid var(--border);
 }
 .strategy-saved-list li > a { font-weight: 500; overflow-wrap: anywhere; }
-.strategy-saved-result { color: var(--text-secondary); flex: 1 1 12rem; min-width: 0; }
+.strategy-saved-result { flex: 1 1 12rem; min-width: 0; }
 
 .strategy-costs input[type="text"]:not(.ctl) {
   background: var(--bg-surface);
@@ -1441,8 +1438,6 @@ h6 {
   align-items: center;
   gap: var(--space-2);
   margin: var(--space-1) 0 var(--space-2);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 .rbd-saved-note button { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); }
 /* "Saved" confirmation that replaces a Save analysis button. */
@@ -1451,15 +1446,12 @@ h6 {
   align-items: center;
   gap: var(--space-1);
   min-height: 40px;
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 .saved-note-tick { color: var(--success-text); font-weight: 600; }
 .saved-note a { color: var(--accent-text); font-weight: 500; text-decoration: none; }
 .saved-note a:hover { text-decoration: underline; }
 /* Free quick simulations (#147) and queued jobs (#146). */
 .rbd-quick-note a { font-size: var(--fs-13); }
-.rbd-job-status { font-size: var(--fs-13); color: var(--text-secondary); }
 .rbd-sim-actions .rbd-job-status { margin: var(--space-2) 0 0; }
 .rbd-quick-cap { margin: var(--space-2) 0 0; font-size: var(--fs-13); color: var(--warning-text); }
 
@@ -1511,8 +1503,6 @@ h6 {
 .rbd-menu-note {
   display: block;
   padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
 }
 
 /* A new diagram asks its time unit once, in a line between the toolbar and
@@ -1553,8 +1543,6 @@ h6 {
   background: var(--bg-surface);
   border-radius: var(--radius-md);
   padding: var(--space-1) var(--space-3);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -2655,8 +2643,6 @@ h1 .chip,
 .recent-meta {
   margin-left: auto;
   flex-shrink: 0;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2770,7 +2756,7 @@ h1 .chip,
 .detail-panel .life-reading.caveat, .mf-before.life-reading.caveat { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text); }
 .detail-panel .life-reading-title { font-size: var(--fs-14); font-weight: 600; color: var(--text); margin-bottom: var(--space-0-5); }
 .detail-panel .life-reading b { color: var(--text); font-weight: 600; }
-.detail-panel .life-method { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.detail-panel .life-method { margin: 0; }
 /* The calculator's two questions, across its inputs card (#288). */
 .calc-eval-body .calc-mode { display: flex; width: 100%; }
 .calc-eval-body .calc-mode .seg-btn { flex: 1 1 auto; }
@@ -2779,7 +2765,7 @@ h1 .chip,
 .detail-panel.model-chars { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 .detail-panel .model-chars-card { width: 100%; max-width: 560px; }
 .model-chars-card .model-chars-conf.sel-trigger { padding: var(--space-1) var(--space-2); font-size: var(--fs-12); font-weight: 400; }
-.model-chars-what { padding: var(--space-3) var(--space-4) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.model-chars-what { padding: var(--space-3) var(--space-4) var(--space-3); }
 .model-chars-what p { margin: 0; }
 .model-chars-what p + p { margin-top: var(--space-2); }
 .model-chars-what b { color: var(--text); font-weight: 600; }
@@ -2803,7 +2789,7 @@ h1 .chip,
   font-size: var(--fs-13); line-height: var(--lh-13); }
 .life-meanings dl { margin: 0 0 var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
 .life-meanings dt { font-weight: 600; }
-.life-meanings dd { margin: 0; color: var(--text-secondary); }
+.life-meanings dd { margin: 0; }
 .detail-panel.life-panel .aside { gap: var(--space-3); }
 /* A repairable model's tabs (RecurrentResultView.jsx, in the model frame):
    cause rows that pick a band, effects in words, the next-failure and
@@ -2866,7 +2852,6 @@ h1 .chip,
 /* A Fit best's notes under the table: each candidate that failed or was left out, with why. */
 .compare-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
 .compare-notes li + li { margin-top: var(--space-1); }
-.compare-worse { color: var(--text-secondary); }
 @media (max-width: 760px) {
   .detail-panel { flex-direction: column; }
   .detail-panel .aside { width: auto; }
@@ -2888,32 +2873,12 @@ h1 .chip,
   font-size: var(--fs-13);
 }
 .validation-card .vterm {
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
   margin-left: var(--space-1-5);
   font-variant-numeric: tabular-nums;
 }
-.validation-card .vsub,
-.validation-card .vauc {
-  margin-top: var(--space-1);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-}
-.validation-card .vauc {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-}
-.validation-card .vauc b {
-  font-weight: 500;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
+.validation-card .vsub { margin-top: var(--space-1); }
 .validation-card .vread {
   margin: var(--space-1-5) 0 0;
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
-  color: var(--text-secondary);
 }
 .validation-card .vrow-head + .vread,
 .validation-card .vrow > .vread:first-child {

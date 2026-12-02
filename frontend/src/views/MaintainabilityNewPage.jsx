@@ -268,7 +268,7 @@ export default function MaintainabilityNewPage() {
           <MaintainabilityResult
             result={result}
             actions={savedId ? (
-              <span className="saved-note" role="status">
+              <span className="saved-note text-muted sm" role="status">
                 <span className="saved-note-tick" aria-hidden="true">✓</span> Saved ·{" "}
                 <Link to={`${MAINTAINABILITY_PATH}/${savedId}`}>Open prediction</Link>
               </span>

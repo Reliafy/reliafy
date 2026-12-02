@@ -251,7 +251,7 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
           </div>
         )}
         {life && (
-          <div className="model-chars-what">
+          <div className="model-chars-what text-muted sm">
             {answer.kind !== "none" && <p>
               {answer.kind === "restricted"
                 ? "The average time to failure, counting only up to that time: some units were still running at the end of the data, so the full mean can't be estimated. Move the time to see how the mean grows."

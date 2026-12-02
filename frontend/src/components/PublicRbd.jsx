@@ -110,7 +110,7 @@ export default function PublicRbd({ a, token, unlock }) {
             <div className="card mt-4">
               <h2>System availability</h2>
               {analysis.cached && (
-                <p className="rbd-saved-note">{savedOn(analysis.computed_at)}</p>
+                <p className="rbd-saved-note text-muted sm">{savedOn(analysis.computed_at)}</p>
               )}
               <AvailabilityView result={analysis} unit={unit} />
             </div>

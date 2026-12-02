@@ -574,7 +574,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                 Use on the ticked blocks
               </button>
               {applied != null && (
-                <span className="rbd-saved-note">
+                <span className="rbd-saved-note text-muted sm">
                   Put on {applied} block{applied === 1 ? "" : "s"} in the builder — save the diagram to keep them.
                 </span>
               )}

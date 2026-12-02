@@ -47,7 +47,7 @@ export function SavedOfKind({ kind, noun }) {
             <li key={a.id}>
               <Link to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{itemName(a)}</Link>
               {a.is_sample && <Chip>Sample</Chip>}
-              {a.headline && <span className="strategy-saved-result">{a.headline}</span>}
+              {a.headline && <span className="strategy-saved-result text-muted">{a.headline}</span>}
               {!a.is_sample && <span className="text-muted sm">{relativeTime(a.updated_at || a.created_at)}</span>}
             </li>
           ))}

@@ -240,7 +240,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
                   <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
                   <td className="lbl">
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
-                      : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
+                      : <span className={r.verdict === "about" ? "" : "text-muted sm"}>{r.verdictLabel}</span>}
                   </td>
                   {columns.map((c) => <td key={c.key}>{c.render(r.source)}</td>)}
                   {hasAd && <td>{adOf[r.id] != null ? formatNumber(adOf[r.id], { sig: 3 }) : "—"}</td>}
@@ -355,7 +355,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
           <div className="life-meanings">
             <dl>
               {meanings.map((m) => (
-                <div key={m.name}><dt>{m.name}</dt><dd>{m.text}</dd></div>
+                <div key={m.name}><dt>{m.name}</dt><dd className="text-muted sm">{m.text}</dd></div>
               ))}
             </dl>
             <button type="button" className="link" onClick={() => openGuide("fit-your-first-model")}>Read the guide to reading a fit</button>
@@ -367,7 +367,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
           no spread): beside the numbers, not only on Diagnostics. */}
       {(result.warnings || []).map((w) => <div key={w} className="life-reading caveat">{w}</div>)}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
-      {method && <p className="life-method">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
+      {method && <p className="life-method text-muted xs">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
       {readingOpen && reading && (
         <Modal title={reading.title} className="modal-sm reading-modal" onClose={() => setReadingOpen(false)}
                footer={<div className="row m-0 ml-auto">

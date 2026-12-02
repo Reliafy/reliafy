@@ -936,7 +936,7 @@ function SimulationActions({ canSimulate, onSimulate, simulating, graph, quick =
       )}
       {job ? (
         <div className="rbd-upgrade-actions">
-          <p className="rbd-job-status" role="status" aria-live="polite">{jobStatusText(job)}</p>
+          <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">{jobStatusText(job)}</p>
           {onCancel && (
             <button type="button" className="secondary" onClick={onCancel}>
               Cancel
@@ -2245,7 +2245,7 @@ export default function RbdCalculator({
         <span className="text-muted">Recalculate to apply your changes.</span>
       )}
       {job && (
-        <span className="rbd-job-status" role="status" aria-live="polite">
+        <span className="rbd-job-status text-muted sm" role="status" aria-live="polite">
           {jobStatusText(job)}
         </span>
       )}
@@ -2489,7 +2489,7 @@ export default function RbdCalculator({
       )}
 
       {result && !stale && result.kind === "repairable" && result.has_simulation !== false && result.cached && (
-        <div className="rbd-saved-note" role="status">
+        <div className="rbd-saved-note text-muted sm" role="status">
           <span>{savedOn(result.computed_at)} (simulation)</span>
           {result.can_recompute && (
             <button
@@ -2533,7 +2533,7 @@ export default function RbdCalculator({
         />
       )}
       {result && !stale && result.kind === "repairable" && result.quick && !result.can_recompute && (
-        <div className="rbd-saved-note rbd-quick-note" role="status">
+        <div className="rbd-saved-note text-muted sm rbd-quick-note" role="status">
           <span>
             A quick estimate
             {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}.

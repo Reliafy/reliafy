@@ -160,7 +160,7 @@ function EffectsPanel({ result, split }) {
         </Panel>
       )}
       <CiNote params={params} note={result.ci_note} level={ciPct(result)} />
-      <p className="life-method">
+      <p className="life-method text-muted xs">
         {result.effect === "aft" || result.ratio_label === "time ratio"
           ? "A time ratio of 2 doubles the life; 0.5 halves it (the item ages twice as fast)."
           : result.ratio_label === "odds ratio"
@@ -172,7 +172,7 @@ function EffectsPanel({ result, split }) {
           ? "Every coefficient, with its standard error and p-value, is in the Data tab."
           : "Every coefficient, with its interval, is in the Data tab."}
       </p>
-      {params.length > 1 && !result.tvc && <p className="life-method">{SHARED_SHAPE_NOTE}</p>}
+      {params.length > 1 && !result.tvc && <p className="life-method text-muted xs">{SHARED_SHAPE_NOTE}</p>}
     </>
   );
 }
@@ -222,7 +222,7 @@ export function JointEffects({ results, name }) {
                    { key: "covariates", label: "Covariates", value: (results.hazard_covariates || results.covariates || []).join(", ") || "none" },
                    { key: "baseline", label: "Baseline", value: "Weibull" },
                  ]} />
-          <p className="life-method">
+          <p className="life-method text-muted xs">
             A hazard ratio of 2 doubles the failure rate at any moment; 0.5 halves it. The reading's ratio is per
             unit of the reading; a covariate's is at the same reading. Every parameter is in the Data tab.
           </p>
