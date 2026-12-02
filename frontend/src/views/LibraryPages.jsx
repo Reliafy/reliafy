@@ -21,6 +21,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "../components/ListSearch.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
 // an equipment type in one pooling group, its failure modes together, each with its own page) (Derryn, 9 Nov 2026): the libraries
@@ -127,7 +128,7 @@ export function LibrarySource({ sourceId: given = null }) {
     <div className="app">
       <PageHeader crumbs={crumbsFor(source || { id: sourceId })} title={source?.name || sourceId} meta={meta}
                   badges={<Chip>Built-in</Chip>} />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {source?.disclaimer && <CovariateSourceIntro source={source} />}
       {comps?.length > 0 && (
         <SegmentedControl label="Show" value={view} onChange={setView}
@@ -471,7 +472,7 @@ export function LibraryRecord() {
                       {lib && !lib.read_only && <button type="button" className="secondary sm danger" onClick={onRemove}>Remove from library</button>}
                     </span>
                   ) : null} />
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {!rec && !error && <Loading card />}
       {rec && isCovariate(rec) && <CovariateRecord rec={rec} d={d} source={source} />}
       {rec && !isCovariate(rec) && (

@@ -26,6 +26,7 @@ import {
 import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
 import ListSearch from "../components/ListSearch.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // Libraries (Derryn, 13 Nov 2026): your own libraries of datasets and models (copies, kept as they
 // were when added), shared with other workspaces by their IDs or published, beside the built-in
@@ -414,7 +415,7 @@ export function LibraryPage() {
                   )}
                   menu={(canEdit || lib?.can_delete) && <button type="button" className="ovm-item danger" onClick={onDelete}>Delete…</button>}
                   id={lib?.id} />
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {!lib && loadError && <LoadFailed what="Couldn't open this library." error={loadError} to="/libraries" label="See all libraries"
                                         onRetry={() => setAttempt((n) => n + 1)} />}
       {!lib && !error && !loadError && <Loading card />}

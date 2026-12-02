@@ -14,6 +14,7 @@ import { deleteOrRemoveConfirm } from "../confirm.js";
 import { useRoles } from "../RolesProvider.jsx";
 import WatchedBandsNote from "../components/WatchedBandsNote.jsx";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 
 const fmt = (v) => formatCount(v);
@@ -139,7 +140,7 @@ export default function FleetTrackingHome() {
         primary={newTracked}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <WatchedBandsNote />
       {fromModel && (
         <p className="muted-line">
@@ -213,7 +214,7 @@ export default function FleetTrackingHome() {
             </>
           }
         >
-          {createError && <div className="card error">{createError}</div>}
+          {createError && <Callout tone="danger">{createError}</Callout>}
           <div className="rcm-form">
             <label className="login-field">
               <span>Fleet name</span>

@@ -23,6 +23,7 @@ import { deleteOrRemoveConfirm } from "../confirm.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months", or why there isn't one.
 function expectedCell(f) {
@@ -247,7 +248,7 @@ export default function FleetForecasts() {
         primary={newForecast}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {capHit && (
         <div className="card upgrade-nudge">
           <p>
@@ -333,7 +334,7 @@ export default function FleetForecasts() {
             </>
           }
         >
-          {createError && <div className="card error">{createError}</div>}
+          {createError && <Callout tone="danger">{createError}</Callout>}
           <div className="rcm-form">
             <label className="login-field">
               <span>Name</span>

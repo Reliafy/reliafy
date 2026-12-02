@@ -70,6 +70,7 @@ import Fold from "../components/ui/Fold.jsx";
 import { paramLabel } from "../paramLabels.js";
 import { modelDistId } from "../explorerModelSide.js";
 import { LEVEL_TEXT } from "../levels.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -440,9 +441,9 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
         </div>
       )}
       {missing && (
-        <div className="card error">Class not found: {openLabel}. <button type="button" className="link" onClick={() => onOpen?.(null)}>Close it</button></div>
+        <Callout tone="danger">Class not found: {openLabel}. <button type="button" className="link" onClick={() => onOpen?.(null)}>Close it</button></Callout>
       )}
-      {classError && !missing && <div className="card error">{classError}</div>}
+      {classError && !missing && <Callout tone="danger">{classError}</Callout>}
       {open && !missing && (
         <>
           <div className="maint-row"><button type="button" className="secondary sm" onClick={() => onOpen?.(null)}>Close {openLabel}</button></div>
@@ -518,7 +519,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
   return (
     <>
       <Panel.Section title={`${label}: non-repairable model and costs`} headingLevel={2} className="maint-card">
-        {error && <div className="card error">{error}</div>}
+        {error && <Callout tone="danger">{error}</Callout>}
         <div className="rcm-form">
           <Field label="A planned replacement costs"><input type="number" inputMode="decimal" min="0" step="any" value={costs.planned_cost}
                  onChange={(e) => setCosts({ ...costs, planned_cost: e.target.value })} /></Field>
@@ -584,7 +585,7 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
   };
   return (
     <Panel.Section title={`${label}: replacement cost`} headingLevel={2} className="maint-card" aside={<><span className="lib-date">{cost ? costText(cost, fmtDate) : "not set"}</span></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <p className="lib-date">The default for items in these positions with no replacement cost of their own.</p>
       <div className="maint-row mt-0">
         <input type="number" inputMode="decimal" min="0" step="any" placeholder="amount" value={f.amount} style={{ width: "8rem" }}
@@ -615,7 +616,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
   const money = (v) => formatCount(v);
   return (
     <Panel.Section title={`${label}: what the plan costs`} headingLevel={2} className="maint-card">
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="maint-row mt-0">
         <span className="lib-date">What if every</span>
         <input type="number" inputMode="decimal" min="0" step="any" value={whatIf} style={{ width: "5rem" }} onChange={(e) => setWhatIf(e.target.value)} />
@@ -690,7 +691,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         </Select>
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {data === null && !error && <p className="lib-date">Working it out…</p>}
       {data && !sparesOnly && (
         <>

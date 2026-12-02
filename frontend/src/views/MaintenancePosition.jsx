@@ -69,6 +69,7 @@ import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
 import Panel from "../components/Panel.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -123,7 +124,7 @@ export default function MaintenancePosition() {
         {/* A long description folds to three lines, with Show all: the actions stay near the top. */}
         {p.description && <ClampLines text={p.description} lines={3} what="the description" className="ph-desc" />}
       </PageHeader>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${p.name}: the position`}>
 
@@ -539,7 +540,7 @@ function PartsListCard({ p, onChanged }) {
   return (
     <Panel.Section title="Parts" headingLevel={2} className="maint-card" aside={<><ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
         <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {list.length === 0 ? (
         <p className="lib-date">No parts listed. Add the part that replaces what's fitted, and the kits and
           consumables its maintenance uses, from the <Link to={partsPath()}>parts catalogue</Link>.</p>
@@ -599,7 +600,7 @@ function ConnectionsCard({ p, onChanged }) {
           <button className="secondary" onClick={() => open("group")}>Redundancy group</button>
           <button onClick={() => open("connect")}>Connect</button>
         </div></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {upstream.length + downstream.length === 0 ? (
         <p className="lib-date">Not connected. Say what feeds it and what it feeds (water, power, signals): the generated RBD and the impact use it.</p>
       ) : (
@@ -724,7 +725,7 @@ function RbdCard({ p, onChanged }) {
           {rbdId && <Link to={`/systems/b/${rbdId}`}>Open the RBD</Link>}
           <button onClick={make} disabled={busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
         </div></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <p className="lib-date">The positions inside {p.name} become blocks, wired by their connections, with redundancy groups as k of n. Blocks take their class's fitted non-repairable model.</p>
       {result?.notes?.length > 0 && <ul className="maint-list">{result.notes.map((n, i) => <li key={i} className="lib-date">{n}</li>)}</ul>}
     </Panel.Section>

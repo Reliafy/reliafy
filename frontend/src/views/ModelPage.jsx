@@ -29,6 +29,7 @@ import ModelSetsInterval from "../components/ModelSetsInterval.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import AdjustModelPanel from "../components/AdjustModelPanel.jsx";
 import { adjustableWhy, adjustedLine } from "../modelAdjust.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const CRUMBS = [{ label: "Models", to: "/models" }, { label: "Non-repairable", to: "/models/life" }];
 
@@ -150,7 +151,7 @@ export default function ModelPage() {
               {" "}{adjusted.ratio} times its hazard at every age, the same shape.
             </p>
           )}
-          {error && <div className="card error mf-notice" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </>
       )}
     >

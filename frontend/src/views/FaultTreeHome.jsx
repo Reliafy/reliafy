@@ -9,6 +9,7 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { FAULT_TREES_PATH, FAULT_TREES_TITLE } from "../navigation.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "build-a-fault-tree" };
 
@@ -99,7 +100,7 @@ export default function FaultTreeHome() {
         primary={newTree}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="fault_trees" one="saved fault tree" many="saved fault trees" refreshKey={trees} />
 
       {imported && (

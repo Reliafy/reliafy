@@ -12,6 +12,7 @@ import { CAPPED_KINDS } from "../plan.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // AI usage is denominated in "credits" — users never see a dollar balance.
 // (Internally 1 credit == 1 cent; only pack purchase prices show as dollars.)
@@ -127,7 +128,7 @@ export default function BillingPage() {
 
       {status === "success" && <div className="card notice-ok">Payment received — your account will update momentarily.</div>}
       {status === "cancel" && <div className="card">Checkout cancelled.</div>}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {showCompare && (
         <div className="card bill-card bill-compare">

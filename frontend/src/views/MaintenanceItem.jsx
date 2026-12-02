@@ -37,6 +37,7 @@ import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const ITEM_DATES = [
   { key: "purchase_date", label: "Bought" },
@@ -105,7 +106,7 @@ export default function MaintenanceItem() {
           <button type="button" className="ovm-item danger" onClick={() => setModal("delete")}>Delete…</button>
         )}
       />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${item.name}: the item`}>
       {item.retired && (

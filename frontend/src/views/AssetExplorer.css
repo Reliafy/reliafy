@@ -395,10 +395,6 @@
 }
 
 
-.td-error p {
-  margin: 0 0 var(--space-2);
-}
-
 .td .td-back {
   margin-bottom: var(--space-2);
 }

@@ -2909,7 +2909,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       <p>Reliafy Maintenance (positions, locations and work orders) isn't on for this account yet.</p>
     </div>
   ) : error ? (
-    <LoadFailed className="td-error" onRetry={load} what="Couldn't load the tree." error={error.text} />
+    <LoadFailed onRetry={load} what="Couldn't load the tree." error={error.text} />
   ) : !data ? (
     <Loading card />
   ) : nothing ? (

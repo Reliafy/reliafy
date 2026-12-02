@@ -10,6 +10,7 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { CompareIcon, CostIcon, ListIcon, StrategyIcon, TestIcon } from "../components/icons.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const KIND_LABEL = {
   optimal_replacement: "Optimal replacement",
@@ -88,7 +89,7 @@ export default function StrategyAnalyses() {
 
       <SafetyStarterCard />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       <SectionList
         loadError={loadError}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Logo from "../components/Logo.jsx";
 import { unsubscribeEmail, resubscribeEmail } from "../api.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // One-click unsubscribe from product-update emails. The link in each email
 // carries a signed token (?t=); opening the page unsubscribes straight away —
@@ -82,7 +83,7 @@ export default function Unsubscribe() {
               {email ? <> (<strong>{email}</strong>)</> : null}. You'll still get
               emails you trigger yourself, like team invites and shares.
             </p>
-            {error && <div className="error mt-0 mb-3">{error}</div>}
+            {error && <Callout tone="danger" className="mt-0 mb-3">{error}</Callout>}
             <button
               type="button"
               className="secondary"

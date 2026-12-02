@@ -27,6 +27,7 @@ import { mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetIt
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -427,14 +428,14 @@ export default function FleetForecastPage() {
       </PageHeader>
 
       {error && (
-        <div className="card error">
+        <Callout tone="danger">
           {error}
           {conflict && (
             <div className="mt-2">
               <button className="secondary" onClick={load}>Reload latest version</button>
             </div>
           )}
-        </div>
+        </Callout>
       )}
 
       {forecast.status === "stale" && (

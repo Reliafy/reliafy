@@ -16,6 +16,7 @@ import { addOrgUser, listOrgUsers, resetOrgUser, updateOrgUser } from "../localA
 import { downloadDiagnostics } from "../api.js";
 import { statusOf, ROLE_HELP, credentialText } from "../organisation.js";
 import "./OrganisationPage.css";
+import Callout from "../components/ui/Callout.jsx";
 
 const HOW = [
   { value: "link", label: "Sign-in link" },
@@ -129,7 +130,7 @@ export default function OrganisationPage() {
         <Loading card />
       ) : (
         <>
-          {rowError && <div className="card error" role="alert">{rowError}</div>}
+          {rowError && <Callout tone="danger">{rowError}</Callout>}
           <div className="lib maint-scroll">
             <table className="lib-table org-table">
               <thead>
@@ -226,7 +227,7 @@ function AddPerson({ roles, org, onDone }) {
                : "A password you pass on to them. They choose their own the first time they sign in."}>
         <SegmentedControl options={HOW} value={how} onChange={setHow} label="How they sign in the first time" />
       </Field>
-      {error && <div className="error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="org-form-actions">
         <button type="submit" disabled={busy}>{busy ? "Adding…" : "Add person"}</button>
       </div>

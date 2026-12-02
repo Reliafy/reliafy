@@ -9,6 +9,7 @@ import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { walkthrough: "fit", guide: "fit-your-first-model" };
 
@@ -42,7 +43,7 @@ export default function ModellingHome() {
 
       <UnsavedFitReminder />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={models} />
 
       <ModelLibrary

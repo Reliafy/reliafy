@@ -12,6 +12,7 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import "../components/RegisterList.css";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
 // nudge on 402.
@@ -88,7 +89,7 @@ export default function RcmHome() {
         primary={newStudy}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {capHit && (
         <div className="card upgrade-nudge">
           <p>
@@ -188,7 +189,7 @@ export default function RcmHome() {
             </>
           }
         >
-          {createError && <div className="card error">{createError}</div>}
+          {createError && <Callout tone="danger">{createError}</Callout>}
           {onTree !== null && (
             <p className="lib-date">
               A study here stands on its own. To tie the RCM to your equipment (its tasks then go on the positions), start it on the

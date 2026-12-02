@@ -30,6 +30,7 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../editorPrefs.js";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const TABS = [
   { id: "general", label: "General" },
@@ -147,7 +148,7 @@ function EmailPreferences() {
       <p className="muted-line mb-0">
         Emails you trigger yourself, like team invites and shares, aren't affected.
       </p>
-      {error && <div className="error mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </Card>
   );
 }
@@ -174,7 +175,7 @@ function EditingPreferences() {
       <p className="muted-line mb-0">
         Off: the builder shows Save and asks before you leave with changes not saved.
       </p>
-      {error && <div className="error mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </Card>
   );
 }

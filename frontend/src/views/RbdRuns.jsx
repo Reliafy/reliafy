@@ -12,6 +12,7 @@ import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { RowLink, rowOpen } from "../components/LibRows.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
+import LoadFailed from "../components/LoadFailed.jsx";
 
 const MAX_COMPARE = 6;
 const PURPOSE = "Availability simulations from the app and your connectors.";
@@ -77,7 +78,7 @@ export default function RbdRuns() {
         <SectionHeader section="systems" title="Simulation runs" purpose={PURPOSE} actions={compareButton} />
       )}
 
-      {error && <div className="card error">{error}</div>}
+      {error && <LoadFailed what="Couldn't load the simulation runs." error={error} onRetry={load} />}
 
       <div className="tablebar">
         <label className="rbd-runs-filter">

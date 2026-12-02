@@ -16,6 +16,7 @@ import "../components/RbdRuns.css";
 import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const when = (iso) =>
   iso ? formatDateTime(iso) : "—";
@@ -160,7 +161,7 @@ export default function RbdRunsDetail() {
         )}
       </PageHeader>
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {(run.status === "queued" || run.status === "running") && (
         <div className="card rbd-runs-pending" role="status" aria-live="polite">
@@ -175,7 +176,7 @@ export default function RbdRunsDetail() {
       {run.status === "cancelled" && (
         <div className="card note" role="status">This run was cancelled before it finished, so it has no results.</div>
       )}
-      {run.status === "failed" && <div className="card error">{run.error || "The calculation failed."}</div>}
+      {run.status === "failed" && <Callout tone="danger">{run.error || "The calculation failed."}</Callout>}
 
       {done && run.result ? (
         <div className="card">

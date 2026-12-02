@@ -15,6 +15,7 @@ import { StorageCapNotice } from "../components/StorageCap.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "fit-your-first-model" };
 
@@ -106,7 +107,7 @@ export default function DatasetsHome() {
         primary={newDataset}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets" refreshKey={datasets} />
 
       <SectionList

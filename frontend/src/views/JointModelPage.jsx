@@ -18,6 +18,7 @@ import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js"
 import { PageTitle } from "../components/usePageTitle.js";
 import { useRoles } from "../RolesProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // A saved condition and life model in the model frame: the answer line, the
 // result's tabs, Share, and the ⋯ menu (Download as Python, rename, delete).
@@ -84,7 +85,7 @@ export default function JointModelPage() {
           </button>
         </>
       )}
-      notice={error && <div className="card error mf-notice" role="alert">{error}</div>}
+      notice={error && <Callout tone="danger">{error}</Callout>}
     >
       {model ? (
         // A model this page can't draw shows a card here, not the whole-app error page.

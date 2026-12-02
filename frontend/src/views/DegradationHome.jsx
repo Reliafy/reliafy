@@ -8,6 +8,7 @@ import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "degradation-modelling" };
 
@@ -59,7 +60,7 @@ export default function DegradationHome() {
         primary={newModel}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="degradation_models" one="degradation model" many="degradation models" refreshKey={models} />
 
       <SectionList

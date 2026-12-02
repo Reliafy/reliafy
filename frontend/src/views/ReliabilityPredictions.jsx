@@ -11,6 +11,7 @@ import {
   PREDICTIONS_GUIDE, PREDICTIONS_LABEL, PREDICTIONS_PURPOSE, fmtHours, fmtPerMillion, newPredictionPath, predictionPath,
 } from "../predictions.js";
 import "./Predictions.css";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: PREDICTIONS_GUIDE };
 
@@ -49,7 +50,7 @@ export default function ReliabilityPredictions() {
     <div className="app">
       <SectionHeader section="prediction" title={PREDICTIONS_LABEL} purpose={PREDICTIONS_PURPOSE} help={HELP} primary={newPrediction} />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="reliability_predictions" one="saved reliability prediction"
         many="saved reliability predictions" refreshKey={rows} />
 
