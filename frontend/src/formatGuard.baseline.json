@@ -7,14 +7,8 @@
     "ageNow.js": {
       "toLocaleString": 1
     },
-    "agent.js": {
-      "toPrecision": 2
-    },
     "altFrame.js": {
       "toLocaleString": 3,
-      "toPrecision": 1
-    },
-    "analysisInputs.js": {
       "toPrecision": 1
     },
     "assetMerge.js": {
@@ -30,9 +24,6 @@
       "toLocaleString": 1,
       "toPrecision": 1
     },
-    "classCosts.js": {
-      "toLocaleString": 2
-    },
     "components/AcceleratedTestPlan.jsx": {
       "toPrecision": 3
     },
@@ -45,9 +36,6 @@
     "components/AltCalculator.jsx": {
       "toLocaleString": 1,
       "toPrecision": 1
-    },
-    "components/ApiReference.jsx": {
-      "typed level": 1
     },
     "components/AvailabilityCompare.jsx": {
       "toLocaleString": 2,
@@ -71,13 +59,7 @@
     "components/CcfModal.jsx": {
       "toPrecision": 5
     },
-    "components/ChatPanel.jsx": {
-      "toLocaleString": 1
-    },
     "components/ClassFleet.jsx": {
-      "toLocaleString": 1
-    },
-    "components/ColumnFilter.jsx": {
       "toLocaleString": 1
     },
     "components/CompareGroups.jsx": {
@@ -107,12 +89,6 @@
       "toPrecision": 1
     },
     "components/DegradationResultView.jsx": {
-      "toLocaleString": 2
-    },
-    "components/DemoShapeSource.jsx": {
-      "toPrecision": 1
-    },
-    "components/ExcelSheetPicker.jsx": {
       "toLocaleString": 2
     },
     "components/FailureLinks.jsx": {
@@ -308,16 +284,10 @@
     "components/StandbySettings.jsx": {
       "toLocaleString": 1
     },
-    "components/StatusMeanings.jsx": {
-      "toLocaleString": 2
-    },
     "components/TaskOptimisePane.jsx": {
       "toPrecision": 1
     },
     "components/TaskTreeTable.jsx": {
-      "toLocaleString": 1
-    },
-    "components/TrackedItemsPanel.jsx": {
       "toLocaleString": 1
     },
     "components/TreeControlsMenu.jsx": {
@@ -382,9 +352,6 @@
     "covariate.js": {
       "toPrecision": 1
     },
-    "csv.js": {
-      "toPrecision": 1
-    },
     "dataModel.js": {
       "toLocaleString": 1
     },
@@ -401,9 +368,6 @@
       "toLocaleString": 2
     },
     "degradationFrame.js": {
-      "toLocaleString": 2
-    },
-    "evidenceCandidates.js": {
       "toLocaleString": 2
     },
     "explorerMeasurements.js": {
@@ -573,9 +537,6 @@
       "toLocaleString": 3,
       "typed level": 2
     },
-    "rateCheck.js": {
-      "toPrecision": 1
-    },
     "rbdAgesNow.js": {
       "toPrecision": 1
     },
@@ -694,17 +655,11 @@
     "twoClocks.js": {
       "toPrecision": 1
     },
-    "useOnSeveral.js": {
-      "toLocaleString": 2
-    },
     "views/AltLibrary.jsx": {
       "toLocaleString": 1
     },
     "views/AssetExplorer.jsx": {
       "toLocaleString": 3
-    },
-    "views/BillingPage.jsx": {
-      "toLocaleString": 2
     },
     "views/DatasetPage.jsx": {
       "toLocaleString": 3
@@ -735,9 +690,6 @@
     "views/JointNewPage.jsx": {
       "toLocaleString": 2
     },
-    "views/LibraryPages.jsx": {
-      "toLocaleString": 1
-    },
     "views/MaintenanceLists.jsx": {
       "toLocaleString": 1,
       "toPrecision": 1,
@@ -751,9 +703,6 @@
     },
     "views/NewModelPage.jsx": {
       "toLocaleString": 1
-    },
-    "views/PublicArtifact.jsx": {
-      "toLocaleString": 2
     },
     "views/RbdHome.jsx": {
       "toLocaleString": 2
@@ -771,9 +720,6 @@
       "toLocaleString": 2
     },
     "views/RecurrentNewPage.jsx": {
-      "toLocaleString": 1
-    },
-    "views/SettingsPage.jsx": {
       "toLocaleString": 1
     },
     "views/StrategyTracking.jsx": {

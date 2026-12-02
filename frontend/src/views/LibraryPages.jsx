@@ -18,6 +18,7 @@ import {
 import "./LibraryPages.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import { formatCount } from "../format.js";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
 // an equipment type in one pooling group, its failure modes together, each with its own page) (Derryn, 9 Nov 2026): the libraries
@@ -506,7 +507,7 @@ export function LibraryRecord() {
               )}
               {life && evidenceWords(rec.evidence) && <><dt>Evidence</dt><dd>{evidenceWords(rec.evidence)}</dd></>}
               {!life && rec.evidence?.failures != null && <><dt>Evidence</dt><dd>{[rec.evidence.failures != null && `${rec.evidence.failures} failures`,
-                rec.evidence.demands && `${Number(rec.evidence.demands).toLocaleString("en-AU")} demands`,
+                rec.evidence.demands && `${formatCount(rec.evidence.demands)} demands`,
                 rec.evidence.components && `${rec.evidence.components} components`, rec.evidence.period, rec.evidence.method].filter(Boolean).join(" · ")}</dd></>}
               {rec.notes && <><dt>Notes</dt><dd className="lib-notes">{rec.notes}</dd></>}
             </dl>

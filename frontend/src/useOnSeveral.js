@@ -1,3 +1,5 @@
+import { formatCount } from "./format.js";
+
 // Use on several positions… (#1011): one saved life model (a supplier's MTBF, a data sheet's
 // Weibull) attached to many positions at once: eight motors, four landing legs. Pure: the
 // positions it can go on, the name match, and the words. The pane is UseOnSeveralPane.jsx.
@@ -35,11 +37,11 @@ export function placesFor(rows, top, link, links = []) {
 // "Attached Motor life to 8 positions." / "… to Motor 3."
 export function attachedText(names, model) {
   if (names.length === 1) return `Attached ${model} to ${names[0]}.`;
-  return `Attached ${model} to ${names.length.toLocaleString("en-AU")} positions.`;
+  return `Attached ${model} to ${formatCount(names.length)} positions.`;
 }
 // The button: "Attach to 8 positions", "Attach to Motor 3".
 export function attachLabel(picked) {
   if (!picked.length) return "Attach";
   if (picked.length === 1) return `Attach to ${picked[0].name}`;
-  return `Attach to ${picked.length.toLocaleString("en-AU")} positions`;
+  return `Attach to ${formatCount(picked.length)} positions`;
 }

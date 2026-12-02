@@ -4,19 +4,19 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { getAltModel, getModel, listAltModels, listModels } from "../api.js";
 import { betaSource } from "../requirement.js";
 import "./Requirement.css";
+import { formatBound, formatNumber } from "../format.js";
 
 // "Use β from a saved model" in the demonstration test (#295): pick a saved
 // Weibull model (non-repairable, or an accelerated life fit, whose shape is
-// the same at every stress), see its β and 90% interval, and plan with the estimate or
+// the same at every stress), see its β and its interval, and plan with the estimate or
 // the conservative lower bound. ``source`` is { name, estimate, lower,
 // upper, modelId? } or null; ``onSource(source, unit)`` sets it (null clears
 // it); ``bound`` is "estimate" | "lower".
 
 // β with three figures, keeping a decimal: 1.0, 2.08, 5.1.
 export function fmtBeta(v) {
-  if (v == null || !Number.isFinite(Number(v))) return "—";
-  const s = Number(Number(v).toPrecision(3)).toString();
-  return s.includes(".") || s.includes("e") ? s : `${s}.0`;
+  const s = formatNumber(v);
+  return s === "—" || /[.,e]/.test(s) ? s : `${s}.0`;
 }
 
 const isWeibull = (m) => m.kind === "distribution" && /^weibull$/i.test(String(m.distribution || "").trim());
@@ -59,8 +59,10 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
     return (
       <div className="demo-beta">
         <p className="demo-beta-line">
-          β from <b>{source.name}</b>: {fmtBeta(source.estimate)}
-          {hasCi ? <>, 90% interval {fmtBeta(source.lower)}–{fmtBeta(source.upper)}</> : " (no interval)"}
+          β from <b>{source.name}</b>:{" "}
+          {hasCi
+            ? formatBound(source.estimate, { lower: source.lower, upper: source.upper }, { form: "sentence", fmt: fmtBeta })
+            : `${fmtBeta(source.estimate)} (no interval)`}
           <button type="button" className="link demo-beta-clear" onClick={() => onSource(null)}>Don't use</button>
         </p>
         {hasCi && (

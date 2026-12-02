@@ -36,6 +36,7 @@ import {
 import { changesForAssistant } from "./changes.js";
 import { getRbdCanvas, waitForRbdCanvas } from "./rbdBridge.js";
 import { normalizeRbdGraph, compactGraph } from "./rbdGraph.js";
+import { roundSig } from "./format.js";
 
 // Linear interpolation of a reliability curve y at time xq (mirrors the
 // calculator's read-off). null y points are gaps; returns null outside the
@@ -48,7 +49,7 @@ function interpCurve(x, y, xq) {
       if (y0 == null || y1 == null) return null;
       const x0 = x[i - 1], x1 = x[i];
       const v = x1 === x0 ? y0 : y0 + ((xq - x0) / (x1 - x0)) * (y1 - y0);
-      return v == null ? null : Number(v.toPrecision(5));
+      return v == null ? null : roundSig(v, 5);
     }
   }
   return null;
@@ -255,7 +256,7 @@ export function makeExecutor({ navigate, onChange, confirm }) {
           const lo = xs[0], hi = xs[xs.length - 1];
           out.reference_points = [0.25, 0.5, 0.75].map((f) => {
             const t = lo + f * (hi - lo);
-            return { t: Number(t.toPrecision(4)), reliability: interpCurve(xs, curves.sf, t) };
+            return { t: roundSig(t, 4), reliability: interpCurve(xs, curves.sf, t) };
           });
         }
         return out;

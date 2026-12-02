@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatCell, formatChance, formatChanceSig, formatNumber, formatPercent, formatWithUnit, singularUnit } from "./format.js";
+import { formatCell, formatChance, formatChanceSig, formatNumber, formatPercent, formatWithUnit, roundSig, singularUnit } from "./format.js";
 
 test("formatNumber: three significant figures with separators", () => {
   assert.equal(formatNumber(4573.2), "4,570");
@@ -185,4 +185,13 @@ test("formatBound sentence form: value (bound, level side)", async () => {
   assert.equal(formatBound(NaN, { lower: 1, upper: 2 }, S), "—");
   assert.equal(formatBound(Infinity, { lower: 1, upper: 2 }, S), "—");
   assert.equal(formatBound(null, { lower: 1, upper: 2 }, S), "—");
+});
+
+test("roundSig rounds to significant figures and keeps a number", () => {
+  assert.equal(roundSig(0.9999999999999997, 4), 1);
+  assert.equal(roundSig(1234.5678, 3), 1230);
+  assert.equal(roundSig(99.5 + 1e-12, 10), 99.5);
+  assert.equal(roundSig(NaN), NaN);
+  assert.equal(roundSig("x"), "x");
+  assert.equal(roundSig(null), null);
 });

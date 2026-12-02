@@ -1,3 +1,5 @@
+import { roundSig } from "./format.js";
+
 // CSV export helpers shared by the pages that download a table.
 
 // Text a spreadsheet would read as a formula: a leading = + - @, or a tab /
@@ -20,8 +22,7 @@ export function toCsv(rows) {
 // read as precision). Kept a plain number (no thousands separators) so it
 // stays a number in the spreadsheet; anything else is passed through.
 export function csvNumber(v, sig = 4) {
-  if (typeof v !== "number" || !Number.isFinite(v)) return v;
-  return Number(v.toPrecision(sig));
+  return roundSig(v, sig);
 }
 
 // A file name for a download: the thing's name, with characters a file name

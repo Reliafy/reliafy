@@ -1,5 +1,6 @@
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { BLANK_LABEL, readCounts, setStatusMeaning, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
+import { formatCount } from "../format.js";
 
 // What each value of a status column means, failed or still running: one row
 // per value with its count. The fit wizard's Data step and Compare groups
@@ -23,7 +24,7 @@ const CODES = [
   { value: 1, label: "1 running", title: "1 = still running" },
 ];
 
-const rowsText = (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "row" : "rows"}`;
+const rowsText = (n) => `${formatCount(n)} ${n === 1 ? "row" : "rows"}`;
 
 export default function StatusMeanings({ column, values, blanks = 0, mapping, onChange, compact = false }) {
   const all = statusValuesWithBlank(values, blanks);
@@ -63,7 +64,7 @@ export default function StatusMeanings({ column, values, blanks = 0, mapping, on
           <div className="ds-status-row" key={v.label}>
             <span className="ds-status-value">
               {v.label === "" ? <i>{BLANK_LABEL}</i> : v.label}
-              <span className="ds-status-rows">{v.rows.toLocaleString()} {v.rows === 1 ? "row" : "rows"}</span>
+              <span className="ds-status-rows">{formatCount(v.rows)} {v.rows === 1 ? "row" : "rows"}</span>
             </span>
             {FIXED[m] ? (
               <span className="ds-status-fixed">{FIXED[m]}</span>
