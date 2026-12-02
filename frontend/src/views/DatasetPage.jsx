@@ -28,6 +28,7 @@ import { datasetModelsForLibrary } from "../libraries.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import { useDatasetReading } from "../useDatasetReading.js";
 import LifetimesView from "../components/LifetimesView.jsx";
+import { formatCount } from "../format.js";
 
 // Where each kind of model fitted to a dataset opens.
 const MODEL_PATH = {
@@ -298,8 +299,8 @@ export default function DatasetPage() {
                   <>
                     <div className="ds-section-h">
                       {shown.preview.length < shown.n_rows && !allRows
-                        ? `Preview · first ${shown.preview.length} of ${shown.n_rows.toLocaleString()} rows · ${shown.n_columns} column${shown.n_columns === 1 ? "" : "s"}`
-                        : `${shown.n_rows.toLocaleString()} row${shown.n_rows === 1 ? "" : "s"} · ${shown.n_columns} column${shown.n_columns === 1 ? "" : "s"}`}
+                        ? `Preview · first ${shown.preview.length} of ${formatCount(shown.n_rows)} rows · ${shown.n_columns} column${shown.n_columns === 1 ? "" : "s"}`
+                        : `${formatCount(shown.n_rows)} row${shown.n_rows === 1 ? "" : "s"} · ${shown.n_columns} column${shown.n_columns === 1 ? "" : "s"}`}
                       {part === "measurements" && parts.readingsOnly && " · readings alone"}
                       {part === "life" && parts.combined && " · readings in the same table"}
                     </div>
@@ -312,7 +313,7 @@ export default function DatasetPage() {
                         <div className="ds-preview-actions">
                           {shown.preview.length < shown.n_rows && (
                             <button type="button" className="secondary ds-allrows-open" onClick={() => setAllRows(true)}>
-                              Show all {shown.n_rows.toLocaleString()} rows
+                              Show all {formatCount(shown.n_rows)} rows
                             </button>
                           )}
                           {part === "life" && shown.n_rows <= AS_TEXT_MAX_ROWS && !asText && (

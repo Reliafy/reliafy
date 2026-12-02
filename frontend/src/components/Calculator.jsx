@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import Plot from "./Plot.jsx";
 import { COLORWAY, bandPair, pointMarker, referenceShape, legendBg } from "../plotTheme.js";
 import { confidenceAt, evaluateAt, lifeAt } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { calendarUnit } from "../friendlyTime.js";
 import { csvFileName } from "../csv.js";
 import { curveCsvRows, paramsCsvRows } from "../modelCsv.js";
@@ -300,7 +300,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
   // The times as typed, checked: blank is not zero, a negative time is
   // refused with a message beside its box, and a time may carry a unit ("1
   // year"), converted to the model's by the app's calendar convention.
-  const example = x.length ? Number(x[Math.floor(x.length / 2)].toPrecision(2)) : null;
+  const example = x.length ? roundSig(x[Math.floor(x.length / 2)], 2) : null;
   const tCheck = checkTime(t, { example, unit });
   const condCheck = checkTime(condInput, { optional: true, unit });
   const tNum = tCheck.ok && !remainMode ? tCheck.value : null;
@@ -762,7 +762,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
       {timeMode ? (
         <div className="calc-answer">
           <span>
-            Time when reliability falls to <b>{rValid ? `${rNum.toLocaleString(undefined, { maximumFractionDigits: 6 })}%` : "—"}</b>
+            Time when reliability falls to <b>{rValid ? `${formatDecimals(rNum, { max: 6 })}%` : "—"}</b>
             {rValid && Number.isInteger(Math.round((100 - rNum) * 1e6) / 1e6) ? ` (the B${100 - rNum} life)` : ""}
             {multi ? "" : ":"}
           </span>
@@ -885,7 +885,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                   {lifePath && ci.bound !== "none" && (
                     <td>
                       {pt ? (tarBound === "two-sided"
-                        ? (pt.lower != null && pt.upper != null ? `${formatNumber(pt.lower)} – ${formatNumber(pt.upper)}` : "—")
+                        ? formatRange(pt.lower, pt.upper)
                         : tarBound === "lower" ? (pt.lower != null ? `≥ ${formatNumber(pt.lower)}` : "—")
                           : (pt.upper != null ? `≤ ${formatNumber(pt.upper)}` : "—"))
                         : tars[s.id]?.error ? "—" : "…"}

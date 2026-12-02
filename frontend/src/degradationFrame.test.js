@@ -87,11 +87,11 @@ test("the curve is read at a time and at a reliability, with the band's ends", (
   assert.equal(bandLevel(curves), 90);
   assert.equal(bandLevel({}), 90);
   assert.equal(bandWords({ value: 500, lower: 400, upper: 600 }, 90), "90% band 400–600");
-  assert.equal(bandWords({ value: 500, lower: 400, upper: null }, 95), "≥\u00a0400 at 97.5%, one-sided");
+  assert.equal(bandWords({ value: 500, lower: 400, upper: null }, 95), "≥ 400 · 97.5% one-sided");
   // The lower end of a two-sided band is a one-sided bound at the higher level.
   assert.equal(oneSidedLevel(90), 95);
   // lowerBoundWords takes the one-sided level itself.
-  assert.equal(lowerBoundWords({ value: 500, lower: 400, upper: 600 }, 90), "≥\u00a0400 at 90%, one-sided");
+  assert.equal(lowerBoundWords({ value: 500, lower: 400, upper: 600 }, 90), "≥ 400 · 90% one-sided");
   assert.equal(lifeBoundLevel(curves), 95); // no one-sided curve: the 90% band's lower end
 
   assert.equal(lowerBoundWords({ value: 500, lower: null, upper: 600 }, 90), "");
@@ -102,7 +102,7 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
   assert.deepEqual(parts, [
     "Linear path to 8 mm",
     "Weibull life",
-    "B10 100 hours (≥\u00a00 at 95%, one-sided)",
+    "B10 100 hours (at least 0, 95% one-sided)",
     "mean 5,960 hours",
     "3 items, 9 readings, 1 not yet at the threshold",
     "saved just now",
@@ -159,7 +159,7 @@ test("life bounds come off the 90% one-sided curve where the curves carry it", (
   const plain = timeAtReliability(curves, 0.9);
   assert.ok(t.lower >= plain.lower); // a one-sided 90% bound sits inside the two-sided band's lower end
   assert.equal(t.bandLower, plain.lower);
-  assert.match(degradationAnswer({ life_model: { curves: withLife } }).join(" "), /at 90%/);
+  assert.match(degradationAnswer({ life_model: { curves: withLife } }).join(" "), /, 90% one-sided\)/);
 });
 
 
@@ -170,7 +170,7 @@ test("processAnswer: a wear process to its limit, B10 with its 90% one-sided low
   };
   const parts = degradationAnswer(r, { saved: "saved just now" });
   assert.equal(parts[0].startsWith("Gamma wear to "), true);
-  assert.match(parts[1], /^B10 6,650 landings \(≥\u00a06,400 at 90%, one-sided\)$/);
+  assert.match(parts[1], /^B10 6,650 landings \(at least 6,400, 90% one-sided\)$/);
   assert.match(parts[2], /^mean 7,180 landings$/);
   assert.equal(parts[3], "saved just now");
   assert.equal(processLabel({ process: "wiener" }), "Wiener wear");

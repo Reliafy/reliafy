@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { fitLine, pointMarker, referenceShape } from "../plotTheme.js";
 import Select from "./Select.jsx";
-import { formatNumber } from "../format.js";
+import { formatBound, formatCount, formatNumber, roundSig } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { calculateRecurrent, recurrentFromNow, recurrentNextFailure } from "../api.js";
 import { nextFailureLines } from "../recurrentNextFailure.js";
@@ -64,7 +64,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
     alpha > 0 && beta != null;
 
   const gridMax = (fitted.x?.length ? fitted.x[fitted.x.length - 1] : 0) || 1;
-  const [t, setT] = useState(Number((gridMax / 2).toPrecision(4)) || 0);
+  const [t, setT] = useState(roundSig(gridMax / 2, 4) || 0);
   const [from, setFrom] = useState("");
   // The chance of not running out the window's stock is worked out for.
   const [level, setLevel] = useState("0.9");
@@ -204,10 +204,10 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 <span className="calc-answer-ci"> {rocof.per}</span>
               )}
               {yv != null && rangeText(scaled(yci)) && (
-                <span className="calc-answer-ci"> ({LEVEL_TEXT} range {rangeText(scaled(yci))})</span>
+                <span className="calc-answer-ci"> · {formatBound(null, { lower: scaled(yci)[0], upper: scaled(yci)[1] }, { fmt })}</span>
               )}
               {yv != null && ylower != null && (
-                <span className="calc-answer-ci"> · at least {fmt(ylower)}{ut ? ` ${ut}` : ""} ({LEVEL_TEXT} one-sided)</span>
+                <span className="calc-answer-ci"> · {formatBound(null, { lower: ylower }, { side: "lower", unit: ut, fmt })}</span>
               )}
             </span>
           </div>
@@ -302,7 +302,7 @@ function calcNote({ r, modelId, server, serverError, active, renewal, regression
 // bound) and the time to its next failure: the analyse next_failure tool's
 // numbers, from the server.
 function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) {
-  const [age, setAge] = useState(() => (Number(start) > 0 ? String(Number(Number(start).toPrecision(6))) : ""));
+  const [age, setAge] = useState(() => (Number(start) > 0 ? String(roundSig(Number(start), 6)) : ""));
   const [ahead, setAhead] = useState("");
   const [res, setRes] = useState(null);
   const [err, setErr] = useState(null);
@@ -455,7 +455,7 @@ function CountRows({ res, unit, perSystem = false }) {
       {res.stock && (
         <div>
           <dt>Stock to hold</dt>
-          <dd>{res.stock.hold.toLocaleString("en-US")}{each} <span className="gof-sub">for a {stockLevel} chance of not running out; {runoutText(res.stock)}</span>
+          <dd>{formatCount(res.stock.hold)}{each} <span className="gof-sub">for a {stockLevel} chance of not running out; {runoutText(res.stock)}</span>
             <span className="gof-sub" data-testid="stock-when-to-use" style={{ display: "block" }}>
               Use this for a stream of replacements counted as one process, such as a fleet's replacements against fleet hours.
               For a fleet of individual items with known ages and a lead time, use the spares card in <Link to="/forecasts">Forecasts</Link>.

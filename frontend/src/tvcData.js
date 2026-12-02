@@ -3,6 +3,7 @@
 // covariate schedule. Pure, so `node --test src/` covers it.
 import { guessUnit, isNumeric } from "./datasetGuess.js";
 import { statusMeaning, statusValues } from "./lifeData.js";
+import { formatCount, roundSig } from "./format.js";
 
 export const LAYOUTS = [
   { value: "intervals", label: "Start and stop rows", title: "One row per stretch of an item's life at one set of covariate values" },
@@ -72,7 +73,7 @@ export function tvcProblems(mapping, facts, layout, nCovariates) {
   const timeCol = (col, what) => {
     if (!col) return;
     if (!isNumeric(f(col).dtype)) out.push(`“${col}” holds text, not times. Pick the column with ${what}.`);
-    else if (f(col).blanks) out.push(`${f(col).blanks.toLocaleString()} ${f(col).blanks === 1 ? "row has" : "rows have"} no time in “${col}”. Fill them in or delete those rows.`);
+    else if (f(col).blanks) out.push(`${f(col).formatCount(blanks)} ${f(col).blanks === 1 ? "row has" : "rows have"} no time in “${col}”. Fill them in or delete those rows.`);
   };
   if (!mapping.i) out.push("Pick the column that names each item.");
   if (layout === "intervals") {
@@ -105,14 +106,14 @@ export function tvcProblems(mapping, facts, layout, nCovariates) {
 export function tvcSummaryParts(mapping, facts, nRows, layout) {
   const items = facts[mapping.i]?.nUnique;
   const parts = [];
-  if (items != null) parts.push(`${items.toLocaleString()} ${items === 1 ? "item" : "items"}`);
-  parts.push(`${nRows.toLocaleString()} ${nRows === 1 ? "row" : "rows"}`);
+  if (items != null) parts.push(`${formatCount(items)} ${items === 1 ? "item" : "items"}`);
+  parts.push(`${formatCount(nRows)} ${nRows === 1 ? "row" : "rows"}`);
   const values = facts[mapping.c]?.values;
   if (layout === "intervals" && values) {
     const failed = statusValues(values)
       .filter((v) => statusMeaning(v.label, mapping) === 0)
       .reduce((n, v) => n + v.rows, 0);
-    parts.push(`${failed.toLocaleString()} ${failed === 1 ? "failure" : "failures"}`);
+    parts.push(`${formatCount(failed)} ${failed === 1 ? "failure" : "failures"}`);
   }
   return parts;
 }
@@ -128,7 +129,7 @@ export function tvcPath(functions) {
 }
 
 // A round time near ``v`` (two significant figures).
-const round2 = (v) => (v > 0 ? Number(v.toPrecision(2)) : 0);
+const round2 = (v) => (v > 0 ? roundSig(v, 2) : 0);
 
 // The schedule the calculator opens on: each numeric covariate at its
 // lowest value in the data, then at its highest from half-way along; a

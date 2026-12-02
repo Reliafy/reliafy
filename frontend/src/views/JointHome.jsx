@@ -8,6 +8,7 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { formatCount } from "../format.js";
 
 const JOINT_COLOR = CATEGORY.blue;
 const HELP = { guide: "condition-based-risk" };
@@ -81,8 +82,8 @@ export default function JointHome() {
             <td>
               <Chip dot={JOINT_COLOR}>{[m.marker, m.path_model && `${m.path_model} path`].filter(Boolean).join(" · ") || "—"}</Chip>
             </td>
-            <td className="lib-n lib-opt">{(m.n_items ?? 0).toLocaleString()}</td>
-            <td className="lib-n lib-opt">{(m.n_running ?? 0).toLocaleString()}</td>
+            <td className="lib-n lib-opt">{formatCount(m.n_items ?? 0)}</td>
+            <td className="lib-n lib-opt">{formatCount(m.n_running ?? 0)}</td>
             <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
             <RowActions item={m} to={pathOf(m.id)} onDelete={() => onDelete(m)} />
           </tr>

@@ -1,8 +1,8 @@
 // Plain-words helpers for a fitted recurrent-event model (#65): parameter
 // names in full, the growth verdict and why, a rate in words, and the
 // model's family. Pure functions, so `node --test` covers them.
-import { formatNumber } from "./format.js";
-import { ciPct, levelPct } from "./levels.js";
+import { formatBound, formatCount, formatNumber, formatRange } from "./format.js";
+import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 
 // "Hours" → "hour", for "per hour"; any other unit as written, lower case.
 export function perUnit(unit) {
@@ -78,7 +78,7 @@ export function scaledParam(r, p) {
   }
   if (k === 1) return { label: paramLabel(r, p.name), value: p.value, ci: p.ci, scale: 1 };
   const unit = String(r?.unit || "").trim().toLowerCase();
-  const per = `per ${k.toLocaleString("en-US")} ${unit || "time units"}`;
+  const per = `per ${formatCount(k)} ${unit || "time units"}`;
   return {
     label: `${spec[0]} (${per})`,
     value: v * k,
@@ -106,7 +106,7 @@ export function rateWords(rate, unit, sig = 4, k = rateScale(rate)) {
   if (rate == null || !Number.isFinite(v)) return { value: "—", per: "", k: 1 };
   const per = k === 1
     ? (u ? `per ${u.replace(/s$/, "")}` : "")
-    : `per ${k.toLocaleString("en-US")} ${u || "time units"}`;
+    : `per ${formatCount(k)} ${u || "time units"}`;
   return { value: formatNumber(v * k, { sig }), per, k };
 }
 
@@ -125,7 +125,12 @@ export function orderedParams(r) {
 // An interval as "1.44–2.95"; null when it has no finite bounds (a fit that
 // gives no interval).
 export const ciText = (ci, sig = 3) => (ci && Number.isFinite(ci[0]) && Number.isFinite(ci[1])
-  ? `${formatNumber(ci[0], { sig })}–${formatNumber(ci[1], { sig })}` : null);
+  ? formatRange(ci[0], ci[1], (n) => formatNumber(n, { sig })) : null);
+
+// A value (already written as text) with its two-sided interval, in a sentence:
+// "β 1.35 (1.02 to 1.8, 90% two-sided)"; the text alone without one.
+const withCi = (text, ci, level, fmt = (n) => formatNumber(n, { sig: 3 })) =>
+  formatBound(text, { lower: ci?.[0], upper: ci?.[1] }, { level, form: "sentence", fmt });
 
 // What a growth parameter means, without a judgement: which way the failure
 // rate moves as time goes on on either side of its no-trend value.
@@ -139,7 +144,7 @@ const growthSymbol = (r) => (r?.model?.id === "duane" || (familyOf(r) === "regre
   ? "α" : r?.growth_basis?.symbol || "β");
 
 // The growth shape's evidence and what it means, no verdict (the analyst
-// decides): "β 1.35 (90% range 1.02–1.80). β above 1 means ...". Null when the
+// decides): "β 1.35 (1.02 to 1.8, 90% two-sided). β above 1 means ...". Null when the
 // model has no growth parameter.
 export function growthReading(r) {
   const b = r?.growth_basis;
@@ -147,7 +152,7 @@ export function growthReading(r) {
   const sym = growthSymbol(r);
   const est = formatNumber(b.estimate, { sig: 3 });
   let what;
-  if (b.ci && ciText(b.ci)) what = `${sym} ${est} (${ciPct(r)} two-sided range ${ciText(b.ci)})`;
+  if (b.ci && ciText(b.ci)) what = withCi(`${sym} ${est}`, b.ci, ciLevelOf(r));
   else what = `${sym} ${est}${r.from_params ? " (built from parameters, no range)" : " (this fit gives no range)"}`;
   return { title: "Shape of the failure rate", text: `${what}. ${growthMeaning(r, sym, b.no_trend)}` };
 }
@@ -217,7 +222,7 @@ export function boundsWords(r) {
   const dm = r?.demonstrated_mtbf;
   if (dm?.lower != null) {
     const how = dm.method === "crow" ? "Crow's exact method (MIL-HDBK-189C)" : "the Wald (delta) method";
-    out.push(`MTBF now "≥" is a ${Math.round((dm.confidence || 0.9) * 100)}% one-sided lower bound (the demonstrated MTBF), by ${how}; `
+    out.push(`MTBF now's "at least" is a ${levelPct(dm.confidence || 0.9)} one-sided lower bound (the demonstrated MTBF), by ${how}; `
       + `its ${lv} interval is two-sided.`);
   }
   return out;
@@ -236,14 +241,14 @@ export function beyondDataWords(beyond, unit = "") {
 // What the data are: "4 systems, 30 failures".
 export function dataText(r) {
   if (r?.n_systems == null) return null;
-  const f = r.n_events === 1 ? "1 failure" : `${(r.n_events ?? 0).toLocaleString()} failures`;
+  const f = r.n_events === 1 ? "1 failure" : `${formatCount(r.n_events ?? 0)} failures`;
   const sub = r.subset;
   if (sub?.systems?.length) {
-    const of = sub.of ? ` of ${sub.of.toLocaleString()}` : "";
+    const of = sub.of ? ` of ${formatCount(sub.of)}` : "";
     const s = sub.systems.length === 1 ? `${sub.systems[0]} alone (1${of} systems)` : `${sub.systems.length}${of} systems`;
     return `${s}, ${f}`;
   }
-  const s = r.n_systems === 1 ? "1 system" : `${r.n_systems.toLocaleString()} systems`;
+  const s = r.n_systems === 1 ? "1 system" : `${formatCount(r.n_systems)} systems`;
   return `${s}, ${f}`;
 }
 
@@ -379,31 +384,31 @@ const sig3 = (v) => formatNumber(v, { sig: 3 });
 const unitWord = (r) => String(r?.unit || "").trim().toLowerCase();
 const withUnitR = (v, r) => `${sig3(v)}${unitWord(r) ? ` ${unitWord(r)}` : ""}`;
 
-// "MTBF now 323 hours (≥ 230 at 90%)": the instantaneous MTBF at the end of
-// the data, with the demonstrated lower bound (or the interval, 90%).
+// "MTBF now 323 hours (at least 230, 90% one-sided)": the instantaneous MTBF at the end of
+// the data, with the demonstrated lower bound (or the interval, 90% two-sided).
 export function mtbfWords(r) {
   if (r?.mtbf == null || !Number.isFinite(r.mtbf)) return null;
   const dm = r.demonstrated_mtbf;
-  const bound = dm?.lower != null
-    ? ` (≥ ${sig3(dm.lower)} at ${Math.round((dm.confidence || 0.9) * 100)}%, one-sided)`
-    : ciText(r.mtbf_ci) ? ` (${ciPct(r)} two-sided ${ciText(r.mtbf_ci)})` : "";
+  const mtbfText = dm?.lower != null
+    ? formatBound(withUnitR(r.mtbf, r), { lower: dm.lower }, { side: "lower", level: dm.confidence || 0.9, form: "sentence", fmt: sig3 })
+    : withCi(withUnitR(r.mtbf, r), r.mtbf_ci, ciLevelOf(r));
   // A covariate model: each level's MTBF, not a made-up average system.
   const groups = (r.rates_by_group || []).filter((g) => g.mtbf != null);
   if (groups.length) {
     return `MTBF now ${groups.map((g) => `${g.label} ${withUnitR(g.mtbf, r)}`).join(", ")}`;
   }
   const who = r.rates_at ? ", at the fleet's average covariates" : "";
-  return `MTBF ${r.from_params ? "at the horizon" : "now"} ${withUnitR(r.mtbf, r)}${bound}${who}`;
+  return `MTBF ${r.from_params ? "at the horizon" : "now"} ${mtbfText}${who}`;
 }
 
-// The growth shape in a few words: "β 2.06 (90% 1.44–2.95)".
+// The growth shape in a few words: "β 2.06 (1.44 to 2.95, 90% two-sided)".
 function shapeWords(r) {
   const b = r?.growth_basis;
   if (!b || b.estimate == null) return null;
   // A small log-linear slope reads per 1,000 (or more) units of time.
   const d = scaledParam(r, { name: b.parameter, value: b.estimate, ci: b.ci });
-  const per = d.scale > 1 ? ` per ${d.scale.toLocaleString("en-US")} ${unitWord(r) || "time units"}` : "";
-  return `${growthSymbol(r)} ${formatNumber(d.value, { sig: 3 })}${per}${ciText(d.ci) ? ` (${ciPct(r)} two-sided ${ciText(d.ci)})` : ""}`;
+  const per = d.scale > 1 ? ` per ${formatCount(d.scale)} ${unitWord(r) || "time units"}` : "";
+  return `${growthSymbol(r)} ${withCi(`${formatNumber(d.value, { sig: 3 })}${per}`, ciText(d.ci) ? d.ci : null, ciLevelOf(r))}`;
 }
 
 // The covariate with the largest effect: "site Inland: failures ×2.2 (1.37–3.40)".
@@ -427,14 +432,14 @@ export function recurrentAnswer(r, { saved = null } = {}) {
       const verb = r.model?.id === "ari" ? "remove" : "restore";
       const what = r.model?.id === "ari" ? "of the rise in failure rate" : r.model?.id === "grp_ii" ? "of the age" : "of the age gained";
       const range = restoresRange(rest);
-      add(`repairs ${verb} ${pct(Math.max(rest.effectiveness, 0))} ${what}${range ? ` (${ciPct(r)} two-sided range ${range.words})` : ""}`);
+      add(`repairs ${verb} ${withCi(`${pct(Math.max(rest.effectiveness, 0))} ${what}`, range ? [range.lo, range.hi] : null, ciLevelOf(r), pct)}${range?.reach ? `, ${range.reach}` : ""}`);
     } else if (rest?.ratio != null) {
-      add(`gap ratio ${ratioText(rest.ratio)}${rest.ratio_ci ? ` (${ciPct(r)} ${ciText(rest.ratio_ci)})` : ""}`);
+      add(`gap ratio ${withCi(ratioText(rest.ratio), rest.ratio_ci, ciLevelOf(r))}`);
     }
     const ren = r.renewal;
     if (ren?.mean_gap != null) {
-      add(`mean time between failures ${withUnitR(ren.mean_gap, r)}${ren.mean_gap_lower != null
-        ? ` (at least ${withUnitR(ren.mean_gap_lower, r)}, ${levelPct(ren.level ?? 0.9)} one-sided)` : ""}`);
+      add(`mean time between failures ${formatBound(withUnitR(ren.mean_gap, r), { lower: ren.mean_gap_lower },
+        { side: "lower", level: ren.level ?? 0.9, form: "sentence", fmt: sig3 })}`);
     }
     const soon = r.next_failure?.units?.[0];
     if (soon?.median != null) add(`next failure: ${soon.system} in about ${withUnitR(soon.median, r)} (median)`);
@@ -442,8 +447,8 @@ export function recurrentAnswer(r, { saved = null } = {}) {
     add(r?.model?.id === "hpp" || r?.baseline?.id === "hpp" ? "Constant failure rate" : r?.model?.name);
     add(fam === "regression" ? strongestCoefficient(r) : shapeWords(r));
     if (r?.faults?.finite && r.faults.remaining != null) {
-      add(`about ${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`
-        + `${ciText(r.faults.remaining_ci) ? ` (${ciPct(r)} two-sided range ${ciText(r.faults.remaining_ci)})` : ""}`);
+      add(`about ${withCi(`${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`,
+        ciText(r.faults.remaining_ci) ? r.faults.remaining_ci : null, ciLevelOf(r))}`);
     }
     add(mtbfWords(r));
   }
@@ -572,10 +577,7 @@ export const isSoftwareGrowth = (r) => familyOf(r) === "nhpp" && SOFTWARE_GROWTH
 
 // A count or a time with its sentence-form interval: "3.02 (1 to 9.1, 90% two-sided)".
 function withRange(v, ci, level, unit = "") {
-  const u = unit ? ` ${unit}` : "";
-  const value = formatNumber(v, { sig: 3 });
-  if (!ci || !Number.isFinite(ci[0]) || !Number.isFinite(ci[1])) return `${value}${u}`;
-  return `${value}${u} (${formatNumber(ci[0], { sig: 3 })} to ${formatNumber(ci[1], { sig: 3 })}${u}, ${levelPct(level)} two-sided)`;
+  return formatBound(v, { lower: ci?.[0], upper: ci?.[1] }, { level, unit, form: "sentence", fmt: (n) => formatNumber(n, { sig: 3 }) });
 }
 
 // A software growth model's faults in words, the answer first: how many are
@@ -592,8 +594,7 @@ export function faultsReading(r) {
   const found = f.per_system ? formatNumber(f.found, { sig: 3 }) : formatNumber(f.found, { sig: 4 });
   const at = `${formatNumber(f.at, { sig: 4 })}${unit ? ` ${unit}` : ""}`;
   const parts = [
-    `About ${formatNumber(f.remaining, { sig: 3 })} faults are left${each}`
-      + `${ciText(f.remaining_ci) ? ` (${formatNumber(f.remaining_ci[0], { sig: 3 })} to ${formatNumber(f.remaining_ci[1], { sig: 3 })}, ${levelPct(level)} two-sided)` : ""}`
+    `About ${withCi(`${formatNumber(f.remaining, { sig: 3 })} faults are left${each}`, ciText(f.remaining_ci) ? f.remaining_ci : null, level)}`
       + `, of ${formatNumber(f.total, { sig: 3 })} expected in all.`,
     `${found} found${each} by ${at}${f.share_found != null ? ` (${pct(f.share_found)} of the expected total)` : ""}.`,
   ];

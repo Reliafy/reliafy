@@ -5,6 +5,7 @@ import {
   CONVERTIBLE_UNITS, flagHeaderMeaning, guessIntervalPair, guessLateEntry, guessLifeColumns,
   guessStatusMeaning, guessUnit, guessUnitColumn, isNumeric, likelyStatusColumns, timeUnitOf, unitlessTimeName,
 } from "./datasetGuess.js";
+import { formatCount, formatDecimals } from "./format.js";
 
 // ``e`` names each failure's mode and ``g`` the groups to compare (#177):
 // competing risks only. ``u``: a column giving each row's time unit (sent as
@@ -259,7 +260,7 @@ export function unitCounts(column, facts) {
 }
 
 const countsWords = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])
-  .map(([u, n]) => `${n.toLocaleString()} in ${u.toLowerCase()}`).join(", ");
+  .map(([u, n]) => `${formatCount(n)} in ${u.toLowerCase()}`).join(", ");
 
 // What the Data step says about a unit column: { note } (how many rows are
 // converted to ``unit``) or { problem } (a unit it can't convert to, values it
@@ -467,7 +468,7 @@ export function flagNameContradicts(mapping, facts, nRows) {
   };
 }
 
-const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const plural = (n, one, many) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // "15 failures, 6 still running" — numbers to show bold, as parts.
 // ``inspection``: the rows are inspection times (an earliest and a latest),
@@ -476,16 +477,16 @@ export function summaryParts(s, { inspection = false } = {}) {
   if (!s) return [];
   if (inspection) {
     return [
-      s.failed ? `${s.failed.toLocaleString()} failed at a known time` : null,
-      s.interval ? `${s.interval.toLocaleString()} failed between inspections` : null,
-      s.left ? `${s.left.toLocaleString()} found failed at the first inspection` : null,
-      s.running ? `${s.running.toLocaleString()} still running` : null,
+      s.failed ? `${formatCount(s.failed)} failed at a known time` : null,
+      s.interval ? `${formatCount(s.interval)} failed between inspections` : null,
+      s.left ? `${formatCount(s.left)} found failed at the first inspection` : null,
+      s.running ? `${formatCount(s.running)} still running` : null,
     ].filter(Boolean);
   }
   return [
     plural(s.failed, "failure", "failures"),
-    s.running ? `${s.running.toLocaleString()} still running` : null,
-    s.left ? `${s.left.toLocaleString()} found failed (left-censored)` : null,
+    s.running ? `${formatCount(s.running)} still running` : null,
+    s.left ? `${formatCount(s.left)} found failed (left-censored)` : null,
     s.interval ? plural(s.interval, "interval", "intervals") : null,
   ].filter(Boolean);
 }
@@ -501,8 +502,8 @@ export function dataStepProblems(mapping, facts, nRows, unit = undefined) {
 function rowsPhrase(rows, count, values = null) {
   const join = (xs) => (xs.length === 1 ? `${xs[0]}` : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
   const more = count - rows.length;
-  const vals = values ? ` (${join(values.map((v) => v.toLocaleString()))})` : "";
-  return `${rows.length === 1 && count === 1 ? "Row" : "Rows"} ${join(rows)}${vals}${more > 0 ? ` and ${more.toLocaleString()} more` : ""}`;
+  const vals = values ? ` (${join(values.map((v) => (typeof v === "number" ? formatDecimals(v, { max: 6 }) : String(v))))})` : "";
+  return `${rows.length === 1 && count === 1 ? "Row" : "Rows"} ${join(rows)}${vals}${more > 0 ? ` and ${formatCount(more)} more` : ""}`;
 }
 
 // Times below 0 in x, the range or late entry: no life model can use them
@@ -670,7 +671,7 @@ export function readCounts(rows, mapping) {
     else other += v.rows;
   }
   if (!failed && !running && !other && !open) return null;
-  const n = (k) => k.toLocaleString("en-GB");
+  const n = (k) => formatCount(k);
   return [`Read as ${n(failed)} failed`, `${n(running)} still running`,
     other ? `${n(other)} found failed or between two times` : null,
     open ? `${n(open)} not yet read` : null].filter(Boolean).join(" · ");
@@ -681,7 +682,7 @@ export function codeReading(values, invert) {
   if (!Object.keys(rows).length) return null;
   const failed = invert ? "1" : "0";
   const running = invert ? "0" : "1";
-  const n = (k) => `${(rows[k] || 0).toLocaleString("en-GB")} ${rows[k] === 1 ? "row" : "rows"}`;
+  const n = (k) => `${formatCount(rows[k] || 0)} ${rows[k] === 1 ? "row" : "rows"}`;
   return `${failed} = failed (${n(failed)}) · ${running} = still running (${n(running)})`;
 }
 

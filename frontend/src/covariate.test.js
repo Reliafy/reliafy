@@ -198,7 +198,7 @@ test("a library record's binding at a position, and what's ticked", () => {
 
 test("a record's answer in words, the answer first", () => {
   const rate = recordAnswer({ failure_rate: 6.89e-8, clock: "calendar", bounds: { p05: 2.71e-10, p95: 2.65e-7 }, mean_time_to_failure: 14512000, assumptions: ["100 feet of pipe."] });
-  assert.match(rate.big, /^6\.89e−8 failures per calendar hour$/);
+  assert.match(rate.big, /^6\.89 × 10⁻⁸ failures per calendar hour$/);
   assert.ok(rate.sub.some((x) => /5–95% across plants/.test(x)) && rate.sub.includes("100 feet of pipe."));
   const pd = recordAnswer({ probability: 3.04e-4, failure_rate: 3.47e-7, clock: "calendar", covariates: { demands_per_year: 10 }, bounds_rate: { p05: 2.7e-7, p95: 4.3e-7 } });
   assert.match(pd.big, /per demand/);

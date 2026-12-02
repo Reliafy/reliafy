@@ -6,6 +6,7 @@ import { getBilling, listDatasets } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { addedToLibraryWords } from "../libraries.js";
 import { blankWarning, readSheet, splitPlan, splitRoom } from "../datasetSplit.js";
+import { formatCount } from "../format.js";
 
 // The Data section's upload (New dataset): "Group by [column]",
 // one sheet saved as several datasets, each value its own dataset named by the
@@ -94,7 +95,7 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
             {plan.parts.map((p) => (
               <tr key={p.value}>
                 <th scope="row">{p.name}</th>
-                <td>{p.rows.toLocaleString()} row{p.rows === 1 ? "" : "s"}</td>
+                <td>{formatCount(p.rows)} row{p.rows === 1 ? "" : "s"}</td>
               </tr>
             ))}
           </tbody>
@@ -123,7 +124,7 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
             {saved.datasets.map((d) => (
               <tr key={d.id}>
                 <th scope="row"><Link to={`/data/${d.id}`}>{d.name}</Link></th>
-                <td>{d.n_rows.toLocaleString()} row{d.n_rows === 1 ? "" : "s"}{d.reused ? " · already saved" : ""}</td>
+                <td>{formatCount(d.n_rows)} row{d.n_rows === 1 ? "" : "s"}{d.reused ? " · already saved" : ""}</td>
               </tr>
             ))}
           </tbody>

@@ -3,6 +3,7 @@ import { formatNumber, formatPercent, formatPlain, formatTarget, formatWithUnit 
 import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { formatCost } from "../money.js";
+import { LEVEL_TEXT } from "../levels.js";
 
 // Presentational renderer for a failure-finding-interval result — used by the
 // live tool, saved analyses and the public link. Answer first (#311): the
@@ -42,7 +43,7 @@ export default function FfiResult({ result, actions = null, stale = false }) {
         }
         stats={[
           { label: "Test every", value: `≈ ${every}` },
-          cautious && { label: "Cautious end", value: cautious, hint: "90% one-sided" },
+          cautious && { label: "Cautious end", value: cautious, hint: `${LEVEL_TEXT} one-sided` },
           otherDiffers ? {
             label: result.renewed_at_test ? "If a test doesn't renew it" : "If each test renews it",
             value: `≈ ${other}`, hint: "the other answer",

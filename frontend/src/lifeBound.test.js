@@ -7,11 +7,11 @@ test("a tracked item's life left is a 90% one-sided lower bound, never a two-sid
   // Stored at the life-bound level: an 80% two-sided interval, its lower end the 90% bound.
   const pred = { method: "bayesian", rul: 4585, rul_interval: [4290.4, 4924], alpha_ci: 0.2,
     failure_time: 6585, failure_time_interval: [6290, 6924] };
-  assert.equal(rulBoundText(pred, "hours"), "4,585 hours (at least 4,290, 90%)");
+  assert.equal(rulBoundText(pred, "hours"), "4,590 hours (at least 4,290, 90% one-sided)");
   assert.doesNotMatch(rulBoundText(pred, "hours"), /–/);
   assert.deepEqual(crossingBound(pred), { level: "90%", lower: 6290 });
   // One stored at 95% two-sided says what its lower end really is (97.5% one-sided).
-  assert.equal(rulBoundText({ ...pred, alpha_ci: 0.05, rul_interval: [4159, 5123] }, "hours"), "4,585 hours (at least 4,159, 97.5%)");
+  assert.equal(rulBoundText({ ...pred, alpha_ci: 0.05, rul_interval: [4159, 5123] }, "hours"), "4,590 hours (at least 4,160, 97.5% one-sided)");
   assert.equal(rulBoundText({ method: "point", rul: 12 }, "hours"), "12 hours");
   assert.equal(rulBoundText({ method: "error" }), "—");
 });

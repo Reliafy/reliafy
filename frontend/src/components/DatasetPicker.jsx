@@ -6,6 +6,7 @@ import PreviewTable from "./PreviewTable.jsx";
 import { getDataset } from "../api.js";
 import { pickerGroups, rowsWords, shortDate, shownName } from "../datasetPicker.js";
 import "./DatasetPicker.css";
+import { formatCount } from "../format.js";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -116,7 +117,7 @@ export function DatasetGlance({ summary, detail, error, rows = 5, part = null, c
       <div className="dsp-glance-h">
         <b>{shownName(detail)}</b>
         <span className="dsp-quiet-inline">
-          {table !== detail ? `${(table.n_rows ?? 0).toLocaleString("en-GB")} readings` : rowsWords(detail.n_rows)} · {cols.length} column{cols.length === 1 ? "" : "s"}
+          {table !== detail ? `${formatCount(table.n_rows ?? 0)} readings` : rowsWords(detail.n_rows)} · {cols.length} column{cols.length === 1 ? "" : "s"}
           {detail.summary ? ` · ${detail.summary}` : ""}
         </span>
       </div>

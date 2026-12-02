@@ -14,6 +14,7 @@ import "../components/Datasets.css";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { formatCount } from "../format.js";
 
 const HELP = { guide: "fit-your-first-model" };
 
@@ -147,7 +148,7 @@ export default function DatasetsHome() {
             <td className="ds-units">
               {(() => {
                 // Two facts on the first line; a long breakdown wraps beneath, smaller.
-                const { head, rest } = sizeLines(d.summary || `${(d.n_rows ?? 0).toLocaleString()} rows`);
+                const { head, rest } = sizeLines(d.summary || `${formatCount(d.n_rows ?? 0)} rows`);
                 return (
                   <>
                     <div>{head}</div>

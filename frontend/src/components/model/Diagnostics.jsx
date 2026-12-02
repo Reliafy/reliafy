@@ -14,7 +14,7 @@ import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { getModelValidation, getResiduals } from "../../api.js";
 import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
-import { formatNumber } from "../../format.js";
+import { formatCount, formatNumber } from "../../format.js";
 import { bestFitSentence, compareRows, criterionLabel } from "../../lifeResults.js";
 import { COLORWAY, DATA_INK, dataPoints, fitLine, referenceShape, legendBg } from "../../plotTheme.js";
 import { checkRows, checksTone, phDisagreement } from "../../modelChecks.js";
@@ -45,7 +45,7 @@ export function FitStatsCard({ gof, n, note, extra = [] }) {
                key: g.id, value: fmt5(g.value),
                label: <>{g.label}{BETTER[g.id] && <span className="gof-sub"> · {BETTER[g.id]}</span>}</>,
              })),
-             n != null && { key: "n", label: "Observations", value: Number(n).toLocaleString() },
+             n != null && { key: "n", label: "Observations", value: formatCount(Number(n)) },
            ]}>
       {!rows.length && <p className="mf-note">No fit statistics for this model.</p>}
       <p className="mf-note">
@@ -473,7 +473,7 @@ function AccuracyChecks({ result, modelId }) {
   const stored = result.validation;
   const { value: v, loading, error } = useFetched(stored, () => getModelValidation(modelId), stored ? null : modelId);
   const u = result.unit ? ` ${unitInText(result.unit)}` : "";
-  const time = (t) => Number(t).toLocaleString(undefined, { maximumSignificantDigits: 3 });
+  const time = (t) => formatNumber(t);
   if (loading) return <CheckCard question="How good is this model?" verdict="Scoring the model against its data…" />;
   if (!v || error || !v.available) {
     const reason = error ? "The scores couldn't be loaded." : v?.reason || "Not computed for this model.";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatNumber } from "../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import { gofTestLive, gofTestModel } from "../api.js";
 import Panel from "./Panel.jsx";
 import "./GoodnessOfFit.css";
@@ -15,7 +15,7 @@ const fmt = (v) => formatNumber(v, { sig: 5 });
 export function formatAd(v) {
   const n = Number(v);
   if (v == null || v === "" || !Number.isFinite(n)) return "\u2014";
-  return n.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  return formatDecimals(n, { min: 3, max: 3 });
 }
 
 // ``note`` qualifies the numbers, e.g. a Cox model's AIC is on its partial
@@ -109,7 +109,7 @@ export default function GoodnessOfFit({ gof, n, note, bestFit = false, test = nu
                  key: g.id, value: fmt(g.value),
                  label: <>{g.label}{g.id === "log_likelihood" && <span className="gof-sub"> · higher is better</span>}</>,
                })),
-               n != null && { key: "n", label: "Observations", value: n.toLocaleString() },
+               n != null && { key: "n", label: "Observations", value: formatCount(n) },
              ]} />
       {note && <p className="muted-line" style={{ margin: "8px 0 0" }}>{note}</p>}
       <FitTest test={test} modelId={modelId} path={testPath} />

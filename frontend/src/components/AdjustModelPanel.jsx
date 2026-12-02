@@ -6,6 +6,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { saveErrorText } from "../confirm.js";
 import { LIFE_SCALES, adjustRequest, boundsWords, compareRows, lifeScaleExact, ratioWords } from "../modelAdjust.js";
 import "./AdjustModelPanel.css";
+import { formatNumber } from "../format.js";
 
 // "Adjust for conditions…": a life model for harsher or milder conditions, as a new saved model with a
 // known hazard ratio (SurPyval's hr), the original left as it is. The work in a pane, never a modal:
@@ -87,7 +88,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
           <TextInput inputMode="decimal" value={hr} onChange={(e) => { setHr(e.target.value); touch(); }} />
         </Field>
       ) : (
-        <Field label="Here it lasts" help={preview ? `That is a hazard ratio of ${Number(preview.hazard_ratio.toPrecision(4))}.` : undefined}>
+        <Field label="Here it lasts" help={preview ? `That is a hazard ratio of ${formatNumber(preview.hazard_ratio, { sig: 4 })}.` : undefined}>
           <Select value={scale} onChange={(e) => { setScale(e.target.value); touch(); }}>
             {LIFE_SCALES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </Select>

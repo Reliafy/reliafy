@@ -12,6 +12,7 @@ import { fmt, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
 import { paramLabel } from "../paramLabels.js";
+import { formatBound, formatChanceSig } from "../format.js";
 
 // A fit with a prior, shared by every place that fits one: the Explorer's "Fit a life model…"
 // (FitLifeModel.jsx, a position's history) and New model's "With a prior" (FitFlow.jsx, a saved
@@ -215,11 +216,14 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
         {pending(typedAge)}
         {ageNow && (
           <span className="fit2-age-r">
-            {Math.round(d.at_age.reliability * 1000) / 10}%
-            {d.at_age.lower != null && d.at_age.upper != null
-              ? ` (${bayes ? "90% credible" : "90% confidence"} ${Math.round(d.at_age.lower * 1000) / 10}–${Math.round(d.at_age.upper * 1000) / 10}%)`
-              : d.at_age.lower != null
-              ? `: we're 90% sure it's at least ${Math.round(d.at_age.lower * 1000) / 10}% (90% one-sided ${bayes ? "credible" : "confidence"} bound)` : ""}
+            {(() => {
+              const chance = (n) => formatChanceSig(n, { sig: 3 });
+              const a = d.at_age;
+              const text = a.upper != null
+                ? formatBound(a.reliability, { lower: a.lower, upper: a.upper }, { form: "sentence", fmt: chance })
+                : formatBound(a.reliability, { lower: a.lower }, { side: "lower", form: "sentence", fmt: chance });
+              return bayes ? text.replace(/-sided\)$/, "-sided credible)") : text;
+            })()}
           </span>
         )}
       </div>

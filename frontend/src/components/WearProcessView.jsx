@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { COLORWAY, DATA_INK, bandPair, dataPoints, fitLine, referenceShape } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
-import { formatCount, formatNumber } from "../format.js";
+import { formatBound, formatCount, formatNumber, formatPlain } from "../format.js";
+import { LEVEL, levelPct } from "../levels.js";
 import { wearBlockRows } from "../paramLabels.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
-import { boundText } from "./panel.js";
 import { processBLife, processLabel, thresholdText } from "../degradationFrame.js";
 
 // A wear process saved on the Degradation page (gamma: wear only grows; Wiener: it can dip), in
@@ -29,10 +29,9 @@ const ALIASES = { paths: "wear", chars: "life", calc: "life", diag: "data" };
 
 const SYMBOL = { alpha: "α", beta: "β", mu: "μ", sigma: "σ" };
 const itemColour = (n) => (i) => (n <= COLORWAY.length ? COLORWAY[i] : DATA_INK);
-const pctLevel = (level) => `${Math.round((level || 0.9) * 100)}%`;
+const pctLevel = (level) => levelPct(level || LEVEL);
 // A small rate in full to 4 significant figures ("0.0007884"), never in e-notation.
-const rateText = (v) => (Number.isFinite(Number(v))
-  ? Number(Number(v).toPrecision(4)).toLocaleString("en-GB", { maximumSignificantDigits: 4 }) : "—");
+const rateText = (v) => formatPlain(v, { sig: 4 });
 
 function resolve(wanted) {
   const w = String(wanted || "").toLowerCase();
@@ -47,7 +46,7 @@ function paramFacts(r) {
   return [
     ...(r.params || []).map((p) => ({
       key: p.name, label: `${p.words} (${SYMBOL[p.name] || p.name})`, value: formatNumber(p.value, { sig: 4 }),
-      bound: p.ci ? boundText({ lo: formatNumber(p.ci[0], { sig: 3 }), hi: formatNumber(p.ci[1], { sig: 3 }), level: p.level || 0.9 }) : null,
+      bound: p.ci ? formatBound(null, { lower: p.ci[0], upper: p.ci[1] }, { level: p.level || LEVEL }) || null : null,
       title: p.words,
     })),
     { key: "rate", label: "Mean wear rate", value: `${rateText(r.mean_rate)}${mUnit}${per}` },

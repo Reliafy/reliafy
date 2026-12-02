@@ -4,6 +4,7 @@ import Chip from "../components/ui/Chip.jsx";
 import { useNavigate } from "react-router-dom";
 import { RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { SectionList } from "../components/SectionPage.jsx";
+import { formatCount } from "../format.js";
 
 const ALT_COLOR = CATEGORY.teal;
 
@@ -42,7 +43,7 @@ export default function AltLibrary({ models, hrefFor, onDelete, help, empty, loa
             </Chip>
           </td>
           <td className="lib-n lib-opt">{m.n_stresses ?? 1}</td>
-          <td className="lib-n lib-opt">{(m.n ?? 0).toLocaleString()}</td>
+          <td className="lib-n lib-opt">{formatCount(m.n ?? 0)}</td>
           <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
           <RowActions item={m} to={hrefFor(m.id)} onDelete={() => onDelete(m)} />
         </tr>

@@ -37,7 +37,7 @@ test("growthReading: the evidence and what it means, no verdict", () => {
   };
   assert.deepEqual(growthReading(r), {
     title: "Shape of the failure rate",
-    text: "β 2.06 (95% two-sided range 1.44–2.95). β above 1 means failures come faster as time goes on; below 1, slower.",
+    text: "β 2.06 (1.44 to 2.95, 95% two-sided). β above 1 means failures come faster as time goes on; below 1, slower.",
   });
   const flat = { growth: "stable", growth_basis: { symbol: "β", no_trend: 1, ci: [0.8, 1.3] } };
   assert.doesNotMatch(growthReading({ ...flat, growth_basis: { ...flat.growth_basis, estimate: 1.0 } }).text, /improv|deteriorat|no clear trend/i);
@@ -123,10 +123,10 @@ test("resolveRecurrentTab: ids, names and the old tab ids", () => {
 
 test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
   assert.deepEqual(recurrentAnswer(crow, { saved: "saved now" }), [
-    "Crow-AMSAA (NHPP)", "β 2.06 (95% two-sided 1.44–2.95)", "MTBF now 323 hours (≥ 230 at 90%, one-sided)", "4 systems, 30 failures", "saved now",
+    "Crow-AMSAA (NHPP)", "β 2.06 (1.44 to 2.95, 95% two-sided)", "MTBF now 323 hours (at least 230, 90% one-sided)", "4 systems, 30 failures", "saved now",
   ]);
   assert.equal(mtbfWords({ ...crow, demonstrated_mtbf: null, mtbf_ci: [195, 577], rates_at: "x" }),
-    "MTBF now 323 hours (95% two-sided 195–577), at the fleet's average covariates");
+    "MTBF now 323 hours (195 to 577, 95% two-sided), at the fleet's average covariates");
   // A covariate model with levels: each level's MTBF, not an average system.
   assert.equal(mtbfWords({ ...crow, rates_at: "x", rates_by_group: [
     { label: "site Coastal", mtbf: 627.2 }, { label: "site Inland", mtbf: 263.2 }] }),
@@ -139,7 +139,7 @@ test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
     next_failure: { units: [{ system: "CMP-4", median: 91.3 }] },
   };
   assert.deepEqual(recurrentAnswer(grp), [
-    "Partial repair", "repairs restore 79% of the age gained (95% two-sided range 78%–81%)",
+    "Partial repair", "repairs restore 79% of the age gained (78% to 81%, 95% two-sided)",
     "next failure: CMP-4 in about 91.3 hours (median)", "4 systems, 30 failures",
   ]);
   // The headline follows the interval: never "As bad as old" for an estimate
@@ -149,9 +149,9 @@ test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
   const words = recurrentAnswer(maybe);
   assert.equal(words[0], "Partial repair, can't rule out as bad as old");
   // A share can't be below 0% (as bad as old): the range stops there and says it reaches it.
-  assert.equal(words[1], "repairs restore 52% of the age gained (90% two-sided range 0%–70%, reaching as bad as old)");
+  assert.equal(words[1], "repairs restore 52% of the age gained (0% to 70%, 90% two-sided), reaching as bad as old");
   const both = recurrentAnswer({ ...maybe, restoration: { effectiveness: 0.6, effectiveness_ci: [-0.2, 1.3] } });
-  assert.equal(both[1], "repairs restore 60% of the age gained (90% two-sided range 0%–100%, from as bad as old to as good as new)");
+  assert.equal(both[1], "repairs restore 60% of the age gained (0% to 100%, 90% two-sided), from as bad as old to as good as new");
   const hpp = { model: { id: "hpp" }, from_params: true, mtbf: 500, unit: "hours" };
   assert.deepEqual(recurrentAnswer(hpp), ["Constant failure rate", "MTBF at the horizon 500 hours", "made from parameters"]);
 });
@@ -175,7 +175,7 @@ test("the Duane plot: cumulative MTBF over the data's span, and its slope", () =
   assert.deepEqual(d.fitted.x, [100, 400]);
   assert.ok(logSlope(d.observed) > 0);
   assert.equal(logSlope({ x: [1, 2], y: [1, 2] }), null);
-  assert.match(growingCheck(crow).words, /^β 2\.06 \(95% two-sided range 1\.44–2\.95\)\. β above 1 means .* The cumulative MTBF rises as time goes on \(Duane slope/);
+  assert.match(growingCheck(crow).words, /^β 2\.06 \(1\.44 to 2\.95, 95% two-sided\)\. β above 1 means .* The cumulative MTBF rises as time goes on \(Duane slope/);
   assert.doesNotMatch(growingCheck(crow).words, /getting worse|Yes|No,/);
   assert.match(growingCheck({ mcf: crow.mcf }).words, /^The cumulative MTBF rises as time goes on/);
 });
@@ -288,7 +288,7 @@ test("a renewal model's answer gives its mean time between failures with the one
     renewal: { dist: "gamma", mean_gap: 417.8, mean_gap_lower: 359.0, level: 0.9 }, n_systems: 6, n_events: 82 };
   const parts = recurrentAnswer(r);
   assert.equal(parts[0], "Renewal (as good as new), gamma gaps");
-  assert.equal(parts[1], "mean time between failures 418 hours (at least 359 hours, 90% one-sided)");
+  assert.equal(parts[1], "mean time between failures 418 hours (at least 359, 90% one-sided)");
   assert.equal(paramLabel(r, "beta"), "Rate β (per hour)");
   assert.equal(paramLabel({ ...r, renewal: { dist: "lognormal" } }, "sigma"), "Log-spread σ");
 });

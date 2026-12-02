@@ -4,6 +4,8 @@
 // form and words the answer. Pure, so `node --test` covers it.
 
 import { fmt } from "./explorerModels.js";
+import { formatBound } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
 import { ungroup } from "./typedNumber.js";
 
 // The life scales offered in words, and what each means. Only where a life scale is exact (a
@@ -62,11 +64,10 @@ export function ratioWords(hr) {
     : `${fmt(x)} times the hazard at every age: milder conditions, so failures come later.`;
 }
 
-// One figure with its bound, for the before-and-after table: "324.6 h (≥ 190.2 h)".
+// One figure with its bound, for the before-and-after table: "325 h (at least 190, 90% one-sided)".
 export function withLower(value, lower, unit) {
   if (value == null) return "—";
-  const u = unit ? ` ${unit}` : "";
-  return lower != null ? `${fmt(value)}${u} (≥ ${fmt(lower)}${u})` : `${fmt(value)}${u}`;
+  return formatBound(value, { lower }, { side: "lower", unit: unit || "", form: "sentence", fmt });
 }
 
 // The before-and-after rows of a preview: [{label, before, after, change}], change as "−18%".
@@ -94,7 +95,7 @@ export function boundsWords(preview) {
   // No bounds at all (a model from parameters): say why, and nothing about their level.
   const none = preview.after?.bounds_note || preview.before?.bounds_note;
   if (none) return [none];
-  const out = ["Bounds are 90% one-sided lower bounds (≥), with the hazard ratio held fixed."];
+  const out = [`Bounds are ${LEVEL_TEXT} one-sided lower bounds, with the hazard ratio held fixed.`];
   if (preview.after?.mean_note) out.push(preview.after.mean_note);
   return out;
 }

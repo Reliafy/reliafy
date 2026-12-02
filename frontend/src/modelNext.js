@@ -1,3 +1,4 @@
+import { roundSig } from "./format.js";
 // Next steps from a fitted non-repairable model (#294): which tools can take it, the
 // links that open them with the model chosen, the model a Strategy tool
 // starts on, a saved model as a picker / RBD block value, and the block a
@@ -134,7 +135,7 @@ export function degradationLifeRef(full) {
   const life = full?.results?.life_model;
   if (!life?.distribution_id || !(life.params || []).length) return null;
   const r = full.results;
-  const limit = r.threshold != null ? ` to ${Number(r.threshold.toPrecision(4))}${r.measurement_unit ? ` ${r.measurement_unit}` : ""}` : "";
+  const limit = r.threshold != null ? ` to ${roundSig(r.threshold, 4)}${r.measurement_unit ? ` ${r.measurement_unit}` : ""}` : "";
   return {
     source: "saved",
     kind: "degradation",

@@ -25,6 +25,7 @@ import { useDatasetReading } from "../useDatasetReading.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
 import ProTag from "../components/ProTag.jsx";
+import { formatCount } from "../format.js";
 
 const POLL_MS = 2000;
 
@@ -266,7 +267,7 @@ export default function JointNewPage() {
         {dataset && (
           <div className="joint-tables">
             <div className="joint-table-pick">
-              <div className="picker-label">Life data{dataset.life ? ` · ${dataset.life.n_rows.toLocaleString()} rows` : ""}</div>
+              <div className="picker-label">Life data{dataset.life ? ` · ${formatCount(dataset.life.n_rows)} rows` : ""}</div>
               {dataset.life?.preview?.length > 0 && (
                 <PreviewTable columns={dataset.life.columns} rows={dataset.life.preview.slice(0, 4)} />
               )}
@@ -274,7 +275,7 @@ export default function JointNewPage() {
             </div>
             <div className="joint-table-pick">
               <div className="picker-label">
-                Measurements{dataset.reads && !dataset.combined ? ` · ${dataset.reads.n_rows.toLocaleString()} readings` : dataset.combined ? " · in the same table" : ""}
+                Measurements{dataset.reads && !dataset.combined ? ` · ${formatCount(dataset.reads.n_rows)} readings` : dataset.combined ? " · in the same table" : ""}
               </div>
               {dataset.missing === "measurements" ? (
                 <div className="ds-part-empty">

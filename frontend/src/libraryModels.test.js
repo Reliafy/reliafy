@@ -42,14 +42,14 @@ test("the pickers: the default library, the records hidden, and a record's detai
   assert.match(leftOutWords({ prediction_model: 236 }), /^Handbook rates and covariate models are left out/);
   assert.match(leftOutWords({ prediction_model: 1, per_demand: 2 }), /Handbook rates.*per demand/);
   assert.equal(pickerDetail({ mean: 9.13e-5, units: "per hour (running)", p05: 7.34e-7, p95: 3.33e-4, source: "NRC/INL 2020" }),
-    "9.13e−5 per hour (running) · 5–95%: 7.34e−7 – 3.33e−4 · NRC/INL 2020");
+    "9.13 × 10⁻⁵ per hour (running) · 5–95%: 7.34 × 10⁻⁷ – 3.33 × 10⁻⁴ · NRC/INL 2020");
   // A base rate with no range given says none, rather than "5–95%: —".
-  assert.equal(pickerDetail({ mean: 3.8e-9, units: "per hour (running)", source: "MIL-HDBK-217F N2" }), "3.80e−9 per hour (running) · MIL-HDBK-217F N2");
+  assert.equal(pickerDetail({ mean: 3.8e-9, units: "per hour (running)", source: "MIL-HDBK-217F N2" }), "3.8 × 10⁻⁹ per hour (running) · MIL-HDBK-217F N2");
 });
 
 test("the words and the density", () => {
-  assert.equal(sig(0.000343), "3.43e−4");
-  assert.equal(rangeText({ p05: 7.8e-5, p95: 0.000762 }), "7.80e−5 – 7.62e−4");
+  assert.equal(sig(0.000343), "3.43 × 10⁻⁴");
+  assert.equal(rangeText({ p05: 7.8e-5, p95: 0.000762 }), "7.8 × 10⁻⁵ – 7.62 × 10⁻⁴");
   assert.match(unitsMeaning("rate", "per hour (calendar)"), /calendar hour \(/);
   // "Failures per hour", never "per hours" (UX review, Nov 2026).
   assert.equal(unitsMeaning("rate", "per hour"), "Failures per hour: the mean life is one over the rate.");

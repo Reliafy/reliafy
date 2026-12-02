@@ -12,7 +12,7 @@ import { dutyWords, hasDuty, intervalBasis, taskOf, taskSummary } from "../rbdMa
 import { RbdUnitContext } from "./RbdNodes.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import useModelSummary from "./useModelSummary.js";
-import { formatNumber } from "../format.js";
+import { formatNumber, formatPlain, roundSig } from "../format.js";
 import { echoUnits, needsUsageRate } from "../unitConvert.js";
 import UsageRateField from "./UsageRateField.jsx";
 import RbdMixtureBuilder, { isMixture } from "./RbdMixtureBuilder.jsx";
@@ -27,7 +27,6 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { startChanceValue, startPctError } from "../rbdStartChance.js";
 import { CountField, countError } from "./CountModal.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { formatPlain } from "../format.js";
 import { singular } from "../paramLabels.js";
 
 // "Mean 13.6 h · median 12 h" under a model's inputs, so what the parameters
@@ -99,7 +98,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [instant, setInstant] = useState(!!initial?.instant_repair);
   // Its chance of starting when the window starts with a demand (a generator set 98% to start), in %:
   // blank is "always starts". Counted once, at the start of the window (rbd_start_chance on the server).
-  const [startPct, setStartPct] = useState(initial?.start_chance != null ? String(Number((initial.start_chance * 100).toPrecision(6))) : "");
+  const [startPct, setStartPct] = useState(initial?.start_chance != null ? String(roundSig(initial.start_chance * 100, 6)) : "");
   const startOk = startPctError(startPct) == null;
   const startsOn = repairable && !safety && !countKind;
   // Never fails (``state: "working"``): structure such as a frame or a base, left out of the model,

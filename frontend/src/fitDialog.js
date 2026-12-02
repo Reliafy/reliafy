@@ -5,7 +5,7 @@
 // dialog's rules and the request it sends; the arithmetic is the server's (fit_life.py).
 
 import { baselineOf } from "./bayesUpdate.js";
-import { formatNumber } from "./format.js";
+import { formatNumber, formatRange } from "./format.js";
 
 export const DATA_CHOICES = [
   { value: "position", label: "This position's history" },
@@ -162,8 +162,8 @@ export function countsWords(counts) {
 // what happened, its age in the result's unit, and failure or suspension.
 export function historyRow(r, unit = "") {
   const u = String(unit || "").toLowerCase();
-  const n = (v) => Number(Number(v).toPrecision(4)).toLocaleString("en-AU");
-  const age = r.c === 2 ? `${n(r.xl)}–${n(r.xr)}` : n(r.x);
+  const n = (v) => formatNumber(v, { sig: 4 });
+  const age = r.c === 2 ? formatRange(r.xl, r.xr, n) : n(r.x);
   const what = r.c === 1 ? (r.status === "removed" ? "Removed" : "Still running") : (r.failure_mode || "Failed");
   return { when: r.to || r.from || "", what: [what, r.item, r.position].filter(Boolean).join(" · "), age: `${age}${u ? ` ${u}` : ""}`,
     kind: r.c === 1 ? "Suspension" : "Failure" };

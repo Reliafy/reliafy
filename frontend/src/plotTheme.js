@@ -9,7 +9,7 @@
 // label. Several comparable series (covariate combinations, stress levels,
 // items) take COLORWAY in order.
 
-import { formatPercent, formatWithUnit } from "./format.js";
+import { formatPercent, formatPlain, formatWithUnit, roundSig } from "./format.js";
 
 export const ACCENT = "#235edf"; // accent (blue-600)
 export const INK = "#1b1915"; // text (neutral-950)
@@ -349,8 +349,7 @@ const MANTISSAS = [
   [1, 2, 3, 5, 7], [1, 2, 5], [1, 3], [1],
 ];
 export function logTickText(v) {
-  const r = Number(Number(v).toPrecision(3));
-  return r.toLocaleString("en-US", { maximumFractionDigits: 12 });
+  return formatPlain(v, { sig: 3 });
 }
 export function logTicks(lo, hi, max = 9) {
   if (!(lo > 0 && hi > lo && Number.isFinite(lo) && Number.isFinite(hi))) return null;
@@ -360,7 +359,7 @@ export function logTicks(lo, hi, max = 9) {
     const out = [];
     for (let k = k0; k <= k1; k++) {
       for (const m of set) {
-        const v = Number((m * 10 ** k).toPrecision(12));
+        const v = roundSig(m * 10 ** k, 12);
         if (v >= lo && v <= hi) out.push(v);
       }
     }
@@ -377,7 +376,7 @@ export function logTicks(lo, hi, max = 9) {
     const p = 10 ** Math.floor(Math.log10(raw));
     const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) || 10 * p;
     const out = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Number(v.toPrecision(12)));
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(roundSig(v, 12));
     if (out.length >= (vals?.length || 0)) vals = out;
   }
   return { tickvals: vals, ticktext: vals.map(logTickText) };

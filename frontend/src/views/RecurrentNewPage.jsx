@@ -35,6 +35,7 @@ import {
 import { ErrorNotice } from "../components/StorageCap.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
+import { formatDecimals } from "../format.js";
 
 // The model families (#65): minimal repair (Poisson processes), covariates on
 // the repair rate, and imperfect repair.
@@ -521,7 +522,7 @@ export default function RecurrentNewPage() {
               <div style={{ width: 360, maxWidth: "100%" }}>
               <Field label="When did the test end?" optional error={endIssue} as="fieldset"
                      help={datasetEnd
-                       ? `The dataset's record ends at ${datasetEnd.toLocaleString("en-GB")}${unit ? ` ${String(unit).toLowerCase()}` : ""}; leave this empty to use that, or type another end for this fit.`
+                       ? `The dataset's record ends at ${formatDecimals(datasetEnd, { max: 6 })}${unit ? ` ${String(unit).toLowerCase()}` : ""}; leave this empty to use that, or type another end for this fit.`
                        : "The time the test or record stopped, for every system without an end of record of its own. Leave it empty if it stopped at the last failure."}>
                 <InputGroup label="When the test ended, and its unit">
                   <TextInput type="number" inputMode="decimal" min="0" step="any" value={recordEnd}
