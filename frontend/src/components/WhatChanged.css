@@ -53,8 +53,6 @@
 
 .wc-kind {
   flex: 0 0 168px;
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
 }
 
 .wc-list-chips .wc-kind {
@@ -77,15 +75,11 @@
 }
 
 .wc-detail {
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
   font-variant-numeric: tabular-nums;
 }
 
 .wc-when {
   flex: none;
-  color: var(--text-tertiary);
-  font-size: var(--fs-13);
 }
 
 /* The full page */
@@ -105,9 +99,6 @@
 .wc-not-compared {
   margin: 0;
   padding-left: var(--space-4);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  line-height: var(--lh-13);
 }
 
 .wc-not-compared li + li {

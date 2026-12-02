@@ -30,14 +30,14 @@ export function ChangeList({ rows }) {
       {rows.map((r) => (
         <li key={r.key}>
           <Link className="wc-row" to={r.url}>
-            <span className="wc-kind">
+            <span className="wc-kind text-muted sm">
               {r.tone ? <Chip tone={r.tone}>{r.kind}</Chip> : r.kind}
             </span>
             <span className="wc-body">
               <span className="wc-name">{r.name}</span>
-              {r.detail && <span className="wc-detail">{r.detail}</span>}
+              {r.detail && <span className="wc-detail text-muted sm">{r.detail}</span>}
             </span>
-            {r.at && <span className="wc-when">{relativeTime(r.at)}</span>}
+            {r.at && <span className="wc-when text-muted sm">{relativeTime(r.at)}</span>}
           </Link>
         </li>
       ))}

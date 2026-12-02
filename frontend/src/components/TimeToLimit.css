@@ -10,10 +10,6 @@
   color: var(--text-secondary);
 }
 
-.ttl-warn {
-  color: var(--warning);
-}
-
 .ttl-progress {
   width: min(320px, 100%);
   margin-bottom: var(--space-2);

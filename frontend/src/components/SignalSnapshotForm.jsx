@@ -8,6 +8,7 @@ import {
 import { DateTimeInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import { formatCount } from "../format.js";
 
 // "Add a snapshot" on a channel (Signals tab): choose a JSON, CSV or WAV file,
@@ -126,14 +127,14 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
   return (
     <form className="card sg-new" onSubmit={submit} aria-label="Add a snapshot">
       <h3>Add a snapshot to {ch.name}</h3>
-      <p className="sg-hint">
+      <p className="sg-hint text-muted xs">
         Choose a file from the sensor or logger: JSON (the format in the guide), CSV or text with one column of numbers per axis,
         or a WAV recording. Reliafy works out the spectrum when you add it. Values are taken to be in {ch.unit}.
       </p>
       <Field label="File (.json, .csv, .txt or .wav)" size="compact">
         <input type="file" accept=".json,.csv,.txt,.wav,application/json,text/csv,audio/wav" onChange={(e) => read(e.target.files?.[0])} />
       </Field>
-      {error && <p className="sg-note sg-bad" role="alert">{error}</p>}
+      {error && <InlineError className="sg-note">{error}</InlineError>}
 
       {parsed?.kind === "json" && (
         <div className="maint-scroll">
@@ -150,7 +151,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
 
       {parsed?.kind === "axes" && (
         <>
-          <p className="sg-meta">
+          <p className="sg-meta text-muted sm">
             {fileName}: {axisKeys.length} axis{axisKeys.length === 1 ? "" : "es"}, {formatCount(per)} samples each
             {Number(rate) > 0 ? <>, {fmt(per / Number(rate))} s at {fmt(Number(rate))} Hz</> : null}.
             {parsed.source === "wav" ? " WAV values run from −1 to 1 (full scale): set the scale below to turn them into " + ch.unit + "." : ""}
@@ -160,9 +161,9 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
                   layout={{ height: 140, showlegend: false, margin: { t: 6, b: 28 }, xaxis: { title: { text: "Sample number" } }, yaxis: { title: { text: `${axisKeys[0]}` } } }} />
           )}
           {problem && (
-            <p className="sg-note sg-bad" role="alert">
+            <InlineError className="sg-note">
               {problem.message} <button type="button" className="secondary sm" onClick={trim}>Use the first {formatCount(problem.fits)}</button>
-            </p>
+            </InlineError>
           )}
         </>
       )}
@@ -213,7 +214,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
           {results.map((o, i) => (
             <li key={i} className={o.error ? "sg-bad" : ""}>
               {o.error ? `${o.label}: ${o.error}` : o.r.duplicate ? `${o.label}: already stored for that time; nothing changed.` : `${o.label}: added.`}
-              {o.r?.notes?.map((n) => <span key={n} className="sg-hint"> {n}</span>)}
+              {o.r?.notes?.map((n) => <span key={n} className="sg-hint text-muted xs"> {n}</span>)}
             </li>
           ))}
         </ul>

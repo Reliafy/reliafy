@@ -257,7 +257,7 @@ const classRow = (onSelect) => (node, { primary }) => (
     <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
     {node.code && <span className="maint-badge">{node.code}</span>}
     {node.level && <span className="text-muted">{node.level}</span>}
-    <span className="nl-meta">
+    <span className="text-muted">
       {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
     </span>
   </>

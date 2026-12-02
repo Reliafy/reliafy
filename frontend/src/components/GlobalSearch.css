@@ -61,7 +61,7 @@
 .gsearch-box.search.live input:focus-visible { border: none; box-shadow: none; outline: none; background: none; }
 .gsearch-box.search.live input { flex: 1; width: auto; min-width: 0; font-size: var(--fs-16); line-height: var(--lh-16); padding-block: var(--space-3); }
 .gsearch-results { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--space-4); }
-.gsearch-hint { margin: var(--space-2) 0; padding-inline: var(--space-2); color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
+.gsearch-hint { margin: var(--space-2) 0; padding-inline: var(--space-2); }
 .gsearch-group + .gsearch-group { margin-top: var(--space-3); }
 .gsearch-group-head {
   display: flex;
@@ -83,9 +83,6 @@
 .gsearch-option.active { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
 .gsearch-name { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); overflow-wrap: anywhere; }
 .gsearch-context {
-  font-size: var(--fs-12);
-  line-height: var(--lh-12);
-  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

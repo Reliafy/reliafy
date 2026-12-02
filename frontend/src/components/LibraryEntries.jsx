@@ -19,6 +19,7 @@ import Panel from "./Panel.jsx";
 import { boundText } from "./panel.js";
 import { PARAMS, paramLabel } from "../paramLabels.js";
 import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // A library's shared pieces, in the app (views/Libraries.jsx) and on the public page
 // (views/PublicLibraryPage.jsx): what the library is (purpose, source, licence, citation) and its
@@ -41,7 +42,7 @@ export function LibraryCard({ lib, to }) {
   return (
     <Link to={to} className="card lib-source">
       <h3 className="lib-h">{lib.name}</h3>
-      {lib.description && <p className="lib-card-purpose">{lib.description}</p>}
+      {lib.description && <p className="lib-card-purpose text-muted">{lib.description}</p>}
       <p className="lib-facts">
         <Chip>{countsText(lib)}</Chip>
         <LibraryChips lib={lib} />
@@ -116,8 +117,8 @@ function EntryDetail({ libraryId, entry, id, canEdit, onChanged, onRemoved }) {
           : isData ? (
             preview?.rows?.length
               ? <div className="maint-scroll lib-scroll"><PreviewTable columns={preview.columns} rows={preview.rows} /></div>
-              : <p className="lib-quiet lib-detail-note">No rows to show.</p>
-          ) : !facts ? <p className="lib-quiet lib-detail-note">No parameters to show.</p> : null}
+              : <EmptyState inline className="lib-detail-note">No rows to show.</EmptyState>
+          ) : !facts ? <EmptyState inline className="lib-detail-note">No parameters to show.</EmptyState> : null}
       </Panel>
     </div>
   );
@@ -214,7 +215,7 @@ function OwnerActions({ libraryId, entry, onChanged, onRemoved }) {
   };
   return (
     <Panel.Footer className="lib-owner" danger={{ label: "Remove…", onClick: remove, disabled: !!busy }}>
-      <span className="lib-quiet">
+      <span className="text-muted sm">
         {origin?.exists && origin.url ? <>Original: <Link to={origin.url}>open it</Link></> : origin ? "The original was deleted." : null}
         {origin && " · "}Version {entry.version}
       </span>
@@ -253,13 +254,13 @@ function EntryRow({ libraryId, entry, open, onToggle, onJump, signedIn, canEdit,
         <>
           <p className="lib-entry-line lib-headline">{modelHeadline(entry.model)}</p>
           {basis?.fittedOn ? (
-            <p className="lib-entry-line lib-quiet">
+            <p className="lib-entry-line text-muted sm">
               Fitted on{" "}
               <a href={`#${entryAnchor(basis.fittedOn.entry_id)}`} onClick={(e) => { if (onJump) { e.preventDefault(); onJump(basis.fittedOn.entry_id); } }}>
                 <span aria-hidden="true">↑ </span>{basis.fittedOn.name}
               </a>
             </p>
-          ) : basis?.text ? <p className="lib-entry-line lib-quiet">{basis.text}</p> : null}
+          ) : basis?.text ? <p className="lib-entry-line text-muted sm">{basis.text}</p> : null}
         </>
       ) : (
         <p className="lib-entry-line">{dataLine(entry.data)}</p>
@@ -313,7 +314,7 @@ export function EntryList({
     const hit = hash && entries.find((e) => entryAnchor(e.id) === hash);
     if (hit) jump(hit.id);
   }, [entries?.length]);
-  if (!entries?.length) return <p className="lib-quiet">{emptyText}</p>;
+  if (!entries?.length) return <EmptyState inline>{emptyText}</EmptyState>;
   return (
     <>
       <div className="lib-filters">
@@ -329,7 +330,7 @@ export function EntryList({
           </Select>
         )}
       </div>
-      {shown.length === 0 ? <p className="lib-quiet">Nothing matches.</p> : (
+      {shown.length === 0 ? <EmptyState inline>Nothing matches.</EmptyState> : (
         <ul className="lib-entries" aria-label="Entries">
           {shown.map((e) => (
             <EntryRow key={e.id} libraryId={e.library_id || libraryId} entry={e} open={open.has(e.id)} onToggle={() => toggle(e.id)}
@@ -338,7 +339,7 @@ export function EntryList({
           ))}
         </ul>
       )}
-      <p className="lib-quiet">{shown.length} of {entries.length}.</p>
+      <p className="text-muted sm m-0">{shown.length} of {entries.length}.</p>
     </>
   );
 }

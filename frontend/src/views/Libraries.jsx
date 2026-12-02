@@ -55,7 +55,7 @@ function WorkspaceIdLine({ id, children }) {
     }
   };
   return (
-    <p className="libs-row lib-quiet">
+    <p className="libs-row text-muted sm m-0">
       <span>Your workspace ID: <code>{id}</code></span>
       <button type="button" className="secondary sm" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
       {children && <span>{children}</span>}
@@ -120,7 +120,7 @@ export default function LibrariesHome() {
           })}
           <WorkspaceIdLine id={d.workspace_id}>Give it to a library’s owner to have it shared with you.</WorkspaceIdLine>
           {q && !groups.yours.length && !groups.shared.length && !groups.public.length && (
-            <p className="lib-quiet">No library matches “{q}”.</p>
+            <EmptyState inline>No library matches “{q}”.</EmptyState>
           )}
         </>
       )}
@@ -212,7 +212,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
   };
   const choice = (value, label, words) => (
     <Radio className="lib-share-choice" name="lib-visibility" value={value} checked={visibility === value} onChange={() => setVisibility(value)}
-           label={<><strong>{label}</strong><br /><span className="lib-quiet">{words}</span></>} />
+           label={<><strong>{label}</strong><br /><span className="text-muted sm">{words}</span></>} />
   );
   return (
     <section className="card lib-share" aria-labelledby="lib-share-h">
@@ -241,7 +241,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="lib-quiet">No workspaces yet.</p>}
+          ) : <EmptyState inline>No workspaces yet.</EmptyState>}
         </div>
       )}
       {visibility === "public" && (
@@ -291,7 +291,7 @@ function AddMenu({ onUpload, onOpen }) {
         <div className="ds-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onUpload(); }}>Upload data…</button>
           <div className="ds-menu-sep" />
-          <div className="ds-menu-h">Already saved? Open the dataset or model and choose Add to library…</div>
+          <div className="ds-menu-h text-muted xs">Already saved? Open the dataset or model and choose Add to library…</div>
           <Link role="menuitem" className="lib-add-link" to="/data" onClick={close}>Your data</Link>
           <Link role="menuitem" className="lib-add-link" to="/models" onClick={close}>Your models</Link>
         </div>
@@ -434,11 +434,11 @@ export function LibraryPage() {
           <section className="card" aria-labelledby="lib-entries-h">
             <h2 id="lib-entries-h" className="lib-h">Entries</h2>
             {canEdit && !(lib.entries || []).length ? (
-              <p className="lib-quiet">
+              <EmptyState inline>
                 Nothing in this library yet. Choose <strong>Add…</strong> › <strong>Upload data…</strong>, or open a{" "}
                 <Link to="/data">dataset</Link> or a <Link to="/models">model</Link> and choose <strong>Add to library…</strong> from
                 its ⋯ menu. The library keeps a copy as it is then.
-              </p>
+              </EmptyState>
             ) : (
               <EntryList libraryId={lib.id} entries={lib.entries || []} canEdit={canEdit}
                          onChanged={(entry) => entry && setEntries((xs) => xs.map((e) => (e.id === entry.id ? { ...e, ...entry } : e)))}

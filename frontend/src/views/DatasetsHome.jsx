@@ -146,7 +146,7 @@ export default function DatasetsHome() {
             <td className="lib-opt">
               <div className="ds-tags">{(d.tags || []).map((t) => <Chip key={t}>{t}</Chip>)}</div>
             </td>
-            <td className="ds-units">
+            <td className="ds-units text-muted sm">
               {(() => {
                 // Two facts on the first line; a long breakdown wraps beneath, smaller.
                 const { head, rest } = sizeLines(d.summary || `${formatCount(d.n_rows ?? 0)} rows`);
@@ -157,9 +157,9 @@ export default function DatasetsHome() {
                   </>
                 );
               })()}
-              {d.n_models > 0 && <div className="ds-used">Used by {d.n_models} model{d.n_models === 1 ? "" : "s"}</div>}
+              {d.n_models > 0 && <div className="ds-used text-muted sm">Used by {d.n_models} model{d.n_models === 1 ? "" : "s"}</div>}
             </td>
-            <td className="lib-opt ds-tu">{d.time_unit ? `${d.time_unit}s` : <span className="ds-tu-none">—</span>}</td>
+            <td className="lib-opt text-muted sm">{d.time_unit ? `${d.time_unit}s` : <span className="ds-tu-none">—</span>}</td>
             <td className="text-muted sm lib-opt">{relativeTime(d.created_at)}</td>
             <DatasetRowActions d={d} onRename={onRename} onDelete={onDelete} />
           </tr>

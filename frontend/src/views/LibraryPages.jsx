@@ -66,7 +66,7 @@ function Actions({ rec, inline = false }) {
   return (
     <span className="lib-actions-col">
       {buttons}
-      {why.map((w) => <span key={w} className="lib-why">{w}</span>)}
+      {why.map((w) => <span key={w} className="lib-why text-muted sm">{w}</span>)}
     </span>
   );
 }
@@ -152,7 +152,7 @@ export function LibrarySource({ sourceId: given = null }) {
             <option value="name">By name</option><option value="mean">By mean, lowest first</option>
           </Select>
         </div>
-        {offWhy.length > 0 && !covariateRows && <p className="lib-why">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
+        {offWhy.length > 0 && !covariateRows && <p className="lib-why text-muted sm">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
         {rows !== null && covariateRows ? (
           <CovariateTable rows={covariateRows} total={rows.length} shown={shown.length} />
         ) : rows === null ? <Loading inline as="p" label="Loading the records…" /> : (

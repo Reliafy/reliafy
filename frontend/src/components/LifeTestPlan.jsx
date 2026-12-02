@@ -101,7 +101,7 @@ export default function LifeTestPlan() {
 
   return (
     <div className="strategy-tool">
-      <p className="tp-explain">
+      <p className="tp-explain text-muted">
         A life test estimates how long the part lasts. With a handful of failures the answer is rough; with many it
         is tight. Give your best guess of the life distribution (the shape matters most: take it from a similar part
         or an earlier test) and see how tight the estimate will be, or how many units or how long a test it takes to

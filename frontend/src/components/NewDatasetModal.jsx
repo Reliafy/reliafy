@@ -480,7 +480,7 @@ export default function NewDatasetModal({
                 </span>
                 <span className="dz-big">Drop a CSV or Excel file here or <strong>click to browse</strong></span>
               </div>
-              <p className="ds-new-alt">
+              <p className="ds-new-alt text-muted">
                 No file? <button className="link" onClick={() => { setEnterMode("paste"); go("enter"); }}>Paste the data</button>
                 {" · "}
                 <button className="link" onClick={() => { setEnterMode("notation"); go("enter"); }}>Type it in</button>

@@ -43,7 +43,7 @@ export function OpsCell({ r, col, op, zone }) {
   }
   if (!text) return <span className="rw-blank">—</span>;
   const quiet = col.id === "duty" && op.duty?.source === "none";
-  return <span className={"ops-cell" + (quiet ? " ops-quiet" : "")} title={text}>{text}</span>;
+  return <span className={"ops-cell" + (quiet ? " text-muted sm" : "")} title={text}>{text}</span>;
 }
 
 export function opsPhoneRow(r, op) {

@@ -59,7 +59,7 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
     const hasCi = source.lower != null && source.upper != null;
     return (
       <div className="demo-beta">
-        <p className="demo-beta-line">
+        <p className="demo-beta-line text-muted">
           β from <b>{source.name}</b>:{" "}
           {hasCi
             ? formatBound(source.estimate, { lower: source.lower, upper: source.upper }, { form: "sentence", fmt: fmtBeta })

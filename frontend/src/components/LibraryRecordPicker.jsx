@@ -126,7 +126,7 @@ export default function LibraryRecordPicker({ use = "prior", selectedId = null, 
             </Select>
           )}
         </div>
-        <p className="lib-pick-status" role="status">
+        <p className="lib-pick-status text-muted xs" role="status">
           {found === null ? "Searching…" : found.failed ? `The library didn't answer: ${found.failed}`
             : found.total > rows.length ? `The first ${rows.length} of ${found.total} records: search or filter to narrow them.`
               : `${found.total} ${found.total === 1 ? "record" : "records"}.`}
@@ -148,8 +148,8 @@ export default function LibraryRecordPicker({ use = "prior", selectedId = null, 
                   <div key={r.id} id={rowId(i)} data-index={i} role="option" aria-selected={i === hi}
                        className={"lib-pick-row" + (i === hi ? " hi" : "") + (r.id === selectedId ? " chosen" : "")}
                        onClick={() => pick(r)} onMouseMove={() => i !== hi && setHi(i)}>
-                    <span className="lib-pick-name">{r.label}{r.id === selectedId ? <span className="lib-pick-now"> (chosen)</span> : null}</span>
-                    <span className="lib-pick-detail">{rowDetail(r, labels)}</span>
+                    <span className="lib-pick-name">{r.label}{r.id === selectedId ? <span className="text-muted sm"> (chosen)</span> : null}</span>
+                    <span className="lib-pick-detail text-muted xs">{rowDetail(r, labels)}</span>
                     <span className="lib-pick-col">{labels[r.equipment_type] || r.equipment_type}</span>
                     <span className="lib-pick-col">{r.failure_mode}</span>
                     <span className="lib-pick-col">{KIND_LABEL[r.kind] || r.kind}</span>

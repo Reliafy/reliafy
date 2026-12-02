@@ -147,19 +147,19 @@ function SearchDialog({ onClose }) {
       </div>
       <div className="gsearch-results" ref={listRef}>
         {!words && (
-          <p className="gsearch-hint">
+          <p className="gsearch-hint text-muted sm">
             {has.maintenance ? "Type a name, tag, serial or part number" : "Type a name"}, or what you want to do
             (“test planning”, “availability”).
             Use ↑ ↓ to move, Tab to jump a group, Enter to open.
           </p>
         )}
         {server.error && server.q === words && (
-          <p className="gsearch-hint" role="status">
+          <p className="gsearch-hint text-muted sm" role="status">
             Couldn't search your records just now ({server.error.message || "no answer"}). Pages and guides are still listed.
           </p>
         )}
         {words && !waiting && !flat.length && !server.error && (
-          <p className="gsearch-hint" role="status">Nothing matches “{words}”. Try fewer words, or another spelling.</p>
+          <p className="gsearch-hint text-muted sm" role="status">Nothing matches “{words}”. Try fewer words, or another spelling.</p>
         )}
         <div id={listId} role="listbox" aria-label="Search results">
           {groups.map((g, gi) => (
@@ -177,14 +177,14 @@ function SearchDialog({ onClose }) {
                        onMouseDown={(e) => e.preventDefault()}
                        onClick={() => openResult(r)}>
                     <div className="gsearch-name"><Marked text={r.name} q={words} /></div>
-                    <div className="gsearch-context"><Marked text={contextLine(r)} q={words} /></div>
+                    <div className="gsearch-context text-muted xs"><Marked text={contextLine(r)} q={words} /></div>
                   </div>
                 );
               })}
             </div>
           ))}
         </div>
-        {waiting && <p className="gsearch-hint gsearch-waiting" aria-live="polite">Searching your records…</p>}
+        {waiting && <p className="gsearch-hint gsearch-waiting text-muted sm" aria-live="polite">Searching your records…</p>}
       </div>
     </Modal>
   );

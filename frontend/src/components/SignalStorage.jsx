@@ -31,7 +31,7 @@ export default function SignalStorage({ refresh }) {
     }
   };
   return (
-    <div className={`sg-storage${st.over_cap ? " sg-over" : ""}`} role={st.over_cap ? "alert" : "status"}>
+    <div className={`sg-storage text-muted sm${st.over_cap ? " sg-over" : ""}`} role={st.over_cap ? "alert" : "status"}>
       <span>
         Snapshots in this workspace: <strong>{formatCount(st.snapshots)}</strong> using <strong>{fmtMB(st.bytes)}</strong>
         {st.cap_mb ? <> of the {st.cap_mb} MB warning level</> : null}.

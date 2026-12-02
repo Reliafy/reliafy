@@ -5,14 +5,6 @@
   color: var(--text);
 }
 
-.org-you,
-.org-email {
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
-  font-weight: 400;
-}
-
 .org-email {
   overflow-wrap: break-word;
 }
@@ -28,9 +20,6 @@
 
 .org-roles-help {
   margin: var(--space-3) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
   max-width: 72ch;
 }
 

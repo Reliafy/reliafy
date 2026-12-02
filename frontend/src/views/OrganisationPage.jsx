@@ -148,8 +148,8 @@ export default function OrganisationPage() {
                   return (
                     <tr key={u.uid} className={u.disabled ? "org-off" : undefined}>
                       <td>
-                        <div className="org-name">{u.name || u.email}{me && <span className="org-you"> (you)</span>}</div>
-                        <div className="org-email">{u.email}</div>
+                        <div className="org-name">{u.name || u.email}{me && <span className="text-muted sm"> (you)</span>}</div>
+                        <div className="org-email text-muted sm">{u.email}</div>
                         {status && <div className="org-status"><Chip tone={status.tone}>{status.label}</Chip></div>}
                       </td>
                       <td>
@@ -178,7 +178,7 @@ export default function OrganisationPage() {
               </tbody>
             </table>
           </div>
-          <p className="org-roles-help">{ROLE_HELP}</p>
+          <p className="org-roles-help text-muted sm">{ROLE_HELP}</p>
         </>
       )}
     </div>
