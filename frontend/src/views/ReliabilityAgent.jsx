@@ -14,6 +14,7 @@ import { useSpreadsheet } from "../components/ExcelSheetPicker.jsx";
 import { renderAgentMarkdown } from "../agentMarkdown.js";
 import { relativeTime } from "../instrument.js";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // A conversational chat with the Reliability Agent (Anthropic Managed Agents).
 // The agent assesses the task, builds the solution with surpyval/repyability in
@@ -82,7 +83,7 @@ function Part({ p, onApprove, approvable }) {
   if (p.type === "tool_done")
     return <div className={"agent-load done" + (p.ok ? "" : " err")}>{p.ok ? "✓ " : "✕ "}{p.summary}</div>;
   if (p.type === "error")
-    return <div className="chat-error">{p.detail}</div>;
+    return <Callout tone="danger">{p.detail}</Callout>;
   return null;
 }
 
@@ -352,7 +353,7 @@ export default function ReliabilityAgent() {
             ))}
           </div>
 
-          {error && <div className="card error mt-2">{error}</div>}
+          {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
 
           <div className="chat-composer">
             <label className="chat-attach" title={file ? file.name : "Attach a CSV or Excel file"}>

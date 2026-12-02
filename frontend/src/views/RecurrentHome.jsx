@@ -7,6 +7,7 @@ import { SectionHeader } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "recurrent-events" };
 
@@ -46,7 +47,7 @@ export default function RecurrentHome() {
         primary={newModel}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={models} />
 
       <RecurrentLibrary

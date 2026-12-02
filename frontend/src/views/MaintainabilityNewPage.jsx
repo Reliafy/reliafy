@@ -20,6 +20,7 @@ import {
   fromInputs, hasElements, isBlank, lineColumns, lineMttr, mttrIsSum, linesFromProduct, parsePartsList, rateUnitText, toInputs,
 } from "../maintainability.js";
 import "./Maintainability.css";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: MAINTAINABILITY_GUIDE };
 
@@ -260,7 +261,7 @@ export default function MaintainabilityNewPage() {
           {problem && <span id="mp-why" className="compute-why">{problem}</span>}
         </div>
 
-        {error && <div className="error" role="alert">{error}</div>}
+        {error && <Callout tone="danger">{error}</Callout>}
         <CapRefusal error={capError} />
 
         {result && (

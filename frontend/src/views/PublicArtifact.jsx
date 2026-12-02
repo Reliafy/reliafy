@@ -34,6 +34,7 @@ import "./Predictions.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // Public, read-only view of a shared artifact (/p/:token) — no account
 // needed. Renders the same payloads as the in-app detail pages through the
@@ -292,7 +293,7 @@ function PasswordGate({ token, onUnlocked }) {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
-      {error && <div className="error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <button type="submit" disabled={busy || !password}>{busy ? "Checking…" : "Unlock"}</button>
     </form>
   );

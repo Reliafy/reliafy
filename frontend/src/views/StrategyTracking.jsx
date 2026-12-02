@@ -23,6 +23,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { atLevel, crossingBound, twoSidedFor } from "../lifeBound.js";
 import Loading from "../components/ui/Loading.jsx";
 import { formatDecimals } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // One-sided levels for the lower bound on the crossing time (a life bound: 90% by default).
 const CONFIDENCE_LEVELS = [
@@ -184,7 +185,7 @@ export default function StrategyTracking() {
         )}
       </PageHeader>
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {panelModel && (
         <TrackedItemsPanel
@@ -265,7 +266,7 @@ export default function StrategyTracking() {
           {(selected.read_only ?? selected.is_sample) && (
             <p className="muted-line">{selected.is_sample ? "Sample items are read-only — register your own item to add measurements." : "This item is read-only in your workspace."}</p>
           )}
-          {measureError && <div className="error">{measureError}</div>}
+          {measureError && <Callout tone="danger">{measureError}</Callout>}
         </div>
       )}
     </div>

@@ -30,6 +30,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import { plainLoadError } from "../components/loadFailed.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 
@@ -106,7 +107,7 @@ export default function MaintenanceOrders() {
         primary={data?.tree?.length > 0 ? <button onClick={() => setModal("wo")}><PlusIcon /> New work order</button> : null}
         actions={<button className="secondary" onClick={() => setModal("import")}>Import from a spreadsheet</button>}
       />
-      {error && !loadError && <div className="card error">{plainLoadError(error)}</div>}
+      {error && !loadError && <Callout tone="danger">{plainLoadError(error)}</Callout>}
       {data && <TimeZoneNudge zone={data.time_zone} onSet={refresh} />}
       {data === null ? (
         loadError ? <LoadFailed what="Couldn't load your work orders." error={loadError} onRetry={refresh} />

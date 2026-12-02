@@ -29,6 +29,7 @@ import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx"
 import { useDatasetReading } from "../useDatasetReading.js";
 import LifetimesView from "../components/LifetimesView.jsx";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // Where each kind of model fitted to a dataset opens.
 const MODEL_PATH = {
@@ -251,7 +252,7 @@ export default function DatasetPage() {
         )}
       </PageHeader>
 
-      {error && (ds ? <div className="card error" role="alert">{error}</div>
+      {error && (ds ? <Callout tone="danger">{error}</Callout>
         : <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to="/data" label="See all your data" />)}
 
       {ds && (

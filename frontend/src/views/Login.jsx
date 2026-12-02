@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Logo from "../components/Logo.jsx";
 import { useAuth } from "../AuthProvider.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // Friendly messages for the common Firebase auth error codes.
 const MESSAGES = {
@@ -122,7 +123,7 @@ export default function Login() {
               <button type="button" onClick={() => switchMode("reset")}>Forgot password?</button>
             </div>
           )}
-          {error && <div className="error mt-0">{error}</div>}
+          {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
           {notice && <div className="login-notice">{notice}</div>}
           <button type="submit" disabled={busy} style={{ width: "100%", justifyContent: "center" }}>
             {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}

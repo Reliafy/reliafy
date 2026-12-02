@@ -20,6 +20,7 @@ import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
 import FromLibrary from "../components/FromLibrary.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // A saved accelerated life model in the model frame: the answer line, the
 // result's tabs (Life-stress, Probability plot, Calculator, Diagnostics,
@@ -104,7 +105,7 @@ export default function AltModelPage() {
       notice={(error || model?.from_library) && (
         <>
           {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}
-          {error && <div className="card error mf-notice" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </>
       )}
     >

@@ -38,6 +38,7 @@ import "./ForecastTool.css";
 import { typedNumber } from "../typedNumber.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // Decisions › Forecasts › Spares, Hours and Cost forecast: one quick forecast tool (forecast plan step 1,
 // Nov 2026; quickForecast.js says what each part does). One inputs card on a grid: units, running and the
@@ -863,7 +864,7 @@ function SentenceTool({ view }) {
         </Card>
       </form>
       {run.error && <LoadFailed what="Couldn't work out the forecast." error={run.error} />}
-      {run.out && run.out.status !== "ok" && <div className="card error" role="alert">{run.out.reason}</div>}
+      {run.out && run.out.status !== "ok" && <Callout tone="danger">{run.out.reason}</Callout>}
       {!run.out && !run.error && (
         <Card className="ft-result ft-empty">
           <p className="ft-empty-text">{run.busy ? "Working it out…" : <>Set the inputs and press <b>Calculate</b>.</>}</p>

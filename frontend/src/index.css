@@ -2881,15 +2881,6 @@ h1 .chip,
   flex-wrap: wrap;
 }
 
-.error {
-  color: var(--danger-text);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  margin-top: var(--space-4);
-}
-
 /* Result params */
 /* Parameter stat strip on the model-detail view (Instrument). */
 .params {
@@ -3181,7 +3172,6 @@ h1 .chip,
   color: var(--text-secondary);
   font-size: var(--fs-14);
 }
-.muted-line.warn { color: var(--warning-text); }
 
 .hint code {
   color: var(--accent-text);
@@ -5895,7 +5885,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 }
 .share-gate h2 { margin: 0; font-size: var(--fs-20); }
 .share-gate .muted-line { margin: calc(-1 * var(--space-1)) 0 var(--space-1); }
-.share-gate .error { margin-top: 0; padding: var(--space-2) var(--space-3); font-size: var(--fs-13); }
 .share-gate button[type="submit"] { justify-content: center; }
 .share-gate-icon {
   width: 42px;
@@ -6966,14 +6955,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-bottom-left-radius: var(--radius-md);
-}
-.chat-error {
-  align-self: stretch;
-  max-width: 100%;
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  color: var(--danger-text);
-  font-size: var(--fs-13);
 }
 
 /* Markdown rendered inside an assistant bubble (sanitized HTML from
@@ -8312,7 +8293,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   border-radius: var(--radius-md);
   padding: var(--space-1) var(--space-3);
 }
-.chat-error { color: var(--danger-text); white-space: pre-wrap; }
 
 /* Arm-and-go approval bar above the composer. */
 .chat-approve {

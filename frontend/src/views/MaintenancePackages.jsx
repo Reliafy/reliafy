@@ -16,6 +16,7 @@ import {
 import { PACKAGES_LABEL } from "../navigation.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./Maintenance.css";
+import LoadFailed from "../components/LoadFailed.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 // Packages are made where the tasks are: the Explorer's LSA tab (tick tasks, then package them),
@@ -75,7 +76,7 @@ export default function MaintenancePackages() {
           <button onClick={() => navigate(roots?.length === 1 ? lsaOn(roots[0].id) : LSA_PATH)}>Package tasks</button>
         )}
       />
-      {error && <div className="card error">{error}</div>}
+      {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {!workOrders && <Proposals proposals={proposals} onDecided={() => setRead((n) => n + 1)} />}
       {data && (
         <p className="maint-answer">

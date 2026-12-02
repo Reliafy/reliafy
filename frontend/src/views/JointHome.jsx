@@ -9,6 +9,7 @@ import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const JOINT_COLOR = CATEGORY.blue;
 const HELP = { guide: "condition-based-risk" };
@@ -50,7 +51,7 @@ export default function JointHome() {
         help={HELP}
         primary={newModel}
       />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <SectionList
         loadError={loadError}
         onRetry={refresh}

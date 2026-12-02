@@ -26,6 +26,7 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const TrashIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -189,13 +190,13 @@ export default function TeamSettingsPage() {
         )}
       >
         {team.frozen && (
-          <p className="muted-line warn">
+          <Callout tone="warning" role={null}>
             The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed.
-          </p>
+          </Callout>
         )}
       </PageHeader>
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       <div className="card">
         <CardHeader title="Members" />

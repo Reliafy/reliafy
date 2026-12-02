@@ -17,6 +17,7 @@ import { itemName } from "../components/LibRows";
 import { useNavCrumbs } from "../RolesProvider.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 function exportCsv(study, functions) {
   const rows = worksheetCsvRows(functions);
@@ -216,14 +217,14 @@ export default function RcmStudyPage() {
       </PageHeader>
 
       {error && (
-        <div className="card error">
+        <Callout tone="danger">
           {error}
           {conflict && (
             <div className="mt-2">
               <button className="secondary" onClick={onReload}>Reload latest version</button>
             </div>
           )}
-        </div>
+        </Callout>
       )}
       {readOnly && study.is_sample && (
         <div className="card note">

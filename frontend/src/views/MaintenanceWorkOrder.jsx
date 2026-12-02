@@ -26,6 +26,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
@@ -72,7 +73,7 @@ export default function MaintenanceWorkOrder() {
           </>
         ) : null}
       />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`Work order ${wo.number}`}>
       {modal === "edit" && <EditWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
@@ -293,7 +294,7 @@ function CostsCard({ wo, onChanged }) {
           <button className="secondary" onClick={openPart}>Part used</button>
           <button className="secondary" onClick={() => { setForm("cost"); setF({}); }}>Other cost</button>
         </div></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {form && (
         <div className="maint-action">
           <div className="rcm-form">

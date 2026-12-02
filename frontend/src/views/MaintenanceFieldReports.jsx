@@ -17,6 +17,7 @@ import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const STATUSES = [
   { value: "", label: "All" },
@@ -51,7 +52,7 @@ export default function MaintenanceFieldReports() {
         title="Field reports"
         purpose="What people saw in the field: notes, photos and sound, as they recorded them."
       />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {data && (
         <p className="maint-answer">
           {data.total === 0 ? "No field reports here."
@@ -190,7 +191,7 @@ function ReportDetail({ id, row, day, onChanged }) {
              </Panel.Footer>
            )}>
       <div className="field-report">
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {report.expired ? (
         <p className="lib-date">This report's content was deleted on {report.expired_on}. Only the record that it existed is kept.</p>
       ) : (

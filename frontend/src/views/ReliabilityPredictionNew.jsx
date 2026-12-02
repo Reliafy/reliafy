@@ -29,6 +29,7 @@ import { productPath } from "../products.js";
 import "./Predictions.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: PREDICTIONS_GUIDE };
 const PASTE_HINT = "One part per line: name, quantity, assembly (commas or tabs), or \"4 x Motor\". The quantity is 1 when left out.";
@@ -334,7 +335,7 @@ export default function ReliabilityPredictionNew() {
         {!problem && stale && <span className="hint">The inputs changed: calculate again before saving.</span>}
         {!problem && results && !stale && !name.trim() && <span className="hint">Give it a name, then Save prediction.</span>}
       </div>
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <CapRefusal error={capError} />
 
       {results && (

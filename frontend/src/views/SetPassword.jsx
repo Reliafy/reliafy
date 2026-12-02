@@ -4,6 +4,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import LocalAuthCard, { AuthField } from "../components/LocalAuthCard.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { passwordLinkInfo, passwordProblem, submitPasswordLink } from "../localAuth.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // Choosing a password from the one-time link an administrator handed out
 // (/set-password?token=…). The link works once; afterwards you're signed in.
@@ -56,7 +57,7 @@ export default function SetPassword() {
           help="At least 10 characters." onChange={(e) => setPassword(e.target.value)} />
         <AuthField label="Password again" type="password" value={confirm} required autoComplete="new-password"
           onChange={(e) => setConfirm(e.target.value)} />
-        {error && <div className="error mt-0" role="alert">{error}</div>}
+        {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
         <button type="submit" className="local-auth-submit" disabled={busy}>
           {busy ? "Saving…" : "Save and sign in"}
         </button>

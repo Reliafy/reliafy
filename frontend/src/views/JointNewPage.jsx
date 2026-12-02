@@ -26,6 +26,7 @@ import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx"
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
 import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const POLL_MS = 2000;
 
@@ -485,10 +486,10 @@ export default function JointNewPage() {
               <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
             </div>
           )}
-          {error && <div className="card error" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </div>
       )}
-      {!ready && error && <div className="card error" role="alert">{error}</div>}
+      {!ready && error && <Callout tone="danger">{error}</Callout>}
       {addReadings && dataset && (
         <DatasetPartModal
           datasetId={dataset.id}

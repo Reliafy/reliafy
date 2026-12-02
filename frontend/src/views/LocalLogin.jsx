@@ -4,6 +4,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import LocalAuthCard, { AuthField } from "../components/LocalAuthCard.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { localChangePassword, localStatus, passwordProblem } from "../localAuth.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // Sign-in for local accounts (a self-hosted organisation). Three screens:
 // the one-time set-up of the first administrator (while there are no
@@ -62,7 +63,7 @@ export default function LocalLogin() {
             help="At least 10 characters." onChange={(e) => setPassword(e.target.value)} />
           <AuthField label="New password again" type="password" value={confirm} required autoComplete="new-password"
             onChange={(e) => setConfirm(e.target.value)} />
-          {(error || (confirm && problem)) && <div className="error mt-0" role="alert">{error || problem}</div>}
+          {(error || (confirm && problem)) && <Callout tone="danger" className="mt-0">{error || problem}</Callout>}
           <button type="submit" className="local-auth-submit" disabled={busy}>
             {busy ? "Saving…" : "Save and continue"}
           </button>
@@ -88,7 +89,7 @@ export default function LocalLogin() {
             help="At least 10 characters." onChange={(e) => setPassword(e.target.value)} />
           <AuthField label="Password again" type="password" value={confirm} required autoComplete="new-password"
             onChange={(e) => setConfirm(e.target.value)} />
-          {error && <div className="error mt-0" role="alert">{error}</div>}
+          {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
           <button type="submit" className="local-auth-submit" disabled={busy}>
             {busy ? "Setting up…" : "Create administrator"}
           </button>
@@ -108,7 +109,7 @@ export default function LocalLogin() {
           onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
         <AuthField label="Password" type="password" value={password} required autoComplete="current-password"
           onChange={(e) => setPassword(e.target.value)} />
-        {error && <div className="error mt-0" role="alert">{error}</div>}
+        {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
         <button type="submit" className="local-auth-submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>

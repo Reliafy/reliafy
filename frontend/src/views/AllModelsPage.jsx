@@ -14,6 +14,7 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import Panel from "../components/Panel.jsx";
 import "./AllModelsPage.css";
+import Callout from "../components/ui/Callout.jsx";
 
 export const MODELLING_HELP = { walkthrough: "fit", guide: "fit-your-first-model" };
 
@@ -56,7 +57,7 @@ export default function AllModelsPage() {
       {/* A fit left without saving, with its one-click save (#434). */}
       <UnsavedFitReminder />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The Free limit counts every saved model kind (the server's "models"). */}
       <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={rows} />
 

@@ -9,6 +9,7 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { MAINTAINABILITY_GUIDE, MAINTAINABILITY_PATH, plainHeadline } from "../maintainability.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: MAINTAINABILITY_GUIDE };
 
@@ -52,7 +53,7 @@ export default function MaintainabilityHome() {
         primary={newPrediction}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="maintainability_predictions" one="saved maintainability prediction"
         many="saved maintainability predictions" refreshKey={rows} />
 

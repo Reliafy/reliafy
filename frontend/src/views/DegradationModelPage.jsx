@@ -17,6 +17,7 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // One saved degradation model in the model frame: the answer line, the
 // result's tabs (in the address, ?tab=), "Track items" (the fleet of tracked
@@ -84,7 +85,7 @@ export default function DegradationModelPage() {
       notice={(
         <>
           {model && <ModelSetsInterval modelId={model.id} />}
-          {error && <div className="card error mf-notice" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </>
       )}
     >

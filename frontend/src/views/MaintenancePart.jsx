@@ -16,6 +16,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { partsPath } from "../redirects.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // One catalogue part (#435): its details and indenture level, its structure (the
 // parts it's made of, expand and collapse), the quantities rolled up, and where it's
@@ -60,7 +61,7 @@ export default function MaintenancePart() {
         </>}
         primary={<button onClick={() => setModal({ line: null })}>Add a part to it</button>}
       />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${part.part_number}: the part`}>
 
