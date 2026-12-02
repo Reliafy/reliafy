@@ -15,3 +15,7 @@ A small label: 12px sans, sentence case, 6px radius (`radius-md`). Colour only w
 `tone`, `dot` (a CSS colour: a small dot before the text, e.g. a distribution's chart colour), `onClick` (renders a `<button>` — an editable value such as a decision), `className`, children (the words).
 
 The words carry the meaning; colour only reinforces it.
+
+## Planned: a status variant
+
+A `status` variant (planned) will show a record's state (Draft, Active, Retired, an RCM study's stage) the one way, so `RcmStatusBadge`, `maint-badge` (a pill radius), `td-pill`, raw `chip chip-*` markup and the one-off chip classes can go. Until it's built, use `Chip` with a `tone`; never add a new badge class. See `../consolidation.md` (role 16).

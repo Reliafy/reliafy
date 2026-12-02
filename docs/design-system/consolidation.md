@@ -1,0 +1,185 @@
+# One component per job: what to use, and what to retire
+
+A review of the frontend (December 2026) found the same job done by several hand-made class families. This page lists, for each job, **the one shared component or rule to use**, the duplicates to move off it, and where the work stands. It's the list the README's "One component per job" rule points at: before building any UI, find the job here and use what it names.
+
+- **Status:** `done` (one way left, guarded or checked), `in progress` (being built now), `planned` (the target is agreed; the component or the move hasn't happened yet).
+- **Planned components** have a guideline stub in `components/` marked "Planned: not built yet". Until one is built, use the nearest existing shared component and don't add another one-off.
+- **Sizes** are rough: small (a few files), medium (tens of files), large (most of the app).
+- When you touch a file that holds a listed duplicate, move that spot onto the shared component, or say in the PR why not.
+
+## Order of work
+
+1. **Number and bound formatting** (role 6). Different locales and bound wordings can show a wrong or misleading number, so this is a correctness issue and comes first.
+2. **Quick merges:** loading (5), toasts (19), segmented and toggle groups (20), search boxes (23), and the maintenance trees (9, `NestedList`).
+3. **Errors and empty states** (2, 4).
+4. **Fields and tables** (1, 3).
+5. **Then the rest**, in the order below.
+
+## Detail panels and card sections: `in progress`
+
+- **Use:** `Panel` (see [`components/panel.md`](components/panel.md), added in its own change).
+- **Retire:** hand-built detail-panel heads, key-fact grids and card sections.
+
+## The jobs
+
+### 1. Form fields: `planned` (priority 4)
+
+- **Use:** `Field` with `TextInput` / `TextArea` / `Select` (existing), plus a `compact` size (planned). A number with a unit is always `QuantityInput`, or `InputGroup` for a non-numeric addon.
+- **Retire:** the field families `login-field` (used app-wide, not just at sign-in), `param-field` (RBD, fixed width), `dist-field`, `sg-field`, `rbd-cost-field`, `calc-row-label`, `ft-field`, `lsa-field`, `rsw-field`, `ds-field`, `fcd-field`; raw `<input>` and `<textarea>` in forms; `PercentField`'s own "%" suffix; the hand-made unit spans `cov-unit`, `rbd-plan-with-suffix`, `xcn-unit`.
+- **Size:** large.
+
+### 2. Inline errors, warnings and callouts: `planned` (priority 3)
+
+- **Use:** `LoadFailed` for a failed load (existing); `Field`'s `error` for a field (existing); `NoticeBanner` for an app-wide notice (existing); `Callout` (a box, `tone` danger, warning or info) and `InlineError` (one line of text) for everything else (planned, [`components/Callout.md`](components/Callout.md)).
+- **Retire:** `card error` (often a load error, often without `role="alert"`), bare `.error`, `calc-warn`, `detail-note warn`, `xcn-warning`, `mf-notice`, `muted-line warn`; the text-only `combo-err`, `confirm-error`, `rbd-*-error`, `lp-error`, `td-error`, `rc-error`; `.chat-error` (defined twice with different rules).
+- **Size:** medium.
+
+### 3. Tables: `planned` (priority 4)
+
+- **Use:** two table styles (planned): **record** (a list of things: names left, quiet header) and **numbers** (figures to compare: right-aligned, tabular numerals), with a `numeric` column modifier. A tree with columns stays `TreeTable`.
+- **Retire:** the base styles `lib-table`, `calc-table`, `mini-table`, `ml-params`, `preview-table`; about 30 one-off table classes; the div grids `pk-table`, the RCM study tree grid and `TreePane`'s own cells.
+- **Size:** large.
+
+### 4. Empty states: `planned` (priority 3)
+
+- **Use:** `EmptyState` (planned, [`components/EmptyState.md`](components/EmptyState.md)), grown from `TabLanding` and `SectionEmpty`; an `inline` form for a small spot.
+- **Retire:** `RbdEmptyState`, `.empty` / `card empty`, and the one-offs `home-none`, `fr-empty`, `ds-part-empty`, `rsw-empty`, `tp-empty`, `team-empty`, `chat-empty` and about 30 more.
+- **Size:** medium.
+
+### 5. Loading: `planned` (priority 2)
+
+- **Use:** `Loading` (existing; `inline`, `as="p"`, `label`).
+- **Retire:** hand-written "Loading …" paragraphs styled with `lib-date`, `muted-line`, `rim-tquiet`, `dsp-quiet`, `sg-note`, `card empty`, `chat-empty-head`; the `rbd-save-spin` spinner.
+- **Size:** small.
+
+### 6. Number, unit and bound formatting: `planned` (priority 1, correctness)
+
+- **Use:** `format.js` for every number shown (`formatNumber`, `formatPercent`, `formatChanceSig`, `formatWithUnit`, …), in its one locale; `levels.js` for the level (`LEVEL_TEXT`, `levelPct`, `ciPct`, `ruleBound`). Two helpers are planned in `format.js`: `formatBound(value, {lower, upper}, {side, level, unit})` and `formatRange(lo, hi, fmt)`, which write the one bound wording in the README.
+- **Retire:** direct `toPrecision(` calls; the local `sig`, `fmt`, `fmtT`, `fmtLife`, `num` helpers (about 40); every `toLocaleString` with "en-AU", "en-GB", "en-US" or no locale at all (a German browser shows "1.234" for one thousand two hundred and thirty-four); hard-coded "90%" where `LEVEL_TEXT` exists; the other bound wordings ("X (90% two-sided A–B)", "(≥ X at 90%, one-sided)", "X (two-sided A–B)", …).
+- **Size:** medium.
+
+### 7. Muted text: `planned` (priority 5)
+
+- **Use:** two utility classes (planned): `.text-secondary` (body size, `text-secondary` colour) and `.text-meta` (13px `small` style, `text-secondary`).
+- **Retire:** `lib-date` used as general muted text, `muted`, `muted-line`, `hint`, `rim-tquiet` (an RCM class used across the app), `td-quiet`, `mf-note`, `rs-note`, `ds-hint`.
+- **Size:** medium.
+
+### 8. Headings and page headers: `planned` (priority 5)
+
+- **Use:** `PageHeader` on every page (existing); `CardHeader` and `Section` for headings in a card (existing); a small link button is `Button` with `variant="link"` and `size="sm"` (`.link.sm`, existing).
+- **Retire:** about 77 heading classes (`mf-card-title`, `lib-h`, `ml-h`, `demo-h`, …); hand-built page headers and breadcrumbs (AltNewPage, RecurrentNewPage, DegradationNewPage, ReliabilityAgent, ApiDocsPage, StrategyAnalysisPage, ComingSoon, PublicLibraryPage); the breadcrumbs `tt-crumb`, `rw-crumbs`, `rsw-crumbs`; `crumb-link` used as a small link button in maintenance files.
+- **Size:** medium.
+
+### 9. Tree views: `planned` (priority 2 for the maintenance trees, then 5)
+
+- **Use:** `TreeTable` / `TreePane` (existing) for a tree with columns; `NestedList` (planned, [`components/NestedList.md`](components/NestedList.md)) for a plain editable tree; `PositionTreePicker` (planned, [`components/PositionTreePicker.md`](components/PositionTreePicker.md)) to pick where something moves or merges to.
+- **Retire:** the three copy-paste `maint-node` trees (ItemClasses, Conditions, Structure) first; then the move and merge pickers in PointMoveModal, RcmMoveModal and MergeAssetPane; `RcmTree`; the fault tree outline; the second "open to level" control; the six chevron styles; last, `RcmStudyWorksheet`'s own virtualised tree moves onto `TreeTable`.
+- **Size:** small (the maintenance trees) to large (the worksheet).
+
+### 10. Row actions: `planned` (priority 5)
+
+- **Use:** the rule already in the README: a list row's actions are one ⋯ (`RowActions`, `RowMenu`, `MoreMenu`; existing).
+- **Retire:** inline Edit, Remove and Delete buttons in list rows (about 18 files); `act del` icon buttons.
+- **Size:** medium.
+
+### 11. Modals: `planned` (priority 5)
+
+- **Use:** `Modal` (existing), `useConfirm` for a confirmation (existing), and `FormModal` for every form in a dialog, moved from `MaintenanceParts.jsx` to `components/ui/` (planned).
+- **Retire:** modals that hand-roll their own busy state, error line and footer (about 25); the separate delete modals; inline confirms `rw-pdf-confirm`, `maint-confirm`, `chat-confirm`.
+- **Size:** medium.
+
+### 12. Stepper and the new-model wizard: `planned` (priority 5)
+
+- **Use:** `Stepper` (planned, [`components/Stepper.md`](components/Stepper.md)), probably inside a shared fit-wizard shell.
+- **Retire:** the `.steps` stepper copied in FitFlow, AltNewPage, RecurrentNewPage and DegradationNewPage; `fr-step`.
+- **Size:** medium.
+
+### 13. Drop zones: `planned` (priority 5)
+
+- **Use:** `DropZone` (planned, [`components/DropZone.md`](components/DropZone.md)).
+- **Retire:** eight inline drag-and-drop copies (their keyboard support and drag state differ); plain file inputs (about 15).
+- **Size:** small to medium.
+
+### 14. Key figures: `planned` (priority 5)
+
+- **Use:** `StatTile` (planned, [`components/StatTile.md`](components/StatTile.md)), taken out of `ResultSummary`, which keeps using it.
+- **Retire:** `.stats` / `.stat`, `calc-answer`, `alt-metric`, `rbd-answer-*`, `gof-metrics-card` and about 10 big-number one-offs.
+- **Size:** medium.
+
+### 15. Charts: `planned` (priority 5)
+
+- **Use:** `Plot` with the role helpers in `plotTheme.js` for every trace (existing); `ProbabilityPlot` (gaining several series), `SurvivalPlot`, `ChartPair`, `PlotCard`.
+- **Retire:** raw traces that skip the helpers (about 88); AltResultView's own probability plot; hand-built `tonexty` bands; legend placements other than the README's; CSS bar charts.
+- **Size:** medium.
+
+### 16. Chips: `planned` (priority 5)
+
+- **Use:** `Chip` (existing), with a `status` variant (planned) for a record's state; `ProTag`.
+- **Retire:** raw `chip chip-*` markup; `maint-badge` (a pill radius); `td-pill`; about 12 one-off chip classes. `RcmStatusBadge` becomes a `Chip` status.
+- **Size:** small to medium.
+
+### 17. Saved-record pickers: `planned` (priority 5)
+
+- **Use:** `SavedRecordList` (planned, [`components/SavedRecordList.md`](components/SavedRecordList.md)).
+- **Retire:** the `evidence-picker` radio list re-made in ModelTable (three places), RcmStudyEvidencePicker and EvidencePicker.
+- **Size:** medium.
+
+### 18. Icon and close buttons: `planned` (priority 5)
+
+- **Use:** `IconButton` (planned, [`components/IconButton.md`](components/IconButton.md)) on the control-height tokens.
+- **Retire:** `tp-icon-btn` (defined three times), `rw-x` (30px, off the control grid), `rbd-icon-btn`, `chat-iconbtn`, `modal-close` and about 8 more.
+- **Size:** small to medium.
+
+### 19. Toasts: `planned` (priority 2)
+
+- **Use:** `Toast` (planned, [`components/Toast.md`](components/Toast.md)), grown from `DeletedToast`.
+- **Retire:** `.rcm-toast` (rule for rule the same as `.undo-toast`), `.undo-toast` as its own class, `pred2-toast`, `rbd-tb-flash`.
+- **Size:** small.
+
+### 20. Segmented and toggle groups: `planned` (priority 2)
+
+- **Use:** `SegmentedControl` (existing; icons planned) to switch a view, `ChoiceChips` for a saved value from a few, `Switch` for a setting that applies at once, and `ChoiceTile` (planned, [`components/ChoiceTile.md`](components/ChoiceTile.md)) for a large choice with a line of explanation.
+- **Retire:** hand-built button groups in SignalsPanel, LibraryPages, DataModelPage, OutlineBits, TreeControlsMenu and TreePane (icons); the tile styles `option-tile`, `ds-choice`, `role-option`, `redundancy-choice`, `evidence-option`.
+- **Size:** small.
+
+### 21. Fold and disclosure: `planned` (priority 5)
+
+- **Use:** `Fold` (existing), `ResultDetails` for "more detail" under a result, `ClampLines` for long text.
+- **Retire:** native `<details>` (about 45); RcmNotes' own copy of `ClampLines`.
+- **Size:** small to medium.
+
+### 22. ⋯ menus: `planned` (priority 5)
+
+- **Use:** `RowMenu` as the one renderer; `OverflowMenu` rebuilt on it (planned), so both behave the same.
+- **Retire:** the three hand-built `ovm-menu` popovers in RbdEditor; TreeControlsMenu's own menu.
+- **Size:** small to medium.
+
+### 23. Search boxes: `planned` (priority 2)
+
+- **Use:** `ListSearch` (existing).
+- **Retire:** raw `type="search"` inputs with their own classes (about 12).
+- **Size:** small.
+
+### 24. Toolbars and action rows: `planned` (priority 5, low)
+
+- **Use:** a `.button-row` utility for a row of buttons, and a `FilterBar` for a list's filters (both planned).
+- **Retire:** the `*-actions` / `*-foot` classes (about 119) and `*-filters` / `*-bar` classes (about 56), as their files are touched.
+- **Size:** medium.
+
+### 25. Small items: `planned` (priority 5)
+
+- **Back links:** one glyph, `‹` (the README's disclosure family), never `←`.
+- **"?" tips:** `HelpLink` for a page's guide; one reference tip (`RefLink`) for a term. Retire `psec-tip` and hand-made `ref-link`; delete the unused `.help-q`.
+- **Pagination:** one pager and one "Show more" button.
+- **Dates:** one date wrapper; a missing date shows "—".
+- **Size:** small.
+
+## Already one way: `done`
+
+- **Tabs:** `Tabs` (`HeaderTabs` wraps it), guarded by `guardTabs.test.js`.
+- **Selects:** `Select`, guarded by `npm run lint:js`.
+- **Dates and times:** `DateTimeInput`.
+- **Confirmations:** the `useConfirm` dialog API.
+- **Colours:** tokens only, guarded by `npm run lint:css` (no raw hex).
+
+The px and rem baseline in `frontend/stylelint-baseline.json` (about 3,650 counted spots, nearly half in `index.css`) comes down as these moves land; a file's count only goes down.
