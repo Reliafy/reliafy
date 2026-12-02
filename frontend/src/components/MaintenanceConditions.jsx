@@ -18,6 +18,7 @@ import { classesPath } from "../redirects.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
 
 // ---- on a location, position or item ----------------------------------------------------------
 
@@ -38,11 +39,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
     try { await setTargetCondition(target.id, body); onChanged(); } catch (e) { setError(e.message); }
   };
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Conditions</h2>
-        <button className="secondary" onClick={() => setModal({})}>Add a condition</button>
-      </div>
+    <Panel.Section title="Conditions" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
       {error && <div className="card error">{error}</div>}
       {applied.length + excluded.length === 0 ? (
         <p className="lib-date">{emptyText || `Nothing recorded. Say what ${target.name} is exposed to (outdoors, seawater, a hazardous area, heat): what's inside it takes it too.`}</p>
@@ -87,7 +84,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
       )}
       {modal && <ConditionModal target={target} view={view} entry={modal.entry} onClose={() => setModal(null)}
                                 onDone={() => { setModal(null); onChanged(); }} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -194,16 +191,12 @@ export function ConditionsSection() {
   const empty = data && data.tree.length === 0;
   return (
     <>
-      <section className="card">
-        <div className="maint-head">
-          <h2>Conditions</h2>
-          <div className="maint-row mt-0">
+      <Panel.Section title="Conditions" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
             <button className="secondary" onClick={() => setModal("import")}>Import</button>
             {!empty && <button className="secondary" onClick={() => download("csv")}>Export CSV</button>}
             {!empty && <button className="secondary" onClick={() => download("json")}>Export JSON</button>}
             <button onClick={() => setModal({ create: null })}>New condition</button>
-          </div>
-        </div>
+          </div></>}>
         {error && <div className="card error">{error}</div>}
         {data === null ? <Loading /> : empty ? (
           <p className="lib-date">
@@ -216,7 +209,7 @@ export function ConditionsSection() {
             {data.tree.map((n) => <ConditionNode key={n.id} node={n} selected={selected} onSelect={setSelected} />)}
           </ul>
         )}
-      </section>
+      </Panel.Section>
       {selected && data && (
         <ConditionPanel key={selected} id={selected} data={data}
                         onChanged={load} onRetired={() => { setSelected(null); load(); }}
@@ -264,16 +257,12 @@ function ConditionPanel({ id, data, onChanged, onRetired, onAddChild }) {
   };
   if (!c) return error ? <LoadFailed what="Couldn't load the condition." error={error} onRetry={load} /> : <section className="card"><Loading /></section>;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>{c.display}</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title={c.display} headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => setModal("edit")}>Edit</button>
           <button className="secondary" onClick={() => setModal("move")}>Move</button>
           <button className="secondary" onClick={onAddChild}>Add a condition inside</button>
           <button className="secondary" onClick={retire}>Retire</button>
-        </div>
-      </div>
+        </div></>}>
       {error && <div className="card error">{error}</div>}
       <dl className="maint-plate">
         <dt>Kind</dt><dd>{conditionKindText(c)}</dd>
@@ -293,7 +282,7 @@ function ConditionPanel({ id, data, onChanged, onRetired, onAddChild }) {
       )}
       {modal === "edit" && <EditConditionModal c={c} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "move" && <MoveConditionModal c={c} data={data} onClose={() => setModal(null)} onDone={changed} />}
-    </section>
+    </Panel.Section>
   );
 }
 

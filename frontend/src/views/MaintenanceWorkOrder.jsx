@@ -24,6 +24,7 @@ import { reportLink } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
+import Panel from "../components/Panel.jsx";
 
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
@@ -71,6 +72,8 @@ export default function MaintenanceWorkOrder() {
         ) : null}
       />
       {error && <div className="card error">{error}</div>}
+      {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
+      <Panel mode="inline" bare className="maint-record" ariaLabel={`Work order ${wo.number}`}>
       {modal === "edit" && <EditWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
       {modal === "cancel" && <CancelWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
       {wo.subject?.kind === "item" && (
@@ -97,7 +100,7 @@ export default function MaintenanceWorkOrder() {
         </div>
       )}
       {!["closed", "cancelled"].includes(wo.status) && (
-        <section className="card">
+        <Panel.Section label="Status">
           <div className="maint-row mt-0">
             <label className="maint-row mt-0 gap-1-5">Status
               <Select value={wo.status} onChange={async (e) => setWo(await setWorkStatus(wo.id, e.target.value))}>
@@ -109,11 +112,10 @@ export default function MaintenanceWorkOrder() {
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
             <button className="crumb-link" onClick={() => setModal("edit")}>Change</button>
           </div>
-        </section>
+        </Panel.Section>
       )}
       {wo.package ? <PackageLines wo={wo} onChanged={setWo} /> : (wo.instructions || wo.checklist.length > 0) && (
-        <section className="card">
-          <div className="maint-head"><h2>Instructions</h2></div>
+        <Panel.Section title="Instructions" headingLevel={2} className="maint-card">
           {wo.instructions && <p style={{ whiteSpace: "pre-wrap" }}>{wo.instructions}</p>}
           {wo.checklist.map((c, i) => (
             <Checkbox key={i} className="maint-row" checked={c.done} disabled={["closed", "cancelled"].includes(wo.status)}
@@ -126,7 +128,7 @@ export default function MaintenanceWorkOrder() {
                         )}
                       </>} />
           ))}
-        </section>
+        </Panel.Section>
       )}
       <NotesCard notes={wo.notes} history={wo.note_history}
                  onAppend={async (text) => setWo(await updateWorkOrder(wo.id, { append_note: text }))} />
@@ -140,10 +142,9 @@ export default function MaintenanceWorkOrder() {
       {wo.status !== "cancelled" && <WorkOrderReadings wo={wo} values={values} setValues={setValues} onRecorded={setWo} />}
 
       {wo.status === "cancelled" ? (
-        <section className="card"><p>Cancelled {fmtDate(wo.closed)}{wo.cancel_reason ? `: ${wo.cancel_reason}` : ""}.</p></section>
+        <Panel.Section label="Cancelled"><p>Cancelled {fmtDate(wo.closed)}{wo.cancel_reason ? `: ${wo.cancel_reason}` : ""}.</p></Panel.Section>
       ) : wo.status === "closed" ? (
-        <section className="card">
-          <div className="maint-head"><h2>What was done</h2></div>
+        <Panel.Section title="What was done" headingLevel={2} className="maint-card">
           {wo.actions.length === 0 ? <p className="lib-date">Closed with no actions recorded.</p> : (
             <ul className="maint-list">
               {wo.actions.map((a) => (
@@ -161,11 +162,12 @@ export default function MaintenanceWorkOrder() {
           )}
           {wo.close_notes && <p className="maint-notes">{wo.close_notes}</p>}
           <FollowUps wo={wo} />
-        </section>
+        </Panel.Section>
       ) : (
         <WorkDoneForm wo={wo} onDone={setWo} readings={readingsToSend(readingRows(wo), values)}
                       onSubmit={(payload) => closeWorkOrder(wo.id, payload)} />
       )}
+      </Panel>
     </div>
   );
 }
@@ -285,15 +287,11 @@ function CostsCard({ wo, onChanged }) {
     ...wo.other_costs.map((e) => ({ id: e.id, what: e.description, detail: "", cost: e.amount })),
   ];
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Labour, parts and costs</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title="Labour, parts and costs" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => { setForm("labour"); setF({}); }}>Log labour</button>
           <button className="secondary" onClick={openPart}>Part used</button>
           <button className="secondary" onClick={() => { setForm("cost"); setF({}); }}>Other cost</button>
-        </div>
-      </div>
+        </div></>}>
       {error && <div className="card error">{error}</div>}
       {form && (
         <div className="maint-action">
@@ -354,6 +352,6 @@ function CostsCard({ wo, onChanged }) {
           </tbody>
         </table>
       )}
-    </section>
+    </Panel.Section>
   );
 }

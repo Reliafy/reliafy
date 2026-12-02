@@ -19,6 +19,7 @@ import { partsPath } from "../redirects.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
 
 // ---- pickers ---------------------------------------------------------------------------
 
@@ -91,14 +92,10 @@ export function ItemKindCard({ item, kinds, onChanged }) {
   // Always shown (#1011): an item's class can be made here, with no Classes page visit first.
   const other = Object.entries(item.other_attributes || {});
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>What it is</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title="What it is" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => setModal("kind")}>Class, model and maker</button>
           {item.item_class && item.attributes.length > 0 && <button onClick={() => setModal("values")}>Fill in attributes</button>}
-        </div>
-      </div>
+        </div></>}>
       <dl className="maint-plate">
         <dt>Item class</dt>
         <dd>{item.item_class ? <>{item.item_class.display}
@@ -122,7 +119,7 @@ export function ItemKindCard({ item, kinds, onChanged }) {
                                           onDone={(d) => { setModal(null); onChanged(d); }} />}
       {modal === "values" && <AttributesModal item={item} onClose={() => setModal(null)}
                                               onDone={(d) => { setModal(null); onChanged(d); }} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -281,17 +278,13 @@ export function ItemClassesSection() {
   const empty = data && data.tree.length === 0;
   return (
     <>
-      <section className="card">
-        <div className="maint-head">
-          <h2>Item classes</h2>
-          <div className="maint-row mt-0">
+      <Panel.Section title="Item classes" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
             <button className="secondary" onClick={() => setModal("starter")}>Starter taxonomy</button>
             <button className="secondary" onClick={() => setModal("import")}>Import</button>
             {!empty && <button className="secondary" onClick={() => download("csv")}>Export CSV</button>}
             {!empty && <button className="secondary" onClick={() => download("json")}>Export JSON</button>}
             <button onClick={() => setModal({ create: null })}>New class</button>
-          </div>
-        </div>
+          </div></>}>
         {error && <div className="card error">{error}</div>}
         {data === null ? <Loading /> : empty ? (
           <p className="lib-date">
@@ -310,7 +303,7 @@ export function ItemClassesSection() {
             </ul>
           </>
         )}
-      </section>
+      </Panel.Section>
       {selected && data && (
         <ItemClassPanel key={selected} id={selected} data={data}
                         onChanged={load} onRetired={() => { setSelected(null); load(); }}
@@ -342,17 +335,13 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
   };
   if (!c) return error ? <LoadFailed what="Couldn't load the item class." error={error} onRetry={load} /> : <section className="card"><Loading /></section>;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>{c.display}</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title={c.display} headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => setModal("edit")}>Edit</button>
           <button className="secondary" onClick={() => setModal("attributes")}>Attributes</button>
           <button className="secondary" onClick={() => setModal("move")}>Move</button>
           <button className="secondary" onClick={onAddChild}>Add a class inside</button>
           <button className="secondary" onClick={retire}>Retire</button>
-        </div>
-      </div>
+        </div></>}>
       {error && <div className="card error">{error}</div>}
       <dl className="maint-plate">
         {c.code && <><dt>Code</dt><dd>{c.code}</dd></>}
@@ -389,7 +378,7 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
       {modal === "edit" && <EditClassModal c={c} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "attributes" && <ClassAttributesModal c={c} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "move" && <MoveClassModal c={c} data={data} onClose={() => setModal(null)} onDone={changed} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -538,14 +527,10 @@ export function ManufacturersCard() {
   useEffect(() => load(), [load]);
   const done = () => { setModal(null); load(); };
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Manufacturers</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title="Manufacturers" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           {makers?.length > 0 && <button className="secondary" onClick={() => setModal("link")}>Link by name</button>}
           <button onClick={() => setModal("new")}>Add a manufacturer</button>
-        </div>
-      </div>
+        </div></>}>
       {error && <div className="card error">{error}</div>}
       {makers === null ? <Loading /> : makers.length === 0 ? (
         <p className="lib-date">Optional. A register of makers and the names they go by (KSB, K.S.B., KSB SE &amp; Co. KGaA), so
@@ -572,7 +557,7 @@ export function ManufacturersCard() {
       {modal?.edit && <MakerModal maker={modal.edit} onClose={() => setModal(null)} onDone={done} />}
       {modal?.merge && <MergeMakerModal maker={modal.merge} makers={makers} onClose={() => setModal(null)} onDone={done} />}
       {modal === "link" && <LinkByNameModal onClose={() => setModal(null)} onDone={done} />}
-    </section>
+    </Panel.Section>
   );
 }
 

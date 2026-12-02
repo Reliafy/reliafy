@@ -11,6 +11,7 @@ import { money, periodLabels } from "../maintenanceForecast.js";
 import { SERVICE_LEVELS, levelText, overText, riskText, saveText, stockingCsv, windowText } from "../sparesPlan.js";
 import { orderLines, splitText } from "../sparesYear.js";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import Fold from "./ui/Fold.jsx";
 
 const blank = (v) => v === null || v === undefined || v === "";
 const num = (v) => (blank(v) ? null : Number(v));
@@ -130,8 +131,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
           <p data-testid="spares-summary">{chosen.stocking.summary}</p>
           <SparesWhatIf curve={chosen.stocking.risk_curve} unit={chosen.unit} initial={chosen.stocking.hold}
                   over={overText(chosen.stocking.repairable, chosen.stocking.review_days)} idPrefix="class" />
-          <details>
-            <summary className="lib-date">Stock to hold by {data.period} ({chosen.part.part_number})</summary>
+          <Fold title={`Stock to hold by ${data.period} (${chosen.part.part_number})`}>
             <div className="maint-scroll"><table className="lib-table">
               <thead><tr><th>{data.period[0].toUpperCase() + data.period.slice(1)} starting</th><th>Expected use that {data.period}</th><th>Hold</th><th>Reorder at</th></tr></thead>
               <tbody>
@@ -145,7 +145,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
                 ))}
               </tbody>
             </table></div>
-          </details>
+          </Fold>
         </>
       )}
       <div className="maint-row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>

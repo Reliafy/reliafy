@@ -19,6 +19,9 @@ import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Radio, Select } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
+import usePhone from "../usePhone.js";
 
 // One failure report, in the Failure reports tab in place of the list: its
 // stage on the loop (Reported › Investigating › Corrective action › Verifying
@@ -40,19 +43,14 @@ function failText(e) {
     ? "Couldn't save. Check your connection and try again." : msg;
 }
 
-// A card of the loop that folds: open when its stage is the current one (or
+// A card of the loop that folds (a Panel section): open when its stage is the current one (or
 // toggled), its one-line summary in the heading while folded.
 function Fold({ id, title, summary, open, onToggle, children, className = "" }) {
   return (
-    <section className={`card td-card fr-card${open ? " is-open" : ""} ${className}`.trim()}>
-      <h3 className="fr-card-h">
-        <button type="button" className="fr-fold" aria-expanded={open} aria-controls={`fr-${id}`} onClick={() => onToggle(id)}>
-          <span className="fr-fold-arrow" aria-hidden="true">{open ? "▾" : "▸"}</span> {title}
-        </button>
-        {!open && summary && <span className="lib-date fr-card-sum">{summary}</span>}
-      </h3>
-      {open && <div id={`fr-${id}`}>{children}</div>}
-    </section>
+    <Panel.Section id={`fr-${id}`} title={title} summary={summary} open={open} onToggle={() => onToggle(id)}
+                   className={`fr-card ${className}`.trim()}>
+      {children}
+    </Panel.Section>
   );
 }
 
@@ -98,12 +96,12 @@ function Investigation({ report, editable, onSave, busy }) {
   if (!editable) {
     if (!inv) return <p className="lib-date">Not investigated.</p>;
     return (
-      <dl className="td-facts">
-        {inv.notes && <div><dt>Notes</dt><dd className="fr-pre">{inv.notes}</dd></div>}
-        <div><dt>Root cause</dt><dd>{[rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": ") || <span className="lib-date">Not said</span>}</dd></div>
-        {inv.whys?.length > 0 && <div><dt>The whys</dt><dd><ol className="fr-whys-read">{inv.whys.map((w, i) => <li key={i}>{w}</li>)}</ol></dd></div>}
-        {inv.on && <div><dt>Recorded</dt><dd className="lib-date">{fmtDate(inv.on)}{inv.by ? ` by ${inv.by}` : ""}</dd></div>}
-      </dl>
+      <Panel.Facts label="Investigation" facts={[
+        inv.notes && { key: "notes", label: "Notes", value: <span className="fr-pre">{inv.notes}</span> },
+        { key: "cause", label: "Root cause", value: [rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": ") || "Not said" },
+        inv.whys?.length > 0 && { key: "whys", label: "The whys", value: <ol className="fr-whys-read">{inv.whys.map((w, i) => <li key={i}>{w}</li>)}</ol> },
+        inv.on && { key: "on", label: "Recorded", value: fmtDate(inv.on), bound: inv.by ? `by ${inv.by}` : null },
+      ]} />
     );
   }
   const setWhy = (i, v) => setWhys((w) => w.map((x, j) => (j === i ? v : x)));
@@ -314,11 +312,11 @@ function Verification({ report, editable, today, onSave, busy }) {
           </div>
         </div>
       ) : v ? (
-        <dl className="td-facts">
-          <div><dt>Result</dt><dd>{resultLabel(v.result)}</dd></div>
-          <div><dt>Checked on</dt><dd>{fmtDate(v.verified_on)}{v.by ? <span className="lib-date"> by {v.by}</span> : null}</dd></div>
-          {v.notes && <div><dt>Notes</dt><dd>{v.notes}</dd></div>}
-        </dl>
+        <Panel.Facts label="Verification" facts={[
+          { key: "result", label: "Result", value: resultLabel(v.result) },
+          { key: "on", label: "Checked on", value: fmtDate(v.verified_on), bound: v.by ? `by ${v.by}` : null },
+          v.notes && { key: "notes", label: "Notes", value: v.notes },
+        ]} />
       ) : <p className="lib-date">Not verified.</p>}
     </>
   );
@@ -404,6 +402,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const [editing, setEditing] = useState(false);
   const [folds, setFolds] = useState({});
   const heading = useRef(null);
+  const phone = usePhone();
 
   const load = useCallback(() => {
     setError(null);
@@ -458,21 +457,19 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
     run(() => setFailureReportStatus(report.id, { status }), `Now ${statusLabel(status).toLowerCase()}.`);
   };
 
+  // A wide Panel in place of the list (a sheet on a phone): × (‹ Back on a phone) and Esc go back to
+  // the list.
+  const mode = panelMode({ phone, expanded: true });
+  const frame = { mode, legacyClass: "", className: "fr-detail", kind: "Failure report", onClose: onBack, closeLabel: "Back to all reports" };
   if (error) {
     return (
-      <div className="fr-detail">
-        <button type="button" className="secondary sm fr-back" onClick={onBack}>‹ All reports</button>
+      <Panel {...frame} ariaLabel="Failure report">
         <p className="lib-date">Couldn't load the report: {error} <button type="button" className="link" onClick={load}>Try again</button></p>
-      </div>
+      </Panel>
     );
   }
   if (!report) {
-    return (
-      <div className="fr-detail">
-        <button type="button" className="secondary sm fr-back" onClick={onBack}>‹ All reports</button>
-        <Loading />
-      </div>
-    );
+    return <Panel {...frame} ariaLabel="Failure report"><Loading /></Panel>;
   }
 
   const open = isOpen(report.status);
@@ -493,47 +490,45 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const above = (p.path || []).filter((x) => x.id !== p.id).map((x) => x.name);
   const path = [...above, p.name].filter(Boolean).join(" › ");
 
-  return (
-    <div className="fr-detail" aria-busy={busy || undefined}>
-      <div className="fr-detail-top">
-        <button type="button" className="secondary sm fr-back" onClick={onBack}>‹ All reports</button>
-        {message && <p className={`fr-msg ${message.tone}`} role="status">{message.text}</p>}
-      </div>
-      <h2 className="fr-h2"><span ref={heading} tabIndex={-1}><span className="fr-label">{report.label}</span> {report.title}</span>
-        <span className={`td-pill st-${report.status}`}>{statusLabel(report.status)}</span>
-      </h2>
-      <Stepper status={report.status} onMove={move} busy={busy || !!viewOnly} />
-      {report.status === "rejected" && report.rejected && (
-        <p className="fr-signoff maint-overdue">
-          {signOffText("Rejected", report.rejected, fmtDate)}
-          {report.rejected.duplicate_of && <span className="lib-date"> · a duplicate of another report</span>}
-        </p>
-      )}
-      {report.status === "closed" && report.closed && <p className="fr-signoff td-ok">{signOffText("Closed", report.closed, fmtDate)}</p>}
-      {report.status === "no_fault_found" && report.no_fault_found && (
-        <p className="fr-signoff">
-          {signOffText("No fault found", report.no_fault_found, fmtDate)}
-          {report.no_fault_found.tested_with && <span className="lib-date"> · tested with {report.no_fault_found.tested_with}</span>}
-          <span className="lib-date"> · kept as a removal, not a failure</span>
-        </p>
-      )}
-      {viewOnly && <p className="lib-date">{viewOnly}</p>}
+  const signoff = report.status === "rejected" && report.rejected ? (
+    <span className="fr-signoff maint-overdue">
+      {signOffText("Rejected", report.rejected, fmtDate)}
+      {report.rejected.duplicate_of && <span className="lib-date"> · a duplicate of another report</span>}
+    </span>
+  ) : report.status === "closed" && report.closed ? <span className="fr-signoff td-ok">{signOffText("Closed", report.closed, fmtDate)}</span>
+    : report.status === "no_fault_found" && report.no_fault_found ? (
+      <span className="fr-signoff">
+        {signOffText("No fault found", report.no_fault_found, fmtDate)}
+        {report.no_fault_found.tested_with && <span className="lib-date"> · tested with {report.no_fault_found.tested_with}</span>}
+        <span className="lib-date"> · kept as a removal, not a failure</span>
+      </span>
+    ) : null;
+  const fm = report.failure_mode;
 
-      <section className="card td-card fr-card">
-        <h3 className="fr-card-h">Facts
-          {editable && <button type="button" className="secondary sm" onClick={() => setEditing(true)}>Edit…</button>}
-        </h3>
-        {report.description && <p className="fr-pre">{report.description}</p>}
-        <dl className="td-facts">
-          <div><dt>When</dt><dd>{fmtDate(report.occurred_on)}<span className="lib-date"> · reported {fmtDate(report.filed_on)}</span></dd></div>
-          <div><dt>Who found it</dt><dd>{report.found_by || <span className="lib-date">Not said</span>}</dd></div>
-          <div><dt>Position</dt><dd>{path || p.name || "—"}</dd></div>
-          <div><dt>Item</dt><dd>{itemText(report.item) || <span className="lib-date">None: nothing was fitted at this position at the time</span>}</dd></div>
-          <div><dt>Failure mode</dt><dd>{report.failure_mode ? <>{report.failure_mode.text}{report.failure_mode.on && <span className="lib-date"> (analysed on {report.failure_mode.on.name})</span>}{report.failure_mode.ad_hoc && <span className="lib-date"> (not in the RCM)</span>}</> : <span className="lib-date">Not known</span>}</dd></div>
-          <div><dt>Consequence</dt><dd>{consequenceLabel(report.consequence)}</dd></div>
-        </dl>
-        {lifeDataText(report.life_data, fmtDate) && <p className="lib-date">{lifeDataText(report.life_data, fmtDate)}</p>}
-      </section>
+  return (
+    <Panel {...frame} busy={busy} ariaLabel={`Failure report ${report.label}`} where={p.name || ""}
+           title={<><span className="fr-label">{report.label}</span> {report.title}</>} headingRef={heading}
+           status={<span className={`td-pill st-${report.status}`}>{statusLabel(report.status)}</span>}
+           sub={message ? <span className={`fr-msg ${message.tone}`} role="status">{message.text}</span> : null}
+           answer={signoff}
+           actions={editable ? <button type="button" className="secondary sm" onClick={() => setEditing(true)}>Edit…</button> : null}
+           facts={[
+             { key: "when", label: "When", value: fmtDate(report.occurred_on), bound: `reported ${fmtDate(report.filed_on)}` },
+             { key: "who", label: "Who found it", value: report.found_by || "Not said" },
+             { key: "position", label: "Position", value: path || p.name || "—" },
+             { key: "item", label: "Item", value: itemText(report.item) || "None", bound: itemText(report.item) ? null : "nothing was fitted at this position at the time" },
+             { key: "mode", label: "Failure mode", value: fm ? fm.text : "Not known",
+               bound: fm ? [fm.on && `analysed on ${fm.on.name}`, fm.ad_hoc && "not in the RCM"].filter(Boolean).join(" · ") || null : null },
+             { key: "consequence", label: "Consequence", value: consequenceLabel(report.consequence) },
+           ]}>
+      <Stepper status={report.status} onMove={move} busy={busy || !!viewOnly} />
+      {viewOnly && <p className="lib-date">{viewOnly}</p>}
+      {(report.description || lifeDataText(report.life_data, fmtDate)) && (
+        <Panel.Section className="fr-card">
+          {report.description && <p className="fr-pre">{report.description}</p>}
+          {lifeDataText(report.life_data, fmtDate) && <p className="lib-date">{lifeDataText(report.life_data, fmtDate)}</p>}
+        </Panel.Section>
+      )}
 
       <Fold id="investigation" title="Investigation" summary={invSummary} open={!isFolded("investigation")} onToggle={toggle}>
         <Investigation report={report} editable={editable} busy={busy}
@@ -581,20 +576,19 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                            report.item?.id && report.item.exists !== false ? { id: report.item.id, kind: "Item", name: report.item.name } : null,
                          ].filter(Boolean)} />
 
-      <section className="card td-card fr-card">
-        <h3>History</h3>
+      <Panel.Section title="History" count={historyRows(report.history).length || null} fold={false} className="fr-card">
         <ul className="td-list fr-history">
           {historyRows(report.history).map((h, i) => (
             <li key={i}><span className="lib-date">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
           ))}
         </ul>
-      </section>
+      </Panel.Section>
 
       {editing && (
         <NewFailureReportModal positionId={p.id} positionName={p.name} today={today} report={report}
                                onClose={() => setEditing(false)}
                                onDone={(view) => { setEditing(false); setReport(view); say("Saved."); }} />
       )}
-    </div>
+    </Panel>
   );
 }

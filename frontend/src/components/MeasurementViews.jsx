@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { getMeasurementPoint, listSignalChannels, updateMeasurementPoint } from "../api.js";
 import { isNotFound } from "./loadFailed.js";
 import Chip from "./ui/Chip.jsx";
+import Panel from "./Panel.jsx";
 import Plot from "./Plot.jsx";
 import ReadingsTable from "./ReadingsTable.jsx";
 import { Field, FormModal, today as workspaceToday } from "./MaintenanceParts.jsx";
@@ -25,8 +26,8 @@ import { Select } from "./ui/Controls.jsx";
 
 // A measuring point, or a sensor channel, open in full inside the Explorer's
 // Measurements tab (?tab=measurements&point=<id> or &channel=<id>): the tree
-// stays on the left with its position picked, and the panel shows, under a
-// "← Measurements" link back to the list, what used to be the point's own page:
+// stays on the left with its position picked, and the row's Panel (MeasSide: its head names it and
+// gives the way back) shows what used to be the point's own page, as key-fact rows and sections:
 // its latest reading against its limits with one state chip, a chart of its
 // readings with the alarm limits, its rate or trend and the dates that follow,
 // then every recent reading with a ⋯ menu each (Correct…, Void). Add reading…,
@@ -89,10 +90,6 @@ export function LimitsModal({ point, onClose, onDone }) {
   );
 }
 
-const Back = ({ onBack }) => (
-  <button type="button" className="link mv-back" onClick={onBack}>← Measurements</button>
-);
-
 function ReadingsChart({ point }) {
   const { points, limits, step, range } = useMemo(() => chartData(point, workspaceToday()), [point]);
   if (points.length < 2) {
@@ -143,7 +140,7 @@ export function pointViewMenu(point, { onRead, onLimits, onMove }) {
   ].filter(Boolean);
 }
 
-export function PointView({ id, onBack, onMenu = null, onChanged }) {
+export function PointView({ id, onMenu = null, onChanged }) {
   // Work management off (workManagement.js): no alarm work order, no links to one.
   const workOrders = useWorkManagementOn();
   const [point, setPoint] = useState(null);
@@ -162,14 +159,13 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
   if (error && !point) {
     return (
       <div className="td-tab-page mv-view">
-        {onBack && <Back onBack={onBack} />}
         <div className={"card load-failed" + (isNotFound(error) ? "" : " error")} role={isNotFound(error) ? "status" : "alert"}>
           {isNotFound(error) ? "Measuring point not found. It may have been deleted, or the link may be mistyped." : `Couldn't load the point: ${error}`}
         </div>
       </div>
     );
   }
-  if (!point) return <div className="td-tab-page mv-view">{onBack && <Back onBack={onBack} />}<Loading /></div>;
+  if (!point) return <div className="td-tab-page mv-view"><Loading /></div>;
 
   const today = workspaceToday();
   const state = pageState(point, today);
@@ -185,90 +181,39 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
 
   return (
     <div className="td-tab-page mv-view">
-      {onBack && <Back onBack={onBack} />}
-      <h3 className="mv-name">{point.name}</h3>
+      
       <p className="lib-date mv-meta">{pointMeta(point)}</p>
       {moved && <p className="lib-date" role="status">{moved}</p>}
       {error && <div className="card error">{error}</div>}
 
-      <div className="mp-facts" role="group" aria-label="Latest reading and limits">
-        <div className="mp-fact">
-          <span className="mp-fact-label">{isSetting(point) ? "Set to" : "Latest"}</span>
-          <span className="mp-fact-value">{point.reading != null ? `${numberText(point.reading)}${unit}` : "No reading yet"}</span>
-          {latestWhen && <span className="lib-date">{latestWhen}</span>}
-        </div>
-        {isSetting(point) && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Allowed range</span>
-            <span className="mp-fact-value">{rangeFact(point).text}</span>
-            <span className="lib-date">{rangeFact(point).detail}</span>
-          </div>
-        )}
-        {point.kind === "condition" && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Alarm limits</span>
-            <span className="mp-fact-value">
-              {noLimits ? "None set" : (
-                <>
-                  {point.alarm_below != null ? numberText(point.alarm_below) : "—"}
-                  <span className="mp-range-sep"> to </span>
-                  {point.alarm_above != null ? numberText(point.alarm_above) : "—"}
-                  {unit}
-                </>
-              )}
-            </span>
-            <span className="lib-date">
-              {noLimits ? "Set limits to be warned"
-                : [point.alarm_below != null && "low", point.alarm_above != null && "high"].filter(Boolean).join(" and ") + " alarm"}
-            </span>
-          </div>
-        )}
-        <div className="mp-fact">
-          <span className="mp-fact-label">State</span>
-          <span className="mp-fact-value"><Chip tone={state.tone}>{state.label}</Chip></span>
-          <span className="lib-date">{state.title}</span>
-        </div>
-        {trend && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">{trend.label}</span>
-            <span className="mp-fact-value">{trend.text}</span>
-            <span className="lib-date">{trend.detail}</span>
-          </div>
-        )}
-        {dates.reachesLimit && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Reaches its limit</span>
-            <span className="mp-fact-value">about {dayText(dates.reachesLimit)}</span>
-            <span className="lib-date">at its current trend</span>
-          </div>
-        )}
-        {dates.nextReading && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Next reading due</span>
-            <span className="mp-fact-value">{dayText(dates.nextReading)}</span>
-            <span className="lib-date">by its usual round</span>
-          </div>
-        )}
-        {workOrders && point.alarm_work_order && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Alarm work order</span>
-            <span className="mp-fact-value">
-              <Link to={`/maintenance/work-orders/${point.alarm_work_order.id}`}>#{point.alarm_work_order.number}</Link>
-            </span>
-            <span className="lib-date">open</span>
-          </div>
-        )}
-      </div>
+      {/* The figures as the Panel's key-fact rows (label left, value right over its line). */}
+      <Panel.Facts label="Latest reading and limits" facts={[
+        { key: "latest", label: isSetting(point) ? "Set to" : "Latest",
+          value: point.reading != null ? `${numberText(point.reading)}${unit}` : "No reading yet", bound: latestWhen || null },
+        isSetting(point) && { key: "range", label: "Allowed range", value: rangeFact(point).text, bound: rangeFact(point).detail || null },
+        point.kind === "condition" && {
+          key: "limits", label: "Alarm limits",
+          value: noLimits ? "None set" : `${point.alarm_below != null ? numberText(point.alarm_below) : "—"} to ${point.alarm_above != null ? numberText(point.alarm_above) : "—"}${unit}`,
+          bound: noLimits ? "Set limits to be warned"
+            : [point.alarm_below != null && "low", point.alarm_above != null && "high"].filter(Boolean).join(" and ") + " alarm",
+        },
+        { key: "state", label: "State", value: <Chip tone={state.tone}>{state.label}</Chip>, bound: state.title || null },
+        trend && { key: "trend", label: trend.label, value: trend.text, bound: trend.detail || null },
+        dates.reachesLimit && { key: "limit", label: "Reaches its limit", value: `about ${dayText(dates.reachesLimit)}`, bound: "at its current trend" },
+        dates.nextReading && { key: "next", label: "Next reading due", value: dayText(dates.nextReading), bound: "by its usual round" },
+        workOrders && point.alarm_work_order && {
+          key: "wo", label: "Alarm work order", bound: "open",
+          value: <Link to={`/maintenance/work-orders/${point.alarm_work_order.id}`}>#{point.alarm_work_order.number}</Link>,
+        },
+      ]} />
 
-      <section className="mv-section" aria-label={isSetting(point) ? "What it's been over time" : "Readings over time"}>
-        <h4>{isSetting(point) ? "What it's been over time" : "Readings over time"}</h4>
+      <Panel.Section className="mv-section" title={isSetting(point) ? "What it's been over time" : "Readings over time"}>
         {isSetting(point) && settingSummary(point) && <p className="mv-summary">{settingSummary(point)}</p>}
         <ReadingsChart point={point} />
-      </section>
+      </Panel.Section>
 
       {isSetting(point) && (
-        <section className="mv-section" aria-label="Changes">
-          <h4>Changes</h4>
+        <Panel.Section className="mv-section" title="Changes" count={point.changes?.length || null}>
           {point.changes?.length ? (
             <ul className="mv-changes">
               {settingChangeRows(point, today).map((c) => (
@@ -287,11 +232,10 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
               Not set yet. {readable ? <button type="button" className="crumb-link" onClick={() => setModal("read")}>Record the value it&apos;s set to</button> : "Record the value it's set to"}{workOrders ? ", or record it from the work order that sets it." : "."}
             </p>
           )}
-        </section>
+        </Panel.Section>
       )}
 
-      <section className="mv-section" aria-label="Readings">
-        <h4>{isSetting(point) ? "Every recorded value" : "Readings"}</h4>
+      <Panel.Section className="mv-section" title={isSetting(point) ? "Every recorded value" : "Readings"} count={point.readings?.length || null}>
         {point.readings?.length ? (
           <>
             <p className="lib-date mp-intro">
@@ -308,7 +252,7 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
                 : "No readings yet."}
           </div>
         )}
-      </section>
+      </Panel.Section>
 
       {modal === "read" && <PointReadingModal point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "limits" && <LimitsModal point={point} onClose={() => setModal(null)} onDone={done} />}
@@ -325,7 +269,7 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
 
 // A sensor channel in full: its spectrum and player, watch bands and levels
 // (#bands: a row's "Edit bands…"), level over time, and settings.
-export function ChannelPane({ id, onBack, onMenu = null }) {
+export function ChannelPane({ id, onMenu = null }) {
   const { hash } = useLocation();
   const [all, setAll] = useState(null);
   const [error, setError] = useState(null);
@@ -339,20 +283,18 @@ export function ChannelPane({ id, onBack, onMenu = null }) {
   if ((error && !all) || (all && !ch)) {
     return (
       <div className="td-tab-page mv-view">
-        {onBack && <Back onBack={onBack} />}
         <div className={"card load-failed" + (error ? " error" : "")} role={error ? "alert" : "status"}>
           {error ? `Couldn't load the channel: ${error}` : "Sensor channel not found. It may have been deleted, or the link may be mistyped."}
         </div>
       </div>
     );
   }
-  if (!ch) return <div className="td-tab-page mv-view">{onBack && <Back onBack={onBack} />}<Loading /></div>;
+  if (!ch) return <div className="td-tab-page mv-view"><Loading /></div>;
   const meta = ["Sensor channel", ch.unit, ch.tag && `tag ${ch.tag}`, ch.axes?.length > 1 && `axes ${ch.axes.join(", ")}`]
     .filter(Boolean).join(" · ");
   return (
     <div className="td-tab-page mv-view">
-      {onBack && <Back onBack={onBack} />}
-      <h3 className="mv-name">{ch.name}</h3>
+      
       <p className="lib-date mv-meta">{meta}</p>
       <div className="sg">
         <SignalStorage refresh={tick} />

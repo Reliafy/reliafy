@@ -65,6 +65,10 @@ import { itemTreePath, productPath } from "../products.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Select } from "../components/ui/Controls.jsx";
+import Panel from "../components/Panel.jsx";
+import Fold from "../components/ui/Fold.jsx";
+import { paramLabel } from "../paramLabels.js";
+import { modelDistId } from "../explorerModelSide.js";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -188,6 +192,8 @@ export function MaintenanceLocation() {
           </>
         )}
       />
+      {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
+      <Panel mode="inline" bare className="maint-record" ariaLabel={`${loc.name}: the place`}>
       {loc.design_of && (
         <p className="card lib-date">
           Part of the physical layout of the product{" "}
@@ -202,8 +208,7 @@ export function MaintenanceLocation() {
         </p>
       )}
       {loc.children.length > 0 && (
-        <section className="card">
-          <div className="maint-head"><h2>Inside it</h2></div>
+        <Panel.Section title="Inside it" headingLevel={2} className="maint-card">
           <ul className="maint-list">{loc.children.map((c) => (
             <li key={c.id}><Link to={`/asset-register/locations/${c.id}`}>{c.name}</Link>
               {(c.positions > 0 || c.items > 0) && (
@@ -211,12 +216,11 @@ export function MaintenanceLocation() {
                   c.items && `${c.items} item${c.items === 1 ? "" : "s"} placed`].filter(Boolean).join(", ")}</span>
               )}</li>
           ))}</ul>
-        </section>
+        </Panel.Section>
       )}
       {!loc.design_of && workOrders && <OpenWorkHere loc={loc} />}
       <LocationPositions loc={loc} onAdd={canHoldPositions ? addPosition : null} />
-      {!loc.design_of && <section className="card">
-        <div className="maint-head"><h2>Items placed here</h2></div>
+      {!loc.design_of && <Panel.Section title="Items placed here" headingLevel={2} className="maint-card">
         {loc.items.length === 0 ? (
           <p className="lib-date">No spares or items away from their positions here. (Fitted items are where their
             positions are; place an item that isn't fitted from its page.)</p>
@@ -230,7 +234,7 @@ export function MaintenanceLocation() {
             ))}
           </ul>
         )}
-      </section>}
+      </Panel.Section>}
       {!loc.design_of && <TasksCard subject={{ kind: "location", id: loc.id, name: loc.name }} tasks={loc.tasks || []} onChanged={refresh}
                  emptyText={"No tasks on this place. Add a round or walkdown, an Ex (hazardous-area) inspection, or a "
                    + (workOrders ? "building or area check: it raises one work order here, and can list every position here to check."
@@ -251,6 +255,7 @@ export function MaintenanceLocation() {
         <DeleteTreeModal kind="location" id={loc.id} name={loc.name} onClose={() => setModal(null)}
                          onDone={(answer, done) => navigate(ASSETS_LIST_PATH, { state: { deleted: done } })} />
       )}
+      </Panel>
     </div>
   );
 }
@@ -266,11 +271,7 @@ function OpenWorkHere({ loc }) {
       .then((d) => setOpen(d.work_orders)).catch(() => setOpen([]));
   }, [loc]);
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Open work here</h2>
-        {open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="lib-date">All {open.length}</Link>}
-      </div>
+    <Panel.Section title="Open work here" headingLevel={2} className="maint-card" aside={<>{open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="lib-date">All {open.length}</Link>}</>}>
       {open === null ? <Loading /> : open.length === 0 ? (
         <p className="lib-date">No open work orders here.</p>
       ) : (
@@ -289,7 +290,7 @@ function OpenWorkHere({ loc }) {
           </tbody>
         </table></div>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -298,13 +299,9 @@ function OpenWorkHere({ loc }) {
 function LocationPositions({ loc, onAdd = null }) {
   const workOrders = useWorkManagementOn();
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Positions here</h2>
-        {onAdd && loc.systems.length > 0 && (
+    <Panel.Section title="Positions here" headingLevel={2} className="maint-card" aside={<>{onAdd && loc.systems.length > 0 && (
           <button type="button" className="secondary sm" onClick={onAdd}><PlusIcon /> Add a position here</button>
-        )}
-      </div>
+        )}</>}>
       {loc.systems.length === 0 ? (
         <div className="maint-empty-add">
           <p className="lib-date">No positions here yet. Add one here (a pump, a boiler, a pump set with its motor
@@ -340,7 +337,7 @@ function LocationPositions({ loc, onAdd = null }) {
         <p className="lib-date">Showing the first {loc.systems.reduce((n, g) => n + g.positions.length, 0)} of{" "}
           {loc.counts.positions} positions.</p>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -406,7 +403,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
     : here.map((h) => ({ positions: 0, fitments: 0, failures: 0, ...byName.get(keyOf(h)), ...h }));
   const missing = open && isNotFound(classError);
   return (
-    <div className="td-tab-page">
+    <div className="td-tab-page maint-classes">
       <div className="tablebar section-tablebar">
         <span className="count">{all ? "Every class in the register" : `Classes used at ${scopeName || "this row"} and inside it`}</span>
         <span className="grow" />
@@ -450,28 +447,23 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
           <div className="maint-row"><button type="button" className="secondary sm" onClick={() => onOpen?.(null)}>Close {openLabel}</button></div>
           <ClassPanel name={open} label={openLabel} unit={unit} onUnit={setLifeUnit}
                       onChanged={() => getPositionClasses().then((d) => setClasses(d.classes))} />
-          <section className="card">
-            <div className="maint-head">
-              <h2>{openLabel}: pooled life data{unit !== "days" ? ` in ${unit}` : ""}</h2>
-              {data && <span className="lib-date">{data.failures} failures · {data.suspensions} suspensions
+          <Panel.Section title={`${openLabel}: pooled life data${unit !== "days" ? ` in ${unit}` : ""}`} headingLevel={2} className="maint-card" aside={<>{data && <span className="lib-date">{data.failures} failures · {data.suspensions} suspensions
                 {data.uncertain ? (data.unit ? ` · ${data.uncertain} failed between readings (fitted as ranges)`
                   : ` · ${data.uncertain} with dates known only roughly (fitted as ranges)`) : ""}
-                {data.excluded?.length ? ` · ${data.excluded.length} left out` : ""}</span>}
-            </div>
+                {data.excluded?.length ? ` · ${data.excluded.length} left out` : ""}</span>}</>}>
             {data?.note && <p className="lib-date">{data.note}</p>}
             {data === null ? <Loading /> : <div className="maint-scroll"><LifeTable rows={data.rows} showPosition unit={data.unit || "days"} /></div>}
             {data?.excluded?.length > 0 && (
-              <details className="lib-date mt-2">
-                <summary>Left out: {data.excluded.length} fitment{data.excluded.length === 1 ? "" : "s"} the readings can’t count</summary>
+              <Fold title={`Left out: ${data.excluded.length} fitment${data.excluded.length === 1 ? "" : "s"} the readings can’t count`}>
                 <div className="maint-scroll"><table className="lib-table">
                   <thead><tr><th>Position</th><th>Item</th><th>In</th><th>Why</th></tr></thead>
                   <tbody>{data.excluded.map((r) => (
                     <tr key={r.fitment_id}><td>{r.position}</td><td>{r.item}</td><td className="lib-date">{fmtDate(r.from)}</td><td>{r.reason}</td></tr>
                   ))}</tbody>
                 </table></div>
-              </details>
+              </Fold>
             )}
-          </section>
+          </Panel.Section>
         </>
       )}
       {all ? (
@@ -524,8 +516,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
   const unitLabel = (u) => (u === "days" ? "days (calendar)" : `${u} (from counters)`);
   return (
     <>
-      <section className="card">
-        <div className="maint-head"><h2>{label}: non-repairable model and costs</h2></div>
+      <Panel.Section title={`${label}: non-repairable model and costs`} headingLevel={2} className="maint-card">
         {error && <div className="card error">{error}</div>}
         <div className="rcm-form">
           <Field label="A planned replacement costs"><input type="number" inputMode="decimal" min="0" step="any" value={costs.planned_cost}
@@ -562,12 +553,12 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
         {model && (
           <p className="lib-date mt-3">
             {model.distribution} fitted {fmtDate(model.fitted_on)} to {model.failures} failures and {model.suspensions} suspensions:{" "}
-            {(model.params || []).map((p) => `${p.name} ${Number(p.value).toPrecision(4)}`).join(", ")} ({model.unit || "days"}).{" "}
+            {(model.params || []).map((p) => `${paramLabel(modelDistId({ kind: model.distribution }), p.name)} ${Number(p.value).toPrecision(4)}`).join(", ")} ({model.unit || "days"}).{" "}
             <Link to={`/models/m/${model.model_id}`}>Open the model</Link>
           </p>
         )}
         {made !== null && <p className="lib-date">{made ? `${made} change${made === 1 ? "" : "s"} proposed.` : "No changes to propose (no scheduled tasks here, or they already match)."}</p>}
-      </section>
+      </Panel.Section>
       {model && <ForecastCard key={model.model_id} name={name} label={label} />}
       <Proposals proposals={c.proposals} onDecided={load} />
       {model && c.costs?.planned_cost != null && c.costs?.failure_cost != null
@@ -591,9 +582,7 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
     setBusy(false);
   };
   return (
-    <section className="card">
-      <div className="maint-head"><h2>{label}: replacement cost</h2>
-        <span className="lib-date">{cost ? costText(cost, fmtDate) : "not set"}</span></div>
+    <Panel.Section title={`${label}: replacement cost`} headingLevel={2} className="maint-card" aside={<><span className="lib-date">{cost ? costText(cost, fmtDate) : "not set"}</span></>}>
       {error && <div className="card error">{error}</div>}
       <p className="lib-date">The default for items in these positions with no replacement cost of their own.</p>
       <div className="maint-row mt-0">
@@ -604,7 +593,7 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
         <input placeholder="source, e.g. list price" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
         <button className="secondary" onClick={save} disabled={busy}>{busy ? "Saving…" : f.amount === "" ? "Clear" : "Save"}</button>
       </div>
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -624,8 +613,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
   useEffect(() => { load(); }, [name]);  // eslint-disable-line react-hooks/exhaustive-deps
   const money = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
   return (
-    <section className="card">
-      <div className="maint-head"><h2>{label}: what the plan costs</h2></div>
+    <Panel.Section title={`${label}: what the plan costs`} headingLevel={2} className="maint-card">
       {error && <div className="card error">{error}</div>}
       <div className="maint-row mt-0">
         <span className="lib-date">What if every</span>
@@ -658,7 +646,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
           <p className="lib-date">{data.note}</p>
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -689,8 +677,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
   const risk = data ? (allRisk ? data.at_risk : data.at_risk.slice(0, 10)) : [];
   const budget = data?.budget;
   return (
-    <section className="card" data-testid="class-forecast">
-      <div className="maint-head"><h2>{label}: {sparesOnly ? "spares" : "failure forecast"}</h2></div>
+    <Panel.Section title={`${label}: ${sparesOnly ? "spares" : "failure forecast"}`} headingLevel={2} className="maint-card">
       {note && <p className="lib-date">{note}</p>}
       <div className="maint-row mt-0">
         <span className="lib-date">Next</span>
@@ -831,7 +818,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
           {data.notes.map((n) => <p key={n} className="lib-date">{n}</p>)}
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -979,11 +966,7 @@ function SparesCoverCard({ parts }) {
     </li>
   );
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Spares cover</h2>
-        <Switch checked={unlisted} onChange={setUnlisted} label="Positions with no parts list" />
-      </div>
+    <Panel.Section title="Spares cover" headingLevel={2} className="maint-card" aside={<><Switch checked={unlisted} onChange={setUnlisted} label="Positions with no parts list" /></>}>
       {cover.no_spare.length > 0 && (
         <>
           <p><strong className="maint-overdue">No spare</strong> for the critical replacement part at:</p>
@@ -1008,7 +991,7 @@ function SparesCoverCard({ parts }) {
           </ul>
         </>
       ))}
-    </section>
+    </Panel.Section>
   );
 }
 

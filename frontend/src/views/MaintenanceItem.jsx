@@ -36,6 +36,7 @@ import { itemTreePath, productPath } from "../products.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
+import Panel from "../components/Panel.jsx";
 
 const ITEM_DATES = [
   { key: "purchase_date", label: "Bought" },
@@ -105,15 +106,16 @@ export default function MaintenanceItem() {
         )}
       />
       {error && <div className="card error">{error}</div>}
+      {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
+      <Panel mode="inline" bare className="maint-record" ariaLabel={`${item.name}: the item`}>
       {item.retired && (
-        <section className="card" role="status">
-          <p className="field-warning">{deletedBanner(item, fmtDate)}</p>
+        <Panel.Section label="Deleted">
+          <p className="field-warning" role="status">{deletedBanner(item, fmtDate)}</p>
           <p className="lib-date">Restore brings it back{item.product ? ", with its tree if that went with it" : ""}. It isn't fitted anywhere until you fit or place it.</p>
-        </section>
+        </Panel.Section>
       )}
 
-      <section className="card">
-        <div className="maint-head"><h2>Details</h2></div>
+      <Panel.Section title="Details" headingLevel={2} className="maint-card">
         <dl className="maint-plate">
           <dt>Fitted to</dt>
           <dd>{item.fitted_to ? <Link to={`/asset-register/positions/${item.fitted_to.id}`}>{item.fitted_to.name}</Link> : "Not fitted"}</dd>
@@ -155,7 +157,7 @@ export default function MaintenanceItem() {
         {plate.length === 0 && (
           <p className="lib-date">No nameplate details yet. Add a photo of the nameplate and ask Claude to read it, or edit them here.</p>
         )}
-      </section>
+      </Panel.Section>
 
       <ItemKindCard item={item} kinds={kinds} onChanged={setItem} />
       <ItemPartStructureCard part={item.part} />
@@ -179,8 +181,7 @@ export default function MaintenanceItem() {
       <WorkOrdersCard workOrders={item.work_orders || []} />
       <MeasurementsCard measurements={item.measurements || []} target={{ kind: "item", id: item.id }} onChanged={refresh} />
 
-      <section className="card">
-        <div className="maint-head"><h2>Where it has been</h2></div>
+      <Panel.Section title="Where it has been" headingLevel={2} className="maint-card">
         {item.history.length === 0 ? <p className="lib-date">Never fitted.</p> : (
           <table className="lib-table">
             <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Why it came out</th></tr></thead>
@@ -197,13 +198,9 @@ export default function MaintenanceItem() {
             </tbody>
           </table>
         )}
-      </section>
+      </Panel.Section>
 
-      <section className="card">
-        <div className="maint-head">
-          <h2>Positions inside it</h2>
-          <button className="secondary" onClick={() => setModal("child")}>Add a position inside it</button>
-        </div>
+      <Panel.Section title="Positions inside it" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("child")}>Add a position inside it</button></>}>
         {item.positions.length === 0 ? (
           <p className="lib-date">None. For parts that travel with this item (an engine's turbos), add positions here.</p>
         ) : (
@@ -216,7 +213,7 @@ export default function MaintenanceItem() {
             ))}
           </ul>
         )}
-      </section>
+      </Panel.Section>
 
       {modal === "edit" && <EditItemModal item={item} onClose={() => setModal(null)} onDone={(d) => { setItem(d); setModal(null); }} />}
       {modal === "more" && <DetailsModal item={item} onClose={() => setModal(null)} onDone={(d) => { setItem(d); setModal(null); }} />}
@@ -229,6 +226,7 @@ export default function MaintenanceItem() {
       {modal === "child" && (
         <ChildModal item={item} onClose={() => setModal(null)} onDone={(p) => navigate(`/asset-register/positions/${p.id}`)} />
       )}
+      </Panel>
     </div>
   );
 }

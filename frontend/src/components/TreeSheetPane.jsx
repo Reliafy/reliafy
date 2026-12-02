@@ -8,6 +8,7 @@ import TablePane from "./TablePane.jsx";
 import "../views/Maintenance.css";
 import "./TreeSheetPane.css";
 import { Radio } from "./ui/Controls.jsx";
+import Fold from "./ui/Fold.jsx";
 
 // The asset tree in a spreadsheet, in the Explorer's table area beside the tree (no modal):
 // Import from Excel (pick a file, see what it would change and any problems by row, then Import:
@@ -110,10 +111,9 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
           <p className="ts-summary"><strong>{report.summary}</strong></p>
           <ul className="ts-lines">{previewLines(report).map((l) => <li key={l.key}>{l.text}</li>)}</ul>
           {report.moves?.length > 0 && (
-            <details className="ts-moves">
-              <summary>{report.moves.length === 1 ? "The move" : `The ${report.moves.length} moves`}</summary>
+            <Fold className="ts-moves" title={report.moves.length === 1 ? "The move" : `The ${report.moves.length} moves`}>
               <ul>{report.moves.map((mv) => <li key={mv.row}>Row {mv.row}: {mv.from} → {mv.to}</li>)}</ul>
-            </details>
+            </Fold>
           )}
           {notInFileText(report) && <p className="rim-tquiet">{notInFileText(report)}</p>}
           {roomText(report) && <p className="rim-tquiet">{roomText(report)}</p>}
@@ -136,10 +136,10 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
         </div>
       )}
       {notes.length > 0 && (
-        <details className="ts-notes" open={notes.length <= 5}>
-          <summary>{notes.length === 1 ? "1 thing left as it is" : `${notes.length} things left as they are`}</summary>
+        <Fold key={notes.length <= 5 ? "few" : "many"} className="ts-notes" defaultOpen={notes.length <= 5}
+              title={notes.length === 1 ? "1 thing left as it is" : `${notes.length} things left as they are`}>
           <ul>{notes.map((p, i) => <li key={i}>{whereText(p)}: {p.text}</li>)}</ul>
-        </details>
+        </Fold>
       )}
       {report && (
         <div className="ts-actions">

@@ -4,6 +4,8 @@ import { recordWorkOrderReadings } from "../api.js";
 import { pointPagePath } from "../measurementsTab.js";
 import { boxLabel, boxProblem, clearSent, progressText, readingRows, readingsToSend, rowDetail, takenText } from "../workOrderReadings.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
+import Panel from "./Panel.jsx";
+import Fold from "./ui/Fold.jsx";
 
 // A work order's "Readings and settings" (workOrderReadings.js): a value box for
 // each point it asks for (its tasks' tools, trigger and counter, the settings
@@ -59,11 +61,7 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
   };
 
   return (
-    <section className="card" aria-label="Readings and settings">
-      <div className="maint-head">
-        <h2>Readings and settings</h2>
-        {single && <span className="lib-date">{progressText(single)}</span>}
-      </div>
+    <Panel.Section title="Readings and settings" headingLevel={2} className="maint-card" aside={<>{single && <span className="lib-date">{progressText(single)}</span>}</>} label="Readings and settings">
       {error && <div className="card error" role="alert">{error}</div>}
       {open && (
         <>
@@ -71,10 +69,9 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
             work order, or now with Record, and each one's history names this work order.</p>
           {asked.map(box)}
           {other.length > 0 && (
-            <details className="wor-other" open={!asked.length}>
-              <summary>Other measurements here ({other.length})</summary>
+            <Fold className="wor-other" title="Other measurements here" summary={`${other.length}`} defaultOpen={!asked.length}>
               {other.map(box)}
-            </details>
+            </Fold>
           )}
           <div className="maint-row">
             <button type="button" className="secondary" disabled={busy || !pending.length || problems.length > 0} onClick={record}>
@@ -96,6 +93,6 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
           </ul>
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }
