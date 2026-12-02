@@ -8,6 +8,7 @@ import TablePane from "./TablePane.jsx";
 import "../views/Maintenance.css";
 import "./TreeSheetPane.css";
 import { Radio } from "./ui/Controls.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 import Fold from "./ui/Fold.jsx";
 
 // The asset tree in a spreadsheet, in the Explorer's table area beside the tree (no modal):
