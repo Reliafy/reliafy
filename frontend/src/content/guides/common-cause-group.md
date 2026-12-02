@@ -109,6 +109,26 @@ probability for one demand like this.
 The fault tree draws beta-factor groups only. A group with alpha factors (or
 MGL letters) is worked out on the Calculator tab.
 
+## Or shocks at a rate
+
+Some common causes are outside events rather than a share of the blocks' own
+failures: a lightning strike, a power surge, a flood. For those, pick
+**Shocks** as the group's model and say how often one comes — **about once
+every** so many hours (or whatever unit the diagram is in) — and the **chance
+a shock fails each one** (100%: every shock fails every member). The shocks
+add to each block's own failures, which keep their own lives and still enjoy
+the redundancy, so the blocks in the group needn't be alike: a pump and its
+standby of another make can share a supply that surges.
+
+Two pumps in parallel, each failing at random about once every 1,000 hours,
+with a surge about once every 10,000 hours that takes both, last 500 hours
+with a chance of 0.845 × 0.951 = 0.804 (the pair's 0.845 alone).
+
+Shocks are for non-repairable diagrams for now: a repairable diagram's
+figures don't follow them yet, so its check says so and it won't calculate
+with a shock group. The fault tree doesn't draw them either; the Calculator
+works them out exactly, MTTF and bounds included.
+
 ## Read the impact
 
 Grouped components carry a **⚭ β** chip with the group's β, and the toolbar

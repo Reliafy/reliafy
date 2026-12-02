@@ -369,7 +369,9 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           <span>to</span>
           <span className="drop">{(result.ccf.reliability_with * 100).toFixed(1)}%</span>
           <span className="muted-line m-0">
-            ({result.ccf.groups.map((g) => `${g.members.join(" & ")} ${g.alpha?.length ? `α ${g.alpha.map((a) => formatNumber(a, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`).join("; ")}, at t={fmt(result.ccf.time)}{unit ? ` ${unitInText(unit)}` : ""})
+            ({result.ccf.groups.map((g) => (g.shocks
+              ? `${g.members.join(" & ")} shocks once every ${formatNumber(1 / g.shocks.rate, { sig: 4 })}${unit ? ` ${unitInText(unit)}` : ""}`
+              : `${g.members.join(" & ")} ${g.alpha?.length ? `α ${g.alpha.map((a) => formatNumber(a, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`)).join("; ")}, at t={fmt(result.ccf.time)}{unit ? ` ${unitInText(unit)}` : ""})
           </span>
         </div>
       )}

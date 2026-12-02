@@ -194,12 +194,16 @@ def _parse_blocks(graph: dict, raw_blocks) -> list[dict]:
             raise DesignError(f"“{label}” has no non-repairable model — set one to design it.")
         group = groups.get(bid)
         if group is not None and (((graph.get("ccf_groups") or [])[group] or {}).get("mgl")
-                                  or ((graph.get("ccf_groups") or [])[group] or {}).get("alpha")):
-            # Its letters fix the group's size (#84): a copy can't join it.
+                                  or ((graph.get("ccf_groups") or [])[group] or {}).get("alpha")
+                                  or ((graph.get("ccf_groups") or [])[group] or {}).get("shocks")):
+            # Its letters (#84) or alpha factors fix the group's size, and shocks are for the blocks drawn:
+            # a copy can't join it.
+            g_ = (graph.get("ccf_groups") or [])[group] or {}
+            kind = ("shocks at a rate" if g_.get("shocks") else "alpha factors" if g_.get("alpha")
+                    else "the multiple Greek letter model")
             raise DesignError(
-                f"“{label}” is in a common-cause group with the multiple Greek letter model, whose letters "
-                "fit the group's size, so it can't be given copies here. Use the beta factor for its group "
-                "to design it.")
+                f"“{label}” is in a common-cause group with {kind}, which fits the group as drawn, so it can't "
+                "be given copies here. Use the beta factor for its group to design it.")
         if group is not None and ntype != "component":
             # As drawn the whole block is one member; designed, each unit would
             # have to join the group, which changes what the group means.

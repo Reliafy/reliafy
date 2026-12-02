@@ -179,6 +179,12 @@ def _develop(
         working, broken = set(), set()
     groups = ra._ccf_groups(graph, reliabilities)
     for group in groups:
+        if type(group.model).__name__ == "Shocks":
+            # Shocks are causes RePyability writes into the structure, which this tree doesn't draw.
+            raise AnalysisError(
+                "Common-cause group (" + ", ".join(labels.get(m, str(m)) for m in group.members) + ") uses "
+                "shocks at a rate, which the fault tree doesn't draw yet: it draws beta-factor groups. Its "
+                "reliability, with the shocks, is on the Calculator tab.")
         pinned = [m for m in group.members if m in working or m in broken]
         if pinned:
             raise AnalysisError(
@@ -268,7 +274,8 @@ def _develop(
         if not hasattr(group.model, "beta"):
             # A multiple Greek letter group (#84) has a shared cause per set of
             # members, which this tree's one shared event per group can't draw.
-            kind = "alpha factors" if type(group.model).__name__ == "AlphaFactor" else "the multiple Greek letter model"
+            kind = {"AlphaFactor": "alpha factors", "Shocks": "shocks at a rate"}.get(
+                type(group.model).__name__, "the multiple Greek letter model")
             raise AnalysisError(
                 "Common-cause group (" + ", ".join(labels.get(m, str(m)) for m in members) + f") uses {kind}, "
                 "which the fault tree doesn't draw yet: it draws beta-factor groups. Its "

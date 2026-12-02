@@ -1062,10 +1062,23 @@ class _Converter:
 
             # The beta factor or the multiple Greek letter model (#84).
             letters = rbd_ccf_models.from_document(model)
+            if letters is not None and letters.get("shocks"):
+                # Shocks at a rate of their own: no basis, no beta.
+                if len(set(members)) < 2:
+                    self.note("A common-cause group whose members aren't plain blocks isn't imported.")
+                    continue
+                if self.repairable:
+                    self.note("A shock common-cause group in a repairable diagram isn't imported: its figures "
+                              "don't follow shocks yet.")
+                    continue
+                self.ccf.append({"id": f"ccf-{len(self.ccf) + 1}", "members": list(dict.fromkeys(members)),
+                                 "shocks": letters["shocks"]})
+                continue
             # RePyability's default basis is the probability (a file leaves it out).
             basis = model.get("basis", "probability")
             if letters is None or basis not in ("probability", "rate"):
-                self.note("A common-cause group that isn't a beta-factor, MGL or alpha-factor model isn't imported.")
+                self.note("A common-cause group that isn't a beta-factor, MGL, alpha-factor or shocks model isn't "
+                          "imported.")
                 continue
             if letters.get("alpha") and len(letters["alpha"]) != len(set(members)):
                 self.note("An alpha-factor common-cause group whose members aren't all plain blocks isn't imported.")

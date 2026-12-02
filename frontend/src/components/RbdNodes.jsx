@@ -38,7 +38,7 @@ export const RbdRepairableContext = createContext(false);
 // The measures (normalised: "landing") the diagram's phases or missions count (rbdMission.countedUnits):
 // a block in one of them runs on that count, so it isn't asked for a usage rate (#990).
 export const RbdCountedContext = createContext(null);
-// Map of component id -> common-cause beta, so grouped blocks show a CC badge.
+// Map of component id -> common-cause beta (or "shocks"), so grouped blocks show a CC badge.
 export const RbdCcfContext = createContext({});
 // Inline rename (#289), provided by the builder only (the read-only view has
 // none): { renaming: node id | null, start(id), commit(id, label), cancel() }.
@@ -271,7 +271,9 @@ function BlockChips({ data, unit, beta, maintenance, converted = null }) {
   if (converted) chips.unshift(conversionChip(converted));
   const mismatch = mismatchChip(data.model, unit, counted);
   if (mismatch) chips.unshift(mismatch);
-  if (beta != null) {
+  if (beta === "shocks") {
+    chips.push({ key: "ccf", text: "⚭ shocks", title: "Common-cause group — shocks at a rate fail its members together" });
+  } else if (beta != null) {
     chips.push({ key: "ccf", text: `⚭ β ${formatPercent(beta)}`, title: `Common-cause group — β = ${formatPercent(beta)}` });
   }
   if (!chips.length) return null;
