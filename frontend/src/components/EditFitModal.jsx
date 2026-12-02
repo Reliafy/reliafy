@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import ColumnMapper from "./ColumnMapper.jsx";
 import Covariates from "./Covariates.jsx";
 import PreviewTable from "./PreviewTable.jsx";
@@ -42,8 +42,8 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
   const [distribution, setDistribution] = useState(spec.distribution_id || model.distribution_id || "weibull");
   const [fitOpts, setFitOpts] = useState(savedOptions);
   const [coxOpts, setCoxOpts] = useState(savedCox || {}); // Cox PH: ties, strata, cluster (#61)
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
+  // The dataset couldn't be read (a refused refit shows in the dialog's one error place).
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     getDistributions().then((d) => setDistributions(d.distributions)).catch(() => {});
@@ -59,7 +59,7 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
         setNRows((d.n_rows || 0) - (d.blank_rows || 0));
         setFacts(f);
       })
-      .catch(() => setError("Couldn't load the model's dataset — it may have been deleted."));
+      .catch(() => setLoadError("Couldn't load the model's dataset. It may have been deleted: close this and refit from a dataset that exists."));
   }, [model.dataset_id]);
 
   const hasCovariates = advanced ? !!formula.trim() : covariates.length > 0;
@@ -112,10 +112,7 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
   }, [mappedColumns]);
 
   const onRefit = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const updated = await updateModelFit(model.id, {
+    const updated = await updateModelFit(model.id, {
         distribution,
         mapping: withGroup(mapping, selectedOpt, mapping.group),
         covariates: hasCovariates && !advanced ? covariates : [],
@@ -125,35 +122,21 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
         fitOptions: hasCovariates
           ? (distribution === "cox_ph" ? { cox: coxOpts } : frailtyFitOptions(selectedOpt, fitOpts))
           : fitOpts,
-      });
-      onUpdated(updated);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+    });
+    onUpdated(updated);
   };
+  const canRefit = !!columns && mappingValid && !!distribution && !groupBlock;
+  const why = loadError ? "The dataset couldn't be read." : !columns ? "Reading the dataset…"
+    : groupBlock || (!mappingValid ? "Settle the notes beside the selectors first." : !distribution ? "Pick a distribution." : null);
 
   return (
-    <Modal
-      title={`Edit fit — ${model.name}`}
-      onClose={onClose}
-      locked={loading}
-      footer={
-        <div className="row m-0 ml-auto">
-          <button className="secondary" onClick={onClose} disabled={loading}>Cancel</button>
-          <button onClick={onRefit} disabled={loading || !mappingValid || !distribution || !!groupBlock}
-                  title={groupBlock || (!mappingValid ? "Settle the notes beside the selectors first" : undefined)}>
-            {loading ? "Refitting…" : "Refit & update"}
-          </button>
-        </div>
-      }
-    >
-      <p className="text-muted mt-0">
+    <FormModal title={`Edit fit — ${model.name}`} onClose={onClose} submitLabel="Refit & update" pendingLabel="Refitting…"
+               canSubmit={canRefit} missing={canRefit ? null : why} onSubmit={onRefit}>
+      <p className="text-muted m-0">
         Refits from the model's saved dataset. The model keeps its id — every
         analysis that references it will use the updated fit.
       </p>
-      {columns === null && !error && <Loading inline as="p" label="Loading the dataset…" />}
+      {columns === null && !loadError && <Loading inline as="p" label="Loading the dataset…" />}
       {columns && (
         <>
           <PreviewTable columns={columns} rows={rows} />
@@ -220,7 +203,7 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
           </div>
         </>
       )}
-      {error && <Callout tone="danger">{error}</Callout>}
-    </Modal>
+      {loadError && <Callout tone="danger" className="mb-0">{loadError}</Callout>}
+    </FormModal>
   );
 }

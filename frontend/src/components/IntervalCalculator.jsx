@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "./Modal.jsx";
+import Button from "./ui/Button.jsx";
 import "./IntervalCalculator.css";
 import Field from "./ui/Field.jsx";
 import InputGroup from "./ui/InputGroup.jsx";
@@ -266,15 +267,16 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
 
   const acts = (
     <>
-      <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
+      <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
       {cheapest && (
-        <button type="button" className="secondary" onClick={() => apply(cheapest)} disabled={busy}>
+        <Button variant="secondary" onClick={() => apply(cheapest)} disabled={busy}>
           Use the cheapest, {withUnit(cheapest.value, cheapest.unit)}
-        </button>
+        </Button>
       )}
-      <button type="button" onClick={() => apply()} disabled={!use || busy} aria-busy={busy || undefined}>
+      <Button onClick={() => apply()} disabled={!use || busy} aria-busy={busy || undefined}
+              title={!use && !busy ? "Work it out first." : undefined}>
         {use ? `Use ${withUnit(use.value, use.unit)}` : "Use"}
-      </button>
+      </Button>
     </>
   );
   const what = inline ? "ivc-what text-muted sm" : "ivc-what text-muted";

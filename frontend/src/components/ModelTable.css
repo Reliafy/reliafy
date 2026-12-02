@@ -26,5 +26,4 @@
 .ml-add-life-form { align-self: stretch; display: flex; flex-direction: column; gap: var(--space-3); }
 /* Why Save is off (#1013): one quiet line by the buttons. */
 .ml-why { margin: 0; }
-.modal-foot .ml-why { margin-right: auto; }
 .ml-existing { margin: var(--space-1) 0 0; }

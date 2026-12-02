@@ -1,5 +1,6 @@
 import Select from "./Select.jsx";
 import Modal from "./Modal.jsx";
+import Button from "./ui/Button.jsx";
 import { withUnit } from "./stressName.js";
 import CiNote from "./CiNote.jsx";
 import Panel from "./Panel.jsx";
@@ -1097,67 +1098,71 @@ export default function Calculator({ functions, unit, params, state, setState, n
       </div>
 
       {axisOpen && (
-        <Modal
-          title="Axes"
-          className="modal-sm calc-axis-modal"
-          onClose={() => setAxisOpen(false)}
-          footer={
-            <div className="row m-0 ml-auto">
-              {manualX && (
-                <button type="button" className="secondary" onClick={() => { setXMin(""); setXMax(""); }}>
-                  Reset to auto
-                </button>
-              )}
-              <button type="button" onClick={() => setAxisOpen(false)}>Done</button>
-            </div>
-          }
-        >
-          <fieldset className="calc-axis-group">
-            <legend>Time axis</legend>
-            <p className="text-muted">
-              Where the chart starts and ends. Leave a box blank and it fits the model's curves.
-              {evaluatePath ? " The curves are worked out again over the range you set." : ""}
-              {" "}It changes as you type.
-            </p>
-            <div className="calc-axis-body">
-              <Field label="From">
-                <QuantityInput placeholder="auto" suffix={unit ? unitInText(unit) : null} chars={8}
-                               value={xMin} onChange={setXMin} />
-              </Field>
-              <Field label="To">
-                <QuantityInput placeholder="auto" suffix={unit ? unitInText(unit) : null} chars={8}
-                               value={xMax} onChange={setXMax} />
-              </Field>
-            </div>
-          </fieldset>
-        </Modal>
+        <AxesDialog unit={unit} xMin={xMin} xMax={xMax} onXMin={setXMin} onXMax={setXMax} manual={manualX}
+                    reworked={!!evaluatePath} onClose={() => setAxisOpen(false)} />
       )}
       {hasCov && covModal && (
-        <Modal
-          title="Covariate combinations"
-          onClose={() => setCovModal(false)}
-          footer={
-            <div className="row m-0 ml-auto">
-              <button onClick={() => setCovModal(false)}>Done</button>
-            </div>
-          }
-        >
-          <p className="text-muted mt-0">
-            Each combination is evaluated by the model and overlaid on the chart.
-            Changes apply live.
-          </p>
-          <div className="calc-cov-modal">
-            <CovariateCombos
-              series={series}
-              covariates={covariates}
-              onUpdate={updateValue}
-              onRemove={removeSeries}
-              onAdd={addSeries}
-              canAdd={series.length < MAX_SERIES}
-            />
-          </div>
-        </Modal>
+        <CombosDialog onClose={() => setCovModal(false)}>
+          <CovariateCombos
+            series={series}
+            covariates={covariates}
+            onUpdate={updateValue}
+            onRemove={removeSeries}
+            onAdd={addSeries}
+            canAdd={series.length < MAX_SERIES}
+          />
+        </CombosDialog>
       )}
     </div>
+  );
+}
+
+// Axes: where the chart starts and ends. Not a form: it changes the chart as it's typed, so it has
+// no Cancel or Save, only Reset to auto (when set) and Done.
+function AxesDialog({ unit, xMin, xMax, onXMin, onXMax, manual, reworked, onClose }) {
+  return (
+    <Modal
+      title="Axes"
+      className="modal-sm calc-axis-modal"
+      onClose={onClose}
+      footer={(
+        <>
+          {manual && <Button variant="secondary" onClick={() => { onXMin(""); onXMax(""); }}>Reset to auto</Button>}
+          <Button onClick={onClose}>Done</Button>
+        </>
+      )}
+    >
+      <fieldset className="calc-axis-group">
+        <legend>Time axis</legend>
+        <p className="text-muted">
+          Where the chart starts and ends. Leave a box blank and it fits the model's curves.
+          {reworked ? " The curves are worked out again over the range you set." : ""}
+          {" "}It changes as you type.
+        </p>
+        <div className="calc-axis-body">
+          <Field label="From">
+            <QuantityInput placeholder="auto" suffix={unit ? unitInText(unit) : null} chars={8}
+                           value={xMin} onChange={onXMin} />
+          </Field>
+          <Field label="To">
+            <QuantityInput placeholder="auto" suffix={unit ? unitInText(unit) : null} chars={8}
+                           value={xMax} onChange={onXMax} />
+          </Field>
+        </div>
+      </fieldset>
+    </Modal>
+  );
+}
+
+// The covariate combinations overlaid on the chart: each change applies as it's made, so Done closes it.
+function CombosDialog({ onClose, children }) {
+  return (
+    <Modal title="Covariate combinations" onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+      <p className="text-muted mt-0">
+        Each combination is evaluated by the model and overlaid on the chart.
+        Changes apply live.
+      </p>
+      <div className="calc-cov-modal">{children}</div>
+    </Modal>
   );
 }

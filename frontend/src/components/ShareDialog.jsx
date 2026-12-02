@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { reportHref } from "../reportComposer.js";
 import Modal from "./Modal.jsx";
+import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
@@ -324,13 +325,13 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
         <>
           {linkable ? (
             // "Add to a report…" opens Reports with a new report holding this item (#30).
-            <button type="button" className="link"
+            <Button variant="link"
               onClick={() => { onClose(); navigate(reportHref({ add: { collection, artifact_id: artifactId } })); }}
               title="Put this and other items on one page, with a title and notes, ready to print">
               Add to a report…
-            </button>
+            </Button>
           ) : <span />}
-          <button className="secondary" onClick={onClose}>Done</button>
+          <Button variant="secondary" onClick={onClose}>Done</Button>
         </>
       }
     >
@@ -351,9 +352,9 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
             />
           </Field>
         </div>
-        <button onClick={onShare} disabled={busy || !email.trim()}>
+        <Button onClick={onShare} disabled={busy || !email.trim()} aria-busy={busy || undefined}>
           {busy ? "Sharing…" : "Share"}
-        </button>
+        </Button>
       </div>
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       {note && <p className="text-muted mb-0">{note}</p>}

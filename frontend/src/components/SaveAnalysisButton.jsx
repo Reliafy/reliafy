@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { saveStrategyAnalysis } from "../api.js";
-import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
@@ -14,24 +13,15 @@ export const SAVED_EVENT = "reliafy:strategy-analysis-saved";
 export default function SaveAnalysisButton({ kind, inputs, defaultName }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(defaultName || "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
   const [savedId, setSavedId] = useState(null);
 
+  // A refusal stays in the dialog (FormModal), the name as typed.
   const onSave = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const doc = await saveStrategyAnalysis(name.trim(), kind, inputs);
-      setSavedId(doc.id);
-      setOpen(false);
-      // The tool's own "Saved …" list below refreshes (SavedOfKind listens).
-      window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: { kind } }));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+    const doc = await saveStrategyAnalysis(name.trim(), kind, inputs);
+    setSavedId(doc.id);
+    setOpen(false);
+    // The tool's own "Saved …" list below refreshes (SavedOfKind listens).
+    window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: { kind } }));
   };
 
   if (savedId) {
@@ -49,29 +39,17 @@ export default function SaveAnalysisButton({ kind, inputs, defaultName }) {
         Save analysis
       </button>
       {open && (
-        <Modal
-          title="Save this analysis"
-          className="modal-sm"
-          onClose={() => setOpen(false)}
-          locked={busy}
-          footer={
-            <div className="row m-0 ml-auto">
-              <button className="secondary" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
-              <button onClick={onSave} disabled={busy || !name.trim()}>
-                {busy ? "Saving…" : "Save"}
-              </button>
-            </div>
-          }
-        >
+        <FormModal title="Save this analysis" className="modal-sm" submitLabel="Save" submitOnEnter
+                   canSubmit={!!name.trim()} missing={name.trim() ? null : "Give the analysis a name to save it."}
+                   onClose={() => setOpen(false)} onSubmit={onSave}>
           <Field label="Name">
             <TextInput value={name} autoFocus onChange={(e) => setName(e.target.value)} />
           </Field>
-          <p className="text-muted">
+          <p className="text-muted m-0">
             Saved analyses can be linked as evidence for RCM decisions. The result
             is recomputed on the server from your inputs when saved.
           </p>
-          {error && <Callout tone="danger">{error}</Callout>}
-        </Modal>
+        </FormModal>
       )}
     </>
   );

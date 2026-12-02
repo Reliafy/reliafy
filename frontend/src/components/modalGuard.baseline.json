@@ -1,46 +1,10 @@
 {
   "handRolled": {
-    "models-data": {
-      "components/BoundCovariatesModal.jsx": 1,
-      "components/Calculator.jsx": 1,
-      "components/CovariatesModal.jsx": 1,
-      "components/DatasetPartInput.jsx": 1,
-      "components/EditFitModal.jsx": 1,
-      "components/ExcelSheetPicker.jsx": 1,
-      "components/IntervalCalculator.jsx": 1,
-      "components/LibraryParts.jsx": 4,
-      "components/LifeModelModal.jsx": 1,
-      "components/ModelNextSteps.jsx": 1,
-      "components/ModelTable.jsx": 5,
-      "components/NavBar.jsx": 1,
-      "components/NewDatasetModal.jsx": 1,
-      "components/SaveAnalysisButton.jsx": 1,
-      "components/ShareDialog.jsx": 1,
-      "components/Sidebar.jsx": 1,
-      "views/MaintainabilityNewPage.jsx": 1
-    },
+    "models-data": {},
     "rbds": {},
     "maintenance": {}
   },
-  "reasons": {
-    "components/BoundCovariatesModal.jsx": "stage 2: models-data",
-    "components/Calculator.jsx": "stage 2: models-data",
-    "components/CovariatesModal.jsx": "stage 2: models-data",
-    "components/DatasetPartInput.jsx": "stage 2: models-data",
-    "components/EditFitModal.jsx": "stage 2: models-data",
-    "components/ExcelSheetPicker.jsx": "stage 2: models-data",
-    "components/IntervalCalculator.jsx": "stage 2: models-data",
-    "components/LibraryParts.jsx": "stage 2: models-data",
-    "components/LifeModelModal.jsx": "stage 2: models-data",
-    "components/ModelNextSteps.jsx": "stage 2: models-data",
-    "components/ModelTable.jsx": "stage 2: models-data",
-    "components/NavBar.jsx": "stage 2: models-data",
-    "components/NewDatasetModal.jsx": "stage 2: models-data",
-    "components/SaveAnalysisButton.jsx": "stage 2: models-data",
-    "components/ShareDialog.jsx": "stage 2: models-data",
-    "components/Sidebar.jsx": "stage 2: models-data",
-    "views/MaintainabilityNewPage.jsx": "stage 2: models-data"
-  },
+  "reasons": {},
   "areas": {
     "models-data": "stage 2: models-data (models, calculators, datasets, libraries, analyses, settings, share, team, nav and search)",
     "rbds": "stage 2: rbds (the RBD dialogs and block dialogs: CCF, k-of-n, load sharing, standby, count, conditions)",
@@ -50,6 +14,9 @@
     "components/LibraryRecordPicker.jsx#LibraryRecordPicker": "A picker: a click on a record picks it; Cancel is its only button.",
     "components/FailureLinks.jsx#LinkFailurePicker": "A picker: a click on a functional failure links it (locked while that one request runs); Cancel is its only button.",
     "components/TimeToLimit.jsx#TimeToLimit": "Watch in Risk is a picker: a click on a fleet adds the item to it (locked meanwhile); Cancel is its only button.",
-    "components/MaintenancePhotos.jsx#MaintenancePhotos": "Its dialogs are a photo viewer (previous, next, download) and the phone link with its QR code; the upload state belongs to the page, not a form in a dialog."
+    "components/MaintenancePhotos.jsx#MaintenancePhotos": "Its dialogs are a photo viewer (previous, next, download) and the phone link with its QR code; the upload state belongs to the page, not a form in a dialog.",
+    "components/Calculator.jsx#AxesDialog": "Chart settings that apply as they're typed: Reset to auto and Done, nothing sent, so no Cancel or Save.",
+    "components/ShareDialog.jsx#ShareDialog": "A manager, not one form: share by email, revoke a share, and make, change or revoke public links, each its own action; Done closes it.",
+    "components/IntervalCalculator.jsx#IntervalCalculator": "A calculator: Work it out runs in the body, then one of two answers is used (Use the recommended or Use the cheapest), and the same calculator is drawn in place in a task's panel. Two submits don't fit FormModal's one."
   }
 }

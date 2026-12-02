@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import { SPREADSHEET_ACCEPT, isSpreadsheetFile, pasteDatasetPart, uploadDatasetPart } from "../api.js";
@@ -9,7 +9,6 @@ import "./Datasets.css";
 import { Checkbox, TextArea } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
-import Callout from "./ui/Callout.jsx";
 
 // One table for a dataset's part (its measurements, or life data for a
 // dataset of readings alone): a file dropped or chosen (CSV or an Excel
@@ -139,25 +138,18 @@ export const PART_WORDS = {
 export function DatasetPartModal({ datasetId, part = "measurements", replacing = false, onClose, onDone }) {
   const words = PART_WORDS[part];
   const [value, setValue] = useState(EMPTY_PART);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const run = async () => {
-    setBusy(true); setError(null);
-    try { onDone(await submitPart(datasetId, part, value)); }
-    catch (e) { setError(e.message); } finally { setBusy(false); }
-  };
-  const footer = (
-    <button className="ds-foot-primary" onClick={run} disabled={!partHasData(value) || busy}>
-      {busy ? "Adding…" : replacing ? "Replace" : "Add"}
-    </button>
-  );
+  const ready = partHasData(value);
   return (
-    <Modal title={replacing ? words.replace : words.title} className="ds-new" onClose={onClose} locked={busy} footer={footer}>
-      <div className="fit-step">
-        <p className="text-muted mt-0">{words.hint}</p>
-        <DatasetPartInput value={value} onChange={setValue} label={words.label} placeholder={words.placeholder} disabled={busy} />
-        {error && <Callout tone="danger">{error}</Callout>}
-      </div>
-    </Modal>
+    <FormModal title={replacing ? words.replace : words.title} className="ds-new" onClose={onClose}
+               submitLabel={replacing ? "Replace" : "Add"} pendingLabel={replacing ? "Replacing…" : "Adding…"}
+               canSubmit={ready} missing={ready ? null : `Choose a file or paste the ${words.label} first.`}
+               onSubmit={async () => onDone(await submitPart(datasetId, part, value))}>
+      {({ busy }) => (
+        <div className="fit-step">
+          <p className="text-muted m-0">{words.hint}</p>
+          <DatasetPartInput value={value} onChange={setValue} label={words.label} placeholder={words.placeholder} disabled={busy} />
+        </div>
+      )}
+    </FormModal>
   );
 }

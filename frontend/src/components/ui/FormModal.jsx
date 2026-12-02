@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import Modal from "../Modal.jsx";
+import { isCapRefusal } from "../../plan.js";
 import Button from "./Button.jsx";
 import Callout from "./Callout.jsx";
 import { formModalFooter } from "./formModalFooter.js";
@@ -27,18 +29,20 @@ import { useSendOnce } from "./useSendOnce.js";
 //   className    the Modal's own class (its width: modal-sm, modal-xl…)
 //   start        one quieter action at the footer's start, away from the submit
 //                ("Remove the phases", which asks first); or ({busy}) => it
+//   children     the fields; or ({busy}) => the fields, to grey them while it saves
 //
 // Sent once: while it's in flight the submit is disabled and says
 // `pendingLabel`, a second click, double-click or Enter sends nothing more, and
 // the dialog is `locked` (Escape, × and the overlay don't close it mid-save).
 // A refusal shows in one place, a danger Callout (role="alert") under the form,
 // just above the footer, in the server's words, or what to do when there was
-// no answer at all.
+// no answer at all. A save refused at the Free plan's storage limit says so
+// in the same place, with the upgrade link.
 export default function FormModal({
   title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, missing = null,
   onBack = null, backLabel = "Back", note = null, submitOnEnter = false, className, start = null, children,
 }) {
-  const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
+  const { busy, error, failure, submit } = useSendOnce(onSubmit, canSubmit);
   const f = formModalFooter({ busy, canSubmit, missing });
   const noteText = f.why || (!busy && canSubmit ? note : null);
   const showNote = f.showNote || note != null;
@@ -77,8 +81,12 @@ export default function FormModal({
         </>
       ) : buttons}
     >
-      <div className="rcm-form" onKeyDown={onKeyDown}>{children}</div>
-      {error && <Callout tone="danger" className="mb-0" ref={errorRef}>{error}</Callout>}
+      <div className="rcm-form" onKeyDown={onKeyDown}>{typeof children === "function" ? children({ busy }) : children}</div>
+      {error && (isCapRefusal(failure) ? (
+        <div className="card upgrade-nudge mb-0" role="alert" ref={errorRef}>
+          <p>{failure.message} <Link to="/billing">Upgrade to Pro</Link></p>
+        </div>
+      ) : <Callout tone="danger" className="mb-0" ref={errorRef}>{error}</Callout>)}
     </Modal>
   );
 }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
 import { getModel, listRbds } from "../api.js";
 import { STEP_LABELS, STEP_WHAT, nextStepLink, nextStepsFor, plainName, savedModelRef, stepsFor } from "../modelNext.js";
-import Callout, { InlineError } from "./ui/Callout.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // "Use this model" (#294): the tools a fitted non-repairable model feeds, each opened
 // with the model chosen. One quiet button in the panel beside the plot
@@ -25,18 +26,22 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
 
   const resolve = async () => modelId || (onUse ? await onUse() : null);
 
-  const go = async (step, rbdId = null) => {
+  // Resolve, then open the step; throws when it can't (the diagram dialog shows why).
+  const openStep = async (step, rbdId = null) => {
+    const id = await resolve();
+    if (!id) throw new Error("Save the model first.");
+    if (step === "rbd") {
+      const full = await getModel(id);
+      navigate(rbdId ? `/systems/b/${rbdId}` : "/systems/b", { state: { addModel: savedModelRef({ ...full, id }) } });
+    } else {
+      navigate(nextStepLink(step, id, { unit: result?.unit || "" }));
+    }
+  };
+  const go = async (step) => {
     setError(null);
     setBusy(step);
     try {
-      const id = await resolve();
-      if (!id) throw new Error("Save the model first.");
-      if (step === "rbd") {
-        const full = await getModel(id);
-        navigate(rbdId ? `/systems/b/${rbdId}` : "/systems/b", { state: { addModel: savedModelRef({ ...full, id }) } });
-      } else {
-        navigate(nextStepLink(step, id, { unit: result?.unit || "" }));
-      }
+      await openStep(step);
     } catch (err) {
       setError(err.message);
       setBusy(null);
@@ -45,14 +50,9 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
 
   const open = (step) => (step === "rbd" ? setRbdOpen(true) : go(step));
   const modal = rbdOpen && (
-    <AddToRbdModal
-      busy={busy === "rbd"}
-      error={error}
-      onClose={() => { setRbdOpen(false); setError(null); }}
-      onAdd={(rbdId) => go("rbd", rbdId)}
-    />
+    <AddToRbdModal onClose={() => setRbdOpen(false)} onAdd={(rbdId) => openStep("rbd", rbdId)} />
   );
-  return { open, busy, error: rbdOpen ? null : error, modal };
+  return { open, busy, error, modal };
 }
 
 export default function ModelNextSteps({ result, modelId = null, onUse = null, skip = [], variant = "button" }) {
@@ -95,7 +95,7 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
       )}
       {listOpen && (
         <Modal title="Use this model" className="modal-sm use-model-modal" onClose={() => setListOpen(false)}
-               locked={!!busy && busy !== "rbd"}>
+               locked={!!busy}>
           <p className="text-muted use-model-intro">Open a tool with this model already chosen.</p>
           <ul className="use-model-list">
             {steps.map((s) => (
@@ -134,7 +134,7 @@ export function ReplacementLink({ result, modelId = null, onUse = null }) {
 }
 
 // Which diagram to add the block to: a new one, or one of the user's own.
-function AddToRbdModal({ busy, error, onClose, onAdd }) {
+function AddToRbdModal({ onClose, onAdd }) {
   const [rbds, setRbds] = useState(null);
   const [target, setTarget] = useState("");
   useEffect(() => {
@@ -143,20 +143,9 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
       .catch(() => setRbds([]));
   }, []);
   return (
-    <Modal
-      title="Add to an RBD"
-      className="modal-sm"
-      onClose={onClose}
-      locked={busy}
-      footer={
-        <div className="row m-0 ml-auto">
-          <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="button" onClick={() => onAdd(target || null)} disabled={busy || rbds === null}>
-            {busy ? "Opening…" : "Add block"}
-          </button>
-        </div>
-      }
-    >
+    <FormModal title="Add to an RBD" className="modal-sm" submitLabel="Add block" pendingLabel="Opening…"
+               canSubmit={rbds !== null} missing={rbds === null ? "Reading your diagrams…" : null}
+               onClose={onClose} onSubmit={() => onAdd(target || null)}>
       <Field label="Diagram">
         <Select
           value={target}
@@ -167,12 +156,11 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
           ]}
         />
       </Field>
-      <p className="text-muted">
+      <p className="text-muted m-0">
         {target
           ? "The block is added below the others, not wired in yet: connect it where it belongs, then Save."
           : "A new diagram with this block from Input to Output, ready to calculate."}
       </p>
-      {error && <Callout tone="danger">{error}</Callout>}
-    </Modal>
+    </FormModal>
   );
 }

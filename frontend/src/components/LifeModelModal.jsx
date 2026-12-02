@@ -2,7 +2,8 @@ import BoundBlockFields from "./BoundBlockFields.jsx";
 import { useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import { treeBlockPlan } from "../rbdTreePlan.js";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import ModelPicker from "./ModelPicker.jsx";
@@ -23,7 +24,6 @@ import RbdDegradingStages from "./RbdDegradingStages.jsx";
 import { isDegrading } from "../rbdDegrading.js";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
-import { InlineError } from "./ui/Callout.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { startChanceValue, startPctError } from "../rbdStartChance.js";
 import { CountField, countError } from "./CountModal.jsx";
@@ -83,9 +83,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
   const countOk = !countKind || !countError(count);
-  // A failure rate that reads like an MTBF (4,000 per hour): asked once on Save, never refused,
-  // as a rate above 1 is right in days or years. The value it was confirmed for.
-  const [rateAsk, setRateAsk] = useState(null);
+  // A failure rate that reads like an MTBF (4,000 per hour): asked once on Save (the app's confirm),
+  // never refused, as a rate above 1 is right in days or years. The value it was confirmed for.
+  const confirm = useConfirm();
   const [rateOkFor, setRateOkFor] = useState(null);
   // A block whose model's covariates were left open at its position (covariate_binding.py): its
   // covariates are set here (or from the diagram's values) unless another model is chosen.
@@ -163,14 +163,26 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
     const looks = p ? rateLooksLikeMean(model.distribution_id, "failure_rate", p.value, unit) : null;
     return looks && rateOkFor !== p.value ? { value: p.value, rate: looks.rate } : null;
   };
-  const submit = () => {
-    if (!valid) return;
-    const doubt = rateDoubt();
-    if (doubt) {
-      setRateAsk(doubt);
-      return;
-    }
+  // Saved at once (the block is edited in place); a rate that reads like an MTBF is asked about first.
+  const askRate = async (doubt) => {
+    const per = unit ? singular(unit) : "unit of time";
+    const ok = await confirm({
+      title: "Save this failure rate?",
+      body: `A failure rate of ${formatPlain(doubt.value)} per ${per} is a mean life of ${formatPlain(1 / doubt.value)}${u}. `
+        + "That's right for a rate in days or years.",
+      note: `For an MTBF of ${formatPlain(doubt.value)}${u}, go back and use “Enter ${formatPlain(doubt.value)} as the mean life”.`,
+      confirmLabel: "Save this rate", cancelLabel: "Go back", destructive: false,
+    });
+    if (!ok) return;
+    setRateOkFor(doubt.value);
     onSubmit(payload());
+  };
+  const submit = () => {
+    if (!valid) return undefined;
+    const doubt = rateDoubt();
+    if (doubt) return askRate(doubt);
+    onSubmit(payload());
+    return undefined;
   };
   // Save the block, then open the Maintenance plan on it.
   const editPlan = () => {
@@ -178,35 +190,11 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   };
 
   const u = unit ? ` ${unitAbbr(unit) || unit}` : "";
-  const footer = rateAsk ? (
-    <>
-      <InlineError as="span" warning role="alert">
-        A failure rate of {formatPlain(rateAsk.value)} per {unit ? singular(unit) : "unit of time"} is a mean life of{" "}
-        {formatPlain(1 / rateAsk.value)}{u}. Save it as it is? (Right for a rate in days or years; for an
-        MTBF of {formatPlain(rateAsk.value)}{u}, go back and use “Enter {formatPlain(rateAsk.value)} as the mean life”.)
-      </InlineError>
-      <div className="row m-0">
-        <button className="secondary" onClick={() => setRateAsk(null)}>Go back</button>
-        <button onClick={() => { setRateOkFor(rateAsk.value); setRateAsk(null); onSubmit(payload()); }}>Save this rate</button>
-      </div>
-    </>
-  ) : (
-    <>
-      <span className="text-muted">
-        {repairable ? (
-          <button type="button" className="link" onClick={() => openGuide("repairable-availability")}>
-            How do I model availability?
-          </button>
-        ) : (
-          "Enter a mean or parameters, or pick a saved model."
-        )}
-      </span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={submit} disabled={!valid}>Save block</button>
-      </div>
-    </>
-  );
+  // Why Save block is greyed, beside it.
+  const why = valid ? null : !countOk ? "Fix the count above."
+    : !model ? "Enter a mean or parameters, or pick a saved model."
+      : repairable && !repair && !instant ? "Give it a repair time, or tick Repaired instantly."
+        : "Settle the notes above to save the block.";
 
   const hasCosts = !!Object.keys(initial?.costs || {}).length;
   // The block's planned work, in words; edited in the Maintenance plan (D5).
@@ -250,7 +238,16 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   );
 
   return (
-    <Modal title={initial?.label || "Block"} onClose={onClose} footer={footer} className="rbd-block-dlg">
+    <FormModal title={initial?.label || "Block"} onClose={onClose} className="rbd-block-dlg" submitLabel="Save block" pendingLabel="Checking the rate…"
+               canSubmit={valid} missing={why} onSubmit={submit}>
+      {/* The guide, always at hand (the footer's note place says why Save is greyed). */}
+      {repairable && (
+        <p className="text-muted m-0">
+          <button type="button" className="link" onClick={() => openGuide("repairable-availability")}>
+            How do I model availability?
+          </button>
+        </p>
+      )}
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
       {initial?.label != null && <BlockNameField value={name} onChange={setName} />}
       {countKind && (
@@ -361,6 +358,6 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {capacity && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />}
       {repairable && <ExtrasErrors ctl={ctl} />}
       </>)}
-    </Modal>
+    </FormModal>
   );
 }
