@@ -117,3 +117,16 @@ test("formatChanceSig: three significant figures of the smaller side, never roun
   assert.equal(formatChanceSig(0), "0%");
   assert.equal(formatChanceSig(null), "—");
 });
+
+test("formatCount: whole counts in full with separators, one locale", async () => {
+  const { formatCount } = await import("./format.js");
+  assert.equal(formatCount(12345), "12,345");
+  assert.equal(formatCount(1234567), "1,234,567");
+  assert.equal(formatCount(7), "7");
+  assert.equal(formatCount(0), "0");
+  assert.equal(formatCount("48"), "48");
+  assert.equal(formatCount(2.6), "3");
+  assert.equal(formatCount(null), "—");
+  assert.equal(formatCount(""), "—");
+  assert.equal(formatCount(NaN), "—");
+});

@@ -21,6 +21,16 @@ export function formatNumber(v, { sig = 3 } = {}) {
   return new Intl.NumberFormat("en-US", { maximumSignificantDigits: sig }).format(n);
 }
 
+// A count in full with thousands separators, in the one locale: 12345 → "12,345", 7 → "7".
+// Never rounded to significant figures (formatNumber would show 12,345 readings as "12,300").
+// A fractional value rounds to the nearest whole number.
+export function formatCount(v) {
+  if (v == null || v === "") return MISSING;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return MISSING;
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(n));
+}
+
 // A number in plain figures at any size, never scientific notation: 2.01e-7 → "0.000000201",
 // 2.5e8 → "250,000,000". For an answer someone acts on (a test interval), where "2.01e-7" hides
 // how wrong an input was.

@@ -83,6 +83,10 @@ export const MODEL_KINDS = [
   { slug: "degradation-best-path",
     find: { path: "/models/degradation/:id", list: "/api/degradation/models", name: "Smoke kinds — degradation, best path" },
     tabs: ["Paths", "Calculator", "Model characteristics", "Diagnostics", "Data"] },
+  // A wear process (gamma: one pair of parameters for the whole population).
+  { slug: "wear-process",
+    find: { path: "/models/degradation/:id", list: "/api/degradation/models", name: "Smoke kinds — wear process" },
+    tabs: ["Wear", "Time to limit", "Data"] },
 ];
 
 // Whole counts to failure (cycles), a few still running, for a discrete fit.
@@ -160,6 +164,11 @@ export async function seedModelKinds(api) {
     name: "Smoke kinds — degradation, best path", dataset_id: "sample-ds-brake-wear", i: "item", x: "hours",
     y: "wear_mm", threshold: "8", path: "best", unit: "hours", measurement_unit: "mm",
   } }), "Smoke kinds — degradation, best path");
+  // A gamma wear process on the same readings (the wear-process page and its block table).
+  await ok(api.post("/api/degradation/models", { multipart: {
+    name: "Smoke kinds — wear process", dataset_id: "sample-ds-brake-wear", i: "item", x: "hours",
+    y: "wear_mm", threshold: "8", path: "gamma_process", unit: "hours", measurement_unit: "mm",
+  } }), "Smoke kinds — wear process");
 }
 
 // The page address of a kind's model on the server ``api`` talks to.
