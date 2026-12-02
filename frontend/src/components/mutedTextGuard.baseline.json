@@ -203,7 +203,7 @@
       "why": "WhereItLives: the component's note."
     },
     "index.css": {
-      "n": 176,
+      "n": 175,
       "why": "Shared components whose styles live here: sidebar and nav (items, labels, chevrons, sign-out), Field (label, optional mark, aside, help, placeholders, disabled and addon controls, DateTimeInput, InputGroup's reads-as), Select (trigger, placeholder, chevron, option hint, group, no-match row), tabs and Segmented, buttons (ghost, back link, more, modal close, HelpLink, icon buttons), chips and pills, Panel section count and tip, toolbar count, Stepper, drop zone, key figures, ChoiceTile, the card's note variant, the ⋯ row menu, ConfirmProvider's footer and the character count, ResultSummary, the RCM tree's chevron, placeholder and add, the RBD canvas nodes (scaled text) and RBD panel parts (result labels, rank column, fact keys, toolbar caret, save status, disabled states), chart parts (spark axis and caption, plot toolbar), rendered Markdown (blog, chat and guide blockquotes, captions, table heads), chat tool chips and typing status, price unit suffixes and billing table cells, site footer and landing nav links, the 16px marketing ledes (no muted size at 16px), reference-page chips, ids and fact keys, Excel import parts (row numbers, chips, unset state), reading and fleet off/unused states. Headings and crumbs (header p, page-header meta and description, card-sub, choice-tiles-head, api-fields-h, guide/help group heads, trk-readings-h, rbd-split-sub, blog-back, Markdown h4) are left for role 8."
     },
     "table.css": {

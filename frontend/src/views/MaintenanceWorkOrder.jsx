@@ -32,6 +32,8 @@ import { formatDecimals } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Button from "../components/ui/Button.jsx";
+import { RowActions } from "../components/LibRows.jsx";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
 
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
@@ -286,7 +288,11 @@ function CostsCard({ wo, onChanged }) {
       setForm(null); setF({});
     } catch (e) { setError(e.message); }
   };
-  const remove = async (id) => onChanged(await removeWorkEntry(id));
+  const confirm = useConfirm();
+  const remove = async (r) => {
+    if (!(await confirm({ title: "Remove this line?", body: `“${r.what}” (${money(r.cost)}) comes off this work order's costs.`, confirmLabel: "Remove line" }))) return;
+    onChanged(await removeWorkEntry(r.id));
+  };
   const t = wo.totals;
   const rows = [
     ...wo.labour.map((e) => ({ id: e.id, what: `Labour${e.who ? `: ${e.who}` : ""}`, detail: `${e.hours} h${e.rate ? ` at ${money(e.rate)}` : ""}`, cost: (e.rate || 0) * e.hours })),
@@ -349,11 +355,11 @@ function CostsCard({ wo, onChanged }) {
       )}
       {rows.length === 0 ? <EmptyState inline>Nothing recorded yet.</EmptyState> : (
         <table className="table">
-          <thead><tr><th>What</th><th>Detail</th><th>Cost</th><th><span className="sr-only">Remove</span></th></tr></thead>
+          <thead><tr><th>What</th><th>Detail</th><th>Cost</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}><td>{r.what}</td><td className="text-muted sm">{r.detail}</td><td>{money(r.cost)}</td>
-                <td><Button variant="link" size="sm" onClick={() => remove(r.id)}>remove</Button></td></tr>
+                <RowActions name={r.what} deleteLabel="Remove…" onDelete={() => remove(r)} /></tr>
             ))}
             <tr><td><strong>Total</strong></td><td className="text-muted sm">{t.hours} h</td><td><strong>{money(t.total)}</strong></td><td /></tr>
           </tbody>

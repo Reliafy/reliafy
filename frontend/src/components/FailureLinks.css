@@ -7,7 +7,6 @@
 .fl-go { text-align: left; overflow-wrap: anywhere; }
 .fl-warn { color: var(--warning-text); font-size: var(--fs-12); }
 .fl-chip { font-size: var(--fs-12); }
-.fl-list .fl-unlink { flex: none; font-size: var(--fs-13); min-height: 28px; }
 .fl-add { align-self: stretch; }
 
 .overlay .modal.link-picker { max-width: 640px; }

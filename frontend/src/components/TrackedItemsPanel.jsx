@@ -5,7 +5,8 @@ import { unitInText } from "./unitText.js";
 import { rulBoundText } from "../lifeBound.js";
 import Chip from "./ui/Chip.jsx";
 import { CardHeader } from "./ui/Card.jsx";
-import { PlusIcon } from "./LibRows.jsx";
+import { PlusIcon, RowActions } from "./LibRows.jsx";
+import { rowOpenProps } from "../rowLinks.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Button from "./ui/Button.jsx";
 import { formatWithUnit } from "../format.js";
@@ -73,6 +74,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
                     key={it.id}
                     className={"is-clickable" + (selectedId === it.id ? " is-selected" : "")}
                     onClick={() => onSelect(it.id)}
+                    {...rowOpenProps(() => onSelect(it.id))}
                   >
                     {/* No Sample chip: the page is marked; read-only rows have no actions. */}
                     <td><div className="lib-name">{it.name}</div></td>
@@ -82,32 +84,10 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
                       {formatWithUnit(pred.failure_time, unit ? unitInText(unit) : "")}
                     </td>
                     <td className="lib-n">{it.n_measurements}</td>
-                    <td className="lib-actions">
-                      <div className="lib-acts">
-                        {!(it.read_only ?? it.is_sample) && (
-                          <>
-                            <button
-                              className="act"
-                              title="Add measurement"
-                              aria-label="Add measurement"
-                              onClick={(e) => { e.stopPropagation(); setMeasuring(it); }}
-                            >
-                              <PlusIcon />
-                            </button>
-                            <button
-                              className="act del"
-                              title="Delete item"
-                              aria-label="Delete item"
-                              onClick={(e) => { e.stopPropagation(); onDelete(it); }}
-                            >
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-                              </svg>
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    {(it.read_only ?? it.is_sample) ? <td /> : (
+                      <RowActions item={it} onDelete={() => onDelete(it)}
+                                  actions={[{ id: "measure", label: "Add measurement…", onSelect: () => setMeasuring(it) }]} />
+                    )}
                   </tr>
                 );
               })}

@@ -25,6 +25,8 @@ import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import { RowMore } from "./LibRows.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 
 // ---- on a location, position or item ----------------------------------------------------------
 
@@ -44,6 +46,11 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
     setError(null);
     try { await setTargetCondition(target.id, body); onChanged(); } catch (e) { setError(e.message); }
   };
+  const confirm = useConfirm();
+  const remove = async (e) => {
+    if (!(await confirm({ title: "Remove this condition?", body: `${target.name} is no longer recorded as exposed to ${conditionText(e)}; what's inside it stops inheriting it.`, confirmLabel: "Remove condition" }))) return;
+    act({ conditionId: e.condition.id, action: "remove" });
+  };
   return (
     <Panel.Section title="Conditions" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
@@ -56,23 +63,12 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
               <span className="maint-chip-name">{conditionText(e)}</span>
               {e.note && <span className="text-muted">{e.note}</span>}
               <span className="text-muted"><SourceLink entry={e} /></span>
-              <span className="maint-chip-actions">
-                {e.own ? (
-                  <>
-                    <Button variant="link" size="sm" onClick={() => setModal({ entry: e })}>edit</Button>
-                    <Button variant="link" size="sm" onClick={() => act({ conditionId: e.condition.id, action: "remove" })}>remove</Button>
-                  </>
-                ) : (
-                  <>
-                    {e.condition.kind === "value" && (
-                      <Button variant="link" size="sm" onClick={() => setModal({ entry: { ...e, own: false } })}>own value</Button>
-                    )}
-                    {target.kind !== "Interface" && (
-                      <Button variant="link" size="sm" onClick={() => act({ conditionId: e.condition.id, action: "exclude" })}>exclude</Button>
-                    )}
-                  </>
-                )}
-              </span>
+              <RowMore name={conditionText(e)}
+                       actions={e.own
+                         ? [{ id: "edit", label: "Edit…", onSelect: () => setModal({ entry: e }) }]
+                         : [e.condition.kind === "value" && { id: "own", label: "Own value…", onSelect: () => setModal({ entry: { ...e, own: false } }) },
+                            target.kind !== "Interface" && { id: "exclude", label: "Exclude here", onSelect: () => act({ conditionId: e.condition.id, action: "exclude" }) }]}
+                       deleteLabel="Remove…" onDelete={e.own ? () => remove(e) : undefined} />
             </li>
           ))}
           {excluded.map((e) => (
@@ -80,9 +76,8 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
               <span className="maint-chip-name"><s>{e.condition.display}</s></span>
               <span className="text-muted"><SourceLink entry={e} /></span>
               {e.own && (
-                <span className="maint-chip-actions">
-                  <Button variant="link" size="sm" onClick={() => act({ conditionId: e.condition.id, action: "remove" })}>undo</Button>
-                </span>
+                <RowMore name={e.condition.display}
+                         actions={[{ id: "include", label: "Include again", onSelect: () => act({ conditionId: e.condition.id, action: "remove" }) }]} />
               )}
             </li>
           ))}

@@ -3,9 +3,9 @@
 
 import { Link, useNavigate } from "react-router-dom";
 import MoreMenu from "./ui/MoreMenu.jsx";
-import { rowOpen } from "../rowLinks.js";
+import { rowMenuItems, rowOpen } from "../rowLinks.js";
 
-export { rowOpen };
+export { rowMenuItems, rowOpen };
 
 // The name cell's link: a real <a href>, so a row can be opened in a new tab,
 // middle-clicked or its address copied, and reached with Tab. The click stops
@@ -21,11 +21,6 @@ export function RowLink({ to, children, className = "", ...rest }) {
 export const OpenIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M7 17 17 7M9 7h8v8" />
-  </svg>
-);
-export const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
   </svg>
 );
 export const PlusIcon = () => (
@@ -73,22 +68,34 @@ export function SampleGroups({ rows, cols, render }) {
 // plain Open button instead of a menu of one. Clicks don't reach the row's own
 // open handler.
 // ``to`` makes Open go to that address; ``onOpen`` alone runs it for rows that
-// don't have one.
-export function RowActions({ item, onOpen, to, onDelete, actions = [] }) {
+// don't have one. ``deleteLabel`` names the destructive item when it isn't a
+// delete ("Remove from team…", "Revoke…"); ``name`` names the row when the
+// item has no `name` ("Actions for <name>").
+// The ⋯ for a row that isn't a table row (a list item, a tree row): the same
+// menu as RowActions, without the <td>. Renders nothing when there is nothing to do.
+export function RowMore({ name, actions = [], onDelete, deleteLabel, deleteReason, className = "" }) {
+  const items = rowMenuItems({ actions, onDelete, deleteLabel, deleteReason });
+  if (!items.length) return null;
+  // The menu is portalled, but React still bubbles its clicks to the row: stop them here.
+  const stop = (e) => e.stopPropagation();
+  return (
+    <span className="row-more" onClick={stop} onDoubleClick={stop}>
+      <MoreMenu label={name ? `Actions for ${name}` : "Actions"} items={items} className={className} />
+    </span>
+  );
+}
+
+export function RowActions({ item, name: nameOf, onOpen, to, onDelete, deleteLabel, deleteReason, actions = [] }) {
   const navigate = useNavigate();
   const stop = (e) => e.stopPropagation();
   const open = to ? () => navigate(to) : onOpen;
-  const items = [
-    ...(open ? [{ id: "open", label: "Open", onSelect: open }] : []),
-    ...actions.filter(Boolean),
-    ...(onDelete
-      ? [...(open || actions.length ? [{ separator: true }] : []),
-         { id: "delete", label: item?.read_only ? "Remove from my view" : "Delete…", danger: true, onSelect: onDelete }]
-      : []),
-  ];
-  const name = itemName(item);
+  const items = rowMenuItems({
+    open, actions, onDelete, deleteReason,
+    deleteLabel: deleteLabel || (item?.read_only ? "Remove from my view" : "Delete…"),
+  });
+  const name = nameOf || itemName(item);
   return (
-    <td className="lib-actions" onClick={stop}>
+    <td className="lib-actions" onClick={stop} onDoubleClick={stop}>
       <div className="lib-acts">
         {items.length === 1 && items[0].id === "open" ? (
           to ? (

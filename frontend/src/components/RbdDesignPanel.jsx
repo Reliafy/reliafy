@@ -446,10 +446,11 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                       <td colSpan={3} className="lbl rbd-design-type-note text-muted sm">alternative type</td>
                       <td className="lbl">
                         <button
-                          type="button" className="link" disabled={off}
+                          type="button" className="ghost sm" disabled={off} title="Remove"
+                          aria-label={`Remove ${ty.name || `type ${i + 2}`}`}
                           onClick={() => update(n.id, { types: r.types.filter((_, j) => j !== i) })}
                         >
-                          Remove
+                          ×
                         </button>
                       </td>
                     </tr>

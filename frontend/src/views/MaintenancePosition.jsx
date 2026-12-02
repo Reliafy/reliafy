@@ -31,7 +31,8 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
 import ClampLines from "../components/ui/ClampLines.jsx";
 import NewWorkOrderModal from "../components/NewWorkOrderModal.jsx";
-import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
+import { PlusIcon, RowActions, RowLink, RowMore, rowOpen } from "../components/LibRows.jsx";
+import { rowOpenProps } from "../rowLinks.js";
 import { DocumentsCard, FailureModePicker, Field, LifeTable, LocationPicker, OUTCOME_LABELS, PositionPicker, RoughDateField, flatten, fmtDate, fmtDated, roughDate, today } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
@@ -69,7 +70,6 @@ import { typedNumber } from "../typedNumber.js";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
-import Button from "../components/ui/Button.jsx";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -231,15 +231,15 @@ export default function MaintenancePosition() {
             something fails.</EmptyState>
         ) : (
           <div className="maint-scroll"><table className="table">
-            <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th><th>Decision</th><th><span className="sr-only">Edit</span></th></tr></thead>
+            <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th><th>Decision</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {p.failure_modes.map((m) => (
-                <tr key={m.id}>
+                <tr key={m.id} {...rowOpenProps(() => setModal({ mode: m }))}>
                   <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title="Recorded at a failure: confirm it or merge it into another">ad hoc</span></>}</td>
                   <td className="text-muted sm">{m.failure || "—"}</td>
                   <td className="text-muted sm">{m.consequence || "—"}</td>
                   <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>
-                  <td><Button variant="link" size="sm" onClick={() => setModal({ mode: m })}>Edit</Button></td>
+                  <RowActions name={m.text} actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal({ mode: m }) }]} />
                 </tr>
               ))}
             </tbody>
@@ -533,7 +533,9 @@ function PartsListCard({ p, onChanged }) {
   const [modal, setModal] = useState(null); // {} to add, or the entry to change
   const [error, setError] = useState(null);
   const list = p.parts_list || [];
+  const confirm = useConfirm();
   const remove = async (entry) => {
+    if (!(await confirm({ title: "Remove from the parts list?", body: `${entry.part.part_number}: ${entry.part.name} comes off this position's parts list. The part stays in the catalogue.`, confirmLabel: "Remove part" }))) return;
     setError(null);
     try { await removePositionPart(entry.id); onChanged(); } catch (e) { setError(e.message); }
   };
@@ -546,10 +548,10 @@ function PartsListCard({ p, onChanged }) {
           consumables its maintenance uses, from the <Link to={partsPath()}>parts catalogue</Link>.</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
-          <thead><tr><th>Part</th><th>Role</th><th>Per job</th><th>Stock</th><th>Compatibility notes</th><th><span className="sr-only">Change</span></th></tr></thead>
+          <thead><tr><th>Part</th><th>Role</th><th>Per job</th><th>Stock</th><th>Compatibility notes</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {list.map((e) => (
-              <tr key={e.id}>
+              <tr key={e.id} {...rowOpenProps(() => setModal(e))}>
                 <td>{e.part.part_number}: {e.part.name}
                   {e.use_instead && <div className="text-muted sm"><strong>Superseded: use {e.use_instead.part_number}</strong>
                     {` · ${stockText(e.use_instead)}`}</div>}
@@ -563,10 +565,8 @@ function PartsListCard({ p, onChanged }) {
                   {e.critical && <div className={e.short ? "maint-overdue" : "text-muted sm"}>
                     keep {e.min_on_hand}; {e.usable_on_hand} usable{e.short ? " (short)" : ""}</div>}</td>
                 <td className="text-muted sm" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
-                <td>
-                  <Button variant="link" size="sm" onClick={() => setModal(e)}>Edit</Button>{" "}
-                  <Button variant="link" size="sm" onClick={() => remove(e)}>remove</Button>
-                </td>
+                <RowActions name={`${e.part.part_number}: ${e.part.name}`} deleteLabel="Remove from parts list…" onDelete={() => remove(e)}
+                            actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal(e) }]} />
               </tr>
             ))}
           </tbody>
@@ -591,6 +591,11 @@ function ConnectionsCard({ p, onChanged }) {
     setError(null);
     try { await fn(); onChanged(); } catch (e) { setError(e.message); }
   };
+  const confirm = useConfirm();
+  const disconnect = async (c, from, to) => {
+    if (!(await confirm({ title: "Disconnect?", body: `${from} no longer feeds ${to}. The generated RBD and the impact stop using this connection.`, confirmLabel: "Disconnect" }))) return;
+    act(() => disconnectPositions(c.id));
+  };
   const { upstream, downstream } = p.connections;
   return (
     <Panel.Section title="Connections and redundancy" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
@@ -609,13 +614,13 @@ function ConnectionsCard({ p, onChanged }) {
             <li key={c.id}>From <Link to={`/asset-register/positions/${c.from.id}`}>{c.from.name}</Link>
               <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${c.from.name} → ${p.name}`} onChanged={onChanged} />{" "}
-              <Button variant="link" size="sm" onClick={() => act(() => disconnectPositions(c.id))}>remove</Button></li>
+              <RowMore name={`${c.from.name} → ${p.name}`} deleteLabel="Disconnect…" onDelete={() => disconnect(c, c.from.name, p.name)} /></li>
           ))}
           {downstream.map((c) => (
             <li key={c.id}>To <Link to={`/asset-register/positions/${c.to.id}`}>{c.to.name}</Link>
               <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${p.name} → ${c.to.name}`} onChanged={onChanged} />{" "}
-              <Button variant="link" size="sm" onClick={() => act(() => disconnectPositions(c.id))}>remove</Button></li>
+              <RowMore name={`${p.name} → ${c.to.name}`} deleteLabel="Disconnect…" onDelete={() => disconnect(c, p.name, c.to.name)} /></li>
           ))}
         </ul>
       )}

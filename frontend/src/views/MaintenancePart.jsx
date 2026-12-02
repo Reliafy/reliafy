@@ -10,7 +10,8 @@ import { ShowMe } from "../components/SectionPage.jsx";
 import {
   ComponentModal, LevelModal, PositionsFromStructureModal, RollupCard, StructureTree, WhereUsedCard, removeLine,
 } from "../components/MaintenanceStructure.jsx";
-import { positionsPlanSummary, qtyNumber } from "../maintenanceStructure.js";
+import { positionsPlanSummary, qtyNumber, qtyText } from "../maintenanceStructure.js";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
 import "./Maintenance.css";
 import { PageTitle } from "../components/usePageTitle.js";
 import { partsPath } from "../redirects.js";
@@ -30,6 +31,7 @@ export default function MaintenancePart() {
   const [modal, setModal] = useState(null);
   const [made, setMade] = useState(null);
   const [error, setError] = useState(null);
+  const confirm = useConfirm();
   const load = useCallback(() => {
     setError(null);
     Promise.all([getMaintenancePart(id), getPartStructure(id), getPartWhereUsed(id)])
@@ -43,6 +45,7 @@ export default function MaintenancePart() {
 
   const lines = structure.tree.children || [];
   const remove = async (line) => {
+    if (!(await confirm({ title: "Remove from the structure?", body: `${line.node.part_number} comes out of this structure${line.node.qty != null ? ` (all ${qtyText(line.node.qty)})` : ""}. The part stays in the catalogue.`, confirmLabel: "Remove line" }))) return;
     setError(null);
     try { await removeLine(line); load(); } catch (e) { setError(e.message); }
   };

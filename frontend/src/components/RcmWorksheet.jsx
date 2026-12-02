@@ -54,6 +54,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import Breadcrumbs from "./ui/Breadcrumbs.jsx";
+import { RowMore } from "./LibRows.jsx";
 
 // The RCM worksheet's pieces, drawn by the Explorer's RCM tab (the asset tree
 // and the RCM as one table, TreePane): the level icons, a cell and its
@@ -869,11 +870,13 @@ export function Details({
                       </button>
                       {here && <span className="text-muted sm wrap-anywhere"> · this one</span>}
                       {serves.length > 1 && !readOnly && ops?.removeTask && (
-                        <button type="button" className="link rw-serves-rm" aria-label={`Remove from “${nameOf(mode)}”`}
-                                onClick={async () => {
-                                  const ok = await removeTaskFromMode({ confirm, ops, mode, task: t, onSaid: said });
-                                  if (ok && here) onSelect?.(mode.key);
-                                }}>Remove</button>
+                        <RowMore name={nameOf(mode) || "failure mode"}
+                                 actions={[{ id: "open", label: "Open", onSelect: () => onSelect(mode.key) }]}
+                                 deleteLabel="Remove from this failure mode…"
+                                 onDelete={async () => {
+                                   const ok = await removeTaskFromMode({ confirm, ops, mode, task: t, onSaid: said });
+                                   if (ok && here) onSelect?.(mode.key);
+                                 }} />
                       )}
                     </li>
                   );

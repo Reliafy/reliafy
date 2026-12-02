@@ -107,7 +107,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
           {chosen.map((c) => (
             <li key={c.id}>
               <span>{c.name}</span>
-              <button type="button" className="link" onClick={() => remove(c.id)} aria-label={`Remove ${c.name}`}>Remove</button>
+              <button type="button" className="ghost sm" onClick={() => remove(c.id)} title="Remove" aria-label={`Remove ${c.name}`}>×</button>
             </li>
           ))}
         </ul>

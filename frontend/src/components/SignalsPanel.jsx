@@ -30,6 +30,8 @@ import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Section from "./ui/Section.jsx";
+import { RowActions } from "./LibRows.jsx";
+import { rowOpenProps } from "../rowLinks.js";
 
 const flag = (key, fallback = false) => {
   try {
@@ -640,15 +642,13 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
               <thead><tr><th>Name</th><th>What it reads</th><th className="num">Latest</th><th>Levels</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {bands.map((b) => (
-                  <tr key={b.point_id}>
+                  <tr key={b.point_id} {...rowOpenProps(() => setEditing(b.point_id))}>
                     <td>{b.name}</td>
                     <td>{bandLabel(b.rule)}{b.versions ? <span className="sg-hint text-muted xs"> (range changed {b.versions.length - 1} time{b.versions.length === 2 ? "" : "s"}; the trend marks when)</span> : null}</td>
                     <td className="num">{b.latest ? <>{fmt(b.latest.value)} {b.unit}{b.status !== "ok" ? <strong className="sg-bad"> ({b.status})</strong> : null}</> : "–"}</td>
                     <td>{limitLines(b).length ? limitLines(b).map((l) => l.label).join("; ") : "none"}</td>
-                    <td className="sg-rowact">
-                      <button type="button" className="ghost sm" onClick={() => setEditing(editing === b.point_id ? null : b.point_id)}>Edit</button>
-                      <button type="button" className="ghost sm" onClick={() => removeBand(b)}>Stop watching</button>
-                    </td>
+                    <RowActions name={b.name} deleteLabel="Stop watching…" onDelete={() => removeBand(b)}
+                                actions={[{ id: "edit", label: "Edit…", onSelect: () => setEditing(b.point_id) }]} />
                   </tr>
                 ))}
               </tbody>

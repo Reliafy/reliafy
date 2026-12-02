@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   createSubjectTask, openWorkOrder, retireMaintenanceTask, setTaskLastDone, updateMaintenanceTask,
 } from "../api.js";
-import { PlusIcon, RowLink, rowOpen } from "./LibRows.jsx";
+import { PlusIcon, RowActions, RowLink, rowOpen } from "./LibRows.jsx";
+import { rowOpenProps } from "../rowLinks.js";
 import { DueChip, Field, TASK_SOURCES, everyText, fmtDate, today } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { subjectPath, taskUnits, whileStoredText } from "../maintenanceSubjects.js";
@@ -71,7 +72,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   };
 
   const rows = (list, ofItem) => list.map((t) => (
-    <tr key={t.id}>
+    <tr key={t.id} {...rowOpenProps(() => setModal({ task: t }))}>
       <td>{t.name}
         {ofItem && <> <Link to={subjectPath(t.subject)} className="maint-badge" title="The fitted item's own task: it leaves with the item">
           {t.subject.name}'s</Link></>}
@@ -88,7 +89,11 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
       {workOrders && <td>{t.open_work_order
         ? <Link to={`/maintenance/work-orders/${t.open_work_order.id}`}>#{t.open_work_order.number}</Link>
         : <button className="secondary" onClick={() => workOrderFor(t)}>Create</button>}</td>}
-      <td><Button variant="link" size="sm" onClick={() => setModal({ task: t })}>Edit</Button></td>
+      <RowActions name={t.name} actions={[
+        { id: "edit", label: "Edit…", onSelect: () => setModal({ task: t }) },
+        { id: "last-done", label: "Set last done…", onSelect: () => setModal({ lastDone: t }) },
+        workOrders && !t.open_work_order && { id: "work-order", label: "Create work order", onSelect: () => workOrderFor(t) },
+      ]} />
     </tr>
   ));
 
@@ -99,7 +104,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
         <EmptyState inline>{emptyText || "No scheduled tasks yet."}</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
-          <thead><tr><th>Task</th><th>Every</th><th>Last done</th><th>{words.next}</th>{workOrders && <th>Work order</th>}<th><span className="sr-only">Edit</span></th></tr></thead>
+          <thead><tr><th>Task</th><th>Every</th><th>Last done</th><th>{words.next}</th>{workOrders && <th>Work order</th>}<th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows(tasks, false)}{rows(itemTasks, true)}</tbody>
         </table></div>
       )}

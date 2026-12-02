@@ -25,6 +25,7 @@ import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import { RowMore } from "./LibRows.jsx";
 
 // Shared pieces for the Reliafy Maintenance pages.
 
@@ -246,8 +247,10 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                 <span className="text-muted">
                   {" "}· {d.kind}{d.stored ? ` · PDF, ${fileSizeText(d.size)}` : " · link"}
                 </span>{" "}
-                <Button variant="link" size="sm" onClick={() => remove(d)}
-                        aria-label={`Remove ${d.title}`}>remove</Button>
+                <RowMore name={d.title} actions={[
+                  d.stored ? { id: "open", label: "Open", onSelect: () => setViewing(d) }
+                    : href && { id: "open", label: "Open", onSelect: () => window.open(href, "_blank", "noopener") },
+                ]} deleteLabel="Remove…" onDelete={() => remove(d)} />
               </li>
             );
           })}

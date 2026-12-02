@@ -50,12 +50,6 @@ const isCalendarUnit = (label) => {
   return CALENDAR_UNITS.includes(key) || (key.endsWith("s") && CALENDAR_UNITS.includes(key.slice(0, -1)));
 };
 
-const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-  </svg>
-);
-
 const blank = (v) => v === null || v === undefined || v === "";
 
 // A covariate value as typed: numbers go to the server as numbers.
@@ -852,11 +846,9 @@ export default function FleetForecastPage() {
                       )}
                       {!readOnly && (
                         <td className="lib-actions">
-                          <div className="lib-acts">
-                            <button className="act del" title="Remove item" aria-label="Remove item" onClick={() => removeItem(idx)}>
-                              <TrashIcon />
-                            </button>
-                          </div>
+                          {/* A line of the form being edited: its one action is to go, so it keeps its ✕. */}
+                          <button type="button" className="ghost sm" title="Remove" aria-label={`Remove ${it.name || `item ${idx + 1}`}`}
+                                  onClick={() => removeItem(idx)}>×</button>
                         </td>
                       )}
                     </tr>

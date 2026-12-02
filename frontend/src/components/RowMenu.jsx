@@ -69,6 +69,9 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
     return true;
   };
   useMenuDismiss(true, close, ref);
+  // Opened from inside a dialog (a share's people, its public links): drawn over the dialog,
+  // not under it (a row menu otherwise sits under dialogs).
+  const [overDialog] = useState(() => !!document.getElementById(anchorId)?.closest?.("[role='dialog'], [role='alertdialog']"));
 
   // Measured where it has the whole width (hidden at the top left until placed): measured at the
   // pointer near the right edge, its items wrapped narrow, so placed by that width it then spilled
@@ -211,7 +214,7 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
   };
 
   return createPortal(
-    <div ref={ref} className="ovm-menu row-menu" role="menu" aria-label={label} tabIndex={-1}
+    <div ref={ref} className={"ovm-menu row-menu" + (overDialog ? " over-dialog" : "")} role="menu" aria-label={label} tabIndex={-1}
          style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
          onKeyDown={onKeyDown} onContextMenu={(e) => e.preventDefault()}>
       {items.map((it, i) => {
@@ -235,7 +238,7 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
               </div>
             )}
             {open && !phone && (
-              <div ref={subRef} className="ovm-menu row-menu row-submenu" role="menu" aria-label={it.label} tabIndex={-1}
+              <div ref={subRef} className={"ovm-menu row-menu row-submenu" + (overDialog ? " over-dialog" : "")} role="menu" aria-label={it.label} tabIndex={-1}
                    style={subPos ? { left: subPos.left, top: subPos.top } : { left: 0, top: 0, visibility: "hidden" }}
                    onKeyDown={onSubKey}>
                 {it.items.map((s, j) => (s.separator || s.heading ? nonItem(s, `${i}.${j}`) : button(s, `${i}.${j}`)))}

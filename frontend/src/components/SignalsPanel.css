@@ -253,8 +253,3 @@
   margin-top: var(--space-2);
   font-size: var(--fs-13);
 }
-
-
-.sg-rowact {
-  white-space: nowrap;
-}

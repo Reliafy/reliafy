@@ -30,6 +30,7 @@ import InputGroup from "./ui/InputGroup.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import { PlusIcon } from "./icons.jsx";
+import { RowMore } from "./LibRows.jsx";
 import TaskTwins from "./TaskTwins.jsx";
 import { tabPlace } from "../explorerTabs.js";
 import { modeRestorationBody, modeRestorationForm, modeRestorationProblem, restorationWords } from "../taskRestoration.js";
@@ -377,13 +378,11 @@ export default function RcmModeTasks({
         : l.outcome === "rtf" ? "Say what's done when it fails" : null;
     const name = ownHere ? null : role.name;
     const acts = t?.id && can ? (
-      <>
-        <button type="button" className="link" disabled={busy} aria-label={`Edit “${t.name}”`}
-                onClick={() => { setFailed(null); setAdding(false); setEditing(t.id); }}>Edit</button>
-        <button type="button" className="link" disabled={busy}
-                aria-label={t.shared_with ? `Remove “${t.name}” from this failure mode` : `Remove “${t.name}”`}
-                onClick={() => remove(t)}>Remove</button>
-      </>
+      <RowMore name={t.name}
+               actions={[{ id: "edit", label: "Edit…", disabled: busy, reason: busy ? "Saving…" : undefined,
+                           onSelect: () => { setFailed(null); setAdding(false); setEditing(t.id); } }]}
+               deleteLabel={t.shared_with ? "Remove from this failure mode…" : "Remove…"}
+               deleteReason={busy ? "Saving…" : undefined} onDelete={() => remove(t)} />
     ) : null;
     const chips = t && (t.shared_with || t.package);
     const calcHere = role.every ? calcLink(t, l.outcome || t?.outcome || d?.outcome) : null;

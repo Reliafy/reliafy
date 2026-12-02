@@ -10,6 +10,8 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import ChoiceTile from "./ui/ChoiceTile.jsx";
+import { RowMore } from "./LibRows.jsx";
+import { rowOpenProps } from "../rowLinks.js";
 
 // Redundancy inside a position, in the Explorer's table area beside the tree (Derryn, 12 Nov 2026;
 // no modal): the positions inside it that back each other up, as sets. Each set is either "any k of
@@ -102,7 +104,8 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
         {data && data.sets.length > 0 && (
           <ul className="redundancy-sets" aria-label="Redundancy sets">
             {data.sets.map((s) => (
-              <li key={s.id} className={"redundancy-set" + (draft?.id === s.id ? " is-editing" : "")}>
+              <li key={s.id} className={"redundancy-set" + (draft?.id === s.id ? " is-editing" : "")}
+                  {...(readOnly || saving ? {} : rowOpenProps(() => edit(draftFrom(s))))}>
                 <div className="redundancy-set-main">
                   <b className="redundancy-set-name">{s.name}</b>
                   <span className="redundancy-set-how">{setWords(s)}</span>
@@ -111,8 +114,8 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
                 </div>
                 {!readOnly && (
                   <div className="redundancy-set-tools">
-                    <button type="button" className="secondary sm" onClick={() => edit(draftFrom(s))} disabled={saving}>Edit</button>
-                    <button type="button" className="ghost sm" onClick={() => remove(s)} disabled={saving}>Remove…</button>
+                    <RowMore name={s.name} deleteLabel="Remove…" deleteReason={saving ? "Saving…" : undefined} onDelete={() => remove(s)}
+                             actions={[{ id: "edit", label: "Edit…", disabled: saving, reason: saving ? "Saving…" : undefined, onSelect: () => edit(draftFrom(s)) }]} />
                   </div>
                 )}
               </li>

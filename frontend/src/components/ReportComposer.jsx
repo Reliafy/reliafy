@@ -24,6 +24,7 @@ import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { RowMore } from "./LibRows.jsx";
 
 // How each kind of item is renamed (the picker's Rename).
 const RENAME = {
@@ -91,12 +92,12 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
                 </span>
               </div>
               <span className="rc-pick-acts">
-                {!it.is_sample && RENAMABLE.has(it.collection) && (
-                  <button type="button" className="ghost sm" disabled={disabled}
-                    aria-label={`Rename ${it.name}`} onClick={() => onRename(it)}>Rename</button>
-                )}
+                {/* Add is what a row here is for, so it stays a button; Rename goes in the ⋯. */}
                 <button type="button" className="secondary sm" disabled={disabled}
                   aria-label={`Add ${it.name}`} onClick={() => onAdd(it)}>Add</button>
+                {!it.is_sample && RENAMABLE.has(it.collection) && (
+                  <RowMore name={it.name} actions={[{ id: "rename", label: "Rename…", disabled, reason: disabled ? "Busy" : undefined, onSelect: () => onRename(it) }]} />
+                )}
               </span>
             </li>
           ))}
