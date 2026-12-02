@@ -96,11 +96,11 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
           {answer.year && <YearAnswer year={answer.year} />}
           <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
           <Fold className="spares-by-period-fold" title={`Stock to hold by ${label.replace(/s$/i, "")}`}>
-            <div className="maint-scroll"><table className="table table-compact table-numbers spares-by-period">
+            <div className="maint-scroll"><table className="table table-compact table-numbers">
               <thead><tr><th>{label[0].toUpperCase() + label.slice(1).replace(/s$/i, "")}</th><th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
               <tbody>
                 {answer.per_period.map((p) => (
-                  <tr key={p.period}><td className="num">{p.period}</td><td className="num">{useText(p.expected_demand)}</td>
+                  <tr key={p.period}><td>{p.period}</td><td className="num">{useText(p.expected_demand)}</td>
                     <td className="num">{formatNumber(p.hold)}</td><td className="num">{p.reorder_at == null ? "—" : formatNumber(p.reorder_at)}</td></tr>
                 ))}
               </tbody>

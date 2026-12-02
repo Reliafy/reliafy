@@ -405,14 +405,14 @@ function PathRankingCheck({ r }) {
     <CheckCard question="Which path shape fits the readings best?" term="AICc ranking" tone={ranking.tone}
                verdict={ranking.words}
                footer={<p className="muted-line">Every shape fitted to every item's readings; lower AICc is better, and the best is used.</p>}>
-      <table className="table table-compact table-numbers compare-table">
-        <thead><tr><th>Path</th><th>ΔAICc</th><th>Verdict</th></tr></thead>
+      <table className="table table-compact table-numbers">
+        <thead><tr><th>Path</th><th>ΔAICc</th><th className="lbl">Verdict</th></tr></thead>
         <tbody>
           {ranking.rows.map((row) => (
-            <tr key={row.id} className={row.current ? "current" : undefined}>
+            <tr key={row.id} className={row.current ? "is-selected" : undefined}>
               <td>{row.name}{row.current && <span className="gof-sub"> · used</span>}</td>
               <td>{row.delta === 0 ? "—" : `+${formatDecimals(row.delta, { min: 1, max: 1 })}`}</td>
-              <td>{row.verdict === "best" ? "Best" : row.verdictLabel}</td>
+              <td className="lbl">{row.verdict === "best" ? "Best" : row.verdictLabel}</td>
             </tr>
           ))}
         </tbody>

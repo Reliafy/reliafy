@@ -290,7 +290,7 @@ function CrCalculator({ result, name, state, setState }) {
       </div>
     );
     table = tOk && (
-      <div className="cr-calc-table">
+      <div className="cr-calc-scroll">
         <table className="table table-numbers">
           <thead>
             <tr><th>Failure mode</th><th>Chance by then</th><th>{ciPct(result)} band (two-sided)</th><th>Share of failures</th></tr>
@@ -474,7 +474,7 @@ function GrayCheck({ gray, unit }) {
                tone={hit ? undefined : "good"} verdict={gray.sentence}
                footer={`The share of each group's units failing from each mode by ${at(gray.horizon, unit)}; `
                  + "under 0.05, a mode clearly differs."}>
-      <table className="table table-compact table-numbers cr-table">
+      <table className="table table-compact table-numbers">
         <thead>
           <tr>
             <th>Failure mode</th>
@@ -542,7 +542,7 @@ function CrDiagnostics({ result, name }) {
     >
       <CheckCard question="Is there enough data for each mode?" term="failures per mode" tone={support.tone}
                  verdict={support.words}>
-        <table className="table table-compact table-numbers cr-table">
+        <table className="table table-compact table-numbers">
           <thead><tr><th>Failure mode</th><th>Failures</th><th>Share of failures by {at(result.horizon, unit)}</th></tr></thead>
           <tbody>
             {support.rows.map((r, i) => (
@@ -634,7 +634,7 @@ function CrDataTab({ result, datasetId }) {
         <>
           <Panel mode="inline" compact className="mf-flex-none" title="Failures by mode" sub={`by ${at(result.horizon, unit)}`}>
             <div className="cr-table-wrap">
-              <table className="table table-compact table-numbers cr-table">
+              <table className="table table-compact table-numbers">
                 <thead><tr><th>Mode</th><th>Failures by then</th><th>Share of failures</th><th>Chance</th><th>{ciPct(result)} band (two-sided)</th></tr></thead>
                 <tbody>
                   {(result.causes || []).map((k, i) => (
@@ -652,9 +652,9 @@ function CrDataTab({ result, datasetId }) {
           </Panel>
           {reg ? (
             <ScrollCard title="Every coefficient" sub={`per mode, with ${ciPct(result)} intervals`}>
-              <table className="table table-compact table-numbers cr-table cr-coef-table">
+              <table className="table table-compact table-numbers">
                 <thead>
-                  <tr><th>Mode</th><th>Covariate</th><th>β</th>
+                  <tr><th>Mode</th><th className="lbl">Covariate</th><th>β</th>
                     <th>{reg.ratio_label === "hazard ratio" ? "Hazard ratio" : "Subdist. HR"}</th>
                     <th>{ciPct(result)} interval</th><th>p</th></tr>
                 </thead>
@@ -662,7 +662,7 @@ function CrDataTab({ result, datasetId }) {
                   {reg.coefficients.map((c) => (
                     <tr key={`${c.cause}|${c.covariate}`}>
                       <td>{cap(c.cause)}</td>
-                      <td>{c.covariate}</td>
+                      <td className="lbl">{c.covariate}</td>
                       <td>{formatNumber(c.coef, { sig: 4 })}</td>
                       <td>{formatNumber(c.ratio, { sig: 3 })}</td>
                       <td>{c.ratio_ci?.[0] != null ? `${formatNumber(c.ratio_ci[0])}–${formatNumber(c.ratio_ci[1])}` : "—"}</td>

@@ -227,20 +227,6 @@
   .sg-cue { animation: none; }
 }
 
-.sg-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-13);
-}
-
-.sg-table th,
-.sg-table td {
-  text-align: left;
-  padding: var(--space-1-5) var(--space-2);
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-
 @media (max-width: 720px) {
   .sg-band input[type="number"] { width: 84px; }
   .sg-play { min-height: 44px; }

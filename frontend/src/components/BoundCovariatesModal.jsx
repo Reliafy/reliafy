@@ -31,8 +31,8 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
         <h3 id="bcm-diagram" className="ml-h">The diagram’s Use and Environment values</h3>
         <p className="rim-tquiet">Every block with a covariate of the same name and unit takes these unless it sets its own
           below (or picks one of these under another name).</p>
-        <div className="maint-scroll">
-          <table className="table bcm-table">
+        <div className="maint-scroll bcm-values">
+          <table className="table">
             <thead><tr><th>Name</th><th>What it is</th><th>Unit</th><th>Value</th><th><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
               {rows.map((r, i) => (

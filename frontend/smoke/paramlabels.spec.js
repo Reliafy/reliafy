@@ -22,13 +22,13 @@ test("wear process: the block table labels every row by meaning", async ({ page,
 
 test("condition and life: every parameter in plain words, the fit note spaced", async ({ page, request, problems }) => {
   await open(page, `${await kindUrl(request, kind("condition-life"))}?tab=data`);
-  await expect(page.locator("table.joint-params td").first()).toBeVisible();
-  const names = await page.locator("table.joint-params tbody tr:not(.joint-part) td:first-child").allTextContents();
+  await expect(page.locator(".joint-params table td").first()).toBeVisible();
+  const names = await page.locator(".joint-params table tbody tr:not(.joint-part) td:first-child").allTextContents();
   expect(names.length).toBeGreaterThan(3);
   expect(names).toContain("Starting level a");
   expect(names.some((n) => n.startsWith("Scale η"))).toBe(true);
   for (const n of names) expect(n.trim()).not.toMatch(RAW);
-  await expect(page.locator("table.joint-params code")).toHaveCount(0);
+  await expect(page.locator(".joint-params table code")).toHaveCount(0);
   const note = page.getByText(/^The reading follows /);
   await expect(note).toBeVisible();
   await expect(note).not.toHaveText(/value(and|the)\b|\S{2,}and the covariates/);

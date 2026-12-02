@@ -365,13 +365,13 @@ function CovariateRecord({ rec, d, source }) {
               <p>Its own model: <Link to={recordPath(mode.uses)}>{(cov.modes || []).find((x) => x.key === mode.key)?.uses_name || mode.uses}</Link>{mode.note ? `. ${mode.note}` : "."}</p>
             ) : (
               <div className="maint-scroll">
-                <table className="table lib-cov-factors">
-                  <thead><tr><th>Symbol</th><th>Factor</th><th>From</th><th>Page</th></tr></thead>
+                <table className="table">
+                  <thead><tr><th>Symbol</th><th>Factor</th><th>From</th><th className="num">Page</th></tr></thead>
                   <tbody>
-                    <tr><td>{mode.base.symbol}</td><td>{mode.base.name}{"value" in mode.base ? `: ${mode.base.value} ${unitShort(m.rate_unit)}` : ""}</td><td>{mode.base.equation ? `Eq. ${mode.base.equation}` : mode.base.source || "—"}</td><td>{mode.base.page}</td></tr>
+                    <tr><td>{mode.base.symbol}</td><td>{mode.base.name}{"value" in mode.base ? `: ${mode.base.value} ${unitShort(m.rate_unit)}` : ""}</td><td>{mode.base.equation ? `Eq. ${mode.base.equation}` : mode.base.source || "—"}</td><td className="num">{mode.base.page}</td></tr>
                     {(mode.factors || []).map((f) => (
                       <tr key={f.symbol}><td>{f.symbol}</td><td>{f.name}{f.words ? <span className="rim-tquiet"> · {f.words}</span> : null}</td>
-                        <td>{[f.equation ? `Eq. ${f.equation}` : null, f.source].filter(Boolean).join(", ") || "—"}</td><td>{f.page}</td></tr>
+                        <td>{[f.equation ? `Eq. ${f.equation}` : null, f.source].filter(Boolean).join(", ") || "—"}</td><td className="num">{f.page}</td></tr>
                     ))}
                   </tbody>
                 </table>

@@ -214,11 +214,11 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
       <p className="compare-sentence">{bestFitSentence(rows)}</p>
       {selection.summary && <p className="muted-line">{selection.summary}</p>}
       <ScrollCue className="rs-table-wrap">
-        <table className="table table-compact table-numbers compare-table">
+        <table className="table table-compact table-numbers">
           <thead>
             <tr>
               <th>{nameHeading}</th><th title="Number of parameters fitted">Parameters</th><th>{label}</th>
-              <th>Δ{label}</th><th>Verdict</th>
+              <th>Δ{label}</th><th className="lbl">Verdict</th>
               {columns.map((c) => <th key={c.key} title={c.title}>{c.label}</th>)}
               {hasAd && <th title="Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.">Anderson-Darling</th>}
             </tr>
@@ -227,7 +227,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
             {rows.map((r) => {
               const pick = onPick && !r.current && !String(r.id).includes(":");
               return (
-                <tr key={r.id} className={r.current ? "current" : undefined}>
+                <tr key={r.id} className={r.current ? "is-selected" : undefined}>
                   <td>
                     {pick ? (
                       <button type="button" className="link" onClick={() => onPick(r.id)}
@@ -238,7 +238,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
                   <td>{r.k ?? "—"}</td>
                   <td>{formatNumber(r.value, { sig: 5 })}</td>
                   <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
-                  <td>
+                  <td className="lbl">
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
                   </td>

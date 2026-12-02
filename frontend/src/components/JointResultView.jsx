@@ -46,29 +46,31 @@ const SIGN_IN = "Sign in to change this: a unit's prediction needs your own copy
 function Params({ params, level = "90%", unit = "" }) {
   const groups = paramGroups(params);
   return (
-    <table className="table table-numbers joint-params">
-      <thead>
-        <tr>
-          <th>Parameter</th>
-          <th className="num">Estimate</th>
-          <th className="num">{level} interval</th>
-          <th>What it means</th>
-        </tr>
-      </thead>
-      {groups.map((g) => (
-        <tbody key={g.part}>
-          <tr className="joint-part"><th colSpan={4}>{g.label}</th></tr>
-          {g.rows.map((p) => (
-            <tr key={p.name}>
-              <td>{jointParamLabel(p, { unit })}</td>
-              <td className="num">{n3(p.value)}</td>
-              <td className="num">{p.lower == null ? "—" : `${n3(p.lower)} to ${n3(p.upper)}`}</td>
-              <td className="muted">{p.meaning}</td>
-            </tr>
-          ))}
-        </tbody>
-      ))}
-    </table>
+    <div className="joint-params">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Parameter</th>
+            <th className="num">Estimate</th>
+            <th className="num">{level} interval</th>
+            <th>What it means</th>
+          </tr>
+        </thead>
+        {groups.map((g) => (
+          <tbody key={g.part}>
+            <tr className="joint-part"><th colSpan={4}>{g.label}</th></tr>
+            {g.rows.map((p) => (
+              <tr key={p.name}>
+                <td>{jointParamLabel(p, { unit })}</td>
+                <td className="num">{n3(p.value)}</td>
+                <td className="num">{p.lower == null ? "—" : `${n3(p.lower)} to ${n3(p.upper)}`}</td>
+                <td className="muted">{p.meaning}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
   );
 }
 

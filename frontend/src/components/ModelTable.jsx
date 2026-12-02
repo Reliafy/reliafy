@@ -384,8 +384,8 @@ function RbdDetails({ d, model, age, onAge }) {
       </Field>
       {d?.model?.at_age && <p className="ml-lead">{Math.round(d.model.at_age.reliability * 1000) / 10}% chance the system survives {fmt(d.model.at_age.age)} {u}.</p>}
       <h3 className="ml-h">Blocks</h3>
-      <div className="maint-scroll">
-        <table className="table ml-blocks">
+      <div className="maint-scroll ml-blocks">
+        <table className="table">
           {/* Two columns (block, model) so the narrow panel doesn't wrap each cell onto five lines;
               where the model came from and the position are on hover and for screen readers. */}
           <thead><tr><th>Block</th><th>Model</th></tr></thead>

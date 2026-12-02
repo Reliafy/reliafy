@@ -305,7 +305,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               <div className="tvc-schedule" role="group" aria-label="Covariate schedule">
                 <span className="tvc-schedule-h">Covariate schedule <span className="tvc-schedule-sub">· each row holds until the next</span></span>
                 <ScrollCue className="tvc-table-wrap">
-                  <table className="tvc-table">
+                  <table className="table table-compact">
                     <thead>
                       <tr>
                         <th>From{unit ? ` (${unitInText(unit)})` : ""}</th>

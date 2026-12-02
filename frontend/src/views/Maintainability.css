@@ -67,8 +67,7 @@
 .mp-section h3 { margin: 0 0 var(--space-1); font-size: var(--fs-15); }
 .mp-section .muted-line { margin: 0 0 var(--space-2); }
 
-.mp-table th.mp-num, .mp-table td.mp-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mp-table th.mp-barcol, .mp-table td.mp-barcol { width: 28%; min-width: 120px; }
+.table .mp-barcol { width: 28%; min-width: 120px; }
 
 .mp-bar {
   display: block;
@@ -89,5 +88,5 @@
 
 @media (max-width: 720px) {
   .mp-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mp-table th.mp-barcol, .mp-table td.mp-barcol { min-width: 80px; }
+  .table .mp-barcol { min-width: 80px; }
 }

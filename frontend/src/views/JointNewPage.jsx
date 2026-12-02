@@ -356,7 +356,7 @@ export default function JointNewPage() {
             <p className="muted-line">No covariates: the reading's Z has no numeric columns. Change the reading to add some.</p>
           ) : (
             <div className="maint-scroll">
-              <table className="table table-numbers joint-covs">
+              <table className="table">
                 <thead>
                   <tr><th>Column</th><th>Changes the risk</th><th>Changes the reading's path</th></tr>
                 </thead>

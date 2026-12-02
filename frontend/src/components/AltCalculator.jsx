@@ -367,7 +367,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
           {(bounds?.coefficients || []).length > 0 && (
             <div className="alt-calc-cis">
               <div className="alt-bounds-k">Parameter intervals ({levelText}, {bounds.method_name})</div>
-              <table className="table table-compact table-numbers alt-ci-table">
+              <table className="table table-compact table-numbers">
                 <thead><tr><th>Parameter</th><th>Estimate</th><th>Interval</th></tr></thead>
                 <tbody>
                   {bounds.coefficients.map((c) => (

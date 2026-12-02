@@ -19,11 +19,6 @@
   margin-bottom: var(--space-2);
 }
 
-.ttl-table td,
-.ttl-table th {
-  white-space: nowrap;
-}
-
 .ttl-assume {
   margin-top: var(--space-2);
   font-size: var(--fs-13);

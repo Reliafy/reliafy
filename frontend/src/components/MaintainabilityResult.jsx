@@ -63,14 +63,14 @@ export default function MaintainabilityResult({ result, actions }) {
         <h3>Where the repair time goes</h3>
         <p className="muted-line">Each element's share of the mean repair time, over every line, weighted the same way.</p>
         <div className="maint-scroll">
-          <table className="table mp-table">
-            <thead><tr><th>Element</th><th className="mp-num">Time ({unit})</th><th className="mp-num">Share</th><th className="mp-barcol"><span className="sr-only">Share</span></th></tr></thead>
+          <table className="table">
+            <thead><tr><th>Element</th><th className="num">Time ({unit})</th><th className="num">Share</th><th className="mp-barcol"><span className="sr-only">Share</span></th></tr></thead>
             <tbody>
               {Object.values(result.elements || {}).map((e) => (
                 <tr key={e.label}>
                   <td>{e.label}</td>
-                  <td className="mp-num">{formatNumber(e.time)}</td>
-                  <td className="mp-num">{formatPercent(e.share)}</td>
+                  <td className="num">{formatNumber(e.time)}</td>
+                  <td className="num">{formatPercent(e.share)}</td>
                   <td className="mp-barcol"><Bar share={e.share} tone="muted" /></td>
                 </tr>
               ))}
@@ -86,15 +86,15 @@ export default function MaintainabilityResult({ result, actions }) {
           lines at the top, or make them fail less often, and the mean repair time comes down most.
         </p>
         <div className="maint-scroll">
-          <table className="table mp-table">
+          <table className="table">
             <thead>
               <tr>
                 <th>Line</th>
-                <th className="mp-num">Qty</th>
-                {rated && <th className="mp-num">Failure rate ({rateUnit})</th>}
-                <th className="mp-num">MTTR ({unit})</th>
-                <th className="mp-num">Share</th>
-                <th className="mp-num">Cumulative</th>
+                <th className="num">Qty</th>
+                {rated && <th className="num">Failure rate ({rateUnit})</th>}
+                <th className="num">MTTR ({unit})</th>
+                <th className="num">Share</th>
+                <th className="num">Cumulative</th>
                 <th className="mp-barcol"><span className="sr-only">Share</span></th>
               </tr>
             </thead>
@@ -105,11 +105,11 @@ export default function MaintainabilityResult({ result, actions }) {
                     <div className="lib-name">{l.name || l.ref}</div>
                     {(l.ref || l.assembly) && <div className="lib-date">{[l.ref, l.assembly].filter(Boolean).join(" · ")}</div>}
                   </td>
-                  <td className="mp-num">{formatNumber(l.quantity)}</td>
-                  {rated && <td className="mp-num">{formatNumber(l.failure_rate)}</td>}
-                  <td className="mp-num">{formatNumber(l.mttr)}</td>
-                  <td className="mp-num">{formatPercent(l.share)}</td>
-                  <td className="mp-num">{formatPercent(l.cumulative)}</td>
+                  <td className="num">{formatNumber(l.quantity)}</td>
+                  {rated && <td className="num">{formatNumber(l.failure_rate)}</td>}
+                  <td className="num">{formatNumber(l.mttr)}</td>
+                  <td className="num">{formatPercent(l.share)}</td>
+                  <td className="num">{formatPercent(l.cumulative)}</td>
                   <td className="mp-barcol"><Bar share={l.share} /></td>
                 </tr>
               ))}
@@ -123,14 +123,14 @@ export default function MaintainabilityResult({ result, actions }) {
           <h3>By assembly</h3>
           <p className="muted-line">Each assembly's lines together: its own mean repair time and its share of the total.</p>
           <div className="maint-scroll">
-            <table className="table mp-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Assembly</th>
-                  <th className="mp-num">Lines</th>
-                  {rated && <th className="mp-num">Failure rate ({rateUnit})</th>}
-                  <th className="mp-num">Mct ({unit})</th>
-                  <th className="mp-num">Share</th>
+                  <th className="num">Lines</th>
+                  {rated && <th className="num">Failure rate ({rateUnit})</th>}
+                  <th className="num">Mct ({unit})</th>
+                  <th className="num">Share</th>
                   <th className="mp-barcol"><span className="sr-only">Share</span></th>
                 </tr>
               </thead>
@@ -138,10 +138,10 @@ export default function MaintainabilityResult({ result, actions }) {
                 {result.assemblies.map((a) => (
                   <tr key={a.path}>
                     <td style={{ paddingLeft: `${12 + (a.level - 1) * 18}px` }}>{a.path.split(" › ").pop()}</td>
-                    <td className="mp-num">{a.lines}</td>
-                    {rated && <td className="mp-num">{formatNumber(a.failure_rate)}</td>}
-                    <td className="mp-num">{formatNumber(a.mct)}</td>
-                    <td className="mp-num">{formatPercent(a.share)}</td>
+                    <td className="num">{a.lines}</td>
+                    {rated && <td className="num">{formatNumber(a.failure_rate)}</td>}
+                    <td className="num">{formatNumber(a.mct)}</td>
+                    <td className="num">{formatPercent(a.share)}</td>
                     <td className="mp-barcol"><Bar share={a.share} /></td>
                   </tr>
                 ))}
@@ -161,16 +161,16 @@ export default function MaintainabilityResult({ result, actions }) {
         { label: "Mct in hours", value: formatNumber(result.mct_hours, { sig: 4 }) },
       ]}>
         <div className="maint-scroll">
-          <table className="table mp-table">
+          <table className="table">
             <thead>
               <tr>
                 <th>Line</th>
-                <th className="mp-num">Qty</th>
-                {rated && <th className="mp-num">Failure rate</th>}
-                {elementCols.map((e) => <th key={e.key} className="mp-num" title={e.label}>{e.short}</th>)}
-                <th className="mp-num">MTTR ({unit})</th>
-                <th className="mp-num">Sigma</th>
-                <th className="mp-num">M_max ({p})</th>
+                <th className="num">Qty</th>
+                {rated && <th className="num">Failure rate</th>}
+                {elementCols.map((e) => <th key={e.key} className="num" title={e.label}>{e.short}</th>)}
+                <th className="num">MTTR ({unit})</th>
+                <th className="num">Sigma</th>
+                <th className="num">M_max ({p})</th>
               </tr>
             </thead>
             <tbody>
@@ -180,19 +180,19 @@ export default function MaintainabilityResult({ result, actions }) {
                     <div className="lib-name">{l.name || l.ref}</div>
                     {(l.ref || l.assembly) && <div className="lib-date">{[l.ref, l.assembly].filter(Boolean).join(" · ")}</div>}
                   </td>
-                  <td className="mp-num">{formatNumber(l.quantity)}</td>
+                  <td className="num">{formatNumber(l.quantity)}</td>
                   {rated && (
-                    <td className="mp-num">
+                    <td className="num">
                       {formatNumber(l.failure_rate)}
                       {l.rate_source === "reliability_prediction" && <span className="lib-date" title="From the reliability prediction"> (pred.)</span>}
                     </td>
                   )}
                   {elementCols.map((e) => (
-                    <Fragment key={e.key}><td className="mp-num">{l.elements?.[e.key] != null ? formatNumber(l.elements[e.key]) : "—"}</td></Fragment>
+                    <Fragment key={e.key}><td className="num">{l.elements?.[e.key] != null ? formatNumber(l.elements[e.key]) : "—"}</td></Fragment>
                   ))}
-                  <td className="mp-num">{formatNumber(l.mttr)}</td>
-                  <td className="mp-num">{l.sigma != null ? formatNumber(l.sigma) : "—"}</td>
-                  <td className="mp-num">{l.m_max != null ? formatNumber(l.m_max) : "—"}</td>
+                  <td className="num">{formatNumber(l.mttr)}</td>
+                  <td className="num">{l.sigma != null ? formatNumber(l.sigma) : "—"}</td>
+                  <td className="num">{l.m_max != null ? formatNumber(l.m_max) : "—"}</td>
                 </tr>
               ))}
             </tbody>

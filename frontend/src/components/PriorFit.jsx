@@ -193,8 +193,8 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
           yaxis: shownChart === "hf" ? { title: { text: "Hazard rate" }, rangemode: "tozero", tickformat: ".3~g" } : { title: { text: "Reliability" }, range: [0, 1.02] } }}
               download={`${download} — life model`} />
       )}
-      <div className="maint-scroll">
-        <table className="table fit2-numbers">
+      <div className="maint-scroll fit2-numbers">
+        <table className="table">
           <thead><tr><th />{bayes && <th className="num">Prior</th>}<th className="num">{bayes ? "Fitted" : "Value"} ({d.interval_label})</th></tr></thead>
           <tbody>
             {d.posterior.map((p) => (

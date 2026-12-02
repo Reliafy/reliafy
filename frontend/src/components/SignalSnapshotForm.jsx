@@ -136,7 +136,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
 
       {parsed?.kind === "json" && (
         <div className="maint-scroll">
-          <table className="sg-table">
+          <table className="table">
             <thead><tr><th>Snapshot</th><th>Time in the file</th><th>Holds</th></tr></thead>
             <tbody>
               {parsed.list.map((item, i) => (

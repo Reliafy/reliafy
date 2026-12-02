@@ -93,7 +93,7 @@ test("a prediction line on an NSWC bearing, with its conditions", async ({ page,
   await open(page, `/asset-register/explorer?arrange=positions&sel=${pos.id}&tab=models`);
   await headPick(page, "Prediction", "Add a prediction (parts count)…");
   const pane = page.getByRole("region", { name: "Add a prediction" });
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(1);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(1);
   const picker = pane.getByRole("combobox", { name: `Handbook part type of Input bearing ${tag}` });
   await picker.fill("bearing load rating");
   const list = page.getByRole("listbox", { name: `Handbook part type of Input bearing ${tag} matches` });

@@ -85,7 +85,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
           <h3>What drives it</h3>
           <div className="pred-pareto">
             <Plot data={chart.data} layout={chart.layout} download={`${name} — Pareto`} />
-            <table className="pred-small" aria-label="Failure rate by part category">
+            <table className="table table-compact" aria-label="Failure rate by part category">
               <thead><tr><th>Category</th><th className="num">Lines</th><th className="num">Share</th></tr></thead>
               <tbody>
                 {byCategory.map((c) => (
@@ -105,7 +105,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
         <section className="pred-block">
           <h3>By assembly</h3>
           <div className="pred-scroll">
-            <table className="table pred-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Assembly</th><th className="num">Lines</th><th className="num">Parts</th>
@@ -139,7 +139,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
           </div>
         </div>
         <div className="pred-scroll">
-          <table className="table pred-table">
+          <table className="table">
             <thead>
               <tr>
                 <th>Part</th><th>Assembly</th><th className="num">Qty</th><th>Handbook part type</th>

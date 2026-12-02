@@ -247,7 +247,7 @@ test("an ALT model attached as fitted, and a prediction row from the parts list"
   const pd = page.getByRole("region", { name: "Refresh the prediction" });
   await expect(page.getByRole("dialog", { name: "Refresh the prediction" })).toHaveCount(0);
   await expect(pd.locator(".table-pane-title")).toHaveText(`Refresh the prediction · Controller ${tag}`);
-  await expect(pd.locator(".pred2-table tbody tr")).toHaveCount(1);
+  await expect(pd.locator(".pred2-lines tbody tr")).toHaveCount(1);
   await expect(pd.getByRole("status")).toContainText("failures per million hours");
   await pd.getByRole("button", { name: "Cancel" }).click();
   await expect(pd).toHaveCount(0);
@@ -974,8 +974,8 @@ test("Add a prediction… opens in the table area: live result, the part-type li
   expect(paneBox.width).toBeGreaterThan(800);  // the table's room
   // The parts across the pane, every column in view; at this width the result under them, in view
   // with Save (side by side on a wider screen: the product test below).
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
-  await expect(pane.locator(".pred2-table thead th")).toHaveText(["Part", "Qty", "Handbook part type", "Quality or conditions", "Not electronic", "Your own rate", "λ per 10⁶ h", "Actions"]);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines thead th")).toHaveText(["Part", "Qty", "Handbook part type", "Quality or conditions", "Not electronic", "Your own rate", "λ per 10⁶ h", "Actions"]);
   const inBox = await pane.locator(".pred2-in").boundingBox();
   const outBox = await pane.locator(".pred2-out").boundingBox();
   expect(outBox.y).toBeGreaterThan(inBox.y + inBox.height - 2);
@@ -998,7 +998,7 @@ test("Add a prediction… opens in the table area: live result, the part-type li
   await expect(pane).toHaveCount(0);
   await expect(row(page, ctl.id)).toBeFocused();
   await headPick(page, "Prediction", "Add a prediction (parts count)…");
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
   await row(page, other.id).locator(".tp-nm").click();
   await expect(pane).toHaveCount(0);
   await expect(page.getByRole("alertdialog", { name: "Discard this prediction?" })).toHaveCount(0);
@@ -1008,7 +1008,7 @@ test("Add a prediction… opens in the table area: live result, the part-type li
   await headPick(page, "Prediction", "Add a prediction (parts count)…");
   await page.reload();
   await expect(pane).toBeVisible();
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
 
   // A part type from the search: the list shows whole over the pane, not cut off by the table.
   const picker = pane.getByRole("combobox", { name: `Handbook part type of Bypass capacitor ${tag}` });
@@ -1070,7 +1070,7 @@ test("the prediction at 400 px takes the screen: the parts, then the result, not
   await row(page, ctl.id).locator(".tp-nm").click({ button: "right" });
   await pickIn(page, page.getByRole("menu").first(), "Prediction", "Add a prediction (parts count)…");
   const pane = page.getByRole("region", { name: "Add a prediction" });
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
   await expect(page.getByRole("dialog", { name: "Add a prediction" })).toHaveCount(0);
   const paneBox = await pane.boundingBox();
   expect(Math.round(paneBox.width)).toBe(400);
@@ -1131,7 +1131,7 @@ test("the prediction's lines: add a part on a child, leave one out and put it ba
     await expect(dlg).toHaveCount(0);
   };
   await addPart(`C-${tag}`, `Capacitor ${tag}`, board, 2);
-  const rows = pane.locator(".pred2-table tbody tr");
+  const rows = pane.locator(".pred2-lines tbody tr");
   await expect(rows).toHaveCount(1);
   const capType = pane.getByRole("combobox", { name: `Handbook part type of Capacitor ${tag}` });
   await expect(capType).toBeFocused();
@@ -1224,7 +1224,7 @@ test("a product's Modelling tab: Add a prediction… in the table area, on the s
     await expect(pane).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(pane.locator(".table-pane-title")).toContainText("Smoke test pump skid");
-    await expect(pane.locator(".pred2-table tbody tr").first()).toBeVisible();
+    await expect(pane.locator(".pred2-lines tbody tr").first()).toBeVisible();
     await expect(pane.getByRole("status")).toBeVisible();
     // A few parts given their types, the mechanical ones left out, the battery a rate of its own.
     for (const [part, words] of [["Controller board", "microprocessor"], ["Motor 30 kW", "motor"]]) {

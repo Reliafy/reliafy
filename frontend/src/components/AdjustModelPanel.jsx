@@ -99,7 +99,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
         <div className="adj-result" role="status">
           <p className="adj-answer">{ratioWords(preview.hazard_ratio)}</p>
           <div className="maint-scroll">
-            <table className="adj-table">
+            <table className="table table-numbers" aria-label="Now and adjusted">
               <thead>
                 <tr><th scope="col" /><th scope="col">Now</th><th scope="col">Adjusted</th><th scope="col">Change</th></tr>
               </thead>

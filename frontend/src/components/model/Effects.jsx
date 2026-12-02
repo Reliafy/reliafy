@@ -187,7 +187,7 @@ export default function Effects({ result, name, split }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-table">
+        <ScrollCard title="In words" className="mf-effects-card">
           <EffectWords rows={rows} ratioLabel={result.ratio_label} readings={result.tvc?.readings} />
         </ScrollCard>
       }
@@ -208,7 +208,7 @@ export function JointEffects({ results, name }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-table">
+        <ScrollCard title="In words" className="mf-effects-card">
           {rows.length ? (
             <ul className="mf-effects-words">{rows.map((r) => <li key={r.name}>{r.text}</li>)}</ul>
           ) : <p className="mf-note">No risk coefficients.</p>}

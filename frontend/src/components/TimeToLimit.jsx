@@ -174,7 +174,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
                 , from {result.n_readings} readings over {Math.round(result.span_days)} days.
               </p>
               <div className="maint-scroll">
-                <table className="sg-table ttl-table">
+                <table className="table table-numbers">
                   <thead>
                     <tr><th>Chance of reaching the limit within</th><th>Chance</th><th>Allowing for the fit</th></tr>
                   </thead>

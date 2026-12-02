@@ -28,8 +28,8 @@
 .resid-grid .resid-panel { min-width: 0; }
 .resid-panel .resid-name { font-size: var(--fs-13); font-weight: 600; color: var(--text); margin: 0 0 var(--space-0-5); }
 .resid-panel .resid-p { font-size: var(--fs-12); color: var(--text-secondary); margin: 0; font-variant-numeric: tabular-nums; }
-.checks-table td.flag { color: var(--warning-text); font-weight: 600; }
-.checks-table tr.global td { font-weight: 600; border-top: 1px solid var(--border); }
+.checks-wrap td.flag { color: var(--warning-text); font-weight: 600; }
+.checks-wrap tr.global td { font-weight: 600; border-top: 1px solid var(--border); }
 .checks-section + .checks-section { margin-top: var(--space-5); }
 .checks-section h3 { font-size: var(--fs-14); font-weight: 600; margin: 0 0 var(--space-1-5); color: var(--text); }
 .checks-section .muted-line { margin: var(--space-1-5) 0 0; }

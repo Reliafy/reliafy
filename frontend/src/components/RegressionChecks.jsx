@@ -145,8 +145,8 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
 
 function PhTable({ ph }) {
   return (
-    <ScrollCue className="rs-table-wrap">
-      <table className="table table-compact table-numbers checks-table">
+    <ScrollCue className="rs-table-wrap checks-wrap">
+      <table className="table table-compact table-numbers">
         <thead>
           <tr><th>Covariate</th><th>χ²</th><th>df</th><th>p</th></tr>
         </thead>
@@ -173,8 +173,8 @@ function PhTable({ ph }) {
 
 function RobustTable({ rob }) {
   return (
-    <ScrollCue className="rs-table-wrap">
-      <table className="table table-compact table-numbers checks-table">
+    <ScrollCue className="rs-table-wrap checks-wrap">
+      <table className="table table-compact table-numbers">
         <thead>
           <tr><th>Covariate</th><th>Hazard ratio</th><th>Std error</th><th>Robust</th><th>Robust {levelPct(rob.ci_level ?? 0.95)} interval</th><th>p (robust)</th></tr>
         </thead>

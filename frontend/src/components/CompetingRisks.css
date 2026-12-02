@@ -18,11 +18,10 @@
 .mf-note.cr-warn { color: var(--danger); }
 
 /* The calculator: the table of modes above the chart scrolls inside itself. */
-.cr-calc .cr-calc-table { flex: 0 1 auto; min-height: 0; max-height: 34%; overflow: auto; margin-bottom: var(--space-2); }
+.cr-calc .cr-calc-scroll { flex: 0 1 auto; min-height: 0; max-height: 34%; overflow: auto; margin-bottom: var(--space-2); }
 
-.cr-table th:not(:first-child), .cr-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-.cr-coef-table th:nth-child(2), .cr-coef-table td:nth-child(2) { text-align: left; }
-.cr-table tr.cr-sig td { background: var(--accent-subtle); }
+/* Gray's test: a mode that clearly differs between the groups. */
+tr.cr-sig > td { background: var(--accent-subtle); }
 .cr-few { color: var(--warning); font-size: var(--fs-12); }
 .cr-table-wrap { overflow-x: auto; }
 .pnl .cr-table-wrap .table th:first-child,
@@ -35,7 +34,7 @@
 @media (max-width: 720px) {
   .detail-panel .aside.mf-side.cr-side,
   .detail-panel .aside.mf-side.cr-side-wide { width: auto; }
-  .cr-calc .cr-calc-table { max-height: none; }
+  .cr-calc .cr-calc-scroll { max-height: none; }
 }
 
 .cr-calc .table td.cr-left { text-align: left; }

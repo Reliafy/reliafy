@@ -2962,8 +2962,6 @@ h1 .chip,
 .rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-full); margin-right: var(--space-2); vertical-align: 1px; }
 .mf-effects-words li.rec-effect-line { display: flex; align-items: flex-start; gap: var(--space-2); }
 .mf-effects-words li.rec-effect-line .chip { flex: none; }
-.rec-nf-table th:not(:first-child), .rec-nf-table td:not(:first-child),
-.rec-stats-table th:not(:first-child), .rec-stats-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .rec-stats-dl { margin: 0; display: grid; gap: var(--space-1-5); font-size: var(--fs-13); }
 .rec-stats-dl > div { display: flex; justify-content: space-between; gap: var(--space-4); }
 .rec-stats-dl dt { color: var(--text-secondary); }
@@ -3018,13 +3016,10 @@ h1 .chip,
 .compare-dists-title { margin: 0 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
 .compare-dists .muted-line { margin: var(--space-2) 0 0; }
 .compare-sentence { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
-.compare-table { margin-top: var(--space-2); }
-.compare-table th:not(:first-child), .compare-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-.compare-table tr.current td { background: var(--accent-subtle); }
+.compare-dists .rs-table-wrap { margin-top: var(--space-2); }
 /* A Fit best's notes under the table: each candidate that failed or was left out, with why. */
 .compare-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
 .compare-notes li + li { margin-top: var(--space-1); }
-.compare-table button.link { font-size: inherit; text-align: left; }
 .compare-worse { color: var(--text-secondary); }
 @media (max-width: 760px) {
   .detail-panel { flex-direction: column; }
@@ -7601,7 +7596,7 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .pd-batch input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 .pd-remove { padding: var(--space-1-5) 0; width: 34px; line-height: 1; }
 .pd-add { align-self: flex-start; margin-top: var(--space-1); }
-.pd-batch-table { overflow-x: auto; margin-top: var(--space-2); max-width: 640px; }
+.pd-batch-scroll { overflow-x: auto; margin-top: var(--space-2); max-width: 640px; }
 
 /* Blog post images (screenshots) */
 .blog-prose img {
@@ -8170,7 +8165,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .seg.picker-seg { flex-wrap: wrap; }
 .seg.picker-seg > .seg-btn { overflow-wrap: normal; }
 .alt-method-hint { font-size: var(--fs-12); }
-.alt-ci-table td:nth-child(2), .alt-ci-table th:nth-child(2) { text-align: right; }
 /* Inspection-data toggle on the new-model Data step (#237) */
 .alt-interval-toggle { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); cursor: pointer; }
 @media (max-width: 560px) {
@@ -8650,43 +8644,25 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .fleet-warranty .muted-line { margin: 0; flex: 1 1 220px; }
 .fleet-items-scroll { overflow-x: auto; max-width: 100%; }
 .fleet-items-scroll .sel-trigger { min-width: 0; }
-/* Items table (#311): about 40px rows, numbers right-aligned, editable cells
-   that look editable. */
-.fleet-items { border-collapse: collapse; width: 100%; min-width: 640px; }
-.fleet-items.repairable { min-width: 900px; }
-.fleet-items th {
-  text-align: left;
-  font-size: var(--fs-12);
-  font-weight: 500;
-  color: var(--text-secondary);
-  padding: 0 var(--space-2) var(--space-2);
-  border-bottom: 1px solid var(--border);
-  vertical-align: bottom;
-  white-space: nowrap;
-}
-/* The item column takes the slack, so the table fills its card. */
-.fleet-items .fleet-items-act { width: 44px; }
-.fleet-items td {
-  height: 40px;
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-14);
-  vertical-align: middle;
-}
-.fleet-items .num { text-align: right; font-variant-numeric: tabular-nums; }
-.fleet-items .num .cell-input { text-align: right; }
-.fleet-items .fleet-expected { font-weight: 500; }
-.fleet-items .fleet-item-name, .fleet-items .cell-input.fleet-item-name { display: block; min-width: 220px; }
-.fleet-items .cell-input {
+/* Items table (#311): editable cells that look editable; the item column takes
+   the slack, so the table fills its card. */
+.fleet-items-scroll > .table { min-width: 640px; }
+.fleet-items-scroll.repairable > .table { min-width: 900px; }
+.fleet-items-scroll th { white-space: nowrap; }
+.fleet-items-scroll .fleet-items-act { width: 44px; }
+.fleet-items-scroll .num .cell-input { text-align: right; }
+.fleet-items-scroll .fleet-expected { font-weight: 500; }
+.fleet-items-scroll .fleet-item-name { display: block; min-width: 220px; }
+.fleet-items-scroll .cell-input {
   min-width: 72px;
   height: 32px;
   font-size: var(--fs-14);
   border-color: var(--border);
   background: var(--bg-surface);
 }
-.fleet-items .cell-input:disabled { border-color: transparent; background: transparent; color: var(--text); }
-.fleet-items .cell-input::placeholder { font-size: var(--fs-14); }
-.fleet-items .lib-acts { justify-content: flex-end; }
+.fleet-items-scroll .cell-input:disabled { border-color: transparent; background: transparent; color: var(--text); }
+.fleet-items-scroll .cell-input::placeholder { font-size: var(--fs-14); }
+.fleet-items-scroll .lib-acts { justify-content: flex-end; }
 /* The assumptions line under the page header, and the form it opens. */
 .fleet-assume-line {
   display: flex;
@@ -8728,8 +8704,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 }
 /* Phone: a narrower item column, so an item's figures show beside its name. */
 @media (max-width: 560px) {
-  .fleet-items { min-width: 480px; }
-  .fleet-items .fleet-item-name, .fleet-items .cell-input.fleet-item-name { min-width: 140px; }
+  .fleet-items-scroll > .table { min-width: 480px; }
+  .fleet-items-scroll .fleet-item-name { min-width: 140px; }
 }
 /* Phone: 44px tap targets on the alert rows and form. */
 @media (max-width: 720px) {
@@ -9406,13 +9382,9 @@ input.rbd-rename {
 .joint-result > .card, .joint-result > section { margin-bottom: var(--space-4); }
 .joint-answer { border-left: 3px solid var(--accent); }
 .joint-warn { color: var(--warning); }
-.joint-params .joint-part th { text-align: left; padding-top: var(--space-3); font-weight: 600; }
+.joint-params .joint-part th { padding-top: var(--space-3); font-weight: 600; }
 .joint-params td.muted { min-width: 220px; }
-/* Words read from the left: the parameter's plain name and what it means. */
-.joint-params thead th:first-child, .joint-params td:first-child,
-.joint-params thead th:last-child, .joint-params td.muted { text-align: left; }
 .joint-params td:first-child { min-width: 160px; }
-.joint-risk tr.is-selected td { background: var(--accent-wash); }
 .joint-hr { margin: 0; padding-left: var(--space-5); }
 .joint-hr li { margin: var(--space-1) 0; }
 .joint-unit { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -9436,8 +9408,6 @@ input.rbd-rename {
 .joint-fields .dist-field input:focus, .joint-enter .dist-field input:focus, .joint-readings textarea:focus {
   outline: none; border-color: var(--accent); box-shadow: var(--focus-ring);
 }
-.joint-covs th:not(:first-child), .joint-covs td:not(:first-child) { text-align: center; }
-.joint-covs th:first-child, .joint-covs td:first-child { text-align: left; }
 
 /* One template for every section's pages (components/SectionPage.jsx). */
 .section-tablebar { flex-wrap: wrap; }
@@ -9611,7 +9581,6 @@ main.content:focus { outline: none; }
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--accent-subtle); font-size: var(--fs-14); }
 .fleet-bulk-bar .login-field { width: 150px; margin: 0; }
 .fleet-bulk-bar b { align-self: center; }
-.fleet-items .fleet-items-sel { width: 36px; text-align: center; }
 .fleet-compare { margin-top: var(--space-4); }
 .fleet-compare table { min-width: 560px; }
 .fleet-compare td.num, .fleet-compare th.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -9620,7 +9589,6 @@ main.content:focus { outline: none; }
   .fleet-import-map .alt-map-k { flex: 1 1 100%; }
   .fleet-bulk-bar .login-field { width: calc(50% - var(--space-2)); }
 }
-.fleet-items tr.selected td { background: var(--accent-subtle); }
 .table .fleet-items-sel { width: 36px; text-align: center; }
 .fleet-compare .table th[scope="row"] { color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
 .fleet-items-tools button { white-space: normal; text-align: left; max-width: 100%; }
@@ -9647,8 +9615,6 @@ main.content:focus { outline: none; }
 
 /* Forecast › Spares › stock to hold by period: numbers right-aligned under
    right-aligned headings, the period first. */
-.spares-by-period th, .spares-by-period td { text-align: right; font-variant-numeric: tabular-nums; }
-.spares-by-period th:first-child, .spares-by-period td:first-child { text-align: left; }
 
 /* RBD toolbar: Save saves; the arrow beside it opens the rest. */
 .rbd-menu-note { margin: var(--space-0-5) var(--space-2) var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
@@ -9691,12 +9657,9 @@ main.content:focus { outline: none; }
 .ds-split-pick > .sel-trigger { flex: 1 1 12rem; min-width: 0; max-width: 22rem; font-weight: 400; }
 .split-summary { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); min-width: 0; }
 .split-summary h3 { margin: 0; font-size: var(--fs-14); }
-.split-table { border-collapse: collapse; font-size: var(--fs-13); }
 /* A long split (dozens of datasets) scrolls inside its card instead of stretching the dialog. */
 .split-scroll { max-height: 18rem; overflow-y: auto; }
-.split-table th, .split-table td { padding: 4px var(--space-4) 4px 0; text-align: left; vertical-align: baseline; }
-.split-table th { font-weight: 600; overflow-wrap: anywhere; }
-.split-table td { color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.split-scroll th { overflow-wrap: anywhere; }
 
 /* ---- A dataset's reading: the upload's selectors and Z, a fit flow's one line ---- */
 .ds-reading { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; border-top: 1px solid var(--border); padding-top: var(--space-3); }

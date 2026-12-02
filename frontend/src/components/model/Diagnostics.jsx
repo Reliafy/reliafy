@@ -131,14 +131,14 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                  </p>
                )}>
       {rows.length > 0 && (
-        <table className="table table-compact table-numbers compare-table">
-          <thead><tr><th>Model</th>{showParams && <th title="Number of parameters">k</th>}<th>Δ{label}</th><th>Verdict</th>
+        <table className="table table-compact table-numbers">
+          <thead><tr><th>Model</th>{showParams && <th title="Number of parameters">k</th>}<th>Δ{label}</th><th className="lbl">Verdict</th>
             {hasAd && <th title="Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.">A-D</th>}</tr></thead>
           <tbody>
             {rows.map((r) => {
               const pick = onPick && !r.current && r.id !== "self" && !String(r.id).includes(":");
               return (
-                <tr key={r.id} className={r.current ? "current" : undefined}>
+                <tr key={r.id} className={r.current ? "is-selected" : undefined}>
                   <td>
                     {pick ? (
                       <button type="button" className="link" onClick={() => onPick(r.id)}
@@ -148,7 +148,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                   </td>
                   {showParams && <td>{r.k ?? "—"}</td>}
                   <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
-                  <td>
+                  <td className="lbl">
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
                   </td>
@@ -443,14 +443,14 @@ function ModelChecksCard({ checks }) {
                  </ul>
                )}>
       <div className="rs-table-wrap">
-        <table className="table table-compact table-numbers model-checks">
-          <thead><tr><th>Check</th><th className="lbl">Covariate</th><th className="lbl">Result</th></tr></thead>
+        <table className="table table-compact">
+          <thead><tr><th>Check</th><th>Covariate</th><th>Result</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} title={r.detail}>
                 <td>{r.title}<span className="gof-sub"> · {r.sub}</span></td>
-                <td className="lbl">{r.covariates || "—"}</td>
-                <td className="lbl">
+                <td>{r.covariates || "—"}</td>
+                <td>
                   <Chip tone={r.verdict === "ok" ? "success" : r.verdict === "fail" ? "danger" : "warning"}>
                     {r.verdictLabel}
                   </Chip>
