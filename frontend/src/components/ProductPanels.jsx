@@ -54,7 +54,7 @@ export function DesignReports({ positionId, heading = false }) {
       </p>
       {reports.length > 0 && (
         <div className="maint-scroll">
-          <table className="table pp-table">
+          <table className="table">
             <thead><tr><th>Report</th><th>Item</th><th>Where in the design</th><th>Status</th><th>Occurred</th></tr></thead>
             <tbody>
               {reports.map((r) => {

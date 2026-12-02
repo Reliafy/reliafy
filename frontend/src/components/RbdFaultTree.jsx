@@ -560,7 +560,7 @@ export function ImportanceTable({ result }) {
           <tbody>
             {rows.map((e) => (
               <tr key={e.id}>
-                <td className="calc-row-label">
+                <td>
                   {fullLabel(e)}
                   {e.pinned && <span className="rbd-avail-pin">pinned {e.pinned}</span>}
                   {e.placeholder && <span className="rbd-avail-pin" title="Guessed data">placeholder</span>}

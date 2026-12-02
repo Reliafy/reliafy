@@ -80,8 +80,8 @@ export default function RegisterList({
             {filter}
             <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} label={`Search ${many}`} />
           </div>
-          {!(found && query.trim() && !visible.length) && <div className="lib maint-scroll">
-            <table className="table reg-table">
+          {!(found && query.trim() && !visible.length) && <div className="lib maint-scroll reg-list">
+            <table className="table">
               <colgroup>
                 <col className="reg-col-name" />
                 {columns.map((c) => <col key={c.key} className="reg-col" />)}

@@ -120,18 +120,18 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
         <p className="fr-counts">{totalsLine(data.totals)}</p>
         <Pareto data={data} />
         <div className="maint-scroll fr-rank-scroll">
-          <table className="fr-rank-table" aria-busy={loading || undefined}>
+          <table className="table" aria-busy={loading || undefined}>
             <thead>
               <tr>
-                <th scope="col">Rank</th>
+                <th scope="col" className="num">Rank</th>
                 <th scope="col">{heading}</th>
                 <th scope="col" className="num">Failures</th>
                 <th scope="col" className="num">Operating hours</th>
                 <th scope="col" className="num">Rate per 1,000 h</th>
-                <th scope="col" className="num">Expected<span className="fr-rank-sub">at the pooled rate</span></th>
+                <th scope="col" className="num">Expected<span className="th-unit">at the pooled rate</span></th>
                 <th scope="col" className="num">Downtime</th>
                 <th scope="col" className="num">Cost</th>
-                <th scope="col" className="num">Share<span className="fr-rank-sub">cumulative</span></th>
+                <th scope="col" className="num">Share<span className="th-unit">cumulative</span></th>
                 <th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>

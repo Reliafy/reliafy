@@ -259,7 +259,7 @@ function DataModelTable({ model, view, showCounts, highlight, selected, onSelect
   const nodeById = new Map(model.nodes.map((n) => [n.id, n]));
   return (
     <div className="maint-scroll">
-      <table className="dm-table">
+      <table className="table">
         <caption className="sr-only">The data model as a table: each connection from one kind to another.</caption>
         <thead>
           <tr>
@@ -280,7 +280,7 @@ function DataModelTable({ model, view, showCounts, highlight, selected, onSelect
               </button>
             );
             return (
-              <tr key={r.kind + r.id} className={(hit ? "dm-hit" : "") + (isSel ? " dm-sel" : "")}>
+              <tr key={r.kind + r.id} className={[hit && "is-highlighted", isSel && "is-selected"].filter(Boolean).join(" ") || undefined}>
                 <td>{kindCell(r.from)}</td>
                 <td>{r.type ? (
                   <button type="button" className="link dm-type" onClick={() => onSelect({ kind: "edge", id: r.id })}>{r.type}</button>

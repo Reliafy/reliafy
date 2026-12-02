@@ -43,8 +43,8 @@ export default function AssetSearchResults({ query, shown }) {
   return (
     <section className="reg-found" aria-live="polite">
       <div className="tablebar section-tablebar"><span className="count">{count}</span></div>
-      <div className="lib maint-scroll">
-        <table className="table reg-table reg-found-table">
+      <div className="lib maint-scroll reg-list reg-found-list">
+        <table className="table">
           {found.positions.length > 0 && (
             <Rows heading="Position" rows={found.positions.map((p) => ({ id: p.id, to: positionPath(p.id), ...positionHitText(p) }))} />
           )}

@@ -1,9 +1,5 @@
 /* The Organisation page (local accounts): the people table and the
    add-a-person pane. Tokens only (docs/design-system). */
-.org-page .org-table td {
-  vertical-align: middle;
-}
-
 .org-name {
   font-weight: 500;
   color: var(--text);

@@ -141,7 +141,7 @@ export default function BillingPage() {
             }
           />
           <ScrollCue className="bill-compare-wrap">
-            <table className="bill-compare-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th scope="col" aria-label="Feature"></th>
@@ -153,7 +153,7 @@ export default function BillingPage() {
                 {compareRows.map((r) => (
                   <tr key={r.label}>
                     <th scope="row">{r.label}</th>
-                    <td className={r.mono ? "bill-compare-n" : ""}>{r.free}</td>
+                    <td className={r.mono ? "bill-compare-n" : undefined}>{r.free}</td>
                     <td className="bill-compare-pro">{r.pro}</td>
                   </tr>
                 ))}

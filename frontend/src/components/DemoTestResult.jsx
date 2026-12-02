@@ -283,7 +283,7 @@ export default function DemoTestResult({ result, actions = null }) {
             <tbody>
               {t.rows.map((r) => (
                 <tr key={r.label} className={r.selected ? "is-selected" : undefined}>
-                  <td className="calc-row-label">{r.label}</td>
+                  <td>{r.label}</td>
                   {r.values.map((v, j) => (
                     <td key={j} className={r.selected && j === planCol ? "strategy-best" : ""}>
                       {cell(v)}

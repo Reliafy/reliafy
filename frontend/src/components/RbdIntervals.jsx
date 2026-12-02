@@ -442,7 +442,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   const t = showTogether && together.met ? together.blocks.find((b) => b.id === r.id) : null;
                   return (
                     <tr key={r.id} className={r.changed ? "changed" : ""}>
-                      <td className="calc-row-label">
+                      <td>
                         {r.label}
                         {r.coverage != null && <div className="muted">tests find {Math.round(r.coverage * 100)}%</div>}
                       </td>
@@ -454,7 +454,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 })}
                 {fixedRows.map((r) => (
                   <tr key={r.id} className="is-fixed">
-                    <td className="calc-row-label">{r.label}<div className="muted">kept as drawn</div></td>
+                    <td>{r.label}<div className="muted">kept as drawn</div></td>
                     <td><Interval row={r} unit={unit} schedule={kind} /></td>
                     {showTogether && <td className="muted">kept</td>}
                     <td className="muted">kept</td>
@@ -474,26 +474,26 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               </thead>
               <tbody>
                 <tr>
-                  <td className="calc-row-label">Running cost{per(unit)}</td>
+                  <td>Running cost{per(unit)}</td>
                   {cols.map((c) => <td key={c.key}>{c.fig?.cost_rate != null ? fmtMoney(c.fig.cost_rate) : "—"}</td>)}
                   {waits && <td>{simFig?.cost != null ? fmtMoney(simFig.cost) : "—"}</td>}
                 </tr>
                 {safety ? (
                   <>
                     <tr>
-                      <td className="calc-row-label">PFDavg</td>
+                      <td>PFDavg</td>
                       {cols.map((c) => <td key={c.key}>{sci(c.fig?.pfd_avg)}</td>)}
                       {waits && <td>{simFig ? sci(simFig.pfd) : "—"}</td>}
                     </tr>
                     <tr>
-                      <td className="calc-row-label">SIL band</td>
+                      <td>SIL band</td>
                       {cols.map((c) => <td key={c.key}>{c.fig ? (c.fig.sil ? `SIL ${c.fig.sil}` : "none") : "—"}</td>)}
                       {waits && <td>{simFig ? (simFig.sil ? `SIL ${simFig.sil}` : "none") : "—"}</td>}
                     </tr>
                   </>
                 ) : (
                   <tr>
-                    <td className="calc-row-label">Availability</td>
+                    <td>Availability</td>
                     {cols.map((c) => <td key={c.key}>{pct(c.fig?.availability)}</td>)}
                     {waits && (
                       <td>
@@ -505,7 +505,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 )}
                 {result.target?.type !== "lowest_cost" && (
                   <tr>
-                    <td className="calc-row-label">Meets the target</td>
+                    <td>Meets the target</td>
                     {cols.map((c) => <td key={c.key}>{c.fig?.meets_target == null ? "—" : c.fig.meets_target ? "yes" : "no"}</td>)}
                     {waits && <td>—</td>}
                   </tr>

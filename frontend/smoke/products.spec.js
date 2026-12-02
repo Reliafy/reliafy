@@ -236,7 +236,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await top.locator(".tt-tree").click({ button: "right" });
     await (await subItem(page, menu, "More", "Print view")).click();
     await expect(page).toHaveURL(new RegExp(`/asset-register/positions/${product.id}/fmea$`));
-    const sheet = page.locator("table.fm-sheet");
+    const sheet = page.locator(".fm-print table");
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("row", { name: /Bearing seizure/ }).first()).toContainText("216");
     await shot(page, `${width}-product-fmea-print`);
@@ -332,13 +332,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await expect(page.getByRole("button", { name: action }).first()).toBeVisible();
       await expect(page.getByRole("searchbox")).toHaveCount(1);
       await expect(page.locator(".section-tablebar .count")).toHaveText(/\d/);
-      await expect(page.locator("table.reg-table")).toHaveCount(1);
-      await expect(page.locator("table.reg-table thead th").first()).toHaveText(first);
-      await expect(page.locator("table.reg-table tbody tr.is-clickable").first()).toBeVisible();
+      await expect(page.locator(".reg-list table")).toHaveCount(1);
+      await expect(page.locator(".reg-list table thead th").first()).toHaveText(first);
+      await expect(page.locator(".reg-list table tbody tr.is-clickable").first()).toBeVisible();
       // No links line under the header (Parts and stock and Classes are tabs of the tree, hidden for now).
       await expect(page.getByRole("navigation", { name: "The asset register" })).toHaveCount(0);
       shape[path] = await page.evaluate(() => {
-        const t = document.querySelector("table.reg-table");
+        const t = document.querySelector(".reg-list table");
         const nums = [...t.querySelectorAll("thead th")].slice(1).map((th) => Math.round(th.getBoundingClientRect().width));
         return { nums, headerAction: !!document.querySelector(".page-head button, header button") };
       });

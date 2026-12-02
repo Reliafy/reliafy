@@ -7,10 +7,6 @@
   font-weight: 600;
 }
 
-/* The lists: names wrap rather than push the table wide. */
-.pp-table td {
-  vertical-align: top;
-}
 .pp-links {
   margin: var(--space-2) 0 var(--space-3);
   padding-left: var(--space-4);

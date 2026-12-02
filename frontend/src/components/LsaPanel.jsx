@@ -482,7 +482,7 @@ function PackagesHere({ scope, where, onOpen, version }) {
       {list && list.length === 0 && <EmptyState body="No packages here yet. Tick the tasks done on the same visit in What it needs, then Package selected…." />}
       {list && list.length > 0 && (
         <div className="maint-scroll">
-          <table className="table pk-here">
+          <table className="table">
             <thead><tr><th>Package</th><th>How often</th><th>Trade</th><th>Tasks</th><th>Status</th></tr></thead>
             <tbody>
               {list.map((p) => (
@@ -885,50 +885,66 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
                     </>} />
       ) : shown && (
         <div className="maint-scroll rw-grid pk-grid">
-          <div className="pk-table" role="table" aria-label={below ? "Tasks here and below" : "Tasks here"} aria-rowcount={shown.length + 1} style={{ minWidth: total }}>
-            <div className="rw-head" role="row">
-              {!plain && (
-                <div className="rw-h pk-tick" role="columnheader" style={{ width: TICK_W }}>
-                  <Checkbox aria-label="Tick every task shown" checked={tick === "all"} disabled={!shown.length}
-                         ref={(el) => { if (el) el.indeterminate = tick === "some"; }}
-                         onChange={(e) => setPicked(tickAll(shown.filter((t) => !t.why_not), picked, e.target.checked))} />
-                </div>
-              )}
-              {columns.map((c) => {
-                const at = tq.sort.findIndex((k) => k.col === c.id);
-                const dir = at >= 0 ? tq.sort[at].dir : 0;
-                return (
-                  <div key={c.id} role="columnheader" className="rw-h" style={{ width: c.width }}
-                       aria-sort={dir ? (dir < 0 ? "descending" : "ascending") : "none"} title={c.title ? `${c.label}: ${c.title}` : c.label}>
-                    <button type="button" className="rw-hs" onClick={(e) => tq.setSort(nextSort(tq.sort, c.id, e.shiftKey))}
-                            aria-label={`${c.label}: sort (Shift-click to add it as a second sort)`}>
-                      {c.label}{dir ? <span className="tt-sortarrow" aria-hidden="true">{dir < 0 ? " ▼" : " ▲"}{tq.sort.length > 1 ? at + 1 : ""}</span> : null}
-                    </button>
-                  </div>
-                );
-              })}
-              <div className="rw-h rw-fill" aria-hidden="true" />
-            </div>
-            {shown.length === 0 ? (
-              <EmptyState inline className="pk-nomatch">No tasks match “{query}”. <button type="button" className="link" onClick={() => setQuery("")}>Clear the search</button></EmptyState>
-            ) : shown.map((t) => (
-              <div key={t.id} role="row" className={"rw-row pk-trow" + (picked.has(t.id) ? " focus" : "")}
-                   onClick={(e) => { if (!e.target.closest("button, a, input")) taskOpen.setOpen(t.id); }}>
+          {/* A real table on the shared classes (src/table.css): fixed column widths from the
+              column chooser, the tick column held at the left, the header held at the top. */}
+          <table className="table table-sticky" aria-label={below ? "Tasks here and below" : "Tasks here"} style={{ minWidth: total }}>
+            <colgroup>
+              {!plain && <col style={{ width: TICK_W }} />}
+              {columns.map((c) => <col key={c.id} style={{ width: c.width }} />)}
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
                 {!plain && (
-                  <div className="rw-c pk-tick" role="cell" style={{ width: TICK_W }}>
-                    <Checkbox checked={picked.has(t.id)} disabled={!!t.why_not} onChange={() => flip(t.id)}
-                           aria-label={`Tick ${t.name}`} title={t.why_not ? `Can't join a package: ${t.why_not}` : undefined} />
-                  </div>
+                  <th scope="col" className="pk-tick">
+                    <Checkbox aria-label="Tick every task shown" checked={tick === "all"} disabled={!shown.length}
+                           ref={(el) => { if (el) el.indeterminate = tick === "some"; }}
+                           onChange={(e) => setPicked(tickAll(shown.filter((t) => !t.why_not), picked, e.target.checked))} />
+                  </th>
                 )}
-                {columns.map((c) => (
-                  <div key={c.id} role="cell" className="rw-c" style={{ width: c.width }}>
-                    <TaskCell t={t} col={c.id} onPackage={open.setOpen} onTask={taskOpen.setOpen} maint={maint} />
-                  </div>
-                ))}
-                <div className="rw-c rw-fill" aria-hidden="true" />
-              </div>
-            ))}
-          </div>
+                {columns.map((c) => {
+                  const at = tq.sort.findIndex((k) => k.col === c.id);
+                  const dir = at >= 0 ? tq.sort[at].dir : 0;
+                  return (
+                    <th key={c.id} scope="col" aria-sort={dir ? (dir < 0 ? "descending" : "ascending") : "none"}
+                        title={c.title ? `${c.label}: ${c.title}` : c.label}>
+                      <button type="button" className="rw-hs" onClick={(e) => tq.setSort(nextSort(tq.sort, c.id, e.shiftKey))}
+                              aria-label={`${c.label}: sort (Shift-click to add it as a second sort)`}>
+                        {c.label}{dir ? <span className="tt-sortarrow" aria-hidden="true">{dir < 0 ? " ▼" : " ▲"}{tq.sort.length > 1 ? at + 1 : ""}</span> : null}
+                      </button>
+                    </th>
+                  );
+                })}
+                <th aria-hidden="true" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length + (plain ? 1 : 2)}>
+                    <EmptyState inline className="pk-nomatch">No tasks match “{query}”. <button type="button" className="link" onClick={() => setQuery("")}>Clear the search</button></EmptyState>
+                  </td>
+                </tr>
+              ) : shown.map((t) => (
+                // The row opens the task; the keyboard opens it from the task's name (a button).
+                <tr key={t.id} className={"is-clickable" + (picked.has(t.id) ? " is-selected" : "")}
+                    onClick={(e) => { if (!e.target.closest("button, a, input")) taskOpen.setOpen(t.id); }}>
+                  {!plain && (
+                    <td className="pk-tick">
+                      <Checkbox checked={picked.has(t.id)} disabled={!!t.why_not} onChange={() => flip(t.id)}
+                             aria-label={`Tick ${t.name}`} title={t.why_not ? `Can't join a package: ${t.why_not}` : undefined} />
+                    </td>
+                  )}
+                  {columns.map((c) => (
+                    <td key={c.id}>
+                      <TaskCell t={t} col={c.id} onPackage={open.setOpen} onTask={taskOpen.setOpen} maint={maint} />
+                    </td>
+                  ))}
+                  <td aria-hidden="true" />
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       {design && shown?.length > 0 && (

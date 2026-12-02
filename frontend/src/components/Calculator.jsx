@@ -878,7 +878,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
               const pt = tarOf(s);
               return (
                 <tr key={s.id}>
-                  <td className="calc-row-label">
+                  <td>
                     <span className="combo-dot" style={{ background: COLORS[i % COLORS.length] }} />
                     {labelOf(s)}
                   </td>
@@ -916,7 +916,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           <tbody>
             {series.map((s, i) => (
               <tr key={s.id}>
-                <td className="calc-row-label">
+                <td>
                   <span
                     className="combo-dot"
                     style={{ background: COLORS[i % COLORS.length] }}

@@ -416,7 +416,7 @@ function OutageTable({ history }) {
                   {o.ongoing && <Chip tone="danger" style={{ marginLeft: 6 }}>Still down</Chip>}
                   {o.planned && <Chip style={{ marginLeft: 6 }}>Planned</Chip>}
                 </td>
-                <td className="calc-row-label"><b>{o.cause_label}</b></td>
+                <td><b>{o.cause_label}</b></td>
                 <td>{o.down_with_labels.join(", ") || "—"}</td>
               </tr>
             ))}
@@ -465,7 +465,7 @@ function Ranking({ history }) {
           <tbody>
             {comps.map((c) => (
               <tr key={c.node_id}>
-                <td className="calc-row-label">{c.label}</td>
+                <td>{c.label}</td>
                 <td>{c.system_outages}</td>
                 <td>{formatNumber(c.system_downtime, { sig: 4 })} {unit}</td>
                 <td>{pct(c.share, 1)}</td>
@@ -556,7 +556,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                         aria-label={`Use the models for ${c.label}`}
                       />
                     </td>
-                    <td className="calc-row-label">{c.label}</td>
+                    <td>{c.label}</td>
                     <td>
                       {c.life?.model ? paramText(c.life.params) : <span className="muted-line">{c.life?.error}</span>}
                       <div className="muted-line">{c.life?.failures} failures, {c.life?.censored} censored</div>

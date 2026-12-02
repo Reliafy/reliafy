@@ -114,16 +114,16 @@ export default function SparesYear({ id, root = null, name = "", design = false,
             <EmptyState title="No part is used here yet"
                         body="Put parts on the positions' parts lists (what replaces each item) or name the spares each task uses in What it needs; failures and planned jobs then count against them." />
           ) : (
-            <div className="maint-scroll fc-scroll">
-              <table className="table sy-table">
+            <div className="maint-scroll fc-scroll sy-scroll">
+              <table className="table">
                 <thead>
                   <tr>
                     <th scope="col">Part</th>
-                    <th scope="col">Needed over {data.months} months</th>
-                    <th scope="col">Hold</th>
-                    <th scope="col">Usable now</th>
+                    <th scope="col" className="num">Needed over {data.months} months</th>
+                    <th scope="col" className="num">Hold</th>
+                    <th scope="col" className="num">Usable now</th>
                     <th scope="col">Order</th>
-                    <th scope="col">Buy for the year</th>
+                    <th scope="col" className="num">Buy for the year</th>
                   </tr>
                 </thead>
                 <tbody>

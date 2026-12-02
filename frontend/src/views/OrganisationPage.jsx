@@ -132,7 +132,7 @@ export default function OrganisationPage() {
         <>
           {rowError && <Callout tone="danger">{rowError}</Callout>}
           <div className="lib maint-scroll">
-            <table className="table org-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Person</th>
@@ -146,7 +146,7 @@ export default function OrganisationPage() {
                   const status = statusOf(u);
                   const me = u.uid === user?.uid;
                   return (
-                    <tr key={u.uid} className={"is-clickable" + (u.disabled ? " org-off" : "")}>
+                    <tr key={u.uid} className={u.disabled ? "org-off" : undefined}>
                       <td>
                         <div className="org-name">{u.name || u.email}{me && <span className="org-you"> (you)</span>}</div>
                         <div className="org-email">{u.email}</div>

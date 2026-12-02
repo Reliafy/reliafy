@@ -163,7 +163,7 @@ function MissionAnswer({ result, unit, name, dim }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.name}>
-                  <td className="calc-row-label">
+                  <td>
                     {r.name}
                     {(r.not_needed?.length || r.standby?.length || r.votes?.length) ? (
                       <span className="rbd-mission-needs">
@@ -211,7 +211,7 @@ function MissionAnswer({ result, unit, name, dim }) {
               <tbody>
                 {result.renewals.map((x) => (
                   <tr key={x.id}>
-                    <td className="calc-row-label">{x.label}{x.was === "failed" ? " (failed now)" : ""}</td>
+                    <td>{x.label}{x.was === "failed" ? " (failed now)" : ""}</td>
                     <td>{pct(x.reliability)}</td>
                     <td>{x.reliability - result.reliability >= 0 ? "+" : "−"}{formatDecimals(Math.abs(x.reliability - result.reliability) * 100, { min: 2, max: 2 })} points</td>
                   </tr>

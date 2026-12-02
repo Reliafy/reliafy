@@ -66,10 +66,10 @@ for (const [width, height, label] of [[1440, 900, "1440"], [400, 860, "400"]]) {
     ].join("\n") + "\n");
     await pane(page).locator("input[type=file]").setInputFiles(bad);
     await expect(pane(page).getByText("3 problems to fix in the file")).toBeVisible();
-    await expect(pane(page).locator(".ts-table")).toContainText("Row 2");
-    await expect(pane(page).locator(".ts-table")).toContainText(`Nowhere ${tag} isn't in the file or in Reliafy`);
+    await expect(pane(page).locator(".ts-problems table")).toContainText("Row 2");
+    await expect(pane(page).locator(".ts-problems table")).toContainText(`Nowhere ${tag} isn't in the file or in Reliafy`);
     await expect(pane(page).getByRole("button", { name: "Import", exact: true })).toBeDisabled();
-    await pane(page).locator(".ts-table").scrollIntoViewIfNeeded();
+    await pane(page).locator(".ts-problems table").scrollIntoViewIfNeeded();
     await shot(page, `${label}-import-problems`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     expect(problems).toEqual([]);

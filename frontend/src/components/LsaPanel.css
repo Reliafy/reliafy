@@ -36,15 +36,16 @@
 .pk-filter { flex: 1 1 15rem; max-width: 26.25rem; min-width: 0; }
 .pk-cols { position: absolute; right: 0; top: 0; z-index: 20; }
 .pk-grid { max-height: calc(100vh - 16.25rem); min-height: 7.5rem; }
-.pk-table { position: relative; }
-/* .rw-row.pk-trow: RcmWorksheet.css's .rw-row is absolute (the RCM table places its rows); these flow, whichever stylesheet loads last. */
-.rw-row.pk-trow { position: relative; min-height: 1.875rem; }
-.rw-h.pk-tick, .rw-c.pk-tick { justify-content: center; padding: 0; }
-.pk-trow .rw-c { padding-top: var(--space-1); padding-bottom: var(--space-1); }
-.rw-h.pk-tick { position: sticky; left: 0; z-index: 2; background: var(--bg-subtle); }
-.rw-c.pk-tick { position: sticky; left: 0; z-index: 1; background: inherit; }
-.pk-trow .rw-c.pk-tick { background: var(--bg-surface); }
-.pk-trow.focus .rw-c.pk-tick, .pk-trow:hover .rw-c.pk-tick { background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--bg-surface); }
+/* The task table: the shared table (src/table.css) at the widths the column chooser keeps; a
+   cell's text stays on one line, cut with "…" (its tooltip has the rest). The last column (no
+   width) takes the room left. The tick column stays at the left as the table scrolls sideways. */
+.pk-grid table { table-layout: fixed; }
+.pk-grid td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-grid thead th { white-space: nowrap; overflow: hidden; }
+.pk-grid :is(th, td).pk-tick { position: sticky; left: 0; z-index: 1; padding: 0; text-align: center; background: var(--bg-surface); }
+.pk-grid thead th.pk-tick { z-index: calc(var(--z-sticky-head) + 1); background: var(--table-head-bg); }
+.pk-grid tr:is(.is-clickable:hover, .is-selected) td.pk-tick { background: linear-gradient(var(--table-hover), var(--table-hover)), var(--bg-surface); }
+.pk-grid tr.is-selected td.pk-tick { background: linear-gradient(var(--table-selected), var(--table-selected)), var(--bg-surface); }
 .pk-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .pk-two .rw-sum { white-space: nowrap; }
 .pk-kind { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

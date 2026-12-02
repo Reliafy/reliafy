@@ -68,23 +68,23 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
 
   if (!rows.length) return null;
   return (
-    <div className="rt-list">
-      <table className={"table rt-table" + (editable ? "" : " rt-no-menu")}>
+    <div className={"rt-list" + (editable ? "" : " rt-no-menu")}>
+      <table className="table">
         <colgroup>
           <col className="rt-c-date" /><col className="rt-c-value" /><col />{editable && <col className="rt-c-menu" />}
         </colgroup>
         <thead>
           <tr>
-            <th>Date</th><th className="rt-num">{valueHeading(point)}</th><th>Note</th>
+            <th>Date</th><th className="num">{valueHeading(point)}</th><th>Note</th>
             {editable && <th><span className="sr-only">Actions</span></th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <Fragment key={row.id}>
-              <tr id={rowId(row)} className={"rt-row" + (row.struck ? " rt-struck" : "") + (edit?.id === row.id || menu?.row.id === row.id ? " rt-picked" : "")}>
+              <tr id={rowId(row)} className={"rt-row" + (row.struck ? " rt-struck" : "") + (edit?.id === row.id || menu?.row.id === row.id ? " is-selected" : "")}>
                 <td className="rt-date">{row.date}</td>
-                <td className="rt-value">
+                <td className="num rt-value">
                   <span className="rt-value-text">{row.value}</span>
                   {/* The unit is in the heading; a phone hides the heading, so it shows here instead. */}
                   {unit && <span className="rt-unit"> {unit}</span>}

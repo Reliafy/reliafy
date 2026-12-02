@@ -22,9 +22,11 @@ const SRC = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const BASELINE = JSON.parse(readFileSync(new URL("./tableGuard.baseline.json", import.meta.url), "utf8"));
 
 export const RETIRED = ["lib-table", "calc-table", "mini-table", "ml-params", "preview-table", "lib-row"];
-// The shared classes (table.css), and names that end in -table but aren't a table style.
+// The shared classes (table.css), and names that end in -table (or sit on a <table>) but aren't a
+// table style: `fm-matrix` is the FME(C)A criticality matrix, a heat map of toned squares drawn
+// in table markup for its row and column headings, not a list or a table of figures.
 const SHARED = new Set(["table", "table-numbers", "table-compact", "table-sticky", "table-scroll", "num", "lbl"]);
-const NOT_A_TABLE = new Set(["tp-table", "mf-joint-risk-table"]);
+const NOT_A_TABLE = new Set(["tp-table", "mf-joint-risk-table", "fm-matrix"]);
 // Layout utilities (utilities.css: mt-3, w-full…) on a <table> aren't a table style.
 const UTILITIES = new Set([...readFileSync(new URL("../utilities.css", import.meta.url), "utf8").matchAll(/^\.([a-z][\w-]*)/gm)].map((m) => m[1]));
 
@@ -51,7 +53,7 @@ export function oneOffsIn(text) {
   }
   for (const m of text.matchAll(TABLE_TAG)) {
     const c = m[1].match(/className=\{?\s*["'`]([^"'`]*)/);
-    for (const t of tokensOf(c ? c[1] : "")) if (!SHARED.has(t) && !UTILITIES.has(t)) found.add(t);
+    for (const t of tokensOf(c ? c[1] : "")) if (!SHARED.has(t) && !UTILITIES.has(t) && !NOT_A_TABLE.has(t)) found.add(t);
   }
   return found;
 }

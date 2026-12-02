@@ -31,9 +31,9 @@ function Code({ children }) {
 function Fields({ title, rows }) {
   if (!rows || !rows.length) return null;
   return (
-    <div className="api-fields">
+    <div className="api-fields api-params">
       <div className="api-fields-h">{title}</div>
-      <table className="api-params">
+      <table className="table table-compact">
         <tbody>
           {rows.map((r) => (
             <tr key={r.name}>
@@ -755,8 +755,8 @@ function Authentication({ base }) {
         Choose its scopes when you create it; revoke it there any time. Send it on every request:
       </p>
       <Code>{`Authorization: Bearer rlf_your_token_here`}</Code>
-      <div className="table-scroll">
-        <table className="api-params">
+      <div className="table-scroll api-params">
+        <table className="table table-compact">
           <tbody>
             <tr>
               <td><code>read</code></td>
@@ -784,8 +784,8 @@ function Authentication({ base }) {
         <li>Calls are gated exactly as over the Claude connector: Pro accounts get every tool with no monthly allowance, and a few heavy calculations can run at once per account.</li>
         <li>Every refusal is JSON, <code>{`{"detail": "…"}`}</code>, said plainly.</li>
       </ul>
-      <div className="table-scroll">
-        <table className="api-params">
+      <div className="table-scroll api-params">
+        <table className="table table-compact">
           <tbody>
             {[
               ["401", "No token, or a wrong, expired or revoked one."],

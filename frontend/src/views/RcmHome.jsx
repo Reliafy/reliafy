@@ -105,8 +105,8 @@ export default function RcmHome() {
           <p className="lib-date">
             RCM done on the asset tree sets the positions&apos; maintenance tasks directly. Open an asset to carry on there.
           </p>
-          <div className="lib maint-scroll">
-            <table className="table reg-table rcm-on-tree-table">
+          <div className="lib maint-scroll reg-list rcm-on-tree-list">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Position</th>

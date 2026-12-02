@@ -64,9 +64,9 @@ export default function FmeaPrint() {
         <EmptyState body="No functions or failure modes here yet. Add them on the Explorer's FME(C)A tab." />
       ) : (
         <div className="maint-scroll">
-          <table className="fm-sheet">
+          <table className="table table-compact table-sticky">
             <thead>
-              <tr>{SHOWN.map((h) => <th key={h} scope="col">{h}</th>)}</tr>
+              <tr>{SHOWN.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {shown.map((r, i) => (

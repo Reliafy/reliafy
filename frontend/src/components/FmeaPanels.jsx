@@ -219,10 +219,10 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
             },
           ]} />
           {ranked.length ? (
-            <div className="maint-scroll">
+            <div className="maint-scroll fm-rank-box">
               {/* Two lines a failure mode, its name over its figures: seven columns side by side
                   left the name a few characters a line in the panel beside the table. */}
-              <table className="fm-rank" aria-label="Failure modes by criticality, highest first">
+              <table className="table table-numbers table-compact" aria-label="Failure modes by criticality, highest first">
                 <thead>
                   <tr>
                     <th scope="col">Class</th>

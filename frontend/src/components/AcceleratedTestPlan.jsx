@@ -261,7 +261,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
               <tbody>
                 {result.rows.map((r) => (
                   <tr key={r.stress}>
-                    <td className="calc-row-label">{formatNumber(r.stress, { sig: 4 })}{su}</td>
+                    <td>{formatNumber(r.stress, { sig: 4 })}{su}</td>
                     <td>{formatNumber(Math.round(r.units), { sig: 7 })}</td>
                     <td>{formatPercent(r.share)}</td>
                     <td>{formatNumber(r.expected_failures)}</td>
