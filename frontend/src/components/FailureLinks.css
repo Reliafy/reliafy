@@ -14,7 +14,7 @@
 .overlay .modal.link-picker { max-width: 640px; }
 .link-picker .modal-body { padding: 0; }
 .lp-sub { margin: 0; padding: var(--space-3) var(--space-4) var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); }
-.lp-filter { display: block; width: calc(100% - 36px); margin: 0 var(--space-4) var(--space-2); }
+.lp-filter { margin: 0 var(--space-4) var(--space-2); }
 .lp-list { border-top: 1px solid var(--border-subtle); max-height: 46vh; overflow-y: auto; }
 .lp-sec { margin: 0; padding: var(--space-2) var(--space-3) var(--space-0-5); font-size: var(--fs-12); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); }
 .lp-pos { margin: 0; padding: var(--space-1-5) var(--space-3); background: var(--bg-canvas); font-size: var(--fs-12); font-weight: 600; color: var(--text-secondary); position: sticky; top: 0; }

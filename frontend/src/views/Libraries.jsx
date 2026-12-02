@@ -25,6 +25,7 @@ import {
 } from "../libraries.js";
 import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
+import ListSearch from "../components/ListSearch.jsx";
 
 // Libraries (Derryn, 13 Nov 2026): your own libraries of datasets and models (copies, kept as they
 // were when added), shared with other workspaces by their IDs or published, beside the built-in
@@ -90,8 +91,7 @@ export default function LibrariesHome() {
       {d && (
         <>
           <div className="lib-filters">
-            <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, purpose, source or citation"
-                       aria-label="Search the libraries" />
+            <ListSearch value={q} onChange={setQ} placeholder="Name, purpose, source or citation" label="Search the libraries" />
           </div>
           {SECTIONS.map(({ key, title }) => {
             const cards = groups[key];

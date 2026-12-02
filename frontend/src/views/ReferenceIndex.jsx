@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import PublicNav from "../components/PublicNav.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import { families, modifiers, totalEntries } from "../reference.js";
+import ListSearch from "../components/ListSearch.jsx";
 
 // Every entry flattened once, for the filter box.
 const ALL = families.flatMap((f) =>
@@ -42,12 +43,11 @@ export default function ReferenceIndex() {
         </header>
 
         <div className="ref-search">
-          <input
-            type="search"
+          <ListSearch
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
             placeholder="Filter models — weibull, cox_ph, arrhenius…"
-            aria-label="Filter models"
+            label="Filter models"
           />
         </div>
 

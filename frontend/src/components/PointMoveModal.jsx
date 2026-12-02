@@ -7,6 +7,8 @@ import { EXPLORER_PATH } from "../navigation.js";
 import "../views/AssetExplorer.css";
 import { Checkbox } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
+import UiField from "./ui/Field.jsx";
 
 // "Move…" for a measuring point (the Measurements tab's ⋯ menu and the
 // point's own page): pick another position from the tree, searchable, and
@@ -40,10 +42,9 @@ export default function PointMoveModal({ point, onClose, onDone }) {
       <p className="lib-date">
         To another position, with its readings. Tasks that count it keep counting it; an open alarm work order goes with it.
       </p>
-      <Field label="Find a position">
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, tag or a position above it"
-               aria-label="Find a position" autoFocus />
-      </Field>
+      <UiField label="Find a position">
+        <ListSearch value={query} onChange={setQuery} placeholder="Name, tag or a position above it" autoFocus />
+      </UiField>
       {within && (
         <Checkbox className="maint-place-any" checked={anyAsset} onChange={(e) => { setAnyAsset(e.target.checked); setTo(""); }}
                   label={<>Any asset <span className="lib-date">(not only the one open)</span></>} />

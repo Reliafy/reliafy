@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fitClassModel, getLibraryRecord, getLibrarySources, linkPositionModel, listModels, previewPositionFit } from "../api.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
-import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import { Checkbox, Select } from "./ui/Controls.jsx";
 import { useModes } from "./ModelTable.jsx";
 import { saveErrorText } from "../confirm.js";
 import {
@@ -16,6 +16,7 @@ import { rowFromDetail } from "../libraryPicker.js";
 import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
 import { classKey, classLabel } from "../positionClass.js";
+import ListSearch from "./ListSearch.jsx";
 
 // "Fit a life model…" (Life model ›) fills the Explorer's table area, the tree kept beside it
 // (Derryn, 9 Nov 2026: "It shouldn't be a modal itself, only the select life model from the
@@ -55,7 +56,7 @@ function ForPicker({ modes, value, onChange }) {
       </button>
       {open && (
         <div className="fit2-for-list" role="group" aria-label="Failure modes it's for">
-          <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search failure modes" aria-label="Search failure modes" />
+          <ListSearch value={q} onChange={setQ} placeholder="Search failure modes" />
           <Checkbox className="ml-mode" checked={!value.length} onChange={() => onChange([])} label="All failures of this position" />
           {shown.map((m) => (
             <Checkbox key={m.id} className="ml-mode" checked={value.includes(m.id)}

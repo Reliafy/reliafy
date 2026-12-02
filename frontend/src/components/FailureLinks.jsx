@@ -7,6 +7,7 @@ import { FUNCTION_MAX } from "../rcmWorksheet.js";
 import "./FailureLinks.css";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import ListSearch from "./ListSearch.jsx";
 
 // A functional failure caused by others on its tree, in the Explorer's RCM tab:
 // the two sections of its details panel (Caused by; Causes), each row naming the
@@ -210,8 +211,8 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
             ? `Functional failures on ${where} and the positions above it first, then the rest of the tree. Tick the ones it causes.`
             : `Functional failures on ${where} and the positions inside it first, then the rest of the tree. Tick the ones that cause it.`}
         </p>
-        <input ref={filterBox} type="search" className="ctl lp-filter" value={query} onChange={(e) => setQuery(e.target.value)}
-               placeholder="Search the tree: position, function or failure" aria-label="Search the tree" autoFocus />
+        <ListSearch inputRef={filterBox} className="lp-filter" value={query} onChange={setQuery}
+                    placeholder="Search the tree: position, function or failure" label="Search the tree" autoFocus />
         <div className="lp-list" ref={list} role="group" aria-label="Functional failures on this tree">
           {shown.map((g, i) => (
             <div key={g.id} className="lp-group">

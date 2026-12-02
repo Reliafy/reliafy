@@ -16,6 +16,7 @@ import { areaMenu } from "../explorerMenu.js";
 import { badge as redundancyBadge } from "../redundancy.js";
 import "./RedundancyPane.css";
 import { formatCount } from "../format.js";
+import ListSearch from "./ListSearch.jsx";
 
 // The asset tree as a second-level menu beside the site menu: the outline
 // (indent, arrow, name, at most three markers). Over it, two lines: the title
@@ -999,12 +1000,9 @@ export default function TreePane({
   // Show only filters; its badge counts what isn't as usual).
   const search = (
     <div className="tp-search-row">
-      <label className="tp-filter">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-        <input type="search" value={query} onChange={(e) => onQuery(e.target.value)}
-               placeholder={table ? (table.tab === "measurements" ? "Filter: name, tag, kind, state" : table.tab === "models" ? "Filter: model, kind, source" : "Filter: name, tag, failures, tasks") : "Filter: name, tag, item, serial"}
-               aria-label={table ? `Filter the tree and its ${table.what || "RCM"}` : "Filter the tree"} />
-      </label>
+      <ListSearch value={query} onChange={onQuery} className="tp-search" size={table ? "sm" : "md"}
+                  placeholder={table ? (table.tab === "measurements" ? "Filter: name, tag, kind, state" : table.tab === "models" ? "Filter: model, kind, source" : "Filter: name, tag, failures, tasks") : "Filter: name, tag, item, serial"}
+                  label={table ? `Filter the tree and its ${table.what || "RCM"}` : "Filter the tree"} />
       <TreeControlsMenu
         pinned={branch ? { name: branch.name, onUnpin: branch.onUnpin } : null}
         focused={focused}

@@ -1715,23 +1715,9 @@ h6 {
   flex: 1;
 }
 
+/* The list search (ListSearch.css draws it) is 200px wide in a table toolbar. */
 .tablebar .search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border: 1px solid var(--border-control);
-  background: var(--bg-surface);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
   width: 200px;
-}
-
-.tablebar .search svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
 }
 
 .tablebar .chip {
@@ -1802,10 +1788,6 @@ h6 {
 .rbd-sub-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .rbd-sub-picker-bar.tablebar { margin: 0; }
 .rbd-sub-picker-bar .search { flex: 1 1 200px; width: auto; min-width: 0; }
-/* In a dialog the box shows the focus, not the bare input inside it (the dialog styles its inputs). */
-.rbd-sub-picker-bar .search.live input,
-.rbd-sub-picker-bar .search.live input:focus,
-.rbd-sub-picker-bar .search.live input:focus-visible { flex: 1; width: auto; min-width: 0; height: auto; border: none; box-shadow: none; outline: none; background: none; }
 .rbd-sub-picker-rows { max-height: 50vh; overflow: auto; }
 
 /* A row listed under another (Systems › RBDs: a part's diagram under the one it was built for),
@@ -7991,7 +7973,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   align-self: stretch;
   padding-block: 0;
 }
-.tablebar .search.live { padding-block: 0; }
 /* A list search is a control: exactly control-md (control-lg on a phone). */
 .search.live:not(.gsearch-box) { box-sizing: border-box; height: var(--control-md); }
 /* Every list search shows keyboard focus, in a table toolbar or not. */
@@ -8813,11 +8794,9 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* The list's filter box: the shared list search, the drawer's full width. */
 .help-filter.tablebar { margin: 0; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); }
 .help-filter .search { flex: 1; width: auto; min-width: 0; }
-.help-filter .search.live input { flex: 1; width: auto; min-width: 0; }
 /* The public /guides page's filter box (GuidesIndex.jsx). */
 .guides-filter.tablebar { margin: 0 0 var(--space-6); }
 .guides-filter .search { flex: 1; width: auto; max-width: 420px; min-width: 0; }
-.guides-filter .search.live input { flex: 1; width: auto; min-width: 0; }
 .guides-none { color: var(--text-secondary); }
 .help-none { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--fs-14); color: var(--text-secondary); }
 /* Help trigger in the top bar + inline "how do I…" links */
@@ -8856,15 +8835,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 
 /* Filter box on the reference index */
 .ref-search { margin: 0 0 var(--space-4); }
-.ref-search input {
-  width: 100%; max-width: 460px; padding: var(--space-2) var(--space-3); font-size: var(--fs-14);
-  border: 1px solid var(--border-control); border-radius: var(--radius-md);
-  background: var(--bg-surface); color: inherit;
-}
-.ref-search input:focus {
-  outline: none; border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
+.ref-search .list-search { max-width: 460px; }
 
 .ref-hits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-0-5); }
 .ref-hits a {
@@ -9857,7 +9828,6 @@ input.rbd-rename {
   .section-tablebar .grow { display: none; }
   .section-tablebar .count { flex-basis: 100%; }
   .section-tablebar .search { flex: 1 1 140px; min-width: 0; width: auto; }
-  .section-tablebar .search input { min-width: 0; width: 100%; }
 }
 /* A menu button as a page's main action ("+ New analysis ▾"). */
 .ovm-label { gap: var(--space-1-5); padding: 0 var(--space-3); white-space: nowrap; }

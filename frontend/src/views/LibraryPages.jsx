@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { getLibraryComponent, getLibraryComponents, getLibraryRecord, getLibrarySources, removeLibraryRecord, searchLibrary } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Plot from "../components/Plot.jsx";
-import { Select, TextInput } from "../components/ui/Controls.jsx";
+import { Select } from "../components/ui/Controls.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { UseAsModelDialog, UseAsPriorDialog } from "../components/LibraryParts.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
@@ -19,6 +19,7 @@ import "./LibraryPages.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
+import ListSearch from "../components/ListSearch.jsx";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
 // an equipment type in one pooling group, its failure modes together, each with its own page) (Derryn, 9 Nov 2026): the libraries
@@ -136,7 +137,7 @@ export function LibrarySource({ sourceId: given = null }) {
       {view === "components" && comps?.length > 0 ? <ComponentTable comps={comps} q={q} setQ={setQ} /> : (
       <section className="card">
         <div className="lib-filters">
-          <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, equipment, failure mode" aria-label="Search this library" />
+          <ListSearch value={q} onChange={setQ} placeholder="Name, equipment, failure mode" label="Search this library" />
           <Select aria-label="Equipment type" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
             <option value="">Every equipment type</option>{equipments.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
@@ -188,7 +189,7 @@ function ComponentTable({ comps, q, setQ }) {
         per hour of running (fails to run) and per calendar hour (leaks, spurious operation). Open one for its chance of failing
         over a period, with the demands and hours you give.</p>
       <div className="lib-filters">
-        <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Component or failure mode" aria-label="Search the components" />
+        <ListSearch value={q} onChange={setQ} placeholder="Component or failure mode" label="Search the components" />
       </div>
       <div className="maint-scroll lib-scroll">
         <table className="lib-table">

@@ -1,33 +1,6 @@
 /* What every outline shares (OutlineBits.jsx): the asset tree pane and the
-   RCM worksheet. The filter box, the level buttons, the open/close arrow,
+   RCM worksheet. The level buttons (the filter box is ListSearch), the open/close arrow,
    the count on a closed row and the filter's words marked. */
-
-.tp-filter {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: 0 var(--space-2);
-  color: var(--text-secondary);
-  background: var(--bg-surface);
-}
-
-.tp-filter:focus-within {
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-
-.tp-filter input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  box-shadow: none;
-  padding: var(--space-2) 0;
-  font-size: var(--fs-14);
-  background: transparent;
-}
 
 .tp-levels {
   display: flex;

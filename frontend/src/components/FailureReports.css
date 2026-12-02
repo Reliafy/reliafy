@@ -20,9 +20,8 @@
 .fr-chips .chip:focus-visible {  }
 .fr-chip-n { margin-left: var(--space-1); opacity: 0.75; font-weight: 400; }
 .fr-controls { display: flex; flex-wrap: wrap; gap: var(--space-1-5); align-items: center; }
-.fr-controls input,
 .fr-controls select, .fr-controls .sel-trigger { min-width: 0; max-width: 100%; font-size: var(--fs-13); padding: var(--space-1) var(--space-2); }
-.fr-controls input[type="search"] { flex: 1 1 160px; }
+.fr-controls .fr-search { flex: 1 1 160px; }
 .fr-date { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); color: var(--text-secondary); }
 
 .fr-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-subtle); }

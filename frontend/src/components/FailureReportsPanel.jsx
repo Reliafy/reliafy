@@ -19,6 +19,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import ListSearch from "./ListSearch.jsx";
 
 // The Explorer's Failure reports tab: every report at the row picked and
 // below it (a position and everything inside it; a location's positions; the
@@ -338,7 +339,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
           })}
         </div>
         <div className="fr-controls">
-          <input type="search" value={q} placeholder="Search reports" aria-label="Search failure reports" onChange={(e) => setQ(e.target.value)} />
+          <ListSearch value={q} onChange={setQ} placeholder="Search reports" label="Search failure reports" className="fr-search" />
           <Select value={filters.consequence} aria-label="Consequence" onChange={(e) => set("consequence", e.target.value)}>
             <option value="">Any consequence</option>
             {CONSEQUENCES.filter((c) => c.id).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

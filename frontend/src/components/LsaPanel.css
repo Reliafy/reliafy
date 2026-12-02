@@ -35,7 +35,6 @@
 .pk-panel.rw { display: block; }
 .pk-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-2); }
 .pk-filter { flex: 1 1 15rem; max-width: 26.25rem; min-width: 0; }
-.pk-filter input { padding: var(--space-1) 0; }
 .pk-cols { position: absolute; right: 0; top: 0; z-index: 20; }
 .pk-grid { max-height: calc(100vh - 16.25rem); min-height: 7.5rem; }
 .pk-table { position: relative; }
@@ -62,7 +61,6 @@
 .pk-actions-note { flex-basis: 100%; }
 @media (max-width: 640px) {
   .pk-grid { max-height: 60vh; }
-  .pk-filter input { padding: var(--space-2) 0; }
 }
 
 /* The LSA: counts and hours right-aligned; the task's name opens its LSA. */

@@ -127,7 +127,7 @@
   gap: var(--space-1-5);
   min-width: 0;
 }
-.tp-search-row .tp-filter { flex: 1 1 auto; min-width: 0; }
+.tp-search-row .tp-search { flex: 1 1 auto; }
 
 /* Adding at the top level: the tree's quiet last row. */
 .tp-addrow-line {
@@ -787,8 +787,7 @@ button.rw-cklink {
   padding-right: var(--space-3);
   align-items: stretch;
 }
-.tt-row2 .tt-cell .tp-filter { align-self: center; }
-.tt-row2 .tp-filter input { padding: var(--space-1) 0; }
+.tt-row2 .tt-cell .tp-search { align-self: center; }
 .tt-tabslot {
   flex: 1 1 auto;
   min-width: 0;
@@ -1180,7 +1179,6 @@ button.rw-cklink {
 @media (max-width: 720px) {
   .tx.phone .tp-arrange { height: auto; }
   .tx.phone .tp .tp-arrange button.tp-arrange-btn { height: 44px; min-width: 44px; padding: 0 var(--space-3); font-size: var(--fs-14); }
-  .tx.phone .tp-filter input { padding: var(--space-3) 0; }
   .tx.phone .tp button:is(.tp-addrow, .tp-addrow-several) { font-size: var(--fs-14); padding-left: 40px; }
   .tx.phone .tp button.tp-addrow-several { padding: 0 var(--space-3); }
 }

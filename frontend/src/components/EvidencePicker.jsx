@@ -12,6 +12,7 @@ import { Radio, TextInput } from "./ui/Controls.jsx";
 import Button from "./ui/Button.jsx";
 import Select from "./Select.jsx";
 import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
 
 const VERDICT_LABEL = {
   random: "random ✓",
@@ -229,7 +230,7 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
     <div className="evidence-found">
       <div className="evidence-found-bar">
         <Field label="Search the evidence" labelHidden>
-          <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, date or mode" />
+          <ListSearch value={q} onChange={setQ} placeholder="Search by name, date or mode" />
         </Field>
         <Select ariaLabel="Kind of evidence" value={kind} onChange={setKind} options={kindOptions(data?.kinds)} />
       </div>
