@@ -868,11 +868,11 @@ export default function RcmStudyWorksheet({
           </div>
           {!list.length && (
             filter ? (
-              <EmptyState inline as="div" className="rsw-blank">
+              <EmptyState inline as="div" className="rsw-norows">
                 Nothing matches. <button type="button" className="link" onClick={() => { setQuery(""); setChips([]); }}>Clear filters</button>
               </EmptyState>
             ) : (
-              <EmptyState card={false} className="rsw-blank" title="No functions yet"
+              <EmptyState card={false} className="rsw-norows" title="No functions yet"
                           body="Start with a function: what the system must do, ideally with a performance standard."
                           actions={readOnly ? [] : [{ id: "add-function", label: "Add function", primary: true, onSelect: () => add(null) }]} />
             )

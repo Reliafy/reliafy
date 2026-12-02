@@ -46,7 +46,7 @@ test("plain missions: a length from a starting age, with its bound; Add a missio
   await pane.getByRole("button", { name: "Calculate" }).click();
   const answer = pane.locator(".mission-answer");
   await expect(answer).toContainText("Starting at 500 hours, the item lasts the mission's 200 hours", { timeout: 30_000 });
-  await expect(answer).toContainText("90% one-sided lower bound");
+  await expect(answer).toContainText(/with probability [\d.]+% \(at least [\d.]+%, 90% one-sided\)/);
   await pane.getByRole("button", { name: "Save", exact: true }).click();
   await shot(page, "plain-mission-1440");
 
@@ -66,7 +66,7 @@ test("plain missions: a length from a starting age, with its bound; Add a missio
   // Opened on a phone: the same length, start and answer, nothing sideways.
   await mission.locator(".tp-nm").click();
   const side = page.getByRole("complementary", { name: "Details" });
-  await expect(side).toContainText("one-sided lower bound");
+  await expect(side).toContainText("(90% one-sided lower bound)");
   await expect(side).toContainText("200 hours · from 500 hours");
   await shot(page, "plain-mission-details-400");
   await side.getByRole("button", { name: "Open in the mission editor" }).click();
