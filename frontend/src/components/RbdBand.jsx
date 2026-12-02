@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatBound, formatCount, formatNumber, roundSig } from "../format.js";
+import { formatBound, formatCount, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
 import { levelPct } from "../levels.js";
 import { BAND_FILL } from "../plotTheme.js";
 import { lifeBoundText, reliabilityBoundText, reliabilityIntervalText } from "../rbdCalcText.js";
@@ -165,7 +165,7 @@ export function BandTargets({ band, unit, onChange }) {
     })),
     ...(targets?.reliability || []).map((r) => ({
       key: `t${r.t}`, label: `R(${formatNumber(r.t)}${u})`,
-      value: r.value == null ? "—" : `${(r.value * 100).toFixed(2)}%`,
+      value: r.value == null ? "—" : formatPercentDecimals(r.value, { decimals: 2 }),
       // A reliability: its one-sided lower bound by the rule; a result from before it, its two-sided interval.
       iv: reliabilityBoundText(r.bound, band.level) || reliabilityIntervalText(r.lower, r.upper, band.level) || "—",
     })),

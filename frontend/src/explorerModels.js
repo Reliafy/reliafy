@@ -46,14 +46,13 @@ export function fmt(v) {
 
 // The bound beside a fitted number: "1,410–2,530" (two-sided), or "≥ 467" (one-sided
 // lower). A B-life or mean life fitted with a prior carries its level (bayes_life.py):
-// "≥ 3,814 at 90% credible, one-sided", as the saved model's page says it; a plain fit's
-// (``kind: "confidence"``) "≥ 3,810 at 90%, one-sided". null with no bound.
+// "≥ 3,810 · 90% one-sided credible", as the saved model's page says it; a plain fit's
+// (``kind: "confidence"``) "≥ 3,810 · 90% one-sided". null with no bound.
 export function rangeBound(p) {
   if (!p || p.lower == null) return null;
   if (p.upper != null) return formatBound(null, { lower: p.lower, upper: p.upper }, { level: p.level });
   if (!(p.bound === "lower" && p.level)) return `≥ ${fmt(p.lower)}`;
-  if (p.kind !== "confidence") return `≥ ${fmt(p.lower)} · ${levelPct(p.level)} credible, one-sided`;
-  return formatBound(null, { lower: p.lower }, { side: "lower", level: p.level });
+  return formatBound(null, { lower: p.lower }, { side: "lower", level: p.level, credible: p.kind !== "confidence" });
 }
 
 // A model's time unit as people write it ("Hours" → "hours").
@@ -69,15 +68,14 @@ export const boundsLabel = (model) => (model?.credible ? `${pct(model.credible_l
   : `${pct(model?.ci_level ?? 0.9)} bounds`);
 
 // One number with its bounds and unit: "1,435 hours (1,234–1,669)"; a one-sided lower
-// bound: "1,239 hours (≥ 1,109)"; a credible interval (a Bayesian update, `level` its
-// level): "4.15 years, 90% credible 3.23–5.35".
+// bound: "1,239 hours (at least 1,109, 90% one-sided)"; a credible interval (a Bayesian
+// update, `level` its level): "4.15 years (3.23 to 5.35, 90% two-sided credible)".
 export function withBounds(n, level = 0.9) {
   if (!n) return "—";
   if (n.text) return n.text;
-  const u = n.unit ? ` ${unitWord(n.unit)}` : "";
   const lo = n.lower != null ? fmt(n.lower) : null;
   const hi = n.upper != null ? fmt(n.upper) : null;
-  if (n.bound === "credible") return `${fmt(n.value)}${u}${lo && hi ? `, ${pct(level)} credible ${lo}–${hi}` : ""}`;
+  if (n.bound === "credible") return formatBound(n.value, { lower: n.lower, upper: n.upper }, { level, form: "sentence", unit: unitWord(n.unit), credible: true });
   const side = lo && hi ? "two" : n.bound === "lower" ? "lower" : "two";
   return formatBound(n.value, { lower: n.lower, upper: n.upper }, { side, form: "sentence", unit: unitWord(n.unit) });
 }

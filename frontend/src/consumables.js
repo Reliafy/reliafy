@@ -10,6 +10,7 @@ import { MONTHS } from "./dates.js";
 import { dayText, numberText } from "./measuringPoint.js";
 import { withUnit } from "./measurementsTab.js";
 
+import { formatDecimals } from "./format.js";
 const DAY = 86400000;
 const ms = (d) => Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`);
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
@@ -107,5 +108,5 @@ export function yearTotal(row, today) {
   const costs = recent.filter((u) => u.cost != null);
   const cost = costs.reduce((n, u) => n + Number(u.cost), 0);
   if (!recent.length) return "Nothing added in the last 12 months.";
-  return `In the last 12 months: ${qtyText(qty, row.unit)} in ${recent.length} addition${recent.length === 1 ? "" : "s"}${costs.length ? `, costing ${cost.toFixed(2)}` : ""}.`;
+  return `In the last 12 months: ${qtyText(qty, row.unit)} in ${recent.length} addition${recent.length === 1 ? "" : "s"}${costs.length ? `, costing ${formatDecimals(cost, { min: 2, max: 2 })}` : ""}.`;
 }

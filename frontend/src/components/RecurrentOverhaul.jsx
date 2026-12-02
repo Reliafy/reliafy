@@ -8,7 +8,7 @@ import { unitInText } from "./unitText.js";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { beyondDataWords } from "../recurrentResults.js";
 
@@ -113,7 +113,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
                   <>
                     Overhaul about every <b>{formatWithUnit(opt.interval, ut)}</b>
                     {result.saving_pct != null && (
-                      <>. That lowers the long-run cost rate by <b>{result.saving_pct.toFixed(0)}%</b> against
+                      <>. That lowers the long-run cost rate by <b>{formatDecimals(result.saving_pct, { min: 0, max: 0 })}%</b> against
                         repairs only over {formatWithUnit(none?.horizon, ut)}</>
                     )}.
                   </>

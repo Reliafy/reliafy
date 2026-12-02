@@ -5,7 +5,7 @@ import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 import { TestPlanPythonButton } from "./TestPlanShared.jsx";
 import { demonstrationTest, getModel } from "../api.js";
 import { betaSource, bLabel } from "../requirement.js";
-import { formatNumber } from "../format.js";
+import { formatNumber, formatPercentDecimals } from "../format.js";
 import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import PercentField from "./PercentField.jsx";
@@ -145,10 +145,8 @@ export default function DemonstrationTest({ initial = null }) {
       ? `MTBF test: ${result.mtbf} ${unitInText(result.unit)}`.trim()
       : result.b_life != null
       ? `Demonstration test: ${bLabel(result.b_life)} ≥ ${[formatNumber(result.mission_time), unitInText(result.unit)]
-          .filter(Boolean).join(" ")} at ${Number((result.confidence * 100).toFixed(4))}%`
-      : `Demonstration test: R ${(result.reliability * 100).toFixed(4).replace(/\.?0+$/, "")}% at ${(
-          result.confidence * 100
-        ).toFixed(4).replace(/\.?0+$/, "")}%`
+          .filter(Boolean).join(" ")} at ${formatPercentDecimals(result.confidence, { decimals: 4, trim: true })}`
+      : `Demonstration test: R ${formatPercentDecimals(result.reliability, { decimals: 4, trim: true })} at ${formatPercentDecimals(result.confidence, { decimals: 4, trim: true })}`
     : "";
 
   return (

@@ -1,7 +1,7 @@
 // Spares stock levels (#31): how the hold, reorder point and stock-out risk read,
 // the risk at a stock the user types (from the answer's risk curve), and the
 // stocking plan as CSV, for a position class's spares and a fleet's part.
-import { formatNumber, formatPercent } from "./format.js";
+import { formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
 import { csvNumber, toCsv } from "./csv.js";
 
 export const SERVICE_LEVELS = [0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
@@ -9,7 +9,7 @@ export const SERVICE_LEVELS = [0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
 // "95%", "99.5%".
 export function levelText(level) {
   if (level == null) return "";
-  return `${Number((level * 100).toFixed(1))}%`;
+  return formatPercentDecimals(level, { decimals: 1, trim: true });
 }
 
 // A chance of running out: "31%", or "under 1%" (a simulation's 0 is a small

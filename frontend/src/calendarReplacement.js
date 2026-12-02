@@ -5,6 +5,7 @@
 import * as dates from "./dates.js";
 import { csvNumber, toCsv } from "./csv.js";
 
+import { formatPercentDecimals } from "./format.js";
 export const TIME_UNITS = ["Hours", "Days", "Weeks", "Months", "Years"];
 export const EVERY_UNITS = ["days", "weeks", "months", "years"];
 
@@ -112,7 +113,7 @@ export function dearer(fraction) {
   if (fraction == null || !Number.isFinite(fraction)) return "—";
   if (Math.abs(fraction) < 0.0005) return "the same";
   const p = fraction * 100;
-  return `${p > 0 ? "+" : ""}${Math.abs(p) >= 10 ? Math.round(p) : p.toFixed(1)}%`;
+  return Math.abs(p) >= 10 ? `${p > 0 ? "+" : ""}${Math.round(p)}%` : formatPercentDecimals(fraction, { decimals: 1, signed: p > 0 });
 }
 
 // The calendar answer as CSV: the rule and its cost a year, what simpler

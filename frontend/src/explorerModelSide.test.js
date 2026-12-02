@@ -28,7 +28,7 @@ test("the answer is one sentence, and says the shape only as far as its interval
 
 test("a Bayesian update's bounds are credible, never two-sided", () => {
   const n = { value: 2, lower: 1.5, upper: 2.6, bound: "credible" };
-  assert.equal(factBound(n, { credible: true, credible_level: 0.9 }), "1.5–2.6 · 90% credible");
+  assert.equal(factBound(n, { credible: true, credible_level: 0.9 }), "1.5–2.6 · 90% two-sided credible");
 });
 
 test("parameter labels by meaning, never alpha or beta", () => {

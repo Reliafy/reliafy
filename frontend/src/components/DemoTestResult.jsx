@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { formatNumber, formatPercentDecimals, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { ACCENT, COLORWAY, DANGER, INK, SUCCESS, SURFACE, fitLine, optimumMarker, sentence } from "../plotTheme.js";
 import { bLabel } from "../requirement.js";
@@ -11,9 +11,9 @@ import "./Requirement.css";
 // are at most five columns).
 const SERIES = COLORWAY;
 
-const pct = (p, dp = 1) => (p == null ? "—" : `${(p * 100).toFixed(dp).replace(/\.0+$/, "")}%`);
+const pct = (p, dp = 1) => (p == null ? "—" : formatPercentDecimals(p, { decimals: dp, trim: true }));
 // An input percentage as given: 0.999 → "99.9%", never rounded up to 100%.
-const pctIn = (p) => (p == null ? "—" : `${Number((p * 100).toFixed(4))}%`);
+const pctIn = (p) => (p == null ? "—" : formatPercentDecimals(p, { decimals: 4, trim: true }));
 const failuresLabel = (f) => `${f} failure${f === 1 ? "" : "s"}`;
 // The target is where the consumer's risk is read (red), the good design the
 // producer's (green).

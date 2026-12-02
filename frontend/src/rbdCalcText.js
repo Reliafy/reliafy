@@ -1,10 +1,10 @@
 // Plain words for the RBD calculator's figures: a reliability that keeps the
 // digits that matter near 1, a failure probability with its "1 in N", and the
 // time it's over. Display only: every number comes from the calculation.
-import { formatBound, formatCount, formatNumber, formatPercent, formatPlain, roundSig } from "./format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, formatPlain, roundSig } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { windowWords } from "./lifeResults.js";
-import { LEVEL_TEXT, levelPct } from "./levels.js";
+import { LEVEL_TEXT } from "./levels.js";
 
 const MISSING = "—";
 // Below this a failure probability is rounding, not a result.
@@ -18,10 +18,7 @@ export function formatReliability(v) {
   const r = Number(v);
   if (1 - r < TINY) return "1";
   if (r <= 0) return "0";
-  if (r > 0.999) {
-    const decimals = Math.min(12, Math.floor(-Math.log10(1 - r)) + 2);
-    return r.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "");
-  }
+  if (r > 0.999) return formatDecimals(r, { max: Math.min(12, Math.floor(-Math.log10(1 - r)) + 2) });
   if (r < 1e-3) return formatNumber(r, { sig: 3 });
   return formatNumber(r, { sig: 4 });
 }
@@ -87,8 +84,6 @@ export function lifeBoundOf(interval, level) {
   return null;
 }
 
-const boundPct = levelPct;
-const unitTail = (unit) => (unit ? ` ${unitInText(unit)}` : "");
 const four = (n) => formatNumber(n, { sig: 4 });
 const pct4 = (n) => `${formatNumber(n * 100, { sig: 4 })}%`;
 
@@ -99,10 +94,10 @@ export function lifeBoundText(interval, level, unit = "") {
   return b ? formatBound(null, { lower: b.value }, { side: "lower", level: b.level, unit: unitInText(unit || ""), fmt: four }) || null : null;
 }
 
-// Its sentence form, inside running text: "at least 1,880 hours, 90% one-sided".
+// Its bracket beside the life in running text: "(at least 1,880 hours, 90% one-sided)".
 export function lifeBoundSentence(interval, level, unit = "") {
   const b = lifeBoundOf(interval, level);
-  return b ? `at least ${formatNumber(b.value, { sig: 4 })}${unitTail(unit)}, ${boundPct(b.level)} one-sided` : null;
+  return b ? formatBound(null, { lower: b.value }, { side: "lower", level: b.level, unit: unitInText(unit || ""), form: "bracket", fmt: four }) || null : null;
 }
 
 // A reliability's two-sided interval in the row form: "87.63%–95.21% · 90% two-sided".
@@ -137,14 +132,14 @@ export function reliabilityBoundOf(band, read) {
   return two != null ? { value: two, level: (1 + lv) / 2 } : null;
 }
 
-// Its sentence form: "at least 0.9123, 90% one-sided".
+// Its bracket beside the figure: "(at least 0.9123, 90% one-sided)".
 export function reliabilitySentence(b) {
-  return b ? `at least ${formatReliability(b.value)}, ${boundPct(b.level)} one-sided` : null;
+  return b ? formatBound(null, { lower: b.value }, { side: "lower", level: b.level, form: "bracket", fmt: formatReliability }) || null : null;
 }
 
-// The chance of failing it bounds, on the other side: "at most 8.77%, 90% one-sided".
+// The chance of failing it bounds, on the other side: "(at most 8.8%, 90% one-sided)".
 export function failureSentence(b) {
-  return b ? `at most ${formatProbability(1 - b.value)}, ${boundPct(b.level)} one-sided` : null;
+  return b ? formatBound(null, { upper: 1 - b.value }, { side: "upper", level: b.level, form: "bracket", fmt: formatProbability }) || null : null;
 }
 
 // The row form under a figure: R(t) "≥ 0.9123 · 90% one-sided", F(t) "≤ 0.0877 · 90% one-sided".

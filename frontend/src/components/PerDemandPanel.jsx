@@ -6,8 +6,9 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { Select } from "./ui/Controls.jsx";
 
+import { formatPercentDecimals } from "../format.js";
 const isCount = (v, min) => v !== "" && Number.isInteger(Number(v)) && Number(v) >= min;
-const pct = (v) => `${(v * 100).toFixed(v > 0.99 || v < 0.01 ? 2 : 1)}%`;
+const pct = (v) => formatPercentDecimals(v, { decimals: v > 0.99 || v < 0.01 ? 2 : 1 });
 
 // Per-demand (Binomial) reliability for one-shot and protective equipment,
 // where "reliability" is per demand, not over time. One count, or several

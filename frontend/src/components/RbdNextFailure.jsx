@@ -1,7 +1,7 @@
 import Plot from "./Plot.jsx";
 import { fitLine } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
-import { formatCount, formatNumber, formatRange } from "../format.js";
+import { formatCount, formatNumber, formatPercentDecimals, formatRange } from "../format.js";
 import { intervalWords, levelPct } from "../levels.js";
 
 // As of now with the simulation (#220, #221): the time to the next system
@@ -9,7 +9,7 @@ import { intervalWords, levelPct } from "../levels.js";
 // percentiles, the chance it has come by each time, and the blocks whose
 // failures most often cause it. Shows only when the result carries it.
 
-const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(1)}%`);
+const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "—" : formatPercentDecimals(v, { decimals: 1 }));
 
 export function meanResidualLife(nf) {
   if (!nf || nf.mean == null) return null;

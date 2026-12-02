@@ -103,8 +103,7 @@ function HorizonInput({ tau, unit, onChange }) {
 
 // A one-sided lower bound in the Panel's form: "≥ 467 hours · 90% one-sided" (a Bayesian
 // update's: "… one-sided credible").
-const lowerBound = (lo, level, credible = false) =>
-  `${formatBound(null, { lower: lo }, { side: "lower", level })}${credible ? " credible" : ""}`;
+const lowerBound = (lo, level, credible = false) => formatBound(null, { lower: lo }, { side: "lower", level, credible });
 
 // The usual B-lives: the time by which 1%, 5%, 10% and half have failed.
 const B_LABELS = [["B1", 0.01], ["B5", 0.05], ["B10", 0.1], ["B50", 0.5]];

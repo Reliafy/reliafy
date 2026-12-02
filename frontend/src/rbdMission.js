@@ -11,7 +11,7 @@
 // Both ride with the graph wherever it goes (save, validate, analyse, the
 // assistant), exactly like the diagram's costs and policies.
 
-import { formatNumber } from "./format.js";
+import { formatNumber, formatPercentDecimals } from "./format.js";
 
 //   missions: [{ id, name, phases }]  more named missions over the same blocks, and
 //   mission_name: the name of the diagram's own (phases), both set on the Explorer's Missions tab
@@ -290,7 +290,7 @@ export function reliabilityPercent(v) {
     return `${formatNumber(r * 100)}%`;
   }
   const decimals = Math.min(8, Math.max(1, Math.ceil(-Math.log10(q * 100)) + 1));
-  return `${(r * 100).toFixed(decimals)}%`;
+  return formatPercentDecimals(r, { decimals });
 }
 
 // The blocks tied for the top importance (within a part in a million), for

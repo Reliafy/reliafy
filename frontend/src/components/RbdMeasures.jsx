@@ -6,7 +6,7 @@ import Plot from "./Plot.jsx";
 import { CATEGORY, COLORWAY, DATA_INK } from "../plotTheme.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatCount, formatNumber } from "../format.js";
+import { formatCount, formatDecimals, formatNumber, formatPercentDecimals } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMeasures.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -34,7 +34,7 @@ const POLL_FIRST_MS = 1500;
 const POLL_MAX_MS = 6000;
 const TOP = 6; // curves and bars shown
 
-const pct = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(d)}%`);
+const pct = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : formatPercentDecimals(v, { decimals: d }));
 const unitWord = (unit) => (unit ? ` ${unitInText(unit)}` : "");
 
 // The backend's sentence with its numbers in bold.
@@ -360,7 +360,7 @@ function Joint({ data }) {
               {(data.pairs || []).map((r) => (
                 <tr key={`${r.a}|${r.b}`}>
                   <td>{r.label}</td>
-                  <td>{r.value >= 0 ? "+" : "−"}{Math.abs(r.value).toFixed(3)}</td>
+                  <td>{r.value >= 0 ? "+" : "−"}{formatDecimals(Math.abs(r.value), { min: 3, max: 3 })}</td>
                   <td>{r.kind}</td>
                 </tr>
               ))}

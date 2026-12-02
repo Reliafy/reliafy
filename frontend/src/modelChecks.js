@@ -4,6 +4,7 @@
 
 import { termName } from "./modelFrame.js";
 
+import { formatDecimals } from "./format.js";
 const VERDICT_WORDS = { ok: "Passes", warn: "Borderline", fail: "Fails" };
 
 // The card's tone: bad if any check fails, caveat if any is borderline.
@@ -18,7 +19,7 @@ export function checksTone(mc) {
 export function pText(p) {
   if (p == null || !Number.isFinite(Number(p))) return "";
   const v = Number(p);
-  return v < 0.001 ? "p < 0.001" : `p = ${v.toFixed(v < 0.01 ? 4 : 3)}`;
+  return v < 0.001 ? "p < 0.001" : `p = ${formatDecimals(v, { min: v < 0.01 ? 4 : 3, max: v < 0.01 ? 4 : 3 })}`;
 }
 
 // The table rows, problems first (fail, then borderline, then passing),

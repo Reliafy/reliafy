@@ -1,7 +1,7 @@
 // Block capacities and the production figures (#122): the shapes the block
 // dialog edits and the sentences the Calculator's Production section shows.
 // No reliability maths here: the figures come from the backend (RePyability).
-import { formatNumber, roundSig } from "./format.js";
+import { formatNumber, formatPercentDecimals, roundSig } from "./format.js";
 
 // A probability near 1 as a percentage with the decimals that show its gap to
 // 100% (to two figures): 0.99598 → "99.60%", 0.9999 → "99.990%", 0.646 → "64.6%".
@@ -9,7 +9,7 @@ export function pctNear1(v) {
   if (v == null || !Number.isFinite(v)) return "—";
   const gap = (1 - v) * 100;
   const digits = gap > 0 ? Math.min(6, Math.max(1, Math.ceil(-Math.log10(gap) - 1e-9) + 1)) : 1;
-  return `${(v * 100).toFixed(digits)}%`;
+  return formatPercentDecimals(v, { decimals: digits });
 }
 
 // A stored capacity (a number, or [{value, probability}]) as the dialog's

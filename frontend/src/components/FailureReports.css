@@ -154,6 +154,8 @@ button.fr-step-btn:focus-visible {  }
 .fr-rank-table th { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); background: var(--bg-subtle); white-space: nowrap; }
 .fr-rank-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fr-rank-sub { display: block; font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; color: var(--text-secondary); }
+/* A rate's bound ("0.375–1.5 · 90% two-sided") may break after its range, so the column stays as wide as its numbers. */
+.fr-rank-table .num .fr-rank-sub { white-space: normal; }
 .fr-rank-name { min-width: 12rem; }
 .fr-rank-means { color: var(--text-secondary); white-space: normal; }
 /* A group's numbers and the sentence under them read as one row: the line goes under the sentence. */

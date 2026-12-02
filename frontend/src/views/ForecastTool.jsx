@@ -27,7 +27,7 @@ import {
   BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, boundText,
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
-import { formatBound, formatCount, formatDecimals, formatNumber, roundSig } from "../format.js";
+import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
 import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
@@ -122,11 +122,12 @@ function ByPeriod({ out, view, money }) {
         <caption className="sr-only">By {label}</caption>
         <thead><tr><th scope="col">{label[0].toUpperCase() + label.slice(1)}</th><th scope="col" className="num">Times done</th>
           {out.part && <th scope="col" className="num">Failures</th>}<th scope="col" className="num">{key === "hours" ? "Hours" : key === "cost" ? "Cost" : "Spares"}</th>
-          {out.part && <th scope="col" className="num">Likely range</th>}</tr></thead>
+          {/* A column of ranges at one level: the level once, under the header (format.md, "A column of bounds"). */}
+          {out.part && <th scope="col" className="num">Likely range<span className="ft-th-sub">{LEVEL_TEXT} two-sided</span></th>}</tr></thead>
         <tbody>{s.map((r) => (
           <tr key={r.period}><td className="num">{r.period}</td><td className="num">{sig3(r.work)}</td>
             {out.part && <td className="num">{countText(r.failures)}</td>}<td className="num">{fmt(r.value)}</td>
-            {out.part && <td className="num">{formatBound(r.value, { lower: r.low, upper: r.high }, { fmt }) || "—"}</td>}</tr>
+            {out.part && <td className="num">{formatRange(r.low, r.high, fmt)}</td>}</tr>
         ))}</tbody>
       </table>
     </div>

@@ -20,6 +20,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 
+import { formatDecimals } from "../format.js";
 // Consumables (salt added to the pool; acid; a stabiliser): the Measurements
 // tab's monthly bars, the dialogs to record a use (Record use…: another date,
 // the cost, a note) and to add a consumable at a position (Add a consumable…:
@@ -66,7 +67,7 @@ export function ConsumableUseModal({ consumable: c, onClose, onDone }) {
       <Field label="Added on"><DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} /></Field>
       <Field label="Cost (optional)">
         <input type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)}
-               placeholder={unitCost != null && n > 0 ? `${(n * unitCost).toFixed(2)} at ${unitCost} each` : ""} />
+               placeholder={unitCost != null && n > 0 ? `${formatDecimals(n * unitCost, { min: 2, max: 2 })} at ${unitCost} each` : ""} />
       </Field>
       <Field label="Note (optional)" text={note}><input value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
       <p className="lib-date">{stockText(c)}.</p>
@@ -200,7 +201,7 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
                 <span className="mv-change-text">{qtyText(u.qty, c.unit)} on {dayText(u.on)}</span>
                 {u.work_order && !workOrders ? null
                   : u.work_order ? <> · <Link to={`/maintenance/work-orders/${u.work_order.id}`}>WO {u.work_order.number}</Link></> : <span className="lib-date"> · by hand</span>}
-                {u.cost != null && <span className="lib-date"> · cost {Number(u.cost).toFixed(2)}</span>}
+                {u.cost != null && <span className="lib-date"> · cost {formatDecimals(u.cost, { min: 2, max: 2 })}</span>}
                 {u.from_location && <span className="lib-date"> · from {u.from_location.name}</span>}
                 {u.note && <span className="lib-date"> · {u.note}</span>}
               </li>

@@ -11,7 +11,7 @@ import { bestFitSentence, compareRows, criterionLabel, timeAtValue } from "../li
 import { unitInText } from "./unitText.js";
 import { PARAMS, extraParamView, paramLabel } from "../paramLabels.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { ciPct, LEVEL_TEXT } from "../levels.js";
+import { ciPct, LEVEL_TEXT, levelPct } from "../levels.js";
 import { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { friendlyText } from "../friendlyTime.js";
 import CsvButton from "./CsvButton.jsx";
@@ -67,7 +67,7 @@ const HOW_CI = `${LEVEL_TEXT} intervals (two-sided). A positive parameter's inte
 // What kind of interval a parameter's bound is, said beside it: a Bayesian update's are credible
 // intervals (bayes_life.py), never confidence bounds; a library entry's are its source's.
 function boundWords(result) {
-  if (result.method === "bayesian_update") return `${Math.round((result.credible_level || 0.9) * 100)}% credible`;
+  if (result.method === "bayesian_update") return `${levelPct(result.credible_level || 0.9)} two-sided credible`;
   if (result.method === "library") return "Source's 5–95%";
   return `${ciPct(result)} two-sided`;
 }
@@ -236,7 +236,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
                   </td>
                   <td>{r.k ?? "—"}</td>
                   <td>{formatNumber(r.value, { sig: 5 })}</td>
-                  <td>{r.delta === 0 ? "—" : `+${r.delta.toFixed(1)}`}</td>
+                  <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
                   <td>
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}

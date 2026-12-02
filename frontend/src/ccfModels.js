@@ -12,7 +12,7 @@
 // multiple failure differently. The group keeps the beta they imply, so
 // anything that shows a group's beta shows the same share of shared failures.
 
-import { formatNumber, roundSig } from "./format.js";
+import { formatDecimals, formatNumber, roundSig } from "./format.js";
 
 // Within this of 1 a rounded table is scaled to 1 (RePyability's tolerance).
 export const ALPHA_TOLERANCE = 0.01;
@@ -63,7 +63,7 @@ export function alphaCheck(values, n) {
   }
   const sum = nums.reduce((a, b) => a + b, 0);
   if (Math.abs(sum - 1) > ALPHA_TOLERANCE) {
-    return { ok: false, sum, message: `They add up to ${Number(sum.toFixed(4))}; they must add up to 1.` };
+    return { ok: false, sum, message: `They add up to ${formatDecimals(sum, { max: 4 })}; they must add up to 1.` };
   }
   if (nums[0] >= 1) return { ok: false, sum, message: "With α1 at 1 no failure is shared: there's no common cause." };
   return { ok: true, sum, message: null };

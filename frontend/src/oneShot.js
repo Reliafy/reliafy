@@ -2,7 +2,7 @@
 // squib, a relay). The block's model is { kind: "per_demand", reliability, demands | demand_rate +
 // demand_rate_unit, source, modelId?, name?, bound? } (backend/services/rbd_one_shot.py). Tested in
 // oneShot.test.js.
-import { formatNumber, roundSig } from "./format.js";
+import { formatNumber, formatPercentDecimals, roundSig } from "./format.js";
 import { typedNumber } from "./typedNumber.js";
 
 export const ONE_SHOT = "per_demand";
@@ -29,7 +29,7 @@ export function parseChance(text) {
 // The words for a chance: 0.9995 → "99.95%" (up to six decimals, no trailing zeros).
 export function chanceText(r) {
   if (r == null || !Number.isFinite(r)) return "";
-  return `${Number((r * 100).toFixed(6))}%`;
+  return formatPercentDecimals(r, { decimals: 6, trim: true });
 }
 
 // A whole number of demands from 0, or null.

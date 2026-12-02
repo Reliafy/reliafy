@@ -14,7 +14,7 @@ import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { getModelValidation, getResiduals } from "../../api.js";
 import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
-import { formatCount, formatNumber } from "../../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../../format.js";
 import { bestFitSentence, compareRows, criterionLabel } from "../../lifeResults.js";
 import { COLORWAY, DATA_INK, dataPoints, fitLine, referenceShape, legendBg } from "../../plotTheme.js";
 import { checkRows, checksTone, phDisagreement } from "../../modelChecks.js";
@@ -120,7 +120,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
       : `No: ${rows[0].name} is within 2 of it, so the data can't tell them apart.`;
   } else {
     tone = mine.verdict === "clearly" ? "bad" : "caveat";
-    verdict = `Yes: ${rows[0].name} fits better (${label} lower by ${mine.delta.toFixed(1)}).`;
+    verdict = `Yes: ${rows[0].name} fits better (${label} lower by ${formatDecimals(mine.delta, { min: 1, max: 1 })}).`;
   }
   return (
     <CheckCard question={question} term={`${label} ranking`} tone={tone} verdict={verdict}
@@ -147,7 +147,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                     {r.current && r.id !== "self" && <span className="gof-sub"> · this model</span>}
                   </td>
                   {showParams && <td>{r.k ?? "—"}</td>}
-                  <td>{r.delta === 0 ? "—" : `+${r.delta.toFixed(1)}`}</td>
+                  <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
                   <td>
                     {r.verdict === "best" ? <Chip tone="success">Best</Chip>
                       : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
@@ -466,8 +466,8 @@ function ModelChecksCard({ checks }) {
 }
 
 const RATING_TONE = { strong: "good", good: "good", moderate: "caveat", weak: "caveat", "no better than chance": "bad" };
-const n2 = (v) => Number(v).toFixed(2);
-const n3 = (v) => Number(v).toFixed(3);
+const n2 = (v) => formatDecimals(v, { min: 2, max: 2 });
+const n3 = (v) => formatDecimals(v, { min: 3, max: 3 });
 
 function AccuracyChecks({ result, modelId }) {
   const stored = result.validation;

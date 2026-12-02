@@ -11,7 +11,7 @@ import { rbdFaultTree } from "../api.js";
 import ValidationPanel, { graphSignature } from "./RbdValidation.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
-import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
+import { formatCount, formatNumber, formatPercent, formatPercentDecimals, roundSig } from "../format.js";
 import "./RbdFaultTree.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 
@@ -51,7 +51,7 @@ const fmtX = (v) => formatNumber(v);
 // The time evaluated at, the same text in the box and in the heading (four figures).
 const timeText = (t) => String(roundSig(Number(t), 4));
 const fmtPct = (v) =>
-  v == null || !Number.isFinite(v) ? "—" : v >= 0.001 ? `${(v * 100).toFixed(1)}%` : "<0.1%";
+  v == null || !Number.isFinite(v) ? "—" : v >= 0.001 ? formatPercentDecimals(v, { decimals: 1 }) : "<0.1%";
 const fullLabel = (e) => [...(e.path || []), e.label].join(" › ");
 
 // How the tree is read off the diagram (the caption's "?").

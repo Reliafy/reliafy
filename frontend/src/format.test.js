@@ -212,3 +212,48 @@ test("formatNumber keepZeros keeps all the figures", () => {
   assert.equal(formatNumber(1234.5, { keepZeros: true }), "1,230");
   assert.equal(formatNumber(1, { sig: 3 }), "1");
 });
+
+test("formatBound bracket form: the sentence's bracket alone, beside a value shown on its own", async () => {
+  const { formatBound } = await import("./format.js");
+  assert.equal(formatBound(null, { lower: 5810 }, { side: "lower", form: "bracket" }), "(at least 5,810, 90% one-sided)");
+  assert.equal(formatBound(null, { lower: 980, upper: 1450 }, { form: "bracket" }), "(980 to 1,450, 90% two-sided)");
+  assert.equal(formatBound(null, { upper: 0.088 }, { side: "upper", form: "bracket", fmt: (n) => formatPercent(n) }), "(at most 8.8%, 90% one-sided)");
+  // The unit goes after the bound, since there is no value to carry it.
+  assert.equal(formatBound(null, { lower: 1880 }, { side: "lower", form: "bracket", unit: "hours", level: 0.95 }), "(at least 1,880 hours, 95% one-sided)");
+  assert.equal(formatBound(null, { lower: 980, upper: 1450 }, { form: "bracket", unit: "h" }), "(980 to 1,450 h, 90% two-sided)");
+  // No bound: nothing, so a caller can leave the bracket out.
+  assert.equal(formatBound(null, { lower: null }, { side: "lower", form: "bracket" }), "");
+  assert.equal(formatBound(null, { lower: 980 }, { form: "bracket" }), "");
+});
+
+test("formatBound credible: a Bayesian interval says so after its sides, in every form", async () => {
+  const { formatBound } = await import("./format.js");
+  assert.equal(formatBound(3.03, { lower: 2.33, upper: 3.93 }, { form: "sentence", credible: true }), "3.03 (2.33 to 3.93, 90% two-sided credible)");
+  assert.equal(formatBound(5030, { lower: 3810 }, { side: "lower", form: "sentence", credible: true }), "5,030 (at least 3,810, 90% one-sided credible)");
+  assert.equal(formatBound(null, { lower: 1.5, upper: 2.6 }, { credible: true }), "1.5–2.6 · 90% two-sided credible");
+  assert.equal(formatBound(null, { lower: 3810 }, { side: "lower", credible: true }), "≥ 3,810 · 90% one-sided credible");
+  assert.equal(formatBound(null, { lower: 0.9 }, { side: "lower", form: "bracket", credible: true }), "(at least 0.9, 90% one-sided credible)");
+  // No bound: the value alone, with nothing about credibility.
+  assert.equal(formatBound(3.03, {}, { form: "sentence", credible: true }), "3.03");
+});
+
+test("formatPercentDecimals: a set number of decimals, never rounding a chance to 100% or 0%", async () => {
+  const { formatPercentDecimals } = await import("./format.js");
+  assert.equal(formatPercentDecimals(0.95123, { decimals: 2 }), "95.12%");
+  assert.equal(formatPercentDecimals(0.0731, { decimals: 4 }), "7.3100%");
+  assert.equal(formatPercentDecimals(0.125, { decimals: 4, trim: true }), "12.5%");
+  assert.equal(formatPercentDecimals(0.97, { decimals: 1, trim: true }), "97%");
+  // Short of 1 (or above 0): more decimals rather than "100.00%" ("0.00%").
+  assert.equal(formatPercentDecimals(0.999996, { decimals: 2 }), "99.9996%");
+  assert.equal(formatPercentDecimals(0.99999, { decimals: 4, trim: true }), "99.999%");
+  assert.equal(formatPercentDecimals(0.000004, { decimals: 2 }), "0.0004%");
+  assert.equal(formatPercentDecimals(1, { decimals: 2 }), "100.00%");
+  assert.equal(formatPercentDecimals(0, { decimals: 1 }), "0.0%");
+  // A difference: signed, kept at its decimals.
+  assert.equal(formatPercentDecimals(0.0123, { decimals: 1, signed: true }), "+1.2%");
+  assert.equal(formatPercentDecimals(-0.0123, { decimals: 1, signed: true }), "−1.2%");
+  assert.equal(formatPercentDecimals(-0.0123, { decimals: 1 }), "-1.2%");
+  assert.equal(formatPercentDecimals(0, { decimals: 1, signed: true }), "0.0%");
+  assert.equal(formatPercentDecimals(null), "—");
+  assert.equal(formatPercentDecimals(NaN), "—");
+});

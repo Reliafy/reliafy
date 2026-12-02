@@ -2,7 +2,7 @@
 // the distribution comparison and its verdicts, the best-fit sentence, a
 // confidence bound in words, and the time at a reliability read off a curve.
 // Pure functions, so `node --test` covers them.
-import { formatDecimals, formatNumber, formatPercent, roundSig, singularUnit } from "./format.js";
+import { formatDecimals, formatNumber, formatPercent, formatPercentDecimals, roundSig, singularUnit } from "./format.js";
 
 import { levelPct } from "./levels.js";
 import { unitInText } from "./components/unitText.js";
@@ -119,7 +119,6 @@ export function timeAtValue(x, y, target) {
 // and every refused value gets a message.
 
 const MAX_PERCENT_DECIMALS = 8;
-const trimZeros = (s) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);
 
 // A probability as a percentage that keeps the answer near both ends:
 // 0.9982 → "99.82%" (not "100%"), 0.00177 → "0.177%", 0.5714 → "57.1%".
@@ -136,14 +135,13 @@ export function precisePercent(fraction) {
   // Outside 0–100 (a model that isn't a proper probability): as it comes.
   if (p < 0 || p > 100) return formatPercent(f, { sig: 3 });
   // Tiny chances in plain decimals ("0.000964%", never "9.64e-4%").
-  if (p < 0.001) return p < 1e-7 ? "under 0.0000001%" : `${trimZeros(p.toFixed(Math.min(MAX_PERCENT_DECIMALS, 2 - Math.floor(Math.log10(p)))))}%`;
+  if (p < 0.001) return p < 1e-7 ? "under 0.0000001%" : formatPercentDecimals(f, { decimals: Math.min(MAX_PERCENT_DECIMALS, 2 - Math.floor(Math.log10(p))), trim: true });
   if (p < 10) return `${formatNumber(p, { sig: 3 })}%`;
   const gap = 100 - p;
   const decimals = gap >= 10 ? 1 : Math.min(MAX_PERCENT_DECIMALS, Math.max(1, 1 - Math.floor(Math.log10(gap))));
-  const shown = p.toFixed(decimals);
   // Closer to 100% than the decimals can show: say so rather than print 100%.
-  if (Number(shown) >= 100) return `>${(100 - 10 ** -MAX_PERCENT_DECIMALS).toFixed(MAX_PERCENT_DECIMALS)}%`;
-  return `${trimZeros(shown)}%`;
+  if (Math.round(p * 10 ** decimals) / 10 ** decimals >= 100) return `>99.${"9".repeat(MAX_PERCENT_DECIMALS)}%`;
+  return formatPercentDecimals(f, { decimals, trim: true });
 }
 
 // A time in a sentence: (1, "Months") → "1 month"; (1000, "Hours") → "1,000

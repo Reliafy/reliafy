@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import Plot from "../Plot.jsx";
 import { CheckCard, ChecksGrid } from "../model/ModelLayouts.jsx";
 import { diagnoseAlt } from "../../api.js";
-import { formatCount, formatNumber } from "../../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../../format.js";
 import { ACCENT, BAND_FILL, DATA_INK, INK, SURFACE } from "../../plotTheme.js";
 import {
   compareCheck, distanceCheck, distanceWords, levelWords, lifeCheck, shapeCheck, shapeParam,
@@ -124,7 +124,7 @@ function LifeChart({ results, name }) {
 function deltaText(d) {
   if (!Number.isFinite(d)) return "—";
   if (Math.abs(d) < 0.05) return "0";
-  return `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}`;
+  return `${d > 0 ? "+" : "−"}${formatDecimals(Math.abs(d), { min: 1, max: 1 })}`;
 }
 
 // Why a life model in the comparison isn't one you can fit here.
