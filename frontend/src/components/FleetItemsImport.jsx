@@ -16,6 +16,7 @@ import {
   MAX_ITEMS, calendarUnit, guessAgeUnit, mergeItems, readBlock, readItems, summary, targets,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
+import { CardHeader } from "./ui/Card.jsx";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextArea } from "./ui/Controls.jsx";
