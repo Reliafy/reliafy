@@ -4,6 +4,9 @@ import { formatNumber } from "../format.js";
 import { boundWords } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import "./RegressionChecks.css";
+import Panel from "./Panel.jsx";
+import { boundText } from "./panel.js";
+import "./CalcRail.css";
 
 // The life card of a regression model (#54): B1, B5, B10, B50 and the MTTF at
 // the calculator's first covariate combination, each B-life with its one-sided
@@ -38,21 +41,20 @@ export default function RegressionLife({ path, note, values, level = 90, unit, d
   }, [key, level, path, values]);
 
   const u = unit ? unitInText(unit) : "";
-  const head = (
-    <div className="gofh rl-head">
-      <span>
-        {dot && <span className="combo-dot" style={{ background: dot }} aria-hidden="true" />}
-        Life{u ? <span className="gof-sub">{u}</span> : null}
-      </span>
-      {path && <span className="gof-sub">{level}% lower bound</span>}
-    </div>
+  const withU = (v) => `${formatNumber(v)}${u ? ` ${u}` : ""}`;
+  // The card: a compact inline Panel in the calculator's rail, its B-lives as ruled rows (value
+  // over its one-sided lower bound, in the Panel's bound form).
+  const title = (
+    <>
+      {dot && <span className="combo-dot rl-dot" style={{ background: dot }} aria-hidden="true" />}
+      Life
+    </>
   );
   if (!path) {
     return (
-      <div className="calc-rail-card calc-rail-params rl-card">
-        {head}
+      <Panel mode="inline" compact className="calc-rail-panel rl-card" title={title} ariaLabel="Life">
         <p className="param-ci-note">{note}</p>
-      </div>
+      </Panel>
     );
   }
   // While another row or level loads, the last values stand.
@@ -68,31 +70,21 @@ export default function RegressionLife({ path, note, values, level = 90, unit, d
           what: life.mttf_note || "MTTF: the mean time to failure" },
       ]
     : [];
+  const failed = got?.error && got.key === key;
   return (
-    <div className="calc-rail-card calc-rail-params rl-card" aria-busy={pending}>
-      {head}
-      {got?.error && got.key === key ? (
+    <Panel mode="inline" compact className="calc-rail-panel rl-card" title={title} ariaLabel="Life" busy={pending}
+           facts={failed || !life ? null : rows.map((r) => ({
+             key: r.key, label: r.label, value: withU(r.value),
+             bound: r.lower != null ? boundText({ lo: formatNumber(r.lower), unit: u, level, side: "lower" }) : pending ? "…" : null,
+             title: r.lower != null
+               ? `${r.what}. ${boundWords(level, "lower", r.lower, null, withU)}.`
+               : `${r.what}.`,
+           }))}>
+      {failed ? (
         <p className="param-ci-note">Couldn't compute the B-lives: {got.error}</p>
       ) : !life ? (
         <p className="param-ci-note">Working out the B-lives…</p>
-      ) : (
-        <>
-          {rows.map((r) => (
-            <div
-              className="gofr rl-row"
-              key={r.key}
-              title={r.lower != null
-                ? `${r.what}. ${boundWords(level, "lower", r.lower, null, (v) => `${formatNumber(v)}${u ? ` ${u}` : ""}`)}.`
-                : `${r.what}.`}
-            >
-              <span className="gk">{r.label}</span>
-              <span className="gv">{formatNumber(r.value)}</span>
-              <span className="rl-lo">{r.lower != null ? `≥ ${formatNumber(r.lower)}` : pending ? "…" : ""}</span>
-            </div>
-          ))}
-          {life.bounds_note && <p className="param-ci-note">{life.bounds_note}</p>}
-        </>
-      )}
-    </div>
+      ) : life.bounds_note ? <p className="param-ci-note">{life.bounds_note}</p> : null}
+    </Panel>
   );
 }

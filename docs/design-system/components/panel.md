@@ -41,7 +41,7 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 
 `Panel.Footer`: children (the actions), `status`, `danger` (`{ label, onClick, disabled? }`).
 
-`boundText({ lo, hi, unit, level, side })` writes a bound the one way: "7,150–9,870 h · 90% two-sided", or "≥ 1,640 h · 90% one-sided" for a B-life (a lower bound on life). A bound wraps only at its " · ".
+`boundText({ lo, hi, unit, level, side })` writes a bound in the row form (the README's bound rule; the planned `formatBound` in `format.js` will write it, and the sentence form used in running text): "7,150–9,870 h · 90% two-sided", or "≥ 1,640 h · 90% one-sided" for a B-life (a lower bound on life). A bound wraps only at its " · ".
 
 ## Rules
 
@@ -59,3 +59,7 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 - The model page's side column (`LifeAside`, a compact inline Panel).
 - The Explorer's panel beside the tree (`TreeDetail`, a bare wide Panel keeping the frame's own layout); a failure report (wide in place of the list, a sheet on a phone; × and Esc go back to the list); a measuring point, sensor channel or consumable (their figures as key-fact rows, their parts as sections, inside the row's Panel, with no Back link of their own); the life model's panel (a one-sentence answer, Shape β and Scale η as key facts with their bounds, the parameter table labelled by meaning).
 - A record's own page (a position, item, part, work order or place): a bare inline Panel at page width, each card a `Panel.Section` (`maint-card` spaces one standing on its own, as a class's forecast). A field report opened under its table is an inline Panel with its status changes in the footer and Delete content last.
+- The calculators' side rails (a compact inline Panel per card: Inputs, Parameters, Life on this schedule, Over a window, Next failure, From now on, Enter a unit, a regression model's Life): `Calculator`, `TvcResult`, `AltCalculator`, `JointResultView`, `RecurrentCalculator`, `RegressionLife`. Their shared rules are in `CalcRail.css` and `calcRail.js`.
+- A library entry's detail, opened in place (a compact inline Panel: its first rows or its parameters; the owner's Update from the original and Remove in the footer).
+- The dataset page's side column, "Models from this dataset" (a compact inline Panel).
+- The lists on Forecasts (Fleets, Position classes) and Reports (Your reports, Saved analyses, Shared links): an inline Panel each, the table in a section.

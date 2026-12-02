@@ -11,4 +11,6 @@ The answer, first: one plain sentence with the numbers in bold, then at most fou
 - `stats` — `[{label, value, hint?}]`, at most 4; values formatted by the caller (`formatNumber`, `formatPercent`).
 - children — an optional short muted line under the sentence.
 
+Each tile is to become the shared `StatTile` (planned), so a key figure looks the same outside a summary too; don't add a new big-number class (`calc-answer`, `alt-metric`, `rbd-answer-*`). See `../consolidation.md` (role 14).
+
 Write the sentence as the decision ("Replace at 9,800 hours…"), not the statistic's name.

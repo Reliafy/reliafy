@@ -17,6 +17,7 @@ import { itemName } from "../components/LibRows.jsx";
 import { dtypeLabel, nameSaysDistribution } from "../datasetGuess.js";
 import { datasetActions, datasetMeta, datasetParts, splitText } from "../datasetFit.js";
 import "../components/Datasets.css";
+import Panel from "../components/Panel.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -372,9 +373,9 @@ export default function DatasetPage() {
               </div>
             </div>
 
+            {/* The side column: a compact inline Panel, one row per model fitted on this data. */}
             <aside className="ds-aside">
-              <div className="gof-card">
-                <div className="gofh">Models from this dataset</div>
+              <Panel mode="inline" compact className="ds-models" title="Models from this dataset" headingLevel={2}>
                 {nModels === 0 ? (
                   <div className="ds-empty-aside">No models fitted yet.</div>
                 ) : (
@@ -409,7 +410,7 @@ export default function DatasetPage() {
                     ))}
                   </>
                 )}
-              </div>
+              </Panel>
             </aside>
           </div>
         </>

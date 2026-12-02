@@ -31,7 +31,7 @@
 /* A part's input (a file or a paste) in the dialogs. */
 .ds-part-input { display: flex; flex-direction: column; gap: var(--space-3); }
 .dropzone.ds-part-drop { padding: var(--space-5) var(--space-4); }
-.ds-meas > summary { margin-top: var(--space-2); }
+.ds-meas { margin-top: var(--space-2); }
 /* Every preview row shows: the page has room, so no inner scroller. */
 .preview-wrap.ds-preview {
   max-height: none;
@@ -198,8 +198,6 @@
 .ds-pair > .ds-fieldwrap { flex: 1; min-width: 0; }
 .ds-fieldwrap.disabled .ds-flabel { color: var(--text-secondary); }
 .ds-more { font-size: var(--fs-14); }
-.ds-more > summary { cursor: pointer; color: var(--accent-text); font-weight: 500; width: max-content; }
-.ds-more[open] > summary { margin-bottom: var(--space-2); }
 .ds-more-body { display: flex; flex-direction: column; gap: var(--space-2); }
 
 /* What a dataset holds (#261): small tags on one line, the units count, and Fit. */

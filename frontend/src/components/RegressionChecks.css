@@ -1,15 +1,9 @@
 /* Regression models: the life card at a covariate row (#54) and the checks
    of the model's assumption (#61). */
 
-/* The life card in the calculator's rail: a B-life, its estimate and its lower bound a row. */
-.rl-card .rl-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.rl-card .rl-head .combo-dot { display: inline-block; margin: 0 var(--space-1-5) 0 0; vertical-align: -1px; }
-.rl-card .gofr.rl-row {
-  display: grid; grid-template-columns: 1fr auto minmax(4.4em, auto); gap: var(--space-2);
-  padding-top: var(--space-1); padding-bottom: var(--space-1);
-}
-.rl-card .rl-row .gv { text-align: right; }
-.rl-card .rl-lo { text-align: right; font-size: var(--fs-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+/* The life card in the calculator's rail (a compact inline Panel, CalcRail.css): the dot of the
+   covariate combination it's read at, before its title. */
+.rl-card .rl-dot { display: inline-block; margin: 0 var(--space-1-5) 0 0; vertical-align: -1px; }
 
 /* Why there's no band (Cox PH), in the inputs card. */
 .calc-note { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }

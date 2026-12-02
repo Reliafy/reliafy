@@ -15,6 +15,8 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { formatNumber } from "../format.js";
 import { modelFromSearch, plainName } from "../modelNext.js";
 import ClassForecastList from "../components/ClassForecastList.jsx";
+import Panel from "../components/Panel.jsx";
+import "../components/HomePanel.css";
 import { useRoles } from "../RolesProvider.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
@@ -90,6 +92,17 @@ function FleetCompare({ ids, onClear }) {
 // Decisions › Forecasts: the failure forecasts, one row per fleet with its live
 // expected-failure headline, then (with Reliafy Maintenance) the position
 // classes' forecasts from their own pooled history.
+// The fleets' list: an inline Panel titled Fleets, its table in a section (beside Position
+// classes, with Maintenance); without Maintenance the list stands on the page alone.
+function FleetsFrame({ panel, children }) {
+  if (!panel) return children;
+  return (
+    <Panel mode="inline" className="home-panel fleets-panel" title="Fleets" headingLevel={2}>
+      <Panel.Section label="Fleets">{children}</Panel.Section>
+    </Panel>
+  );
+}
+
 export default function FleetForecasts() {
   const navigate = useNavigate();
   const { has } = useRoles();
@@ -244,60 +257,63 @@ export default function FleetForecasts() {
         </div>
       )}
 
-      {has.maintenance && <div className="recent-models-head home-card"><h2>Fleets</h2></div>}
-      {ticked.length > 0 && !comparing && (
-        <div className="fleet-bulk-bar" data-testid="fleet-compare-bar">
-          <b>{ticked.length} ticked</b>
-          <span className="muted-line m-0">
-            {ticked.length < 2 ? "Tick another forecast to compare them." : `Compare up to ${MAX_COMPARE} side by side.`}
-          </span>
-          <button className="sm" disabled={ticked.length < 2} onClick={() => setComparing(true)}>
-            Compare {ticked.length}
-          </button>
-          <button className="secondary sm" onClick={() => setTicked([])}>Clear</button>
-        </div>
-      )}
-      {comparing && ticked.length >= 2 && (
-        <FleetCompare ids={ticked} onClear={() => { setComparing(false); setTicked([]); }} />
-      )}
-      <SectionList
-        loadError={loadError}
-        onRetry={refresh}
-        rows={fleets}
-        noun={["forecast", "forecasts"]}
-        help={HELP}
-        empty={{
-          title: "No failure forecasts yet",
-          body: "Create one from a saved non-repairable model and list the items you have in service.",
-          action: newForecast,
-        }}
-        head={[
-          <th key="c" style={{ width: 36 }}><span className="sr-only">Compare</span></th>,
-          <th key="f" style={{ width: "34%" }}>Forecast</th>,
-          <th key="i" className="lib-opt" style={{ width: 80 }}>Items</th>,
-          <th key="e">Expected failures</th>,
-          <th key="u" className="lib-opt">Updated</th>,
-          <th key="a"><span className="sr-only">Actions</span></th>,
-        ]}
-        render={(f) => (
-          <tr key={f.id} className="lib-row" onClick={rowOpen(navigate, pathOf(f.id))}>
-            <td className="fleet-items-sel" onClick={(e) => e.stopPropagation()}>
-              <Checkbox checked={ticked.includes(f.id)} onChange={() => { tick(f.id); setComparing(false); }}
-                     aria-label={`Compare ${itemName(f)}`} title="Tick 2–4 forecasts to compare them" />
-            </td>
-            <td>
-              <div className="lib-name">
-                <RowLink to={pathOf(f.id)}>{itemName(f)}</RowLink>
-                {f.shared_by && <Chip title={`Shared by ${f.shared_by}`}>Shared</Chip>}
-              </div>
-            </td>
-            <td className="lib-n lib-opt">{f.n_items}</td>
-            <td className="lib-n">{expectedCell(f)}</td>
-            <td className="lib-date lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
-            <RowActions item={f} to={pathOf(f.id)} onDelete={() => onDelete(f)} />
-          </tr>
+      {/* With Maintenance, the fleets are one list beside Position classes: an inline Panel with
+          the table in a section. Without it, the fleets are the page. */}
+      <FleetsFrame panel={has.maintenance}>
+        {ticked.length > 0 && !comparing && (
+          <div className="fleet-bulk-bar" data-testid="fleet-compare-bar">
+            <b>{ticked.length} ticked</b>
+            <span className="muted-line m-0">
+              {ticked.length < 2 ? "Tick another forecast to compare them." : `Compare up to ${MAX_COMPARE} side by side.`}
+            </span>
+            <button className="sm" disabled={ticked.length < 2} onClick={() => setComparing(true)}>
+              Compare {ticked.length}
+            </button>
+            <button className="secondary sm" onClick={() => setTicked([])}>Clear</button>
+          </div>
         )}
-      />
+        {comparing && ticked.length >= 2 && (
+          <FleetCompare ids={ticked} onClear={() => { setComparing(false); setTicked([]); }} />
+        )}
+        <SectionList
+          loadError={loadError}
+          onRetry={refresh}
+          rows={fleets}
+          noun={["forecast", "forecasts"]}
+          help={HELP}
+          empty={{
+            title: "No failure forecasts yet",
+            body: "Create one from a saved non-repairable model and list the items you have in service.",
+            action: newForecast,
+          }}
+          head={[
+            <th key="c" style={{ width: 36 }}><span className="sr-only">Compare</span></th>,
+            <th key="f" style={{ width: "34%" }}>Forecast</th>,
+            <th key="i" className="lib-opt" style={{ width: 80 }}>Items</th>,
+            <th key="e">Expected failures</th>,
+            <th key="u" className="lib-opt">Updated</th>,
+            <th key="a"><span className="sr-only">Actions</span></th>,
+          ]}
+          render={(f) => (
+            <tr key={f.id} className="lib-row" onClick={rowOpen(navigate, pathOf(f.id))}>
+              <td className="fleet-items-sel" onClick={(e) => e.stopPropagation()}>
+                <Checkbox checked={ticked.includes(f.id)} onChange={() => { tick(f.id); setComparing(false); }}
+                       aria-label={`Compare ${itemName(f)}`} title="Tick 2–4 forecasts to compare them" />
+              </td>
+              <td>
+                <div className="lib-name">
+                  <RowLink to={pathOf(f.id)}>{itemName(f)}</RowLink>
+                  {f.shared_by && <Chip title={`Shared by ${f.shared_by}`}>Shared</Chip>}
+                </div>
+              </td>
+              <td className="lib-n lib-opt">{f.n_items}</td>
+              <td className="lib-n">{expectedCell(f)}</td>
+              <td className="lib-date lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
+              <RowActions item={f} to={pathOf(f.id)} onDelete={() => onDelete(f)} />
+            </tr>
+          )}
+        />
+      </FleetsFrame>
 
       <ClassForecastList />
 

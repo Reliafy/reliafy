@@ -6,6 +6,8 @@ import { formatNumber } from "../format.js";
 import { EXPLORER_PARTS_CLASSES_TABS, tabPlace } from "../explorerTabs.js";
 import { classesPath } from "../redirects.js";
 import Loading from "./ui/Loading.jsx";
+import Panel from "./Panel.jsx";
+import "./HomePanel.css";
 // The class's whole forecast (the class page's own card), read only when a row is opened.
 const ForecastCard = lazy(() => import("../views/MaintenanceLists.jsx").then((mod) => ({ default: mod.ForecastCard })));
 
@@ -66,50 +68,49 @@ export default function ClassForecastList() {
   };
 
   return (
-    <section className="home-card" aria-labelledby="class-forecasts">
-      <div className="recent-models-head">
-        <h2 id="class-forecasts">Position classes</h2>
-        {linked && <Link to={classesPath()}>All classes →</Link>}
-      </div>
-      {classes === null ? (
-        <Loading card />
-      ) : classes.length === 0 ? (
-        <div className="card empty">
-          {linked
-            ? <p>No class has a fitted life model yet. Fit one from a class's pooled life data on its <Link to={classesPath()}>Classes</Link> page.</p>
-            : <p>No class has a fitted life model yet. Fit one from a class's pooled life data in the Explorer's {tabPlace("models")}.</p>}
-        </div>
-      ) : (
-        <div className="lib">
-          <table className="lib-table">
-            <thead>
-              <tr>
-                <th style={{ width: "34%" }}>Class</th>
-                <th className="lib-opt" style={{ width: 90 }}>Positions</th>
-                <th>Expected failures</th>
-                <th className="lib-opt">Model</th>
-              </tr>
-            </thead>
-            <tbody>
-              {classes.map((c) => (
-                <tr key={c.class_key || c.position_class} className="lib-row"
-                    aria-current={(c.class_key || c.position_class) === open ? "true" : undefined}
-                    onClick={() => setOpen(c.class_key || c.position_class)}>
-                  <td>
-                    <button type="button" className="link lib-name" aria-expanded={(c.class_key || c.position_class) === open}
-                            onClick={(e) => { e.stopPropagation(); setOpen(c.class_key || c.position_class); }}>
-                      {c.position_class}
-                    </button>
-                  </td>
-                  <td className="lib-n lib-opt">{c.positions}</td>
-                  <td className="lib-n">{cell(c.class_key || c.position_class)}</td>
-                  <td className="lib-date lib-opt">{c.model.distribution || "—"}</td>
+    <Panel mode="inline" className="home-panel" title="Position classes" headingLevel={2}
+           aside={linked && <Link className="home-panel-all" to={classesPath()}>All classes →</Link>}>
+      <Panel.Section label="Position classes">
+        {classes === null ? (
+          <Loading card />
+        ) : classes.length === 0 ? (
+          <div className="card empty">
+            {linked
+              ? <p>No class has a fitted life model yet. Fit one from a class's pooled life data on its <Link to={classesPath()}>Classes</Link> page.</p>
+              : <p>No class has a fitted life model yet. Fit one from a class's pooled life data in the Explorer's {tabPlace("models")}.</p>}
+          </div>
+        ) : (
+          <div className="lib">
+            <table className="lib-table">
+              <thead>
+                <tr>
+                  <th style={{ width: "34%" }}>Class</th>
+                  <th className="lib-opt" style={{ width: 90 }}>Positions</th>
+                  <th>Expected failures</th>
+                  <th className="lib-opt">Model</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {classes.map((c) => (
+                  <tr key={c.class_key || c.position_class} className="lib-row"
+                      aria-current={(c.class_key || c.position_class) === open ? "true" : undefined}
+                      onClick={() => setOpen(c.class_key || c.position_class)}>
+                    <td>
+                      <button type="button" className="link lib-name" aria-expanded={(c.class_key || c.position_class) === open}
+                              onClick={(e) => { e.stopPropagation(); setOpen(c.class_key || c.position_class); }}>
+                        {c.position_class}
+                      </button>
+                    </td>
+                    <td className="lib-n lib-opt">{c.positions}</td>
+                    <td className="lib-n">{cell(c.class_key || c.position_class)}</td>
+                    <td className="lib-date lib-opt">{c.model.distribution || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel.Section>
       {open && classes?.length > 0 && (
         <div ref={openRef} className="class-forecast-open">
           <div className="maint-row">
@@ -122,6 +123,6 @@ export default function ClassForecastList() {
           </Suspense>
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
