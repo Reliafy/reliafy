@@ -27,6 +27,7 @@ import Panel from "./Panel.jsx";
 
 import { formatDecimals } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 // What the picker can choose from, loaded once per kind when it's first asked for.
 const LOADERS = {
   Position: () => getMaintenanceOverview().then((d) => ({ positions: flatten(d.tree) })),
@@ -85,13 +86,13 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
                onClose={onClose} onSubmit={submit}>
       <div className="maint-place-modes" role="radiogroup" aria-label="Link or move">
         <Radio name="photo-place-mode" checked={mode === "link"} onChange={() => setMode("link")}
-               label={<>Also show it there <span className="lib-date">(it stays here too)</span></>} />
+               label={<>Also show it there <span className="text-muted">(it stays here too)</span></>} />
         <Radio name="photo-place-mode" checked={mode === "move"} onChange={() => setMode("move")}
-               label={<>Move it there <span className="lib-date">(off {hereLabel})</span></>} />
+               label={<>Move it there <span className="text-muted">(off {hereLabel})</span></>} />
       </div>
       {hints.length > 0 && (
         <div>
-          <span className="lib-date">Suggested</span>
+          <span className="text-muted">Suggested</span>
           <div className="maint-place-hints">
             {hints.map((h) => (
               <button key={h.id} type="button" className={to === h.id ? "" : "secondary"}
@@ -115,7 +116,7 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
       </Field>
       {within && (
         <Checkbox className="maint-place-any" checked={anyAsset} onChange={(e) => { setAnyAsset(e.target.checked); setTo(""); }}
-                  label={<>Any asset <span className="lib-date">(not only the one open)</span></>} />
+                  label={<>Any asset <span className="text-muted">(not only the one open)</span></>} />
       )}
     </FormModal>
   );
@@ -265,7 +266,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
         </div>
       )}
       {photos.length === 0 ? (
-        <p className="lib-date">No photos yet. Nameplates are the most useful: make, model and serial.</p>
+        <EmptyState inline>No photos yet. Nameplates are the most useful: make, model and serial.</EmptyState>
       ) : (
         <div className="maint-photos">
           {photos.map((p, i) => (
@@ -275,7 +276,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                       ref={(el) => { thumbs.current[p.id] = el; }} onClick={() => setOpen(p)}>
                 <AuthImage photoId={p.id} className="maint-photo" alt="" />
               </button>
-              <figcaption className="lib-date">
+              <figcaption className="text-muted">
                 {p.caption || fmtDate(p.taken_on || p.uploaded_on)}
                 {p.also_on?.length > 0 && <span className="maint-photo-also">{alsoOnText(p.also_on)}</span>}
               </figcaption>
@@ -283,7 +284,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
           ))}
         </div>
       )}
-      <p className="lib-date">Photos are stored without their location or camera details.</p>
+      <p className="text-muted">Photos are stored without their location or camera details.</p>
 
       {open && (
         <Modal title={`${open.caption || "Photo"}${photos.length > 1 && openIndex >= 0 ? ` (${openIndex + 1} of ${photos.length})` : ""}`}
@@ -298,12 +299,12 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                  <button onClick={close} autoFocus>Close</button>
                </>}>
           <AuthImage photoId={open.id} size="full" className="maint-photo-full" alt={open.caption || "Photo"} />
-          <p className="lib-date">
+          <p className="text-muted">
             {open.taken_on ? `Taken ${fmtDate(open.taken_on)} · ` : ""}added {fmtDate(open.uploaded_on)}
           </p>
           {open.also_on?.length > 0 && (
             <div className="maint-photo-places">
-              <span className="lib-date">Shows on</span>
+              <span className="text-muted">Shows on</span>
               <ul>
                 <li>
                   <span>{hereLabel.replace(/^./, (c) => c.toUpperCase())}</span>
@@ -314,7 +315,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                 {open.also_on.map((x) => (
                   <li key={x.id}>
                     {placePath(x) ? <Link to={placePath(x)} onClick={() => setOpen(null)}>{x.name}</Link> : x.name}
-                    <span className="lib-date"> · {placeKindWord(x.kind)}</span>
+                    <span className="text-muted"> · {placeKindWord(x.kind)}</span>
                     <button className="secondary maint-chip-small" onClick={() => unlink(open, x)}>Take off</button>
                   </li>
                 ))}

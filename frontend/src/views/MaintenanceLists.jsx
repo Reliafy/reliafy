@@ -94,7 +94,7 @@ export function NewItemModal({ locations, locationId = null, onClose, onDone }) 
                  if (where) await placeMaintenanceItem(item.id, where);
                  onDone(item);
                }}>
-      <p className="lib-date">An item is one physical thing, with its own history. To fit a new one, open the
+      <p className="text-muted">An item is one physical thing, with its own history. To fit a new one, open the
         position it goes in and fit it there instead.</p>
       <Field label="Name" text={name}>
         <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spare seal kit, Motor M-118" />
@@ -129,11 +129,11 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
                  name, parent_id: top, ...(designOf && !top ? { design_of: designOf } : {}),
                }), { parentId: top })}>
       {designOf && (
-        <p className="lib-date">A part of the product's physical layout (an arm, a bay). Place its positions there;
+        <p className="text-muted">A part of the product's physical layout (an arm, a bay). Place its positions there;
           items built from it carry a copy.</p>
       )}
       {asset && (
-        <p className="lib-date">An asset is a place you look after: a house, a site, a plant. Add the rooms or
+        <p className="text-muted">An asset is a place you look after: a house, a site, a plant. Add the rooms or
           areas inside it from its page, then say where each position is.</p>
       )}
       <Field label="Name" text={name}
@@ -200,14 +200,14 @@ export function MaintenanceLocation() {
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${loc.name}: the place`}>
       {loc.design_of && (
-        <p className="card lib-date">
+        <p className="card text-muted">
           Part of the physical layout of the product{" "}
           <Link to={`${productPath(loc.design_of.id)}?arrange=locations&sel=${encodeURIComponent(loc.id)}`}>{loc.design_of.name}</Link>:
           where its positions sit. It's a design, so nothing is stored or worked on here; items built from it carry a copy.
         </p>
       )}
       {loc.carried_by && (
-        <p className="card lib-date">
+        <p className="card text-muted">
           Carried by <Link to={itemTreePath(loc.carried_by.id)}>{loc.carried_by.name}</Link> (a copy of its product's
           layout): it is wherever the item is kept, and moves with it.
         </p>
@@ -217,7 +217,7 @@ export function MaintenanceLocation() {
           <ul className="maint-list">{loc.children.map((c) => (
             <li key={c.id}><Link to={`/asset-register/locations/${c.id}`}>{c.name}</Link>
               {(c.positions > 0 || c.items > 0) && (
-                <span className="lib-date"> · {[c.positions && `${c.positions} position${c.positions === 1 ? "" : "s"}`,
+                <span className="text-muted"> · {[c.positions && `${c.positions} position${c.positions === 1 ? "" : "s"}`,
                   c.items && `${c.items} item${c.items === 1 ? "" : "s"} placed`].filter(Boolean).join(", ")}</span>
               )}</li>
           ))}</ul>
@@ -227,13 +227,13 @@ export function MaintenanceLocation() {
       <LocationPositions loc={loc} onAdd={canHoldPositions ? addPosition : null} />
       {!loc.design_of && <Panel.Section title="Items placed here" headingLevel={2} className="maint-card">
         {loc.items.length === 0 ? (
-          <p className="lib-date">No spares or items away from their positions here. (Fitted items are where their
-            positions are; place an item that isn't fitted from its page.)</p>
+          <EmptyState inline>No spares or items away from their positions here. (Fitted items are where their
+            positions are; place an item that isn't fitted from its page.)</EmptyState>
         ) : (
           <ul className="maint-list">
             {loc.items.map((i) => (
               <li key={i.id}><Link to={`/asset-register/items/${i.id}`}>{i.name}</Link>
-                <span className="lib-date">
+                <span className="text-muted">
                   {i.location.id !== loc.id && <> · in <Link to={`/asset-register/locations/${i.location.id}`}>{i.location.name}</Link></>}
                   {" "}· since {fmtDate(i.since)}</span></li>
             ))}
@@ -247,7 +247,7 @@ export function MaintenanceLocation() {
       {(loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
       <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />
       <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />
-      {loc.coordinates && <p className="lib-date">Coordinates: {loc.coordinates.lat}, {loc.coordinates.lon}</p>}
+      {loc.coordinates && <p className="text-muted">Coordinates: {loc.coordinates.lat}, {loc.coordinates.lon}</p>}
       {modal === "child" && <NewLocationModal locations={all} parentId={loc.id} onClose={() => setModal(null)}
                                               onDone={(l) => { setModal(null); navigate(`/asset-register/locations/${l.id}`); }} />}
       {modal === "position" && (
@@ -276,9 +276,9 @@ function OpenWorkHere({ loc }) {
       .then((d) => setOpen(d.work_orders)).catch(() => setOpen([]));
   }, [loc]);
   return (
-    <Panel.Section title="Open work here" headingLevel={2} className="maint-card" aside={<>{open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="lib-date">All {open.length}</Link>}</>}>
+    <Panel.Section title="Open work here" headingLevel={2} className="maint-card" aside={<>{open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="text-muted">All {open.length}</Link>}</>}>
       {open === null ? <Loading /> : open.length === 0 ? (
-        <p className="lib-date">No open work orders here.</p>
+        <EmptyState inline>No open work orders here.</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>On</th><th>Due</th></tr></thead>
@@ -288,8 +288,8 @@ function OpenWorkHere({ loc }) {
                 <td>{w.number}</td>
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink></td>
                 <td>{w.subject?.name}{subjectBadge(w.subject) && <> <span className="maint-badge">{subjectBadge(w.subject)}</span></>}
-                  {w.location && ![loc.id, w.subject?.id].includes(w.location.id) && <div className="lib-date">{w.location.name}</div>}</td>
-                <td className="lib-date">{fmtDate(w.due)}</td>
+                  {w.location && ![loc.id, w.subject?.id].includes(w.location.id) && <div className="text-muted sm">{w.location.name}</div>}</td>
+                <td className="text-muted sm">{fmtDate(w.due)}</td>
               </tr>
             ))}
           </tbody>
@@ -314,20 +314,20 @@ function LocationPositions({ loc, onAdd = null }) {
         <div key={g.system.id} className="maint-group">
           <h3>
             <Link to={`/asset-register/${g.system.kind === "Item" ? "items" : "positions"}/${g.system.id}`}>{g.system.name}</Link>
-            <span className="lib-date"> · {g.count} here</span>
+            <span className="text-muted"> · {g.count} here</span>
           </h3>
           <div className="maint-scroll"><table className="table">
             <thead><tr><th>Position</th><th>Where</th><th>Fitted</th>{workOrders && <th>Work</th>}</tr></thead>
             <tbody>
               {g.positions.map((r) => (
                 <tr key={r.id}>
-                  <td><Link to={`/asset-register/positions/${r.id}`}>{r.path}</Link>{r.tag && <span className="lib-date"> · {r.tag}</span>}</td>
-                  <td className="lib-date">
+                  <td><Link to={`/asset-register/positions/${r.id}`}>{r.path}</Link>{r.tag && <span className="text-muted sm"> · {r.tag}</span>}</td>
+                  <td className="text-muted sm">
                     {r.location.id !== loc.id && <><Link to={`/asset-register/locations/${r.location.id}`}>{r.location.name}</Link> · </>}
                     {r.direct ? "set here" : inheritedText({ inherited: true, inherited_from: r.inherited_from })}
                   </td>
-                  <td>{r.item ? <Link to={`/asset-register/items/${r.item.id}`}>{r.item.name}</Link> : <span className="lib-date">nothing fitted</span>}</td>
-                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge">{r.open_work_orders} open</span> : <span className="lib-date">—</span>}</td>}
+                  <td>{r.item ? <Link to={`/asset-register/items/${r.item.id}`}>{r.item.name}</Link> : <span className="text-muted sm">nothing fitted</span>}</td>
+                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge">{r.open_work_orders} open</span> : <span className="text-muted sm">—</span>}</td>}
                 </tr>
               ))}
             </tbody>
@@ -335,7 +335,7 @@ function LocationPositions({ loc, onAdd = null }) {
         </div>
       ))}
       {loc.positions_truncated && (
-        <p className="lib-date">Showing the first {loc.systems.reduce((n, g) => n + g.positions.length, 0)} of{" "}
+        <p className="text-muted">Showing the first {loc.systems.reduce((n, g) => n + g.positions.length, 0)} of{" "}
           {loc.counts.positions} positions.</p>
       )}
     </Panel.Section>
@@ -410,7 +410,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
         <span className="grow" />
         <Switch className="td-tab-check" checked={all} onChange={(v) => onAll?.(v)} label="Show all classes" ariaLabel="Show all classes" />
       </div>
-      <p className="lib-date">Position classes group like positions by their duty, so their items' lives can be compared and pooled
+      <p className="text-muted">Position classes group like positions by their duty, so their items' lives can be compared and pooled
         into one model. Item classes (optional) say what kind of thing each item is; conditions (optional), what things are exposed to.</p>
       {error && <LoadFailed what="Couldn't load the position classes." error={error} />}
       <h3 className="maint-section">Position classes</h3>
@@ -428,7 +428,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
                     aria-current={keyOf(c) === open ? "true" : undefined}>
                   <td><button type="button" className="link lib-name" onClick={(e) => { e.stopPropagation(); onOpen?.(keyOf(c)); }}>
                     {c.position_class}</button>
-                    {c.design_position_id && <div className="lib-date">From the product's design</div>}</td>
+                    {c.design_position_id && <div className="text-muted sm">From the product's design</div>}</td>
                   <td className="num" data-label="Here">{c.here}</td>
                   <td className="num" data-label="Positions">{c.positions}</td>
                   <td className="num" data-label="Fitments">{c.fitments}</td>
@@ -448,18 +448,18 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
           <div className="maint-row"><button type="button" className="secondary sm" onClick={() => onOpen?.(null)}>Close {openLabel}</button></div>
           <ClassPanel name={open} label={openLabel} unit={unit} onUnit={setLifeUnit}
                       onChanged={() => getPositionClasses().then((d) => setClasses(d.classes))} />
-          <Panel.Section title={`${openLabel}: pooled life data${unit !== "days" ? ` in ${unit}` : ""}`} headingLevel={2} className="maint-card" aside={<>{data && <span className="lib-date">{data.failures} failures · {data.suspensions} suspensions
+          <Panel.Section title={`${openLabel}: pooled life data${unit !== "days" ? ` in ${unit}` : ""}`} headingLevel={2} className="maint-card" aside={<>{data && <span className="text-muted">{data.failures} failures · {data.suspensions} suspensions
                 {data.uncertain ? (data.unit ? ` · ${data.uncertain} failed between readings (fitted as ranges)`
                   : ` · ${data.uncertain} with dates known only roughly (fitted as ranges)`) : ""}
                 {data.excluded?.length ? ` · ${data.excluded.length} left out` : ""}</span>}</>}>
-            {data?.note && <p className="lib-date">{data.note}</p>}
+            {data?.note && <p className="text-muted">{data.note}</p>}
             {data === null ? <Loading /> : <div className="maint-scroll"><LifeTable rows={data.rows} showPosition unit={data.unit || "days"} /></div>}
             {data?.excluded?.length > 0 && (
               <Fold title={`Left out: ${data.excluded.length} fitment${data.excluded.length === 1 ? "" : "s"} the readings can’t count`}>
                 <div className="maint-scroll"><table className="table">
                   <thead><tr><th>Position</th><th>Item</th><th>In</th><th>Why</th></tr></thead>
                   <tbody>{data.excluded.map((r) => (
-                    <tr key={r.fitment_id}><td>{r.position}</td><td>{r.item}</td><td className="lib-date">{fmtDate(r.from)}</td><td>{r.reason}</td></tr>
+                    <tr key={r.fitment_id}><td>{r.position}</td><td>{r.item}</td><td className="text-muted sm">{fmtDate(r.from)}</td><td>{r.reason}</td></tr>
                   ))}</tbody>
                 </table></div>
               </Fold>
@@ -475,7 +475,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
           <ConditionsSection />
         </>
       ) : (
-        <p className="lib-date">Item classes and conditions are the whole register's:{" "}
+        <p className="text-muted">Item classes and conditions are the whole register's:{" "}
           <button type="button" className="link" onClick={() => onAll?.(true)}>show all classes</button> to manage them.</p>
       )}
     </div>
@@ -538,7 +538,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
         <div className="maint-row">
           <button className="secondary" onClick={save} disabled={busy === "costs"}>{busy === "costs" ? "Saving…" : "Save costs"}</button>
           {units.length > 1 && (
-            <label className="lib-date" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center" }}>
+            <label className="text-muted" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center" }}>
               Count lives in
               <Select value={unit} onChange={(e) => onUnit?.(e.target.value)}>
                 {[...new Set([...units, unit])].map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
@@ -552,16 +552,16 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
           <button onClick={fit} disabled={busy === "fit" || c.failures < 2}>
             {busy === "fit" ? "Fitting…" : model ? "Refit the non-repairable model" : "Fit a non-repairable model"}
           </button>
-          {c.failures < 2 && <span className="lib-date">Needs at least 2 failures on record ({c.failures} so far).</span>}
+          {c.failures < 2 && <span className="text-muted">Needs at least 2 failures on record ({c.failures} so far).</span>}
         </div>
         {model && (
-          <p className="lib-date mt-3">
+          <p className="text-muted mt-3">
             {model.distribution} fitted {fmtDate(model.fitted_on)} to {model.failures} failures and {model.suspensions} suspensions:{" "}
             {(model.params || []).map((p) => `${paramLabel(modelDistId({ kind: model.distribution }), p.name)} ${formatNumber(p.value, { sig: 4 })}`).join(", ")} ({model.unit || "days"}).{" "}
             <Link to={`/models/m/${model.model_id}`}>Open the model</Link>
           </p>
         )}
-        {made !== null && <p className="lib-date">{made ? `${made} change${made === 1 ? "" : "s"} proposed.` : "No changes to propose (no scheduled tasks here, or they already match)."}</p>}
+        {made !== null && <p className="text-muted">{made ? `${made} change${made === 1 ? "" : "s"} proposed.` : "No changes to propose (no scheduled tasks here, or they already match)."}</p>}
       </Panel.Section>
       {model && <ForecastCard key={model.model_id} name={name} label={label} />}
       <Proposals proposals={c.proposals} onDecided={load} />
@@ -586,9 +586,9 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
     setBusy(false);
   };
   return (
-    <Panel.Section title={`${label}: replacement cost`} headingLevel={2} className="maint-card" aside={<><span className="lib-date">{cost ? costText(cost, fmtDate) : "not set"}</span></>}>
+    <Panel.Section title={`${label}: replacement cost`} headingLevel={2} className="maint-card" aside={<><span className="text-muted">{cost ? costText(cost, fmtDate) : "not set"}</span></>}>
       {error && <Callout tone="danger">{error}</Callout>}
-      <p className="lib-date">The default for items in these positions with no replacement cost of their own.</p>
+      <p className="text-muted">The default for items in these positions with no replacement cost of their own.</p>
       <div className="maint-row mt-0">
         <TextInput type="number" inputMode="decimal" min="0" step="any" placeholder="amount" aria-label="Replacement cost" value={f.amount} style={{ width: "8rem" }}
                onChange={(e) => setF({ ...f, amount: e.target.value })} />
@@ -620,12 +620,12 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
     <Panel.Section title={`${label}: what the plan costs`} headingLevel={2} className="maint-card">
       {error && <Callout tone="danger">{error}</Callout>}
       <div className="maint-row mt-0">
-        <span className="lib-date">What if every</span>
+        <span className="text-muted">What if every</span>
         <QuantityInput label="What-if interval" min="0" value={whatIf} chars={5} onChange={setWhatIf}
                        units={[...(byUse ? [modelUnit] : []), "days", "weeks", "months", "years"]} unit={unit} unitLabel="What-if interval unit" onUnitChange={setUnit} />
-        <span className="lib-date">over</span>
+        <span className="text-muted">over</span>
         <QuantityInput label="Over how many years" min="1" max="100" inputMode="numeric" value={years} chars={3} suffix="years" onChange={setYears} />
-        <span className="lib-date">at</span>
+        <span className="text-muted">at</span>
         <QuantityInput label="Discount rate" min="0" max="99" value={rate} chars={3} suffix="%" onChange={setRate} />
         <button className="secondary" onClick={load}>Work it out</button>
       </div>
@@ -637,14 +637,14 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
               {data.options.map((o) => (
                 <tr key={o.plan}>
                   <td>{o.plan === data.cheapest ? <strong>{o.plan}</strong> : o.plan}</td>
-                  <td className="lib-date">{o.interval}</td>
+                  <td className="text-muted sm">{o.interval}</td>
                   <td>{money(o.per_year)}</td>
                   <td>{money(o.net_present_cost)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="lib-date">{data.note}</p>
+          <p className="text-muted">{data.note}</p>
         </>
       )}
     </Panel.Section>
@@ -679,16 +679,16 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
   const budget = data?.budget;
   return (
     <Panel.Section title={`${label}: ${sparesOnly ? "spares" : "failure forecast"}`} headingLevel={2} className="maint-card">
-      {note && <p className="lib-date">{note}</p>}
+      {note && <p className="text-muted">{note}</p>}
       <div className="maint-row mt-0">
-        <span className="lib-date">Next</span>
+        <span className="text-muted">Next</span>
         <QuantityInput label="How many periods" min="1" max={most} inputMode="numeric" value={periods} chars={4} onChange={setPeriods}
                        units={FORECAST_PERIODS.map((p) => ({ value: p.id, label: p.label.toLowerCase() }))} unit={period} unitLabel="Period"
                        onUnitChange={(v) => { setPeriod(v); setPeriods({ month: 12, quarter: 4, year: 3 }[v]); }} />
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
-      {data === null && !error && <p className="lib-date">Working it out…</p>}
+      {data === null && !error && <Loading inline as="p" label="Working it out…" />}
       {data && !sparesOnly && (
         <>
           <ResultSummary
@@ -740,10 +740,10 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
                     <tr key={r.position.id}>
                       <td><Link to={`/asset-register/positions/${r.position.id}`}>{r.position.name}</Link></td>
                       <td>{r.item?.name || "—"}</td>
-                      <td className="lib-date">{formatNumber(r.age)} {data.model.unit}{r.rate_basis === "counter" ? ` (+${formatNumber(r.rate_per_period)} a ${shown})`
+                      <td className="text-muted sm">{formatNumber(r.age)} {data.model.unit}{r.rate_basis === "counter" ? ` (+${formatNumber(r.rate_per_period)} a ${shown})`
                         : r.rate_basis === "plan" ? ` (+${formatNumber(r.rate_per_period)} a ${shown} on its operating plan)` : ""}</td>
                       <td>{formatPercent(r.prob_next_period)}</td>
-                      <td className="lib-date">≈ {formatNumber(r.expected_failures, { sig: 2 })}</td>
+                      <td className="text-muted sm">≈ {formatNumber(r.expected_failures, { sig: 2 })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -756,7 +756,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
             </>
           )}
           {data.not_forecast.length > 0 && (
-            <p className="lib-date">Not forecast: {data.not_forecast.slice(0, 12).map((s) => `${s.position.name} (${s.reason})`).join("; ")}
+            <p className="text-muted">Not forecast: {data.not_forecast.slice(0, 12).map((s) => `${s.position.name} (${s.reason})`).join("; ")}
               {data.n_not_forecast > 12 ? `; and ${data.n_not_forecast - 12} more` : ""}.</p>
           )}
         </>
@@ -765,21 +765,21 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         <>
           {!sparesOnly && <h3 className="maint-sub">Spares</h3>}
           {data.spares.length === 0 ? (
-            <p className="lib-date">No replacement part or critical spare on these positions’ parts lists.</p>
+            <EmptyState inline>No replacement part or critical spare on these positions’ parts lists.</EmptyState>
           ) : (
             <div className="maint-scroll"><table className="table">
               <thead><tr><th>Part</th><th>Per failure</th><th>Usable in stock</th><th>Next {shown}</th><th>In {horizon}</th><th>Stock</th></tr></thead>
               <tbody>
                 {data.spares.map((s) => (
                   <tr key={s.part.id}>
-                    <td>{s.part.part_number} {s.part.name}{s.critical ? <span className="lib-date"> · critical</span> : null}</td>
+                    <td>{s.part.part_number} {s.part.name}{s.critical ? <span className="text-muted sm"> · critical</span> : null}</td>
                     <td>{s.per_job.map((q) => formatNumber(q)).join(" / ")} {s.unit}</td>
                     <td>{formatNumber(s.usable_on_hand)}
-                      {s.min_on_hand != null && <span className="lib-date"> (keep {formatNumber(s.min_on_hand)})</span>}</td>
+                      {s.min_on_hand != null && <span className="text-muted sm"> (keep {formatNumber(s.min_on_hand)})</span>}</td>
                     <td>≈ {formatNumber(s.per_period[0].mean, { sig: 2 })}
-                      {s.per_period[0].p90 > 0 && <span className="lib-date"> (likely up to {formatNumber(s.per_period[0].p90)})</span>}</td>
-                    <td>≈ {formatNumber(s.expected, { sig: 2 })} <span className="lib-date">(likely {rangeText(s.interval)})</span></td>
-                    <td className={s.short ? "maint-overdue" : "lib-date"}>{spareCover(s, data.period)}</td>
+                      {s.per_period[0].p90 > 0 && <span className="text-muted sm"> (likely up to {formatNumber(s.per_period[0].p90)})</span>}</td>
+                    <td>≈ {formatNumber(s.expected, { sig: 2 })} <span className="text-muted sm">(likely {rangeText(s.interval)})</span></td>
+                    <td className={s.short ? "maint-overdue" : "text-muted sm"}>{spareCover(s, data.period)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -793,15 +793,15 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         <>
           <h3 className="maint-sub">Budget</h3>
           {!budget ? (
-            <p className="lib-date">Set the class’s costs above (a failure, a planned replacement) to see what this costs.</p>
+            <p className="text-muted">Set the class’s costs above (a failure, a planned replacement) to see what this costs.</p>
           ) : (
             <div className="maint-scroll"><table className="table">
               <thead><tr><th>What</th><th>How many</th><th>Each</th><th>In {horizon}</th></tr></thead>
               <tbody>
                 <tr>
                   <td>Failures</td><td>≈ {formatNumber(data.expected)}</td>
-                  <td>{money(budget.cost_per_failure, budget.currency)}{budget.basis === "replacement_cost" ? <span className="lib-date"> (replacement cost)</span> : null}</td>
-                  <td>≈ {money(budget.failures, budget.currency)} <span className="lib-date">(likely {moneyRange(budget.failures_interval, budget.currency)})</span></td>
+                  <td>{money(budget.cost_per_failure, budget.currency)}{budget.basis === "replacement_cost" ? <span className="text-muted sm"> (replacement cost)</span> : null}</td>
+                  <td>≈ {money(budget.failures, budget.currency)} <span className="text-muted sm">(likely {moneyRange(budget.failures_interval, budget.currency)})</span></td>
                 </tr>
                 {budget.planned_cost != null && (
                   <tr>
@@ -813,7 +813,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
               </tbody>
             </table></div>
           )}
-          {data.notes.map((n) => <p key={n} className="lib-date">{n}</p>)}
+          {data.notes.map((n) => <p key={n} className="text-muted">{n}</p>)}
         </>
       )}
     </Panel.Section>
@@ -881,9 +881,9 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
               {shown.map((pt) => (
                 <tr key={pt.id}>
                   <td><Link to={`/asset-register/parts/${pt.id}`}>{pt.part_number}</Link>
-                    {pt.superseded_by && <div className="lib-date">superseded by {pt.superseded_by.part_number}</div>}</td>
+                    {pt.superseded_by && <div className="text-muted sm">superseded by {pt.superseded_by.part_number}</div>}</td>
                   <td>{pt.name}{pt.level && <> <span className="maint-badge">{pt.level}</span></>}
-                    <div className="lib-date">{[pt.manufacturer_entry?.name || pt.manufacturer,
+                    <div className="text-muted sm">{[pt.manufacturer_entry?.name || pt.manufacturer,
                     pt.components?.length > 0 && `${pt.components.length} part${pt.components.length === 1 ? "" : "s"} inside`,
                     pt.item_class?.name, pt.unit_cost != null && `${pt.unit_cost} each`].filter(Boolean).join(" · ")}</div></td>
                   {!design && (
@@ -891,11 +891,11 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
                       <td>{pt.on_hand} {pt.unit}{pt.low && <span className="maint-overdue"> low</span>}
                         {pt.critical_short && <div className="maint-overdue">critical spare short (keep {pt.critical_min})</div>}
                         {(pt.on_hand > 0 || pt.counted_on) && (
-                          <div className={countIsOld(pt, workspaceToday()) ? "maint-overdue" : "lib-date"}>{countedText(pt, workspaceToday())}</div>)}</td>
-                      <td className="lib-date">{pt.stock.map((st) => `${st.location.name}: ${st.quantity}${st.reorder_point != null ? ` (reorder at ${st.reorder_point})` : ""}`).join("; ") || "—"}</td>
+                          <div className={countIsOld(pt, workspaceToday()) ? "maint-overdue" : "text-muted sm"}>{countedText(pt, workspaceToday())}</div>)}</td>
+                      <td className="text-muted sm">{pt.stock.map((st) => `${st.location.name}: ${st.quantity}${st.reorder_point != null ? ` (reorder at ${st.reorder_point})` : ""}`).join("; ") || "—"}</td>
                     </>
                   )}
-                  <td className="lib-date">{(pt.used_at || []).length === 0 ? "—" : pt.used_at.map((u, i) => (
+                  <td className="text-muted sm">{(pt.used_at || []).length === 0 ? "—" : pt.used_at.map((u, i) => (
                     <span key={u.listing_id}>{i > 0 && "; "}
                       <Link to={`/asset-register/positions/${u.position.id}`}>{u.position.name}</Link>
                       {` (${roleLabel(u.role).toLowerCase()}${u.critical ? ", critical" : ""})`}</span>
@@ -903,7 +903,7 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
                   {!design && (
                     <>
                       <td>{pt.used_last_year}</td>
-                      <td className="lib-date">{pt.months_of_cover != null ? `${pt.months_of_cover} months` : "—"}</td>
+                      <td className="text-muted sm">{pt.months_of_cover != null ? `${pt.months_of_cover} months` : "—"}</td>
                     </>
                   )}
                   <td>{!design && <button className="secondary sm" onClick={() => setModal({ stock: pt })}>Stock</button>}
@@ -932,12 +932,12 @@ function PartsStructure({ parts }) {
   return (
     <section className="card">
       {roots.length === 0 ? (
-        <p className="lib-date">No part is made of other parts yet. Open a part to add what goes inside it, or import a BOM.</p>
+        <EmptyState inline>No part is made of other parts yet. Open a part to add what goes inside it, or import a BOM.</EmptyState>
       ) : roots.map((r) => (
         <div key={r.id} className="maint-group"><StructureTree tree={r} /></div>
       ))}
       {loose.length > 0 && roots.length > 0 && (
-        <p className="lib-date">{loose.length} part{loose.length === 1 ? " is" : "s are"} in no structure (see List).</p>
+        <p className="text-muted">{loose.length} part{loose.length === 1 ? " is" : "s are"} in no structure (see List).</p>
       )}
     </section>
   );
@@ -959,7 +959,7 @@ function SparesCoverCard({ parts }) {
   const line = (v) => (
     <li key={v.id}>
       <Link to={`/asset-register/positions/${v.position.id}`}>{v.position.name}</Link>: {v.part.part_number} {v.part.name}
-      <span className="lib-date"> · {v.usable_on_hand} usable, keep {v.min_on_hand}
+      <span className="text-muted"> · {v.usable_on_hand} usable, keep {v.min_on_hand}
         {v.use_instead ? ` · use ${v.use_instead.part_number} instead` : ""}</span>
     </li>
   );
@@ -978,14 +978,14 @@ function SparesCoverCard({ parts }) {
         </>
       )}
       {cover.short.length === 0 && cover.no_spare.length === 0 && (
-        <p className="lib-date">Every critical spare is at or above its minimum. Mark spares critical on a position's Parts card.</p>
+        <EmptyState inline>Every critical spare is at or above its minimum. Mark spares critical on a position's Parts card.</EmptyState>
       )}
-      {unlisted && (bare.length === 0 ? <p className="lib-date">Every position has a parts list.</p> : (
+      {unlisted && (bare.length === 0 ? <EmptyState inline>Every position has a parts list.</EmptyState> : (
         <>
           <p><strong>No parts list</strong> ({bare.length})</p>
           <ul className="maint-list">
             {bare.map((b) => <li key={b.id}><Link to={`/asset-register/positions/${b.id}`}>{b.name}</Link>
-              {b.path.length > 0 && <span className="lib-date"> · {b.path.join(" › ")}</span>}</li>)}
+              {b.path.length > 0 && <span className="text-muted"> · {b.path.join(" › ")}</span>}</li>)}
           </ul>
         </>
       ))}
@@ -1034,7 +1034,7 @@ export function StockModal({ part, locations, onClose, onDone }) {
             <DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} />
           </Field>
           <Field label="Counted by (optional)"><TextInput value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} /></Field>
-          <p className="lib-date">
+          <p className="text-muted">
             {here?.counted ? `Last counted ${here.counted.quantity} on ${here.counted.on}. ` : "Not counted here before. "}
             Anything received or issued after the count date still stands.
           </p>

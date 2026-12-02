@@ -49,7 +49,7 @@ export default function MaintenanceProducts() {
   const newProduct = <button onClick={() => setModal(true)}><PlusIcon /> New product</button>;
   const n = (rows || []).length;
   const columns = [
-    { key: "rev", label: "Revision", cell: (p) => p.rev || <span className="lib-date">—</span> },
+    { key: "rev", label: "Revision", cell: (p) => p.rev || <span className="text-muted sm">—</span> },
     {
       key: "built", label: "Items built", num: true,
       cell: (p) => <CountCell n={p.items_built} to={productPath(p.id)} label={`${p.items_built} items built from ${p.name}`} />,

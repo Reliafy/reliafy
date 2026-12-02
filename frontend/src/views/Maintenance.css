@@ -293,7 +293,7 @@
   box-shadow: var(--focus-ring);
 }
 
-.maint-levels .lib-date {
+.maint-levels .text-muted {
   white-space: nowrap;
 }
 

@@ -22,6 +22,7 @@ import Panel from "./Panel.jsx";
 import Fold from "./ui/Fold.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // Shared pieces for the Reliafy Maintenance pages.
 
@@ -139,14 +140,14 @@ export function DocumentViewer({ doc, onClose }) {
              <button className="secondary" disabled={!url} onClick={download}>Download</button>
              <button onClick={onClose}>Close</button>
            </>}>
-      <p className="lib-date maint-pdf-meta">
+      <p className="text-muted maint-pdf-meta">
         {[doc.kind, fileSizeText(doc.size), doc.added_on && `added ${fmtDate(doc.added_on)}`].filter(Boolean).join(" · ")}
       </p>
       {error ? <Callout tone="danger">{error}</Callout>
         : !url ? <Loading inline as="p" label="Loading the PDF…" />
           : <iframe className="maint-pdf-frame" src={url} title={`PDF: ${doc.title || name}`} />}
       {url && (
-        <p className="lib-date maint-pdf-phone">
+        <p className="text-muted maint-pdf-phone">
           On a phone, use Open in a new tab to read it in your phone's PDF viewer, or Download to keep a copy.
         </p>
       )}
@@ -223,7 +224,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
         </div>
       )}
       {(documents || []).length === 0 ? (
-        !adding && <p className="lib-date">No documents. Add the manual, datasheet or invoice: a PDF, or a link to one.</p>
+        !adding && <EmptyState inline>No documents. Add the manual, datasheet or invoice: a PDF, or a link to one.</EmptyState>
       ) : (
         <ul className="maint-list maint-docs">
           {documents.map((d) => {
@@ -233,7 +234,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                 {d.stored
                   ? <button className="link maint-doc-title" onClick={() => setViewing(d)}>{d.title}</button>
                   : href ? <a href={href} target="_blank" rel="noopener noreferrer">{d.title}</a> : d.title}
-                <span className="lib-date">
+                <span className="text-muted">
                   {" "}· {d.kind}{d.stored ? ` · PDF, ${fileSizeText(d.size)}` : " · link"}
                 </span>{" "}
                 {confirming === d.id ? (
@@ -346,18 +347,18 @@ export function DueChip({ task }) {
   const workManagement = useWorkManagementOn();
   // Raised by an event, not a date: it waits for it (never overdue).
   if (!task.next_due && task.on_event) {
-    return <span className="lib-date" title={task.trigger?.text ? `On event: ${task.trigger.text}` : undefined}>{task.status || "On event"}</span>;
+    return <span className="text-muted sm" title={task.trigger?.text ? `On event: ${task.trigger.text}` : undefined}>{task.status || "On event"}</span>;
   }
   if (!task.next_due) {
     const note = (task.limits || []).map((l) => l.note).find(Boolean);
-    return <span className="lib-date">{note || "—"}</span>;
+    return <span className="text-muted sm">{note || "—"}</span>;
   }
-  if (!workManagement) return <span className="lib-date">{fmtDate(task.next_due)}</span>;
+  if (!workManagement) return <span className="text-muted sm">{fmtDate(task.next_due)}</span>;
   return (
-    <span className={task.overdue ? "maint-overdue" : "lib-date"}
+    <span className={task.overdue ? "maint-overdue" : "text-muted sm"}
           title={task.overdue_before_package ? "Overdue before it went into its package: it stays overdue until it's done" : undefined}>
       {fmtDate(task.next_due)}{task.overdue ? " (overdue)" : ""}
-      {task.overdue_before_package && <span className="lib-date"> · late before it was packaged</span>}
+      {task.overdue_before_package && <span className="text-muted sm"> · late before it was packaged</span>}
     </span>
   );
 }
@@ -388,11 +389,11 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
           <tr key={r.fitment_id || `${r.from}-${r.item}`}>
             {showPosition && <td>{r.position}</td>}
             <td>{r.item}</td>
-            <td className="lib-date">{fmtDated(r.from, r.from_precision)}</td>
-            <td className="lib-date">{fmtDated(r.to, r.to_precision)}</td>
+            <td className="text-muted sm">{fmtDated(r.from, r.from_precision)}</td>
+            <td className="text-muted sm">{fmtDated(r.to, r.to_precision)}</td>
             <td title={unit === "days" ? daysTitle(r) : useLifeTitle(r)}>{daysText(r)}</td>
             <td>{lifeOutcomeText(r, fmtDate)}</td>
-            <td className="lib-date">{r.failure_mode || "—"}</td>
+            <td className="text-muted sm">{r.failure_mode || "—"}</td>
             {onFix && <td><button className="crumb-link" onClick={() => onFix(r)}>Fix</button></td>}
           </tr>
         ))}
@@ -441,7 +442,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
               ? <>every {p.current.interval} {p.current.unit} → <strong>every {p.proposed.interval} {p.proposed.unit}</strong></>
               : <strong>stop scheduling it (run to failure)</strong>}
           </p>
-          <p className="lib-date">{p.reason}</p>
+          <p className="text-muted">{p.reason}</p>
           <div className="maint-row mt-0">
             <button disabled={busy === p.id} onClick={() => decide(p, true)}>Accept</button>
             <button className="secondary" disabled={busy === p.id} onClick={() => decide(p, false)}>Reject</button>
@@ -467,7 +468,7 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
   return (
     <Panel.Section title={title} headingLevel={2} className="maint-card">
       {error && <Callout tone="danger">{error}</Callout>}
-      {notes ? <p className="maint-notes">{notes}</p> : <p className="lib-date">No notes yet.</p>}
+      {notes ? <p className="maint-notes">{notes}</p> : <EmptyState inline>No notes yet.</EmptyState>}
       {canAppend && (
         <div className="maint-row">
           <TextArea rows={2} value={text} placeholder="Add a note (dated today; the rest is kept)"
@@ -480,8 +481,8 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
           <ul className="maint-list">
             {changes.map((h, i) => (
               <li key={i}>
-                <span className="lib-date">{h.on ? fmtDate(h.on) : "date not recorded"} · {h.change === "appended" ? "added" : "set to"}</span>
-                <div className="maint-notes">{h.text || <em className="lib-date">(cleared)</em>}</div>
+                <span className="text-muted">{h.on ? fmtDate(h.on) : "date not recorded"} · {h.change === "appended" ? "added" : "set to"}</span>
+                <div className="maint-notes">{h.text || <em className="text-muted">(cleared)</em>}</div>
               </li>
             ))}
           </ul>

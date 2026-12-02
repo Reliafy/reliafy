@@ -27,7 +27,8 @@ function preview(how, task, subject) {
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Panel from "./Panel.jsx";
-import Callout from "./ui/Callout.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // What a task on each kind of subject is for, under the Add task form.
 const SUBJECT_NOTES = {
@@ -72,11 +73,11 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
       <td>{t.name}
         {ofItem && <> <Link to={subjectPath(t.subject)} className="maint-badge" title="The fitted item's own task: it leaves with the item">
           {t.subject.name}'s</Link></>}
-        <div className="lib-date">{[TASK_SOURCES[t.source], t.reference, t.failure_mode && `prevents: ${t.failure_mode.text}`,
+        <div className="text-muted sm">{[TASK_SOURCES[t.source], t.reference, t.failure_mode && `prevents: ${t.failure_mode.text}`,
           t.trade && `needs: ${t.trade}`, whileStoredText(t), t.include_positions && "lists the positions here"]
           .filter(Boolean).join(" · ")}</div></td>
-      <td className="lib-date">{everyText(t)}</td>
-      <td className="lib-date">
+      <td className="text-muted sm">{everyText(t)}</td>
+      <td className="text-muted sm">
         <button type="button" className="crumb-link" title="When was it last done?" onClick={() => setModal({ lastDone: t })}>
           {t.last_done ? fmtDate(t.last_done) : "set"}
         </button>
@@ -93,14 +94,14 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
     <Panel.Section title="Tasks" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {tasks.length === 0 && itemTasks.length === 0 ? (
-        <p className="lib-date">{emptyText || "No scheduled tasks yet."}</p>
+        <EmptyState inline>{emptyText || "No scheduled tasks yet."}</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>Every</th><th>Last done</th><th>{words.next}</th>{workOrders && <th>Work order</th>}<th><span className="sr-only">Edit</span></th></tr></thead>
           <tbody>{rows(tasks, false)}{rows(itemTasks, true)}</tbody>
         </table></div>
       )}
-      {!workOrders && (tasks.length > 0 || itemTasks.length > 0) && <p className="lib-date">{LAST_DONE_NOTE}</p>}
+      {!workOrders && (tasks.length > 0 || itemTasks.length > 0) && <p className="text-muted">{LAST_DONE_NOTE}</p>}
       {modal === "add" && <AddTaskModal subject={subject} modes={modes} counters={counters} onClose={() => setModal(null)} onDone={done} />}
       {modal?.task && <TaskModal task={modal.task} modes={modes} onClose={() => setModal(null)} onDone={done} />}
       {modal?.lastDone && <LastDoneModal task={modal.lastDone} onClose={() => setModal(null)} onDone={done} />}
@@ -165,7 +166,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
           <option value="on_condition">Check condition</option>
         </Select>
       </Field>
-      {f.outcome === "fixed_interval" && <p className="lib-date">{AGE_NOTE}</p>}
+      {f.outcome === "fixed_interval" && <p className="text-muted">{AGE_NOTE}</p>}
       <Field label="Where it comes from">
         <Select value={f.source} onChange={set("source")}>
           {["manual", "oem", "statutory", "other"].map((k) => <option key={k} value={k}>{TASK_SOURCES[k]}</option>)}
@@ -184,7 +185,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
       <Field label="Instructions (optional)"><TextArea rows={3} value={f.instructions} onChange={set("instructions")} /></Field>
       <Field label="Checklist, one step per line (optional)"><TextArea rows={3} value={f.checklist} onChange={set("checklist")} /></Field>
       <Field label="Last done (optional)"><DateInput value={f.last_done} max={today()} onChange={set("last_done")} /></Field>
-      <p className="lib-date">{(workOrders ? SUBJECT_NOTES : PLAN_SUBJECT_NOTES)[kind]}</p>
+      <p className="text-muted">{(workOrders ? SUBJECT_NOTES : PLAN_SUBJECT_NOTES)[kind]}</p>
     </FormModal>
   );
 }
@@ -219,14 +220,14 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
                  ...(kind === "location" ? { include_positions: includePositions } : {}),
                }))}>
       {kind !== "position" && task.subject && (
-        <p className="lib-date">On the {kind} <Link to={subjectPath(task.subject)}>{task.subject.name}</Link>.</p>
+        <p className="text-muted">On the {kind} <Link to={subjectPath(task.subject)}>{task.subject.name}</Link>.</p>
       )}
       <Field label="Task" text={name} hint={TASK_HINT}><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <HowOften value={how} onChange={setHow} units={units} withAlso problem={howOftenProblem(how)} {...preview(how, task, task.subject)} />
       {kind !== "location" && (
         <TaskMeasurementField taskId={task.id} unit={unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
       )}
-      {meas.error && <p className="lib-date">{meas.error}</p>}
+      {meas.error && <InlineError>{meas.error}</InlineError>}
       {kind === "item" && (
         <Field label="While it's out of a position (in a store, or away)">
           <Select value={whileStored} onChange={(e) => setWhileStored(e.target.value)}>
@@ -244,7 +245,7 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
       <Field label="Instructions (optional)"><TextArea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
       <Field label="Checklist, one step per line (optional)"><TextArea rows={4} value={checklist}
              placeholder={"Isolate power\nDrain 10 L\nFit the new anode"} onChange={(e) => setChecklist(e.target.value)} /></Field>
-      {workOrders && <p className="lib-date">Each work order this task raises gets the trade, the instructions and the checklist to tick off.</p>}
+      {workOrders && <p className="text-muted">Each work order this task raises gets the trade, the instructions and the checklist to tick off.</p>}
       {byHand && <>
         <Field label="Where it comes from">
           <Select value={source} onChange={(e) => setSource(e.target.value)}>
@@ -260,7 +261,7 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
                 {modes.map((m) => <option key={m.id} value={m.id}>{m.text}</option>)}
               </Select>
             </Field>
-            <p className="lib-date">Linked to a failure mode, this task is the one its RCM decision schedules.</p>
+            <p className="text-muted">Linked to a failure mode, this task is the one its RCM decision schedules.</p>
           </>
         )}
       </>}
@@ -279,7 +280,7 @@ function LastDoneModal({ task, onClose, onDone }) {
   return (
     <FormModal title={`Last done: ${task.name}`} submitLabel="Save" onClose={onClose}
                onSubmit={async () => onDone(await setTaskLastDone(task.id, on || "none"))}>
-      <p className="lib-date">{workOrders ? "When this was last done, so the next due date counts from then." : LAST_DONE_NOTE}</p>
+      <p className="text-muted">{workOrders ? "When this was last done, so the next due date counts from then." : LAST_DONE_NOTE}</p>
       <Field label={workOrders ? "Last done on" : "Last done on (optional)"}>
         <DateInput value={on} max={today()} onChange={(e) => setOn(e.target.value)} />
       </Field>
@@ -298,7 +299,7 @@ export function WorkOrdersCard({ workOrders, emptyText = "None yet." }) {
   if (!shown) return null;
   return (
     <Panel.Section title="Work orders" headingLevel={2} className="maint-card">
-      {workOrders.length === 0 ? <p className="lib-date">{emptyText}</p> : (
+      {workOrders.length === 0 ? <EmptyState inline>{emptyText}</EmptyState> : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>Type</th><th>Status</th><th>Opened</th><th>Closed</th></tr></thead>
           <tbody>
@@ -307,7 +308,7 @@ export function WorkOrdersCard({ workOrders, emptyText = "None yet." }) {
                 <td>{w.number}</td>
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink>{w.under_warranty && <> <span className="maint-badge">warranty</span></>}</td>
                 <td>{w.type}</td><td>{w.status}</td>
-                <td className="lib-date">{fmtDate(w.opened)}</td><td className="lib-date">{fmtDate(w.closed)}</td>
+                <td className="text-muted sm">{fmtDate(w.opened)}</td><td className="text-muted sm">{fmtDate(w.closed)}</td>
               </tr>
             ))}
           </tbody>

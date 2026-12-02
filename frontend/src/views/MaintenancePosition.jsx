@@ -141,11 +141,11 @@ export default function MaintenancePosition() {
         {p.fitted ? (
           <p>
             <strong>{p.fitted.item ? <Link to={`/asset-register/items/${p.fitted.item.id}`}>{p.fitted.item.name}</Link> : "?"}</strong>
-            {p.fitted.item?.serial && <span className="lib-date"> · serial {p.fitted.item.serial}</span>}
-            <span className="lib-date"> · since {fmtDated(p.fitted.from, p.fitted.from_precision)}</span>
+            {p.fitted.item?.serial && <span className="text-muted"> · serial {p.fitted.item.serial}</span>}
+            <span className="text-muted"> · since {fmtDated(p.fitted.from, p.fitted.from_precision)}</span>
           </p>
         ) : (
-          <p className="lib-date">Nothing fitted. Fit the item doing this job, with the date it went in.</p>
+          <EmptyState inline>Nothing fitted. Fit the item doing this job, with the date it went in.</EmptyState>
         )}
       </Panel.Section>
 
@@ -156,7 +156,7 @@ export default function MaintenancePosition() {
           <p>
             <Link to={`/asset-register/locations/${p.location.id}`}>{p.location.display}</Link>
             {p.location.inherited && p.location.inherited_from && (
-              <span className="lib-date">
+              <span className="text-muted">
                 {" · "}{p.location.inherited_from.kind === "Item" ? "from " : "inherited from "}
                 <Link to={`/asset-register/${p.location.inherited_from.kind === "Item" ? "items" : "positions"}/${p.location.inherited_from.id}`}>
                   {p.location.inherited_from.name}</Link>
@@ -165,8 +165,8 @@ export default function MaintenancePosition() {
             )}
           </p>
         ) : (
-          <p className="lib-date">Not set. Say where this position physically is: the positions inside it, and whatever is
-            fitted, are there too unless they say otherwise.</p>
+          <EmptyState inline>Not set. Say where this position physically is: the positions inside it, and whatever is
+            fitted, are there too unless they say otherwise.</EmptyState>
         )}
       </Panel.Section>
 
@@ -185,7 +185,7 @@ export default function MaintenancePosition() {
       <DocumentsCard documents={p.documents} target={{ target_id: p.id }} onChanged={refresh}
                      title={p.fitted?.item ? `Documents for the ${p.name} position` : "Documents"} />
       {p.coordinates && (
-        <p className="lib-date">
+        <p className="text-muted">
           Location: {p.coordinates.lat}, {p.coordinates.lon}
           {p.coordinates.source === "photo" ? " (from a photo)" : ""}
         </p>
@@ -204,7 +204,7 @@ export default function MaintenancePosition() {
 
       {workOrders && <Panel.Section title="Work orders" headingLevel={2} className="maint-card">
         {p.work_orders.length === 0 ? (
-          <p className="lib-date">None yet.</p>
+          <EmptyState inline>None yet.</EmptyState>
         ) : (
           <div className="maint-scroll"><table className="table">
             <thead><tr><th>#</th><th>Title</th><th>Type</th><th>Trade</th><th>Status</th><th>Opened</th><th>Closed</th></tr></thead>
@@ -213,8 +213,8 @@ export default function MaintenancePosition() {
                 <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
                   <td>{w.number}</td>
                   <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink>{w.under_warranty && <> <span className="maint-badge">warranty</span></>}</td>
-                  <td>{w.type}</td><td className="lib-date">{w.trade || "—"}</td><td>{w.status}</td>
-                  <td className="lib-date">{fmtDate(w.opened)}</td><td className="lib-date">{fmtDate(w.closed)}</td>
+                  <td>{w.type}</td><td className="text-muted sm">{w.trade || "—"}</td><td>{w.status}</td>
+                  <td className="text-muted sm">{fmtDate(w.opened)}</td><td className="text-muted sm">{fmtDate(w.closed)}</td>
                 </tr>
               ))}
             </tbody>
@@ -224,8 +224,8 @@ export default function MaintenancePosition() {
 
       <Panel.Section title="Failure modes" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal({ mode: {} })}><PlusIcon /> Add failure mode</button></>}>
         {p.failure_modes.length === 0 ? (
-          <p className="lib-date">None yet. They are added here or on the Explorer's RCM tab, or are recorded when
-            something fails.</p>
+          <EmptyState inline>None yet. They are added here or on the Explorer's RCM tab, or are recorded when
+            something fails.</EmptyState>
         ) : (
           <div className="maint-scroll"><table className="table">
             <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th><th>Decision</th><th><span className="sr-only">Edit</span></th></tr></thead>
@@ -233,9 +233,9 @@ export default function MaintenancePosition() {
               {p.failure_modes.map((m) => (
                 <tr key={m.id}>
                   <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title="Recorded at a failure: confirm it or merge it into another">ad hoc</span></>}</td>
-                  <td className="lib-date">{m.failure || "—"}</td>
-                  <td className="lib-date">{m.consequence || "—"}</td>
-                  <td className="lib-date">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>
+                  <td className="text-muted sm">{m.failure || "—"}</td>
+                  <td className="text-muted sm">{m.consequence || "—"}</td>
+                  <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>
                   <td><button className="crumb-link" onClick={() => setModal({ mode: m })}>Edit</button></td>
                 </tr>
               ))}
@@ -245,11 +245,11 @@ export default function MaintenancePosition() {
       </Panel.Section>
 
       <Panel.Section title="Life data" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
-            <span className="lib-date">one row per item fitted here</span>
+            <span className="text-muted">one row per item fitted here</span>
             <button className="secondary" onClick={() => setModal("past")}>Add past fitment</button>
           </div></>}>
         {p.life_data.length === 0 ? (
-          <p className="lib-date">No fitments yet.</p>
+          <EmptyState inline>No fitments yet.</EmptyState>
         ) : (
           <LifeTable rows={p.life_data} onFix={(r) => setModal({ fix: r })} />
         )}
@@ -306,7 +306,7 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
                  ...(unknown ? { date_unknown: true } : { on: onText, from_precision: on.precision }),
                }))}>
       {/* The target named (a pump's Fit an item was taken for its impeller's): a part inside goes in at its own position. */}
-      {fitInsideNote(position) && <p className="lib-date">{fitInsideNote(position)}</p>}
+      {fitInsideNote(position) && <p className="text-muted">{fitInsideNote(position)}</p>}
       {/* Item vs serial (a serial typed into Item became the item's name, with no serial). */}
       <Field label="Item name" help="What the item is, as you'd call it: its make and model or part name. Its serial goes in the next box.">
         <TextInput autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />
@@ -318,7 +318,7 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       <Field label="Manufacturer (optional)"><TextInput value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
       {!unknown && <RoughDateField label="Fitted on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
-      <p className="lib-date">{unknown
+      <p className="text-muted">{unknown
         ? "Its age is counted from today, the least it can be, and every forecast says the fitted date is unknown. Correct the date when you find it."
         : "A new item counts as a renewal: this position's tasks count from the day it went in. Known only to the year or month? Say so: its life data becomes a range rather than a guessed day."}</p>
     </FormModal>
@@ -337,7 +337,7 @@ function RemoveModal({ position, onClose, onDone }) {
                onSubmit={async () => onDone(await removeMaintenanceItem(position.id, {
                  on: onText, to_precision: on.precision, reason, ...(reason === "failure" ? failureModeBody(mode) : {}),
                }))}>
-      <p className="lib-date">{workOrders ? "For corrections and moves. Work done on it belongs on a work order."
+      <p className="text-muted">{workOrders ? "For corrections and moves. Work done on it belongs on a work order."
         : "Its history: when it came out and how it ended (a failure, with its mode, is life data)."}</p>
       <RoughDateField label="Removed on" value={on} onChange={setOn} />
       <Field label="Why">
@@ -371,7 +371,7 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
                canSubmit={!!f.text.trim()} onClose={onClose}
                onSubmit={async () => onDone(into ? await mergeFailureMode(mode.id, into)
                  : adding ? await addFailureMode(p.id, f) : await updateFailureMode(mode.id, f))}>
-      {mode.ad_hoc && <p className="lib-date">Recorded when something failed. Confirm it (edit the words if
+      {mode.ad_hoc && <p className="text-muted">Recorded when something failed. Confirm it (edit the words if
         you like), or merge it into the failure mode it really is.</p>}
       <Field label="How it fails"><TextInput autoFocus value={f.text} placeholder="e.g. Bearing worn" onChange={set("text")} disabled={!!into} /></Field>
       <Field label="Functional failure (optional)"><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
@@ -410,7 +410,7 @@ function PastFitmentModal({ p, onClose, onDone }) {
                  new_item: f.item_id ? null : { name: f.name, serial: f.serial },
                  ...(f.reason === "failure" ? failureModeBody(mode) : {}),
                }))}>
-      <p className="lib-date">An item that was here before (from old records). It must not overlap another
+      <p className="text-muted">An item that was here before (from old records). It must not overlap another
         fitment here; what's fitted now and the tasks stay as they are.</p>
       {items?.length > 0 && (
         <Field label="Item">
@@ -459,7 +459,7 @@ function LocationModal({ p, onClose, onDone }) {
   return (
     <FormModal title={`Where is ${p.name}?`} submitLabel="Save" canSubmit={to !== own} onClose={onClose}
                onSubmit={async () => { await updateMaintenancePosition(p.id, { location_id: to || null }); onDone(); }}>
-      <p className="lib-date">
+      <p className="text-muted">
         The physical place: a site, area, room or substation. Positions inside it, and the items fitted, are there too
         unless they say otherwise.
       </p>
@@ -468,7 +468,7 @@ function LocationModal({ p, onClose, onDone }) {
                         emptyLabel={above ? "Not set here (where the position above it is)" : "Not set"} />
       </Field>
       {locations?.length === 0 && (
-        <p className="lib-date">{layout?.kind === "design"
+        <p className="text-muted">{layout?.kind === "design"
           ? "No locations in the product's layout yet: add them on the product's page, by Locations."
           : "No locations yet: add them under Locations."}</p>
       )}
@@ -515,9 +515,9 @@ function FixModal({ row, onClose, onDone }) {
                  ...(row.to ? { end: endText, to_precision: end.precision } : {}),
                }))}>
       <RoughDateField label="Went in" value={start} onChange={setStart} />
-      {unknownStart && <p className="lib-date">Went in on an unknown date (recorded {fmtDate(row.from)}). Give the date, or the month or year, if you find it.</p>}
+      {unknownStart && <p className="text-muted">Went in on an unknown date (recorded {fmtDate(row.from)}). Give the date, or the month or year, if you find it.</p>}
       {row.to && <RoughDateField label="Came out" value={end} onChange={setEnd} />}
-      <p className="lib-date">Recorded by mistake (wrong item or position)? Strike it out: it leaves the history and the life data.</p>
+      <p className="text-muted">Recorded by mistake (wrong item or position)? Strike it out: it leaves the history and the life data.</p>
       <button className="secondary" disabled={busy} onClick={async () => {
         setBusy(true); await voidMaintenanceFitment(row.fitment_id, "recorded by mistake"); onDone();
       }}>Strike it out</button>
@@ -544,8 +544,8 @@ function PartsListCard({ p, onChanged }) {
         <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {list.length === 0 ? (
-        <p className="lib-date">No parts listed. Add the part that replaces what's fitted, and the kits and
-          consumables its maintenance uses, from the <Link to={partsPath()}>parts catalogue</Link>.</p>
+        <EmptyState inline>No parts listed. Add the part that replaces what's fitted, and the kits and
+          consumables its maintenance uses, from the <Link to={partsPath()}>parts catalogue</Link>.</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Part</th><th>Role</th><th>Per job</th><th>Stock</th><th>Compatibility notes</th><th><span className="sr-only">Change</span></th></tr></thead>
@@ -553,18 +553,18 @@ function PartsListCard({ p, onChanged }) {
             {list.map((e) => (
               <tr key={e.id}>
                 <td>{e.part.part_number}: {e.part.name}
-                  {e.use_instead && <div className="lib-date"><strong>Superseded: use {e.use_instead.part_number}</strong>
+                  {e.use_instead && <div className="text-muted sm"><strong>Superseded: use {e.use_instead.part_number}</strong>
                     {` · ${stockText(e.use_instead)}`}</div>}
                   {e.alternatives.length > 0 && (
-                    <div className="lib-date">Alternatives: {e.alternatives.map((a) => `${a.part_number}: ${stockText(a)}`).join("; ")}</div>
+                    <div className="text-muted sm">Alternatives: {e.alternatives.map((a) => `${a.part_number}: ${stockText(a)}`).join("; ")}</div>
                   )}
                 </td>
                 <td>{roleLabel(e.role)}{e.critical && <div><span className="maint-badge">critical spare</span></div>}</td>
                 <td>{e.quantity}</td>
-                <td className="lib-date">{stockText(e.part)}
-                  {e.critical && <div className={e.short ? "maint-overdue" : "lib-date"}>
+                <td className="text-muted sm">{stockText(e.part)}
+                  {e.critical && <div className={e.short ? "maint-overdue" : "text-muted sm"}>
                     keep {e.min_on_hand}; {e.usable_on_hand} usable{e.short ? " (short)" : ""}</div>}</td>
-                <td className="lib-date" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
+                <td className="text-muted sm" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
                 <td>
                   <button className="crumb-link" onClick={() => setModal(e)}>Edit</button>{" "}
                   <button className="crumb-link" onClick={() => remove(e)}>remove</button>
@@ -604,18 +604,18 @@ function ConnectionsCard({ p, onChanged }) {
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {upstream.length + downstream.length === 0 ? (
-        <p className="lib-date">Not connected. Say what feeds it and what it feeds (water, power, signals): the generated RBD and the impact use it.</p>
+        <EmptyState inline>Not connected. Say what feeds it and what it feeds (water, power, signals): the generated RBD and the impact use it.</EmptyState>
       ) : (
         <ul className="maint-list">
           {upstream.map((c) => (
             <li key={c.id}>From <Link to={`/asset-register/positions/${c.from.id}`}>{c.from.name}</Link>
-              <span className="lib-date"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
+              <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${c.from.name} → ${p.name}`} onChanged={onChanged} />{" "}
               <button className="crumb-link" onClick={() => act(() => disconnectPositions(c.id))}>remove</button></li>
           ))}
           {downstream.map((c) => (
             <li key={c.id}>To <Link to={`/asset-register/positions/${c.to.id}`}>{c.to.name}</Link>
-              <span className="lib-date"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
+              <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${p.name} → ${c.to.name}`} onChanged={onChanged} />{" "}
               <button className="crumb-link" onClick={() => act(() => disconnectPositions(c.id))}>remove</button></li>
           ))}
@@ -634,7 +634,7 @@ function ConnectionsCard({ p, onChanged }) {
           </div>
         </div>
       ))}
-      {impact && <p className="lib-date mt-3">{impact.summary}
+      {impact && <p className="text-muted mt-3">{impact.summary}
         {impact.downstream.length > 0 && <> ({impact.downstream.map((d) => d.name).join(", ")})</>}</p>}
       {modal === "connect" && <ConnectModal p={p} positions={positions} onClose={() => setModal(null)}
                                             onDone={() => { setModal(null); onChanged(); }} />}
@@ -680,7 +680,7 @@ function GroupModal({ p, positions, onClose, onDone }) {
   return (
     <FormModal title="Redundancy group" submitLabel="Create" canSubmit={chosen.length >= 1 && k >= 1 && k < n} onClose={onClose}
                onSubmit={async () => onDone(await createRedundancyGroup({ name, member_ids: [p.id, ...chosen], k, mode }))}>
-      <p className="lib-date">Positions doing the same job as {p.name}, where only some are needed (two pumps, either will do).</p>
+      <p className="text-muted">Positions doing the same job as {p.name}, where only some are needed (two pumps, either will do).</p>
       <Field label="With" as="fieldset">
         {positions.map((x) => (
           <Checkbox key={x.id} checked={chosen.includes(x.id)}
@@ -727,8 +727,8 @@ function RbdCard({ p, onChanged }) {
           <button onClick={make} disabled={busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
-      <p className="lib-date">The positions inside {p.name} become blocks, wired by their connections, with redundancy groups as k of n. Blocks take their class's fitted non-repairable model.</p>
-      {result?.notes?.length > 0 && <ul className="maint-list">{result.notes.map((n, i) => <li key={i} className="lib-date">{n}</li>)}</ul>}
+      <p className="text-muted">The positions inside {p.name} become blocks, wired by their connections, with redundancy groups as k of n. Blocks take their class's fitted non-repairable model.</p>
+      {result?.notes?.length > 0 && <ul className="maint-list">{result.notes.map((n, i) => <li key={i} className="text-muted">{n}</li>)}</ul>}
     </Panel.Section>
   );
 }
@@ -770,7 +770,7 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
           <button className="secondary" onClick={() => setModal("add")}>Add a measurement</button>
         </div></>}>
       {measurements.length === 0 ? (
-        <p className="lib-date">
+        <p className="text-muted">
           Nothing measured. Add a counter (running hours, landings, cycles): it gives the parts here and
           below their ages, and times tasks that go by use. Or add a measurement (vibration, temperature)
           with alarm limits. Either can be read by hand or fed automatically (Home Assistant, a PLC)
@@ -784,12 +784,12 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
             {measurements.map((c) => (
               <tr key={c.id}>
                 <td>{c.name}
-                  <div className="lib-date">{c.kind === "counter" ? "counts use" : c.kind === "setting" ? "setting" : "condition"} · {c.source === "automated" ? `feed: ${c.tag}` : "read by hand"}</div></td>
+                  <div className="text-muted sm">{c.kind === "counter" ? "counts use" : c.kind === "setting" ? "setting" : "condition"} · {c.source === "automated" ? `feed: ${c.tag}` : "read by hand"}</div></td>
                 <td>{c.reading != null ? `${c.reading} ${c.unit}` : "—"}
                   {c.status !== "ok" && <span className="maint-overdue"> {c.status}</span>}
-                  <div className="lib-date">{c.read_at ? readingWhen({ when: c.read_when, precision: c.read_precision, at: c.read_at }, fmtDate) : ""}</div></td>
+                  <div className="text-muted sm">{c.read_at ? readingWhen({ when: c.read_when, precision: c.read_precision, at: c.read_at }, fmtDate) : ""}</div></td>
                 <td><Sparkline point={c} /></td>
-                <td className="lib-date">
+                <td className="text-muted sm">
                   {c.kind === "counter"
                     ? (c.rate_per_day != null ? `${c.rate_per_day} ${c.unit} a day` : "needs two readings")
                     : c.kind === "setting" ? "holds until changed" : <>
@@ -848,11 +848,11 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
             <option value="">Choose…</option>
             {COUNTER_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABELS[u] || u}</option>)}
           </Select></Field>
-          <p className="lib-date">A life model reads the counter in its own unit: a model in landings reads a landings counter, never a cycles one. Record its reading when the item is fitted (0 if it went in new).</p>
+          <p className="text-muted">A life model reads the counter in its own unit: a model in landings reads a landings counter, never a cycles one. Record its reading when the item is fitted (0 if it went in new).</p>
         </>
       ) : setting ? (
         <>
-          <p className="lib-date">A value someone sets. It holds until the next change: no alarm, never due.{workOrders ? " A work order can record each change." : ""}</p>
+          <p className="text-muted">A value someone sets. It holds until the next change: no alarm, never due.{workOrders ? " A work order can record each change." : ""}</p>
           <Field label="Unit"><TextInput value={f.unit} placeholder="e.g. %, h/day, °C" onChange={set("unit")} /></Field>
           <Field label="Lowest allowed" optional><QuantityInput label="Lowest allowed" value={f.range_min} suffix={f.unit || null} onChange={(v) => setF({ ...f, range_min: v })} /></Field>
           <Field label="Highest allowed" optional><QuantityInput label="Highest allowed" value={f.range_max} suffix={f.unit || null} onChange={(v) => setF({ ...f, range_max: v })} /></Field>
@@ -874,7 +874,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
         <Field label="Tag the feed sends"><TextInput value={f.tag} placeholder="e.g. sensor.pool_pump_hours" onChange={set("tag")} /></Field>
       )}
       {f.source === "automated" && (
-        <p className="lib-date">The feed posts readings to /api/ingest/maintenance/readings with an API token that has the ingest scope (Settings → API access).</p>
+        <p className="text-muted">The feed posts readings to /api/ingest/maintenance/readings with an API token that has the ingest scope (Settings → API access).</p>
       )}
     </FormModal>
   );
@@ -909,7 +909,7 @@ export function PointReadingModal({ point, onClose, onDone }) {
         <TimeInput value={time} onChange={(e) => { setTimeTouched(true); setTime(e.target.value); }} />
       </Field>
       {deviceClockDiffers() && (
-        <p className="lib-date">The date and time are on this workspace&apos;s clock ({zone}), not this device&apos;s.</p>
+        <p className="text-muted">The date and time are on this workspace&apos;s clock ({zone}), not this device&apos;s.</p>
       )}
     </FormModal>
   );
@@ -926,7 +926,7 @@ export function ReadingsModal({ point: initial, onClose }) {
     <Modal title={`Readings: ${point.name}`} onClose={onClose} className="readings-modal"
            footer={<button className="secondary" onClick={onClose}>Done</button>}>
       <div className="rt-modal-head">
-        <p className="lib-date">{READINGS_INTRO}</p>
+        <p className="text-muted">{READINGS_INTRO}</p>
         <Link className="rt-open-page" to={pointPagePath(point)}>Open the full page</Link>
       </div>
       {point.readings.length

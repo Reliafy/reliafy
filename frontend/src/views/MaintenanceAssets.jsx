@@ -113,11 +113,11 @@ export default function MaintenanceAssets() {
       <td>
         <Link to={NOT_PLACED_PATH} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>
           Not at a place yet</Link>
-        <div className="lib-date">Other positions with no place set. Set one on a position's page, or on the position above it.</div>
+        <div className="text-muted sm">Other positions with no place set. Set one on a position's page, or on the position above it.</div>
       </td>
       {columns.map((c) => (
         <td key={c.key} className={c.num ? "num" : undefined} data-label={c.label}>
-          {c.key === "positions" ? stray : <span className="lib-date">—</span>}
+          {c.key === "positions" ? stray : <span className="text-muted sm">—</span>}
         </td>
       ))}
       <td />
@@ -132,11 +132,11 @@ export default function MaintenanceAssets() {
                   onClick={(e) => { e.stopPropagation(); setItemsOpen((o) => !o); }}>
             <span aria-hidden="true" className="reg-disclose-mark">{itemsOpen ? "▾" : "›"}</span> Items of your products
           </button>
-          <div className="lib-date">Each item built from a product, by serial. Open one for its page and its tree.</div>
+          <div className="text-muted sm">Each item built from a product, by serial. Open one for its page and its tree.</div>
         </td>
         {columns.map((c) => (
           <td key={c.key} className={c.num ? "num" : undefined} data-label={c.label}>
-            {c.key === "items" ? productItems.length : <span className="lib-date">—</span>}
+            {c.key === "items" ? productItems.length : <span className="text-muted sm">—</span>}
           </td>
         ))}
         <td />
@@ -147,7 +147,7 @@ export default function MaintenanceAssets() {
           <tr key={it.id} className="is-clickable reg-child" onClick={() => navigate(itemPagePath(it.id))}>
             <td colSpan={columns.length + 2}>
               <Link to={itemPagePath(it.id)} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>{t.title}</Link>
-              <div className="lib-date reg-sub" title={t.sub}>{t.sub}</div>
+              <div className="text-muted sm reg-sub" title={t.sub}>{t.sub}</div>
             </td>
           </tr>
         );
@@ -201,7 +201,7 @@ function Due({ row, today }) {
   const { text, overdue } = dueText(row, fmtDate, today);
   return (
     <>
-      <span className={row.due ? undefined : "lib-date"}>{text}</span>
+      <span className={row.due ? undefined : "text-muted sm"}>{text}</span>
       {overdue && <div className="maint-overdue">{overdue}</div>}
     </>
   );
