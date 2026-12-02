@@ -11,6 +11,7 @@ import { EMPTY_MAPPING, columnFacts, dataStepIssues, dataStepNotes, unitIssue } 
 import { TvcToggle } from "./TvcColumns.jsx";
 import { tvcMapping, tvcProblems } from "../tvcData.js";
 import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
+import Loading from "./ui/Loading.jsx";
 
 // Edit a saved model's fit spec and refit in place: same dataset, same id.
 // Prefilled from the stored spec; anything referencing the model (RCM
@@ -151,7 +152,7 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
         Refits from the model's saved dataset. The model keeps its id — every
         analysis that references it will use the updated fit.
       </p>
-      {columns === null && !error && <p className="muted-line">Loading dataset…</p>}
+      {columns === null && !error && <Loading inline as="p" label="Loading the dataset…" />}
       {columns && (
         <>
           <PreviewTable columns={columns} rows={rows} />

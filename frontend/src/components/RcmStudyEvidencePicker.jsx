@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listModels, listStrategyAnalyses, listDegradationModels } from "../api.js";
 import { Radio } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
 
 const VERDICT_LABEL = {
   random: "random ✓",
@@ -56,7 +57,7 @@ export default function RcmStudyEvidencePicker({ expectedType, analysisKind, val
   }, [expectedType, analysisKind]);
 
   if (!expectedType) return null;
-  if (options === null) return <p className="muted-line">Loading evidence options…</p>;
+  if (options === null) return <Loading inline as="p" label="Loading evidence options…" />;
   if (options.length === 0) {
     const what = {
       model: "non-repairable models (fit one under Models)",

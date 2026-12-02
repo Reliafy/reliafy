@@ -52,6 +52,7 @@ import Panel, { PanelFooter } from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // The RCM worksheet's pieces, drawn by the Explorer's RCM tab (the asset tree
 // and the RCM as one table, TreePane): the level icons, a cell and its
@@ -1294,7 +1295,7 @@ function TaskLogistics({ taskId, positionId }) {
     <section className="rw-sg rw-logistics" aria-label="Cost and needs">
       <StepLabel>Cost and needs</StepLabel>
       <div className="rw-sc rim-tcell">
-        {!here ? <p className="rim-tquiet">Reading…</p> : state.error ? <p className="rim-tquiet">Couldn&apos;t read it: {state.error}</p> : (
+        {!here ? <Loading inline as="p" label="Reading…" /> : state.error ? <p className="rim-tquiet">Couldn&apos;t read it: {state.error}</p> : (
           <>
             <TaskExtras open={open} onToggle={(k, o) => setOpen((x) => ({ ...x, [k]: o }))} items={[
               { key: "cost", title: "Cost", summary: costSum, body: (

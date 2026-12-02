@@ -22,6 +22,7 @@ import { emptyReading, readingPayload, withoutColumn } from "../datasetReading.j
 import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // ---- structured form fields (SurPyval survival inputs, no covariates) --------
 // One comma-separated value list per field. Canonical column order for the CSV.
@@ -240,7 +241,7 @@ export default function NewDatasetModal({
       <p className="hint m-0">
         Checked once, here: every model built from this dataset reads it this way. You can change it later.
       </p>
-      {up.loading && !reading && <p className="muted-line" role="status">Reading the columns…</p>}
+      {up.loading && !reading && <Loading inline as="p" label="Reading the columns…" />}
       <ErrorNotice error={up.error} />
       {reading && (
         <ReadingEditor columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}

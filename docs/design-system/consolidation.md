@@ -46,10 +46,11 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** `RbdEmptyState`, `.empty` / `card empty`, and the one-offs `home-none`, `fr-empty`, `ds-part-empty`, `rsw-empty`, `tp-empty`, `team-empty`, `chat-empty` and about 30 more.
 - **Size:** medium.
 
-### 5. Loading: `planned` (priority 2)
+### 5. Loading: `done` (priority 2)
 
-- **Use:** `Loading` (existing; `inline`, `as="p"`, `label`).
-- **Retire:** hand-written "Loading …" paragraphs styled with `lib-date`, `muted-line`, `rim-tquiet`, `dsp-quiet`, `sg-note`, `card empty`, `chat-empty-head`; the `rbd-save-spin` spinner.
+- **Use:** `Loading` (existing; `inline`, `as="p"`, `label`, `className` for layout only). See [`components/Loading.md`](components/Loading.md).
+- **Retired (December 2026):** about 45 hand-written "Loading …", "Reading …" and "Opening …" lines styled with `lib-date`, `muted-line`, `rim-tquiet`, `dsp-quiet`, `sg-note`, `hint`, `td-quiet`, `rs-note`, `tm-help`, `option-hint`, `rim-empty`, `card empty` (now `<Loading card>`), `chat-empty-head`; the `rbd-save-spin` spinner (the RBD save status's dot now pulses) and its CSS.
+- **Guard:** `frontend/src/components/loadingGuard.test.js` fails on a hand-written wait line in a `<p>`, `<span>` or `<div>`, or a `*-spin` / `spinner` class. Left on purpose, listed in the test with the reason: a drop zone's own label (`dz-big`) and the spoken `sr-only` label around hand-drawn wait rows (Home). A control's own words (button, `<option>`, placeholder, count line) aren't matched.
 - **Size:** small.
 
 ### 6. Number, unit and bound formatting: `in progress` (priority 1, correctness)

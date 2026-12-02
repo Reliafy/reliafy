@@ -7,6 +7,7 @@ import { getDataset } from "../api.js";
 import { pickerGroups, rowsWords, shortDate, shownName } from "../datasetPicker.js";
 import "./DatasetPicker.css";
 import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -50,7 +51,7 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
           disabled={loading}
         />
         {loading ? (
-          <p className="dsp-quiet" role="status">Loading your datasets…</p>
+          <Loading inline as="p" label="Loading your datasets…" />
         ) : out.total === 0 ? (
           <p className="dsp-quiet">
             No saved data yet. Paste values or upload a file instead, or add a dataset under <Link to="/data">Data</Link>.
@@ -109,7 +110,7 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
 //   part    "measurements": show its readings (its measurements part, when it has one)
 export function DatasetGlance({ summary, detail, error, rows = 5, part = null, children }) {
   if (error) return <p className="error" role="alert">{error}</p>;
-  if (!detail) return <p className="dsp-quiet" role="status">Reading {shownName(summary)}…</p>;
+  if (!detail) return <Loading inline as="p" label={`Reading ${shownName(summary)}…`} />;
   const table = part === "measurements" && detail.measurements ? detail.measurements : detail;
   const cols = table.preview_columns || [];
   return (

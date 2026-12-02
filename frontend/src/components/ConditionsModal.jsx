@@ -3,6 +3,7 @@ import { getLibraryRecord } from "../api.js";
 import Modal from "./Modal.jsx";
 import CovariateCalculator from "./CovariateCalculator.jsx";
 import { modelWords } from "../covariate.js";
+import Loading from "./ui/Loading.jsx";
 
 // "Conditions…" for a parts-list line: the part type's covariates in the one calculator (the same
 // as the record page's Try it). An NSWC-11 part type (a covariate model): its inputs with their
@@ -39,7 +40,7 @@ export default function ConditionsModal({ line, environment = null, onDone, onCl
              </>
            )}>
       {error && <div className="card error" role="alert">{error}</div>}
-      {!d && !error && <p className="rim-tquiet">Reading the model…</p>}
+      {!d && !error && <Loading inline as="p" label="Reading the model…" />}
       {d && cov && (
         <>
           <p className="cov-intro"><b>{d.record.name}</b> (NSWC-11 Eq. {cov.equation}). {modelWords(d.record)}</p>

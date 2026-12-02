@@ -340,7 +340,7 @@ export default function ReliabilityAgent() {
       ) : (
         <>
           <div className="chat" ref={scrollRef}>
-            {loadingTx && <div className="chat-empty"><p className="chat-empty-head">Loading conversation…</p></div>}
+            {loadingTx && <div className="chat-empty"><Loading inline as="p" label="Loading the conversation…" /></div>}
             {info?.enabled && messages.length === 0 && !upgradeRequired && !loadingTx && (
               <div className="chat-empty">
                 <p className="chat-empty-head">Tell me what to build — attach data if you have it.</p>

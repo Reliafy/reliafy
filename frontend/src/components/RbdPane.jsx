@@ -9,6 +9,7 @@ import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
 import { linkPositionModel } from "../api.js";
 import { plainLoadError } from "./loadFailed.js";
+import Loading from "./ui/Loading.jsx";
 
 // The builder loads with the pane (React Flow is large), as it does with its own page.
 const RbdEditor = lazy(() => import("./RbdEditor.jsx"));
@@ -58,7 +59,7 @@ export default function RbdPane({ rbdId, position, built = null, onRebuild = nul
             </p>
           </div>
         ) : (
-          <Suspense fallback={<p className="rim-tquiet rbd-pane-wait">Opening the diagram…</p>}>
+          <Suspense fallback={<Loading inline as="p" label="Opening the diagram…" className="rbd-pane-wait" />}>
             <RbdEditor rbdId={rbdId} embedded onDirty={onDirty} onSaved={onSaved} onLoadError={setFailed}
                        pane={phone ? null : { onClose, closeLabel: "Close the RBD", fullPath: path, onOpenFull }} />
           </Suspense>

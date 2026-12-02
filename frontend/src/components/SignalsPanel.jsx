@@ -599,7 +599,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
             {headId && <li><span className="sg-chip sg-chip-now"><span className="sg-swatch" style={{ background: ACCENT }} aria-hidden="true" />Showing {labelOf(headId)}</span></li>}
           </ul>
           <Plot data={traces} layout={spectrumLayout} onSelected={onSelected} onRelayout={onRelayout} download={`${ch.name} spectrum`} />
-          {!traces.length && <p className="sg-note">Loading spectra…</p>}
+          {!traces.length && <Loading inline as="p" label="Loading spectra…" />}
           {inOrders && noSpeed > 0 && <p className="sg-hint">{noSpeed} snapshot{noSpeed === 1 ? " has" : "s have"} no running speed, so {noSpeed === 1 ? "it isn't" : "they aren't"} drawn in orders. Give the channel an rpm or a speed source below.</p>}
           {view && detail && detail.key === viewKey && (
             <p className="sg-hint">{detail.full ? "Zoomed: every spectrum line in view is drawn." : "Zoomed: the view is still thinned (keeping the peaks); zoom in further for every line."}</p>

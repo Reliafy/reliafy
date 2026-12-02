@@ -6,6 +6,7 @@ import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { costsBody, costsClassKey, costsProblem, costsSummary } from "../classCosts.js";
 import { saveErrorText } from "../confirm.js";
+import Loading from "./ui/Loading.jsx";
 
 // What a failure and a planned replacement cost at a position, kept on its class (so every
 // position of the class shares them; a failure mode's own figures on the RCM tab win). A fold
@@ -112,7 +113,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
       ) : cls?.error ? (
         <p className="field-error" role="alert">Couldn't read the costs of {key}: {cls.error.message}</p>
       ) : !cls ? (
-        <p className="td-quiet">Reading the costs…</p>
+        <Loading inline as="p" label="Reading the costs…" />
       ) : (
         <form className="td-fit-form" onSubmit={save} aria-label={`Costs of a ${label}`}>
           <p className="td-quiet">Kept on the class {label}: every position of it shares them. A failure mode's own costs (RCM tab) win.</p>

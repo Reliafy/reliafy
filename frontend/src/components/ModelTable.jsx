@@ -39,6 +39,7 @@ import { CALENDAR_LIFE_UNITS, LIFE_UNITS, counterClock, listedUnit, unitChoices,
 import { paramLabel } from "../paramLabels.js";
 import { modelAnswer, modelDistId, modelFacts, paramRowLabel } from "../explorerModelSide.js";
 import { ENTERED_SOURCES, enteredNotes, paramsMissing } from "../enteredSource.js";
+import Loading from "./ui/Loading.jsx";
 
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
@@ -254,7 +255,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
                 </>
               ) : model.path && <Link to={model.path}>Open in Models</Link>}</p>
             {state.error && <p className="field-error">Couldn't read it: {state.error}</p>}
-            {!d && !state.error && <p className="rim-tquiet">Reading the model…</p>}
+            {!d && !state.error && <Loading inline as="p" label="Reading the model…" />}
             {d?.stress_note && <p className="rim-tquiet ml-stress">{d.stress_note}</p>}
             {link.model_type === "rbd" && <RbdDetails d={d} model={model} age={age} onAge={setAge} />}
             {d?.two_clock && (() => {
@@ -437,7 +438,7 @@ export function RbdLinkModal({ position, onClose, onDone }) {
              </>
            )}>
       <p className="rw-fhelp">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
-      {list === null ? <p className="rim-tquiet">Loading diagrams…</p> : !list.length ? <p className="rim-tquiet">No RBDs yet.</p> : (
+      {list === null ? <Loading inline as="p" label="Loading diagrams…" /> : !list.length ? <p className="rim-tquiet">No RBDs yet.</p> : (
         <div className="evidence-picker" role="radiogroup" aria-label="RBDs">
           {groups.filter(([, g]) => g.length).map(([title, g]) => (
             <div key={title}>
@@ -822,7 +823,7 @@ export function useModes(positionId) {
 
 // "What is it for?": every failure of the position (none ticked), or the failure modes ticked.
 export function ModesField({ modes, value, onChange }) {
-  if (modes === null) return <p className="rim-tquiet">Reading its failure modes…</p>;
+  if (modes === null) return <Loading inline as="p" label="Reading its failure modes…" />;
   return (
     <Field label="What is it for?" as="fieldset" help="Leave all unticked for every failure of this position.">
       {modes.length === 0 ? <p className="rim-tquiet">No failure modes yet: it's for every failure of this position.</p> : (
@@ -869,7 +870,7 @@ function ModelPicker({ kind, onKind, value, onChange, positionId }) {
       <SegmentedControl size="sm" label="Kind of model" value={kind} onChange={(v) => { onKind(v); onChange(null); }}
                         options={ASSIGN_KINDS.map((k) => ({ value: k.value, label: k.label }))} />
       <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search models" aria-label="Search models" />
-      {list === null ? <p className="rim-tquiet">Loading models…</p> : shown.length === 0 ? (
+      {list === null ? <Loading inline as="p" label="Loading models…" /> : shown.length === 0 ? (
         <p className="rim-tquiet">No models of this kind{q.trim() ? ` matching “${q.trim()}”` : ""}. Fit one under Models first.</p>
       ) : (
         <div className="evidence-picker" role="radiogroup" aria-label="Saved models">

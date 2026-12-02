@@ -19,6 +19,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select as FormSelect } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Fold from "./ui/Fold.jsx";
+import Loading from "./ui/Loading.jsx";
 
 // Shared pieces for the Reliafy Maintenance pages.
 
@@ -143,7 +144,7 @@ export function DocumentViewer({ doc, onClose }) {
         {[doc.kind, fileSizeText(doc.size), doc.added_on && `added ${fmtDate(doc.added_on)}`].filter(Boolean).join(" · ")}
       </p>
       {error ? <div className="card error">{error}</div>
-        : !url ? <p className="lib-date" role="status">Loading the PDF…</p>
+        : !url ? <Loading inline as="p" label="Loading the PDF…" />
           : <iframe className="maint-pdf-frame" src={url} title={`PDF: ${doc.title || name}`} />}
       {url && (
         <p className="lib-date maint-pdf-phone">

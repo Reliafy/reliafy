@@ -37,6 +37,7 @@ import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
 import { typedNumber } from "../typedNumber.js";
 import { LEVEL_TEXT } from "../levels.js";
+import Loading from "../components/ui/Loading.jsx";
 
 // Decisions › Forecasts › Spares, Hours and Cost forecast: one quick forecast tool (forecast plan step 1,
 // Nov 2026; quickForecast.js says what each part does). One inputs card on a grid: units, running and the
@@ -465,7 +466,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
         </Field>
       )}
       {loadError && <p className="rs-note">Couldn&apos;t read its plan now ({loadError}): starting from a repeating week.</p>}
-      {!form ? <p className="rs-note">Reading its plan…</p> : (
+      {!form ? <Loading inline as="p" label="Reading its plan…" /> : (
         <div className="ft-plan-form op-inputs">
           <PlanKind form={form} set={set} />
           <SetRunsFirst form={form} set={set} />

@@ -49,7 +49,7 @@ A block whose model counts in a measure of use (cycles, landings, starts) on a d
 - **Not saved yet / a sample**: the status says so and **Save…** / **Save a copy…** asks for a name.
 - **Autosave off** (Settings › Editing, or ⋯ › Autosave; one account setting): **Save** and **Unsaved changes** as before, and leaving asks first (the pane's discard question, a link away, or the browser's own prompt on closing the tab).
 - **Save as new…** is in ⋯.
-- The status is an icon and words: a cloud with a tick (saved), a spinner (saving), a warning triangle (couldn't save; Retry stays tappable) or a dot. Saved is never a bare tick: the check's chip beside it is ✓ when valid, and on a narrow builder, where both show their icon alone, two ticks side by side would read as the same thing twice. On a phone the words go and the icon stays, with the words as its accessible name and tooltip, so colour and shape are never the only signal.
+- The status is an icon and words: a cloud with a tick (saved), the dot pulsing (saving; Loading's gentle pulse, still with reduced motion), a warning triangle (couldn't save; Retry stays tappable) or a dot. Saved is never a bare tick: the check's chip beside it is ✓ when valid, and on a narrow builder, where both show their icon alone, two ticks side by side would read as the same thing twice. On a phone the words go and the icon stays, with the words as its accessible name and tooltip, so colour and shape are never the only signal.
 
 ## Undo and Redo
 

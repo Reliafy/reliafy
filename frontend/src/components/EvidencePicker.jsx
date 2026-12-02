@@ -11,6 +11,7 @@ import Field from "./ui/Field.jsx";
 import { Radio, TextInput } from "./ui/Controls.jsx";
 import Button from "./ui/Button.jsx";
 import Select from "./Select.jsx";
+import Loading from "./ui/Loading.jsx";
 
 const VERDICT_LABEL = {
   random: "random ✓",
@@ -160,7 +161,7 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
         : KIND_HINT[shown]}</p>
       {shown === "found" ? (
         <FoundEvidence positionId={positionId} modeId={modeId} value={value} onChange={onChange} group={group} />
-      ) : list === null ? <p className="muted-line">Loading evidence options…</p>
+      ) : list === null ? <Loading inline as="p" label="Loading evidence options…" />
         : list.length === 0 ? <p className="muted-line">No {empty}</p> : (
           <div className="evidence-picker" role="radiogroup" aria-label={EVIDENCE_KIND_LABEL[shown]}>
             {list.map((o) => (

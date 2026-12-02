@@ -153,7 +153,7 @@ export function LibrarySource({ sourceId: given = null }) {
         {offWhy.length > 0 && !covariateRows && <p className="lib-why">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
         {rows !== null && covariateRows ? (
           <CovariateTable rows={covariateRows} total={rows.length} shown={shown.length} />
-        ) : rows === null ? <p className="rim-tquiet">Loading the records…</p> : (
+        ) : rows === null ? <Loading inline as="p" label="Loading the records…" /> : (
           <div className="maint-scroll lib-scroll">
             <table className="lib-table">
               <thead><tr><th>Record</th><th>Equipment</th><th>Failure mode</th><th>Kind</th><th className="num">Mean</th><th className="num">5–95%</th><th>Units</th><th /></tr></thead>

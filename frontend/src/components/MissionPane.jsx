@@ -26,6 +26,7 @@ import "./MissionPane.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatBound, formatRange, roundSig } from "../format.js";
+import Loading from "./ui/Loading.jsx";
 
 // The diagram loads only when "Show the RBD" asks for it (React Flow is large).
 const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
@@ -510,7 +511,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             {error.status === 404 ? "This mission isn't there any more: it was deleted, or its RBD was." : `The mission didn't load: ${error.message}`}
           </p>
         )}
-        {!detail && !error && <p className="rim-tquiet">Opening the mission…</p>}
+        {!detail && !error && <Loading inline as="p" label="Opening the mission…" />}
         {detail && answersMode && (
           <>
             {missionView}

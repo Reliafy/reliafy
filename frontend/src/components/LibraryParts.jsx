@@ -19,6 +19,7 @@ import { saveErrorText } from "../confirm.js";
 import {
   familyName, isComponentId, isLife, lifeWords, rangeText, sig,
 } from "../libraryModels.js";
+import Loading from "./ui/Loading.jsx";
 
 // The library's shared pieces: the two actions a handbook record has on its pages (Use as a model…
 // and Use as a prior…), New library… / Edit…, and Add to library…. Picking a record inside a dialog is "Pick a library record" (LibraryRecordPicker.jsx), a modal of its own.
@@ -48,7 +49,7 @@ export function useRecordCovariates(recordId, start = null) {
 // A record's covariates with its rate under them, in a dialog: the shared calculator, or nothing when
 // the record has none.
 export function RecordCovariatesField({ recordId, cov, idPrefix = "rc" }) {
-  if (!cov.ready) return <p className="rim-tquiet">Reading its covariates…</p>;
+  if (!cov.ready) return <Loading inline as="p" label="Reading its covariates…" />;
   if (!cov.inputs.length) return null;
   return (
     <div className="lib-cov" role="group" aria-label="Its covariates">
