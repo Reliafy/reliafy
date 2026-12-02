@@ -10,6 +10,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
+import LoadFailed from "./LoadFailed.jsx";
 
 // No app yet: how to connect Claude, with the MCP address to copy.
 function ConnectClaude() {
@@ -39,13 +40,15 @@ function ConnectClaude() {
 export default function ConnectedAppsPanel() {
   const [grants, setGrants] = useState(null);
   const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [busy, setBusy] = useState("");
   const { mcp } = useAppConfig();
 
   const refresh = useCallback(() => {
+    setLoadError(null);
     listOAuthGrants()
       .then((d) => setGrants(d.grants))
-      .catch((e) => setError(e.message));
+      .catch((e) => setLoadError(e.message));
   }, []);
   useEffect(() => refresh(), [refresh]);
 
@@ -75,7 +78,9 @@ export default function ConnectedAppsPanel() {
         <CardHeader title="Connected apps" />
         {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
         {!mcp && grants?.length > 0 && <McpOnRequest />}
-        {grants === null ? (
+        {grants === null && loadError ? (
+          <LoadFailed what="Couldn't list your connected apps." error={loadError} onRetry={refresh} className="mt-0" />
+        ) : grants === null ? (
           <Loading />
         ) : grants.length === 0 ? (
           mcp ? <ConnectClaude /> : <McpOnRequest />
