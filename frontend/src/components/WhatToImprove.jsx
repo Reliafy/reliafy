@@ -334,12 +334,12 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
       {data?.status === "too_large" && <div className="card note" role="status">{data.message}</div>}
 
       {visible.length > 0 && (
-        <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="table table-numbers rbd-improve-table">
+        <ScrollCue className="rbd-avail-imp-scroll rbd-improve-scroll">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th className="rbd-improve-rank">#</th>
-                <th>Lever and change</th>
+                <th className="lbl">Lever and change</th>
                 {safety ? (
                   <th title={`Change in the average probability of failure on demand (PFD = 1 − availability; lower is better). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}>
                     <span className="rbd-improve-wide">{data.of === "window" ? "Mean PFD change" : "PFDavg change"}</span>
@@ -380,7 +380,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                 return (
                   <tr key={r.id} className={r.kind === "shape" ? "is-shape" : ""}>
                     <td className="rbd-improve-rank">{r.rank}</td>
-                    <td className="rbd-improve-lever">
+                    <td className="lbl rbd-improve-lever">
                       <div><b>{r.block}</b> · {r.name}</div>
                       {r.change && (
                         <div className="muted">

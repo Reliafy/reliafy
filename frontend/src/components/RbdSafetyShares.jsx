@@ -25,7 +25,7 @@ export default function RbdSafetyShares({ shares }) {
         </p>
       )}
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="table table-numbers rbd-sif-shares-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Element</th>
@@ -44,7 +44,7 @@ export default function RbdSafetyShares({ shares }) {
           <tbody>
             {elements.map((r) => (
               <tr key={r.id}>
-                <td className="calc-row-label">{r.label}</td>
+                <td>{r.label}</td>
                 {hasPfd && (
                   <td>
                     <span className="rbd-sif-bar" style={{ "--share": Math.max(0, Math.min(1, r.pfd_share || 0)) }}
@@ -57,7 +57,7 @@ export default function RbdSafetyShares({ shares }) {
             ))}
             {groups.map((g) => (
               <tr key={g.members.join("+")}>
-                <td className="calc-row-label">Common cause: {g.label}</td>
+                <td>Common cause: {g.label}</td>
                 {hasPfd && (
                   <td>
                     <span className="rbd-sif-bar" style={{ "--share": Math.max(0, Math.min(1, g.pfd_share || 0)) }}

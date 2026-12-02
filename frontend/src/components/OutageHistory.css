@@ -40,7 +40,6 @@
 .outage-window .outage-input { width: 150px; }
 
 .outage-chart { width: 100%; min-width: 0; }
-.outage-table td { white-space: nowrap; }
 
 @media (max-width: 720px) {
   .outage-map-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }

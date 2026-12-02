@@ -1547,12 +1547,12 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
             "from now: the remaining life. Blocks left as New start new."}
       </p>
       {agesNote && <p className="hint m-0">{agesNote}</p>}
-      <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="table table-numbers rbd-asof-table">
+      <ScrollCue className="rbd-avail-imp-scroll rbd-asof-scroll">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Block</th>
-              <th>State now</th>
+              <th className="lbl">State now</th>
               <th>{repairable ? "Time" : "Running for"}{unitLabel}</th>
             </tr>
           </thead>
@@ -1564,7 +1564,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
               const timed = mode === "age" || mode === "level" || (repairable && mode === "down");
               return (
                 <tr key={b.id} className={mode === outMode ? "is-down" : ""}>
-                  <td className="calc-row-label">
+                  <td>
                     {b.label}
                     {sources[b.id] && (
                       <small className={"rbd-asof-source" + (sources[b.id].missing || sources[b.id].guessed ? " is-caveat" : "")}>
@@ -1572,7 +1572,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                       </small>
                     )}
                   </td>
-                  <td>
+                  <td className="lbl">
                     <Select
                       value={mode}
                       aria-label={`${b.label} state now`}

@@ -77,7 +77,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
 
       <h3 className="heading-xs or-h">Against the other plans</h3>
       <div className="maint-scroll or-scroll">
-        <table className="or-table">
+        <table className="table table-numbers">
           <thead><tr><th scope="col">Plan</th><th scope="col">Interval{u}</th><th scope="col" className="num">Cost rate</th><th scope="col" className="num">Against this plan</th></tr></thead>
           <tbody>
             <tr className="or-best"><th scope="row">This plan: {best.overhauls ? `overhaul every X, replace after ${best.overhauls}` : "replace every X"}</th>
@@ -96,7 +96,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
 
       <ResultDetails summary="The best X for each number of overhauls">
         <div className="maint-scroll or-scroll">
-          <table className="or-table">
+          <table className="table table-numbers">
             <thead><tr><th scope="col">Overhauls before replacing (N)</th><th scope="col" className="num">Best X{u}</th><th scope="col" className="num">Replace every{u}</th><th scope="col" className="num">Cost rate</th></tr></thead>
             <tbody>
               {(result.by_overhauls || []).map((r) => (

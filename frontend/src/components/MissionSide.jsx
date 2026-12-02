@@ -157,7 +157,7 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
         <h3 className="ml-h" id={`msd-ph-${r.key}`}>Phases, in order</h3>
         {names.length ? (
           <div className="maint-scroll">
-            <table className="msd-table">
+            <table className="table table-compact">
               <thead><tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col" className="num">Length</th><th scope="col" className="num">Gets through</th></tr></thead>
               <tbody>
                 {names.map((n, i) => {

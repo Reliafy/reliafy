@@ -36,8 +36,6 @@
 .rbd-mission-body { transition: opacity 0.15s; }
 .rbd-mission-body.is-stale { opacity: 0.6; }
 .rbd-mission-chart { margin-top: var(--space-3); }
-.rbd-mission-table td, .rbd-mission-table th { white-space: nowrap; }
-.rbd-mission-table thead th:first-child { text-align: left; }
 .rbd-mission-needs { display: block; color: var(--text-secondary); font-size: var(--fs-12); font-weight: 400; white-space: normal; }
 
 /* --- The network panel ---------------------------------------------------- */
@@ -78,10 +76,8 @@
 .rbd-repair-drivers li > span:not(.rbd-repair-bar) { position: relative; }
 .rbd-repair-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-subtle); border-radius: var(--radius-sm); }
 .rbd-repair-share { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
-.rbd-repair-table td, .rbd-repair-table th { white-space: nowrap; }
-.rbd-repair-table thead th:first-child { text-align: left; }
-.rbd-repair-table input { width: 7rem; font-variant-numeric: tabular-nums; }
-.rbd-repair-table tr.is-missing .calc-row-label { color: var(--warning-text); }
+.rbd-repair-times .table input { width: 7rem; font-variant-numeric: tabular-nums; }
+.rbd-repair-times tr.is-missing > td:first-child { color: var(--warning-text); }
 .rbd-repair-missing { color: var(--warning-text); }
 @media (max-width: 640px) {
   .rbd-repair-avail .rbd-mission-head { flex-wrap: wrap; }

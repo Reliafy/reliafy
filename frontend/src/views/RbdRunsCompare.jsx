@@ -133,7 +133,7 @@ export default function RbdRunsCompare() {
           )}
           <OverlayChart runs={runs} unit={unit} />
           <div className="lib">
-            <table className="table rbd-runs-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Run</th>

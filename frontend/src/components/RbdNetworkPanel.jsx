@@ -148,7 +148,7 @@ function NetworkAnswer({ result, unit, name, dim }) {
       <ResultDetails summary="Importance and details">
         {(result.importance || []).length > 0 && (
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-mission-table">
+            <table className="table table-numbers">
               <thead>
                 <tr>
                   <th>Block</th>

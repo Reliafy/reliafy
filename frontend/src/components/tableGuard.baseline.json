@@ -1,37 +1,4 @@
 {
  "note": "One-off table classes left for stage 2 of the table consolidation (consolidation.md, role 3): the number of files each is used in. It may only shrink: move a table onto the shared classes (src/table.css) and lower its count.",
- "classes": {
-  "cg-table": 1,
-  "cg-wide": 1,
-  "ft-cuts": 1,
-  "ft-lines": 1,
-  "ft-table": 2,
-  "gp-table": 1,
-  "mission-grid-table": 1,
-  "mission-phase-table": 1,
-  "msd-table": 1,
-  "or-table": 1,
-  "outage-table": 1,
-  "rbd-asof-table": 1,
-  "rbd-band-targets": 1,
-  "rbd-compare-table": 2,
-  "rbd-costs-table": 3,
-  "rbd-design-out": 1,
-  "rbd-design-table": 1,
-  "rbd-groups-table": 1,
-  "rbd-horizons-table": 2,
-  "rbd-improve-table": 1,
-  "rbd-measure-table": 1,
-  "rbd-mission-table": 2,
-  "rbd-plan-table": 1,
-  "rbd-production-levels": 1,
-  "rbd-repair-table": 1,
-  "rbd-runs-table": 2,
-  "rbd-sched-table": 1,
-  "rbd-sif-shares-table": 1,
-  "rbd-targets-help-table": 1,
-  "rbd-targets-out": 1,
-  "rbd-targets-table": 1,
-  "strategy-table": 3
- }
+ "classes": {}
 }

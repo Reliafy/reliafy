@@ -98,28 +98,30 @@ export default function CompareResult({ result, name = null, actions = null }) {
       <Plot data={traces} layout={layout} download={`${name || `${result.a.label} vs ${result.b.label}`} — reliability`} />
 
       <ResultDetails>
-        <table className="table table-numbers strategy-table">
-          <thead>
-            <tr>
-              <th>Metric{u}</th>
-              <th><span className="combo-dot" style={{ background: COLORS.a }} />{result.a.label}</th>
-              <th><span className="combo-dot" style={{ background: COLORS.b }} />{result.b.label}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {METRICS.map((m) => {
-              const va = result.a.metrics[m.id];
-              const vb = result.b.metrics[m.id];
-              return (
-                <tr key={m.id}>
-                  <td>{m.label}{m.id === "mttf" && restricted ? " *" : ""}</td>
-                  <td className={va != null && vb != null && va >= vb ? "strategy-best" : ""}>{withLower(va, result.a.lower?.[m.id])}</td>
-                  <td className={va != null && vb != null && vb > va ? "strategy-best" : ""}>{withLower(vb, result.b.lower?.[m.id])}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll mt-4">
+          <table className="table table-numbers">
+            <thead>
+              <tr>
+                <th>Metric{u}</th>
+                <th><span className="combo-dot" style={{ background: COLORS.a }} />{result.a.label}</th>
+                <th><span className="combo-dot" style={{ background: COLORS.b }} />{result.b.label}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {METRICS.map((m) => {
+                const va = result.a.metrics[m.id];
+                const vb = result.b.metrics[m.id];
+                return (
+                  <tr key={m.id}>
+                    <td>{m.label}{m.id === "mttf" && restricted ? " *" : ""}</td>
+                    <td className={va != null && vb != null && va >= vb ? "strategy-best" : ""}>{withLower(va, result.a.lower?.[m.id])}</td>
+                    <td className={va != null && vb != null && vb > va ? "strategy-best" : ""}>{withLower(vb, result.b.lower?.[m.id])}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
         {(result.a.lower || result.b.lower) && (
           <p className="rs-note">Lower bounds come from the saved model&apos;s own fit.</p>
         )}

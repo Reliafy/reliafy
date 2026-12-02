@@ -119,7 +119,7 @@ function MethodHelp({ methods }) {
   return (
     <Fold className="rbd-targets-help" title="How the methods compare">
       <ScrollCue className="rbd-targets-help-scroll">
-        <table className="table rbd-targets-help-table">
+        <table className="table">
           <thead>
             <tr><th>Method</th><th>What it does</th><th>Use it for</th><th>Limits</th></tr>
           </thead>
@@ -280,8 +280,8 @@ export default function RbdTargets({ graph, onBuild }) {
 
       {columns.length > 0 && (
         <Fold className="rbd-targets-advanced" title="Advanced: per-block settings">
-          <ScrollCue className="rbd-design-scroll">
-            <table className="table table-numbers rbd-targets-table">
+          <ScrollCue className="rbd-design-scroll rbd-targets-grid">
+            <table className="table table-numbers">
               <thead>
                 <tr>
                   <th>Block</th>
@@ -393,8 +393,8 @@ function TargetResult({ result, stale, unit }) {
           { label: "Blocks to improve", value: `${raise.length} of ${rows.length}` },
         ]}
       />
-      <ScrollCue className="rbd-design-scroll">
-        <table className="table table-numbers rbd-targets-table rbd-targets-out">
+      <ScrollCue className="rbd-design-scroll rbd-targets-grid">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Block</th>

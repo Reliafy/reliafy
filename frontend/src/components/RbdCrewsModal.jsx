@@ -123,26 +123,28 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
               set-up cost — mobilisation, scaffolding, a shutdown — and renew members early when the group stops.
             </p>
           ) : (
-            <table className="table table-numbers rbd-groups-table">
-              <thead>
-                <tr><th>Group</th><th>Set-up cost per stop</th><th title="Every outage of the whole system is also a stop of this group">Stops with the system</th></tr>
-              </thead>
-              <tbody>
-                {groups.map((g, i) => (
-                  <tr key={g.name}>
-                    <td>{g.name}{!g.used && <span className="muted"> (no blocks)</span>}</td>
-                    <td>
-                      <input type="number" inputMode="decimal" min="0" step="any" value={g.setup} placeholder="—"
-                             aria-label={`Set-up cost of ${g.name}`} onChange={(e) => setGroup(i, { setup: e.target.value })} />
-                    </td>
-                    <td>
-                      <Checkbox checked={g.down} aria-label={`${g.name} stops with the system`}
-                                onChange={(e) => setGroup(i, { down: e.target.checked })} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-scroll rbd-groups mt-1 mb-2">
+              <table className="table table-numbers">
+                <thead>
+                  <tr><th>Group</th><th>Set-up cost per stop</th><th title="Every outage of the whole system is also a stop of this group">Stops with the system</th></tr>
+                </thead>
+                <tbody>
+                  {groups.map((g, i) => (
+                    <tr key={g.name}>
+                      <td>{g.name}{!g.used && <span className="muted"> (no blocks)</span>}</td>
+                      <td>
+                        <input type="number" inputMode="decimal" min="0" step="any" value={g.setup} placeholder="—"
+                               aria-label={`Set-up cost of ${g.name}`} onChange={(e) => setGroup(i, { setup: e.target.value })} />
+                      </td>
+                      <td>
+                        <Checkbox checked={g.down} aria-label={`${g.name} stops with the system`}
+                                  onChange={(e) => setGroup(i, { down: e.target.checked })} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

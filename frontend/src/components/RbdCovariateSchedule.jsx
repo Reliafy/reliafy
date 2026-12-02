@@ -65,7 +65,7 @@ function PhaseTable({ field, draft, onDraft, unit, inPhase = false }) {
   const remove = (i) => onDraft({ ...draft, table: rows.filter((_, j) => j !== i) });
   return (
     <div className="rbd-sched">
-      <table className="rbd-sched-table">
+      <table className="table table-compact">
         <thead>
           <tr>
             <th scope="col">From t ({unitWord(unit)}{inPhase ? " into the phase" : ""})</th>

@@ -8,6 +8,5 @@
 .rbd-improve-limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-1-5); margin-top: var(--space-1);
   font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-improve-limit input { width: 6.5em; }
-.rbd-measure-table td, .rbd-measure-table th { font-variant-numeric: tabular-nums; vertical-align: top; }
-.rbd-measure-table th:first-child, .rbd-measure-table td:first-child { text-align: left; white-space: normal; }
-.rbd-measure-table td:first-child .muted { font-size: var(--fs-12); color: var(--text-secondary); }
+.rbd-measure-scroll :is(td, th) { vertical-align: top; }
+.rbd-measure-scroll td:first-child .muted { font-size: var(--fs-12); color: var(--text-secondary); }

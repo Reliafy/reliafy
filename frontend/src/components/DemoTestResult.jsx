@@ -270,8 +270,8 @@ export default function DemoTestResult({ result, actions = null }) {
 
       <ResultDetails rows={details}>
         <h3 className="demo-h">Trade-off</h3>
-        <div className="demo-table-wrap">
-          <table className="table table-numbers strategy-table">
+        <div className="demo-table-wrap mt-4">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>{t.row_label || t.value_label}</th>

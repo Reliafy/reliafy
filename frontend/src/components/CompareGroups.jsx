@@ -330,8 +330,8 @@ function CompareGroupsResult({ result, reference, onReference }) {
 
       <div className="ds-section-h cg-h">Groups · average life over the first {formatNumber(result.tau)}{u}</div>
       <p className="muted-line cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
-      <div className="demo-table-wrap">
-        <table className="table table-numbers cg-table cg-wide">
+      <div className="demo-table-wrap cg-wide">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>{result.group_column || "Group"}</th>
@@ -391,7 +391,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       <ResultDetails summary="Tests of the difference">
         <div className="ds-section-h cg-h">Is the difference real?</div>
         <div className="demo-table-wrap">
-          <table className="table table-numbers cg-table">
+          <table className="table table-numbers">
             <thead>
               <tr><th>Test</th><th>χ²</th><th>dof</th><th>p-value</th></tr>
             </thead>
@@ -419,9 +419,9 @@ function CompareGroupsResult({ result, reference, onReference }) {
             {result.competing_risks.available ? (
               <>
                 <div className="demo-table-wrap">
-                  <table className="table table-numbers cg-table">
+                  <table className="table table-numbers">
                     <thead>
-                      <tr><th>Failure mode</th><th>Failures</th><th>χ²</th><th>p-value</th><th>Groups</th></tr>
+                      <tr><th>Failure mode</th><th>Failures</th><th>χ²</th><th>p-value</th><th className="lbl">Groups</th></tr>
                     </thead>
                     <tbody>
                       {result.competing_risks.results.map((r) => (
@@ -430,7 +430,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
                           <td>{formatCount(r.failures)}</td>
                           <td>{r.error ? "—" : formatNumber(r.statistic)}</td>
                           <td className={r.significant ? "strategy-best" : ""}>{r.error ? "—" : fmtP(r.p_value)}</td>
-                          <td>{r.error ? "could not test" : r.significant ? "differ" : "no clear difference"}</td>
+                          <td className="lbl">{r.error ? "could not test" : r.significant ? "differ" : "no clear difference"}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -49,7 +49,7 @@ for (const width of [1440, 400]) {
     await page.getByRole("button", { name: "Compute" }).click();
     const summary = page.locator(".result-summary").first();
     await expect(summary).toContainText(/Overhaul every [\d,]+ Flight hours/);
-    await expect(page.locator(".or-table").first()).toContainText("Overhaul only, never replace");
+    await expect(page.locator(".or-scroll .table").first()).toContainText("Overhaul only, never replace");
     await expect(page.getByText("Run to failure: repair, then replace at a failure")).toBeVisible();
     await shot(page, `overhaul-replace-page-${width}`, true);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -152,7 +152,7 @@ test("overhaul and replace: a cheaper plan is said as a share of the best plan's
   // Overhaul only at about 37.34 an hour against the best plan's 39.31: 5.0% less, never "5.3%".
   const summary = page.locator(".result-summary").first();
   await expect(summary).toContainText("Overhaul only, never replace costs 5.0% less than this plan");
-  const table = page.locator(".or-table").first();
+  const table = page.locator(".or-scroll .table").first();
   await expect(table.getByRole("columnheader", { name: "Against this plan" })).toBeVisible();
   await expect(table.getByRole("row", { name: /Overhaul only, never replace/ })).toContainText("costs 5.0% less");
   await expect(page.locator("body")).not.toContainText("5.3%");

@@ -238,7 +238,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
               {verdict(q, diff, nameA === THIS ? "this diagram" : nameA, nameB, windowText)}
             </p>
             <ScrollCue className="rbd-avail-imp-scroll">
-              <table className="table table-numbers rbd-compare-table">
+              <table className="table table-numbers">
                 <thead>
                   <tr>
                     <th>Design</th>
@@ -250,17 +250,17 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
                 </thead>
                 <tbody>
                   <tr>
-                    <td className="calc-row-label"><span className="rbd-compare-tag">A</span>{nameA}</td>
+                    <td className="rbd-compare-name"><span className="rbd-compare-tag">A</span>{nameA}</td>
                     {longRun && <td>{q.exactValue(longRunA, d)}</td>}
                     <td>{q.value(q.windowValue(a), d)}</td>
                   </tr>
                   <tr>
-                    <td className="calc-row-label"><span className="rbd-compare-tag">B</span>{nameB}</td>
+                    <td className="rbd-compare-name"><span className="rbd-compare-tag">B</span>{nameB}</td>
                     {longRun && <td>{q.exactValue(longRunB, d)}</td>}
                     <td>{q.value(q.windowValue(b), d)}</td>
                   </tr>
                   <tr className="rbd-compare-diff">
-                    <td className="calc-row-label">{q.diffLabel}</td>
+                    <td className="rbd-compare-name">{q.diffLabel}</td>
                     {longRun && <td>{q.exactDiff(diff.exact, d)}</td>}
                     <td>
                       {q.diff(diff.estimate, d)}

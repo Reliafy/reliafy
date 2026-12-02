@@ -107,7 +107,7 @@ export default function RbdRuns() {
                     action={rbdId && <Link to={`/systems/b/${rbdId}`}>Open the diagram</Link>} />
       ) : (
         <div className="lib">
-          <table className="table rbd-runs-table">
+          <table className="table">
             <thead>
               <tr>
                 <th className="rbd-runs-pick"><span className="sr-only">Compare</span></th>

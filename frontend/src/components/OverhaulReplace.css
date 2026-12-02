@@ -5,14 +5,8 @@
 .overhaul-replace .or-model-fixed { margin: 0; }
 .overhaul-replace .or-downtime { margin: 0; }
 .or-h { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
-.or-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); line-height: var(--lh-13);
-  font-variant-numeric: tabular-nums; min-width: 520px; }
-.or-table th, .or-table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); }
-.or-table thead th { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary);
-  background: var(--bg-subtle); }
-.or-table tbody th { font-weight: 400; }
-.or-table .num { text-align: right; }
-.or-table .or-best > * { font-weight: 600; background: var(--accent-wash); }
+.or-scroll > .table { min-width: 520px; }
+.or-scroll tr.or-best > * { font-weight: 600; background: var(--accent-wash); }
 /* On a repairable model's Plan ahead tab: the tab fits the screen, so the tool scrolls inside it. */
 .rec-plan-scroll { overflow: auto; padding: var(--space-4); }
 /* Its tables scroll inside their own box wherever it's shown (Maintenance.css may not be loaded). */

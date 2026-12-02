@@ -26,7 +26,7 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
         <p className="rim-tquiet">Add a phase to set which blocks run, stand by, are guaranteed or aren't needed in it.</p>
       ) : (
         <div className="maint-scroll mission-grid-scroll">
-          <table className="mission-grid-table">
+          <table className="table">
             <thead>
               <tr>
                 <th scope="col">Block</th>

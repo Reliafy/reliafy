@@ -204,7 +204,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 : <>Meeting {pct(result.min_availability)} availability at the lowest cost takes <b>{fmtMoney(-result.saving)}</b> more than the design as drawn (which is {pct(result.current.availability)} available).</>}
           </p>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-costs-table">
+            <table className="table table-numbers">
               <thead>
                 <tr><th>Block</th><th>Copies now</th><th>Cheapest</th><th>Price each</th></tr>
               </thead>
@@ -231,7 +231,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
             </table>
           </ScrollCue>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers rbd-costs-table">
+            <table className="table table-numbers">
               <thead>
                 <tr><th></th><th>As drawn</th><th>Cheapest</th></tr>
               </thead>
@@ -246,9 +246,9 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
           {/* The choice over several horizons (#319): the cheapest design at each. */}
           {(result.by_horizon?.rows || []).length > 1 && (
             <ScrollCue className="rbd-avail-imp-scroll">
-              <table className="table table-numbers rbd-costs-table rbd-horizons-table">
+              <table className="table table-numbers">
                 <thead>
-                  <tr><th>Owned for</th><th>Cheapest design</th><th>As drawn</th><th>Cheapest</th><th>Saving</th></tr>
+                  <tr><th>Owned for</th><th className="lbl">Cheapest design</th><th>As drawn</th><th>Cheapest</th><th>Saving</th></tr>
                 </thead>
                 <tbody>
                   {result.by_horizon.rows.map((r) => (
@@ -258,7 +258,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                         {r.set && <small className="muted"> (set)</small>}
                         {r.endless && <small className="muted"> (net present cost)</small>}
                       </td>
-                      <td>{r.error ? <span className="muted" title={r.error}>—</span> : copiesText(r.copies)}</td>
+                      <td className="lbl">{r.error ? <span className="muted" title={r.error}>—</span> : copiesText(r.copies)}</td>
                       <td>{fmtMoney(r.current_total)}</td>
                       <td>{fmtMoney(r.design_total)}</td>
                       <td>{fmtMoney(r.saving)}</td>

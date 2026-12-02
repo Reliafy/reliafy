@@ -346,8 +346,8 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
           Add components with non-repairable models on the Builder tab — each one can then be given copies.
         </p>
       ) : (
-        <ScrollCue className="rbd-design-scroll">
-          <table className="table table-numbers rbd-design-table">
+        <ScrollCue className="rbd-design-scroll rbd-design-grid">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>Block</th>
@@ -357,8 +357,8 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                 {useVolume && <th>Volume</th>}
                 <th title="The most copies of this block">Max copies</th>
                 <th title="How many copies must work (k-out-of-n)">Must work</th>
-                <th>Redundancy</th>
-                <th>Types</th>
+                <th className="lbl">Redundancy</th>
+                <th className="lbl">Types</th>
               </tr>
             </thead>
             <tbody>
@@ -393,7 +393,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                         onChange={(e) => update(n.id, { required: e.target.value })}
                       />
                     </td>
-                    <td>
+                    <td className="lbl">
                       <div className="rbd-design-strategy">
                         <Select
                           value={r.strategy}
@@ -409,7 +409,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                         )}
                       </div>
                     </td>
-                    <td>
+                    <td className="lbl">
                       <button
                         type="button"
                         className="link"
@@ -443,8 +443,8 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                       {useVolume && (
                         <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.volume} onChange={(e) => updateType(n.id, i, { volume: e.target.value })} /></td>
                       )}
-                      <td colSpan={3} className="rbd-design-type-note">alternative type</td>
-                      <td>
+                      <td colSpan={3} className="lbl rbd-design-type-note">alternative type</td>
+                      <td className="lbl">
                         <button
                           type="button" className="link" disabled={off}
                           onClick={() => update(n.id, { types: r.types.filter((_, j) => j !== i) })}
@@ -626,30 +626,32 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
           </button>
         )}
       </div>
-      <table className="table table-numbers rbd-design-out">
-        <thead>
-          <tr>
-            <th>Block</th>
-            <th>Now</th>
-            <th>Design</th>
-            {hasTypes && <th>Types</th>}
-            <th>Cost</th>
-            {extra.map((r) => <th key={r}>{r[0].toUpperCase() + r.slice(1)}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.blocks.map((b) => (
-            <tr key={b.id} className={b.copies !== nowCopies[b.id] ? "changed" : ""}>
-              <td>{b.label}</td>
-              <td>{nowCopies[b.id] ?? "—"}</td>
-              <td>{arrangement(b)}</td>
-              {hasTypes && <td>{b.mix.map((m) => `${m.copies}× ${m.name}`).join(", ")}</td>}
-              <td>{formatNumber(b.resources.cost, { sig: 6 })}</td>
-              {extra.map((r) => <td key={r}>{formatNumber(b.resources[r], { sig: 6 })}</td>)}
+      <div className="table-scroll">
+        <table className="table table-numbers">
+          <thead>
+            <tr>
+              <th>Block</th>
+              <th>Now</th>
+              <th className="lbl">Design</th>
+              {hasTypes && <th className="lbl">Types</th>}
+              <th>Cost</th>
+              {extra.map((r) => <th key={r}>{r[0].toUpperCase() + r.slice(1)}</th>)}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.blocks.map((b) => (
+              <tr key={b.id} className={b.copies !== nowCopies[b.id] ? "changed" : ""}>
+                <td>{b.label}</td>
+                <td>{nowCopies[b.id] ?? "—"}</td>
+                <td className="lbl">{arrangement(b)}</td>
+                {hasTypes && <td className="lbl">{b.mix.map((m) => `${m.copies}× ${m.name}`).join(", ")}</td>}
+                <td>{formatNumber(b.resources.cost, { sig: 6 })}</td>
+                {extra.map((r) => <td key={r}>{formatNumber(b.resources[r], { sig: 6 })}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="rbd-calc-actions">
         <button type="button" onClick={onApply} title="Draw this design on the canvas — nothing is saved">
           Apply to diagram

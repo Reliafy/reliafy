@@ -174,7 +174,7 @@ export function BandTargets({ band, unit, onChange }) {
     <ResultDetails summary="B-lives and reliability with intervals">
       {rows.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="table table-numbers rbd-band-targets">
+          <table className="table table-numbers">
             <thead><tr><th>Target</th><th>Best estimate</th><th title="B-lives: at least this long. Reliability: at least this likely to survive. Both one-sided.">{pct(band.level)} lower bound</th></tr></thead>
             <tbody>
               {rows.map((r) => (

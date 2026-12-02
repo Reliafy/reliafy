@@ -20,7 +20,6 @@
 .rbd-production-body { display: flex; flex-direction: column; gap: var(--space-3); }
 .rbd-production-body.stale { opacity: 0.6; }
 .rbd-production-levels { max-width: 360px; }
-.rbd-production-levels td { font-variant-numeric: tabular-nums; }
 
 .rbd-capacity .seg { align-self: flex-start; }
 .rbd-capacity-one input { width: 10rem; }

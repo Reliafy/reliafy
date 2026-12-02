@@ -67,9 +67,9 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
   await expect(page.locator(".mission-assumed")).toContainText("Calendar time: 12 months ≈ 2,087 operating hours at 8 h a day, 5 days a week");
   await expect(page.locator(".mission-cards")).toContainText("chance of completing a 12-month mission");
   // Its one phase, the whole length, in running hours (12 months at 40 h a week), in the phase table.
-  await expect(page.locator(".mission-phase-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".mission-phase-scroll .table tbody tr")).toHaveCount(1);
   // On calendar time its phase shows in months.
-  await expect(page.locator(".mission-phase-table tbody tr").first()).toContainText("12 months");
+  await expect(page.locator(".mission-phase-scroll .table tbody tr").first()).toContainText("12 months");
   await expectHealthy(page, problems, { root: ".tx" });
   await shot(page, "missions-answers-desktop");
 
@@ -125,7 +125,7 @@ test("missions tab: phases, their covariates and a schedule within a phase, as b
   await mission.locator(".tp-nm").click();
   await expect(page.locator(".mission-cards")).toContainText("Chance of completing");
   await expect(page.locator(".mission-assumed")).toContainText("2 phases");
-  const table = page.locator(".mission-phase-table tbody tr");
+  const table = page.locator(".mission-phase-scroll .table tbody tr");
   await expect(table).toHaveCount(2);
   await expect(table.nth(1)).toContainText("Hot");
   await expect(table.nth(1)).toContainText(/\d+(\.\d+)?%/);
@@ -157,7 +157,7 @@ test("missions tab: phases, their covariates and a schedule within a phase, as b
   await expect(page.getByRole("heading", { name: /Phase 2 of 2 · Hot/ })).toBeVisible();
   // Escape (or ×) closes it: the Missions table again.
   await page.getByRole("button", { name: /^Close/ }).first().click();
-  await expect(page.locator(".mission-phase-table")).toHaveCount(0);
+  await expect(page.locator(".mission-phase-scroll .table")).toHaveCount(0);
 
   // 400 px: each panel takes the screen; nothing scrolls sideways.
   await page.setViewportSize({ width: 400, height: 860 });
@@ -165,7 +165,7 @@ test("missions tab: phases, their covariates and a schedule within a phase, as b
   await expect(page.locator(".mission-cards")).toContainText("Chance of completing");
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "mission-details-phone");
-  await page.locator(".mission-phase-table tbody tr").nth(1).getByRole("button", { name: "Hot", exact: true }).click();
+  await page.locator(".mission-phase-scroll .table tbody tr").nth(1).getByRole("button", { name: "Hot", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Phase 2 of 2/ })).toBeVisible();
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "phase-details-phone");
@@ -196,7 +196,7 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
     { name: "Taxi", duration: 0.2 }, { name: "Climb", duration: 0.5 }, { name: "Cruise", duration: 8.8 }, { name: "Descent", duration: 0.5 }] } });
   expect(put.ok(), await put.text()).toBeTruthy();
   await open(page, `/asset-register/explorer?arrange=positions&root=${jet.id}&sel=${jet.id}&tab=missions&mission=${rbd}:mission&on=${jet.id}`);
-  const rows = page.locator(".mission-phase-table tbody tr");
+  const rows = page.locator(".mission-phase-scroll .table tbody tr");
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(2)).toContainText("8.8 flight hours");
   const cards = page.locator(".mission-cards");
