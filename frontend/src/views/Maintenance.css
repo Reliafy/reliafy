@@ -9,33 +9,9 @@
   margin-top: var(--space-3);
 }
 
-.maint-tree,
-.maint-tree ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.maint-tree ul {
-  padding-left: var(--space-5);
-  border-left: 1px solid var(--border);
-  margin-left: var(--space-1-5);
-}
-
-.maint-node {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-1-5) 0;
-}
-
+/* A record's name in the register lists. */
 .maint-node-name {
   font-weight: 600;
-}
-
-.maint-node-item {
-  color: var(--text-secondary);
 }
 
 .maint-badge {
@@ -227,11 +203,6 @@
   font-weight: 600;
 }
 
-/* Item classes: the chosen class in the tree. */
-.maint-tree button.link.maint-node-name[aria-current="true"] {
-  text-decoration: underline;
-}
-
 /* The Classes page's parts: position classes, item classes, then conditions. */
 .maint-section {
   margin: var(--space-6) 0 var(--space-3);
@@ -289,20 +260,8 @@
   margin-right: var(--space-1-5);
 }
 
-/* Product structure (#435): a part's tree, with a toggle per line that has parts
-   inside it, the line's quantity before the part, and the indenture level list. */
-.maint-toggle {
-  display: inline-block;
-  width: 1.1rem;
-  text-align: center;
-  flex: none;
-}
-
-button.maint-toggle {
-  padding: 0;
-  text-decoration: none;
-}
-
+/* Product structure (#435): the line's quantity before the part (in NestedList), and the
+   indenture level list. */
 .maint-qty {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   bomFormatText, bomImportSummary, bomIsIndented, levelsIn, partsForest, positionsPlanSummary, qtyNumber, qtyText,
-  treeKeys,
 } from "./maintenanceStructure.js";
 
 test("the BOM format the import detected, in words", () => {
@@ -52,10 +51,9 @@ test("the catalogue reads as structures, a shared part under each assembly", () 
   assert.deepEqual(looped.roots[0].children[0].children[0].children, []);
 });
 
-test("tree keys and the levels found in a tree", () => {
+test("the levels found in a tree", () => {
   const tree = { id: "sys", level: "System", children: [{ id: "pu", level: "Subsystem", children: [
     { id: "brg", level: "Component", children: [] }, { id: "x", level: "Widget", children: [] }, { id: "y", level: "", children: [] }] }] };
-  assert.deepEqual(treeKeys(tree), ["sys", "sys/pu", "sys/pu/brg", "sys/pu/x", "sys/pu/y"]);
   assert.deepEqual(levelsIn(tree, ["System", "Subsystem", "Assembly", "Component"]), ["System", "Subsystem", "Component", "Widget"]);
   assert.deepEqual(levelsIn(null), []);
 });

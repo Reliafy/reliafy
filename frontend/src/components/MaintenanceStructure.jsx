@@ -2,7 +2,7 @@
 // collapse, quantities, refs, indenture levels), the quantities rolled up, where a
 // part is used, and the modals that change a structure, the indenture level list,
 // import a BOM and make positions from a structure.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   addPartComponent, getMaintenanceOverview, getPartLevels, getPartStructure, importBom, isSpreadsheetFile,
@@ -12,77 +12,57 @@ import {
 import { Field, FormModal, PositionPicker, flatten } from "./MaintenanceParts.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
-  bomFormatText, bomImportSummary, bomIsIndented, levelsIn, positionsPlanSummary, qtyNumber, qtyText, treeKeys,
+  bomFormatText, bomImportSummary, bomIsIndented, levelsIn, positionsPlanSummary, qtyNumber, qtyText,
 } from "../maintenanceStructure.js";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
+import NestedList from "./ui/NestedList.jsx";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
 
 // ---- the tree ------------------------------------------------------------------------
 
-function StructureNode({ node, path, parentId, open, toggle, onEdit, onRemove }) {
-  const key = path ? `${path}/${node.id}` : node.id;
-  const kids = node.children || [];
-  const isOpen = open.has(key);
-  const editable = parentId && (onEdit || onRemove);
-  return (
-    <li>
-      <div className="maint-node">
-        {kids.length > 0 ? (
-          <button className="link maint-toggle" aria-expanded={isOpen} onClick={() => toggle(key)}
-                  aria-label={`${isOpen ? "Collapse" : "Expand"} ${node.part_number}`}>{isOpen ? "▾" : "▸"}</button>
-        ) : <span className="maint-toggle" aria-hidden="true" />}
-        {node.qty != null && <span className="maint-qty">{qtyText(node.qty)}</span>}
-        <Link className="maint-node-name" to={partLink(node.id)}>{node.part_number}</Link>
-        <span>{node.name}</span>
-        {node.level && <span className="maint-badge">{node.level}</span>}
-        {node.ref && <span className="lib-date">{node.ref}</span>}
-        {node.total != null && node.qty != null && Number(node.total) !== Number(node.qty) && (
-          <span className="lib-date">{qtyNumber(node.total)} in all</span>
-        )}
-        {node.more && <span className="lib-date">(more not shown)</span>}
-        {editable && (
-          <span className="maint-chip-actions">
-            {onEdit && <button className="crumb-link" onClick={() => onEdit({ parentId, node })}>edit</button>}
-            {onRemove && <button className="crumb-link" onClick={() => onRemove({ parentId, node })}>remove</button>}
-          </span>
-        )}
-      </div>
-      {isOpen && kids.length > 0 && (
-        <ul>{kids.map((c) => (
-          <StructureNode key={`${key}/${c.id}`} node={c} path={key} parentId={node.id} open={open} toggle={toggle}
-                         onEdit={onEdit} onRemove={onRemove} />
-        ))}</ul>
-      )}
-    </li>
-  );
-}
-
-// A structure tree, opened two levels down to start with. With onEdit / onRemove,
-// each line (below the top) can be changed from here.
-export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
-  const all = useMemo(() => treeKeys(tree), [tree]);
-  const [open, setOpen] = useState(() => new Set(all.filter((k) => k.split("/").length <= 2)));
-  const toggle = (key) => setOpen((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
-  const nodes = showTop ? [tree] : tree.children || [];
-  const path = showTop ? "" : tree.id;
+// A line of the structure: quantity, part number (opens the part), name, level, ref, the total
+// when it differs, and (with onEdit / onRemove, below the top) its edit and remove.
+const structureRow = ({ onEdit, onRemove, parentOf }) => (node, { key, primary }) => {
+  const parentId = parentOf(key);
   return (
     <>
-      {all.length > 2 && (
-        <div className="maint-row mt-0 mb-2">
-          <button className="link" onClick={() => setOpen(new Set(all))}>Expand all</button>
-          <button className="link" onClick={() => setOpen(new Set(showTop ? [tree.id] : []))}>Collapse all</button>
-        </div>
+      {node.qty != null && <span className="maint-qty">{qtyText(node.qty)}</span>}
+      <Link {...primary} className="nl-name" to={partLink(node.id)}>{node.part_number}</Link>
+      <span>{node.name}</span>
+      {node.level && <span className="maint-badge">{node.level}</span>}
+      {node.ref && <span className="lib-date">{node.ref}</span>}
+      {node.total != null && node.qty != null && Number(node.total) !== Number(node.qty) && (
+        <span className="lib-date">{qtyNumber(node.total)} in all</span>
       )}
-      <ul className="maint-tree">
-        {nodes.map((n) => (
-          <StructureNode key={n.id} node={n} path={path} parentId={showTop ? null : tree.id} open={open}
-                         toggle={toggle} onEdit={onEdit} onRemove={onRemove} />
-        ))}
-      </ul>
+      {node.more && <span className="lib-date">(more not shown)</span>}
+      {parentId && (onEdit || onRemove) && (
+        <span className="maint-chip-actions">
+          {onEdit && <button type="button" className="crumb-link" onClick={() => onEdit({ parentId, node })}>edit</button>}
+          {onRemove && <button type="button" className="crumb-link" onClick={() => onRemove({ parentId, node })}>remove</button>}
+        </span>
+      )}
     </>
+  );
+};
+
+// A structure tree, opened two levels down to start with (Expand all / Collapse all over it;
+// collapsed, the first level below the top still shows).
+// With onEdit / onRemove, each line (below the top) can be changed from here. A row's key is
+// its path of part ids, so a part used in two assemblies opens and closes in each.
+export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
+  const nodes = showTop ? [tree] : tree.children || [];
+  // The part a line sits in: the id before its own in its key (the tree's top when it isn't shown).
+  const parentOf = (key) => {
+    const ids = key.split("/");
+    return ids.length > 1 ? ids[ids.length - 2] : showTop ? null : tree.id;
+  };
+  return (
+    <NestedList nodes={nodes} label={`Structure of ${tree.part_number}`} getText={(n) => n.part_number}
+                defaultOpen={showTop ? 3 : 2} controls collapsedLevel={showTop ? 2 : 1}
+                renderRow={structureRow({ onEdit, onRemove, parentOf })} />
   );
 }
 
