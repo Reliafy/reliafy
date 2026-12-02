@@ -395,6 +395,11 @@ failure) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
 locally. summary_only gives the headline figures.
+- rbd first_failure=true, repairable: the reliability instead of the availability: the time to the first system \
+failure (a redundant block can fail and be repaired before it while its partner runs, so it lasts longer than \
+the same diagram without repairs; a series equals the non-repairable answer). Same shape and options as \
+non-repairable (curve, mttf, b_life, times, target_reliability, confidence, current_state with down blocks in \
+repair). first_failure.method: series or markov (exact, free) or simulated (Pro; quote simulation's mean range).
 - rbd with_repairs, any diagram (non-repairable, a mission's, one built from the tree): its availability with \
 every block repaired after it fails, in the long run and over period (default the mission, else a year), with \
 drivers (each block's share of the downtime) and answer. Each block's mean time to repair is repair_times \

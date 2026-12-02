@@ -4,6 +4,10 @@
 
 Needs a server on the same release.
 
+- **Time to the first system failure of a repairable diagram**: `analyse rbd` takes `first_failure` (with
+  `times`, `target_reliability`, `confidence`, `b_lives` and `current_state`, as for a non-repairable diagram):
+  the reliability instead of the availability, repairs of redundant blocks before the first failure counted.
+  `first_failure.method` says whether it's exact (`series`, `markov`) or `simulated` (Pro).
 - **Alpha factors on common-cause groups**: `change rbd_edit` `add_ccf` takes `alpha` (alpha_1 … alpha_m, one per
   member, adding up to 1) and `testing` (`staggered`, the default, or `non-staggered`) instead of `beta`.
 - **Shocks on common-cause groups**: `add_ccf` also takes `shocks` (`{rate, p}`: outside events per unit of the

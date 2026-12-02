@@ -287,6 +287,33 @@ def analyze_graph(
     )
 
 
+def first_failure_graph(
+    db,
+    graph: dict,
+    owner_id,
+    t_max: float | None = None,
+    covariates: dict | None = None,
+    band: dict | None = None,
+    current_state: dict | None = None,
+    target_reliability: float | None = None,
+    evaluate_at: float | None = None,
+    at_times=None,
+    simulation: dict | None = None,
+) -> dict:
+    """A repairable diagram's reliability: the time to its first system failure, from new or from
+    ``current_state`` (:func:`rbd_first_failure.first_failure`), resolved in ``owner_id``'s scope as
+    :func:`analyze_graph` resolves a diagram. ``simulation`` lets a diagram with no exact route be
+    simulated; None raises :class:`rbd_first_failure.NeedsSimulation` for it."""
+    from backend.services import rbd_first_failure
+
+    resolve_subsystem, resolve_model = resolvers(db, owner_id)
+    graph, covariates = bind_covariates(db, owner_id, graph, covariates)
+    return rbd_first_failure.first_failure(
+        graph, resolve_subsystem=resolve_subsystem, resolve_model=resolve_model, covariates=covariates,
+        t_max=t_max, band=band, current_state=current_state, target_reliability=target_reliability,
+        evaluate_at=evaluate_at, at_times=at_times, simulation=simulation)
+
+
 def analyze_rbd(
     db,
     rbd_id: str,

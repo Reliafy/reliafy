@@ -156,7 +156,7 @@ function AnswerAtTime({ result, t, now, survived }) {
   const shotLow = shot?.sf_lower ? interp(result.time, shot.sf_lower, Number(t)) : null;
   return (
     <div className="rbd-answer" role="status">
-      <span className="rbd-answer-name">Reliability over {a.over}</span>
+      <span className="rbd-answer-name">{result.kind === "first_failure" ? `Chance of no stoppage over ${a.over}` : `Reliability over ${a.over}`}</span>
       <span>
         <b className="rbd-answer-value">{a.reliability}</b>
         {lo != null && hi != null && band.level && (
@@ -235,6 +235,7 @@ function AsOfNote({ result, idToLabel }) {
   const unit = result.unit ? ` ${unitInText(result.unit)}` : "";
   const parts = Object.entries(result.current_state || {}).map(([id, st]) =>
     st.failed ? `${idToLabel[id] || id} failed`
+      : st.down ? `${idToLabel[id] || id} down, ${fmtLife(st.since)}${unit} into its repair`
       : st.level != null ? `${idToLabel[id] || id} at its measured wear of ${st.level}`
         : `${idToLabel[id] || id} running ${fmtLife(st.age)}${unit}`
   );
@@ -247,7 +248,8 @@ function AsOfNote({ result, idToLabel }) {
       {!parts.length
         ? "No block has an age or a failure set, so these are the figures for new equipment. Set each block's age above (a diagram built from the tree reads them from what's fitted)."
         : failed
-        ? "The system has failed: the failed blocks leave no working path."
+        ? (result.kind === "first_failure" ? "The system is down now: the blocks in repair leave no working path."
+          : "The system has failed: the failed blocks leave no working path.")
         : `Curves, lives and importance run from now (system reliability now ${fmtPctLevel(result.reliability_now ?? 1)}).`}
     </div>
   );
@@ -264,6 +266,26 @@ function JointAgesNote({ result }) {
       Condition and life {blocks.length === 1 ? "block" : "blocks"}{" "}
       {blocks.map((b) => `${b.label} (runs from age ${fmtLife(b.joint_age)}${unit})`).join(", ")}:{" "}
       {blocks.length === 1 ? "its" : "their"} reliability is from now, given {blocks.length === 1 ? "its" : "their"} readings.
+    </p>
+  );
+}
+
+// A repairable diagram's Reliability view: how the time to the first failure was worked out (exact,
+// free; or simulated, Pro, with the free quick run's note), in words, beside the answer.
+function FirstFailureMethod({ result }) {
+  const ff = result.first_failure;
+  if (!ff) return null;
+  const sim = result.simulation;
+  return (
+    <p className="rbd-bounds-note" role="note">
+      <MethodTag method={ff.exact ? "exact" : "simulated"} /> {ff.words}
+      {sim && <> From {formatNumber(sim.n_simulations)} histories{sim.quick ? ": a quick estimate" : ""}.</>}
+      {sim && sim.mean != null && sim.mean_lower != null && sim.mean_upper != null && (
+        <> Mean {sim.mean_is_lower_bound ? "at least " : ""}{formatNumber(sim.mean, { sig: 4 })} ({formatNumber(sim.mean_lower, { sig: 4 })} to{" "}
+          {formatNumber(sim.mean_upper, { sig: 4 })}{result.unit ? ` ${unitInText(result.unit)}` : ""}, {Math.round((sim.confidence || 0.9) * 100)}% two-sided, from the sampling).</>
+      )}
+      {ff.why_simulated && <> No exact route: {ff.why_simulated}</>}
+      {sim?.quick && <> <Link to="/billing">Pro runs the full simulation</Link> for a tighter estimate.</>}
     </p>
   );
 }
@@ -386,12 +408,14 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       <JointAgesNote result={result} />
       <AnswerAtTime result={result} t={t} now={now} survived={cond ? conditionalAge : 0} />
       {bounds && <p className={"rbd-bounds-note" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
+      <FirstFailureMethod result={result} />
       <DesignLife result={result} />
       <div className="params">
         <div className="stat">
           <div className="value">{fmt(result.mttf)}</div>
           <div className="name">
-            {now ? "Mean remaining life" : cond ? "Mean residual life" : "MTTF"}
+            {result.kind === "first_failure" ? `Mean time to first failure${now ? " from now" : ""}`
+              : now ? "Mean remaining life" : cond ? "Mean residual life" : "MTTF"}
             {unit ? ` (${unit})` : ""}
             {now && result.mean_residual_life && <> <MethodTag method={result.mean_residual_life.method} /></>}
           </div>
@@ -504,7 +528,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         </div>
       )}
 
-      <div className="rbd-sets">
+      {result.structure && <div className="rbd-sets">
         <div className="rbd-set">
           <div className="rbd-section-head">
             Minimal path sets
@@ -529,7 +553,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             ))}
           </ul>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -1481,7 +1505,7 @@ export function savedOn(iso) {
 // of an error for a diagram whose figures need it (no exact ones). The full
 // simulation is a paid feature; a quick, time-capped one is free a few times
 // a day (#147) — offered here when ``offer`` (the 402's) says so.
-function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick = null, running = false }) {
+function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick = null, running = false, what = "availability estimate" }) {
   const exportDiagram = () => {
     // RbdBuilder listens for this event and downloads the saved diagram as a
     // standalone SurPyval + RePyability script (free for every viewer).
@@ -1493,7 +1517,7 @@ function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick =
     <div className="card note rbd-upgrade" role="status">
       {canQuick ? (
         <p>
-          <b>Run a quick availability estimate — free.</b> This diagram's figures need the simulation. A quick
+          <b>Run a quick {what} — free.</b> This diagram's figures need the simulation. A quick
           one runs for about {seconds} s and reports how many replications it ran and how precise the estimate
           is.{" "}
           <span className="muted">
@@ -1609,6 +1633,56 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
   );
 }
 
+// The reliability view's settings: one component for both kinds of diagram, a non-repairable
+// diagram's reliability and a repairable one's Reliability view (the time to its first system
+// failure). The horizon (``horizon``: the x-axis limit, or a repairable diagram's presets and
+// Custom), the time the answer is read at, the system's age (non-repairable only: ``ageNow``),
+// the design life, the confidence band and "As of now"; then the action.
+function ReliabilityInputs({ horizon, unitLabel, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
+                             targetCheck, band, onBand, asOf, onAsOf, action, className = "" }) {
+  return (
+    <div className={"calc-controls rbd-calc-inputs" + (className ? ` ${className}` : "")}>
+      {horizon}
+      <label className="calc-t">
+        <span>{evalLabel}{unitLabel}</span>
+        <input
+          type="number" inputMode="decimal"
+          min="0"
+          max={tMax || undefined}
+          step="any"
+          value={evalT}
+          onChange={(e) => onEvalT(e.target.value)}
+        />
+      </label>
+      {ageNow && (
+        <label className="calc-t">
+          <span>Age now{unitLabel}</span>
+          <input
+            type="number" inputMode="decimal"
+            min="0"
+            step="any"
+            placeholder="0"
+            value={ageNow.value}
+            onChange={(e) => ageNow.onChange(e.target.value)}
+          />
+        </label>
+      )}
+      <PercentField label="Design life at R" title="The design life: how long system reliability stays at or above this"
+        value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />
+      <BandControls value={band} onChange={onBand} />
+      <AsOfToggle checked={asOf} onChange={onAsOf} />
+      {!asOf && action}
+    </div>
+  );
+}
+
+// A repairable diagram's two answers (inner views of the Calculator tab): the availability, and the
+// reliability, the time to the first system failure.
+const VIEWS = [
+  { value: "availability", label: "Availability", title: "How much of the time the system is up, with repairs" },
+  { value: "reliability", label: "Reliability", title: "How long until the system first goes down, and the chance it runs a time without a stoppage" },
+];
+
 // Window presets for a repairable diagram (#311), in hours.
 const WINDOW_PRESETS = [
   { id: "month", label: "1 month", hours: 730 },
@@ -1679,6 +1753,13 @@ export default function RbdCalculator({
   const [checking, setChecking] = useState(false); // validating before a calculation
   const [customWindow, setCustomWindow] = useState(false); // "Custom" chosen: its number input shows
   const [top, setTop] = useState({ pending: true }); // What to improve's top lever, for the answer card
+  // A repairable diagram's view: its availability, or its reliability (the time to the first system
+  // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
+  const [view, setView] = useState("availability");
+  const relView = !graph.repairable || view === "reliability";
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const stash = useRef({});
 
   const unitLabel = graph.unit ? ` (${unitInText(graph.unit)})` : "";
   // Calculate validates first when the diagram hasn't been checked (#300), so
@@ -1830,7 +1911,7 @@ export default function RbdCalculator({
   // The design life's target reliability (0–1), or null when blank or invalid.
   // Typed as 90 (percent.js): 0.9 is asked about, not taken as 0.9%.
   const targetCheck = readPercents("rbdDesignLife", { reliability: targetPct }).checks.reliability;
-  const target = graph.repairable ? null : targetCheck.state === "ok" ? targetCheck.fraction : null;
+  const target = !relView ? null : targetCheck.state === "ok" ? targetCheck.fraction : null;
 
   // Signature of the calculation inputs, so we can tell when the shown result
   // is out of date with the current "To" / covariate / conditional selections.
@@ -1839,16 +1920,18 @@ export default function RbdCalculator({
   // The importance measures are ranked at the time the user typed in
   // "Evaluate at t" (non-repairable); none typed, the backend's default (the
   // 90%-reliability time). An automatic value filled in by a calculation isn't sent.
-  const atSent = !graph.repairable && !evalTAuto && evalT !== "" && Number(evalT) > 0 ? Number(evalT) : null;
+  const atSent = relView && !evalTAuto && evalT !== "" && Number(evalT) > 0 ? Number(evalT) : null;
   // Download as Python (in the builder's ⋯ menu) uses the same time.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(RBD_EVALUATE_AT_EVENT, { detail: atSent }));
   }, [atSent]);
   // Repairable: the time the point availability is read at (blank or not above 0: none asked).
-  const atTimeSent = graph.repairable && atT !== "" && Number(atT) > 0 ? Number(atT) : null;
+  const atTimeSent = !relView && atT !== "" && Number(atT) > 0 ? Number(atT) : null;
+  // The Reliability view of a repairable diagram: the time to the first system failure.
+  const firstFailure = !!graph.repairable && relView;
   const inputSig = JSON.stringify({
-    t: tSent, ts: atTimeSent, s: asOf && !graph.repairable ? "" : condAge, cov: covPayload(), band: bandSig,
-    now: statePayload(), target, at: atSent,
+    t: tSent, ts: atTimeSent, s: asOf || graph.repairable ? "" : condAge, cov: covPayload(), band: relView ? bandSig : null,
+    now: statePayload(), target, at: atSent, ff: firstFailure,
   });
   const dirty = result != null && calcSig != null && inputSig !== calcSig;
 
@@ -1899,11 +1982,12 @@ export default function RbdCalculator({
     // A simulation can take a while: a token lets Cancel stop it even while
     // it computes in the request itself.
     const token = graph.repairable && (simulate || force || quick) ? runGuard.current.start() : null;
+    const ranView = view;
     const superseded = () => token != null && !runGuard.current.isCurrent(token);
     try {
       const cov = covPayload();
       // As of now replaces the whole-system "given survived to" age.
-      const sInput = asOf && !graph.repairable ? "" : condAge;
+      const sInput = asOf || graph.repairable ? "" : condAge;
       const s = sInput === "" ? null : Number(sInput);
       const now = statePayload();
       const res = await analyzeRbd(
@@ -1915,10 +1999,11 @@ export default function RbdCalculator({
         {
           rbdId: graph.repairable ? rbdId : null,
           force,
-          band: bandOn && !graph.repairable
+          band: bandOn && relView
             ? { level: band.level, b_lives: band.b_lives, times: band.times?.length ? band.times : null }
             : null,
-          ...(graph.repairable
+          ...(firstFailure ? { firstFailure: true, quick } : {}),
+          ...(!relView
             ? {
                 simulate: simulate || force || quick,
                 quick,
@@ -1933,10 +2018,11 @@ export default function RbdCalculator({
       );
       if (superseded()) return; // cancelled while it ran
       runGuard.current.finish(token);
+      if (viewRef.current !== ranView) return; // the other view was opened while it ran
       // "As of now" asked with every block left New: the figures are the new-equipment ones, and the
       // result says so rather than reading as an answer from today's ages.
-      setResult(asOf && !graph.repairable && !res?.current_state ? { ...res, as_of_all_new: true } : res);
-      setRunBand({ asked: bandOn && !graph.repairable, reason: bandOn ? null : band.on === false ? "off" : bandAuto.reason });
+      setResult(asOf && relView && !res?.current_state ? { ...res, as_of_all_new: true } : res);
+      setRunBand({ asked: bandOn && relView, reason: bandOn ? null : band.on === false ? "off" : bandAuto.reason });
       setResultSig(sentSig);
       // The blocks' states the figures are from, for the phased mission beside them.
       if (onCurrentState) onCurrentState(res.current_state || null);
@@ -1961,7 +2047,7 @@ export default function RbdCalculator({
           setEvalTAuto(true);
         }
       }
-      setCalcSig(JSON.stringify({ t: tSent, ts: atTimeSent, s: sInput, cov, band: bandSig, now, target, at: atUsed }));
+      setCalcSig(JSON.stringify({ t: tSent, ts: atTimeSent, s: sInput, cov, band: relView ? bandSig : null, now, target, at: atUsed, ff: firstFailure }));
       if (!res.job) {
         setPhase("idle");
         setBusy(null);
@@ -1969,6 +2055,7 @@ export default function RbdCalculator({
     } catch (err) {
       if (superseded()) return;
       runGuard.current.finish(token);
+      if (viewRef.current !== ranView) return;
       setBusy(null);
       if (err.status === 402 && err.code === "pro_required") {
         // A simulation-only diagram (no exact figures): the paywall — with
@@ -2059,8 +2146,10 @@ export default function RbdCalculator({
         failures = 0;
         if (view.status === "done") {
           finish();
-          // The whole payload: the simulation with the exact figures beside it.
-          setResult(view.result);
+          // The whole payload: the simulation with the exact figures beside it (kept for the
+          // Availability view when the Reliability view is open).
+          if (viewRef.current === "availability") setResult(view.result);
+          else stash.current.availability = { ...(stash.current.availability || {}), result: view.result };
           setPhase("idle");
           return;
         }
@@ -2117,6 +2206,23 @@ export default function RbdCalculator({
     autoCalc.current = false;
     calculate(false);
   }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Open the other view of a repairable diagram: each keeps its own result, so going back shows it again.
+  const switchView = (v) => {
+    if (v === view) return;
+    stash.current[view] = { result, resultSig, calcSig, runBand };
+    const back = stash.current[v] || {};
+    setResult(back.result ?? null);
+    setResultSig(back.resultSig ?? null);
+    setCalcSig(back.calcSig ?? null);
+    setRunBand(back.runBand ?? null);
+    setError(null);
+    setRetryable(null);
+    setNeedsPro(false);
+    setCapMessage(null);
+    if (phase === "calculating" && !job) setPhase("idle");
+    setView(v);
+  };
 
   const setBlockState = (id, patch) =>
     setBlockStates((prev) => ({ ...prev, [id]: { mode: "new", value: "", ...prev[id], ...patch, fromTree: false } }));
@@ -2175,6 +2281,79 @@ export default function RbdCalculator({
     </div>
   );
 
+  // The horizon of a non-repairable diagram: the x-axis limit.
+  const toInput = (
+    <label className="calc-t">
+      <span>To{unitLabel} — x-axis limit</span>
+      <input
+        type="number" inputMode="decimal"
+        min="0"
+        step="any"
+        placeholder="auto"
+        value={tMax}
+        onChange={(e) => {
+          setTMax(e.target.value);
+          setTMaxAuto(e.target.value === "");
+        }}
+      />
+    </label>
+  );
+  // A horizon typed or picked in the Reliability view is also the time the answer is read at
+  // ("the chance it runs 1 year without a stoppage"); Evaluate at t can still be changed.
+  const answerAtHorizon = (value) => {
+    if (!relView) return;
+    setEvalT(value);
+    setEvalTAuto(value === "");
+  };
+  // The horizon of a repairable diagram (#311): the presets, the long run (Auto in the Reliability
+  // view: no long run there) or Custom with one number.
+  const windowControl = (
+    <>
+      <SegmentedControl
+        label={asOf ? "Out to (from now)" : "Out to (the horizon)"}
+        showLabel
+        value={windowPreset}
+        onChange={(v) => {
+          if (v === "custom") {
+            setCustomWindow(true);
+            return;
+          }
+          setCustomWindow(false);
+          const p = WINDOW_PRESETS.find((w) => w.id === v);
+          const value = p ? String(Number((p.hours / hpu).toPrecision(6))) : "";
+          setTMax(value);
+          setTMaxAuto(!p);
+          if (p) answerAtHorizon(value);
+        }}
+        options={[
+          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.label })) : []),
+          relView
+            ? { value: "long", label: "Auto", title: "An automatic horizon, sized to the system" }
+            : { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },
+          { value: "custom", label: "Custom", title: "A horizon of your own length" },
+        ]}
+      />
+      {windowPreset === "custom" && (
+        <label className="rbd-window-custom">
+          <input
+            type="number" inputMode="decimal"
+            min="0"
+            step="any"
+            aria-label={`Horizon${unitLabel}`}
+            placeholder={autoWindow ? `auto (${autoWindow})` : "length"}
+            value={tMax === "" || tMaxAuto ? "" : tMax}
+            onChange={(e) => {
+              setTMax(e.target.value);
+              setTMaxAuto(e.target.value === "");
+              answerAtHorizon(e.target.value);
+            }}
+          />
+          {graph.unit && <span>{unitInText(graph.unit)}</span>}
+        </label>
+      )}
+    </>
+  );
+
   return (
     <div className="rbd-calc">
       {phNote && !(validation?.needs_model?.length && !checkStale) && (
@@ -2216,65 +2395,42 @@ export default function RbdCalculator({
         </div>
       )}
 
-      {!graph.repairable && (
-        <div className="calc-controls rbd-calc-inputs">
-          <label className="calc-t">
-            <span>To{unitLabel} — x-axis limit</span>
-            <input
-              type="number" inputMode="decimal"
-              min="0"
-              step="any"
-              placeholder="auto"
-              value={tMax}
-              onChange={(e) => {
-                setTMax(e.target.value);
-                setTMaxAuto(e.target.value === "");
-              }}
-            />
-          </label>
-          <label className="calc-t">
-            <span>{!asOf && Number(condAge) > 0 ? "Further time" : "Evaluate at t"}{unitLabel}</span>
-            <input
-              type="number" inputMode="decimal"
-              min="0"
-              max={tMax || undefined}
-              step="any"
-              value={evalT}
-              onChange={(e) => {
-                setEvalT(e.target.value);
-                setEvalTAuto(e.target.value === "");
-              }}
-            />
-          </label>
-          {!asOf && (
-            <label className="calc-t">
-              <span>Age now{unitLabel}</span>
-              <input
-                type="number" inputMode="decimal"
-                min="0"
-                step="any"
-                placeholder="0"
-                value={condAge}
-                onChange={(e) => setCondAge(e.target.value)}
-              />
-            </label>
-          )}
-          <PercentField label="Design life at R" title="The design life: how long system reliability stays at or above this"
-            value={targetPct} onChange={setTargetPct} check={targetCheck} placeholder="90" />
-          <BandControls value={{ ...band, on: bandOn }} onChange={setBand} />
-          <AsOfToggle checked={asOf} onChange={setAsOf} />
-          {!asOf && action}
-        </div>
+      {graph.repairable && (
+        <SegmentedControl size="sm" label="Answer" value={view} onChange={switchView} options={VIEWS} className="rbd-view-switch" />
       )}
 
-      {!graph.repairable && asOf && (
+      {relView && (
+        <ReliabilityInputs
+          horizon={graph.repairable ? windowControl : toInput}
+          className={graph.repairable ? "rbd-window" : ""}
+          unitLabel={unitLabel}
+          evalT={evalT}
+          onEvalT={(v) => {
+            setEvalT(v);
+            setEvalTAuto(v === "");
+          }}
+          evalLabel={!asOf && Number(condAge) > 0 ? "Further time" : "Evaluate at t"}
+          tMax={tMax}
+          ageNow={!asOf && !graph.repairable ? { value: condAge, onChange: setCondAge } : null}
+          targetPct={targetPct}
+          onTargetPct={setTargetPct}
+          targetCheck={targetCheck}
+          band={{ ...band, on: bandOn }}
+          onBand={setBand}
+          asOf={asOf}
+          onAsOf={setAsOf}
+          action={action}
+        />
+      )}
+
+      {relView && asOf && (
         <div className="rbd-asof">
           <AsOfPanel
             blocks={stateBlocks}
             states={blockStates}
             onChange={setBlockState}
             unitLabel={unitLabel}
-            repairable={false}
+            repairable={!!graph.repairable}
             sources={treeAges.sources}
             agesNote={treeAges.note}
           />
@@ -2288,49 +2444,13 @@ export default function RbdCalculator({
         </div>
       )}
 
-      {graph.repairable && (
+      {!relView && (
         <div className="rbd-asof">
           {/* Two questions, each with its own input (as the model pages' calculators ask them):
               "Out to" a horizon (the presets, the long run, or Custom with one number) and
               "Availability at" a time. "As of now" beside them; then the action. */}
           <div className="calc-controls rbd-calc-inputs rbd-window">
-            <SegmentedControl
-              label={asOf ? "Out to (from now)" : "Out to (the horizon)"}
-              showLabel
-              value={windowPreset}
-              onChange={(v) => {
-                if (v === "custom") {
-                  setCustomWindow(true);
-                  return;
-                }
-                setCustomWindow(false);
-                const p = WINDOW_PRESETS.find((w) => w.id === v);
-                setTMax(p ? String(Number((p.hours / hpu).toPrecision(6))) : "");
-                setTMaxAuto(!p);
-              }}
-              options={[
-                ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.label })) : []),
-                { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },
-                { value: "custom", label: "Custom", title: "A horizon of your own length" },
-              ]}
-            />
-            {windowPreset === "custom" && (
-              <label className="rbd-window-custom">
-                <input
-                  type="number" inputMode="decimal"
-                  min="0"
-                  step="any"
-                  aria-label={`Horizon${unitLabel}`}
-                  placeholder={autoWindow ? `auto (${autoWindow})` : "length"}
-                  value={tMax === "" || tMaxAuto ? "" : tMax}
-                  onChange={(e) => {
-                    setTMax(e.target.value);
-                    setTMaxAuto(e.target.value === "");
-                  }}
-                />
-                {graph.unit && <span>{unitInText(graph.unit)}</span>}
-              </label>
-            )}
+            {windowControl}
             <label className="calc-t">
               <span>Availability at t{unitLabel}</span>
               <input
@@ -2400,6 +2520,7 @@ export default function RbdCalculator({
           capMessage={capMessage}
           running={phase === "calculating"}
           onQuick={() => runCalculation(false, { quick: true })}
+          what={firstFailure ? "estimate of the time to the first failure" : "availability estimate"}
         />
       )}
 
@@ -2475,10 +2596,10 @@ export default function RbdCalculator({
           ranking={phase === "calculating"}
         />
       )}
-      {result && !stale && result.kind !== "repairable" && (
+      {result && !stale && result.kind !== "repairable" && !graph.repairable && (
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />
       )}
-      {result && !stale && result.kind !== "repairable" && result.kind !== "network" && (
+      {result && !stale && result.kind !== "repairable" && result.kind !== "network" && !graph.repairable && (
         <RbdCompareDesigns graph={graph} rbdId={rbdId} t={evalT === "" ? null : Number(evalT)} />
       )}
 

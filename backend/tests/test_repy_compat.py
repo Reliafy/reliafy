@@ -118,3 +118,13 @@ def test_a_failed_importance_pass_is_logged(monkeypatch, caplog):
     assert "Fault-tree importance measures failed" in caplog.text
     # The tree, cut sets and Fussell-Vesely still stand.
     assert all("fussell_vesely" in e["importance"] for e in res["events"])
+
+
+def test_first_failure_is_series_tells_a_series_from_a_redundant_pair():
+    unit = {"reliability": sv.Exponential.from_params([0.01]), "repairability": sv.Exponential.from_params([0.1])}
+    series = RepairableRBD([("s", "a"), ("a", "b"), ("b", "t")], {"a": dict(unit), "b": dict(unit)})
+    pair = RepairableRBD([("s", "a"), ("s", "b"), ("a", "t"), ("b", "t")], {"a": dict(unit), "b": dict(unit)})
+    assert repy_compat.first_failure_is_series(series) is True
+    assert repy_compat.first_failure_is_series(pair) is False
+    # Wear-out lives in a redundant pair: no exact route, so not "series" either.
+    assert repy_compat.first_failure_is_series(_pumps()) is False

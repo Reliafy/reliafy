@@ -596,6 +596,73 @@ def availability_payload(
     return 200, out
 
 
+#: Why the time to the first failure needs the simulation: a Pro feature, as every simulation.
+FIRST_FAILURE_PRO_MESSAGE = (
+    "The simulation runs thousands of histories: it's part of Pro. Subscribe to Pro, or download the diagram "
+    "and run it locally with RePyability."
+)
+
+
+def first_failure_payload(
+    session, ctx: AccessCtx, graph: dict, rbd, resolve_owners, *, t_max=None, covariates=None, band=None,
+    current_state=None, target_reliability=None, evaluate_at=None, at_times=None, simulate: bool | None = None,
+    quick: bool = False, surface: str = "app",
+) -> tuple[int, dict]:
+    """A repairable diagram's reliability (the time to its first system failure) as ``(status, payload)``,
+    from new or from ``current_state`` (:mod:`backend.services.rbd_first_failure`).
+
+    The exact answer (a series structure, or exponential lives and repairs) is free for everyone. A diagram
+    with no exact route needs the simulation, which is Pro: an entitled user gets it unless ``simulate`` is
+    False; without Pro, where quick runs are allowed (``surface``: the app, or MCP with
+    ``MCP_FREE_QUICK_SIMS``) ``quick`` runs the free, time-capped one (429 ``free_sim_cap`` once the day's
+    runs are used), else 402 with the reason and the quick offer. Shared by the REST endpoint and the MCP
+    server, so both apply the same gate."""
+    from backend.maintenance import rbd_tree_plan
+    from backend.services import rbd_first_failure, rbd_next_failure
+
+    if not graph.get("repairable"):
+        raise AnalysisError("The time to the first system failure is for repairable diagrams; a non-repairable "
+                            "diagram's reliability already is it.")
+    # A block standing for a position takes its planned work from the position's tasks (as availability).
+    graph, _tree = rbd_tree_plan.for_saved_rbd(ctx, rbd, graph)
+    kw = dict(t_max=t_max, covariates=covariates, band=band, current_state=current_state,
+              target_reliability=target_reliability, evaluate_at=evaluate_at, at_times=at_times)
+    try:
+        return 200, rbds_service.first_failure_graph(session, graph, resolve_owners, **kw)
+    except rbd_first_failure.NeedsSimulation as exc:
+        reason = exc.reason
+    entitled = billing_service.premium_compute_allowed(session, ctx.user)
+    quick_ok = not entitled and quick_sims_allowed(surface)
+    if simulate is False or (not entitled and not (quick and quick_ok)):
+        out = {"detail": f"{reason} {FIRST_FAILURE_PRO_MESSAGE if not entitled else ''}".strip(),
+               "code": "needs_simulation" if entitled else "pro_required", "upgrade": not entitled,
+               "needs_simulation": True, "reason": reason}
+        if quick_ok:
+            out["quick"] = free_sims_service.summary(session, ctx.uid)
+        return (422 if entitled else 402), out
+    free_day = None
+    if not entitled:
+        free_day = free_sims_service.consume(session, ctx.uid)
+        if free_day is None:
+            return 429, {"detail": free_sims_service.cap_message(), "code": "free_sim_cap", "upgrade": True,
+                         "quick": free_sims_service.summary(session, ctx.uid)}
+        opts = free_sims_service.options()
+        simulation = {"budget": opts["time_budget_s"], "quick": True,
+                      "max_n": min(opts["max_replications"] or rbd_next_failure.NEXT_FAILURE_SIMS,
+                                   rbd_next_failure.NEXT_FAILURE_SIMS)}
+    else:
+        simulation = {"budget": rbd_next_failure.NEXT_FAILURE_TIME_BUDGET, "quick": False,
+                      "max_n": rbd_next_failure.NEXT_FAILURE_SIMS}
+    try:
+        out = rbds_service.first_failure_graph(session, graph, resolve_owners, simulation=simulation, **kw)
+    except Exception:
+        free_sims_service.refund(session, ctx.uid, free_day)
+        raise
+    if free_day is not None:
+        out["free_sims"] = free_sims_service.summary(session, ctx.uid)
+    return 200, out
+
+
 def _check_times(times):
     """The times to read a repairable diagram's availability at: finite and not negative."""
     out = [float(t) for t in (times or [])]
@@ -685,6 +752,7 @@ def analyze_graph(
     run_token: str | None = Body(default=None),
     evaluate_at: float | None = Body(default=None),
     times: list[float] | None = Body(default=None, max_length=20),
+    first_failure: bool = Body(default=False),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -716,8 +784,26 @@ def analyze_graph(
     ``evaluate_at`` is the time the importance measures and the common-cause
     comparison are worked out at (default: the time the system reliability
     falls to 90%).
+
+    ``first_failure`` (repairable graphs): instead of the availability, the
+    reliability: the time to the first system failure, in the non-repairable
+    result's shape (``kind: "first_failure"``), from new or from
+    ``current_state``, with ``target_reliability``, ``evaluate_at``, ``band``
+    and ``times`` as for a non-repairable diagram (see
+    :func:`first_failure_payload`; ``quick`` runs the free quick simulation
+    where only the simulation gives it).
     """
     try:
+        if graph.get("repairable") and first_failure:
+            rbd = None
+            if rbd_id:
+                rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
+            usage_service.set_feature("rbd_first_failure")
+            status, payload = first_failure_payload(
+                session, ctx, graph, rbd, ctx.read_owners, t_max=t_max, covariates=covariates, band=band,
+                current_state=current_state, target_reliability=target_reliability, evaluate_at=evaluate_at,
+                at_times=_check_times(times), quick=quick, surface="app")
+            return JSONResponse(status_code=status, content=payload)
         if graph.get("repairable"):
             rbd = None
             if rbd_id:
