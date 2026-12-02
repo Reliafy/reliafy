@@ -44,9 +44,13 @@ def test_the_ranking_matches_the_independent_aics(best):
     assert aics == sorted(aics) and sel["candidates"][0]["delta"] == 0
     assert {c["id"]: c["k"] for c in sel["candidates"]} == {
         "crow_amsaa": 2, "hpp": 1, "cox_lewis": 2, "grp_i": 3, "grp_ii": 3, "ara": 3, "ari": 3, "g1": 3,
-        "renewal:weibull": 2, "renewal:lognormal": 2, "renewal:gamma": 2}
+        "renewal:weibull": 2, "renewal:lognormal": 2, "renewal:gamma": 2, "inflection_s": 3}
     assert {f["id"] for f in sel["left_out"]} == {"duane", "renewal:exponential", "pi_nhpp"}
-    assert sel["failed"] == []
+    # Failures coming faster: the software growth models that only fit a
+    # falling rate can't be fitted, each saying why in plain words.
+    failed = {f["id"]: f["reason"] for f in sel["failed"]}
+    assert set(failed) == {"goel_okumoto", "yamada_delayed_s", "musa_okumoto"}
+    assert all("no reliability growth" in why and "aic()" not in why for why in failed.values())
     assert "AIC" in sel["note"] and "parameters" in sel["note"]
 
 
@@ -75,7 +79,7 @@ def test_models_that_cant_fit_are_listed_with_why():
     assert set(failed) >= {"grp_i", "renewal:weibull"}
     assert "without a break" in failed["grp_i"]
     ranked = {c["id"] for c in payload["selection"]["candidates"]}
-    assert ranked == {"crow_amsaa", "hpp", "cox_lewis"}
+    assert ranked == {"crow_amsaa", "hpp", "cox_lewis", "inflection_s"}
 
 
 def test_saved_fit_best_is_the_winner_with_its_ranking_and_script(monkeypatch, tmp_path):

@@ -95,6 +95,17 @@ any new dataset, where you say how its columns are read. Then choose a model. Th
   mainly as a null model to compare against.
 - **Cox-Lewis (log-linear NHPP)** — a rate that changes by a fixed proportion
   per unit time. An alternative when the trend doesn't follow a power law.
+- **Software reliability growth: Goel-Okumoto, Yamada delayed S-shaped,
+  inflection S-shaped and Musa-Okumoto (NHPP)** — for faults found in testing
+  (software, firmware, or any test-fix programme working down a fixed stock of
+  faults). The data is the same: one row per failure found, at its test time,
+  with **When did the test end?** set to the hours tested. Crow-AMSAA keeps
+  predicting new failures for ever; Goel-Okumoto and the two S-shaped models
+  expect a finite number of faults, so they say **how many are left**.
+  Goel-Okumoto is the usual first choice (finds fastest at the start); the
+  S-shaped ones suit a campaign where finds start slowly, then pick up.
+  Musa-Okumoto expects failures to go on, only ever slower, so it gives the
+  failure rate now but no faults-left total.
 
 Two more kinds sit beside **Minimal repair**:
 
@@ -127,7 +138,10 @@ the best. It lists any model that couldn't be fitted, with why (imperfect
 repair and renewal need each system watched without a break, for example).
 It also lists the models it leaves out: Duane, which is Crow-AMSAA written
 another way, and the renewal with exponential gaps, which is the constant
-rate (HPP).
+rate (HPP). The software growth models are in the ranking too; on data with
+a falling rate, Cox-Lewis and Goel-Okumoto are the same curve written two
+ways, so they tie, and the tie goes to Goel-Okumoto, which also gives the
+faults left.
 
 You can also build one **from parameters** if you already know α and β and just
 want the calculator — handy for growth planning before you have data.
@@ -178,6 +192,18 @@ When the data names each failure's cause, the switch under the chart changes
 **All failures** to **By cause**: the MCF of each cause, with the 90% band of the
 one you pick, and each cause's own growth shape β. Often one failure mode is
 coming faster while the rest are steady.
+
+**A software growth model** adds a **Faults** card beside the chart: the
+faults **left** after the test and the number **expected in all**, each with
+its 90% two-sided range, how many were **found**, and the testing that would
+find **95% of all faults** (its 90% two-sided range from the fit's
+uncertainty). The words under it say the same, the answer first: "About 3.02
+faults are left (1 to 9.1, 90% two-sided), of 48 expected in all". The
+**Now** card gives the failure rate at the end of the test; the
+**Calculator**'s window gives the failures to expect over more testing (for
+example from 400 to 600 hours). The range on the faults left is a Wald
+range: with few faults found, or little of the levelling off seen yet, its
+upper end is too low. Musa-Okumoto shows no Faults card, and says why.
 
 **Effects** (covariate models only) gives each covariate's effect as a rate
 ratio, charted with its 90% interval and in words: "at site Inland, failures

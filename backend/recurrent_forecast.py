@@ -133,11 +133,14 @@ def _is_regression(model) -> bool:
 
 
 def nhpp_id(model) -> str | None:
-    """``crow_amsaa``, ``duane``, ``hpp`` or ``cox_lewis`` for a Poisson-
-    process fit; None otherwise."""
+    """``crow_amsaa``, ``duane``, ``hpp``, ``cox_lewis`` or a software
+    growth model's id (``goel_okumoto``, ``yamada_delayed_s``,
+    ``inflection_s``, ``musa_okumoto``) for a Poisson-process fit; None
+    otherwise."""
     name = getattr(getattr(model, "dist", None), "name", None)
     return {"Crow-AMSAA": "crow_amsaa", "Duane": "duane", "Homogeneous Poisson Process": "hpp",
-            "Cox-Lewis": "cox_lewis"}.get(name)
+            "Cox-Lewis": "cox_lewis", "Goel-Okumoto": "goel_okumoto", "Yamada delayed S-shaped": "yamada_delayed_s",
+            "Inflection S-shaped": "inflection_s", "Musa-Okumoto": "musa_okumoto"}.get(name)
 
 
 def _same_curve(model):
@@ -163,10 +166,14 @@ def _rng(seed=SEED):
 
 def _log_scaled(model) -> np.ndarray:
     """Which parameters are drawn on the log scale: the positive ones, except
-    a Cox-Lewis model's (an intercept and a slope, either sign)."""
+    a Cox-Lewis model's (an intercept and a slope, either sign) and the
+    inflection S-shaped model's ``psi`` (above -1, either sign)."""
     p = np.asarray(model.params, dtype=float)
-    if nhpp_id(model) == "cox_lewis":
+    kind = nhpp_id(model)
+    if kind == "cox_lewis":
         return np.zeros(p.size, dtype=bool)
+    if kind == "inflection_s":
+        return np.array([True, True, False])[: p.size] & (p > 0)
     return p > 0
 
 
@@ -876,8 +883,11 @@ def overhaul_range(model, cost_repair: float, cost_overhaul: float) -> dict:
 
     model = _same_curve(model)
     model_id = nhpp_id(model)
-    if model_id in (None, "hpp"):
+    if model_id in (None, "hpp", "goel_okumoto", "inflection_s", "musa_okumoto"):
         return {"ci": None, "reason": "No range: this model's rate doesn't rise, so there's no optimum to bound."}
+    if model_id == "yamada_delayed_s":
+        return {"ci": None, "reason": "No range: this model's rate rises only at the start of testing, then falls, "
+                                      "so there's no optimum to bound."}
     P = param_draws(model)
     if P is None:
         return {"ci": None, "reason": "No range: this model was built from parameters, so it has no fit "

@@ -8,7 +8,7 @@ import { formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { calculateRecurrent, recurrentFromNow, recurrentNextFailure } from "../api.js";
 import { nextFailureLines } from "../recurrentNextFailure.js";
-import { rateWords } from "../recurrentResults.js";
+import { growthCurve, rateWords } from "../recurrentResults.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { SERVICE_LEVELS } from "../sparesPlan.js";
 import { csvFileName } from "../csv.js";
@@ -86,9 +86,12 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   const nt = Number(t);
   const tMax = Math.max(gridMax, (Number.isFinite(nt) ? nt : 0) * 1.05) || 1;
 
-  // Point evaluators.
-  const mcfAt = (tv) => (analytic ? Math.pow(tv / alpha, beta) : interp(fitted.x, fitted.mcf, tv));
+  // Point evaluators. A software growth model is in closed form too, so its
+  // curve carries on past the end of the test.
+  const growth = growthCurve(r);
+  const mcfAt = (tv) => (growth ? growth.mcf(tv) : analytic ? Math.pow(tv / alpha, beta) : interp(fitted.x, fitted.mcf, tv));
   const rocofAt = (tv) => {
+    if (growth) return growth.rocof(tv);
     if (analytic) return tv > 0 ? (beta / alpha) * Math.pow(tv / alpha, beta - 1) : (beta === 1 ? 1 / alpha : null);
     // Numeric slope of the fitted MCF.
     const h = tMax / 400;

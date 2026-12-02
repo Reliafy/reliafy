@@ -9,7 +9,8 @@ prints the numbers the model page shows, at the app's levels (90% two-sided
 intervals; the demonstrated MTBF's 90% one-sided lower bound).
 
 Every saved kind is covered: the minimal-repair processes (Crow-AMSAA,
-Duane, HPP, Cox-Lewis; with observation gaps too), proportional intensity
+Duane, HPP, Cox-Lewis and the software reliability growth models; with
+observation gaps too), proportional intensity
 (covariates), the imperfect-repair models (Kijima I and II, ARA, ARI, G1)
 and a model built from typed-in parameters (rebuilt from them).
 """
@@ -27,7 +28,9 @@ from backend.services import datasets as datasets_service
 from backend.services import python_export as px
 from backend.units import unit_in_text
 
-_NHPP_CLASS = {"crow_amsaa": "CrowAMSAA", "duane": "Duane", "hpp": "HPP", "cox_lewis": "CoxLewis"}
+_NHPP_CLASS = {"crow_amsaa": "CrowAMSAA", "duane": "Duane", "hpp": "HPP", "cox_lewis": "CoxLewis",
+               "goel_okumoto": "GoelOkumoto", "yamada_delayed_s": "YamadaDelayedS", "inflection_s": "InflectionS",
+               "musa_okumoto": "MusaOkumoto"}
 _BASELINE_CLASS = {"crow_amsaa": "CrowAMSAA", "duane": "Duane", "cox_lewis": "CoxLewis"}
 
 
@@ -179,7 +182,63 @@ def _nhpp_script(doc, df: pd.DataFrame) -> str:
     else:
         lines += ["bounds_model = model"]
     lines += ["", f"MODEL_ID = {model_id!r}", f"FITTER = {cls}", *_NHPP_REPORT]
+    if model_id in rec.FINITE_FAULTS:
+        lines += [*_FAULTS_REPORT]
     return px.assemble(lines)
+
+
+_FAULTS_REPORT = '''
+
+# The faults (a software reliability growth model with a finite number of
+# them): the number expected in all (the parameter a) and how many are left
+# after testing to END, with 90% two-sided intervals (SurPyval's Wald bounds,
+# by the delta method on the log); and the testing that would find 95% of all
+# faults, its 90% two-sided range from 2,000 draws of the fitted parameters
+# (normal on the log scale for a positive parameter, seed 0), as the app's.
+# With several systems, every count is per system.
+SHARE = 0.95
+with warnings.catch_warnings(), np.errstate(all="ignore"):
+    warnings.simplefilter("ignore")
+    found_by_end = float(np.ravel(model.cif(np.array([END])))[0])
+    left = float(np.ravel(model.remaining_faults(np.array([END])))[0])
+    total = found_by_end + left
+    try:
+        left_ci = np.ravel(np.asarray(model.remaining_faults_cb(np.array([END]), alpha_ci=1 - LEVEL), dtype=float))
+    except Exception:
+        left_ci = (None, None)
+    to_share = float(np.ravel(model.inv_cif(np.array([SHARE * total])))[0])
+print_interval("Faults expected in all", total, *(intervals.get("a") or (None, None)))
+print_interval("Faults left", left, *left_ci)
+print_value("Share found by the end", found_by_end / total)
+to_ci = (None, None)
+try:
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore")
+        cov = np.asarray(model.covariance(), dtype=float)
+        p = np.asarray(model.params, dtype=float)
+        logs = p > 0
+        if MODEL_ID == "inflection_s":
+            logs[2] = False  # psi is above -1, either sign
+        J = np.where(logs, 1.0 / np.where(logs, p, 1.0), 1.0)
+        cov_t = cov * np.outer(J, J)
+        centre = np.where(logs, np.log(np.where(logs, p, 1.0)), p)
+        draws = np.random.default_rng(0).multivariate_normal(centre, (cov_t + cov_t.T) / 2.0, size=2000,
+                                                              check_valid="raise", method="eigh")
+        draws = np.where(logs, np.exp(draws), draws)
+        times = []
+        for row in draws:
+            try:
+                times.append(float(np.ravel(FITTER.from_params(list(row)).inv_cif(np.array([SHARE * row[0]])))[0]))
+            except Exception:
+                times.append(np.nan)
+    times = np.asarray(times)
+    ok = times[np.isfinite(times)]
+    if ok.size >= 0.9 * len(times):
+        to_ci = tuple(float(v) for v in np.quantile(ok, [0.05, 0.95]))
+except Exception:
+    pass
+print_interval(f"Testing to find {SHARE:.0%} of all faults", to_share, *to_ci, unit=UNIT)
+print_value("More testing than END", max(0.0, to_share - END), UNIT)'''.splitlines()
 
 
 _CROW_FIT = '''
@@ -839,6 +898,10 @@ def export_python(db, model, owners=None) -> tuple[str, str]:
     if dataset is None:
         raise FitError("This model's dataset is gone, so there's no data to put in the script.")
     df = datasets_service.load_dataframe(dataset)
+    if (spec.get("mapping") or {}).get("one_stream"):  # every row one stream: the fit's one system
+        df, mapping = rec.one_stream(df, spec["mapping"])
+        spec = {**spec, "mapping": mapping}
+        model = model.model_copy(update={"spec": spec})
     if spec.get("systems"):  # fitted to some systems only: the script's data is theirs
         df, _ = rec_systems.only_systems(df, spec.get("mapping") or {}, spec["systems"])
     if spec.get("record_end") is not None:  # a typed end of test: the column it stands for
@@ -872,7 +935,7 @@ def _with_ranking(source: str, doc, df: pd.DataFrame) -> str:
     lines = ["", "", "# ---- Fit best: every candidate fitted to the same events, ranked by AIC ----",
              "# AIC = 2k - 2 log-likelihood (k parameters); lower is better. The app's ranking.",
              "from surpyval.recurrent import ARA, ARI, CoxLewis, CrowAMSAA, GeneralizedOneRenewal, "
-             "GeneralizedRenewal, HPP",
+             "GeneralizedRenewal, GoelOkumoto, HPP, InflectionS, MusaOkumoto, YamadaDelayedS",
              *px.csv_block("BEST_EVENTS", _frame(data)), *_BEST_REPORT]
     return source.rstrip("\n") + "\n" + px.assemble(lines)
 
@@ -904,7 +967,11 @@ gx, gc = gaps_of(bx, bi, bc)
 CANDIDATES = {
     "Crow-AMSAA (NHPP)": lambda: CrowAMSAA.fit(bx, **kw),
     "Homogeneous Poisson (HPP)": lambda: HPP.fit(bx, **kw),
+    "Goel-Okumoto (NHPP)": lambda: GoelOkumoto.fit(bx, **kw),
     "Cox-Lewis (log-linear NHPP)": lambda: CoxLewis.fit(bx, **kw),
+    "Yamada delayed S-shaped (NHPP)": lambda: YamadaDelayedS.fit(bx, **kw),
+    "Inflection S-shaped (NHPP)": lambda: InflectionS.fit(bx, **kw),
+    "Musa-Okumoto (NHPP)": lambda: MusaOkumoto.fit(bx, **kw),
     "Generalised renewal (Kijima I)": lambda: GeneralizedRenewal.fit(bx, kijima="i", **kw),
     "Generalised renewal (Kijima II)": lambda: GeneralizedRenewal.fit(bx, kijima="ii", **kw),
     "Arithmetic reduction of age (ARA, last 2 repairs)": lambda: ARA.fit(bx, m=2, **kw),

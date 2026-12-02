@@ -30,18 +30,27 @@ import pandas as pd
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.services.method_labels import hides_solver_names, note_fit
 from backend.units import canonical_unit
-from surpyval.recurrent import CoxLewis, CrowAMSAA, Duane, HPP, NonParametricCounting
+from surpyval.recurrent import (
+    CoxLewis, CrowAMSAA, Duane, GoelOkumoto, HPP, InflectionS, MusaOkumoto, NonParametricCounting, YamadaDelayedS,
+)
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
 
 # Parametric recurrence models offered: the power-law (Crow-AMSAA, Duane) and
-# constant (HPP) intensities, and the Cox-Lewis log-linear intensity
-# exp(alpha + beta·t) as an alternative trend shape.
+# constant (HPP) intensities, the Cox-Lewis log-linear intensity
+# exp(alpha + beta·t) as an alternative trend shape, and the software
+# reliability growth models (Goel-Okumoto, Yamada delayed S-shaped,
+# inflection S-shaped, Musa-Okumoto): Poisson processes whose failures
+# level off as faults are found and fixed.
 MODELS = {
     "crow_amsaa": {"name": "Crow-AMSAA (NHPP)", "fitter": CrowAMSAA},
     "duane": {"name": "Duane", "fitter": Duane},
     "hpp": {"name": "Homogeneous Poisson (HPP)", "fitter": HPP},
     "cox_lewis": {"name": "Cox-Lewis (log-linear NHPP)", "fitter": CoxLewis},
+    "goel_okumoto": {"name": "Goel-Okumoto (NHPP)", "fitter": GoelOkumoto},
+    "yamada_delayed_s": {"name": "Yamada delayed S-shaped (NHPP)", "fitter": YamadaDelayedS},
+    "inflection_s": {"name": "Inflection S-shaped (NHPP)", "fitter": InflectionS},
+    "musa_okumoto": {"name": "Musa-Okumoto (NHPP)", "fitter": MusaOkumoto},
 }
 MODEL_CHOICES = list(MODELS.keys())
 # The models the (alpha = scale, beta = shape) parameter form builds: the power laws.
@@ -56,6 +65,13 @@ _GROWTH_PARAM = {
     "duane": {"param": "alpha", "symbol": "β", "what": "growth shape", "no_trend": 1.0},
     "cox_lewis": {"param": "beta", "symbol": "β", "what": "log-linear slope", "no_trend": 0.0},
 }
+# The software reliability growth models, and those of them with a finite
+# expected number of faults (``a``, where the expected failures level off):
+# Musa-Okumoto's failures go on without limit, only ever slower.
+SOFTWARE_GROWTH = ("goel_okumoto", "yamada_delayed_s", "inflection_s", "musa_okumoto")
+FINITE_FAULTS = ("goel_okumoto", "yamada_delayed_s", "inflection_s")
+#: The share of all faults the "testing to find most of them" answer is for.
+FAULT_SHARE = 0.95
 CI_LEVEL = 0.90            # parameter, ROCOF, MTBF and MCF intervals, two-sided (backend.levels)
 DEMONSTRATED_LEVEL = 0.90  # the one-sided demonstrated-MTBF bound (MIL-HDBK-189C's usual level)
 _CVM_BUDGET = 400_000      # events x bootstrap replicates for the Cramér-von Mises p-value (about 4 s)
@@ -479,7 +495,11 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
 BEST = "best"
 #: The candidates, in the order the table lists a tie: (model id, options).
 BEST_CANDIDATES = (
-    ("crow_amsaa", {}), ("hpp", {}), ("cox_lewis", {}),
+    # Goel-Okumoto before Cox-Lewis: a Cox-Lewis fit with a falling rate is the
+    # same process (exp(α + βt), β < 0, is a·b·e^(−bt)), so on such data they
+    # tie, and Goel-Okumoto also says how many faults are left.
+    ("crow_amsaa", {}), ("hpp", {}), ("goel_okumoto", {}), ("cox_lewis", {}),
+    ("yamada_delayed_s", {}), ("inflection_s", {}), ("musa_okumoto", {}),
     ("grp_i", {}), ("grp_ii", {}), ("ara", {"m": 2}), ("ari", {"m": 1}), ("g1", {}),
     ("renewal", {"dist": "weibull"}), ("renewal", {"dist": "lognormal"}), ("renewal", {"dist": "gamma"}),
 )
@@ -546,7 +566,8 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
         reasons = "; ".join(f"{f['name']}: {f['reason']}" for f in failed[:3])
         raise FitError(f"None of the repairable models could be fitted to this data ({reasons}).")
     order = {_candidate_id(m, o): j for j, (m, o) in enumerate(BEST_CANDIDATES)}
-    ranking.sort(key=lambda r: (r[BEST_CRITERION], order[r["id"]]))
+    # (AICs equal to a millionth are a tie: the same likelihood written two ways)
+    ranking.sort(key=lambda r: (round(r[BEST_CRITERION], 6), order[r["id"]]))
     top = ranking[0][BEST_CRITERION]
     for row in ranking:
         row["delta"] = row[BEST_CRITERION] - top
@@ -645,6 +666,17 @@ def _fit_nhpp(model_id: str, inputs: dict, unit: str | None = None):
         if duane_needs_twin():
             _attach_crow_twin(para, inputs)
         return para
+    if model_id in SOFTWARE_GROWTH:
+        try:
+            return fitter.fit(**inputs, unit=u)
+        except ValueError as exc:
+            if "no reliability growth" not in str(exc):
+                raise
+            what = "the expected total number of faults" if model_id in FINITE_FAULTS else "how fast the rate falls"
+            raise FitError(f"The data show no reliability growth for {MODELS[model_id]['name']} to fit: the "
+                           f"failures don't come slower as time goes on, so there's no estimate of {what}. Fit "
+                           "Crow-AMSAA or a constant rate (HPP) instead, or test for longer, until the failures "
+                           "slow.") from None
     if model_id != "crow_amsaa":
         return fitter.fit(**inputs, unit=u)
     with ignore_warnings(UserWarning):
@@ -791,7 +823,8 @@ def _power_law(model_id: str, params) -> tuple:
     was labelled "improving" and its ROCOF/MTBF were meaningless (#88).
     """
     p = np.asarray(params, dtype=float)
-    if p.size < 2 or model_id == "cox_lewis":  # HPP has no shape; Cox-Lewis isn't a power law
+    # HPP has no shape; Cox-Lewis and the software growth models aren't power laws
+    if p.size < 2 or model_id == "cox_lewis" or model_id in SOFTWARE_GROWTH:
         return None, None
     if model_id == "duane":
         shape, b = float(p[0]), float(p[1])
@@ -812,6 +845,9 @@ def fit_method(model_id: str) -> dict:
     squares line through the Duane plot, so it is the same likelihood as
     Crow-AMSAA with other parameters and its numbers match Crow-AMSAA's."""
     text = f"{MODELS[model_id]['name']}, fitted by maximum likelihood."
+    if model_id in SOFTWARE_GROWTH:
+        text = (f"{MODELS[model_id]['name']}, a software reliability growth model, fitted by maximum likelihood: "
+                "a Poisson process whose failures come slower as faults are found and fixed.")
     if model_id == "duane":
         text = ("Duane, fitted by maximum likelihood: not the classic straight line through the Duane plot "
                 "(least squares on the cumulative MTBF, whose points aren't independent). It is the same power "
@@ -883,7 +919,84 @@ def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_t
     }
     if model_id == "hpp":
         _exact_hpp(payload, inputs, params_arr, n_events, n_systems, t_end)
+    if model_id in SOFTWARE_GROWTH:
+        payload["faults"] = growth_faults(model_id, para, n_events, n_systems, t_end, cis)
     return _json_safe(payload)
+
+
+def _cb_pair(values) -> list | None:
+    a = np.asarray(values, dtype=float).ravel()
+    return [float(a[0]), float(a[1])] if a.size >= 2 and np.all(np.isfinite(a[:2])) else None
+
+
+def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: float, cis: dict) -> dict:
+    """What a software reliability growth model says about the faults: the
+    expected number in all (``total``, the model's ``a``) and how many of them
+    are left after testing to ``t_end`` (``remaining``), each with its 90%
+    two-sided interval; the share of the total found by then; and the testing
+    that would find 95% of all faults (``to_share``: the time, how much more
+    than ``t_end``, and the time's 90% two-sided range from the fit's
+    parameter draws). With several systems, every count is per system.
+
+    Musa-Okumoto expects failures without limit (only ever slower), so it has
+    no total or faults left: ``finite`` is False and ``reason`` says why. Its
+    failure rate now and the failures expected over a stretch (Calculator)
+    still apply. The bounds are Wald (delta method on the log), from
+    SurPyval's ``remaining_faults_cb``; with few faults found, or little of
+    the levelling off seen, the upper one is too low, as the note says."""
+    from backend import recurrent_forecast as rf
+    from backend.levels import Q_HIGH, Q_LOW
+
+    out: dict = {"model": model_id, "finite": model_id in FINITE_FAULTS, "at": float(t_end),
+                 "found": float(n_events) / max(n_systems, 1), "per_system": n_systems > 1,
+                 "share": FAULT_SHARE, "level": CI_LEVEL}
+    if not out["finite"]:
+        out["reason"] = ("Musa-Okumoto expects failures to go on without limit, only ever slower, so it has no "
+                         "total number of faults and none “left”. Read the failure rate now, and the "
+                         "failures to expect over more testing in the Calculator. For faults left, fit "
+                         "Goel-Okumoto or an S-shaped model.")
+        return out
+    t = np.array([float(t_end)])
+    with ignore_warnings(), np.errstate(all="ignore"):
+        expected_found = float(np.asarray(para.cif(t), dtype=float).ravel()[0])
+        remaining = float(np.asarray(para.remaining_faults(t), dtype=float).ravel()[0])
+        total = expected_found + remaining
+        try:
+            remaining_ci = _cb_pair(para.remaining_faults_cb(t, alpha_ci=1 - CI_LEVEL))
+        except Exception:  # noqa: BLE001 - no likelihood (restored without data): no interval
+            remaining_ci = None
+        target_t = float(np.asarray(para.inv_cif(np.array([FAULT_SHARE * total])), dtype=float).ravel()[0])
+    out.update({
+        "total": total, "total_ci": cis.get("a"),
+        "remaining": remaining, "remaining_ci": remaining_ci,
+        "expected_found": expected_found,
+        "share_found": expected_found / total if total > 0 else None,
+    })
+    to = {"share": FAULT_SHARE, "at": target_t if np.isfinite(target_t) else None, "ci": None}
+    if to["at"] is not None:
+        to["more"] = max(0.0, target_t - float(t_end))
+        to["reached"] = target_t <= float(t_end)
+        P = rf.param_draws(para)
+        if P is not None:
+            fitter = MODELS[model_id]["fitter"]
+            times = np.full(P.shape[0], np.nan)
+            with ignore_warnings(), np.errstate(all="ignore"):
+                for d, row in enumerate(P):
+                    try:
+                        m = fitter.from_params(list(row))
+                        times[d] = float(np.asarray(m.inv_cif(np.array([FAULT_SHARE * row[0]])),
+                                                    dtype=float).ravel()[0])
+                    except Exception:  # noqa: BLE001 - a draw outside the support
+                        continue
+            ok = times[np.isfinite(times)]
+            if ok.size >= 0.9 * P.shape[0]:
+                lo, hi = np.quantile(ok, [Q_LOW, Q_HIGH])
+                to["ci"] = [float(lo), float(hi)]
+                to["method"] = "parameter draws"
+    out["to_share"] = to
+    out["note"] = ("Wald bounds (delta method on the log, from the fit). With few faults found, or little of the "
+                   "levelling off seen yet, the upper bound on the faults left is too low.")
+    return out
 
 
 def _exact_hpp(payload: dict, inputs: dict, params, n_events: int, n_systems: int, t_end: float) -> None:

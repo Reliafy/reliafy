@@ -181,8 +181,9 @@ detectable drop for exposure_after, or power. A null exposure_after means no exp
 Repairable systems: many failures per system.
 - change model_fit_recurrent fits (and saves, unless save=false) a recurrent-event model from event histories: \
 inline times + systems (censored: 0 failure, 1 end of observation; or observed_to) or a dataset. Minimal \
-repair: crow_amsaa (default), duane, hpp, cox_lewis; covariates on the repair rate: pi_nhpp; imperfect repair: \
-grp_i / grp_ii, ara, ari, g1. windows give observation gaps; causes add each cause's growth. Fitting is Pro.
+repair: crow_amsaa (default), duane, hpp, cox_lewis; software growth (faults found in testing, one stream: \
+faults left with bounds and the testing to find 95%): goel_okumoto, yamada_delayed_s, inflection_s, musa_okumoto \
+(no total); covariates on the repair rate: pi_nhpp; imperfect repair: grp_i / grp_ii, ara, ari, g1. windows give observation gaps; causes add each cause's growth. Fitting is Pro.
 - get kind model on one: the growth shape β with its 90% interval and what it means (no verdict), ROCOF and MTBF with bounds, the \
 demonstrated MTBF's lower bound, trend and goodness-of-fit tests, and (imperfect repair) the repair \
 effectiveness and each system's next failure.
