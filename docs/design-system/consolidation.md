@@ -25,6 +25,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 ### 1. Form fields: `planned` (priority 4)
 
 - **Use:** `Field` with `TextInput` / `TextArea` / `Select` (existing), plus a `compact` size (planned). A number with a unit is always `QuantityInput`, or `InputGroup` for a non-numeric addon.
+- **Label placement (Derryn, 2 Dec 2026):** the label sits **above** its control everywhere, settings panels included; there is no label-left field layout. Dense panels use the `compact` size instead. Read-only facts in detail panels (`Panel.Facts`) keep their label on the left: they are not fields.
 - **Retire:** the field families `login-field` (used app-wide, not just at sign-in), `param-field` (RBD, fixed width), `dist-field`, `sg-field`, `rbd-cost-field`, `calc-row-label`, `ft-field`, `lsa-field`, `rsw-field`, `ds-field`, `fcd-field`; raw `<input>` and `<textarea>` in forms; `PercentField`'s own "%" suffix; the hand-made unit spans `cov-unit`, `rbd-plan-with-suffix`, `xcn-unit`.
 - **Size:** large.
 
