@@ -42,7 +42,7 @@ import { AT_TIME_NOTE, atTimeLead } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
-import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundText, timeInWords, upDownSplit } from "../rbdCalcText.js";
+import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundSentence, timeInWords, upDownSplit } from "../rbdCalcText.js";
 import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { importanceRows } from "../rbdImportance.js";
@@ -99,7 +99,7 @@ export function designLifeIsB10(result) {
   return !!dl && dl.time != null && result.blife?.b10 != null && Math.abs(dl.target - 0.9) < 1e-9;
 }
 
-// The design life (#173): "R ≥ 90% until 4,200 h (≥ 3,800 at 90%)" —
+// The design life (#173): "R ≥ 90% until 4,200 hours (at least 3,800 hours, 90% one-sided)" —
 // from new, for a further time past a survived age, or from now.
 export function DesignLife({ result }) {
   const dl = result.design_life;
@@ -121,9 +121,9 @@ export function DesignLife({ result }) {
             <b className="rbd-design-life-value">{fmtLife(dl.time)}</b>
             {unit}
           </span>
-          {iv && level && lifeBoundText(iv, level) && (
+          {iv && level && lifeBoundSentence(iv, level, result.unit) && (
             <span className="muted" title="One-sided lower bound from the fitted blocks' parameter uncertainty: at least this long, at this confidence">
-              ({lifeBoundText(iv, level)})
+              ({lifeBoundSentence(iv, level, result.unit)})
             </span>
           )}
         </>
@@ -160,15 +160,15 @@ function AnswerAtTime({ result, t, now, survived }) {
       <span>
         <b className="rbd-answer-value">{a.reliability}</b>
         {lo != null && hi != null && band.level && (
-          <span className="muted"> ({Math.round(band.level * 100)}% interval {formatReliability(lo)} to {formatReliability(hi)})</span>
+          <span className="muted"> ({formatReliability(lo)} to {formatReliability(hi)}, {Math.round(band.level * 100)}% two-sided)</span>
         )}
       </span>
       <span className="rbd-answer-words">
         {a.failure}
         {/* The failure probability's range too, from the same band (it was shown without one). */}
         {lo != null && hi != null && band.level && 1 - lo >= 1e-6 && (
-          <span className="muted"> {Math.round(band.level * 100)}% interval for the failure probability:{" "}
-            {formatProbability(1 - hi)} to {formatProbability(1 - lo)}.</span>
+          <span className="muted"> Its range: {formatProbability(1 - hi)} to {formatProbability(1 - lo)},{" "}
+            {Math.round(band.level * 100)}% two-sided.</span>
         )}
       </span>
       {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
@@ -393,7 +393,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             {unit ? ` (${unit})` : ""}
             {now && result.mean_residual_life && <> <MethodTag method={result.mean_residual_life.method} /></>}
           </div>
-          <BandInterval band={band} interval={band?.mttf} life />
+          <BandInterval band={band} interval={band?.mttf} life unit={unit} />
         </div>
         {result.blife && (
           <>
@@ -402,14 +402,14 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
               <div className="name" title={`Time${now ? " from now" : ""} by which 10% of systems have failed: the design life at R = 90%`}>
                 B10 life{now ? " from now" : ""}{unit ? ` (${unit})` : ""}
               </div>
-              <BandInterval band={band} interval={band?.blife?.b10} life />
+              <BandInterval band={band} interval={band?.blife?.b10} life unit={unit} />
             </div>
             <div className="stat">
               <div className="value">{fmt(result.blife.b50)}</div>
               <div className="name" title={`Median system life${now ? " from now" : ""} (50% failed)`}>
                 B50 life{now ? " from now" : ""}{unit ? ` (${unit})` : ""}
               </div>
-              <BandInterval band={band} interval={band?.blife?.b50} life />
+              <BandInterval band={band} interval={band?.blife?.b50} life unit={unit} />
             </div>
           </>
         )}

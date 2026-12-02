@@ -674,10 +674,14 @@ def system_band(
         }
         if times:
             at = np.asarray([float(t) for t in times], dtype=float)
-            drawn_at = UncertaintyResult(samples=_conditional(drawn, at, s, n), nominal=None, n_draws=n)
+            samples_at = _conditional(drawn, at, s, n)
+            drawn_at = UncertaintyResult(samples=samples_at, nominal=None, n_draws=n)
             lo, hi = drawn_at.interval(level)
+            # A reliability's one-sided lower bound too (the app's rule): "at least this likely to survive".
+            bound = np.percentile(samples_at, 100.0 * (1.0 - level), axis=0, method="inverted_cdf")
             out["targets"]["reliability"] = [
-                {"t": float(t), "lower": ra._f(np.asarray(lo)[i]), "upper": ra._f(np.asarray(hi)[i])}
+                {"t": float(t), "lower": ra._f(np.asarray(lo)[i]), "upper": ra._f(np.asarray(hi)[i]),
+                 "bound": ra._f(np.asarray(bound)[i]), "bound_side": LIFE_BOUND}
                 for i, t in enumerate(at)]
     return out
 

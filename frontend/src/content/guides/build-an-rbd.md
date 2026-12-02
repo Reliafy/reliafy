@@ -332,8 +332,20 @@ the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
 
 With **Confidence band** on, the MTTF, B-lives and design life each get a
-one-sided lower bound ("≥ 1,240 at 90%": at least that long, 90% sure), as on a
-model's page, and the reliability a two-sided 90% interval. The band starts on
+one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
+least that long, 90% sure), as on a model's page, and the reliability curve a
+two-sided 90% band. Say a drive train is a bearing and a motor, each fitted to
+its own lives, and a coupling from a supplier's MTBF: its B10 life is 2,657
+hours, and the B10 card adds "≥ 1,880 hours · 90% one-sided", because the
+bearing and motor fits are uncertain. The coupling, typed in by hand, is held
+fixed, and the note under the chart says so. **B-lives and reliability with
+intervals** under the chart gives the same bounds for any B-lives you type (B1,
+B10, B50 by default) and for the reliability at chosen times, which gets a
+one-sided lower bound too (at least this likely to survive).
+
+The values themselves are exact. Each bound is read off 1,000 draws of the
+fitted models' parameters, each draw worked out exactly, so a bound can move a
+little from run to run with another seed. Like the band, it's free. The band starts on
 when every block uses a saved model (a fit, a Bayesian update or a library
 record) and the diagram has 20 blocks or fewer; otherwise it starts off. Either
 way, every result says in one line under the answer which bounds it has, or why
