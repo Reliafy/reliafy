@@ -615,9 +615,6 @@ tr.field-report-open {
 }
 
 .maint-card-meta {
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
-  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 

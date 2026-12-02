@@ -102,7 +102,7 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
                     tabs={choices.map((c) => ({ id: c.id, label: c.label, title: c.words }))} />
             )}
             <div id="sp-panel" role={choices.length > 1 ? "tabpanel" : undefined} className="sp-tool">
-              <p className="sp-what">{tool.words}{from ? ` ${from}` : ""}</p>
+              <p className="sp-what text-muted sm">{tool.words}{from ? ` ${from}` : ""}</p>
               {body}
             </div>
           </>

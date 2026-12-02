@@ -323,7 +323,7 @@ function Row({ lead = null, title, meta, chips, onClick, className = "", act = n
       {lead}
       <span className="td-row-main">
         <span className="td-row-title">{title}</span>
-        {meta && <span className="td-row-meta">{meta}</span>}
+        {meta && <span className="td-row-meta text-muted xs">{meta}</span>}
       </span>
       {chips && <span className="chip-row td-row-chips">{chips}</span>}
       {act && (
@@ -861,7 +861,7 @@ export default function TreeSummary({
     <div className="td-sum">
       {!design && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}
       {row.type === "pos" && position.data?.description && (
-        <ClampLines className="td-desc" text={position.data.description} what="the description" />
+        <ClampLines className="td-desc" textClassName="text-muted" text={position.data.description} what="the description" />
       )}
       {facts || <Facts r={row} display={display} design={design} fittedFrom={row.type === "pos" ? position.data?.fitted : null}
                        fitments={row.type === "pos" && !design ? position.data?.fitments : null}

@@ -2,10 +2,9 @@
    the pane; each failure mode is a Section. */
 .optimise-pane .to-body { padding: var(--space-4) var(--space-6); overflow: auto; min-height: 0; flex: 1 1 auto;
   display: flex; flex-direction: column; gap: var(--space-4); }
-.optimise-pane .to-what { margin: 0; color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
+.optimise-pane .to-what { margin: 0; }
 .optimise-pane .to-mode { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .optimise-pane .to-line { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
-.optimise-pane .to-quiet { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .optimise-pane .to-missing { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); }
 .optimise-pane .to-moved { padding: var(--space-3); border: 1px solid var(--warning-border); border-radius: var(--radius-md);
   background: var(--warning-bg); color: var(--warning-text); }
@@ -22,4 +21,4 @@
   .optimise-pane .to-body { padding: var(--space-3) var(--space-4); }
 }
 /* A supporting task's break-even (forecast plan step 8). */
-.to-support .to-gaps { margin: var(--space-2) 0 0; padding-left: var(--space-5); color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
+.to-support .to-gaps { margin: var(--space-2) 0 0; padding-left: var(--space-5); }

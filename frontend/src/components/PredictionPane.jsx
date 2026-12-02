@@ -209,7 +209,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
                className="pred-pane">
       <div className="pred2">
         <div className="pred2-in">
-          <p className="rw-fhelp pred2-help">
+          <p className="rw-fhelp text-muted xs pred2-help">
             A parts count predicts {position.name}’s failure rate from its parts, before there’s failure data: each
             electronic part’s handbook base rate (MIL-HDBK-217F), times factors for the environment and its quality, and
             each mechanical part’s NSWC-11 model under its conditions, added up as if every part were needed. It compares

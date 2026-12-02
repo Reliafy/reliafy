@@ -440,7 +440,7 @@ export function RbdLinkModal({ position, onClose, onDone }) {
                <button type="button" onClick={save} disabled={busy || !chosen} aria-busy={busy || undefined}>{busy ? "Linking…" : "Link"}</button>
              </>
            )}>
-      <p className="rw-fhelp">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
+      <p className="rw-fhelp text-muted xs">Links a diagram to {position.name} as it is: it isn’t copied, so edits to it show here.</p>
       {list === null ? <Loading inline as="p" label="Loading diagrams…" /> : !list.length ? <EmptyState inline>No RBDs yet.</EmptyState> : (
         <div className="evidence-picker">
           <ChoiceTile size="sm" label="RBDs" value={chosen} onChange={setChosen}
@@ -481,12 +481,12 @@ export function NewRbdModal({ position, hasInside = false, hasModel = false, onC
                <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Starting…" : "Start the RBD"}</button>
              </>
            )}>
-      <p className="rw-fhelp">A new diagram for {position.name}, saved in your RBDs and linked here as its RBD. It opens beside the tree.</p>
+      <p className="rw-fhelp text-muted xs">A new diagram for {position.name}, saved in your RBDs and linked here as its RBD. It opens beside the tree.</p>
       <Field label="Kind">
         <SegmentedControl label="Kind of RBD" value={repairable ? "repairable" : "non"} onChange={(v) => setRepairable(v === "repairable")}
                           options={[{ value: "non", label: "Non-repairable" }, { value: "repairable", label: "Repairable" }]} />
       </Field>
-      <p className="rw-fhelp">{repairable
+      <p className="rw-fhelp text-muted xs">{repairable
         ? "Repairable: blocks are repaired when they fail, and the answer is availability (with maintenance read from the tree)."
         : "Non-repairable: the answer is the system's reliability and life."}</p>
       <div className="evidence-picker">
@@ -706,7 +706,7 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
                </button>
              </>
            )}>
-      <p className="rw-fhelp">
+      <p className="rw-fhelp text-muted xs">
         {link
           ? `${name || "This model"}'s parameters were typed in. Change its unit or numbers here: saving makes a new version (the earlier one is kept), which every position, RBD block and calculation that uses it takes; a mission worked out before says so until it's worked out again.`
           : `A life model from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to Models (with no data behind it, so its row says where the numbers came from) and attached to ${position.name}.`}
@@ -778,7 +778,7 @@ export function LibraryAttachModal({ position, onClose, onDone, onBind = null })
                <button type="button" onClick={save} disabled={busy || !rec || !!hrAsk.error} aria-busy={busy || undefined}>{busy ? "Attaching…" : "Attach"}</button>
              </>
            )}>
-      <p className="rw-fhelp">A published failure rate as {position.name}’s model: an exponential at the record’s mean rate, its 5–95% range as the source’s uncertainty, and the record cited.</p>
+      <p className="rw-fhelp text-muted xs">A published failure rate as {position.name}’s model: an exponential at the record’s mean rate, its 5–95% range as the source’s uncertainty, and the record cited.</p>
       <PickedRecord record={rec} onPick={() => setPicking(true)} />
       {rec && (
         <Field label="Adjust for conditions here" optional error={hrAsk.error || null}
@@ -920,7 +920,7 @@ function AttachModal({ modal, onClose, onDone }) {
                </button>
              </>
            )}>
-      <p className="rw-fhelp">
+      <p className="rw-fhelp text-muted xs">
         {kind === "assign" && <>Links a model from your library (or a sample) to {position.name}. It isn’t copied: a change in Models shows here.</>}
         {kind === "class" && <>Links the model fitted to {position.name}’s position class, pooled from every position of that class.</>}
       </p>

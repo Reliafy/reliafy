@@ -71,7 +71,7 @@ export default function CovariateBindPane({ position, binding, name = "", link =
     <TablePane title="Fix covariates" subject={position.name} phone={phone} busy={saving} headingRef={headingRef} onClose={onClose}
                className="bind-pane">
       <div className="bind">
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           {name || "The model"}, {words}, at {position.name}. Tick what’s fixed here (usually the design). What isn’t
           fixed is set where the model is used: on each block of an RBD built from the tree, or once for the whole
           diagram as its Use and Environment values.

@@ -103,11 +103,7 @@
   justify-content: space-between;
   gap: var(--space-1) var(--space-4);
 }
-.rsw-legend, .rsw-status {
-  margin: 0;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-}
+.rsw-legend, .rsw-status { margin: 0; }
 .rsw-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; }
 .rsw-legend > span { display: inline-flex; align-items: center; gap: var(--space-1); }
 .rsw-legend .rsw-ic { margin: 0; }
@@ -287,7 +283,7 @@
 .rsw-task { display: inline-flex; align-items: center; max-width: 100%; }
 .rsw-task-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rsw-blank { color: var(--text-secondary); font-style: italic; }
-.rsw-sum { color: var(--text-secondary); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; }
+.rsw-sum { overflow: hidden; text-overflow: ellipsis; }
 .rsw-todo {
   display: inline-flex;
   align-items: center;
@@ -311,7 +307,6 @@
 .rsw-ck.stale { color: var(--text-secondary); }
 .rsw-ck.supported { color: var(--success-text); }
 /* A decision with no evidence linked: quiet, not a warning. */
-.rsw-quiet { color: var(--text-secondary); }
 .rsw-c .chip { flex: none; }
 
 /* A cell being edited. */
@@ -362,8 +357,8 @@
 .rsw-decision { display: flex; flex-direction: column; gap: var(--space-2); }
 .rsw-dline { margin: 0; font-size: var(--fs-14); }
 .rsw-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); font-size: var(--fs-13); }
-.rsw-evidence p { margin: 0; flex-basis: 100%; color: var(--text-secondary); }
-p.rsw-evidence.rsw-unlinked { margin: 0; display: block; color: var(--text-secondary); }
+.rsw-evidence p { margin: 0; flex-basis: 100%; }
+p.rsw-evidence.rsw-unlinked { margin: 0; display: block; }
 .rsw-decision > button { align-self: flex-start; }
 
 /* ---- phone ---------------------------------------------------------------------- */
@@ -397,8 +392,6 @@ p.rsw-evidence.rsw-unlinked { margin: 0; display: block; color: var(--text-secon
 .rsw.phone .rsw-l2 {
   height: 20px;
   padding-right: var(--space-3);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -69,7 +69,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
 
   return (
     <div className="adj">
-      <p className="rw-fhelp">
+      <p className="rw-fhelp text-muted xs">
         A copy of {model?.name || "this model"} for conditions that are harsher or milder than the ones it came from.
         It is saved as a new model; {model?.name || "the original"} stays as it is.
       </p>

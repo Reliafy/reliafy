@@ -499,7 +499,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
             </dd></>
           )}
         </dl>
-        {!priced && <p className="rw-fhelp">{leftOut || "Costs only matter for whether the check pays for itself, not for the P-F interval."}</p>}
+        {!priced && <p className="rw-fhelp text-muted xs">{leftOut || "Costs only matter for whether the check pays for itself, not for the P-F interval."}</p>}
       </div>
     );
   }

@@ -47,7 +47,7 @@ export default function TaskOptimisePane({ task, position, phone = false, headin
     <TablePane title="Optimise" subject={task.name || "Task"} phone={phone} headingRef={headingRef} onClose={onClose}
                closeLabel="Close Optimise" className="optimise-pane">
       <div className="to-body">
-        <p className="to-what">
+        <p className="to-what text-muted sm">
           How often to do it, worked out from the life model of each failure mode it prevents.
           {t?.interval != null && <> Now every <b>{every(t.interval, t.unit)}</b>.</>}
         </p>
@@ -75,7 +75,7 @@ function SupportBreakEven({ b }) {
       <ResultSummary tone={b.break_even == null ? "caveat" : "neutral"} sentence={b.words} stats={breakEvenTiles(b)}>
         {b.interval_needs}
       </ResultSummary>
-      {(b.gaps || []).length > 0 && <ul className="to-gaps">{b.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
+      {(b.gaps || []).length > 0 && <ul className="to-gaps text-muted sm">{b.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
     </Section>
   );
 }
@@ -166,8 +166,8 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
             <p className="to-line">
               Based on{" "}
               {m.path ? <Link to={m.path}>{m.name}</Link> : <b>{m.name}</b>}
-              {modelWords(m) && <span className="to-quiet"> · {modelWords(m)}</span>}
-              {modelSource(m) && <span className="to-quiet">. {modelSource(m)}</span>}
+              {modelWords(m) && <span className="text-muted sm"> · {modelWords(m)}</span>}
+              {modelSource(m) && <span className="text-muted sm">. {modelSource(m)}</span>}
             </p>
           ) : (
             <p className="to-line to-missing" role="note">
@@ -238,7 +238,7 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
                   aria-busy={busy === "use" || undefined} title={dirty ? "Work it out again first" : undefined}>
             {busy === "use" ? "Saving…" : useLabel(row.use)}
           </button>
-          <span className="to-quiet">Sets the task&apos;s interval and saves this as the failure mode&apos;s evidence.</span>
+          <span className="text-muted sm">Sets the task&apos;s interval and saves this as the failure mode&apos;s evidence.</span>
         </div>
       )}
       {said && <p className="to-said" role="status">✓ {said}</p>}
@@ -256,7 +256,7 @@ function Answer({ row }) {
         {row.use && (
           <p className="to-words">
             {row.words}
-            {row.converted && <span className="to-quiet"> ({row.converted}.)</span>}
+            {row.converted && <span className="text-muted sm"> ({row.converted}.)</span>}
           </p>
         )}
         <ReplacementResult result={r} name={row.text} />

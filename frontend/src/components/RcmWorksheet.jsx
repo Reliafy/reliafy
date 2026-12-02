@@ -130,17 +130,17 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
       }
       {
         const own = r.sum.modes ? (r.sum.undecided
-          ? <span className="rw-sum rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
+          ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
           : r.sum.review
-          ? <span className="rw-sum rw-todo" title={`${n(r.sum.review, "decision")} inside that break${r.sum.review === 1 ? "s" : ""} the decision rules: look again`}>{formatCount(r.sum.review)} to review</span>
-          : <span className="rw-sum rw-done">All decided</span>) : null;
+          ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.review, "decision")} inside that break${r.sum.review === 1 ? "s" : ""} the decision rules: look again`}>{formatCount(r.sum.review)} to review</span>
+          : <span className="rw-sum text-muted xs rw-done">All decided</span>) : null;
         // A functional failure caused by lower ones (the Explorer): what's decided
         // below, beside its own, never added into it. Short beside its own (the
         // column is narrow); the whole words are in its tooltip.
         const bp = belowOf(r) ? belowPending(r) : false;
         const bb = belowOf(r);
         const below = bb ? (
-          <span className={"rw-sum rw-below" + (bp ? " rw-todo" : "")} title={cellTip(col, r, false)}>
+          <span className={"rw-sum text-muted xs rw-below" + (bp ? " rw-todo" : "")} title={cellTip(col, r, false)}>
             {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowDecisionText(r)}
           </span>
         ) : null;
@@ -168,7 +168,7 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
       }
       if (mode && d?.status === "unevidenced") {
         // Nothing linked yet: quiet, not a warning (most RCM is done from judgement).
-        return <span className="rw-quiet" title="No evidence linked yet"><span aria-hidden="true">–</span><span className="sr-only">No evidence linked yet</span></span>;
+        return <span className="text-muted" title="No evidence linked yet"><span aria-hidden="true">–</span><span className="sr-only">No evidence linked yet</span></span>;
       }
       if (mode) return d?.status ? <RcmStatusBadge status={d.status} kind={d.evidence_kind} /> : null;
       // One kind inside: in words ("4 to check"); more: a mark and a count each.
@@ -210,7 +210,7 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
             {more && <span className="rw-more">· {more}</span>}
           </span>
         )
-        : <span className="rw-sum">{text}</span>;
+        : <span className="rw-sum text-muted xs">{text}</span>;
     }
     case "ap": {
       // The action priority: its word in a chip (the tone says it too, never alone).
@@ -219,7 +219,7 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
         return ap ? <Chip tone={AP_TONE[ap]} className="rw-ap" title={`Action priority: ${AP_LABEL[ap]}`}>{AP_LABEL[ap]}</Chip> : null;
       }
       const text = col.text(r);
-      return text ? <span className="rw-sum" title={apWords(r.sum)}>{text}</span> : null;
+      return text ? <span className="rw-sum text-muted xs" title={apWords(r.sum)}>{text}</span> : null;
     }
     default: {
       const text = col.text(r);
@@ -228,7 +228,7 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
       const sum = !mode;
       // A column with its own tooltip (the FME(C)A's Criticality: the working, or why there's none).
       const title = col.tip ? col.tip(r) ?? text : sum && col.id === "consequence" ? consequenceWords(r) : text;
-      return <span className={sum ? "rw-sum" : "rw-txt"} title={title}>
+      return <span className={sum ? "rw-sum text-muted xs" : "rw-txt"} title={title}>
         {col.edit === "text" ? <Highlight text={text} query={query} /> : text}
       </span>;
     }
@@ -352,7 +352,7 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
              min={num && range?.min != null ? String(range.min) : undefined} max={num && range?.max != null ? String(range.max) : undefined}
              step={num ? (range?.integer ? "1" : "any") : undefined}
              onChange={(e) => { setValue(e.target.value); setRefused(null); }} onBlur={() => commit()} />
-      {col.id === "interval" && <span className="rw-unit">{d.interval_unit || "hours"}</span>}
+      {col.id === "interval" && <span className="rw-unit text-muted xs">{d.interval_unit || "hours"}</span>}
       {count && <span className={"char-count rw-count" + (count.tone ? ` ${count.tone}` : "")} aria-hidden="true">{count.text}</span>}
       {refused && (
         <Popover>
@@ -406,8 +406,8 @@ export function PhoneStatus({ r, fmea = false }) {
   }
   if (fmea) return r.sum.high ? <Chip tone="danger" className="rw-ap">{r.sum.high} high</Chip> : null;
   if (r.sum.contradicted) return <span className="rw-ck contradicted">✗{r.sum.contradicted}<span className="sr-only"> contradicted</span></span>;
-  if (r.sum.undecided) return <span className="rw-sum rw-todo">{r.sum.undecided} to decide</span>;
-  if (r.sum.review) return <span className="rw-sum rw-todo">{r.sum.review} to review</span>;
+  if (r.sum.undecided) return <span className="rw-sum text-muted xs rw-todo">{r.sum.undecided} to decide</span>;
+  if (r.sum.review) return <span className="rw-sum text-muted xs rw-todo">{r.sum.review} to review</span>;
   return null;
 }
 
@@ -653,7 +653,7 @@ export function Details({
           </>
         )}
       </div>
-      {d.status !== "unevidenced" && (d.summary || d.reason) ? <p className="rw-dwhy">{d.summary || d.reason}</p> : null}
+      {d.status !== "unevidenced" && (d.summary || d.reason) ? <p className="rw-dwhy text-muted xs">{d.summary || d.reason}</p> : null}
       {isCombination(d) && d.outcomes.some((o) => o.status) && (
         <ul className="rw-members">{d.outcomes.filter((o) => o.status).map((o, i) => <li key={`${o.outcome}:${i}`}>{memberEvidenceLine(o)}</li>)}</ul>
       )}
@@ -673,7 +673,7 @@ export function Details({
             ? <button type="button" className="link" onClick={() => onSelect(d.working.id, { notes: true })}
                       title="Open the function's notes and rationale">{d.artifact_name}</button>
             : d.artifact_link_path ? <Link to={d.artifact_link_path}>{d.artifact_name}</Link> : <span>{d.artifact_name}</span>)
-            : <span className="rw-basedon-none">{d.status === "unevidenced" ? "nothing linked yet" : "judgement (none needed)"}</span>}
+            : <span className="rw-basedon-none text-muted sm">{d.status === "unevidenced" ? "nothing linked yet" : "judgement (none needed)"}</span>}
           {d.artifact_name && d.window_words && <span className="rw-evwindow"> · only {d.window_words}</span>}
           {!readOnly && ops?.decide && (
             <> · <button type="button" className="link" aria-label={d.status === "unevidenced" ? "Link evidence…" : "Change evidence…"}
@@ -686,9 +686,9 @@ export function Details({
             : d.status ? <RcmStatusBadge status={d.status} kind={d.evidence_kind} /> : null}
         </span>
       </div>
-      {d.status !== "unevidenced" && (d.summary || d.reason) ? <p className="rw-dwhy">{d.summary || d.reason}</p> : null}
+      {d.status !== "unevidenced" && (d.summary || d.reason) ? <p className="rw-dwhy text-muted sm">{d.summary || d.reason}</p> : null}
       {isCombination(d) && d.outcomes.some((o) => o.status) && (
-        <ul className="rw-members">{d.outcomes.filter((o) => o.status).map((o, i) => <li key={`${o.outcome}:${i}`}>{memberEvidenceLine(o)}</li>)}</ul>
+        <ul className="rw-members text-muted sm">{d.outcomes.filter((o) => o.status).map((o, i) => <li key={`${o.outcome}:${i}`}>{memberEvidenceLine(o)}</li>)}</ul>
       )}
     </div>
   );
@@ -765,7 +765,7 @@ export function Details({
         {/* The note the guide promises on a decision the rules wouldn't make now (and a hidden
             mode's missing category): kept as saved, with what to look at. */}
         {r.type === "mode" && r.ref.advice && (
-          <p className={"rw-advice" + (r.ref.needs_review ? " rw-advice-review" : "")} role="note">{r.ref.advice}</p>
+          <p className={"rw-advice" + (r.ref.needs_review ? " rw-advice-review" : " text-muted xs")} role="note">{r.ref.advice}</p>
         )}
         {r.type === "mode" && ops && <ModeFailureReports modeId={r.ref.id} positionId={r.ref.position_id} />}
         {/* Notes and rationale come first among the sections, directly below the chips, the
@@ -890,13 +890,13 @@ export function Details({
             to…); said here only when the way up doesn't show it (a pinned branch, say). */}
         {r.type === "fail" && r.ref.standard?.id && !up.some((a) => a.key === r.ref.standard.id) && (
           <div className="rw-foot">
-            <p className="rw-fhelp rw-foot-note">Under the performance standard “{r.ref.standard.text}”.</p>
+            <p className="rw-fhelp text-muted xs rw-foot-note">Under the performance standard “{r.ref.standard.text}”.</p>
           </div>
         )}
         {r.type === "std" && (r.ref.legacy || checkable || (r.ref.function_has_notes && ops)) && (
           <div className="rw-foot">
             {r.ref.legacy && (
-              <p className="rw-fhelp rw-foot-note">
+              <p className="rw-fhelp text-muted xs rw-foot-note">
                 This is the function's one performance standard, as written. To make it a list (one row each, with a limit on each), pick the
                 function and use <b>Add a performance standard</b> at the end of its list, or <b>Split into performance standards…</b> when the text is several joined by “;”.
               </p>
@@ -904,7 +904,7 @@ export function Details({
             {checkable && limitOpen && (
               <Section title="Checkable limit" label="Checkable limit" className="rw-limit"
                        action={{ label: "Hide", ariaLabel: "Hide the checkable limit", onClick: () => setLimitOpen(false) }}>
-                <p className="rw-fhelp rw-sec-note">Write the limit as data so readings can be checked against it later.</p>
+                <p className="rw-fhelp text-muted xs rw-sec-note">Write the limit as data so readings can be checked against it later.</p>
                 {stdField({ col: "parameter", label: "Parameter" })}
                 <LimitGroup r={r} readOnly={readOnly} saved={saved.limit} failed={stdFailed}
                             onComparator={(c) => {
@@ -925,7 +925,7 @@ export function Details({
             {/* A standard's limit as data: folded away until it's wanted (nothing reads it yet).
                 Set already: one line saying what it reads as, with Edit…. */}
             {checkable && !limitOpen && (
-              <p className="rw-checkable">
+              <p className="rw-checkable text-muted sm">
                 {limitSet ? (
                   <>
                     <span>Checkable: {limitNow || limitWords(r.ref)}</span>
@@ -937,7 +937,7 @@ export function Details({
               </p>
             )}
             {r.ref.function_has_notes && ops && (
-              <p className="rw-fhelp rw-foot-note">
+              <p className="rw-fhelp text-muted xs rw-foot-note">
                 The working behind it is in the function's notes and rationale:{" "}
                 <button type="button" className="link" onClick={() => onSelect(r.ref.function_id, { notes: true })}>open them</button>.
               </p>
@@ -977,9 +977,9 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
   const kind = failures ? "fail" : "mode";
   return (
     <Section title={failures ? "Functional failures" : "Failure modes"} count={kids.length} className="rw-kids">
-      {status && <p className="rw-fstatus">{status}</p>}
+      {status && <p className="rw-fstatus text-muted sm">{status}</p>}
       {kids.length === 0 && !add.open && !status && (
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           {r.type === "std" && !r.ref.legacy ? "None yet. A breach of this limit, e.g. “Alkalinity below 80 ppm”."
             : r.type === "fail" ? "No failure modes of its own yet." : "None yet."}
         </p>
@@ -994,7 +994,7 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
                         title={`Show the ${LEVEL_OF[k.type].label.toLowerCase()}`}>
                   {nameOf(k) || `(${LEVEL_OF[k.type].label.toLowerCase()})`}
                 </button>
-                <span className={"rw-fhelp" + (k.type === "mode" && !k.ref.decision ? " rw-todo" : "")}>
+                <span className={"rw-fhelp text-muted xs" + (k.type === "mode" && !k.ref.decision ? " rw-todo" : "")}>
                   {k.type === "fail" ? failureSummary(k) : k.ref.decision ? decisionText(k.ref.decision) : "To decide"}
                 </span>
               </span>
@@ -1256,7 +1256,7 @@ function EvidenceDialog({ r, at = null, options, workings, ops, onClose, onDone 
                <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save"}</button>
              </>
            )}>
-      <p className="rw-fhelp">The model, analysis, history, readings, report or function notes behind this {member ? "task" : "decision"} (optional). Nothing is linked until you pick one.</p>
+      <p className="rw-fhelp text-muted xs">The model, analysis, history, readings, report or function notes behind this {member ? "task" : "decision"} (optional). Nothing is linked until you pick one.</p>
       <EvidencePicker expectedType={expected} analysisKind={analysisKind} value={value} onChange={setValue} workings={workings}
                       positionId={r.ref.position_id || null} modeId={r.ref.id || null} />
       {failed && <p className="field-error" role="alert">{failed}</p>}

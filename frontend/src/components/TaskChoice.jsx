@@ -87,7 +87,7 @@ export default function TaskChoice({
     return (
       <div className={"task-choice bare" + (className ? ` ${className}` : "")}>
         {yesNo}
-        {locked && <p className="tc-line">{locked}</p>}
+        {locked && <p className="tc-line text-muted xs">{locked}</p>}
         {noTask && <div className="tc-sub"><span className="tc-sublabel" aria-hidden="true">Instead</span>{insteadChips}</div>}
         {outcome === "rtf" && <div className="tc-sub"><span className="tc-sublabel" aria-hidden="true">Why</span>{basisChips}</div>}
       </div>

@@ -32,18 +32,18 @@ export default function RcmPositionPanel({
                 <li key={f.key}>
                   <button type="button" className="rp-fn" onClick={() => onSelect(f.key)}>
                     <span className="rp-fn-text">{f.text}</span>
-                    <span className="rp-fn-meta">
+                    <span className="rp-fn-meta text-muted sm">
                       {plural(f.standards, "performance standard")}
                       {" · "}{plural(f.failures, "functional failure")}
                       {" · "}{f.modes ? `${plural(f.modes, "failure mode")}, ${f.decided} decided` : "no failure modes yet"}
                     </span>
-                    {f.standardTexts.length > 0 && <span className="rp-fn-std">{f.standardTexts.join("; ")}</span>}
+                    {f.standardTexts.length > 0 && <span className="rp-fn-std text-muted sm">{f.standardTexts.join("; ")}</span>}
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="rw-inside">{NO_FUNCTIONS}</p>
+            <p className="rw-inside text-muted sm">{NO_FUNCTIONS}</p>
           )}
           {/* A double-click asks once (its second click is the dialog's, which ignores it). */}
           {canAdd && <button type="button" className="sm" onClick={(e) => { if (e.detail < 2) onAdd(); }}>Add function</button>}
