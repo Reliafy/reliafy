@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { taskEveryText } from "../taskEvery.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { Link } from "react-router-dom";
 import {
@@ -345,15 +346,8 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
   );
 }
 
-export function everyText(t) {
-  // A task raised by an event says what it waits for, or both when its interval runs too.
-  const event = t.trigger?.text ? `on event: ${t.trigger.text}` : "";
-  if (event && !t.trigger.with_interval) return event;
-  // A pattern says itself: "the first Saturday of every month".
-  const first = t.rule_text || `${t.interval} ${t.unit}`;
-  const timed = t.also_interval ? `${first} or ${t.also_interval} ${t.also_unit}` : first;
-  return event ? `${timed} or ${event}` : timed;
-}
+// The Every cell (taskEvery.js): "1 month", a pattern, an event.
+export const everyText = taskEveryText;
 
 // Proposed changes to the plan, each with its reason, to accept or reject.
 export function Proposals({ proposals, onDecided, showPosition = true }) {
