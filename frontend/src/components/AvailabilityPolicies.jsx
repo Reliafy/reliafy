@@ -64,20 +64,20 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
             {crews.limited ? "a failed block can wait for a crew, down, until one is free." : "never short: no repair waits."}
           </p>
           {Object.keys(crews.priorities || {}).length > 0 && (
-            <p className="muted">
+            <p className="text-muted sm">
               Priority: {Object.entries(crews.priorities).sort((a, b) => b[1] - a[1])
                 .map(([label, p]) => `${label} (${p})`).join(", ")}
             </p>
           )}
           {crews.own_repairer?.length > 0 && (
-            <p className="muted">Own repairer, one unit at a time: {crews.own_repairer.join(", ")}</p>
+            <p className="text-muted sm">Own repairer, one unit at a time: {crews.own_repairer.join(", ")}</p>
           )}
         </div>
       )}
       {renewals && (
         <div className="rbd-policy-card">
           <div className="ds-section-h">Opportunistic renewals</div>
-          <p className="muted">Early renewals at a group stop, per simulated window:{" "}
+          <p className="rbd-policy-line">Early renewals at a group stop, per simulated window:{" "}
             {Object.entries(renewals).map(([label, n]) => `${label} ${formatNumber(n)}`).join(" · ")}
           </p>
         </div>
@@ -87,7 +87,7 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
           <div className="ds-section-h">
             How the long-run values are found: {(ROUTE_LABELS[method.route] || method.route).toLowerCase()}
           </div>
-          <p className="muted rbd-policy-reason">
+          <p className="text-muted sm">
             {method.route === "refused" ? "No exact long-run values, so the simulation gives them: " : ""}
             {method.reason}
             {method.blocks?.length ? ` (${method.blocks.join(", ")})` : ""}

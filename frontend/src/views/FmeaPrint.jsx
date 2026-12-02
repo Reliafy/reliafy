@@ -49,7 +49,7 @@ export default function FmeaPrint() {
       <div className="fm-print-head">
         <div>
           <h1>{top ? top.name : "FME(C)A"}</h1>
-          <p className="muted">FME(C)A worksheet{top ? `: ${top.name} and everything inside it` : ""} · {sheet?.today || ""}</p>
+          <p className="text-muted">FME(C)A worksheet{top ? `: ${top.name} and everything inside it` : ""} · {sheet?.today || ""}</p>
         </div>
         <div className="fm-print-acts">
           <button type="button" className="secondary" onClick={() => navigate(back)}>Back</button>

@@ -457,8 +457,8 @@ function Uncertainty({ data, unit }) {
                   return (
                     <tr key={r.t}>
                       <td>{formatNumber(r.t)}</td>
-                      <td>{pct(r.availability.nominal, pd)}<div className="muted rbd-improve-iv">{pl} – {ph}</div></td>
-                      <td>{pct(r.mean_availability.nominal, md)}<div className="muted rbd-improve-iv">{ml} – {mh}</div></td>
+                      <td>{pct(r.availability.nominal, pd)}<div className="text-muted xs rbd-improve-iv">{pl} – {ph}</div></td>
+                      <td>{pct(r.mean_availability.nominal, md)}<div className="text-muted xs rbd-improve-iv">{ml} – {mh}</div></td>
                     </tr>
                   );
                 })}
@@ -473,7 +473,7 @@ function Uncertainty({ data, unit }) {
               <tbody>
                 {(data.shares || []).map((r) => (
                   <tr key={r.id}>
-                    <td><b>{r.label}</b> · {r.what}<div className="muted">{r.model}</div></td>
+                    <td><b>{r.label}</b> · {r.what}<div className="text-muted xs">{r.model}</div></td>
                     <td>{pct(Math.min(1, Math.max(0, r.first_order ?? 0)), 1)}</td>
                     <td>{pct(Math.min(1, Math.max(0, r.total ?? 0)), 1)}</td>
                   </tr>

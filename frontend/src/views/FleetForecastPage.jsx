@@ -478,10 +478,10 @@ export default function FleetForecastPage() {
           </div>
           {periodNote && <p className="text-muted mb-0" data-testid="fleet-period-note">{periodNote}</p>}
           {noUsage > 0 && (
-            <p id="fleet-usage-missing" className="text-muted fleet-alert-warn mb-0">
+            <Callout tone="warning" id="fleet-usage-missing" role={null} className="mb-0">
               Set the usage per {settingsWord}: {noUsage === items.length ? "the items have" : `${noUsage} item${noUsage === 1 ? " has" : "s have"}`} no
               own rate, so without it they don’t age and the forecast can’t count any failures.
-            </p>
+            </Callout>
           )}
 
           {!repairable && !byConditions && !single && (
@@ -565,10 +565,10 @@ export default function FleetForecastPage() {
                 : "Rates come from the usage per period and each item's own rate. Switch to “Estimated” to use rates learned from timestamped API meter readings."}
             </p>
             {settings.rate_source === "estimated" && !isCalendarUnit(settings.period_label) && (
-              <p className="text-muted fleet-alert-warn mb-0">
+              <Callout tone="warning" className="mb-0">
                 “{settings.period_label}” isn’t a calendar unit (days, weeks, months, quarters or years), so usage
                 rates can’t be estimated from API readings — items use their manual rates.
-              </p>
+              </Callout>
             )}
           </ResultDetails>
         </div>

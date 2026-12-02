@@ -52,10 +52,10 @@ function HorizonTable({ table, unit, disc }) {
             <tr key={r.endless ? "endless" : r.horizon} className={r.set ? "changed" : ""}>
               <td>
                 {horizonWords(r, unit)}
-                {r.set && <small className="muted"> (set)</small>}
-                {r.endless && <small className="muted"> (net present cost)</small>}
+                {r.set && <small className="text-muted xs"> (set)</small>}
+                {r.endless && <small className="text-muted xs"> (net present cost)</small>}
               </td>
-              {hasNew && <td>{r.endless ? <span className="muted" title="Worked out from new up to a finite horizon only">—</span> : fmtMoney(r.from_new)}</td>}
+              {hasNew && <td>{r.endless ? <span className="text-muted sm" title="Worked out from new up to a finite horizon only">—</span> : fmtMoney(r.from_new)}</td>}
               <td>{fmtMoney(r.total_cost)}</td>
             </tr>
           ))}
@@ -153,16 +153,16 @@ export function PlanEffect({ result, unit }) {
         </div>
         <div className="alt-metric" title="The system's failures with the plan, and running to failure">
           <span className="k">System failures{perTxt}</span>
-          <span className="v">{n(sys.with_plan)} <small className="muted">vs {n(sys.run_to_failure)}</small></span>
+          <span className="v">{n(sys.with_plan)} <small className="text-muted xs">vs {n(sys.run_to_failure)}</small></span>
         </div>
         <div className="alt-metric" title="Long-run unavailability with the plan, and running to failure">
           <span className="k">Unavailability</span>
-          <span className="v">{formatPercent(una.with_plan, { sig: 3 })} <small className="muted">vs {formatPercent(una.run_to_failure, { sig: 3 })}</small></span>
+          <span className="v">{formatPercent(una.with_plan, { sig: 3 })} <small className="text-muted xs">vs {formatPercent(una.run_to_failure, { sig: 3 })}</small></span>
         </div>
         {c && (
           <div className="alt-metric" title="Long-run running cost with the plan, and running to failure">
             <span className="k">Running cost{per(unit)}</span>
-            <span className="v">{fmtMoney(c.with_plan)} <small className="muted">vs {fmtMoney(c.run_to_failure)}</small></span>
+            <span className="v">{fmtMoney(c.with_plan)} <small className="text-muted xs">vs {fmtMoney(c.run_to_failure)}</small></span>
           </div>
         )}
       </div>
@@ -249,7 +249,7 @@ export default function AvailabilityCosts({ result, unit }) {
         {sim && (
           <div className="alt-metric" title={`Cost of a ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new: the mean (${simMeanExact ? "exact" : "simulated"}), and the simulated budget 9 windows in 10 stay under`}>
             <span className="k">Window cost {basisTag(simMeanExact ? "exact" : "simulation")}</span>
-            <span className="v">{fmtMoney(sim.mean)} <small className="muted">P90 {fmtMoney(sim.percentiles?.["90"])}</small></span>
+            <span className="v">{fmtMoney(sim.mean)} <small className="text-muted xs">P90 {fmtMoney(sim.percentiles?.["90"])}</small></span>
           </div>
         )}
       </div>

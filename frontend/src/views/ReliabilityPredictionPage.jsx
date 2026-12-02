@@ -15,6 +15,7 @@ import { productPath } from "../products.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./Predictions.css";
 import Loading from "../components/ui/Loading.jsx";
+import { InlineError } from "../components/ui/Callout.jsx";
 
 // A saved reliability prediction, read from its stored results (computed
 // when it was saved; Edit computes them again).
@@ -124,7 +125,7 @@ export default function ReliabilityPredictionPage() {
             </span>
           </div>
         )}
-        {sizeError && <p className="text-muted fleet-alert-warn" role="alert">{sizeError}</p>}
+        {sizeError && <InlineError>{sizeError}</InlineError>}
       </div>
     </div>
   );

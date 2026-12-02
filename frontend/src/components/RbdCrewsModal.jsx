@@ -79,7 +79,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
         <>
           <Checkbox className="rbd-instant-repair" title="A low-demand safety instrumented function: report the average probability of failure on demand (PFDavg) and the SIL band it falls in."
                     checked={safety} onChange={(e) => setSafety(e.target.checked)}
-                    label={<>This diagram is a safety function <span className="muted">— report PFDavg and its SIL</span></>} />
+                    label={<>This diagram is a safety function <span className="text-muted">— report PFDavg and its SIL</span></>} />
           {safety && !repairable && (
             <p className="text-muted">A safety function is analysed as a repairable diagram: this switches the diagram to Repairable.</p>
           )}
@@ -130,7 +130,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
                 <tbody>
                   {groups.map((g, i) => (
                     <tr key={g.name}>
-                      <td>{g.name}{!g.used && <span className="muted"> (no blocks)</span>}</td>
+                      <td>{g.name}{!g.used && <span className="text-muted sm"> (no blocks)</span>}</td>
                       <td>
                         <TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={g.setup} placeholder="—"
                                    aria-label={`Set-up cost of ${g.name}`} onChange={(e) => setGroup(i, { setup: e.target.value })} />

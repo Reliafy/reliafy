@@ -1531,9 +1531,8 @@ h6 {
   line-height: var(--lh-13);
   color: var(--text);
 }
-.rbd-unit-ask .muted { color: var(--text-secondary); }
 .rbd-unit-ask-select { min-width: 120px; }
-.rbd-builder.is-narrow .rbd-unit-ask .muted { display: none; }
+.rbd-builder.is-narrow .rbd-unit-ask .text-muted { display: none; }
 
 /* The hint says how to connect for the pointer in use: a mouse and
    keyboard, or a finger. */
@@ -4363,7 +4362,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 .ds-status-compact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
 .ds-status-pair { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); }
 .ds-status-pair .ds-status-value { overflow-wrap: anywhere; }
-.ds-next-why { color: var(--warning-text); max-width: 420px; line-height: 1.4; }
+.ds-next-why { max-width: 420px; }
 /* A phone: each row's label above its pickers. */
 @media (max-width: 720px) {
   .xcn-row { grid-template-columns: minmax(0, 1fr); }
@@ -7755,7 +7754,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
    second row rather than breaking a word. */
 .seg.picker-seg { flex-wrap: wrap; }
 .seg.picker-seg > .seg-btn { overflow-wrap: normal; }
-.alt-method-hint { font-size: var(--fs-12); }
 /* Inspection-data toggle on the new-model Data step (#237) */
 .alt-interval-toggle { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); cursor: pointer; }
 @media (max-width: 560px) {
@@ -7818,7 +7816,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-exact-note p { font-size: var(--fs-13); }
 .rbd-sim-actions { display: flex; flex-direction: column; gap: var(--space-1); }
 .rbd-sim-actions .rbd-upgrade-actions { align-items: center; }
-.rbd-sim-actions .muted { font-size: var(--fs-13); color: var(--text-secondary); }
 .rbd-routes { font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-routes ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
 .rbd-routes code { font-size: var(--fs-12); }
@@ -7888,7 +7885,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-compare-verdict.a_higher { border-left-color: var(--warning); }
 .rbd-compare-name { white-space: nowrap; }
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
-.rbd-compare-diff .muted { font-weight: 400; color: var(--text-secondary); }
 .rbd-compare-tag { display: inline-block; min-width: 16px; margin-right: var(--space-1-5); font-size: var(--fs-12); font-weight: 600; text-align: center; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
 /* "What to improve" on repairable results (#225) */
 .rbd-improve { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); min-width: 0; }
@@ -7898,11 +7894,10 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .rbd-improve-sim .text-muted { margin: 0; flex: 1 1 320px; }
 .rbd-improve-scroll :is(td, th) { vertical-align: top; }
 .rbd-improve-scroll td.rbd-improve-lever { min-width: 220px; }
-.rbd-improve-scroll td.rbd-improve-lever .muted { font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-improve-scroll .rbd-improve-rank { color: var(--text-secondary); width: 1.5em; }
 .rbd-improve-scroll tr.is-shape td { color: var(--text-secondary); }
 .rbd-improve-scroll tr.is-shape td b { font-weight: 500; }
-.rbd-improve-iv { font-size: var(--fs-12); white-space: nowrap; }
+.rbd-improve-iv { white-space: nowrap; }
 .rbd-improve-approx { color: var(--text-secondary); cursor: help; }
 .rbd-improve-cost { width: 7.5em; }
 .rbd-improve-more { align-self: flex-start; }
@@ -8341,14 +8336,12 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* The block's planned work in words; edited in the Maintenance plan (RbdMaintenancePlan.jsx). */
 .rbd-dlg-echo { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .rbd-dlg-echo.is-warn { color: var(--warning-text); }
-.modal .text-muted.is-warn { color: var(--warning-text); }
 .rbd-bounds-note { margin: var(--space-1) 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
 .rbd-vote-fix { margin-left: var(--space-2); }
 .rbd-maint-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .rbd-maint-head .seg { flex-wrap: wrap; }
 .rbd-maint-head button.link { font-size: var(--fs-13); }
 .rbd-costs-h { font-size: var(--fs-12); font-weight: 600; color: var(--text); margin-top: var(--space-1); }
-.rbd-costs-h .muted { font-weight: 400; color: var(--text-secondary); }
 /* Costs as ranges (#100) */
 .rbd-cost-label { display: flex; align-items: baseline; gap: var(--space-1-5); }
 .rbd-range-toggle {
@@ -8384,8 +8377,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-policies { display: flex; flex-direction: column; gap: var(--space-2); }
 .rbd-policy-card .ds-section-h { margin-bottom: var(--space-1); }
 .rbd-policy-line { margin: 0 0 var(--space-1); font-size: var(--fs-13); }
-.rbd-policy-card p.muted { margin: var(--space-0-5) 0; font-size: var(--fs-13); }
-.rbd-policy-reason { line-height: 1.45; }
+.rbd-policy-card p.text-muted { margin: var(--space-0-5) 0; }
 .rbd-policy-notes { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); font-size: var(--fs-13); color: var(--text-secondary); }
 /* The calculator's answer card (#311): rows of label and value on
    ResultSummary's card — availability, weakest link, best improvement; or a
@@ -8396,7 +8388,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-answer-rows { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .rbd-answer-rows > div { display: grid; grid-template-columns: 136px 1fr; gap: var(--space-3); align-items: baseline; }
 .rbd-answer-rows dt { font-size: var(--fs-13); color: var(--text-secondary); }
-.rbd-answer-rows .muted { color: var(--text-secondary); }
 .rbd-hft-note { margin-top: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rbd-answer-rows dd { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); min-width: 0; }
 .rbd-answer-rows dd b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -8455,7 +8446,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-intervals .rbd-intervals-allowed { flex: 1 1 240px; max-width: 420px; }
 .rbd-intervals-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-14); max-width: 760px; }
 .rbd-intervals-check input { margin-top: var(--space-1); flex: none; }
-.rbd-intervals .table td .muted { font-size: var(--fs-12); font-weight: 400; }
 
 /* The RBD builder's toolbar (docs/design-system/components/RbdToolbar.md): one row of
    control-sm controls (control-lg on a phone, the global touch rule). The tools on the left,
@@ -8946,7 +8936,7 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .joint-answer { border-left: 3px solid var(--accent); }
 .joint-warn { color: var(--warning); }
 .joint-params .joint-part th { padding-top: var(--space-3); font-weight: 600; }
-.joint-params td.muted { min-width: 220px; }
+.joint-params td.joint-meaning { min-width: 220px; }
 .joint-params td:first-child { min-width: 160px; }
 .joint-hr { margin: 0; padding-left: var(--space-5); }
 .joint-hr li { margin: var(--space-1) 0; }

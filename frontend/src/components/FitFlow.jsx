@@ -49,6 +49,7 @@ import { useDatasetReading } from "../useDatasetReading.js";
 import { datasetReading, detailColumns, fitFromReading, pastedReading, readingIssues } from "../datasetReading.js";
 
 import { formatDecimals } from "../format.js";
+import { InlineError } from "./ui/Callout.jsx";
 // The steps shown (``n``: the flow's own step; 2, the old column step, is gone:
 // a dataset's reading says which column is which).
 const STEPS = [{ n: 1, label: "Source" }, { n: 3, label: "Model" }, { n: 4, label: "Result" }];
@@ -698,7 +699,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         <button className="secondary" onClick={goBack} disabled={loading}>Cancel</button>
         {source === "saved" ? (
           <>
-            {!picked && !loading && <span className="text-muted ds-next-why m-0" role="status">Pick a dataset first.</span>}
+            {!picked && !loading && <InlineError as="span" warning className="ds-next-why">Pick a dataset first.</InlineError>}
             <button data-wt="fit-source-next" onClick={useSaved} disabled={!picked?.detail || loading}
                     title={picked ? undefined : "Pick a dataset first"}>
               Next
@@ -718,7 +719,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     nav = (
       <>
         <button className="secondary" onClick={goBack} disabled={loading || rd.saving}>Back</button>
-        {!rd.editing && fitWhy && <span className="text-muted ds-next-why m-0" role="status">{fitWhy}</span>}
+        {!rd.editing && fitWhy && <InlineError as="span" warning className="ds-next-why">{fitWhy}</InlineError>}
         {rd.editing ? null : bayes ? (
           <button data-wt="fit-run" onClick={onFit} disabled={loading || !!priorWanting || !mappingValid} title={priorWanting || undefined}>
             {loading ? "Fitting: about 10 seconds…" : "Fit with the prior"}

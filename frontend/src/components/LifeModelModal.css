@@ -11,9 +11,7 @@
 .rbd-block-dlg .pnl-sec .rbd-instant-repair { margin: 0; }
 .rbd-dlg-plan { align-items: flex-start; }
 .rbd-dlg-plan > p { margin: 0; }
-.rbd-dlg-plan > p.muted { font-size: var(--fs-13); line-height: var(--lh-13); }
 .rbd-dlg-plan-sum { font-size: var(--fs-14); line-height: var(--lh-14); }
 .rbd-dlg-seg-hint { margin: var(--space-1) 0 0; }
 /* A model's mean and median, as key-fact rows under its inputs. */
 .rbd-dlg-facts { margin: 0; }
-.rbd-dlg-facts .pnl-v .muted { font-weight: 400; }

@@ -385,15 +385,15 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                     <td className="lbl rbd-improve-lever">
                       <div><b>{r.block}</b> · {r.name}</div>
                       {r.change && (
-                        <div className="muted">
+                        <div className="text-muted xs">
                           {r.change[0].toUpperCase() + r.change.slice(1)}
                           {span(r, unit) ? ` (${span(r, unit)})` : ""}
                         </div>
                       )}
-                      {r.unranked && <div className="muted">{r.unranked}</div>}
+                      {r.unranked && <div className="text-muted xs">{r.unranked}</div>}
                       {editLimits && r.direction && <LimitInput row={r} unit={unit} limits={limits} setLimits={setLimits} />}
                       {!editLimits && r.limit && (
-                        <div className="muted">
+                        <div className="text-muted xs">
                           {r.limit.min != null ? `Can't go below ${formatNumber(r.limit.min)}` : `Can't go above ${formatNumber(r.limit.max)}`}
                           {leverUnit(r, unit) ? ` ${leverUnit(r, unit)}` : ""}
                         </div>
@@ -405,7 +405,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                           {signed(-a, two)}
                           {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
-                            <div className="muted rbd-improve-iv">
+                            <div className="text-muted xs rbd-improve-iv">
                               {formatBound(null, { lower: signed(-iv[1], two), upper: signed(-iv[0], two) })}
                             </div>
                           )}
@@ -415,7 +415,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                           {signed(a * 100, two)}
                           {r.effect_basis === "linear" && <span className="rbd-improve-approx" title="The slope times the step"> ≈</span>}
                           {sim && iv && (
-                            <div className="muted rbd-improve-iv">
+                            <div className="text-muted xs rbd-improve-iv">
                               {formatBound(null, { lower: signed(iv[0] * 100, two), upper: signed(iv[1] * 100, two) })}
                             </div>
                           )}

@@ -69,7 +69,6 @@
   .ft-row-main { gap: var(--space-1-5); padding: var(--space-1-5) var(--space-1); }
   .ft-mark { min-width: 30px; }
 }
-.ft-warn { color: var(--warning-text); margin: 0; }
 .ft-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .ft-row-label { font-weight: 600; overflow-wrap: anywhere; }
 .ft-row-top { font-weight: 400; color: var(--text-secondary); font-size: var(--fs-12); }

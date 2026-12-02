@@ -114,7 +114,7 @@ function Interval({ row, unit, schedule, basis = row.basis }) {
   return (
     <>
       {formatNumber(row.interval, { sig: 4 })}{u}
-      {schedule === "proof_test" && row.offset ? <div className="muted">first at {formatNumber(row.offset, { sig: 4 })}{u}</div> : null}
+      {schedule === "proof_test" && row.offset ? <div className="text-muted xs">first at {formatNumber(row.offset, { sig: 4 })}{u}</div> : null}
     </>
   );
 }
@@ -443,7 +443,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                     <tr key={r.id} className={r.changed ? "changed" : ""}>
                       <td>
                         {r.label}
-                        {r.coverage != null && <div className="muted">tests find {Math.round(r.coverage * 100)}%</div>}
+                        {r.coverage != null && <div className="text-muted xs">tests find {Math.round(r.coverage * 100)}%</div>}
                       </td>
                       <td><Interval row={{ interval: r.interval_now, offset: r.offset_now }} unit={unit} schedule={kind} basis={r.basis} /></td>
                       {showTogether && <td>{t ? <Interval row={t} unit={unit} schedule={kind} basis={r.basis} /> : "—"}</td>}
@@ -453,10 +453,10 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 })}
                 {fixedRows.map((r) => (
                   <tr key={r.id} className="is-fixed">
-                    <td>{r.label}<div className="muted">kept as drawn</div></td>
+                    <td>{r.label}<div className="text-muted xs">kept as drawn</div></td>
                     <td><Interval row={r} unit={unit} schedule={kind} /></td>
-                    {showTogether && <td className="muted">kept</td>}
-                    <td className="muted">kept</td>
+                    {showTogether && <td className="text-muted sm">kept</td>}
+                    <td className="text-muted sm">kept</td>
                   </tr>
                 ))}
               </tbody>
@@ -497,7 +497,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                     {waits && (
                       <td>
                         {pct(simFig?.availability)}
-                        {simFig?.lower != null && <div className="muted">{pct(simFig.lower)} – {pct(simFig.upper)}</div>}
+                        {simFig?.lower != null && <div className="text-muted xs">{pct(simFig.lower)} – {pct(simFig.upper)}</div>}
                       </td>
                     )}
                   </tr>

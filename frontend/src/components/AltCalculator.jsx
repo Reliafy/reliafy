@@ -299,7 +299,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                   options={FUNCS.map((f) => ({ value: f.id, label: f.label }))}
                 />
                 {bounds && (
-                  <span className="muted alt-band-note">
+                  <span className="text-muted xs">
                     {bounds.method_name} bounds{bounds.n_boot ? ` (${bounds.n_boot} refits)` : ""}: band two-sided {levelText}
                     {" "}on {active === "ff" ? "F(t)" : "R(t)"}; B-life and mission figures one-sided {levelText} lower bounds.
                   </span>
@@ -324,7 +324,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                          onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
             </Field>
           ))}
-          {inKelvin && <p className="muted alt-use-kelvin">{inKelvin}: the model is fitted in kelvin.</p>}
+          {inKelvin && <p className="text-muted sm">{inKelvin}: the model is fitted in kelvin.</p>}
           <Checkbox className="alt-ref-toggle" checked={st.refOn} onChange={(e) => set({ refOn: e.target.checked })}
                     label="Acceleration factor against a reference" />
           {st.refOn && stresses.map((s, j) => (
@@ -356,7 +356,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 value: x.id, title: x.hint, label: x.id === "bootstrap" ? <>{x.label}<ProTag /></> : x.label,
               }))}
             />
-            <span className="muted alt-method-hint">
+            <span className="text-muted xs">
               {METHODS.find((x) => x.id === st.method)?.hint}
               {!methods.includes("bootstrap") && interval && " · Bootstrap bounds aren't available for inspection (interval) data."}
             </span>
@@ -371,7 +371,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 <tbody>
                   {bounds.coefficients.map((c) => (
                     <tr key={c.name}>
-                      <td>{c.name} <span className="muted">({c.kind === "shape" ? "shape" : "life-stress"})</span></td>
+                      <td>{c.name} <span className="text-muted sm">({c.kind === "shape" ? "shape" : "life-stress"})</span></td>
                       <td>{fmt(c.value)}</td>
                       <td>{c.ci ? formatRange(c.ci[0], c.ci[1], fmt) : "—"}</td>
                     </tr>

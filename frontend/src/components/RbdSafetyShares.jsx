@@ -72,10 +72,10 @@ export default function RbdSafetyShares({ shares }) {
         </table>
       </ScrollCue>
       {!hasPfd && shares.pfd_share_reason && (
-        <p className="rbd-details-p muted">No share of the PFDavg: {shares.pfd_share_reason}</p>
+        <p className="text-muted sm m-0">No share of the PFDavg: {shares.pfd_share_reason}</p>
       )}
       {!hasFail && shares.failure_share_reason && (
-        <p className="rbd-details-p muted">No share of the dangerous failures: {shares.failure_share_reason}</p>
+        <p className="text-muted sm m-0">No share of the dangerous failures: {shares.failure_share_reason}</p>
       )}
     </div>
   );

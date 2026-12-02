@@ -9,6 +9,8 @@ import { degradationInducedLife } from "../api.js";
 import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
 import { routesVerdict } from "../degradationFrame.js";
 import { unitInText } from "./unitText.js";
+import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The degradation model's induced life, a check on its Diagnostics tab: the
 // failure-time distribution the path model itself implies (Lu-Meeker: path
@@ -156,8 +158,8 @@ export function InducedLifeCard({ induced, unit }) {
         data.mean != null && !(data.prob_never_fails > 0) && { key: "mean", label: "Mean life", value: `${formatNumber(data.mean)}${u}` },
         data.prob_never_fails > 0 && { key: "never", label: "Never reach the threshold", value: formatPercent(data.prob_never_fails) },
       ]} />
-      {busy && <p className="text-muted sm mf-pad">Working…</p>}
-      {error && <p className="text-muted sm mf-pad" role="alert">{error}</p>}
+      {busy && <Loading inline as="p" label="Working…" className="mf-pad" />}
+      {error && <InlineError className="mf-pad">{error}</InlineError>}
     </Panel>
   );
 }

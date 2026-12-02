@@ -155,7 +155,6 @@
   color: var(--text);
 }
 .ds-file-line .ds-file-name { font-weight: 600; overflow-wrap: anywhere; }
-.ds-file-line .muted { color: var(--text-secondary); }
 /* How number columns with thousands separators or decimal commas were read (under the preview). */
 .ds-number-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
 /* Form entry: a Field over each list, its count at the label's end. */

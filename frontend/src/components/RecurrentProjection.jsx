@@ -10,7 +10,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatNumber, formatPlain } from "../format.js";
-import Callout from "./ui/Callout.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 
 const fmt = (v, d = 4) =>
@@ -188,10 +188,10 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
             {!view.available && <p className="text-muted sm mf-pad">{view.reason}</p>}
             {view.available && view.reason && <p className="text-muted sm mf-pad">{view.reason}</p>}
             {unlabelled && (
-              <p className="text-muted sm fleet-alert-warn mf-pad">
+              <InlineError warning role={null} className="mf-pad">
                 {unlabelled.failures} failure{unlabelled.failures === 1 ? " has" : "s have"} no mode: every failure
                 needs one to project growth.
-              </p>
+              </InlineError>
             )}
             {(badFef || saved != null) && (
               <p className="text-muted sm mf-pad" role="status">

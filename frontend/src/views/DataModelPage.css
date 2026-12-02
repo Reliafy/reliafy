@@ -20,7 +20,7 @@
   color: var(--text-secondary);
   cursor: pointer;
 }
-.dm-search-result { min-height: 1.2em; margin: var(--space-1) 0 0; font-size: var(--fs-12); }
+.dm-search-result { min-height: 1.2em; margin: var(--space-1) 0 0; }
 .dm-note {
   margin: var(--space-2) 0 0;
   padding: var(--space-2) var(--space-3);
@@ -29,7 +29,7 @@
   border-radius: var(--radius-md);
   font-size: var(--fs-13);
 }
-.dm-updated { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
+.dm-updated { margin: var(--space-2) 0 0; }
 
 .dm-legend {
   display: flex;
@@ -89,7 +89,7 @@
   font-size: var(--fs-13);
   pointer-events: none;
 }
-.dm-hint { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
+.dm-hint { margin: var(--space-2) 0 0; }
 
 /* The table view: the shared table (src/table.css); a search hit is
    is-highlighted, the picked row is-selected. Its cells stay on one line. */

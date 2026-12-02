@@ -23,6 +23,7 @@ import RbdDegradingStages from "./RbdDegradingStages.jsx";
 import { isDegrading } from "../rbdDegrading.js";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { startChanceValue, startPctError } from "../rbdStartChance.js";
 import { CountField, countError } from "./CountModal.jsx";
@@ -43,7 +44,7 @@ export function MeanEcho({ model, unit, label = "Mean" }) {
   const text = (x) => (
     <>
       {formatNumber(x)}{u}
-      {factor != null && <span className="muted"> ({formatNumber(x * factor)}{v})</span>}
+      {factor != null && <span className="text-muted sm"> ({formatNumber(x * factor)}{v})</span>}
     </>
   );
   // The figures as the Panel's key-fact rows (label left, value right), not a line of text.
@@ -179,11 +180,11 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const u = unit ? ` ${unitAbbr(unit) || unit}` : "";
   const footer = rateAsk ? (
     <>
-      <span className="text-muted sm is-warn" role="alert">
-        ! A failure rate of {formatPlain(rateAsk.value)} per {unit ? singular(unit) : "unit of time"} is a mean life of{" "}
+      <InlineError as="span" warning role="alert">
+        A failure rate of {formatPlain(rateAsk.value)} per {unit ? singular(unit) : "unit of time"} is a mean life of{" "}
         {formatPlain(1 / rateAsk.value)}{u}. Save it as it is? (Right for a rate in days or years; for an
         MTBF of {formatPlain(rateAsk.value)}{u}, go back and use “Enter {formatPlain(rateAsk.value)} as the mean life”.)
-      </span>
+      </InlineError>
       <div className="row m-0">
         <button className="secondary" onClick={() => setRateAsk(null)}>Go back</button>
         <button onClick={() => { setRateOkFor(rateAsk.value); setRateAsk(null); onSubmit(payload()); }}>Save this rate</button>
@@ -225,7 +226,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       <p className="rbd-dlg-plan-sum">
         {[fromTree.summary, ...planLines.slice(1)].join(" · ")}
       </p>
-      <p className="muted">{fromTree.source}.</p>
+      <p className="text-muted sm">{fromTree.source}.</p>
       <Link to={fromTree.editPath} onClick={(e) => { onTreeLink?.(e, fromTree.editPath); onClose?.(); }}>
         {fromTree.editLabel}
       </Link>
@@ -243,7 +244,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
           Edit in the plan
         </button>
       ) : (
-        <p className="muted">Set in the diagram’s Maintenance plan.</p>
+        <p className="text-muted sm">Set in the diagram’s Maintenance plan.</p>
       )}
     </Panel.Section>
   );
@@ -261,7 +262,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         <Panel.Section>
           <Checkbox className="rbd-never-fails" checked={neverFails} onChange={(e) => setNeverFails(e.target.checked)}
                     title="For structure such as a frame, a base or a housing: it needs no life model or repair time, and the system never fails or goes down because of it."
-                    label={<>Never fails <span className="muted">— leave it out of the model (a frame, a base)</span></>} />
+                    label={<>Never fails <span className="text-muted">— leave it out of the model (a frame, a base)</span></>} />
           {neverFails && (
             <p className="text-muted m-0">
               It counts as always working: no life model{repairable ? " or repair time" : ""} is needed, and it never brings
@@ -288,7 +289,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                       setDegrading(e.target.checked);
                       setModel(e.target.checked ? null : isDegrading(initial?.model) ? null : initial?.model ?? null);
                     }}
-                    label={<>Degrades in stages <span className="muted">— each with its own capacity, before it fails</span></>} />
+                    label={<>Degrades in stages <span className="text-muted">— each with its own capacity, before it fails</span></>} />
         )}
         {!mixture && !keepBound && !degrading && (
           <>
@@ -318,7 +319,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         <Panel.Section title="Repair" fold={false}>
           <Checkbox className="rbd-instant-repair" title="Parts swapped much faster than the timescale you're studying, or no repair-time data: the block still fails and costs, but is never down."
                     checked={instant} onChange={(e) => setInstant(e.target.checked)}
-                    label={<>Repaired instantly <span className="muted">— still fails and costs, never down</span></>} />
+                    label={<>Repaired instantly <span className="text-muted">— still fails and costs, never down</span></>} />
           {!instant && (
             <>
               <ModelPicker

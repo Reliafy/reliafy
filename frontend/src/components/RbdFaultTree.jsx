@@ -505,7 +505,7 @@ function CommonCause({ result }) {
             <span className="ft-cc-badge">CC</span>
             <span>
               <b>{g.members.join(", ")}</b>
-              {g.path?.length ? <span className="muted"> (in {g.path.join(" › ")})</span> : null} fail together by
+              {g.path?.length ? <span className="text-muted"> (in {g.path.join(" › ")})</span> : null} fail together by
               their shared cause with P = {fmtP(g.probability)} (β = {formatPercent(g.beta)}, {g.basis} basis). Cut sets holding it
               carry <b>{fmtPct(g.share)}</b> of the top event.
             </span>

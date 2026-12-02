@@ -22,7 +22,7 @@ export default function PlannedPage({ id }) {
       <SectionHeader section={page.section} title={page.title} purpose={page.purpose} />
       <div className="card">
         <p><span className="chip">Preview</span> This page is a placeholder so the menu's structure can be tried. Nothing here works yet.</p>
-        <p className="muted">What it will hold:</p>
+        <p>What it will hold:</p>
         <ul>
           {page.will.map((w) => <li key={w}>{w}</li>)}
         </ul>

@@ -109,7 +109,7 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
     <div className="rbd-mix">
       <Checkbox className="rbd-instant-repair" title="Some units fail early (a weak batch, say) and the rest wear out: two failure modes, each with its own life."
                 checked={on} onChange={(e) => onToggle(e.target.checked)}
-                label={<>Two failure modes <span className="muted">— a mixture, e.g. early failures and wear-out</span></>} />
+                label={<>Two failure modes <span className="text-muted">— a mixture, e.g. early failures and wear-out</span></>} />
       {on && (
         <>
           <Field label="Distribution of each mode" size="compact">

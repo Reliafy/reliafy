@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ColumnMapper from "./ColumnMapper.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 const ROWS = ["i", "x", "m"];
 const WORDS = {
@@ -45,7 +46,7 @@ export default function MeasurementsReadingChange({ name, columns, facts = {}, v
       <ErrorNotice error={error} />
       <div className="row reading-change-foot m-0">
         <button type="button" className="secondary" onClick={onCancel} disabled={saving}>Cancel</button>
-        {waiting && <span className="text-muted ds-next-why m-0" role="status">{waiting}</span>}
+        {waiting && <InlineError as="span" warning className="ds-next-why">{waiting}</InlineError>}
         <button type="button" onClick={() => onKeep({ ...draft, source: "saved" })} disabled={!!waiting || saving}>
           {saving ? "Saving…" : readOnly ? "Use this reading" : "Save the reading"}
         </button>

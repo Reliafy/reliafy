@@ -9,7 +9,7 @@ import { Radio } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDecimals } from "../format.js";
-import Callout from "./ui/Callout.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 const TrashIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -151,10 +151,10 @@ export default function FleetAlertsCard({ fleetId, version }) {
                   {!rule.mine && " · set by a teammate"}
                 </div>
                 {rule.truncated && (
-                  <div className="text-muted fleet-alert-warn">
+                  <InlineError as="div" warning role={null}>
                     The horizon is now {periodsText(data.periods, label)} — shorter than this window, so it's
                     checked over the {label} available.
-                  </div>
+                  </InlineError>
                 )}
               </div>
               <Switch className="fleet-alert-toggle" checked={rule.enabled} onChange={() => onToggle(rule)}

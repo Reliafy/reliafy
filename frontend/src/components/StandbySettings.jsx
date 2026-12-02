@@ -10,6 +10,7 @@ import "./RbdBlockOptions.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The standby settings of a standby block (#84, #363: standby as plants run
 // it): how many units run (k), how many spares, how they wait (cold, warm at
@@ -184,13 +185,13 @@ export default function StandbySettings({ initial, model, repairable = false, un
               Worked out {route.route === "exact" ? "exactly" : "numerically"} — free.
             </p>
           )}
-          {route.route === "error" && <p className="text-muted rbd-limit">{route.reason}</p>}
+          {route.route === "error" && <InlineError warning>{route.reason}</InlineError>}
           {route.route === "simulated" && (
             <>
-              <p className="rbd-limit">{route.reason}</p>
+              <InlineError warning>{route.reason}</InlineError>
               <Checkbox className="rbd-instant-repair" checked={simulate} onChange={(e) => setSimulate(e.target.checked)}
                 label={<span>
-                  Simulate this block <span className="muted">— Pro: its reliability is estimated from{" "}
+                  Simulate this block <span className="text-muted">— Pro: its reliability is estimated from{" "}
                   {formatCount(route.lives || 200000)} simulated lifetimes, the same every run</span>
                 </span>} />
             </>
@@ -217,10 +218,10 @@ export default function StandbySettings({ initial, model, repairable = false, un
           </Field>
         )}
       </div>
-      {!validRunning && <p className="text-muted rbd-limit" role="alert">Units running must be a whole number, 1 or more.</p>}
-      {!validSpares && <p className="text-muted rbd-limit" role="alert">Spares must be a whole number, 1 or more.</p>}
-      {!validDorm && <p className="text-muted rbd-limit" role="alert">A warm spare's dormancy factor is between 0 and 1, e.g. 0.3.</p>}
-      {!validProb && <p className="text-muted rbd-limit" role="alert">The chance a spare starts is between 0 and 1, e.g. 0.97.</p>}
+      {!validRunning && <InlineError>Units running must be a whole number, 1 or more.</InlineError>}
+      {!validSpares && <InlineError>Spares must be a whole number, 1 or more.</InlineError>}
+      {!validDorm && <InlineError>A warm spare's dormancy factor is between 0 and 1, e.g. 0.3.</InlineError>}
+      {!validProb && <InlineError>The chance a spare starts is between 0 and 1, e.g. 0.97.</InlineError>}
       {takesStart && <p className="text-muted standby-start-hint">{COLD_START_HINT}</p>}
       <div className="standby-kind">
         <SegmentedControl

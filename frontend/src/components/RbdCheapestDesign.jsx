@@ -209,7 +209,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 {(result.design.trains || []).map((t) => (
                   <tr key={`train-${t.name}`} className={t.copies !== 1 ? "changed" : ""}>
                     <td>
-                      {t.name} <small className="muted">(train: {t.blocks.map((b) => b.label).join(" → ")})</small>
+                      {t.name} <small className="text-muted xs">(train: {t.blocks.map((b) => b.label).join(" → ")})</small>
                     </td>
                     <td>1</td>
                     <td>{t.copies}</td>
@@ -233,7 +233,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 <tr><th></th><th>As drawn</th><th>Cheapest</th></tr>
               </thead>
               <tbody>
-                <tr><td>Total cost over {formatNumber(result.horizon, { sig: 5 })}{unit}{result.discount_rate > 0 && <><br /><small className="muted">present value, {result.discount_rate}% a year</small></>}</td><td>{fmtMoney(result.current.total_cost)}</td><td><b>{fmtMoney(result.design.total_cost)}</b></td></tr>
+                <tr><td>Total cost over {formatNumber(result.horizon, { sig: 5 })}{unit}{result.discount_rate > 0 && <><br /><small className="text-muted xs">present value, {result.discount_rate}% a year</small></>}</td><td>{fmtMoney(result.current.total_cost)}</td><td><b>{fmtMoney(result.design.total_cost)}</b></td></tr>
                 <tr><td>Purchase</td><td>{fmtMoney(result.current.acquisition_cost)}</td><td>{fmtMoney(result.design.acquisition_cost)}</td></tr>
                 <tr><td>Running cost{unit ? ` /${graph.unit.replace(/s$/, "")}` : " per unit time"}</td><td>{fmtMoney(result.current.cost_rate)}</td><td>{fmtMoney(result.design.cost_rate)}</td></tr>
                 <tr><td>Long-run availability</td><td>{pct(result.current.availability)}</td><td>{pct(result.design.availability)}</td></tr>
@@ -252,10 +252,10 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                     <tr key={r.endless ? "endless" : r.horizon} className={r.set ? "changed" : ""}>
                       <td>
                         {horizonWords(r, graph.unit)}
-                        {r.set && <small className="muted"> (set)</small>}
-                        {r.endless && <small className="muted"> (net present cost)</small>}
+                        {r.set && <small className="text-muted xs"> (set)</small>}
+                        {r.endless && <small className="text-muted xs"> (net present cost)</small>}
                       </td>
-                      <td className="lbl">{r.error ? <span className="muted" title={r.error}>—</span> : copiesText(r.copies)}</td>
+                      <td className="lbl">{r.error ? <span className="text-muted sm" title={r.error}>—</span> : copiesText(r.copies)}</td>
                       <td>{fmtMoney(r.current_total)}</td>
                       <td>{fmtMoney(r.design_total)}</td>
                       <td>{fmtMoney(r.saving)}</td>

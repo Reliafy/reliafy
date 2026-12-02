@@ -259,7 +259,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
                           </label>
                         ))}
                       </div>
-                      <small className="muted">Blank in every phase: called on its own number of times in the first phase that needs it.</small>
+                      <small className="text-muted xs">Blank in every phase: called on its own number of times in the first phase that needs it.</small>
                     </div>
                   )}
                   {votes.map((v) => (
