@@ -22,8 +22,6 @@
 .rbd-phase-tools { display: flex; gap: var(--space-0-5); margin-left: auto; }
 .rbd-phase-tools button { min-width: 32px; justify-content: center; }
 .rbd-phase-needs { margin-top: var(--space-2); font-size: var(--fs-13); }
-.rbd-phase-needs > summary { cursor: pointer; color: var(--text-secondary); }
-.rbd-phase-needs[open] > summary { margin-bottom: var(--space-2); }
 .rbd-phase-blocks { display: flex; flex-direction: column; gap: var(--space-1-5); margin-bottom: var(--space-2); }
 .rbd-phase-k { font-size: var(--fs-12); color: var(--text-secondary); }
 .chip.rbd-need { line-height: 26px; padding: 0 var(--space-2); }

@@ -1,5 +1,7 @@
 import { useContext, useState } from "react";
 import Modal from "./Modal.jsx";
+import Panel from "./Panel.jsx";
+import "./LifeModelModal.css";
 import RbdCapacityFold from "./RbdCapacityFields.jsx";
 import ModelPicker from "./ModelPicker.jsx";
 import { BlockCostSection } from "./RbdBlockCosts.jsx";
@@ -66,10 +68,9 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
   );
 
   return (
-    <Modal title={initial?.label && initial.label !== "Standby" ? initial.label : "Standby redundancy"} onClose={onClose} footer={footer}>
+    <Modal title={initial?.label && initial.label !== "Standby" ? initial.label : "Standby redundancy"} onClose={onClose} footer={footer} className="rbd-block-dlg">
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Cooling pumps (duty/standby)" />
-      <section className="rbd-dlg-sec">
-        <h3>Failure</h3>
+      <Panel.Section title="Failure" fold={false}>
         <ModelPicker
           label="Each unit's non-repairable model (unless it has its own)"
           value={model}
@@ -79,10 +80,9 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
           meanEntry="Mean life, MTBF"
         />
         <MeanEcho model={model} unit={unit} label="Mean life" />
-      </section>
+      </Panel.Section>
 
-      <section className="rbd-dlg-sec">
-        <h3>Standby</h3>
+      <Panel.Section title="Standby" fold={false}>
         <StandbySettings
           initial={initial}
           model={model}
@@ -96,11 +96,10 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
             type: "standby", data: { label: initial?.label, model, ...s },
           } : null} />
         )}
-      </section>
+      </Panel.Section>
 
       {repairable && (
-        <section className="rbd-dlg-sec">
-          <h3>Repair</h3>
+        <Panel.Section title="Repair" fold={false}>
           <ModelPicker
             label="Repair-time distribution (each failed unit)"
             value={initial?.repair}
@@ -122,14 +121,14 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
                 { value: "own", label: "Its own repairer", title: "The group has its own repairer, who repairs one failed unit at a time." },
               ]}
             />
-            <p className="hint" style={{ margin: "4px 0 0" }}>
+            <p className="hint rbd-dlg-seg-hint">
               {oneAtATime
                 ? "One failed unit at a time, by the group's own repairer; the diagram's crews aren't used."
                 : crews ? "Each failed unit joins the queue for the diagram's repair crews."
                   : "Each failed unit is repaired at once (the diagram has no crew limit)."}
             </p>
           </div>
-        </section>
+        </Panel.Section>
       )}
       {repairable && (
         <BlockCostSection initial={initial} onChange={setExtras} unit={unit} crews={crews && !oneAtATime}
