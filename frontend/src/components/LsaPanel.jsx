@@ -865,7 +865,6 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
           </button>
         )}
         {shown && <span className="lib-date pk-count">{shown.length === all.length ? plural(all.length, "task") : `${shown.length} of ${plural(all.length, "task")}`}</span>}
-        {viewSwitch}
         {colsOpen && (
           <div className="pk-cols">
             <ColumnChooser cols={cols} onCols={setCols} usual={USUAL_COLS[variant]} columns={offered} open={colsOpen}
