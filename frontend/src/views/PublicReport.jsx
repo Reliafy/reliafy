@@ -25,7 +25,7 @@ export default function ReportView({ report, sharedBy, Item }) {
     <article className="report">
       <header className="report-head">
         <h1>{report.name}</h1>
-        <div className="report-meta">
+        <div className="report-meta text-muted">
           {report.author ? <span>{report.author}</span> : sharedBy ? <span>Shared by {sharedBy}</span> : null}
           {date && <span>{date}</span>}
         </div>
@@ -34,7 +34,7 @@ export default function ReportView({ report, sharedBy, Item }) {
       {sections.map((s, i) => (
         <section className="report-section" key={`${s.collection}-${i}`} aria-labelledby={`report-s${i}`}>
           <div className="report-section-head">
-            <div className="report-section-kind">{s.kind}</div>
+            <div className="report-section-kind text-muted sm">{s.kind}</div>
             <h2 id={`report-s${i}`}>{s.name || "Unavailable item"}</h2>
             <Paragraphs text={s.note} className="report-text" />
           </div>

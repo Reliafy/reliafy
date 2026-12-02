@@ -3,6 +3,7 @@ import { updateSignalBand } from "../api.js";
 import { fmt } from "../signals.js";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Change a watch band: its name, its range and its levels (warn and alarm, above
 // and below). A new range does not rewrite the past: the band keeps what it
@@ -71,7 +72,7 @@ export default function SignalBandEditor({ band, rpm, onSaved, onCancel }) {
         <Field label={`Warn below (${u})`} size="compact"><TextInput type="number" inputMode="decimal" step="any" value={f.warn_below} onChange={set("warn_below")} /></Field>
         <Field label={`Alarm below (${u})`} size="compact"><TextInput type="number" inputMode="decimal" step="any" value={f.alarm_below} onChange={set("alarm_below")} /></Field>
       </div>
-      <p className="sg-hint">
+      <p className="sg-hint text-muted xs">
         Leave a level empty for none. A warning only draws a line on the chart; an alarm also opens an inspection when the
         level passes it.
         {rangeChanged && (
@@ -80,7 +81,7 @@ export default function SignalBandEditor({ band, rpm, onSaved, onCancel }) {
             earlier snapshots, add it as a new band.</strong>
         )}
       </p>
-      {err && <p className="sg-note sg-bad" role="alert">{err}</p>}
+      {err && <InlineError className="sg-note">{err}</InlineError>}
       <div className="sg-actions">
         <button type="submit" disabled={busy || !f.name.trim()}>{busy ? "Saving…" : "Save changes"}</button>
         <button type="button" className="secondary" onClick={onCancel}>Cancel</button>

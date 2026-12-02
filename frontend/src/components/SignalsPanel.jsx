@@ -25,6 +25,7 @@ import "./SignalsPanel.css";
 import Loading from "./ui/Loading.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 
@@ -72,7 +73,7 @@ export default function SignalsPanel({ row, onMenu = null }) {
       {fitted && (
         <section className="sg-fitted" aria-labelledby={`sg-fitted-${fitted.id}`}>
           <h3 id={`sg-fitted-${fitted.id}`} className="sg-fitted-head">On the fitted item {fitted.name || "(no name)"}</h3>
-          <p className="sg-meta">Its channels go with it when it's taken off and fitted elsewhere.</p>
+          <p className="sg-meta text-muted sm">Its channels go with it when it's taken off and fitted elsewhere.</p>
           <ChannelList key={`item:${fitted.id}`} target={{ itemId: fitted.id }} what="item" onStored={changed} quiet />
         </section>
       )}
@@ -114,7 +115,7 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
   }, [target.positionId, target.itemId]);
   useEffect(() => { load(); }, [load]);
 
-  if (error) return <p className="sg-note sg-bad" role="alert">Couldn't load the signals: {error}</p>;
+  if (error) return <InlineError className="sg-note">Couldn't load the signals: {error}</InlineError>;
   if (!list) return <Loading />;
   const channel = list.find((c) => c.id === picked) || list[0];
 
@@ -122,7 +123,7 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
     <>
       {list.length === 0 && !adding && (quiet ? (
         <div className="sg-bar">
-          <span className="sg-meta">No sensor channels on this {what} yet.</span>
+          <span className="sg-meta text-muted sm">No sensor channels on this {what} yet.</span>
           <button type="button" className="secondary sm" onClick={() => setAdding(true)}>Add a channel</button>
           <Link className="sg-help" to={GUIDE}>Guide</Link>
         </div>
@@ -364,7 +365,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
     return () => { live = false; clearTimeout(t); };
   }, [range, axis, hasSpectra, summary.id, xUnit]);
 
-  if (error) return <p className="sg-note sg-bad" role="alert">Couldn't load this channel: {error}</p>;
+  if (error) return <InlineError className="sg-note">Couldn't load this channel: {error}</InlineError>;
   if (!ch || !axis) return <Loading />;
 
   const unit = ch.unit;
@@ -530,7 +531,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
                               onChanged?.();
                             }} />
       )}
-      <p className="sg-meta">
+      <p className="sg-meta text-muted sm">
         {ch.snapshots.count === 0 ? "No snapshots yet." : (
           <>Last snapshot {fmtWhen(last?.t)} · {formatCount(ch.snapshots.count)} snapshot{ch.snapshots.count === 1 ? "" : "s"}
             {ch.rpm ? <> · {fmt(ch.rpm, 4)} rpm</> : null} · {fmtBytes(ch.snapshots.bytes)} held · {unit}</>
@@ -543,7 +544,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
             that can ingest, to <code>POST /api/ingest/maintenance/snapshots</code>. The guide has the format and an example.
           </>} />
       )}
-      {notice && <p className="sg-note" role="status">{notice} <button type="button" className="link" onClick={() => setNotice(null)}>Dismiss</button></p>}
+      {notice && <p className="sg-note text-muted sm" role="status">{notice} <button type="button" className="link" onClick={() => setNotice(null)}>Dismiss</button></p>}
 
       <ChannelSettings ch={ch} all={all} onSaved={async () => { await reload(); onChanged?.(); }} />
 
@@ -594,11 +595,11 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
           </ul>
           <Plot data={traces} layout={spectrumLayout} onSelected={onSelected} onRelayout={onRelayout} download={`${ch.name} spectrum`} />
           {!traces.length && <Loading inline as="p" label="Loading spectra…" />}
-          {inOrders && noSpeed > 0 && <p className="sg-hint">{noSpeed} snapshot{noSpeed === 1 ? " has" : "s have"} no running speed, so {noSpeed === 1 ? "it isn't" : "they aren't"} drawn in orders. Give the channel an rpm or a speed source below.</p>}
+          {inOrders && noSpeed > 0 && <p className="sg-hint text-muted xs">{noSpeed} snapshot{noSpeed === 1 ? " has" : "s have"} no running speed, so {noSpeed === 1 ? "it isn't" : "they aren't"} drawn in orders. Give the channel an rpm or a speed source below.</p>}
           {view && detail && detail.key === viewKey && (
-            <p className="sg-hint">{detail.full ? "Zoomed: every spectrum line in view is drawn." : "Zoomed: the view is still thinned (keeping the peaks); zoom in further for every line."}</p>
+            <p className="sg-hint text-muted xs">{detail.full ? "Zoomed: every spectrum line in view is drawn." : "Zoomed: the view is still thinned (keeping the peaks); zoom in further for every line."}</p>
           )}
-          <p className="sg-hint">Drag across the chart to pick a {inOrders ? "range of orders" : "frequency range"}, or type it below. Use the chart's zoom to see every line in a range.</p>
+          <p className="sg-hint text-muted xs">Drag across the chart to pick a {inOrders ? "range of orders" : "frequency range"}, or type it below. Use the chart's zoom to see every line in a range.</p>
 
           <BandForm range={range} setRange={setRange} rpm={ch.rpm} axis={axis} xUnit={xUnit}
                     onSave={saveBand} />
@@ -623,7 +624,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
                             xaxis: { type: "date" }, yaxis: { title: { text: `RMS level (${bandUnit || "units"})` }, rangemode: "tozero" } }}
                   download={`${ch.name} band level`} />
           ) : (
-            <p className="sg-note">{chosen ? "This band has no values yet." : "Drag a range on the spectrum to see how its level has changed."}</p>
+            <p className="sg-note text-muted sm">{chosen ? "This band has no values yet." : "Drag a range on the spectrum to see how its level has changed."}</p>
           )}
           <Player
             times={times} withSpectrum={withSpectrum} head={head} playing={playing} loop={loop} setLoop={setLoop}
@@ -642,7 +643,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
                 {bands.map((b) => (
                   <tr key={b.point_id}>
                     <td>{b.name}</td>
-                    <td>{bandLabel(b.rule)}{b.versions ? <span className="sg-hint"> (range changed {b.versions.length - 1} time{b.versions.length === 2 ? "" : "s"}; the trend marks when)</span> : null}</td>
+                    <td>{bandLabel(b.rule)}{b.versions ? <span className="sg-hint text-muted xs"> (range changed {b.versions.length - 1} time{b.versions.length === 2 ? "" : "s"}; the trend marks when)</span> : null}</td>
                     <td className="num">{b.latest ? <>{fmt(b.latest.value)} {b.unit}{b.status !== "ok" ? <strong className="sg-bad"> ({b.status})</strong> : null}</> : "–"}</td>
                     <td>{limitLines(b).length ? limitLines(b).map((l) => l.label).join("; ") : "none"}</td>
                     <td className="sg-rowact">
@@ -667,11 +668,11 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
                                 onChanged?.();
                               }} />
           )}
-          <p className="sg-hint">Each band is also a measurement point (a row of the Explorer's {tabPlace("measurements")}), so its alarm limits, trend and projected alarm date work as for any other.</p>
+          <p className="sg-hint text-muted xs">Each band is also a measurement point (a row of the Explorer's {tabPlace("measurements")}), so its alarm limits, trend and projected alarm date work as for any other.</p>
         </section>
       )}
       {bands.length > 0 && <TimeToLimit bands={bands} channelName={ch.name} selectedId={bandSel === "preview" ? null : bandSel} />}
-      {more && <p className="sg-hint">Showing the latest {ch.snapshots.shown} of {formatCount(ch.snapshots.count)} snapshots.</p>}
+      {more && <p className="sg-hint text-muted xs">Showing the latest {ch.snapshots.shown} of {formatCount(ch.snapshots.count)} snapshots.</p>}
     </>
   );
 }
@@ -721,15 +722,15 @@ function BandForm({ range, setRange, rpm, onSave, axis, xUnit }) {
       ) : null}
       <button type="submit" disabled={!valid || busy}>{busy ? "Saving…" : "Watch this range"}</button>
       {range && <button type="button" className="ghost" onClick={() => setRange(null)}>Clear</button>}
-      {err && <p className="sg-note sg-bad" role="alert">{err}</p>}
-      {valid && <p className="sg-hint sg-full">Watches the RMS level of axis {axis} in this range at every snapshot{orders || unit === "orders" ? ", moving with the speed each snapshot was taken at" : ""}.</p>}
+      {err && <InlineError className="sg-note">{err}</InlineError>}
+      {valid && <p className="sg-hint sg-full text-muted xs">Watches the RMS level of axis {axis} in this range at every snapshot{orders || unit === "orders" ? ", moving with the speed each snapshot was taken at" : ""}.</p>}
     </form>
   );
 }
 
 function Player({ times, withSpectrum, head, playing, loop, setLoop, speed, setSpeed, fade, setFade, cue, loading, onPlay, onPause, onScrub }) {
   const n = withSpectrum.length;
-  if (n < 2) return <p className="sg-hint">The player needs at least two snapshots.</p>;
+  if (n < 2) return <p className="sg-hint text-muted xs">The player needs at least two snapshots.</p>;
   const shown = head ?? n - 1;
   return (
     <div className="sg-player" role="group" aria-label="Play through the snapshots">
@@ -748,7 +749,7 @@ function Player({ times, withSpectrum, head, playing, loop, setLoop, speed, setS
       <Switch className="sg-check" checked={loop} onChange={setLoop} label="Loop" />
       <Switch className="sg-check" checked={fade} onChange={setFade} label="Smooth transition (display only)" />
       {cue && <span className="sg-cue" role="status">↺ Back to the first snapshot</span>}
-      <p className="sg-hint sg-full">
+      <p className="sg-hint sg-full text-muted xs">
         The whole history plays in about {DEFAULT_LOOP_MS / 1000} seconds. Each snapshot is held for as long, in proportion,
         as it was until the next, so a long gap shows as a long pause. Nothing is drawn in between{fade ? ", except that the smooth transition fades one real spectrum into the next. It is a display effect, not a measurement" : ""}.
       </p>
@@ -773,7 +774,7 @@ function ScalarSeries({ ch, axis, axes, setAxis }) {
                      hovertemplate: `%{x|%d %b %Y %H:%M}<br>%{y:.4g} ${ch.unit}<extra></extra>` }]}
             layout={{ height: 240, showlegend: false, margin: { t: 8 }, xaxis: { type: "date" }, yaxis: { title: { text: ch.unit } } }}
             download={`${ch.name} readings`} />
-      <p className="sg-hint">
+      <p className="sg-hint text-muted xs">
         These are single values, with no spectrum. To trend them and set alarm limits, add a level (<code>signals.add_level</code>,
         stat <code>value</code>): it becomes a measurement point. See the <Link to={GUIDE}>guide</Link>.
       </p>
@@ -815,8 +816,8 @@ function ChannelSettings({ ch, all, onSaved }) {
           </Select>
         </Field>
         <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-        {err && <p className="sg-note sg-bad" role="alert">{err}</p>}
-        <p className="sg-hint sg-full">
+        {err && <InlineError className="sg-note">{err}</InlineError>}
+        <p className="sg-hint sg-full text-muted xs">
           With a speed channel (a channel in rpm that sends single values), each new snapshot uses that channel's reading nearest
           in time, if there is one within an hour; otherwise the fixed speed. A speed reading that arrives after the snapshot is
           not applied to it, so send the speed first or together. Bands in multiples of speed and the Orders view use it.

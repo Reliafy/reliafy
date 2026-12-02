@@ -71,13 +71,10 @@
 .sg-hint,
 .sg-note {
   margin: 0;
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 
 .sg-hint {
   margin-top: var(--space-1-5);
-  font-size: var(--fs-12);
 }
 
 .sg-bad {
@@ -228,8 +225,6 @@
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 
 .sg-over {

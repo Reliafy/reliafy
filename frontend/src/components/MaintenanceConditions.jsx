@@ -168,7 +168,7 @@ const conditionRow = (onSelect) => (node, { primary }) => (
     <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
     {node.unit && <span className="maint-badge">{node.unit}</span>}
     {node.code && <span className="text-muted">{node.code}</span>}
-    <span className="nl-meta">
+    <span className="text-muted">
       {node.applied ? `set on ${node.applied}` : "not used yet"}{node.excluded ? ` · excluded on ${node.excluded}` : ""}
     </span>
   </>

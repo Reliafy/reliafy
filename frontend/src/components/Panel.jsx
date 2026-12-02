@@ -87,9 +87,9 @@ export function PanelHead({
           )}
         </div>
       )}
-      {sub && <p className="pnl-sub">{sub}</p>}
+      {sub && <p className="pnl-sub text-muted sm">{sub}</p>}
       {status && <div className="pnl-status">{status}</div>}
-      {answer && <p className="pnl-answer">{answer}</p>}
+      {answer && <p className="pnl-answer text-muted sm">{answer}</p>}
       {actions && <div className="pnl-actions">{actions}</div>}
     </header>
   );
@@ -115,7 +115,7 @@ export function PanelFact({ label, value, bound = null, onClick = null, ariaLabe
             {value} ›
           </button>
         ) : <span className="pnl-v">{value}</span>}
-        {bound && <span className="pnl-b" title={title}>{boundParts(bound)}</span>}
+        {bound && <span className="pnl-b text-muted xs" title={title}>{boundParts(bound)}</span>}
       </dd>
     </div>
   );
@@ -171,7 +171,7 @@ export function PanelSection({
             ) : title}
           </H>
           {count != null && <span className="pnl-count">{count}</span>}
-          {said && <span className="pnl-sec-sum">{said}</span>}
+          {said && <span className="pnl-sec-sum text-muted xs">{said}</span>}
         </div>
         {tip && (
           <button type="button" className="ghost sm pnl-sec-tip" aria-expanded={tipOpen} aria-controls={tipId}
@@ -199,7 +199,7 @@ export function PanelFooter({ children, status = null, danger = null, className 
       <div className="pnl-foot-main">{children}</div>
       {(status || danger) && (
         <div className="pnl-foot-end">
-          {status && <span className="pnl-saved" role="status">{status}</span>}
+          {status && <span className="text-muted sm" role="status">{status}</span>}
           {danger && (
             <button type="button" className="secondary sm pnl-danger" disabled={danger.disabled}
                     onClick={(e) => { if (e.detail < 2) danger.onClick(e); }}>{danger.label}</button>

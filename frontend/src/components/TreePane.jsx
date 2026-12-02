@@ -1012,7 +1012,7 @@ export default function TreePane({
   ) : null;
   // Nothing picked yet: a quiet one-line hint that several rows can be (no boxes to show it).
   const selHint = table?.multi && !selHead && !focusHead && table.multi.hint
-    ? <span className="tt-select-hint" title={table.multi.hint}>{table.multi.hint}</span> : null;
+    ? <span className="tt-select-hint text-muted xs" title={table.multi.hint}>{table.multi.hint}</span> : null;
   // The two slim rows over the tree (a wide screen, both tabs): the tree's
   // title, counts and ⋯ over the tree column, beside the panel's heading (the
   // way up over the row's name, and its actions); then the search box over the

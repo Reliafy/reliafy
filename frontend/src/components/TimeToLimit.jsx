@@ -12,6 +12,8 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import Fold from "./ui/Fold.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 const GUIDE = "/guides/signal-channels#time-to-the-limit";
 
@@ -150,8 +152,8 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
         </Field>
       </div>
 
-      {error && <p className="sg-note sg-bad" role="alert">{error}</p>}
-      {!result && !error && <p className="sg-note">Working it out…</p>}
+      {error && <InlineError className="sg-note">{error}</InlineError>}
+      {!result && !error && <Loading inline as="p" className="sg-note" label="Working it out…" />}
       {result && (
         <>
           <p className={ok ? "ttl-answer" : "ttl-answer ttl-plain"} role="status" data-status={result.status}>{result.message}</p>
@@ -159,7 +161,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
             <progress className="ttl-progress" max={result.minimum_readings} value={Math.min(result.n_readings, result.minimum_readings)}
                       aria-label={`${result.n_readings} of ${result.minimum_readings} readings`} />
           )}
-          {(result.warnings || []).map((w) => <p key={w} className="sg-note ttl-warn">{w}</p>)}
+          {(result.warnings || []).map((w) => <InlineError key={w} warning className="sg-note">{w}</InlineError>)}
           {result.trend && (
             <Plot data={traces}
                   layout={{ height: 270, showlegend: true, legend: { orientation: "h", y: -0.32 }, hovermode: "closest",
@@ -169,7 +171,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
           )}
           {ok && (
             <>
-              <p className="sg-meta">
+              <p className="sg-meta text-muted sm">
                 Average drift {result.trend.drift_per_day > 0 ? "up" : "down"} {Math.abs(result.trend.drift_per_day)} {band.unit} a day
                 {result.trend.wobble_per_sqrt_day ? `, wobble ${result.trend.wobble_per_sqrt_day} ${band.unit} per square-root day` : ""}
                 , from {result.n_readings} readings over {Math.round(result.span_days)} days.
@@ -189,7 +191,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
                   </tbody>
                 </table>
               </div>
-              <p className="sg-hint">
+              <p className="sg-hint text-muted xs">
                 Spread of the process alone (rate known exactly): {daysText(ttl.range.early_days)} to {daysText(ttl.range.late_days)}
                 {wide.early_at && wide.late_at ? `. Allowing for the fit: ${dateText(wide.early_at)} to ${dateText(wide.late_at)}.` : "."}
               </p>
@@ -208,7 +210,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
         <button type="button" className="secondary" onClick={openWatch} disabled={busy}>Watch in Risk</button>
       </div>
       {note && (
-        <p className={note.error ? "sg-note sg-bad" : "sg-note"} role="status">
+        <p className={note.error ? "sg-note field-error" : "sg-note text-muted sm"} role="status">
           {note.text} {note.to && <Link to={note.to}>Open it</Link>}
         </p>
       )}
@@ -224,7 +226,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
               <ul className="ttl-fleets">
                 {fleets.map((f) => (
                   <li key={f.id}><button type="button" className="secondary" disabled={busy} onClick={() => watch(f)}>{f.name}</button>
-                    <span className="sg-meta"> {f.model_name}</span></li>
+                    <span className="sg-meta text-muted sm"> {f.model_name}</span></li>
                 ))}
               </ul>
             </>

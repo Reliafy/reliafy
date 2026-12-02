@@ -10,7 +10,7 @@ A plain tree you can fold, without columns: item classes, conditions, a product 
             renderRow={(node, { primary }) => (
               <>
                 <button {...primary} type="button" className="link nl-name" onClick={() => setSelected(node.id)}>{node.name}</button>
-                <span className="nl-meta">{node.all_items} items</span>
+                <span className="text-muted">{node.all_items} items</span>
               </>
             )} />
 ```
@@ -18,7 +18,7 @@ A plain tree you can fold, without columns: item classes, conditions, a product 
 ## Props
 
 - `nodes`: `[{id, children?, …}]`, any shape. `getChildren(node)` if the children live under another name. An empty `children` list is a leaf.
-- `renderRow(node, {depth, key, open, primary})`: the row's content after the chevron. Spread `primary` on the row's name (its link or button): Enter on the row follows it, and it leaves the tab order, because the row is the tab stop. The name takes `nl-name` (600 weight); quiet text after it takes `nl-meta` (`text-secondary`). Badges and dates keep their own classes.
+- `renderRow(node, {depth, key, open, primary})`: the row's content after the chevron. Spread `primary` on the row's name (its link or button): Enter on the row follows it, and it leaves the tab order, because the row is the tab stop. The name takes `nl-name` (600 weight); quiet text after it takes `text-muted` (MutedText.md). Badges and dates keep their own classes.
 - `label`: the tree's accessible name ("Item classes", "Structure of P-100").
 - `selected` and `onSelect(node, key)`: a pickable tree. The picked row (by node id) is `aria-selected`, on `accent-subtle` with its name in `accent-text`. Enter picks the focused row.
 - Open rows: uncontrolled with `defaultOpen` (a number of levels to show, 1 = the top level only, or `"all"`, the default), or controlled with `expanded` (a `Set` of row keys) and `onToggle(key)`. Rows that arrive later with children (a reload after an edit, a class given its first subclass) open by `defaultOpen` too; rows already seen keep what the user chose.

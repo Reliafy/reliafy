@@ -70,7 +70,7 @@ export default function PublicLibraryPage({ id, preview = false }) {
               <section className="card" aria-labelledby="lib-entries-h">
                 <h2 id="lib-entries-h" className="lib-h">Entries</h2>
                 {lib.builtin ? (
-                  <p className="lib-quiet">
+                  <p className="text-muted sm m-0">
                     {countsText(lib)}, each cited. <Link to={`/login?next=${encodeURIComponent(libraryPath(lib.id))}`}>Sign in</Link> to
                     browse them and use one as a model.
                   </p>

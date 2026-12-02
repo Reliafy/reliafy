@@ -47,7 +47,7 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
             {NOTATION_RULES.map((r) => (
               <div key={r.write} className="ds-notation-rule">
                 <dt><code>{r.write}</code></dt>
-                <dd>{r.means}</dd>
+                <dd className="text-muted">{r.means}</dd>
               </div>
             ))}
           </dl>

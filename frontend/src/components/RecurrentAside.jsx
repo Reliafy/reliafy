@@ -218,7 +218,7 @@ export function CausesSide({ r, chosen, onChoose }) {
               <span className="rec-cause-k"><span className="rec-dot" style={{ background: COLORWAY[k % COLORWAY.length] }} />{c.label}</span>
               <span className="rec-cause-v">
                 <span className="pnl-v">{c.failures} <span className="gof-sub">({pct(c.share)})</span></span>
-                {c.fit && <span className="pnl-b">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
+                {c.fit && <span className="pnl-b text-muted xs">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
               </span>
             </button>
           ))}

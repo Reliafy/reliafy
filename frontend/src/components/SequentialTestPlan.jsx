@@ -183,7 +183,7 @@ export default function SequentialTestPlan() {
 
   return (
     <div className="strategy-tool">
-      <p className="tp-explain">
+      <p className="tp-explain text-muted">
         A sequential test checks the evidence after every failure (and as test time builds up) and stops as soon
         as it is clear. Cross the green line and the design passes; cross the red line and it fails. On average
         it needs much less testing than a fixed-length test with the same risks, but you don&apos;t know the length

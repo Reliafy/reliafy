@@ -83,7 +83,7 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
                   {it.name}
                   {it.is_sample && <Chip>Sample</Chip>}
                 </span>
-                <span className="rc-pick-meta">
+                <span className="text-muted xs">
                   {it.kind}
                   {(isDuplicate(dupes, it) || !it.is_sample) && (
                     <> · <Saved iso={it.created_at || it.updated_at} exact={isDuplicate(dupes, it)} /></>
@@ -286,7 +286,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
               </button>
             )}
             {confirmDelete && (
-              <span className="rc-confirm">
+              <span className="text-muted sm">
                 Delete this report and its links?{" "}
                 <button type="button" className="secondary danger sm" onClick={onDelete} disabled={!!busy}>
                   {busy === "delete" ? "Deleting…" : "Delete"}
@@ -318,9 +318,9 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
           : "Nothing is public until you create a link."}
       </p>
       {readOnly && (
-        <p className="rc-draft rc-draft-warn" role="status">
-          You can read this team's reports; editing them needs a Pro plan (or the team owner's plan to be active).
-        </p>
+        <Callout tone="warning" className="rc-draft">
+          <p className="m-0">You can read this team's reports; editing them needs a Pro plan (or the team owner's plan to be active).</p>
+        </Callout>
       )}
 
       {initial && reports?.length > 0 && (
@@ -360,18 +360,21 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
       </div>
 
       {draft && (
-        <div className={"rc-draft" + (draft.unverified.length ? " rc-draft-warn" : "")} role="status">
-          {draft.unverified.length > 0 ? (
-            <>
+        draft.unverified.length > 0 ? (
+          <Callout tone="warning" className="rc-draft">
+            <p className="m-0">
               Check {draft.unverified.length === 1 ? "this figure" : "these figures"} before
               publishing — {draft.unverified.length === 1 ? "it isn't" : "they aren't"} in the
-              items' saved results: <b>{draft.unverified.join(", ")}</b>.
-            </>
-          ) : (
-            <>Drafted from the items' saved results. Read it through and edit it before publishing.</>
-          )}{" "}
-          <button type="button" className="link" onClick={onUndoDraft}>Undo draft</button>
-        </div>
+              items' saved results: <b>{draft.unverified.join(", ")}</b>.{" "}
+              <button type="button" className="link" onClick={onUndoDraft}>Undo draft</button>
+            </p>
+          </Callout>
+        ) : (
+          <div className="rc-draft text-muted sm" role="status">
+            Drafted from the items' saved results. Read it through and edit it before publishing.{" "}
+            <button type="button" className="link" onClick={onUndoDraft}>Undo draft</button>
+          </div>
+        )
       )}
 
       <div className="rc-sections">
@@ -385,7 +388,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
                 <div className="rc-section-head">
                   <span className="rc-section-name">
                     {s.name || known?.name}
-                    <span className="rc-section-kind">{s.kind || known?.kind}</span>
+                    <span className="text-muted xs">{s.kind || known?.kind}</span>
                   </span>
                   <span className="rc-section-acts">
                     <button type="button" className="ghost sm" aria-label={`Move ${s.name} up`}
