@@ -47,6 +47,7 @@ import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
 import { useDatasetReading } from "../useDatasetReading.js";
 import { datasetReading, detailColumns, fitFromReading, pastedReading, readingIssues } from "../datasetReading.js";
 
+import { formatDecimals } from "../format.js";
 // The steps shown (``n``: the flow's own step; 2, the old column step, is gone:
 // a dataset's reading says which column is which).
 const STEPS = [{ n: 1, label: "Source" }, { n: 3, label: "Model" }, { n: 4, label: "Result" }];
@@ -269,7 +270,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     if (!picked) return;
     // Server enforces the same ceiling; fail fast before uploading.
     if (picked.size > 5 * 1024 * 1024) {
-      setError(`That file is ${(picked.size / (1024 * 1024)).toFixed(1)} MB — the limit is 5 MB. Try trimming unused columns or rows.`);
+      setError(`That file is ${formatDecimals(picked.size / (1024 * 1024), { min: 1, max: 1 })} MB — the limit is 5 MB. Try trimming unused columns or rows.`);
       return;
     }
     setError(null);

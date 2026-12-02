@@ -1,4 +1,20 @@
 {
-  "note": "Per-file counts of number formatting outside format.js when the guard came in (December 2026). It may only shrink: see src/formatGuard.test.js.",
-  "files": {}
+  "note": "Per-file counts of number formatting outside format.js (December 2026). It may only shrink: see src/formatGuard.test.js. What is left is machine text (SVG path coordinates, a number handed on), not shown as a number.",
+  "files": {
+    "components/HeroPlot.jsx": {
+      "toFixed": 4
+    },
+    "components/MeasurementTable.jsx": {
+      "toFixed": 6
+    },
+    "components/RbdCovariateSchedule.jsx": {
+      "toFixed": 2
+    },
+    "components/RbdTargets.jsx": {
+      "toFixed": 1
+    },
+    "views/MaintenancePosition.jsx": {
+      "toFixed": 2
+    }
+  }
 }

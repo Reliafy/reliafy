@@ -14,7 +14,7 @@ import { ciPct } from "../levels.js";
 import { windowText } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
-import { formatCount, formatNumber, formatRange } from "../format.js";
+import { formatCount, formatDecimals, formatNumber, formatRange } from "../format.js";
 
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
@@ -26,7 +26,7 @@ import { formatCount, formatNumber, formatRange } from "../format.js";
 const COLORS = COLORWAY;
 const NARROW = "(max-width: 640px)";
 
-const fmtP = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : p < 0.01 ? p.toFixed(3) : p.toFixed(2));
+const fmtP = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatDecimals(p, { min: p < 0.01 ? 3 : 2, max: p < 0.01 ? 3 : 2 }));
 
 // Where to fit a model to rows that are unit histories, not one row per unit.
 const HISTORY_FIT = {

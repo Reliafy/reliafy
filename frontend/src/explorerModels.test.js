@@ -137,8 +137,8 @@ test("a Bayesian update's numbers are credible intervals at its level, never bou
       { id: "mean", value: 3.68, lower: 2.9, upper: 4.6, unit: "Years", bound: "credible" },
     ],
   };
-  assert.equal(headline(bayes), "Scale η 4.15 years, 90% credible 3.23–5.35 · shape β 2.03, 90% credible 1.5–2.74");
-  assert.equal(meanText(bayes), "3.68 years, 90% credible 2.9–4.6");
+  assert.equal(headline(bayes), "Scale η 4.15 years (3.23 to 5.35, 90% two-sided credible) · shape β 2.03 (1.5 to 2.74, 90% two-sided credible)");
+  assert.equal(meanText(bayes), "3.68 years (2.9 to 4.6, 90% two-sided credible)");
   assert.equal(boundsLabel(bayes), "90% credible interval");
   assert.equal(boundsLabel({ ...bayes, credible_level: 0.95 }), "95% credible interval");
   assert.equal(boundsLabel(WEIBULL), "90% bounds");
@@ -262,7 +262,7 @@ test("a non-repairable RBD's headline is its mean life, never an MTBF; B10 says 
 // 12 Nov review: a fit with a prior gave the B10 as "3,506–6,994" (90% two-sided)
 // while the saved page said "≥ 3,810 at 90% credible, one-sided". B-lives are one-sided now.
 test("a fitted B-life with a prior reads as a one-sided credible bound", () => {
-  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 · 90% credible, one-sided");
+  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 · 90% one-sided credible");
   assert.equal(rangeBound({ point: 582.37, lower: 467.25, upper: null, bound: "lower" }), "≥ 467");
   assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,240–25,000 · 90% two-sided");
   assert.equal(rangeBound({ median: 1 }), null);

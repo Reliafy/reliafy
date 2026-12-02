@@ -6,7 +6,7 @@ import { COLORWAY, DANGER, DATA_INK, bandPair, dataPoints, fitLine, optimumMarke
 import { degradationReliability } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
-import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, formatRange } from "../format.js";
 import { levelPct } from "../levels.js";
 import { meanLevels } from "../meanLife.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
@@ -411,7 +411,7 @@ function PathRankingCheck({ r }) {
           {ranking.rows.map((row) => (
             <tr key={row.id} className={row.current ? "current" : undefined}>
               <td>{row.name}{row.current && <span className="gof-sub"> · used</span>}</td>
-              <td>{row.delta === 0 ? "—" : `+${row.delta.toFixed(1)}`}</td>
+              <td>{row.delta === 0 ? "—" : `+${formatDecimals(row.delta, { min: 1, max: 1 })}`}</td>
               <td>{row.verdict === "best" ? "Best" : row.verdictLabel}</td>
             </tr>
           ))}

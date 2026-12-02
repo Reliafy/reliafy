@@ -5,7 +5,7 @@
 
 import { formatDate, formatDateTime } from "./dates.js";
 import { measurementAddress } from "./measurementsTab.js";
-import { formatCount, roundSig } from "./format.js";
+import { formatCount, formatDecimals, roundSig } from "./format.js";
 
 // ---- the player ---------------------------------------------------------------------
 //
@@ -337,13 +337,13 @@ export function fmt(v, digits = 3) {
 export function fmtBytes(b) {
   if (!Number.isFinite(b)) return "–";
   if (b < 1e3) return `${b} B`;
-  if (b < 1e6) return `${(b / 1e3).toFixed(0)} kB`;
-  return `${(b / 1e6).toFixed(1)} MB`;
+  if (b < 1e6) return `${formatDecimals(b / 1e3, { min: 0, max: 0 })} kB`;
+  return `${formatDecimals(b / 1e6, { min: 1, max: 1 })} MB`;
 }
 
 export function fmtMB(bytes) {
   if (!Number.isFinite(bytes)) return "–";
-  return bytes < 1e5 ? `${(bytes / 1e3).toFixed(0)} kB` : `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 1)} MB`;
+  return bytes < 1e5 ? `${formatDecimals(bytes / 1e3, { min: 0, max: 0 })} kB` : `${formatDecimals(bytes / 1e6, { min: bytes < 1e7 ? 2 : 1, max: bytes < 1e7 ? 2 : 1 })} MB`;
 }
 
 export function fmtWhen(iso, { time = true } = {}) {

@@ -8,8 +8,9 @@ import { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import { AvailabilityView } from "../components/RbdCalculator.jsx";
 import { pctDigits } from "../components/availabilityPrecision.js";
 import { unitInText } from "../components/unitText.js";
-import { formatCount, formatNumber } from "../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import { formatDateTime } from "../dates.js";
+import { levelPct } from "../levels.js";
 import { byText, jobStatusLine, runsPath, runtimeVsQuote, statusChip, viaText } from "../rbdRuns.js";
 import "../components/RbdRuns.css";
 import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
@@ -23,7 +24,7 @@ const when = (iso) =>
 function precisionText(p) {
   if (!p || p.half_width == null) return "—";
   const d = pctDigits(p.half_width);
-  const half = `±${(p.half_width * 100).toFixed(d)} points (${Math.round((p.confidence || 0.95) * 100)}% two-sided)`;
+  const half = `±${formatDecimals(Math.abs(p.half_width * 100), { min: d, max: d })} points (${levelPct(p.confidence || 0.95)} two-sided)`;
   if (p.mode === "fixed") return `${half}, from a fixed number of replications`;
   if (p.mode === "quick") return `${half}, a quick estimate`;
   return p.reached ? `${half}, within the precision target` : `${half}; the target wasn't reached within the time budget`;

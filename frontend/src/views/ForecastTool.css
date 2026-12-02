@@ -14,6 +14,10 @@
   font-variant-numeric: tabular-nums;
 }
 .ft-table td, .ft-table th { white-space: nowrap; }
+/* Headers may wrap ("Times / done", "Likely range / 90% two-sided"), so a five-column table fits a phone. */
+.ft-table thead th { white-space: normal; }
+/* A header's second line: the level of a column of ranges ("90% two-sided"), said once. */
+.ft-th-sub { display: block; font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; color: var(--text-secondary); }
 /* Dense table cells at the design system's `small` (13/20), under `caption` headers: the page doesn't
    load LibraryPages.css, so without this the cells took the page's larger body size. */
 .ft-table { font-size: var(--fs-13); line-height: var(--lh-13); }

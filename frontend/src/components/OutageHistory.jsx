@@ -25,7 +25,7 @@ import Chip from "./ui/Chip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
-import { formatNumber } from "../format.js";
+import { formatNumber, formatPercentDecimals } from "../format.js";
 
 const FIELDS = [
   { key: "asset", label: "Asset", help: "The block (its label or id) each outage belongs to", req: true },
@@ -49,7 +49,7 @@ function unitSeconds(unit) {
 const FAIL = DANGER;
 const PLANNED = CATEGORY.pink;
 
-const pct = (v, d = 2) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
+const pct = (v, d = 2) => (v == null ? "—" : formatPercentDecimals(v, { decimals: d }));
 const when = (iso) => (iso ? iso.replace("T", " ") : "");
 
 // ---------------------------------------------------------------------------
@@ -443,7 +443,7 @@ function Ranking({ history }) {
             <span className="rbd-avail-bar-track">
               <span className="rbd-avail-bar-fill" style={{ width: `${Math.round((c.share || 0) * 100)}%` }} />
             </span>
-            <span className="rbd-avail-bar-pct">{((c.share || 0) * 100).toFixed(1)}%</span>
+            <span className="rbd-avail-bar-pct">{pct(c.share || 0, 1)}</span>
           </div>
         ))}
       </div>

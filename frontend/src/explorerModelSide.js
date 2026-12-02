@@ -2,7 +2,7 @@
 // facts as Panel rows (Shape β, Scale η with its unit, each over its bound in the Panel's one form)
 // and its parameter table's labels by meaning (paramLabels.js), as the model page's LifeAside has
 // them. Never SurPyval's raw names (alpha, beta).
-import { formatNumber } from "./format.js";
+import { formatBound, formatNumber } from "./format.js";
 import { PARAMS, paramLabel } from "./paramLabels.js";
 import { boundText } from "./components/panel.js";
 import { unitWord } from "./explorerModels.js";
@@ -20,7 +20,7 @@ export function modelDistId(model) {
 }
 
 // A number's bound, the Panel's way: "1,260–1,630 hours · 90% two-sided"; a Bayesian update's
-// "… · 90% credible"; a one-sided lower bound "≥ 1,260 hours · 90% one-sided".
+// "… · 90% two-sided credible"; a one-sided lower bound "≥ 1,260 hours · 90% one-sided".
 export function factBound(n, model) {
   if (!n || n.lower == null) return null;
   const unit = n.unit ? unitWord(n.unit) : "";
@@ -28,8 +28,7 @@ export function factBound(n, model) {
   const hi = n.upper != null ? fmt(n.upper) : null;
   if (n.bound === "credible" || model?.credible) {
     if (hi == null) return null;
-    const pct = `${Math.round(Number(model?.credible_level || 0.9) * 100)}%`;
-    return `${lo}–${hi}${unit ? ` ${unit}` : ""} · ${pct} credible`;
+    return formatBound(null, { lower: n.lower, upper: n.upper }, { level: model?.credible_level || 0.9, unit, credible: true }) || null;
   }
   if (hi == null || n.bound === "lower") return boundText({ lo, unit, level: n.level || 0.9, side: "lower" });
   return boundText({ lo, hi, unit, level: model?.ci_level ?? 0.9 }) || null;

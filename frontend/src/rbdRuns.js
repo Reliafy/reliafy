@@ -2,10 +2,11 @@
 // views use, kept here so they can be tested without a browser.
 import { availabilityPct, downPct, HIGH_AVAILABILITY } from "./components/availabilityPrecision.js";
 
+import { formatDecimals } from "./format.js";
 // "0.4 s", "12 s", "3 min 20 s": how long a run took.
 export function runtimeText(s) {
   if (s == null || !Number.isFinite(s)) return "—";
-  if (s < 10) return `${s.toFixed(1)} s`;
+  if (s < 10) return `${formatDecimals(s, { min: 1, max: 1 })} s`;
   if (s < 59.5) return `${Math.round(s)} s`;
   const m = Math.floor(s / 60);
   const rest = Math.round(s - 60 * m);

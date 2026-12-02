@@ -12,7 +12,7 @@ import "./RbdIntervals.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import { Checkbox, Select } from "./ui/Controls.jsx";
-import { formatCount, formatNumber, roundSig } from "../format.js";
+import { formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
 
 // Maintenance and proof-test intervals chosen together (#172, #228), on the
 // Design tab of a repairable diagram: RePyability's
@@ -35,8 +35,8 @@ const UNITS_PER_YEAR = { hour: 8760, hours: 8760, h: 8760, day: 365, days: 365, 
   month: 12, months: 12, year: 1, years: 1 };
 const MONTHS = [1, 3, 6, 12, 24, 36, 48];
 
-const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(4)}%`);
-const sci = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 0.01 ? v.toFixed(4) : v.toExponential(2));
+const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : formatPercentDecimals(v, { decimals: 4 }));
+const sci = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 0.01 ? formatDecimals(v, { min: 4, max: 4 }) : v.toExponential(2));
 const per = (unit) => (unit ? ` /${unit.toLowerCase().replace(/s$/, "")}` : " per unit time");
 
 // The default proof-test calendar in the diagram's unit (as the backend's).

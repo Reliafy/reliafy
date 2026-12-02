@@ -3,12 +3,12 @@ import { urlAsk } from "../urlAsks.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Select from "./Select.jsx";
 import { compareRbds, listRbds, saveRbd } from "../api.js";
-import { pctAt, pctDigits, pointsAt } from "./availabilityPrecision.js";
+import { pctAt, pctDigits, pointsAt, pointsText } from "./availabilityPrecision.js";
 import { fmtMoney } from "./AvailabilityCosts.jsx";
 import { unitInText } from "./unitText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
-import { formatCount, formatNumber } from "../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../format.js";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -43,7 +43,7 @@ const QUANTITIES = [
     exactValue: (v, d) => pctAt(v, Math.max(d, 3)),
     diff: (v, d) => pointsAt(v, d),
     exactDiff: (v, d) => pointsAt(v, Math.max(d, 3)),
-    amount: (v, d) => Math.abs(v * 100).toFixed(d),
+    amount: (v, d) => formatDecimals(Math.abs(v * 100), { min: d, max: d }),
     tone: (verdict) => verdict,
   },
   {
@@ -297,7 +297,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
                 : ", run independently (a block's model can't be replayed for common random numbers)"}
               .{" "}
               {diff.reached
-                ? `The difference is pinned to within ±${Math.abs(diff.tolerance * 100).toFixed(pctDigits(diff.tolerance))} points.`
+                ? `The difference is pinned to within ±${pointsText(diff.tolerance)} points.`
                 : "The precision target wasn't reached within the time budget; the interval shows the precision achieved."}
               {c.horizon_shortened && " The window was shortened to keep the simulation quick."}
               {longRunBoth ? " The long-run values are exact and don't depend on the simulation." : longRunWords(longRun)}

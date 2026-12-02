@@ -14,7 +14,10 @@ export function paramBound(lo, hi, ciLabel = LEVEL_TEXT) {
   const label = String(ciLabel || LEVEL_TEXT).trim();
   const plain = /^(\d+(?:\.\d+)?)\s*%$/.exec(label);
   if (plain) return formatBound(null, { lower: lo, upper: hi }, { level: Number(plain[1]) });
-  // A credible or a source's interval says what it is, as its label reads ("Source's 5–95%").
+  // A Bayesian update's: "1–2 · 90% two-sided credible".
+  const credible = /^(\d+(?:\.\d+)?)\s*% credible$/.exec(label);
+  if (credible) return formatBound(null, { lower: lo, upper: hi }, { level: Number(credible[1]), credible: true });
+  // A source's interval says what it is, as its label reads ("Source's 5–95%").
   return `${formatRange(lo, hi)} · ${label}`;
 }
 

@@ -37,7 +37,7 @@ import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent, formatTarget, roundSig } from "../format.js";
+import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent, formatPercentDecimals, formatTarget, roundSig } from "../format.js";
 import { AT_TIME_NOTE, atTimeLead } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
@@ -114,7 +114,7 @@ export function DesignLife({ result }) {
           </span>
           {iv && level && lifeBoundSentence(iv, level, result.unit) && (
             <span className="muted" title="One-sided lower bound from the fitted blocks' parameter uncertainty: at least this long, at this confidence">
-              ({lifeBoundSentence(iv, level, result.unit)})
+              {lifeBoundSentence(iv, level, result.unit)}
             </span>
           )}
         </>
@@ -151,12 +151,12 @@ function AnswerAtTime({ result, t, now, survived }) {
       <span className="rbd-answer-name">{result.kind === "first_failure" ? `Chance of no stoppage over ${a.over}` : `Reliability over ${a.over}`}</span>
       <span>
         <b className="rbd-answer-value">{a.reliability}</b>
-        {bound && <span className="muted"> ({reliabilitySentence(bound)})</span>}
+        {bound && <span className="muted"> {reliabilitySentence(bound)}</span>}
       </span>
       <span className="rbd-answer-words">
         {a.failure}
         {/* The failure probability's bound too, from the same draws (the upper side). */}
-        {bound && 1 - bound.value >= 1e-6 && <span className="muted"> Its bound: {failureSentence(bound)}.</span>}
+        {bound && 1 - bound.value >= 1e-6 && <span className="muted"> Its bound {failureSentence(bound)}.</span>}
       </span>
       {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
           cumulative wear give different answers) and what is held at the fitted range, by the number. */}
@@ -371,9 +371,9 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       {result.ccf && result.ccf.groups?.length > 0 && (
         <div className="rbd-ccf-impact">
           <span>Common cause cuts system reliability at the design point from</span>
-          <span className="drop">{(result.ccf.reliability_without * 100).toFixed(1)}%</span>
+          <span className="drop">{formatPercentDecimals(result.ccf.reliability_without, { decimals: 1 })}</span>
           <span>to</span>
-          <span className="drop">{(result.ccf.reliability_with * 100).toFixed(1)}%</span>
+          <span className="drop">{formatPercentDecimals(result.ccf.reliability_with, { decimals: 1 })}</span>
           <span className="muted-line m-0">
             ({result.ccf.groups.map((g) => (g.shocks
               ? `${g.members.join(" & ")} shocks once every ${formatNumber(1 / g.shocks.rate, { sig: 4 })}${unit ? ` ${unitInText(unit)}` : ""}`
@@ -589,7 +589,7 @@ function DowntimeBars({ rows, title, note }) {
           <span className="rbd-avail-bar-track">
             <span className="rbd-avail-bar-fill" style={{ width: `${Math.round((n.share || 0) * 100)}%` }} />
           </span>
-          <span className="rbd-avail-bar-pct">{((n.share || 0) * 100).toFixed(1)}%</span>
+          <span className="rbd-avail-bar-pct">{formatPercentDecimals(n.share || 0, { decimals: 1 })}</span>
         </div>
       ))}
       {note && <p className="muted-line m-0">{note}</p>}

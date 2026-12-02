@@ -25,6 +25,7 @@ import { EXPLORER_PATH } from "../navigation.js";
 import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 
+import { formatDecimals } from "../format.js";
 // What the picker can choose from, loaded once per kind when it's first asked for.
 const LOADERS = {
   Position: () => getMaintenanceOverview().then((d) => ({ positions: flatten(d.tree) })),
@@ -253,7 +254,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
       {offer && (
         <div className="maint-ask">
           <p>
-            A photo has a location ({offer.lat.toFixed(5)}, {offer.lon.toFixed(5)}). Save it as where{" "}
+            A photo has a location ({formatDecimals(offer.lat, { min: 5, max: 5 })}, {formatDecimals(offer.lon, { min: 5, max: 5 })}). Save it as where{" "}
             {targetName || "this equipment"} is?
           </p>
           <div className="maint-row mt-0">

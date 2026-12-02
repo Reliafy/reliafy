@@ -1,7 +1,7 @@
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
-import { formatBound, formatNumber, formatWithUnit } from "../format.js";
+import { formatBound, formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
 
 // Item A and B take the theme's first two series colours (the form uses them too).
@@ -18,7 +18,7 @@ const METRICS = [
   { id: "mttf", label: "MTTF" },
 ];
 
-const fmtP = (p) => (p == null ? "—" : p < 1e-4 ? p.toExponential(2) : p.toFixed(4));
+const fmtP = (p) => (p == null ? "—" : p < 1e-4 ? p.toExponential(2) : formatDecimals(p, { min: 4, max: 4 }));
 
 // The verdict in one sentence, from its parts (the server's text also carries
 // the medians, which are tiles here).

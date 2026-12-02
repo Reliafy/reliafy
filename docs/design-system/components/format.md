@@ -15,11 +15,12 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | A very small or large constant, for reading | `formatReadable(v)` | "5.16 × 10⁻²⁶" |
 | A fraction as a percentage | `formatPercent(f, { sig = 2 })` | 0.5714 → "57%"; 0.0532 → "5.3%" |
 | A chance near 0 or 100% | `formatChanceSig(f, { sig = 3 })` | 0.99973 → "99.973%" (never rounds up to 100%) |
+| A percentage at decimals chosen for it (a simulation's precision, a column lined up) | `formatPercentDecimals(f, { decimals, trim, signed })` | (0.95123, { decimals: 2 }) → "95.12%"; (0.999996, { decimals: 2 }) → "99.9996%" (never "100.00%"); (0.0123, { decimals: 1, signed: true }) → "+1.2%" |
 | A chance as a whole percentage | `formatChance(f)` | ">99%", "<1%" |
 | A target as typed | `formatTarget(f)` | 0.995 → "99.5%" |
 | A data cell in a preview table | `formatCell(cell)` | long fractions at four figures; ids untouched |
 | **A range** | `formatRange(lo, hi, fmt)` | (980, 1450) → "980–1,450"; (−5, 3) → "-5 to 3" |
-| **A value with its bound** | `formatBound(value, { lower, upper }, { side, level, unit, form, fmt })` | below |
+| **A value with its bound** | `formatBound(value, { lower, upper }, { side, level, unit, form, fmt, credible })` | below |
 
 Missing, `NaN` and infinite values never show raw: the helpers give "—" (or leave the bound out).
 
@@ -32,8 +33,9 @@ formatBound(value, { lower, upper }, {
   side: "two" | "lower" | "upper",   // default "two"
   level,                              // a fraction (0.9) or percentage (90); default the app's 90%
   unit,                               // written once
-  form: "row" | "sentence",           // default "row"
+  form: "row" | "sentence" | "bracket", // default "row"
   fmt,                                // formats each number; default formatNumber
+  credible,                           // true: a Bayesian credible interval
 });
 ```
 
@@ -63,6 +65,26 @@ Everywhere else: running text, summaries, result sentences.
 | upper | `2.1% (at most 3.4%, 90% one-sided)` |
 
 The unit goes once, after the value. With the bound missing it gives the value alone (`1,200 h`); with the value missing, "—".
+
+### Bracket form
+
+The sentence form's bracket alone, beside a value already shown on its own (a bold figure, a big number), so the value isn't written twice. The unit goes after the bound, since there is no value to carry it.
+
+| side | Output |
+|---|---|
+| two | `(980 to 1,450 h, 90% two-sided)` |
+| lower | `(at least 5,810 h, 90% one-sided)` |
+| upper | `(at most 8.8%, 90% one-sided)` |
+
+With the bound missing it gives `""`, so the caller leaves the bracket out.
+
+### Credible intervals
+
+A Bayesian update's intervals are credible, not confidence: pass `credible: true` and every form says so after its sides: `1.5–2.6 · 90% two-sided credible`, `3.03 (2.33 to 3.93, 90% two-sided credible)`, `(at least 3,810, 90% one-sided credible)`. Never patch the text afterwards.
+
+### A column of bounds
+
+A table column whose every cell is a range at the same level (a forecast's likely range by month) may say the level once, as a second line under the header (`Likely range` / `90% two-sided`, from `LEVEL_TEXT`), with `formatRange` in the cells. Repeating "· 90% two-sided" on every row made the column too wide for a phone. Anywhere the level could differ between rows, use the row form in each cell.
 
 ### Examples
 
@@ -94,8 +116,10 @@ Never write any other wording: no "X (90% two-sided A–B)", "(≥ X at 90%, one
 - Make an `Intl.NumberFormat` outside `format.js`.
 - Call `toPrecision` for display. `formatNumber(v, { sig })` rounds to significant figures with separators.
 - Write a local `sig`, `fmt` or `fmtLife` helper: add a case to `format.js` instead.
+- Round for display with `toFixed`: `formatDecimals(v, { min, max })` for decimals, `formatPercentDecimals` for a percentage at set decimals, `formatChanceSig` for a chance near 0 or 100%. `toFixed` is for machine text only (an SVG path's coordinates).
+- Add " credible" to a bound's text by hand, or wrap a bound in brackets yourself: `credible: true`, `form: "bracket"`.
 - Type "90%" next to "one-sided" or "two-sided". Use `formatBound`, or `LEVEL_TEXT` / `levelPct` where the text isn't a bound.
 
 ## Guard
 
-`frontend/src/formatGuard.test.js` counts, in each file under `frontend/src` (tests and `format.js` aside, comment lines skipped): `toLocaleString(` calls, `Intl.NumberFormat`, `toPrecision(`, and a typed "90%" beside "one-sided" / "two-sided". `formatGuard.baseline.json` holds the counts when the guard came in; a file may never go over its count, and a file not listed must have none. When you move a file onto `format.js`, lower its count in the same PR (or run `UPDATE_FORMAT_BASELINE=1 node --test src/formatGuard.test.js`, which refuses to raise any count). Moving a screen can change how a number rounds: that's an intentional change, listed in What's new.
+`frontend/src/formatGuard.test.js` counts, in each file under `frontend/src` (tests and `format.js` aside, comment lines skipped): `toLocaleString(` calls, `Intl.NumberFormat`, `toPrecision(`, `toFixed(`, and a typed "90%" beside "one-sided" / "two-sided". What's left in the baseline is machine text: SVG path coordinates, and a number typed into a field for the user. `formatGuard.baseline.json` holds the counts when the guard came in; a file may never go over its count, and a file not listed must have none. When you move a file onto `format.js`, lower its count in the same PR (or run `UPDATE_FORMAT_BASELINE=1 node --test src/formatGuard.test.js`, which refuses to raise any count). Moving a screen can change how a number rounds: that's an intentional change, listed in What's new.

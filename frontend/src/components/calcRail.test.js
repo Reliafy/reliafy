@@ -10,7 +10,7 @@ test("a confidence interval reads in the Panel's bound form", () => {
 });
 
 test("a credible or a source's interval says what it is", () => {
-  assert.equal(paramBound("1", "2", "90% credible"), "1–2 · 90% credible");
+  assert.equal(paramBound("1", "2", "90% credible"), "1–2 · 90% two-sided credible");
   assert.equal(paramBound("1", "2", "Source's 5–95%"), "1–2 · Source's 5–95%");
 });
 

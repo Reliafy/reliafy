@@ -3,6 +3,7 @@
 
 import { formatDate } from "./dates.js";
 
+import { formatDecimals } from "./format.js";
 export const PROCESSES = [
   { id: "wiener", label: "Random walk with drift", hint: "Can wobble down as well as up. The usual choice." },
   { id: "gamma", label: "Rises only", hint: "Wear that only ever goes up. Refuses a series that falls anywhere." },
@@ -14,7 +15,7 @@ export function daysText(d) {
   if (d < 1) return d >= 1 / 24 ? `${Math.round(d * 24)} hours` : "under an hour";
   if (d < 60) return `${Math.round(d)} days`;
   if (d < 730) return `${Math.round(d / 30.4)} months`;
-  return `${(d / 365.25).toFixed(1)} years`;
+  return `${formatDecimals(d / 365.25, { min: 1, max: 1 })} years`;
 }
 
 export function dateText(iso) {

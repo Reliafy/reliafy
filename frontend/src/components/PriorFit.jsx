@@ -219,10 +219,9 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
             {(() => {
               const chance = (n) => formatChanceSig(n, { sig: 3 });
               const a = d.at_age;
-              const text = a.upper != null
-                ? formatBound(a.reliability, { lower: a.lower, upper: a.upper }, { form: "sentence", fmt: chance })
-                : formatBound(a.reliability, { lower: a.lower }, { side: "lower", form: "sentence", fmt: chance });
-              return bayes ? text.replace(/-sided\)$/, "-sided credible)") : text;
+              return a.upper != null
+                ? formatBound(a.reliability, { lower: a.lower, upper: a.upper }, { form: "sentence", fmt: chance, credible: bayes })
+                : formatBound(a.reliability, { lower: a.lower }, { side: "lower", form: "sentence", fmt: chance, credible: bayes });
             })()}
           </span>
         )}

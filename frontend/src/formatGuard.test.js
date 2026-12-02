@@ -10,6 +10,10 @@
 //                         left here is a number;
 //   - Intl.NumberFormat   a number format of its own outside format.js;
 //   - toPrecision         `.toPrecision(` outside format.js;
+//   - toFixed             `.toFixed(` outside format.js: hand-rounded decimals
+//                         (formatDecimals, formatPercentDecimals, formatChanceSig
+//                         instead). What's left in the baseline is machine text
+//                         (SVG path coordinates, a number handed on, not shown);
 //   - typed level         a hand-typed "90%" beside "one-sided" / "two-sided"
 //                         (use formatBound, or LEVEL_TEXT / levelPct).
 // Comment lines are skipped. The baseline holds what was there when the guard
@@ -32,6 +36,7 @@ const RULES = {
   toLocaleString: /\.toLocaleString\(/g,
   "Intl.NumberFormat": /\bIntl\s*\.\s*NumberFormat\b/g,
   toPrecision: /\.toPrecision\(/g,
+  toFixed: /\.toFixed\(/g,
   "typed level": /\b90\s*%[\s,·)]*(?:one|two)[- ]sided/gi,
 };
 
@@ -79,6 +84,7 @@ test("the guard counts number formatting of its own, and leaves format.js's own 
   assert.deepEqual(offences("n.toLocaleString()"), { toLocaleString: 1 });
   assert.deepEqual(offences('`${n.toLocaleString("en-AU")} of ${m.toLocaleString("en-US", { maximumFractionDigits: 2 })}`'), { toLocaleString: 2 });
   assert.deepEqual(offences("Number(v.toPrecision(4))"), { toPrecision: 1 });
+  assert.deepEqual(offences("`${(v * 100).toFixed(2)}%`"), { toFixed: 1 });
   assert.deepEqual(offences('new Intl.NumberFormat("en-GB").format(n)'), { "Intl.NumberFormat": 1 });
   assert.deepEqual(offences('`≥ ${lo} · 90% one-sided`'), { "typed level": 1 });
   assert.deepEqual(offences('"(at least 0.87, 90% one-sided)" + "(90% two-sided 1–2)"'), { "typed level": 2 });

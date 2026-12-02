@@ -1,7 +1,7 @@
 // Reliability prediction (a parts count from handbook base rates): the
 // addresses, the words the pages use, reading a pasted parts list, and the
 // numbers as shown. Pure functions; the pages only display.
-import { formatCount, formatNumber, formatPercent, formatPlain } from "./format.js";
+import { formatCount, formatNumber, formatPercent, formatPercentDecimals, formatPlain } from "./format.js";
 import { toCsv } from "./csv.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 
@@ -221,7 +221,7 @@ export function fmtHours(v) {
 export function fmtReliability(r) {
   if (r == null || !Number.isFinite(Number(r))) return "—";
   const p = Number(r) * 100;
-  if (p >= 90) return `${p.toFixed(p >= 99.99 ? 3 : 2)}%`;
+  if (p >= 90) return formatPercentDecimals(r, { decimals: p >= 99.99 ? 3 : 2 });
   return formatPercent(r);
 }
 export const fmtShare = (s) => (s == null ? "—" : formatPercent(s));

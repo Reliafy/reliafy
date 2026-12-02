@@ -7,7 +7,7 @@ import { isNetwork, reliabilityPercent } from "../rbdMission.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
-import { formatCount, formatNumber, formatPercent } from "../format.js";
+import { formatCount, formatDecimals, formatNumber, formatPercent } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMission.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -212,7 +212,7 @@ function MissionAnswer({ result, unit, name, dim }) {
                   <tr key={x.id}>
                     <td className="calc-row-label">{x.label}{x.was === "failed" ? " (failed now)" : ""}</td>
                     <td>{pct(x.reliability)}</td>
-                    <td>{x.reliability - result.reliability >= 0 ? "+" : "−"}{(Math.abs(x.reliability - result.reliability) * 100).toFixed(2)} points</td>
+                    <td>{x.reliability - result.reliability >= 0 ? "+" : "−"}{formatDecimals(Math.abs(x.reliability - result.reliability) * 100, { min: 2, max: 2 })} points</td>
                   </tr>
                 ))}
               </tbody>

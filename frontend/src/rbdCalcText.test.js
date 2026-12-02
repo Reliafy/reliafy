@@ -47,7 +47,7 @@ test("a life's band reads as its one-sided lower bound, in the design system's t
   const { lifeBoundText, lifeBoundSentence, lifeBoundOf } = await import("./rbdCalcText.js");
   assert.equal(lifeBoundText({ lower: 915.7, upper: 1690, bound: 1012.3 }, 0.9), "≥ 1,012 · 90% one-sided");
   assert.equal(lifeBoundText({ lower: 1664, upper: 3297, bound: 1880.48 }, 0.9, "Hours"), "≥ 1,880 hours · 90% one-sided");
-  assert.equal(lifeBoundSentence({ lower: 1664, upper: 3297, bound: 1880.48 }, 0.9, "Hours"), "at least 1,880 hours, 90% one-sided");
+  assert.equal(lifeBoundSentence({ lower: 1664, upper: 3297, bound: 1880.48 }, 0.9, "Hours"), "(at least 1,880 hours, 90% one-sided)");
   // A result from before the rule: the two-sided lower end, at its own one-sided level.
   assert.equal(lifeBoundText({ lower: 915.7, upper: 1690 }, 0.9), "≥ 915.7 · 95% one-sided");
   assert.deepEqual(lifeBoundOf({ lower: 915.7, upper: 1690 }, 0.9), { value: 915.7, level: 0.95 });
@@ -157,15 +157,15 @@ test("a chance of surviving states its one-sided lower bound, its chance of fail
   const band = { level: 0.9, sf_lower: [1, 0.88, 0.7], sf_upper: [1, 0.97, 0.9], sf_bound: [1, 0.9123, 0.75] };
   const b = reliabilityBoundOf(band, at);
   assert.deepEqual(b, { value: 0.9123, level: 0.9 });
-  assert.equal(reliabilitySentence(b), "at least 0.9123, 90% one-sided");
-  assert.equal(failureSentence(b), "at most 8.8%, 90% one-sided");
+  assert.equal(reliabilitySentence(b), "(at least 0.9123, 90% one-sided)");
+  assert.equal(failureSentence(b), "(at most 8.8%, 90% one-sided)");
   assert.equal(reliabilityRow(b, "sf"), "≥ 0.9123 · 90% one-sided");
   assert.equal(reliabilityRow(b, "ff"), "≤ 0.0877 · 90% one-sided");
   // Never the old two-sided lower end, which sits below it (a 95% one-sided bound).
   assert.ok(b.value > band.sf_lower[1]);
   // A result saved before the rule: the two-sided band's lower end, at the level it really is.
   assert.deepEqual(reliabilityBoundOf({ level: 0.9, sf_lower: [1, 0.88], sf_upper: [1, 0.97] }, at), { value: 0.88, level: 0.95 });
-  assert.equal(reliabilitySentence(reliabilityBoundOf({ level: 0.9, sf_lower: [1, 0.88] }, at)), "at least 0.88, 95% one-sided");
+  assert.equal(reliabilitySentence(reliabilityBoundOf({ level: 0.9, sf_lower: [1, 0.88] }, at)), "(at least 0.88, 95% one-sided)");
   assert.equal(reliabilityBoundOf(null, at), null);
   assert.equal(reliabilityBoundOf({ level: 0.9, sf_bound: [1, null] }, at), null);
   assert.equal(reliabilitySentence(null), null);

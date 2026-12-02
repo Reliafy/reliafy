@@ -6,14 +6,14 @@ import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Assumptions, ComputeButton, Field, PlanAnswer, TestPlanPythonButton, usePlan } from "./TestPlanShared.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { formatNumber, formatPercentDecimals, formatWithUnit } from "../format.js";
 import { DANGER, INK, SUCCESS, SURFACE, fitLine } from "../plotTheme.js";
 import { given, num } from "../testPlanning.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 
-const pct = (p) => (p == null ? "—" : `${(p * 100).toFixed(1).replace(/\.0$/, "")}%`);
+const pct = (p) => (p == null ? "—" : formatPercentDecimals(p, { decimals: 1, trim: true }));
 
 function BoundaryChart({ result }) {
   const b = result.boundaries;

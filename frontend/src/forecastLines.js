@@ -5,7 +5,7 @@
 // (worked out, with ranges), a total, and what's not counted with where to fix it. Pure parts,
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
-import { formatBound, formatNumber, roundSig } from "./format.js";
+import { formatBound, formatDecimals, formatNumber, roundSig } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { formatDate, formatDateTime } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
@@ -21,7 +21,7 @@ export function countText(v) {
   const n = Number(v);
   if (n <= 0) return "0";
   if (n < 0.0005) return "≈ 0";
-  if (n < 0.01) return `≈ ${roundSig(n, 1).toFixed(3).replace(/0+$/, "")}`;
+  if (n < 0.01) return `≈ ${formatDecimals(roundSig(n, 1), { max: 3 })}`;
   return sig(n);
 }
 

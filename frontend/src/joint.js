@@ -3,7 +3,7 @@
 // first guesses for the two tables' columns, the covariate parts, the risk
 // table's words and a block's one line. `node --test src/` covers them.
 import { censorInverted, guessLifeColumns, guessUnit, isNumeric } from "./datasetGuess.js";
-import { formatCount, formatNumber, formatPercent } from "./format.js";
+import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
 
 // A column name as words: "unit_id" → "unit id".
 const words = (name) =>
@@ -111,7 +111,7 @@ export function bandLevel(alpha, fallback = 0.05) {
 export function lifeLeftNumber(v) {
   const n = Number(v);
   if (v == null || !Number.isFinite(n)) return "—";
-  return Math.abs(n) < 100 ? n.toFixed(1) : formatNumber(n);
+  return Math.abs(n) < 100 ? formatDecimals(n, { min: 1, max: 1 }) : formatNumber(n);
 }
 
 // A model's chance of failing: never "100%" or "0%", which would read as
@@ -122,7 +122,7 @@ export function riskText(p) {
   const v = Number(p);
   if (v >= 0.999) return "> 99.9%";
   if (v < 0.001) return "< 0.1%";
-  if (v >= 0.99) return `${(Math.floor(v * 1000) / 10).toFixed(1)}%`;
+  if (v >= 0.99) return formatPercentDecimals(Math.floor(v * 1000) / 1000, { decimals: 1 });
   return formatPercent(v);
 }
 

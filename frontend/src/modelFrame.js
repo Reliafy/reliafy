@@ -151,8 +151,6 @@ export function nextTabIndex(key, index, count) {
 // ---- The answer line -------------------------------------------------------
 
 const withUnit = (v, unit) => `${formatNumber(v)}${unit ? ` ${unitInText(unit)}` : ""}`;
-// A credible interval says so after its level: "(2.33 to 3.93, 90% two-sided credible)".
-const credibleTail = (text, credible) => (credible ? text.replace(/-sided\)$/, "-sided credible)") : text);
 
 // "30 failed", "18 failed, 7 running".
 export function dataWords(result, split = null) {
@@ -183,8 +181,9 @@ function bLifeWords(result, label = "B10") {
   // No bound (a fit method without one): said, so its absence isn't read as certainty.
   if (b.lower == null && life.bounds_note) return `${label} ${withUnit(b.value, result.unit)} (no bound with this fit)`;
   if (!(b.lower != null && Number.isFinite(Number(b.lower)) && life.confidence)) return `${label} ${withUnit(b.value, result.unit)}`;
-  const text = formatBound(b.value, { lower: b.lower }, { side: "lower", level: life.confidence, unit: unitInText(result.unit), form: "sentence" });
-  return `${label} ${credibleTail(text, intervalLevel(result).credible)}`;
+  // A credible interval says so after its level: "(at least 467, 90% one-sided credible)".
+  const text = formatBound(b.value, { lower: b.lower }, { side: "lower", level: life.confidence, unit: unitInText(result.unit), form: "sentence", credible: intervalLevel(result).credible });
+  return `${label} ${text}`;
 }
 
 function meanWords(result) {
@@ -205,8 +204,7 @@ function shapeWords(result) {
   const beta = (result.params || []).find((p) => p.name === "beta");
   if (String(result.distribution_id) !== "weibull" || !beta) return null;
   const lv = intervalLevel(result);
-  const text = formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3 });
-  return `β ${credibleTail(text, lv.credible)}`;
+  return `β ${formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3, credible: lv.credible })}`;
 }
 
 // The covariate with the largest effect, in a few words: "temp_C: ×1.15 per °C".
@@ -341,7 +339,7 @@ export function plainAnswer(result) {
     lead = `One in ten is expected to have failed between ${formatNumber(b.between[0])} and ${withUnit(b.between[1], r.unit)}`;
   } else if (b && Number.isFinite(Number(b.value))) {
     const life = r.life?.confidence
-      ? credibleTail(formatBound(b.value, { lower: b.lower }, { side: "lower", level: r.life.confidence, unit: unitInText(r.unit), form: "sentence" }), intervalLevel(r).credible)
+      ? formatBound(b.value, { lower: b.lower }, { side: "lower", level: r.life.confidence, unit: unitInText(r.unit), form: "sentence", credible: intervalLevel(r).credible })
       : withUnit(b.value, r.unit);
     lead = `One in ten is expected to have failed by about ${life}`;
   }

@@ -94,7 +94,7 @@ export function documentFileProblem(file) {
   }
   if (!file.size) return "That file is empty. Choose the PDF again.";
   if (file.size > MAX_DOCUMENT_MB * 1024 * 1024) {
-    return `That PDF is ${(file.size / 1048576).toFixed(1)} MB; the most is ${MAX_DOCUMENT_MB} MB. `
+    return `That PDF is ${formatDecimals(file.size / 1048576, { min: 1, max: 1 })} MB; the most is ${MAX_DOCUMENT_MB} MB. `
       + "Save it again with a smaller size, or add a link instead.";
   }
   return null;
@@ -104,7 +104,7 @@ export function documentFileProblem(file) {
 export function fileSizeText(bytes) {
   if (!(bytes >= 0)) return "";
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / 1048576).toFixed(1)} MB`;
+  return `${formatDecimals(bytes / 1048576, { min: 1, max: 1 })} MB`;
 }
 
 // A life-data row's outcome in words: how the failure is known when it's known another

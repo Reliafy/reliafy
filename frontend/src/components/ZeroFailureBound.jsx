@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { zeroFailureBound } from "../api.js";
-import { formatCount, formatNumber, formatPlain } from "../format.js";
+import { formatCount, formatNumber, formatPercentDecimals, formatPlain } from "../format.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
@@ -80,7 +80,7 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
           <p className="zero-failure-answer">{d.answer}</p>
           <table className="mini-table">
             <tbody>
-              <tr><td>Reliability over {formatNumber(d.mission, { sig: 4 })}{u}</td><td>at least {(d.reliability_lower * 100).toFixed(2)}%</td></tr>
+              <tr><td>Reliability over {formatNumber(d.mission, { sig: 4 })}{u}</td><td>at least {formatPercentDecimals(d.reliability_lower, { decimals: 2 })}</td></tr>
               <tr><td>B10 life</td><td>at least {formatNumber(d.b10_lower, { sig: 4 })}{u}</td></tr>
               <tr><td>Mean life</td><td>at least {formatNumber(d.mean_life_lower, { sig: 4 })}{u}</td></tr>
               {d.failure_rate_upper != null && (

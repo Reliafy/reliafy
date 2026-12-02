@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import Plot from "./Plot.jsx";
 import { ACCENT, DATA_INK, SURFACE, fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { applyRbdDesign, designRbd } from "../api.js";
-import { formatNumber, formatPercent, roundSig } from "../format.js";
+import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
 import RbdIntervals, { maintainedBlocks } from "./RbdIntervals.jsx";
 import RbdEmptyState, { TabEmptyState } from "./RbdEmptyState.jsx";
@@ -46,7 +46,7 @@ const STRATEGIES = [
 // (1 − R) carries the detail rather than six decimals.
 const fmtR = (v) =>
   v == null || !Number.isFinite(v) ? "—"
-    : v >= 0.999 && v < 1 ? `${v.toFixed(4)} (1 − R = ${formatNumber(1 - v, { sig: 2 })})` : v.toFixed(4);
+    : v >= 0.999 && v < 1 ? `${formatDecimals(v, { min: 4, max: 4 })} (1 − R = ${formatNumber(1 - v, { sig: 2 })})` : formatDecimals(v, { min: 4, max: 4 });
 const num = (v) => (v === "" || v == null ? null : Number(v));
 
 // A starting mission time: a quarter of the shortest characteristic life

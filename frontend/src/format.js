@@ -102,6 +102,25 @@ export function formatPercent(fraction, { sig = 2 } = {}) {
   return `${formatNumber(p, { sig })}%`;
 }
 
+// A fraction as a percentage at a set number of decimals: (0.95123, { decimals: 2 })
+// → "95.12%"; for figures shown to a precision chosen for them (a simulation's
+// tolerance, a column lined up to the same decimals). A chance short of 1 never
+// shows as "100%", nor one above 0 as "0%": it keeps more decimals until it
+// doesn't (0.999996 at 2 → "99.9996%"). ``trim`` drops trailing zeros ("12.5%").
+// ``signed`` writes "+" or "−" before a difference (not a chance, so kept at its decimals).
+export function formatPercentDecimals(fraction, { decimals = 1, trim = false, signed = false } = {}) {
+  if (fraction == null || fraction === "") return MISSING;
+  const v = Number(fraction);
+  if (!Number.isFinite(v)) return MISSING;
+  const p = v * 100;
+  let d = Math.max(0, Math.min(12, Math.floor(decimals)));
+  const r = (n) => Math.round(Math.abs(p) * 10 ** n) / 10 ** n;
+  if (!signed && v > 0 && v < 1) while (d < 12 && (r(d) >= 100 || r(d) <= 0)) d += 1;
+  const text = formatDecimals(Math.abs(p), { min: trim ? 0 : d, max: d });
+  const sign = text.replace(/[0.,]/g, "") === "" ? "" : p < 0 ? (signed ? "−" : "-") : signed && p > 0 ? "+" : "";
+  return `${sign}${text}%`;
+}
+
 // A chance as a whole percentage that never overstates certainty: ">99%"
 // when it rounds to 100% but isn't 1, "<1%" when it rounds to 0% but isn't 0.
 export function formatChance(fraction) {
@@ -200,13 +219,14 @@ function levelText(level) {
   return levelPct(v > 1 && v <= 100 ? v / 100 : v);
 }
 
-// A value with its bound, in one of the README's two layouts. `side` is "two"
+// A value with its bound, in one of the README's layouts. `side` is "two"
 // (an interval), "lower" (a one-sided lower bound: a life, a chance of
 // surviving) or "upper" (a one-sided upper bound: a chance of failing).
 // `level` is a fraction (0.9) or percentage (90); the text comes from
 // levels.js. `unit` is written once, after the number or range. `fmt` formats
 // numbers (formatNumber by default); a bound or value already formatted as
-// text passes through as it is.
+// text passes through as it is. `credible`: a Bayesian credible interval, said
+// after its sides ("90% two-sided credible").
 //
 //   form "row" (a Panel fact row or table cell; the value sits on its own line):
 //     "980–1,450 h · 90% two-sided", "≥ 980 h · 90% one-sided", "≤ 4% · 90% one-sided"
@@ -215,23 +235,33 @@ function levelText(level) {
 //     "1,200 h (980 to 1,450, 90% two-sided)", "1,200 h (at least 980, 90% one-sided)",
 //     "3% (at most 4%, 90% one-sided)"; the value alone when the bound is missing,
 //     "—" when the value is.
+//   form "bracket" (the sentence form's bracket alone, beside a value shown on its own):
+//     "(980 to 1,450 h, 90% two-sided)", "(at least 980 h, 90% one-sided)",
+//     "(at most 4%, 90% one-sided)"; "" when the bound is missing. The unit goes
+//     after the bound, since there is no value to carry it.
 //
 // A two-sided interval missing an end (or with an infinite end) isn't shown as
 // one-sided: its level would be wrong. The value then stands alone.
-export function formatBound(value, { lower = null, upper = null } = {}, { side = "two", level, unit = "", form = "row", fmt = formatNumber } = {}) {
+export function formatBound(value, { lower = null, upper = null } = {}, { side = "two", level, unit = "", form = "row", fmt = formatNumber, credible = false } = {}) {
   const pct = levelText(level);
+  const kind = credible ? " credible" : "";
   const lo = boundPart(lower, fmt);
   const hi = boundPart(upper, fmt);
-  if (form === "sentence") {
-    const v = boundPart(value, fmt);
+  if (form === "sentence" || form === "bracket") {
+    const v = form === "sentence" ? boundPart(value, fmt) : "";
     if (v == null) return MISSING;
-    const head = withUnit(v, unit);
-    if (side === "lower") return lo != null ? `${head} (at least ${lo}, ${pct} one-sided)` : head;
-    if (side === "upper") return hi != null ? `${head} (at most ${hi}, ${pct} one-sided)` : head;
-    return lo != null && hi != null ? `${head} (${lo} to ${hi}, ${pct} two-sided)` : head;
+    // In a sentence the unit follows the value; in a bracket alone, the bound.
+    const head = form === "sentence" ? withUnit(v, unit) : "";
+    const u = (s) => (form === "bracket" ? withUnit(s, unit) : s);
+    let inner = null;
+    if (side === "lower") inner = lo != null ? `at least ${u(lo)}, ${pct} one-sided${kind}` : null;
+    else if (side === "upper") inner = hi != null ? `at most ${u(hi)}, ${pct} one-sided${kind}` : null;
+    else inner = lo != null && hi != null ? `${lo} to ${u(hi)}, ${pct} two-sided${kind}` : null;
+    if (form === "bracket") return inner ? `(${inner})` : "";
+    return inner ? `${head} (${inner})` : head;
   }
-  if (side === "lower") return lo != null ? `≥ ${withUnit(lo, unit)} · ${pct} one-sided` : "";
-  if (side === "upper") return hi != null ? `≤ ${withUnit(hi, unit)} · ${pct} one-sided` : "";
+  if (side === "lower") return lo != null ? `≥ ${withUnit(lo, unit)} · ${pct} one-sided${kind}` : "";
+  if (side === "upper") return hi != null ? `≤ ${withUnit(hi, unit)} · ${pct} one-sided${kind}` : "";
   if (lo == null || hi == null) return "";
-  return `${withUnit(formatRange(lo, hi, fmt), unit)} · ${pct} two-sided`;
+  return `${withUnit(formatRange(lo, hi, fmt), unit)} · ${pct} two-sided${kind}`;
 }
