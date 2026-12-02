@@ -3,7 +3,7 @@ import Fold from "./ui/Fold.jsx";
 import { allocateRbd } from "../api.js";
 import { diagramGap } from "../rbdReadiness.js";
 import { pctNear1 } from "../rbdCapacity.js";
-import { formatNumber } from "../format.js";
+import { formatNumber, roundSig } from "../format.js";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import Select from "./Select.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -111,7 +111,7 @@ function suggestTime(nodes) {
     if (mean > 0) lives.push(mean);
   }
   if (!lives.length) return "";
-  return String(Number((Math.min(...lives) / 4).toPrecision(2)));
+  return String(roundSig(Math.min(...lives) / 4, 2));
 }
 
 function MethodHelp({ methods }) {

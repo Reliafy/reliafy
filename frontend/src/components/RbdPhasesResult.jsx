@@ -7,7 +7,7 @@ import { isNetwork, reliabilityPercent } from "../rbdMission.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatCount, formatNumber, formatPercent } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMission.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -86,7 +86,7 @@ function MissionAnswer({ result, unit, name, dim }) {
   // Counted through every sub-system: "27 of 27 basic blocks are placeholders".
   const ph = placeholderWarning(result);
   const how = simulated
-    ? <>, simulated from {iv?.n_samples?.toLocaleString() || "many"} missions
+    ? <>, simulated from {iv?.n_samples ? formatCount(iv.n_samples) : "many"} missions
         {iv ? <> ({Math.round((iv.confidence || 0.95) * 100)}% interval {pct(iv.lower)} to {pct(iv.upper)})</> : null}</>
     : ", worked out exactly";
   const why = simulated && result.method_reason ? ` ${result.method_reason}` : "";

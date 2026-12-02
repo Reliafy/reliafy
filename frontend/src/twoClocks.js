@@ -3,7 +3,7 @@
 // so `node --test` covers them. The numbers are the server's (SurPyval's
 // at_usage); this only words and checks what the user typed, in the user's units:
 // the first clock's (the model's unit, "hours") and the second's ("landings").
-import { formatNumber, singularUnit } from "./format.js";
+import { formatBound, formatNumber, roundSig, singularUnit } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 
 // What a model saved before the second clock had a unit reads as (display only).
@@ -86,13 +86,12 @@ export const rateHint = (words) => {
 };
 
 // "0.125" for the input box: enough figures to round-trip what the server sent.
-export const rateText = (rate) => (rate == null ? "" : String(Number(Number(rate).toPrecision(4))));
+export const rateText = (rate) => (rate == null ? "" : String(roundSig(Number(rate), 4)));
 
-// A B-life row's value with its 90% lower bound: "6,294 h (at least 5,812 h)".
+// A B-life row's value with its one-sided lower bound: "6,290 h (at least 5,810, 90% one-sided)".
 export function lifeText(b, unit) {
   if (!b || b.value == null) return "—";
-  const u = unit ? ` ${unit}` : "";
-  return `${formatNumber(b.value)}${u}` + (b.lower != null ? ` (at least ${formatNumber(b.lower)}${u})` : "");
+  return formatBound(b.value, { lower: b.lower }, { side: "lower", level: b.confidence, unit: unit || "", form: "sentence" });
 }
 
 // The B-life with a label from an at-rate answer's life summary.

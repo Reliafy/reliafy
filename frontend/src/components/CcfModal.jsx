@@ -6,6 +6,7 @@ import "./RbdBlockOptions.css";
 import { Select } from "./ui/Controls.jsx";
 import { alphaCheck, defaultAlphas, everyFromRate, impliedBeta, methodOf, rateFromEvery, shocksCheck } from "../ccfModels.js";
 import { unitInText } from "./unitText.js";
+import { formatChanceSig, roundSig } from "../format.js";
 
 // The letters after β of the multiple Greek letter model (#84): γ for a group
 // of three, γ and δ for four, …; each the chance a shared failure that takes
@@ -18,7 +19,7 @@ const LETTERS = [["γ", 3], ["δ", 4], ["ε", 5], ["ζ", 6], ["η", 7], ["θ", 8
 // alpha factors a common-cause data source publishes, or shocks: outside
 // events at a rate of their own (non-repairable diagrams) (ccfModels.js).
 // β is entered as a percentage (#298) and stored as a fraction.
-const toPct = (b) => String(Number((Number(b) * 100).toPrecision(6)));
+const toPct = (b) => String(roundSig(Number(b) * 100, 6));
 
 export default function CcfModal({ initial, memberLabels, repairable, unit = "", onClose, onSubmit }) {
   const [pctText, setPctText] = useState(toPct(initial?.beta ?? 0.1));
@@ -28,7 +29,7 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
   const [basis, setBasis] = useState(initial?.basis === "probability" ? "probability" : "rate");
   const b = Number(pctText) / 100;
   const validBeta = pctText !== "" && Number.isFinite(b) && b > 0 && b < 1;
-  const pct = validBeta ? Number((b * 100).toPrecision(3)) : 0;
+  const share = validBeta ? b : 0;
   const n = memberLabels.length;
   // The multiple Greek letter model for groups of three or more (#84).
   const lettersNeeded = Math.max(n - 2, 0);
@@ -46,10 +47,10 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
   const useAlpha = model === "alpha";
   const alphaOk = alphaCheck(alpha, n);
   const alphaBeta = alphaOk.ok ? impliedBeta(alpha, testing) : NaN;
-  const shownPct = useAlpha ? (Number.isFinite(alphaBeta) ? Number((alphaBeta * 100).toPrecision(3)) : 0) : pct;
+  const shownShare = useAlpha ? (Number.isFinite(alphaBeta) ? alphaBeta : 0) : share;
   // Shocks: about once every N (the diagram's unit), each failing every member or each with a chance.
   const [every, setEvery] = useState(() => String(everyFromRate(initial?.shocks?.rate) ?? ""));
-  const [shockPct, setShockPct] = useState(() => String(Number(((initial?.shocks?.p ?? 1) * 100).toPrecision(6))));
+  const [shockPct, setShockPct] = useState(() => String(roundSig((initial?.shocks?.p ?? 1) * 100, 6)));
   const useShocks = model === "shocks";
   const shocksOk = shocksCheck(every, shockPct);
   const unitWords = unitInText(unit || "") || "units of time";
@@ -208,9 +209,9 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
       <p className="hint">
         {useShocks
           ? `${Number(shockPct) >= 100 ? "Each shock fails all" : `Each shock fails each block with chance ${shockPct}%, so it can take up to`} ${n} at once — on top of their own failures, which still enjoy the redundancy. `
-          : <>{shownPct}% of each component's failures are shared-cause{useAlpha ? " (as these alpha factors have it)" : ""} — they take out{" "}
+          : <>{formatChanceSig(shownShare)} of each component's failures are shared-cause{useAlpha ? " (as these alpha factors have it)" : ""} — they take out{" "}
         {useMgl || useAlpha ? `two or more of the ${n}` : `all ${n} at once`}; the remaining{" "}
-        {Number((100 - shownPct).toPrecision(3))}% are independent. A higher share erodes the benefit of the redundancy.{" "}</>}
+        {formatChanceSig(1 - shownShare)} are independent. A higher share erodes the benefit of the redundancy.{" "}</>}
         <button type="button" className="link" onClick={() => openGuide("common-cause-group")}>
           How do I use this?
         </button>

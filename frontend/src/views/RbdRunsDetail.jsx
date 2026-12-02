@@ -8,7 +8,7 @@ import { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import { AvailabilityView } from "../components/RbdCalculator.jsx";
 import { pctDigits } from "../components/availabilityPrecision.js";
 import { unitInText } from "../components/unitText.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { formatDateTime } from "../dates.js";
 import { byText, jobStatusLine, runsPath, runtimeVsQuote, statusChip, viaText } from "../rbdRuns.js";
 import "../components/RbdRuns.css";
@@ -113,7 +113,7 @@ export default function RbdRunsDetail() {
     { label: "Runtime", value: runtimeVsQuote(run) },
     { label: "Method", value: run.method.label },
     { label: "Window", value: inputs.window != null ? `${formatNumber(inputs.window)}${u}${inputs.window_chosen ? "" : " (automatic)"}${inputs.window_shortened ? ", shortened to keep it quick" : ""}` : "—" },
-    { label: "Replications", value: inputs.replications != null ? inputs.replications.toLocaleString() : "—" },
+    { label: "Replications", value: formatCount(inputs.replications) },
     { label: "Precision", value: precisionText(run.precision) },
     { label: "Seed", value: inputs.seed ?? "—" },
     inputs.time_budget_s ? { label: "Time limit", value: `${formatNumber(inputs.time_budget_s)} s` } : null,

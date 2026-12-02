@@ -25,6 +25,7 @@ import "./RbdMission.css";
 import "./MissionPane.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import { formatBound, formatRange, roundSig } from "../format.js";
 
 // The diagram loads only when "Show the RBD" asks for it (React Flow is large).
 const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
@@ -79,7 +80,7 @@ function DesignLinks({ detail }) {
 // calendar unit (kept as typed while editing; stored in operating time).
 function PhaseDuration({ duration, conv, disabled, onChange }) {
   const first = phaseShown(duration, conv);
-  const [text, setText] = useState(() => (first.value == null ? String(duration ?? "") : String(Number(first.value.toPrecision(6)))));
+  const [text, setText] = useState(() => (first.value == null ? String(duration ?? "") : String(roundSig(first.value, 6))));
   return (
     <QuantityInput label={`Duration (${first.unit})`} suffix={first.unit} min="0" placeholder="e.g. 8" disabled={disabled} value={text}
                    onChange={(x) => { setText(x); onChange(phaseStored(x, conv)); }} />
@@ -880,7 +881,7 @@ function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, sim
   return (
     <>
     <ResultSummary tone={ph?.mostly && !waiting ? "bad" : waiting || ph ? "caveat" : "neutral"} className="mission-answer"
-                   sentence={!waiting && result.start && !ph ? `${from ? `${from.trim().charAt(0).toUpperCase()}${from.trim().slice(1)}, the` : "The"} item lasts the mission's ${lengthText(total, unit)} with probability ${pct(result.reliability)}${lb ? `; at least ${pct(lb.lower)} (${levelPct(lb.confidence)} one-sided lower bound)` : ""}.` : answerText(result)}
+                   sentence={!waiting && result.start && !ph ? `${from ? `${from.trim().charAt(0).toUpperCase()}${from.trim().slice(1)}, the` : "The"} item lasts the mission's ${lengthText(total, unit)} with probability ${formatBound(result.reliability, { lower: lb?.lower }, { side: "lower", level: lb?.confidence, form: "sentence", fmt: pct })}.` : answerText(result)}
                    stats={waiting ? [] : [
                      { label: ph ? "With placeholders" : "Completes", value: pct(result.reliability), hint: ph ? "not a real figure" : undefined },
                      ph ? (ph.without != null ? { label: `Without ${ph.n === 1 ? "it" : "them"}`, value: pct(ph.without), hint: "the blocks with models" } : null)
@@ -888,7 +889,7 @@ function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, sim
                      lb ? { label: `Lower bound (${levelPct(lb.confidence)} one-sided)`, value: pct(lb.lower), hint: "at least this chance" } : null,
                      { label: "Mission length", value: lengthText(total, unit) },
                      result.start ? { label: "Starts at", value: result.start.age > 0 ? lengthText(result.start.age, unit) : "New" } : null,
-                     result.interval ? { label: `Range (${levelPct(result.interval.confidence)})`, value: `${pct(result.interval.lower)}–${pct(result.interval.upper)}`, hint: "the simulation's precision" } : null,
+                     result.interval ? { label: `Range (${levelPct(result.interval.confidence)})`, value: formatRange(result.interval.lower, result.interval.upper, pct), hint: "the simulation's precision" } : null,
                      risky && (result.phases || []).length > 1 ? { label: "Riskiest phase", value: risky.name } : null,
                    ]}>
       {waiting && result.needs?.length ? result.needs.map((n) => `${n.phase}: ${n.lines.join("; ")}`).join(" · ") : null}

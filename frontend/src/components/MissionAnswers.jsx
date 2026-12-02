@@ -6,6 +6,8 @@ import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
 import { boundText, calendarText, chanceOf, chanceSentence, failuresSentence, missionLength, rangeShort } from "../missionSetup.js";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
+import { formatCount } from "../format.js";
+import { intervalWords } from "../levels.js";
 
 // A mission's two answers as plain cards (the Missions tab, 23 Nov 2026): the chance of completing
 // the whole phased mission, with its 90% one-sided lower bound, and the part failures to expect
@@ -121,9 +123,9 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
               </span>
             </p>
           )}
-          {failures?.method === "simulated" && <Chip tone="warning" title={`${(failures.range?.runs || 0).toLocaleString("en-AU")} simulated missions, seeded`}>Simulated</Chip>}
+          {failures?.method === "simulated" && <Chip tone="warning" title={`${formatCount(failures.range?.runs || 0)} simulated missions, seeded`}>Simulated</Chip>}
           {failures?.pro && failures?.expected != null && (
-            <p className="rim-tquiet">The 90% range comes from simulated missions, which is Pro: it adds the range of outcomes. <Link to="/billing">Upgrade to Pro</Link></p>
+            <p className="rim-tquiet">The {intervalWords("range")} comes from simulated missions, which is Pro: it adds the range of outcomes. <Link to="/billing">Upgrade to Pro</Link></p>
           )}
           {failures?.pro && failures?.expected == null && (
             <p className="rim-tquiet">{failures.note} <Link to="/billing">Upgrade to Pro</Link></p>

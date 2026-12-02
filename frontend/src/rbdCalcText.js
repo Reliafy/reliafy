@@ -1,10 +1,10 @@
 // Plain words for the RBD calculator's figures: a reliability that keeps the
 // digits that matter near 1, a failure probability with its "1 in N", and the
 // time it's over. Display only: every number comes from the calculation.
-import { formatNumber, formatPercent } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatPercent, formatPlain, roundSig } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { windowWords } from "./lifeResults.js";
-import { LEVEL_TEXT } from "./levels.js";
+import { LEVEL_TEXT, levelPct } from "./levels.js";
 
 const MISSING = "—";
 // Below this a failure probability is rounding, not a result.
@@ -23,7 +23,7 @@ export function formatReliability(v) {
     return r.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "");
   }
   if (r < 1e-3) return formatNumber(r, { sig: 3 });
-  return String(Number(r.toPrecision(4)));
+  return formatNumber(r, { sig: 4 });
 }
 
 const SUPERSCRIPT = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
@@ -43,13 +43,13 @@ export function formatProbability(p) {
 export function oneIn(p) {
   const f = Number(p);
   if (!(f > 0 && f < 0.01)) return null;
-  return Number((1 / f).toPrecision(3)).toLocaleString("en-US");
+  return formatPlain(1 / f);
 }
 
 // "1 hour", "8,760 hours", "200 cycles": a time the user typed, in words.
 export function timeInWords(t, unit) {
   const n = Number(t);
-  const num = n.toLocaleString("en-US", { maximumSignificantDigits: 6 });
+  const num = formatPlain(n, { sig: 6 });
   const u = unitInText(unit || "");
   if (!u) return num;
   return `${num} ${n === 1 && /s$/.test(u) && u !== u.toUpperCase() ? u.slice(0, -1) : u}`;
@@ -87,14 +87,16 @@ export function lifeBoundOf(interval, level) {
   return null;
 }
 
-const boundPct = (lv) => `${Number((lv * 100).toFixed(1))}%`;
+const boundPct = levelPct;
 const unitTail = (unit) => (unit ? ` ${unitInText(unit)}` : "");
+const four = (n) => formatNumber(n, { sig: 4 });
+const pct4 = (n) => `${formatNumber(n * 100, { sig: 4 })}%`;
 
 // The design system's row form, where the bound has its own line or cell:
 // "≥ 1,880 hours · 90% one-sided". Null when there is no bound.
 export function lifeBoundText(interval, level, unit = "") {
   const b = lifeBoundOf(interval, level);
-  return b ? `≥ ${formatNumber(b.value, { sig: 4 })}${unitTail(unit)} · ${boundPct(b.level)} one-sided` : null;
+  return b ? formatBound(null, { lower: b.value }, { side: "lower", level: b.level, unit: unitInText(unit || ""), fmt: four }) || null : null;
 }
 
 // Its sentence form, inside running text: "at least 1,880 hours, 90% one-sided".
@@ -106,14 +108,13 @@ export function lifeBoundSentence(interval, level, unit = "") {
 // A reliability's two-sided interval in the row form: "87.63%–95.21% · 90% two-sided".
 export function reliabilityIntervalText(lower, upper, level) {
   if (lower == null || upper == null || !Number.isFinite(Number(lower)) || !Number.isFinite(Number(upper))) return null;
-  const p = (v) => `${(Number(v) * 100).toFixed(2)}%`;
-  return `${p(lower)}–${p(upper)} · ${boundPct(Number(level) || 0.9)} two-sided`;
+  return formatBound(null, { lower: Number(lower), upper: Number(upper) }, { level: Number(level) || 0.9, fmt: pct4 }) || null;
 }
 
 // A reliability's one-sided lower bound in the row form: "≥ 89.22% · 90% one-sided".
 export function reliabilityBoundText(bound, level) {
   if (bound == null || !Number.isFinite(Number(bound))) return null;
-  return `≥ ${(Number(bound) * 100).toFixed(2)}% · ${boundPct(Number(level) || 0.9)} one-sided`;
+  return formatBound(null, { lower: Number(bound) }, { side: "lower", level: Number(level) || 0.9, fmt: pct4 }) || null;
 }
 
 // A chance of surviving (the reliability at a time, the chance of no stoppage) and its lower
@@ -150,8 +151,8 @@ export function failureSentence(b) {
 export function reliabilityRow(b, fn = "sf") {
   if (!b) return null;
   return fn === "sf"
-    ? `≥ ${formatReliability(b.value)} · ${boundPct(b.level)} one-sided`
-    : `≤ ${formatNumber(1 - b.value, { sig: 3 })} · ${boundPct(b.level)} one-sided`;
+    ? formatBound(null, { lower: b.value }, { side: "lower", level: b.level, fmt: formatReliability })
+    : formatBound(null, { upper: 1 - b.value }, { side: "upper", level: b.level });
 }
 
 // Is the importance table at a different time from the one in "Evaluate at
@@ -161,7 +162,7 @@ export function importanceOutOfDate(impTime, evalT) {
   const a = Number(impTime);
   const b = Number(evalT);
   if (impTime == null || evalT == null || evalT === "" || !Number.isFinite(a) || !Number.isFinite(b) || b <= 0) return false;
-  return Number(a.toPrecision(4)) !== Number(b.toPrecision(4));
+  return roundSig(a, 4) !== roundSig(b, 4);
 }
 
 // The importance table's heading: the time it's at, and why that time —
@@ -169,7 +170,7 @@ export function importanceOutOfDate(impTime, evalT) {
 // reliability falls to 90%.
 export function importanceHeading(importance, unit) {
   if (!importance || importance.time == null) return null;
-  const at = timeInWords(Number(Number(importance.time).toPrecision(4)), unit);
+  const at = timeInWords(roundSig(Number(importance.time), 4), unit);
   if (importance.time_basis === "given") return { at, why: "the time you asked about (Evaluate at t)" };
   if (importance.time_basis === "reliability_90") {
     return { at, why: "where the system reliability falls to 90%: type an Evaluate at t to rank at another time" };
@@ -268,7 +269,7 @@ export function blockCounts(resultNodes, graphNodes) {
   }
   const blocks = (resultNodes || []).length;
   if (!more) return { blocks, text: "" };
-  return { blocks, text: `${units.toLocaleString("en-US")} units${subs ? `, plus ${subs} sub-system${subs === 1 ? "" : "s"}` : ""}` };
+  return { blocks, text: `${formatCount(units)} units${subs ? `, plus ${subs} sub-system${subs === 1 ? "" : "s"}` : ""}` };
 }
 
 // "4.73" down and "8,755" up over a year of 8,760 hours: the two add up to the

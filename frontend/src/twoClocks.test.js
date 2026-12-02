@@ -59,7 +59,7 @@ test("the rate box round-trips the server's rate", () => {
 
 test("a B-life is said with its 90% lower bound and unit", () => {
   const at = { life: { b_lives: [{ label: "B10", value: 6294.1, lower: 5812.4 }] } };
-  assert.equal(lifeText(bLife(at, "B10"), "hours"), "6,290 hours (at least 5,810 hours)");
+  assert.equal(lifeText(bLife(at, "B10"), "hours"), "6,290 hours (at least 5,810, 90% one-sided)");
   assert.equal(lifeText(bLife(at, "B1"), "hours"), "—");
 });
 

@@ -25,6 +25,7 @@
 import { reliabilityPercent } from "./rbdMission.js";
 import { tabPlace } from "./explorerTabs.js";
 import { startChanceValue, startPctError } from "./rbdStartChance.js";
+import { formatCount, formatNumber, roundSig } from "./format.js";
 
 export const MISSION_TYPE = "mission";
 export const PHASE_TYPE = "phase";
@@ -80,13 +81,11 @@ export const MISSION_TREE_HEAD = "Position, and its missions";
 
 const noStatus = () => ({ overdue: 0, open_work: 0, alarms: 0, next_due: null, not_analysed: 0, positions: 0, empty: 0 });
 
-// A number to 3–4 significant figures; "—" for none.
+// A number to 3 significant figures, 4 from a thousand up (formatNumber); "—" for none.
 export function fmt(v) {
   const x = Number(v);
   if (v == null || v === "" || !Number.isFinite(x)) return "—";
-  if (x !== 0 && (Math.abs(x) < 0.001 || Math.abs(x) >= 1e9)) return x.toPrecision(3);
-  const sig = Math.abs(x) >= 1000 ? 4 : 3;
-  return Number(x.toPrecision(sig)).toLocaleString("en-AU", { maximumFractionDigits: 6 });
+  return formatNumber(x, { sig: Math.abs(x) >= 1000 ? 4 : 3 });
 }
 export const unitWord = (unit) => String(unit || "").trim().toLowerCase();
 // "12.5 hours", "3 cycles"; a number alone with no unit.
@@ -349,7 +348,7 @@ const bindingLike = (link) => !!link?.source?.binding || ["covariate_record", "a
 
 // Positions inside it to build an RBD from (a leaf has none: its own life model is what it has).
 const hasInside = (r) => (r?.inside != null ? r.inside : (r?.kids || []).some((k) => !/^(MS|L):/.test(String(k))));
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const count = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // The position's own linked RBDs (not a mission's own) a mission can start from a copy of.
 const usableRbds = (r) => (r?.rbds || []).filter((l) => l.rbd && !l.rbd.mission_rbd && !l.rbd.repairable && !l.rbd.network);
@@ -401,9 +400,9 @@ export function headRollupText(r) {
   const parts = [own.missions ? `${count(own.missions, "mission")} here` : "No missions here"];
   if (below) {
     const on = all.with - (own.missions ? 1 : 0);
-    parts.push(`${below.toLocaleString("en-AU")} on ${count(on, "position")} below`);
+    parts.push(`${formatCount(below)} on ${count(on, "position")} below`);
   }
-  parts.push(`${all.done.toLocaleString("en-AU")} of ${all.missions.toLocaleString("en-AU")} worked out`);
+  parts.push(`${formatCount(all.done)} of ${formatCount(all.missions)} worked out`);
   if (canAddMission(r)) parts.push("Add a mission");
   return parts.join(" · ");
 }
@@ -763,7 +762,7 @@ export function withBlockState(phase, id, state, dormancy = null, start = null) 
 // "100" when none is set (a perfect start, said beside it).
 export function startPctOf(phase, id) {
   const p = Number(phase?.start_probability?.[id]);
-  return Number.isFinite(p) && p >= 0 && p < 1 ? String(Number((p * 100).toPrecision(6))) : "100";
+  return Number.isFinite(p) && p >= 0 && p < 1 ? String(roundSig(p * 100, 6)) : "100";
 }
 // The phase with standby block `id`'s start chance set from a typed percentage: the patch, or null
 // while the text isn't a percentage from 0 to 100 (blank counts as 100%: a perfect start).
@@ -947,7 +946,7 @@ export function placeholderWarning(result) {
   const mostly = held ? !!held.mostly || (basic ? guessed * 2 >= basic : false) : (of ? n * 2 >= of : false);
   let count;
   if (nested) {
-    count = `${guessed.toLocaleString("en-AU")} of ${basic.toLocaleString("en-AU")} basic blocks ${guessed === 1 ? "is a placeholder" : "are placeholders"}`;
+    count = `${formatCount(guessed)} of ${formatCount(basic)} basic blocks ${guessed === 1 ? "is a placeholder" : "are placeholders"}`;
   } else if (!n) {
     count = `${listed(partly)} ${partly.length === 1 ? "rests" : "rest"} partly on placeholders`;
   } else {

@@ -2,6 +2,8 @@
 // the window's mean availability with its confidence interval, and whether the
 // run reached its precision target. Shared by the availability panel's
 // footnote and the "Compare with…" panel.
+import { formatCount, formatPlain } from "../format.js";
+import { levelPct } from "../levels.js";
 
 // Decimal places that show a value to about two significant figures of its
 // uncertainty `spread` (both as fractions; shown as percentages).
@@ -34,7 +36,7 @@ export function downPct(v) {
   if (v == null || !Number.isFinite(v)) return "—";
   const d = Math.max(0, 1 - v) * 100;
   if (d === 0) return "0%";
-  return `${Number(d.toPrecision(3)).toString()}%`;
+  return `${formatPlain(d)}%`;
 }
 
 // A difference of fractions in percentage points, signed.
@@ -46,16 +48,16 @@ export const pointsAt = (v, digits) =>
 export function precisionNote(result) {
   const p = result?.precision;
   if (!p || p.window_availability == null) return "";
-  const conf = Math.round((p.confidence || 0.95) * 100);
+  const level = levelPct(p.confidence || 0.95);
   // About four significant figures (#UX): more digits than that read as false
   // precision; near 100% the downtime carries the detail.
   const fmt = (v) =>
     v != null && v > HIGH_AVAILABILITY ? `${availabilityPct(v)} (down ${downPct(v)})` : availabilityPct(v);
-  const n = (p.n_simulations ?? result.n_simulations)?.toLocaleString();
+  const n = formatCount(p.n_simulations ?? result.n_simulations);
   // Exact (RePyability's mission availability) where it can be; the interval
   // is the simulation's own, which sets its precision.
   const exact = p.window_availability_basis === "exact" || p.window_availability_basis === "numerical";
-  const ci = p.lower != null && p.upper != null ? `${conf}% CI ${fmt(p.lower)} to ${fmt(p.upper)}` : "";
+  const ci = p.lower != null && p.upper != null ? `${fmt(p.lower)} to ${fmt(p.upper)}, ${level} two-sided` : "";
   // With an exact headline the interval is centred on the simulation's own
   // mean, not on the exact value: show that mean beside it (#262).
   const simMean = p.simulated_window_availability;

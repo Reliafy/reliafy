@@ -93,7 +93,7 @@ test("phases are cleaned and checked in plain words", () => {
 
 test("a reliability near 1 never rounds to 100%", () => {
   assert.equal(reliabilityPercent(0.8969), "89.7%");
-  assert.equal(reliabilityPercent(0.98), "98.0%");
+  assert.equal(reliabilityPercent(0.98), "98%");
   assert.equal(reliabilityPercent(0.99956), "99.956%");
   assert.equal(reliabilityPercent(1), "100%");
   assert.equal(reliabilityPercent(null), "—");

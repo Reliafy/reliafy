@@ -3,7 +3,7 @@ import { Handle, Position, useStore } from "reactflow";
 import { maintenanceChips } from "./RbdBlockCosts.jsx";
 import { unitInText } from "./unitText.js";
 import { blockConversion, needsUsageRate, normalizeUnit, rateWords } from "../unitConvert.js";
-import { formatPercent } from "../format.js";
+import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, repairLine } from "./rbdModelText.js";
 import { jointBlockLine } from "../joint.js";
 import { describeStandby, hasOwnUnits } from "../standbyWords.js";
@@ -26,7 +26,7 @@ export function standbyKind(data) {
 // A spare's chance of starting on the block: "97%", "100%" (a perfect switch).
 export function startWords(p) {
   const v = p == null || p === "" ? 1 : Number(p);
-  return Number.isFinite(v) ? `${Number((v * 100).toPrecision(3))}%` : "—";
+  return Number.isFinite(v) ? formatChanceSig(v) : "—";
 }
 
 // The RBD's unit is provided to node components so they can flag a model whose
@@ -165,8 +165,6 @@ function StatusBadge({ state }) {
 const stateClass = (state) =>
   state === "working" || state === "failed" ? " state-" + state : "";
 
-const fmtParam = (v) =>
-  Math.abs(v) >= 1e-3 || v === 0 ? Number(v).toPrecision(4) : Number(v).toExponential(2);
 
 export function modelSummary(model) {
   // A condition-based block: one unit of a joint model, given its readings.
@@ -178,7 +176,7 @@ export function modelSummary(model) {
     return `${model.distribution}${cov ? ` · covariates: ${cov}` : ""}`;
   }
   const ps = (model.params || [])
-    .map((p) => `${p.name}=${fmtParam(p.value)}`)
+    .map((p) => `${p.name}=${formatNumber(p.value, { sig: 4 })}`)
     .join(", ");
   return `${model.distribution}${ps ? ` · ${ps}` : ""}`;
 }

@@ -71,7 +71,7 @@ import { useConfirm } from "./ConfirmProvider.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../editorPrefs.js";
 import { createAutosaver, leaveLosesChanges, unloadAction, savePending } from "../rbdAutosave.js";
 import { canRedo, canUndo, emptyHistory, historyKey, recordHistory, redoHistory, resetHistory, undoHistory } from "../rbdHistory.js";
-import { formatPercent } from "../format.js";
+import { formatNumber, formatPercent } from "../format.js";
 import {
   RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets, splitIdentical,
 } from "../rbdBuilderOps.js";
@@ -2358,7 +2358,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
               onClick={() => setModal("costs")}
               title={
                 diagramCosts?.downtime_rate != null
-                  ? `System downtime costs ${Number(diagramCosts.downtime_rate).toLocaleString()} per ${(unitInText(rbdUnit) || "time unit").replace(/s$/, "")}`
+                  ? `System downtime costs ${formatNumber(diagramCosts.downtime_rate)} per ${(unitInText(rbdUnit) || "time unit").replace(/s$/, "")}`
                   : "System downtime cost and ownership horizon (block costs are on each block)"
               }
             >

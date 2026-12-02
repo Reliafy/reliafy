@@ -3,6 +3,8 @@
 // backend/services/rbd_standby.py (describe, unit_specs); the server is the
 // authority on how a block is worked out (exact, numerical or simulated).
 
+import { formatNumber } from "./format.js";
+
 // The most units (running and spares together) that take a model of their own.
 export const MAX_OWN_UNITS = 12;
 
@@ -13,7 +15,7 @@ function whole(v, fallback) {
 
 function percent(v) {
   const pct = v * 100;
-  return Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${Number(pct.toPrecision(3))}%`;
+  return Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${formatNumber(pct)}%`;
 }
 
 // 0 cold, 1 hot, in between warm (older diagrams carry only `cold`).

@@ -2,6 +2,8 @@ import { unitInText } from "./unitText.js";
 import { horizonWords } from "../rbdOwnership.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency } from "../money.js";
+import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
+import { levelPct } from "../levels.js";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
 // in a repairable diagram's availability results. Shown only when the diagram
@@ -20,14 +22,9 @@ const CATEGORY_LABELS = {
 };
 
 // A cost with the workspace's currency symbol (Settings › Currency).
+// A thousand or more in whole units ("$12,345"), smaller amounts at three figures ("$255").
 export const fmtMoney = (v) =>
-  v == null || !Number.isFinite(v)
-    ? "—"
-    : prefixCurrency(Math.abs(v) >= 1000
-      ? Math.round(v).toLocaleString()
-      : Number(v.toPrecision(3)).toLocaleString());
-const fmtPct = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(d)}%`);
-const fmtT = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(5)).toLocaleString());
+  v == null || !Number.isFinite(v) ? "—" : prefixCurrency(Math.abs(v) >= 1000 ? formatCount(v) : formatNumber(v));
 const per = (unit) => (unit ? ` /${unitInText(unit).replace(/s$/, "")}` : " per unit time");
 const basisTag = (basis) => (
   <span className={"rbd-basis " + (basis || "")}>{basis === "simulation" ? "simulated" : "exact"}</span>
@@ -101,8 +98,8 @@ export function DowntimeSplit({ result, unit }) {
         Planned vs unplanned {basisTag(d.basis)}
       </div>
       <div className="rbd-split-sub">Downtime</div>
-      {bar("Unplanned", d.failures, total, "Failures, including the time a hidden failure lies undetected until a proof test.", false, fmtPct(d.failures, 3))}
-      {bar("Planned", d.maintenance, total, "The time scheduled replacements and proof tests take blocks off-line, where that takes the system down.", true, fmtPct(d.maintenance, 3))}
+      {bar("Unplanned", d.failures, total, "Failures, including the time a hidden failure lies undetected until a proof test.", false, formatPercent(d.failures, { sig: 3 }))}
+      {bar("Planned", d.maintenance, total, "The time scheduled replacements and proof tests take blocks off-line, where that takes the system down.", true, formatPercent(d.maintenance, { sig: 3 }))}
       {cost && costTotal > 0 && (
         <>
           <div className="rbd-split-sub">Running cost{per(unit)} {basisTag(cost.basis)}</div>
@@ -112,12 +109,12 @@ export function DowntimeSplit({ result, unit }) {
         </>
       )}
       <p className="muted-line m-0">
-        Of the {fmtPct(total, 3)} unavailability, {fmtPct(share(d.failures))} comes from failures and{" "}
-        {fmtPct(share(d.maintenance))} from maintenance and test time
-        {d.planned_outages_per_window != null && ` (${fmtT(d.planned_outages_per_window)} planned outages of the system per ${fmtT(result.t_simulation)}${u} window)`}.
+        Of the {formatPercent(total, { sig: 3 })} unavailability, {formatPercent(share(d.failures))} comes from failures and{" "}
+        {formatPercent(share(d.maintenance))} from maintenance and test time
+        {d.planned_outages_per_window != null && ` (${formatNumber(d.planned_outages_per_window)} planned outages of the system per ${formatNumber(result.t_simulation, { sig: 5 })}${u} window)`}.
         {" "}Split by Reliafy:{" "}
         {d.basis === "simulation" && d.paired_simulations
-          ? `the first ${d.paired_simulations.toLocaleString()} histories re-run with planned work taking no time`
+          ? `the first ${formatCount(d.paired_simulations)} histories re-run with planned work taking no time`
           : "the failures' share is the same diagram with planned work taking no time"}
         {cost?.lost_production ? "; lost production is shared out in the same proportions" : ""}.
       </p>
@@ -142,7 +139,7 @@ export function PlanEffect({ result, unit }) {
   const yearly = e.units_per_year != null;
   const scale = yearly ? e.units_per_year : 1;
   const perTxt = yearly ? " a year" : unit ? ` per ${unitInText(unit).replace(/s$/, "")}` : " per unit time";
-  const n = (v) => (v == null || !Number.isFinite(v) ? "—" : Number((v * scale).toPrecision(3)).toLocaleString());
+  const n = (v) => (v == null || !Number.isFinite(v) ? "—" : formatNumber(v * scale));
   const sys = e.system_failures;
   const una = e.unavailability;
   const c = e.cost_rate;
@@ -160,7 +157,7 @@ export function PlanEffect({ result, unit }) {
         </div>
         <div className="alt-metric" title="Long-run unavailability with the plan, and running to failure">
           <span className="k">Unavailability</span>
-          <span className="v">{fmtPct(una.with_plan, 3)} <small className="muted">vs {fmtPct(una.run_to_failure, 3)}</small></span>
+          <span className="v">{formatPercent(una.with_plan, { sig: 3 })} <small className="muted">vs {formatPercent(una.run_to_failure, { sig: 3 })}</small></span>
         </div>
         {c && (
           <div className="alt-metric" title="Long-run running cost with the plan, and running to failure">
@@ -221,9 +218,9 @@ export default function AvailabilityCosts({ result, unit }) {
   const noPv = c.total_cost == null && c.present_value_note;
   const total = fromNew ? c.total_cost_from_new : noPv ? c.undiscounted_total_cost : c.total_cost;
   const totalTitle = fromNew
-    ? `The expected cost of owning it from new: purchases plus every cost as it falls over ${fmtT(c.horizon)}${u}${disc ? `, discounted at ${disc}% a year` : ""}. At the long-run rate: ${fmtMoney(c.total_cost)}.`
+    ? `The expected cost of owning it from new: purchases plus every cost as it falls over ${formatNumber(c.horizon, { sig: 5 })}${u}${disc ? `, discounted at ${disc}% a year` : ""}. At the long-run rate: ${fmtMoney(c.total_cost)}.`
     : noPv ? c.present_value_note
-    : `Purchase prices + running cost over ${fmtT(c.horizon)}${u}${disc ? `, discounted at ${disc}% a year (present value; undiscounted ${fmtMoney(c.undiscounted_total_cost)})` : ""}${c.horizon_basis === "window" ? " (the simulated window — set an ownership horizon under Costs on the Builder tab)" : ""}`;
+    : `Purchase prices + running cost over ${formatNumber(c.horizon, { sig: 5 })}${u}${disc ? `, discounted at ${disc}% a year (present value; undiscounted ${fmtMoney(c.undiscounted_total_cost)})` : ""}${c.horizon_basis === "window" ? " (the simulated window — set an ownership horizon under Costs on the Builder tab)" : ""}`;
 
   return (
     <div className="rbd-costs">
@@ -237,7 +234,7 @@ export default function AvailabilityCosts({ result, unit }) {
         )}
         <div className="alt-metric" title={totalTitle}>
           <span className="k">
-            Total cost over {fmtT(c.horizon)}{u}
+            Total cost over {formatNumber(c.horizon, { sig: 5 })}{u}
             {disc && !noPv && <> <span className="rbd-basis">PV {disc}%/yr</span></>}
             {fromNew && <> <span className="rbd-basis">from new</span></>}
           </span>
@@ -250,7 +247,7 @@ export default function AvailabilityCosts({ result, unit }) {
           </div>
         )}
         {sim && (
-          <div className="alt-metric" title={`Cost of a ${fmtT(sim.t_simulation)}${u} window from new: the mean (${simMeanExact ? "exact" : "simulated"}), and the simulated budget 9 windows in 10 stay under`}>
+          <div className="alt-metric" title={`Cost of a ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new: the mean (${simMeanExact ? "exact" : "simulated"}), and the simulated budget 9 windows in 10 stay under`}>
             <span className="k">Window cost {basisTag(simMeanExact ? "exact" : "simulation")}</span>
             <span className="v">{fmtMoney(sim.mean)} <small className="muted">P90 {fmtMoney(sim.percentiles?.["90"])}</small></span>
           </div>
@@ -267,7 +264,7 @@ export default function AvailabilityCosts({ result, unit }) {
               <span className="rbd-avail-bar-track">
                 <span className="rbd-avail-bar-fill cost" style={{ width: `${Math.round((v / (catTotal || 1)) * 100)}%` }} />
               </span>
-              <span className="rbd-avail-bar-pct">{fmtPct(v / (catTotal || 1), 0)}</span>
+              <span className="rbd-avail-bar-pct">{formatPercent(v / (catTotal || 1))}</span>
             </div>
           ))}
         </div>
@@ -290,8 +287,8 @@ export default function AvailabilityCosts({ result, unit }) {
                 <tr key={b.id}>
                   <td className="calc-row-label">{b.label}</td>
                   <td>{fmtMoney(b.rate)}</td>
-                  <td>{fmtPct(b.cost_share)}</td>
-                  <td>{fmtPct(b.downtime_share)}</td>
+                  <td>{formatPercent(b.cost_share)}</td>
+                  <td>{formatPercent(b.downtime_share)}</td>
                   {hasAcq && <td>{b.acquisition ? fmtMoney(b.acquisition) : "—"}</td>}
                 </tr>
               ))}
@@ -307,7 +304,7 @@ export default function AvailabilityCosts({ result, unit }) {
             : "The running cost is the simulated mean — this diagram has no exact long-run value (limited repair crews for wear-out lives, say)"
           : "Nothing is priced per failure or per hour"}
         {c.downtime_cost_rate > 0 && `; lost production is ${fmtMoney(c.downtime_cost_rate)}${per(unit)} of system downtime`}.{" "}
-        The total cost of ownership is the purchase prices plus the running costs over {fmtT(c.horizon)}{u}
+        The total cost of ownership is the purchase prices plus the running costs over {formatNumber(c.horizon, { sig: 5 })}{u}
         {c.horizon_basis === "window" ? " (the simulated window; set an ownership horizon under Costs on the Builder tab)" : ""}
         {fromNew ? ", from new" : ", at that rate"}
         {noPv
@@ -316,8 +313,8 @@ export default function AvailabilityCosts({ result, unit }) {
           ? <>, as a present value at {disc}% a year: the purchases at the start and the running costs discounted ({fmtMoney(c.undiscounted_total_cost)} undiscounted at the long-run rate).{c.present_value_note ? ` ${c.present_value_note}` : ""}{sim ? " The window's cost isn't discounted." : ""}</>
           : ", undiscounted."}
         {sim && sim.lower != null && (simMeanExact
-          ? ` A ${fmtT(sim.t_simulation)}${u} window from new costs ${fmtMoney(sim.mean)} on average (exact; the simulation's ${Math.round((sim.confidence || 0.95) * 100)}% CI ${fmtMoney(sim.lower)} to ${fmtMoney(sim.upper)}); 1 simulated window in 10 costs more than ${fmtMoney(sim.percentiles?.["90"])}.`
-          : ` A simulated ${fmtT(sim.t_simulation)}${u} window from new costs ${fmtMoney(sim.mean)} on average (${Math.round((sim.confidence || 0.95) * 100)}% CI ${fmtMoney(sim.lower)} to ${fmtMoney(sim.upper)}); 1 window in 10 costs more than ${fmtMoney(sim.percentiles?.["90"])}.`)}
+          ? ` A ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new costs ${fmtMoney(sim.mean)} on average (exact; the simulation gives ${formatRange(sim.lower, sim.upper, fmtMoney)}, ${levelPct(sim.confidence || 0.95)} two-sided); 1 simulated window in 10 costs more than ${fmtMoney(sim.percentiles?.["90"])}.`
+          : ` A simulated ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new costs ${formatBound(sim.mean, { lower: sim.lower, upper: sim.upper }, { level: sim.confidence || 0.95, form: "sentence", fmt: fmtMoney })} on average; 1 window in 10 costs more than ${fmtMoney(sim.percentiles?.["90"])}.`)}
       </p>
     </div>
   );

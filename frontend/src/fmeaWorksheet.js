@@ -18,6 +18,7 @@ import {
   rpnOf, score,
 } from "./fmea.js";
 import { COLUMN as RCM_COLUMN, blank as rcmBlank, checkValue as rcmCheckValue, modeCounts } from "./rcmWorksheet.js";
+import { formatCount } from "./format.js";
 
 const isMode = (r) => r.type === "mode";
 // The Rate source cell: the label typed on a mode with a rate of its own; else where the
@@ -28,7 +29,7 @@ export function rateSourceText(m) {
   const label = SOURCE_LABEL[m.rate_source] || "";
   return typed && m.rate_from?.position_rate != null ? `${label || "Typed"} (override)` : label;
 }
-const n = (count, one, many = `${one}s`) => `${count.toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 // ---- counts -----------------------------------------------------------------------
 // A failure mode's own FMEA counts (each 0 or 1, but max_rpn and cr), added

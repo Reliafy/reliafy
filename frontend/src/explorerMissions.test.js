@@ -183,7 +183,7 @@ test("a phase's line and the answer in words", () => {
   assert.equal(phaseLine({ not_needed: ["cam"], votes: { k1: 4 }, values: { a: 1 } }, { blocks, votes }),
     "Doesn't need Camera · Motors: 4 of 6 · 1 value set");
   assert.equal(answerText({ reliability: 0.95, riskiest: { name: "Survey" }, phases: [{}, {}] }),
-    "The mission completes with probability 95.0%. Survey is the riskiest phase.");
+    "The mission completes with probability 95%. Survey is the riskiest phase.");
   assert.equal(answerText({ reliability: null, through: { phase: "Take-off", reliability: 0.999 },
     phases: [{ name: "Take-off" }, { name: "Cruise", waiting: true }] }),
   "Worked out to the end of Take-off (99.90% still going); Cruise needs values first.");
@@ -335,7 +335,7 @@ test("a leaf whose model can't be a block says so; a chance past 99.99% isn't a 
   assert.equal(p(0.99999985), "> 99.99%");
   assert.equal(p(1.5e-7), "< 0.01%");
   assert.equal(p(1), "100%");
-  assert.equal(p(0.9), "90.0%");
+  assert.equal(p(0.9), "90%");
   assert.equal(line({}, { blocks: [] }), "Every block in use, wired as in the RBD");
 });
 

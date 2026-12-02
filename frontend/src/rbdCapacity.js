@@ -1,7 +1,7 @@
 // Block capacities and the production figures (#122): the shapes the block
 // dialog edits and the sentences the Calculator's Production section shows.
 // No reliability maths here: the figures come from the backend (RePyability).
-import { formatNumber } from "./format.js";
+import { formatNumber, roundSig } from "./format.js";
 
 // A probability near 1 as a percentage with the decimals that show its gap to
 // 100% (to two figures): 0.99598 → "99.60%", 0.9999 → "99.990%", 0.646 → "64.6%".
@@ -19,7 +19,7 @@ export function capacityRows(capacity) {
   if (Array.isArray(capacity)) {
     return capacity.map((l) => ({
       value: String(l.value),
-      share: String(Number((Number(l.probability) * 100).toPrecision(6))),
+      share: String(roundSig(Number(l.probability) * 100, 6)),
     }));
   }
   return [{ value: String(capacity), share: "100" }];

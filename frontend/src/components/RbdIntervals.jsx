@@ -12,6 +12,7 @@ import "./RbdIntervals.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import { formatCount, formatNumber, roundSig } from "../format.js";
 
 // Maintenance and proof-test intervals chosen together (#172, #228), on the
 // Design tab of a repairable diagram: RePyability's
@@ -34,11 +35,6 @@ const UNITS_PER_YEAR = { hour: 8760, hours: 8760, h: 8760, day: 365, days: 365, 
   month: 12, months: 12, year: 1, years: 1 };
 const MONTHS = [1, 3, 6, 12, 24, 36, 48];
 
-const num = (v) => {
-  if (v == null || !Number.isFinite(v)) return "—";
-  const r = Number(v.toPrecision(4));
-  return Math.abs(r) >= 1000 ? Math.round(r).toLocaleString() : r.toString();
-};
 const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(4)}%`);
 const sci = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 0.01 ? v.toFixed(4) : v.toExponential(2));
 const per = (unit) => (unit ? ` /${unit.toLowerCase().replace(/s$/, "")}` : " per unit time");
@@ -46,7 +42,7 @@ const per = (unit) => (unit ? ` /${unit.toLowerCase().replace(/s$/, "")}` : " pe
 // The default proof-test calendar in the diagram's unit (as the backend's).
 function calendar(unit) {
   const perYear = UNITS_PER_YEAR[String(unit || "").trim().toLowerCase()];
-  return perYear ? MONTHS.map((m) => Number(((m * perYear) / 12).toPrecision(6))) : null;
+  return perYear ? MONTHS.map((m) => roundSig((m * perYear) / 12, 6)) : null;
 }
 
 // The diagram with a plan's rows on its blocks (as rbd_intervals.apply_plan):
@@ -115,8 +111,8 @@ function Interval({ row, unit, schedule, basis = row.basis }) {
   const u = basis === "operating" ? ` running ${unit ? unit.toLowerCase() : "time"}` : unit ? ` ${unit.toLowerCase()}` : "";
   return (
     <>
-      {num(row.interval)}{u}
-      {schedule === "proof_test" && row.offset ? <div className="muted">first at {num(row.offset)}{u}</div> : null}
+      {formatNumber(row.interval, { sig: 4 })}{u}
+      {schedule === "proof_test" && row.offset ? <div className="muted">first at {formatNumber(row.offset, { sig: 4 })}{u}</div> : null}
     </>
   );
 }
@@ -362,7 +358,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
             <span>Intervals to choose from</span>
             <input type="text" value={allowedText} onChange={(e) => setAllowedText(e.target.value)}
                    placeholder={cal ? "monthly … four-yearly" : "e.g. 100, 250, 500"} />
-            <small>{cal ? `${unit || "time"} · blank: ${cal.map(num).join(", ")} and each block's own` : unit || "time"}
+            <small>{cal ? `${unit || "time"} · blank: ${cal.map((v) => formatNumber(v, { sig: 4 })).join(", ")} and each block's own` : unit || "time"}
               {found.proof_test.some((n) => intervalBasis(n.data) === "operating")
                 ? " · a test counted in running hours reads these as running hours (blank: the same calendar at its Runs share)" : ""}</small>
           </label>
@@ -425,8 +421,8 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               <span key={u.id}>
                 {" "}The {Math.round((1 - u.coverage) * 100)}% of {u.label}'s failures its tests miss{" "}
                 {safety
-                  ? <>add <b>{sci(u.pfd_cost)}</b> to the PFDavg{result.plan.pfd_avg ? ` (${Number(((u.pfd_cost / result.plan.pfd_avg) * 100).toPrecision(2))}% of it)` : ""}.</>
-                  : <>cost <b>{(u.availability_cost * 100).toPrecision(2)}</b> points of availability.</>}
+                  ? <>add <b>{sci(u.pfd_cost)}</b> to the PFDavg{result.plan.pfd_avg ? ` (${formatNumber((u.pfd_cost / result.plan.pfd_avg) * 100, { sig: 2 })}% of it)` : ""}.</>
+                  : <>cost <b>{formatNumber(u.availability_cost * 100, { sig: 2 })}</b> points of availability.</>}
               </span>
             ))}
           </p>
@@ -529,8 +525,8 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               {crewSim?.state === "done" ? (
                 <p style={{ margin: "6px 0 0" }}>
                   With your {crews.crews} crew{crews.crews === 1 ? "" : "s"}, simulated
-                  {sim.quick ? " (a quick estimate)" : ""} over {num(sim.t_simulation)}{unit ? ` ${unit.toLowerCase()}` : ""} from
-                  new ({(sim.n_simulations || 0).toLocaleString()} runs):{" "}
+                  {sim.quick ? " (a quick estimate)" : ""} over {formatNumber(sim.t_simulation, { sig: 4 })}{unit ? ` ${unit.toLowerCase()}` : ""} from
+                  new ({formatCount(sim.n_simulations || 0)} runs):{" "}
                   {safety
                     ? <>PFDavg <b>{sci(simFig.pfd)}</b> against {sci(result.plan.pfd_avg)} with no waiting.</>
                     : <>availability <b>{pct(simFig.availability)}</b> against {pct(result.plan.availability)} with no waiting.</>}

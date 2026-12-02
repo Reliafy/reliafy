@@ -8,7 +8,7 @@ import Plot from "../components/Plot.jsx";
 import { COLORWAY, bandPair, fitLine } from "../plotTheme.js";
 import { rollingMean } from "../components/RbdCalculator.jsx";
 import { unitInText } from "../components/unitText.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { formatDateTime } from "../dates.js";
 import { availabilityText, compareSummary, runsPath, runtimeText } from "../rbdRuns.js";
 import { availabilityPct } from "../components/availabilityPrecision.js";
@@ -161,7 +161,7 @@ export default function RbdRunsCompare() {
                       </td>
                       <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}</td>
                       <td className="lib-opt lib-n">{r.window != null ? `${formatNumber(r.window)}${u}` : "—"}</td>
-                      <td className="lib-opt lib-n">{r.replications != null ? r.replications.toLocaleString() : "—"}</td>
+                      <td className="lib-opt lib-n">{formatCount(r.replications)}</td>
                       <td className="lib-opt lib-n">{runtimeText(r.runtime_s)}</td>
                     </tr>
                   );

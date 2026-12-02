@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import Plot from "./Plot.jsx";
 import { ACCENT, DATA_INK, SURFACE, fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { applyRbdDesign, designRbd } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
 import RbdIntervals, { maintainedBlocks } from "./RbdIntervals.jsx";
 import RbdEmptyState, { TabEmptyState } from "./RbdEmptyState.jsx";
@@ -14,7 +14,6 @@ import { lifeLine } from "./rbdModelText.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import "./RbdDesignPanel.css";
 import { unitInText } from "./unitText.js";
-import { formatPercent } from "../format.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
@@ -48,8 +47,6 @@ const STRATEGIES = [
 const fmtR = (v) =>
   v == null || !Number.isFinite(v) ? "—"
     : v >= 0.999 && v < 1 ? `${v.toFixed(4)} (1 − R = ${formatNumber(1 - v, { sig: 2 })})` : v.toFixed(4);
-const fmtN = (v) =>
-  v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(6)).toLocaleString(undefined, { maximumFractionDigits: 4 });
 const num = (v) => (v === "" || v == null ? null : Number(v));
 
 // A starting mission time: a quarter of the shortest characteristic life
@@ -63,7 +60,7 @@ function suggestTime(blocks) {
     else if (m?.distribution_id === "exponential" && p.failure_rate > 0) lives.push(1 / p.failure_rate);
   }
   if (!lives.length) return "";
-  return String(Number((Math.min(...lives) / 4).toPrecision(2)));
+  return String(roundSig(Math.min(...lives) / 4, 2));
 }
 
 function defaults(node) {
@@ -96,7 +93,7 @@ function arrangement(b) {
 // Under the budget: what the blocks as drawn cost (one of each designed block
 // at its unit cost) and what the budget leaves to spend on top of that.
 export function spendWords(current, budget) {
-  const n = (v) => Number(Number(v).toPrecision(6)).toLocaleString("en-US");
+  const n = (v) => formatNumber(v, { sig: 6 });
   if (!(current > 0)) return "The whole design's cost, copies included.";
   if (!Number.isFinite(budget)) return `As drawn: ${n(current)}.`;
   const extra = budget - current;
@@ -155,7 +152,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     (sum, n) => sum + (Number(row(n).cost) || 0) * (n.type === "parallel" ? Math.max(Number(n.data?.n) || 1, 1) : 1),
     0
   );
-  const budgetCost = budget.cost === "" ? String(Number((2 * currentCost).toPrecision(4))) : budget.cost;
+  const budgetCost = budget.cost === "" ? String(roundSig(2 * currentCost, 4)) : budget.cost;
 
   // Nothing to design yet (#271) — nor, on a repairable diagram, any
   // intervals to choose: one next step for the whole tab.
@@ -491,7 +488,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       {appliedCurrent && (
         <div className="card note rbd-design-applied" role="status">
           <p>
-            <b>Drawn on the diagram — not saved.</b> Its reliability at t = {fmtN(result.t)}
+            <b>Drawn on the diagram — not saved.</b> Its reliability at t = {formatNumber(result.t, { sig: 6 })}
             {unit && ` ${unitInText(unit)}`} is {fmtR(applied.reliability)}. Review it on the Builder tab, then Save RBD to keep it.
           </p>
           {applied.notes.map((note) => <p key={note}>{note}</p>)}
@@ -578,23 +575,23 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
       <div className="params">
         <div className="stat">
           <div className="value">{fmtR(result.current.reliability)} → {fmtR(shown.reliability)}</div>
-          <div className="name">R(t = {fmtN(result.t)}{unit}), as drawn → design</div>
+          <div className="name">R(t = {formatNumber(result.t, { sig: 6 })}{unit}), as drawn → design</div>
         </div>
         <div className="stat">
-          <div className="value">{fmtN(result.current.cost)} → {fmtN(shown.cost)}</div>
+          <div className="value">{formatNumber(result.current.cost, { sig: 6 })} → {formatNumber(shown.cost, { sig: 6 })}</div>
           <div className="name">
-            Cost{result.mode === "budget" && result.budget.cost != null ? ` (budget ${fmtN(result.budget.cost)})` : ""}
+            Cost{result.mode === "budget" && result.budget.cost != null ? ` (budget ${formatNumber(result.budget.cost, { sig: 6 })})` : ""}
             {shown.cost != null && result.current.cost != null && shown.cost !== result.current.cost
-              ? ` · ${shown.cost > result.current.cost ? "+" : "−"}${fmtN(Math.abs(shown.cost - result.current.cost))} on the design as drawn`
+              ? ` · ${shown.cost > result.current.cost ? "+" : "−"}${formatNumber(Math.abs(shown.cost - result.current.cost), { sig: 6 })} on the design as drawn`
               : ""}
           </div>
         </div>
         {extra.map((r) => (
           <div className="stat" key={r}>
-            <div className="value">{fmtN(result.current.resources[r])} → {fmtN(shown.resources[r])}</div>
+            <div className="value">{formatNumber(result.current.resources[r], { sig: 6 })} → {formatNumber(shown.resources[r], { sig: 6 })}</div>
             <div className="name">
               {r[0].toUpperCase() + r.slice(1)}
-              {result.budget[r] != null ? ` (limit ${fmtN(result.budget[r])})` : ""}
+              {result.budget[r] != null ? ` (limit ${formatNumber(result.budget[r], { sig: 6 })})` : ""}
             </div>
           </div>
         ))}
@@ -647,8 +644,8 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
               <td>{nowCopies[b.id] ?? "—"}</td>
               <td>{arrangement(b)}</td>
               {hasTypes && <td>{b.mix.map((m) => `${m.copies}× ${m.name}`).join(", ")}</td>}
-              <td>{fmtN(b.resources.cost)}</td>
-              {extra.map((r) => <td key={r}>{fmtN(b.resources[r])}</td>)}
+              <td>{formatNumber(b.resources.cost, { sig: 6 })}</td>
+              {extra.map((r) => <td key={r}>{formatNumber(b.resources[r], { sig: 6 })}</td>)}
             </tr>
           ))}
         </tbody>
@@ -668,7 +665,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
             layout={{
               height: 380,
               xaxis: { title: { text: "Cost" } },
-              yaxis: { title: { text: `R(t = ${fmtN(result.t)}${unit})` } },
+              yaxis: { title: { text: `R(t = ${formatNumber(result.t, { sig: 6 })}${unit})` } },
               shapes,
               hovermode: "closest",
             }}

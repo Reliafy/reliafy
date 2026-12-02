@@ -8,6 +8,7 @@ import { fmtMoney } from "./AvailabilityCosts.jsx";
 import { unitInText } from "./unitText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
+import { formatCount, formatNumber } from "../format.js";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -175,7 +176,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
   // The window in words: the Calculator's ("the first 1 year") when it was
   // compared over it, else the length simulated.
   const sameAsCalc = c && tMax != null && Math.abs(c.t_simulation - tMax) <= 1e-9 * tMax;
-  const windowText = c ? (sameAsCalc && windowLabel ? `the first ${windowLabel}` : `the first ${fmtT(c.t_simulation)}${u}`) : "";
+  const windowText = c ? (sameAsCalc && windowLabel ? `the first ${windowLabel}` : `the first ${formatNumber(c.t_simulation, { sig: 5 })}${u}`) : "";
 
   return (
     <div className="rbd-compare">
@@ -290,7 +291,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
               </p>
             ) : (
             <p className="muted-line m-0">
-              {c.n_simulations?.toLocaleString()} simulations of each design over {windowText}
+              {formatCount(c.n_simulations)} simulations of each design over {windowText}
               {c.common_random_numbers
                 ? `, with common random numbers (${c.shared_blocks} block${c.shared_blocks === 1 ? "" : "s"} paired by id)`
                 : ", run independently (a block's model can't be replayed for common random numbers)"}
@@ -313,5 +314,3 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
 const longRunWords = (some) => (some
   ? " A design with no exact long-run value (a cold standby with limited crews, say) shows “—” there; its figures are the simulated ones over the window."
   : " There are no long-run values: neither design has an exact route to them (a cold standby with limited crews, say), so every figure here is simulated over the window.");
-
-const fmtT = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(5)).toLocaleString());

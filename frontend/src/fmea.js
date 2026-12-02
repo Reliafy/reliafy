@@ -10,6 +10,8 @@
 // being typed (the live preview in a failure mode's details) and for the
 // roll-ups and the matrix.
 
+import { roundSig } from "./format.js";
+
 export const AP_LABEL = { H: "High", M: "Medium", L: "Low" };
 export const AP_TONE = { H: "danger", M: "warning", L: "neutral" };
 export const STATUS_LABEL = { open: "Open", in_progress: "In progress", done: "Done" };
@@ -153,7 +155,7 @@ export function fmt3(x) {
   const a = Math.abs(n);
   // Plain decimals as far as the language itself writes them (down to 1e-6), then "1.2e-7".
   if (a < 1e-6 || a >= 1e6) return n.toExponential(2).replace(/\.?0+e/, "e");
-  return String(Number(n.toPrecision(3)));
+  return String(roundSig(n, 3));
 }
 
 // The Cm line for a mode with the figures that make it (the details and the

@@ -7,6 +7,8 @@
 // tree as rows (outlineRows); a basic event under several gates (a repeated
 // event) shows at each place, with `repeated` set.
 
+import { roundSig } from "./format.js";
+
 export const GATE_LABELS = { or: "OR", and: "AND", vote: "Vote" };
 export const GATE_WORDS = {
   or: "Occurs when any input occurs",
@@ -257,7 +259,7 @@ export function treeIssues(tree) {
 const short = (v) => {
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
-  const r = Number(n.toPrecision(4));
+  const r = roundSig(n, 4);
   return r !== 0 && Math.abs(r) < 1e-3 ? r.toExponential() : String(r);
 };
 

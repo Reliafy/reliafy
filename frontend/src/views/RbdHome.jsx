@@ -16,6 +16,7 @@ import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js"
 import { RBDS_TITLE } from "../navigation.js";
 import { ErrorNotice, StorageCapNotice } from "../components/StorageCap.jsx";
 import { isCapRefusal } from "../plan.js";
+import { formatCount } from "../format.js";
 
 const HELP = { walkthrough: "rbd", guide: "build-an-rbd" };
 
@@ -237,8 +238,8 @@ export default function RbdHome() {
               {r.mission && <div className="rim-tquiet lib-mission">{missionRbdLine(r)}</div>}
               {r.depth > 0 && !r.mission && <div className="rim-tquiet lib-mission">Part of {parentName(r)}</div>}
             </td>
-            <td className="lib-n lib-opt">{(r.n_nodes ?? 0).toLocaleString()}</td>
-            <td className="lib-n lib-opt">{(r.n_edges ?? 0).toLocaleString()}</td>
+            <td className="lib-n lib-opt">{formatCount(r.n_nodes ?? 0)}</td>
+            <td className="lib-n lib-opt">{formatCount(r.n_edges ?? 0)}</td>
             <td className="lib-date lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
             <RowActions item={r} to={pathOf(r.id)} onDelete={() => onDelete(r)} actions={[
               { id: "duplicate", label: "Duplicate", disabled: duplicating === r.id, onSelect: () => onDuplicate(r) },

@@ -5,6 +5,7 @@ import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Select from "./Select.jsx";
 import { getModel, listModels } from "../api.js";
 import { PER_MEASURES, RATE_UNITS, chanceText, demandsHow, oneShotEcho, oneShotModel, savedOneShot } from "../oneShot.js";
+import { formatBound } from "../format.js";
 
 const TYPED = "";
 
@@ -59,8 +60,9 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
   return (
     <div className="picker">
       {savedList.length > 0 && (
-        <Field label="Chance from" help={bound ? `Fitted from ${bound.demands ?? "its"} demands: at least ${chanceText(bound.reliability_lower)} `
-          + `(90% one-sided lower bound), carried into the system's answer.` : "Type it, or pick a per-demand model fitted from test counts."}>
+        <Field label="Chance from" help={bound ? `Fitted from ${bound.demands ?? "its"} demands: `
+          + `${formatBound(saved.reliability, { lower: bound.reliability_lower }, { side: "lower", level: bound.confidence, form: "sentence", fmt: chanceText })}, `
+          + "carried into the system's answer." : "Type it, or pick a per-demand model fitted from test counts."}>
           <Select value={savedId} onChange={pickSaved} ariaLabel="Chance from"
                   options={[{ value: TYPED, label: "Typed here" },
                     ...savedList.map((m) => ({ value: m.id, label: m.name, hint: "Per demand" }))]} />

@@ -2,8 +2,8 @@
 // safety function's PFD(t) chart (#322), shared by AvailabilityCosts,
 // RbdCheapestDesign and RbdPfdChart (and tested with node --test).
 import { unitInText } from "./components/unitText.js";
+import { formatNumber } from "./format.js";
 
-const fmtT = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(5)).toLocaleString());
 
 // A horizon in words: "5 years", "87,600 hours", or "For ever" (endless).
 export function horizonWords(row, unit) {
@@ -13,7 +13,7 @@ export function horizonWords(row, unit) {
     const n = Math.round(years);
     return `${n} year${n === 1 ? "" : "s"}`;
   }
-  return `${fmtT(row.horizon)}${unit ? ` ${unitInText(unit)}` : ""}`;
+  return `${formatNumber(row.horizon, { sig: 5 })}${unit ? ` ${unitInText(unit)}` : ""}`;
 }
 
 // The copies a horizon's cheapest design adds: "Pump ×2, Valve ×2", or "As drawn".

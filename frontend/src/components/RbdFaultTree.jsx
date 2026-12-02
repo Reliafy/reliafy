@@ -11,7 +11,7 @@ import { rbdFaultTree } from "../api.js";
 import ValidationPanel, { graphSignature } from "./RbdValidation.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
 import "./RbdFaultTree.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 
@@ -49,7 +49,7 @@ const TABLE_ROWS = 15;
 const fmtP = (v) => formatNumber(v);
 const fmtX = (v) => formatNumber(v);
 // The time evaluated at, the same text in the box and in the heading (four figures).
-const timeText = (t) => Number(Number(t).toPrecision(4)).toString();
+const timeText = (t) => String(roundSig(Number(t), 4));
 const fmtPct = (v) =>
   v == null || !Number.isFinite(v) ? "—" : v >= 0.001 ? `${(v * 100).toFixed(1)}%` : "<0.1%";
 const fullLabel = (e) => [...(e.path || []), e.label].join(" › ");
@@ -411,8 +411,8 @@ export function CutSetTable({ result }) {
     cuts.basis === "all"
       ? "most likely first"
       : cuts.basis === "most_likely"
-      ? `The ${cuts.listed.length} most likely of ${count?.toLocaleString() ?? "many"} minimal cut sets`
-      : `Minimal cut sets of up to ${cuts.max_order} events (${count?.toLocaleString() ?? "too many"} in all — too many to list)`;
+      ? `The ${cuts.listed.length} most likely of ${count != null ? formatCount(count) : "many"} minimal cut sets`
+      : `Minimal cut sets of up to ${cuts.max_order} events (${count != null ? formatCount(count) : "too many"} in all — too many to list)`;
   return (
     <div className="ft-section">
       <div className="rbd-section-head">Cut sets, {heading}</div>
