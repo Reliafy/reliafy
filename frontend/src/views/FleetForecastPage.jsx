@@ -457,7 +457,7 @@ export default function FleetForecastPage() {
         <div className="card">
           <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
             <Field label={`Usage per ${settingsWord}`}>
-              <QuantityInput label={`Usage per ${settingsWord}${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0"
+              <QuantityInput label={`Usage per ${settingsWord}${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0" chars={8}
                              value={usageInputValue(settings.default_rate)}
                              placeholder="required" required invalid={noUsage > 0}
                              aria-describedby={noUsage > 0 ? "fleet-usage-missing" : undefined}
