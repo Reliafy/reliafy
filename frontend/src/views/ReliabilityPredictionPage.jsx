@@ -97,18 +97,18 @@ export default function ReliabilityPredictionPage() {
         }
       >
         {doc.inputs?.position?.id && maintenance && (
-          <p className="hint">
+          <p className="text-muted">
             The parts count of <b>{doc.inputs.position.name}</b>, made on its {tabPlace("models")} ·{" "}
             <Link to={`/asset-register/explorer?arrange=positions&sel=${encodeURIComponent(doc.inputs.position.id)}&tab=models`}>Open on the asset</Link>.
           </p>
         )}
         {product?.name && (
-          <p className="hint">
+          <p className="text-muted">
             For the product <b>{product.name}</b>{product.rev ? `, rev ${product.rev}` : ""}{product.part_number ? ` (part ${product.part_number})` : ""}
             {product.id && maintenance ? <> · <Link to={productPath(product.id)}>open the product</Link></> : null}.
           </p>
         )}
-        {doc.inputs?.notes && <p className="hint pred-notes">{doc.inputs.notes}</p>}
+        {doc.inputs?.notes && <p className="text-muted pred-notes">{doc.inputs.notes}</p>}
       </PageHeader>
 
       <div className="card">
@@ -118,13 +118,13 @@ export default function ReliabilityPredictionPage() {
             <button className="secondary" onClick={onSpares} disabled={sizing}>
               {sizing ? "Opening…" : "Forecast spares from this rate"}
             </button>
-            <span className="muted-line" style={{ margin: 0, flex: "1 1 260px" }}>
+            <span className="text-muted" style={{ margin: 0, flex: "1 1 260px" }}>
               Uses the rate as a constant failure rate (a model named “{predictionAsModel(doc).name}”), then asks for the
               fleet, its hours and the lead time: the forecast gives the failures a year and how many to hold.
             </span>
           </div>
         )}
-        {sizeError && <p className="hint fleet-alert-warn" role="alert">{sizeError}</p>}
+        {sizeError && <p className="text-muted fleet-alert-warn" role="alert">{sizeError}</p>}
       </div>
     </div>
   );

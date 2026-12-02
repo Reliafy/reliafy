@@ -34,7 +34,7 @@ function PrecisionCurve({ result }) {
   return (
     <>
       <h3 className="demo-h">More units, more precision</h3>
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         The precision factor against the units on test, with the test stopping the same way. Each doubling of the
         units narrows the interval less than the one before.
       </p>
@@ -166,7 +166,7 @@ export default function LifeTestPlan() {
           )}
           <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
-        <p className="hint">
+        <p className="text-muted">
           Precision here means the width of the confidence interval: ±30% means the interval runs from about the
           estimate ÷ 1.3 to the estimate × 1.3.
         </p>

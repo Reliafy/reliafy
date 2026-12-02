@@ -78,14 +78,14 @@ function WearTab({ r, name }) {
       plot={<PlotCard><Plot fill data={data} layout={layout} download={`${name || "Model"} — wear`} /></PlotCard>}
       side={(
         <Panel mode="inline" compact className="mf-flex-none" title={processLabel(r)} facts={paramFacts(r)}>
-          <p className="mf-note">
+          <p className="text-muted sm mf-pad">
             {r.process === "wiener"
               ? "The wear drifts up at a steady average rate with random ups and downs."
               : "The wear only grows, in random steps that add up over time."}{" "}
             Every item shares these two numbers, read off the {formatCount(r.n_increments)} steps between
             readings of {formatCount(r.n_units)} items.
           </p>
-          <p className="mf-note">
+          <p className="text-muted sm mf-pad">
             Use it in a block diagram: a wear block’s <b>From a saved model</b> takes it, and follows it if it is
             refitted.
           </p>
@@ -116,7 +116,7 @@ function LifeTab({ r, name }) {
       side={(
         <Panel mode="inline" compact className="mf-flex-none" title={`Time to reach ${thresholdText(r)}`}>
           {b10?.value != null && (
-            <p className="mf-note">
+            <p className="text-muted sm mf-pad">
               10% of items reach the limit by <b>{formatNumber(b10.value)}{u}</b>
               {b10.lower != null && <> (we’re {pctLevel(b10.level)} sure it’s at least {formatNumber(b10.lower)}{u})</>}.
             </p>
@@ -134,7 +134,7 @@ function LifeTab({ r, name }) {
               {life.mean != null && <tr><td>Mean life</td><td className="mf-num">{formatNumber(life.mean)}</td><td className="mf-num">—</td></tr>}
             </tbody>
           </table>
-          <p className="mf-note">
+          <p className="text-muted sm mf-pad">
             B10 is when 10% have reached the limit. Lower bounds are {pctLevel(b10?.level)} one-sided: the life we’re
             that sure is at least as long. The band on the curve is {pctLevel(c.level)} two-sided.
           </p>
@@ -163,7 +163,7 @@ function DataTab({ r, datasetId }) {
           <table className="table table-compact table-numbers">
             <tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="mf-num">{v}</td></tr>)}</tbody>
           </table>
-          {datasetId && <p className="mf-note mt-2"><Link to={`/data/${datasetId}`}>Open the readings</Link></p>}
+          {datasetId && <p className="text-muted sm mt-2 mf-pad"><Link to={`/data/${datasetId}`}>Open the readings</Link></p>}
         </ScrollCard>
       }
       side={

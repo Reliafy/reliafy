@@ -177,7 +177,7 @@ function AddMeasurementModal({ model, item, onClose, onAdded }) {
       }
     >
       {last && (
-        <p className="muted-line mt-0">
+        <p className="text-muted mt-0">
           Last reading: {last.y}{mUnit ? ` ${mUnit}` : ""} at {last.t}{unit ? ` ${unitInText(unit)}` : ""}.
         </p>
       )}

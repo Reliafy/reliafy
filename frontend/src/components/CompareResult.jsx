@@ -123,10 +123,10 @@ export default function CompareResult({ result, name = null, actions = null }) {
           </table>
         </div>
         {(result.a.lower || result.b.lower) && (
-          <p className="rs-note">Lower bounds come from the saved model&apos;s own fit.</p>
+          <p className="text-muted sm mt-1 mb-0">Lower bounds come from the saved model&apos;s own fit.</p>
         )}
         {restricted && (
-          <p className="rs-note">
+          <p className="text-muted sm mt-1 mb-0">
             * MTTF from non-parametric data is a restricted mean (area under the
             Kaplan–Meier curve) and can understate the true mean when the data
             is censored.
@@ -151,7 +151,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
                 ))}
               </tbody>
             </table>
-            <p className="rs-note">
+            <p className="text-muted sm mt-1 mb-0">
               H₀: the two have the same survival distribution. A small p-value
               (&lt; {tests.alpha}) rejects it — the difference is unlikely
               to be chance. Gehan–Wilcoxon weights early differences;
@@ -159,7 +159,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
             </p>
           </div>
         ) : (
-          tests && <p className="rs-note">{tests.reason}</p>
+          tests && <p className="text-muted sm mt-1 mb-0">{tests.reason}</p>
         )}
       </ResultDetails>
     </>

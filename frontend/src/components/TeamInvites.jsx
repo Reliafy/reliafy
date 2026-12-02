@@ -44,7 +44,7 @@ export default function TeamInvites({ style }) {
         <div key={invite.team_id} className="row" style={{ gap: "0.6rem", alignItems: "center", marginBottom: "0.5rem" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="lib-name">{invite.team_name}</div>
-            {invite.invited_by && <div className="muted-line">Invited by {invite.invited_by}</div>}
+            {invite.invited_by && <div className="text-muted">Invited by {invite.invited_by}</div>}
           </div>
           <Button onClick={() => answer(invite, true)} disabled={busy === invite.team_id}>
             Accept

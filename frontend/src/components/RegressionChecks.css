@@ -32,4 +32,4 @@
 .checks-wrap tr.global td { font-weight: 600; border-top: 1px solid var(--border); }
 .checks-section + .checks-section { margin-top: var(--space-5); }
 .checks-section h3 { font-size: var(--fs-14); font-weight: 600; margin: 0 0 var(--space-1-5); color: var(--text); }
-.checks-section .muted-line { margin: var(--space-1-5) 0 0; }
+.checks-section .text-muted { margin: var(--space-1-5) 0 0; }

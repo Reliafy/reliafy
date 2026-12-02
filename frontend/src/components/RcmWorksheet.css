@@ -992,7 +992,6 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
 /* A task's panel in the same "step | choice" grid (Derryn, 9 Nov 2026): one line per row,
    quiet words in the muted colour, the edits where the words are. */
 .rim-tcell { gap: var(--space-1); font-size: var(--fs-13); }
-.rim-tquiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-13); overflow-wrap: anywhere; }
 button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
 .rim-tline { margin: 0; overflow-wrap: anywhere; }
 .rim-ivline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
@@ -1038,7 +1037,6 @@ button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
 .rw-basis-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rw-basis-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
 .rw-basis-status { flex: none; margin-left: auto; }
-.rw-basis-saved { font-size: var(--fs-12); line-height: var(--lh-12); }
 .rw-reading-edit { display: flex; flex-direction: column; gap: var(--space-2); }
 .rim-tcell :is(a, button.link), .rim-quietgo, .rw-basis-go, .rw-basis-link { text-decoration: none; }
 .rim-tcell :is(a, button.link):hover, .rim-quietgo:hover, .rw-basis-go:hover, .rw-basis-link:hover { text-decoration: underline; }

@@ -243,7 +243,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
             (an S-bend on the probability plot). Slower. A mixture wins only if it
             beats the best single distribution on BIC, so it has to earn its extra
             parameters; the single distributions keep their usual ranking.
-            {mixturesBlocked && <span className="muted-line"> {mixturesBlocked}</span>}
+            {mixturesBlocked && <span className="text-muted"> {mixturesBlocked}</span>}
           </span>}
         />
       )}
@@ -273,7 +273,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                       options={[2, 3, 4].map((m) => ({ value: String(m), label: String(m) }))}
                     />
                   </Field>
-                  <p className="muted-line" style={{ margin: "0.4rem 0 0", width: "100%" }}>
+                  <p className="text-muted" style={{ margin: "0.4rem 0 0", width: "100%" }}>
                     More components always fit better, so compare the AIC against a
                     single fit and keep the simplest that clearly wins. A mixture's
                     parameters carry no intervals.
@@ -294,7 +294,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                       }))}
                     />
                   </Field>
-                  <p className="muted-line" style={{ margin: "0.3rem 0 0" }}>
+                  <p className="text-muted" style={{ margin: "0.3rem 0 0" }}>
                     {methodBlockers[how]
                       || fitMethods.find((m) => m.id === how)?.hint}
                   </p>
@@ -317,7 +317,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                           options={mppChoices.directions.map((m) => ({ value: m.id, label: m.name, hint: m.hint }))}
                         />
                       </Field>
-                      <p className="muted-line" style={{ margin: "0.3rem 0 0", width: "100%" }}>
+                      <p className="text-muted" style={{ margin: "0.3rem 0 0", width: "100%" }}>
                         {mppChoices.directions.find((m) => m.id === (opts.rr || mppChoices.directions[0].id))?.hint}
                       </p>
                     </div>

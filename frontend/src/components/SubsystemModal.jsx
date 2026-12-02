@@ -9,6 +9,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { subsystemRows } from "../rbdList.js";
 import { moveHighlight } from "../libraryPicker.js";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 const SORTS = [
   { value: "updated", label: "Last changed" },
@@ -61,7 +62,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
       {rbds === null ? (
         <Loading />
       ) : rbds.length === 0 ? (
-        <p className="muted-line">
+        <p className="text-muted">
           No saved RBDs yet. Build one and save it first.
         </p>
       ) : (
@@ -71,7 +72,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
             <SegmentedControl size="sm" label="Sort by" value={sort} onChange={(v) => { setSort(v); setHi(0); }} options={SORTS} />
           </div>
           {rows.length === 0 ? (
-            <p className="muted-line">No saved diagram matches “{query}”.</p>
+            <EmptyState inline>No saved diagram matches “{query}”.</EmptyState>
           ) : (
             <div className="rbd-sub-picker-rows" ref={body}>
               <table className="table">
@@ -111,7 +112,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
               </table>
             </div>
           )}
-          <p className="hint m-0">↑ ↓ to move, Enter to pick.</p>
+          <p className="text-muted m-0">↑ ↓ to move, Enter to pick.</p>
         </div>
       )}
     </Modal>

@@ -266,7 +266,7 @@ export function CostFields({ ctl, unit = "" }) {
   const setCost = (key, v) => update({ costs: { ...s.costs, [key]: v } });
   return (
     <>
-      <p className="hint">In {workspaceCurrency()} (Settings › Currency), all optional. A per-failure cost can be a range.</p>
+      <p className="text-muted">In {workspaceCurrency()} (Settings › Currency), all optional. A per-failure cost can be a range.</p>
       <div className="param-fields">
         {COSTS.map((c) =>
           c.ranged ? (

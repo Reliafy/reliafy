@@ -238,14 +238,14 @@ export default function AltNewPage() {
   let nav;
   if (step === 1) {
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Cancel</button>
-      <span className="hint m-0">Pick a saved dataset, or upload a CSV or Excel file, to continue</span></>);
+      <span className="text-muted m-0">Pick a saved dataset, or upload a CSV or Excel file, to continue</span></>);
   } else if (step === 2) {
     const why = !dataValid ? "First fix how the columns are read: Change the reading."
       : rd.editing ? "First save or cancel the change to the reading."
       : !mappingValid ? `First settle the note${new Set(stressIssues.map((i) => i.stress)).size === 1 ? "" : "s"} beside the stress${nStress > 1 ? "es" : ""}.`
       : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
-      {why && <span className="hint ds-next-why m-0" role="status">{why}</span>}
+      {why && <span className="text-muted ds-next-why m-0" role="status">{why}</span>}
       <button onClick={() => onFit()} disabled={!mappingValid || loading}>
         {loading ? (isBest ? "Fitting every candidate…" : "Fitting…") : "Fit model"}
       </button></>);
@@ -354,7 +354,7 @@ export default function AltNewPage() {
               </div>
             </div>
             {isBest && (
-              <p className="muted-line m-0">
+              <p className="text-muted m-0">
                 Best fit fits every {distribution === "best" ? "distribution" : "chosen distribution"}
                 {bestLm ? ` with every ${nStress === 1 ? "one-stress" : "two-stress"} relationship` : ""} to the same
                 data and keeps the lowest AIC; the ranking is on the result's Diagnostics tab. Give a temperature's unit
@@ -363,7 +363,7 @@ export default function AltNewPage() {
               </p>
             )}
             {lm?.desc && (
-              <p className="muted-line m-0">
+              <p className="text-muted m-0">
                 {lm.desc}{" "}
                 <RefLink text entryId={lifeModel} label={`About ${lm.name}`} />
                 {getEntry(lifeModel) && getEntry(distribution) ? " · " : ""}
@@ -427,7 +427,7 @@ export default function AltNewPage() {
               <TextInput autoFocus value={name} placeholder="e.g. Valve seal — Arrhenius"
                          onChange={(e) => setName(e.target.value)} />
             </Field>
-            <p className="muted-line m-0">
+            <p className="text-muted m-0">
               Review the fit below. Go <b>Back</b> to change anything and fit again, or save it: the Calculator and
               the Diagnostics tests run once it's saved.
             </p>

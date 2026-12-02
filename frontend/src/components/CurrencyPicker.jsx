@@ -18,7 +18,7 @@ export default function CurrencyPicker({ value, onSave, readOnly = false }) {
   useEffect(() => setText(value || "$"), [value]);
 
   if (readOnly) {
-    return <p className="muted-line m-0">{value || "$"} · the team owner sets it.</p>;
+    return <p className="text-muted m-0">{value || "$"} · the team owner sets it.</p>;
   }
   const save = async (sym) => {
     setSaving(true);
@@ -50,7 +50,7 @@ export default function CurrencyPicker({ value, onSave, readOnly = false }) {
         <Button type="submit" variant="secondary" disabled={saving || !dirty || !text.trim()}>
           {saving ? "Saving…" : "Save"}
         </Button>
-        {saved && !dirty && <span className="muted-line" role="status">Saved.</span>}
+        {saved && !dirty && <span className="text-muted" role="status">Saved.</span>}
       </form>
       {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </>

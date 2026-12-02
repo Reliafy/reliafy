@@ -125,9 +125,9 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
           </Field>
         )}
         {lockModel && model && (
-          <p className="hint or-model-fixed">Model: <b>{model.name}</b>{model.unit ? ` · ${unitInText(model.unit)}` : ""}</p>
+          <p className="text-muted or-model-fixed">Model: <b>{model.name}</b>{model.unit ? ` · ${unitInText(model.unit)}` : ""}</p>
         )}
-        {modelError && <p className="hint" role="note">! {modelError}</p>}
+        {modelError && <p className="text-muted" role="note">! {modelError}</p>}
         {source === "params" && !lockModel && (
           <div className="strategy-costs">
             <Field label="Form">
@@ -177,7 +177,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {result && stale && <p className="hint" role="status">The inputs changed: Compute to update the answer below.</p>}
+      {result && stale && <p className="text-muted" role="status">The inputs changed: Compute to update the answer below.</p>}
       {result && (
         <OverhaulReplaceResult
           result={result}

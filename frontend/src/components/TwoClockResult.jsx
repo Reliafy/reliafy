@@ -64,7 +64,7 @@ export default function TwoClockResult({ result, modelId = null, split = null, d
       <TablePanel main={<>
         <ScrollCard title={`What a ${words.second_one} costs`}>
           <p>{kWords(result)}</p>
-          <p className="muted-line">{kTestWords(result, pText)}</p>
+          <p className="text-muted">{kTestWords(result, pText)}</p>
         </ScrollCard>
         <ScrollCard title="Life by duty" sub={`The fleet's own low, typical and high ${words.rate_unit}; B10 with its one-sided lower bound.`}>
           <div className="maint-scroll">
@@ -95,7 +95,7 @@ export default function TwoClockResult({ result, modelId = null, split = null, d
               </tbody>
             </table>
           </div>
-          <p className="muted-line">
+          <p className="text-muted">
             alpha is in combined {u} ({u} plus k × {words.second_word}); k is in {u} per {words.second_one}.
           </p>
         </ScrollCard>

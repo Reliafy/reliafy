@@ -174,7 +174,7 @@ export default function OAuthConsent() {
             <li>create, edit and delete models, datasets and RBDs in your workspace</li>
             <li>create read-only share links to your items</li>
           </ul>
-          <p className="muted-line">
+          <p className="text-muted sm">
             It can't see your password or change your plan or billing.
             Disconnect it any time in Settings → Connected apps.
           </p>

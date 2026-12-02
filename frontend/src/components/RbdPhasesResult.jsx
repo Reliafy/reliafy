@@ -58,7 +58,7 @@ export default function RbdPhasesResult({ graph, active, name, onEdit, currentSt
     <section className="rbd-mission" aria-label="Phased mission" aria-busy={loading}>
       <MissionHead onEdit={onEdit} />
       {error && !stale && (state.pro ? <MissionProNote message={error} /> : <InlineError>{error}</InlineError>)}
-      {!result && !error && <p className="muted-line">Working out the mission…</p>}
+      {!result && !error && <p className="text-muted">Working out the mission…</p>}
       {result && <MissionAnswer result={result} unit={graph.unit} name={name} dim={stale || loading} />}
     </section>
   );
@@ -195,7 +195,7 @@ function MissionAnswer({ result, unit, name, dim }) {
             </tbody>
           </table>
         </ScrollCue>
-        <p className="muted-line">
+        <p className="text-muted">
           A block that fails in one phase stays failed in the later ones, so the mission's reliability isn't the
           product of the phases'. {(result.notes || []).join(" ")}
           {why}
@@ -204,7 +204,7 @@ function MissionAnswer({ result, unit, name, dim }) {
       {(result.renewals || []).length > 0 && (
         <div className="rbd-mission-renewals">
           <h4>If renewed before the mission</h4>
-          <p className="muted-line">{result.renewals_note}</p>
+          <p className="text-muted">{result.renewals_note}</p>
           <ScrollCue>
             <table className="table table-numbers">
               <thead><tr><th>Part renewed</th><th>Mission completes</th><th>Change</th></tr></thead>

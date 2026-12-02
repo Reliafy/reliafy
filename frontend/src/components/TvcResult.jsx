@@ -249,16 +249,16 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               </span>
             </div>
           )}
-          {givenBad && <p className="hint tvc-msg">The age it has survived to must be 0 or more.</p>}
-          {tBad && <p className="hint tvc-msg">Evaluate at an age after the {ageWords(gNum)} it has survived to.</p>}
+          {givenBad && <p className="text-muted tvc-msg">The age it has survived to must be 0 or more.</p>}
+          {tBad && <p className="text-muted tvc-msg">Evaluate at an age after the {ageWords(gNum)} it has survived to.</p>}
           {timeMode && life && alpha != null && life.bound && life.time != null && !lifeWords && (
-            <p className="muted-line tvc-msg">No bound on this age: the reliability's own bound doesn't fall to it.</p>
+            <p className="text-muted tvc-msg">No bound on this age: the reliability's own bound doesn't fall to it.</p>
           )}
           {res?.warning && <Callout tone="warning">{res.warning}</Callout>}
-          {body.error && <p className="hint tvc-msg">{body.error}</p>}
-          {!body.error && data.key === key && data.error && <p className="hint tvc-msg">Couldn't evaluate the schedule: {data.error}</p>}
-          {!path && <p className="muted-line tvc-msg">Open the model in Reliafy to change the schedule.</p>}
-          {alpha != null && res && !res.bounds && res.bounds_note && <p className="muted-line tvc-msg">{res.bounds_note}</p>}
+          {body.error && <p className="text-muted tvc-msg">{body.error}</p>}
+          {!body.error && data.key === key && data.error && <p className="text-muted tvc-msg">Couldn't evaluate the schedule: {data.error}</p>}
+          {!path && <p className="text-muted tvc-msg">Open the model in Reliafy to change the schedule.</p>}
+          {alpha != null && res && !res.bounds && res.bounds_note && <p className="text-muted tvc-msg">{res.bounds_note}</p>}
           <div className="tvc-plot">
             <Plot fill={fill} data={traces} layout={layout} download={`${name || result.distribution} — ${FUNCTIONS[active].axis} on a schedule`} />
           </div>

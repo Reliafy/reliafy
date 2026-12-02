@@ -117,7 +117,7 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
             </div>
           </div>
           {(sampled || (showAll && sorted.length > SAMPLE_LINES) || payload.sampled || payload.left_out > 0 || payload.notes?.length > 0) && (
-            <p className="muted-line lt-note">
+            <p className="text-muted lt-note">
               {sampled && (
                 <>
                   Showing {formatCount(shown.length)} of {formatCount(sorted.length)} {noun}, an even sample

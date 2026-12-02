@@ -29,7 +29,7 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
            )}>
       <section aria-labelledby="bcm-diagram">
         <h3 id="bcm-diagram" className="ml-h">The diagram’s Use and Environment values</h3>
-        <p className="rim-tquiet">Every block with a covariate of the same name and unit takes these unless it sets its own
+        <p className="text-muted sm wrap-anywhere m-0">Every block with a covariate of the same name and unit takes these unless it sets its own
           below (or picks one of these under another name).</p>
         <div className="maint-scroll bcm-values">
           <table className="table">
@@ -55,7 +55,7 @@ export default function BoundCovariatesModal({ graph, onApply, onClose }) {
       </section>
       {bound.map((n) => (
         <section key={n.id} className="bcm-block" aria-label={`Covariates of ${n.data.label || n.id}`}>
-          <h3 className="ml-h">{n.data.label || n.id} <span className="rim-tquiet">· {n.data.model.name || "covariate model"}</span></h3>
+          <h3 className="ml-h">{n.data.label || n.id} <span className="text-muted sm wrap-anywhere">· {n.data.model.name || "covariate model"}</span></h3>
           <BoundBlockFields node={n} conditions={conditions} idPrefix={`bcm-${n.id}`}
                             onChange={(d) => setNodeData((x) => ({ ...x, [n.id]: d }))} />
         </section>

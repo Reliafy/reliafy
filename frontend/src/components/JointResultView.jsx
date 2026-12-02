@@ -138,18 +138,18 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
         </ScrollCard>
         <section className="mf-joint-risk-words" id="joint-unit-view" aria-label="A unit's updating prediction">
           {shown && <UnitSummary view={shown} results={results} />}
-          <p className="hint">
+          <p className="text-muted">
             Each unit's chance of failing over the next stretch, given its own readings so far. Each new reading
             moves the curve: a unit whose {results.marker || "reading"} climbs faster than the fleet's carries more risk.
             {" "}“&gt; 99.9%” means very likely, not certain.
           </p>
-          {riskBoundNote(results.risk) && <p className="hint">{riskBoundNote(results.risk)}</p>}
-          {!modelId && <p className="muted-line">{SIGN_IN}</p>}
+          {riskBoundNote(results.risk) && <p className="text-muted">{riskBoundNote(results.risk)}</p>}
+          {!modelId && <p className="text-muted">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}
-          {busy && !shown && <p className="hint">Working…</p>}
-          {!unitId && modelId && <p className="muted-line">Choose a unit in the table to see its prediction.</p>}
+          {busy && !shown && <p className="text-muted">Working…</p>}
+          {!unitId && modelId && <p className="text-muted">Choose a unit in the table to see its prediction.</p>}
           {shown && shown.markers?.length > 0 && (
-            <p className="hint">To try newer readings for this unit, enter it in the Calculator:{" "}
+            <p className="text-muted">To try newer readings for this unit, enter it in the Calculator:{" "}
               <button type="button" className="link" onClick={() => onEnter(shown)}>copy its readings</button>.
             </p>
           )}
@@ -203,7 +203,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
             <button type="button" onClick={onPredict} disabled={busy || !modelId}
                     title={modelId ? undefined : SIGN_IN}>{busy ? "Working…" : "Predict"}</button>
           </div>
-          {!modelId && <p className="muted-line m-0">{SIGN_IN}</p>}
+          {!modelId && <p className="text-muted m-0">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}
         </div>
       </Panel>
@@ -219,7 +219,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
               A new unit with typical covariates{life != null ? <>: half fail by <b>{medianText({ median_remaining: life, median_reached: true }, unit)}</b></> : ""}.
               {" "}Enter a unit's age and readings to see its own.
             </p>
-            <p className="hint m-0">The shaded band is a {LEVEL_TEXT} two-sided range; a life bound is {LEVEL_TEXT} one-sided.</p>
+            <p className="text-muted m-0">The shaded band is a {LEVEL_TEXT} two-sided range; a life bound is {LEVEL_TEXT} one-sided.</p>
             <PlotCard title="A new unit's survival">
               <SurvivalChart fill curve={results.survival_new} unit={unit} name={name} title="new unit survival"
                              alpha={1 - (results.confidence ?? 0.9)} />
@@ -242,7 +242,7 @@ function JointData({ results }) {
       main={
         <ScrollCard title="Every parameter" sub={`with ${ciPct(r)} intervals`}>
           <Params params={r.params} level={ciPct(r)} unit={r.unit || ""} />
-          <p className="mf-note">Times and rates in {r.unit ? r.unit.toLowerCase() : "the model's time unit"}.</p>
+          <p className="text-muted sm mf-pad">Times and rates in {r.unit ? r.unit.toLowerCase() : "the model's time unit"}.</p>
         </ScrollCard>
       }
       side={
@@ -260,10 +260,10 @@ function JointData({ results }) {
                      value: `${formatNumber(r.exposure_above)}${r.marker_unit ? ` ${r.marker_unit}` : ""}`,
                    },
                  ]}>
-            <p className="mf-note">{jointFitSentence(r)}</p>
-            {r.exposure_text && <p className="mf-note">{r.exposure_text}</p>}
+            <p className="text-muted sm mf-pad">{jointFitSentence(r)}</p>
+            {r.exposure_text && <p className="text-muted sm mf-pad">{r.exposure_text}</p>}
             {(r.covariates || []).length > 0 && (
-              <p className="mf-note">Covariates: {r.covariates.join(", ")}.</p>
+              <p className="text-muted sm mf-pad">Covariates: {r.covariates.join(", ")}.</p>
             )}
           </Panel>
         </>
@@ -314,7 +314,7 @@ export default function JointResultView({ results, modelId, name, tab: wanted = 
       before={(!r.fit_ok || onPositions) && (
         <>
           {onPositions && (
-            <p className="hint mf-before joint-risk-moved">
+            <p className="text-muted mf-before joint-risk-moved">
               Positions on your asset tree use this model too: see their risk in
               the <Link to={explorerPath("classes")}>Explorer, arranged by Classes</Link>.
             </p>

@@ -17,7 +17,7 @@ export function TvcToggle({ layout, onChange }) {
         onChange={(e) => onChange(e.target.checked ? "intervals" : null)}
         label="Covariates change over time"
       />
-      <span className="ds-hint">
+      <span className="text-muted xs">
         Each item has several rows, one per stretch at one set of values — a pump whose load steps between
         levels.
       </span>

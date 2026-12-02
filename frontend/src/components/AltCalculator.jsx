@@ -267,11 +267,11 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 </div>
               )}
             </div>
-            {stale && <p className="hint alt-calc-note">You changed the use stress: press Compute to update.</p>}
+            {stale && <p className="text-muted alt-calc-note">You changed the use stress: press Compute to update.</p>}
             <ExtrapolationNote words={farWarning} />
             {res.no_finite_maximum && <Callout tone="warning">{res.no_finite_maximum.message || "This fit has no finite maximum: the extrapolation means nothing."}</Callout>}
             {boundsBusy && (
-              <p className="hint alt-calc-note" role="status" aria-live="polite">
+              <p className="text-muted alt-calc-note" role="status" aria-live="polite">
                 {st.job ? jobText(st.job) : `Computing ${METHODS.find((x) => x.id === st.method)?.label.toLowerCase()} bounds…`}{" "}
                 <button type="button" className="link sm" onClick={cancelBounds}>Cancel</button>
               </p>

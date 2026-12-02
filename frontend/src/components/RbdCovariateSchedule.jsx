@@ -40,7 +40,7 @@ export default function RbdCovariateSchedule({ field, draft, onDraft, unit, tMax
           onChange={(e) => onDraft({ expression: e.target.value })}
         />
       </Field>
-      <p className="hint rbd-sched-hint">
+      <p className="text-muted xs rbd-sched-hint">
         In t ({unitWord(unit)}{inPhase ? " from the start of the phase" : ""}), changing in steps: floor(t / 500), t % 24 &lt; 8, or a comparison.
       </p>
     </div>
@@ -128,7 +128,7 @@ export function RbdSchedulePreview({ preview, error, loading, unit }) {
     );
   }
   if (!preview) {
-    return <p className="hint rbd-sched-loading">{loading ? "Working out the preview…" : ""}</p>;
+    return <p className="text-muted rbd-sched-loading">{loading ? "Working out the preview…" : ""}</p>;
   }
   const xMax = preview.x[preview.x.length - 1];
   // A repeating path is drawn over its first three cycles: any more is a solid block.
@@ -159,7 +159,7 @@ export function RbdSchedulePreview({ preview, error, loading, unit }) {
         />
       </div>
       {preview.repeats_every ? (
-        <p className="hint rbd-sched-note">Repeats every {formatNumber(preview.repeats_every)} {unitWord(unit)}.</p>
+        <p className="text-muted xs rbd-sched-note">Repeats every {formatNumber(preview.repeats_every)} {unitWord(unit)}.</p>
       ) : null}
       {preview.warnings?.map((w) => (
         <Callout tone="warning" role={null} key={w}>{w}</Callout>

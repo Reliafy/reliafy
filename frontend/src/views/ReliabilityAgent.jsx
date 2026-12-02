@@ -279,19 +279,19 @@ export default function ReliabilityAgent() {
           )}
           <h1>Reliability Agent <span className="agent-poc">POC</span></h1>
           {view === "list" && info?.enabled && (
-            <p className="muted-line m-0">
+            <p className="text-muted m-0">
               Analyse data, fit models, and build RBDs — each run is saved here to reopen or continue.
             </p>
           )}
           {!info?.enabled && (
-            <p className="muted-line m-0">
+            <p className="text-muted m-0">
               Not configured yet — set ANTHROPIC_API_KEY on the server to enable.
             </p>
           )}
         </div>
         <div className="row" style={{ margin: 0, gap: "0.6rem", alignItems: "center" }}>
           {credit != null && info?.billing_enabled && (
-            <span className="muted-line m-0">{credit} credits</span>
+            <span className="text-muted m-0">{credit} credits</span>
           )}
           {view === "chat" && (
             <button className="secondary" onClick={backToList} disabled={busy}>← All chats</button>
@@ -305,7 +305,7 @@ export default function ReliabilityAgent() {
       {upgradeRequired && (
         <div className="card agent-upgrade">
           <strong>The Reliability Agent is a paid feature.</strong>
-          <p className="muted-line" style={{ margin: "0.35rem 0 0.7rem" }}>
+          <p className="text-muted" style={{ margin: "0.35rem 0 0.7rem" }}>
             It runs Python (surpyval/repyability) in a managed sandbox to build and save models
             for you. Subscribe to Pro or buy AI credits to use it — the everyday assistant stays free.
           </p>

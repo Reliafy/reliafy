@@ -35,6 +35,7 @@ import { useConfirm } from "./ConfirmProvider.jsx";
 import { offersFitAll } from "../bulkSetup.js";
 import { likeParts, likePartsText } from "../likeParts.js";
 import { ageText, countedFrom } from "../ageNow.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
 // column, a readable width at most. Status chips and the description first,
@@ -58,7 +59,7 @@ import { ageText, countedFrom } from "../ageNow.js";
 const OPEN = new Set(["open", "planned", "in_progress", "waiting"]);
 const STATUS = { open: "Open", planned: "Planned", in_progress: "In progress", waiting: "Waiting" };
 const n = (k, one, many = `${one}s`) => `${formatCount(k)} ${k === 1 ? one : many}`;
-const quiet = (text) => <span className="td-quiet">{text}</span>;
+const quiet = (text) => <span className="text-muted sm">{text}</span>;
 
 // A position's risk now, the numbers its Condition monitoring tab shows (without the
 // curves): undefined while it's read, null when it couldn't be, else the read.
@@ -140,7 +141,7 @@ function useRollup(r) {
 function Rollup({ r, design, state }) {
   const { pathname, search } = useLocation();
   if (!state) return null;
-  if (state.error) return <p className="td-quiet">The counts below this row didn't load: {state.error} Choose it again to retry.</p>;
+  if (state.error) return <p className="text-muted sm m-0">The counts below this row didn't load: {state.error} Choose it again to retry.</p>;
   const chips = rollupChips(state.data, { design: design || state.data?.design });
   if (!chips.length) return null;
   const has = new Set(tabsFor(r).map((t) => t.id));
@@ -166,7 +167,7 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
     // ("Built as …" below), so its own free-text class isn't shown.
     // Where it sits in the product's layout (its design locations), set here or from what it's inside.
     rows.push(["Placed at", p.location ? (
-      <>{p.location.name}{p.location.inherited && <span className="td-quiet td-sub">From what it's inside</span>}</>
+      <>{p.location.name}{p.location.inherited && <span className="text-muted xs td-sub">From what it's inside</span>}</>
     ) : quiet("Not placed in the layout")]);
   }
   if (r.type === "loc" && design) {
@@ -175,13 +176,13 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
   if (r.type === "pos" && !design) {
     // Built from a product's design: its design position is its class (by product and path).
     rows.push(["Position class", isDesignClass(p) ? (
-      <>{classLabel(p)}<span className="td-quiet td-sub">From its product's design</span></>
+      <>{classLabel(p)}<span className="text-muted xs td-sub">From its product's design</span></>
     ) : (p.position_class || quiet("None"))]);
     rows.push(["Fitted", p.item ? (
       <>
         <Link to={`/asset-register/items/${p.item.id}`}>{p.item.name}</Link>
         {(p.item.serial || fittedFrom?.from) && (
-          <span className="td-quiet td-sub">
+          <span className="text-muted xs td-sub">
             {[p.item.serial && `Serial ${p.item.serial}`,
               fittedFrom?.from && `fitted since ${fmtDated(fittedFrom.from, fittedFrom.from_precision)}`].filter(Boolean).join(" · ")}
           </span>
@@ -196,12 +197,12 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
           {before.rows.map((f) => (
             <li key={f.id}>
               {f.item_id ? <Link to={`/asset-register/items/${f.item_id}`}>{f.item}</Link> : f.item}
-              <span className="td-quiet td-sub">
+              <span className="text-muted xs td-sub">
                 {[f.serial && `Serial ${f.serial}`, `${fmtDated(f.from, f.from_precision)} to ${fmtDated(f.to, f.to_precision)}`, f.ended].filter(Boolean).join(" · ")}
               </span>
             </li>
           ))}
-          {before.more > 0 && <li className="td-quiet">and {formatCount(before.more)} earlier (History tab)</li>}
+          {before.more > 0 && <li className="text-muted sm">and {formatCount(before.more)} earlier (History tab)</li>}
         </ul>
       )]);
     }
@@ -216,11 +217,11 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
       )]);
     }
     if (p.carried_by) {
-      rows.push(["Carried by", <><Link to={`/asset-register/items/${p.carried_by.id}`}>{p.carried_by.name}</Link><span className="td-quiet td-sub">It moves with the item</span></>]);
+      rows.push(["Carried by", <><Link to={`/asset-register/items/${p.carried_by.id}`}>{p.carried_by.name}</Link><span className="text-muted xs td-sub">It moves with the item</span></>]);
     }
     rows.push(["Location", p.location ? (
       <><Link to={`/asset-register/locations/${p.location.id}`}>{p.location.name}</Link>
-        {p.location.inherited && <span className="td-quiet td-sub">From what it's inside</span>}</>
+        {p.location.inherited && <span className="text-muted xs td-sub">From what it's inside</span>}</>
     ) : quiet("Not at a location yet")]);
   }
   if (r.type === "item") {
@@ -232,7 +233,7 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
     if (make) rows.push(["Make and model", make]);
     if (p.fitted_to) {
       rows.push(["Fitted to", <Link to={`/asset-register/positions/${p.fitted_to.id}`}>{p.fitted_to.name}</Link>]);
-      if (at) rows.push(["Location", <><Link to={`/asset-register/locations/${at.id}`}>{at.name}</Link><span className="td-quiet td-sub">Where its position is</span></>]);
+      if (at) rows.push(["Location", <><Link to={`/asset-register/locations/${at.id}`}>{at.name}</Link><span className="text-muted xs td-sub">Where its position is</span></>]);
     } else {
       rows.push(["Where", at ? <>Placed at <Link to={`/asset-register/locations/${at.id}`}>{at.name}</Link></>
         : quiet("Not fitted and not placed anywhere")]);
@@ -260,7 +261,7 @@ function BuiltAs({ state }) {
   return (
     <Section title={builtAsTitle(built.length)} count={null}
              tip="Every position built from this one is of its class: fleet views group them on Assets.">
-      {built.length === 0 ? <p className="td-quiet">Build an item from the product and its copy of this position shows here.</p> : (
+      {built.length === 0 ? <p className="text-muted sm m-0">Build an item from the product and its copy of this position shows here.</p> : (
         <ul className="td-rows">
           {built.map((b) => (
             <Row key={b.id} title={<Link to={`/asset-register/positions/${b.id}`}>{b.serial ? `Serial ${b.serial}` : b.name}</Link>}
@@ -290,7 +291,7 @@ function LocationClass({ r, design }) {
     const rows = data.carried_as;
     return (
       <Section title={carriedAsTitle(rows.length)}>
-        {rows.length === 0 ? <p className="td-quiet">Build an item from the product and its copy of this location shows here.</p> : (
+        {rows.length === 0 ? <p className="text-muted sm m-0">Build an item from the product and its copy of this location shows here.</p> : (
           <ul className="td-rows">
             {rows.map((c) => (
               <Row key={c.id} title={<Link to={`/asset-register/locations/${c.id}`}>{c.serial ? `Serial ${c.serial}` : c.unit.name}</Link>}
@@ -371,7 +372,7 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
     // Its tasks' LSA over a year (hours × 365.25 ÷ interval; event and by-use tasks left out, and said).
     const annual = annualText(annualLsa(tasks));
     if (!count) {
-      body = <p className="td-quiet">{workOrders ? "No tasks or open work on this position itself." : "No planned tasks on this position itself."}{r.kids.length ? " What's inside it has its own: see Directly inside." : ""}</p>;
+      body = <p className="text-muted sm m-0">{workOrders ? "No tasks or open work on this position itself." : "No planned tasks on this position itself."}{r.kids.length ? " What's inside it has its own: see Directly inside." : ""}</p>;
     } else {
       body = (
         <>
@@ -395,12 +396,12 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
             </div>
           )}
           {visit && (
-            <p className="td-quiet td-next-visit">
+            <p className="text-muted sm td-next-visit m-0">
               {workOrders ? "Next visit" : "Next planned visit"}: <Link to={explorerHere(pathname, search, { sel: r.key, tab: "maintenance", mpkg: visit.id })}>{visit.name}</Link> on {fmtDate(visit.on)}
             </p>
           )}
           {annual && (
-            <p className="td-quiet td-annual" title="Each task's labour hours × 365.25 ÷ its interval in days, added up. Tasks raised by an event or counted by use have no yearly count.">
+            <p className="text-muted sm td-annual m-0" title="Each task's labour hours × 365.25 ÷ its interval in days, added up. Tasks raised by an event or counted by use have no yearly count.">
               <Link to={explorerHere(pathname, search, { sel: r.key, tab: "maintenance" })}>{annual}</Link>
             </p>
           )}
@@ -512,7 +513,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
                  </Select>
                </label>
              )}>
-      {r.kids.length === 0 && <p className="td-quiet">Nothing inside yet.</p>}
+      {r.kids.length === 0 && <EmptyState inline>Nothing inside yet.</EmptyState>}
       {r.kids.length > 0 && (
         <ul className="td-rows">
           {kids.slice(0, SHOWN_INSIDE).map((k) => (
@@ -527,13 +528,13 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
         </ul>
       )}
       {like && (
-        <p className="td-quiet td-like">
+        <p className="text-muted sm mt-2 mb-0">
           {likePartsText(like)}{" "}
           <button type="button" className="link" onClick={redundancy.onSelect}>Redundancy…</button>
         </p>
       )}
       {kids.length > SHOWN_INSIDE && (
-        <p className="td-quiet">Showing the first {SHOWN_INSIDE} of {formatCount(kids.length)}. Filter the tree to find the rest.</p>
+        <p className="text-muted sm m-0">Showing the first {SHOWN_INSIDE} of {formatCount(kids.length)}. Filter the tree to find the rest.</p>
       )}
       {here && (
         <AddRow onClick={here.onSelect} disabled={here.disabled}>
@@ -586,9 +587,9 @@ function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
           {add && !add.disabled && <> · <button type="button" className="link" onClick={unlink}>Unlink…</button></>}
         </p>
       ) : null}
-      {link && age ? <p className="td-quiet">Age now: {age}</p> : null}
+      {link && age ? <p className="text-muted sm m-0">Age now: {age}</p> : null}
       {!link ? (
-        <p className="td-quiet">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
+        <p className="text-muted sm m-0">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
       ) : null}
     </Section>
   );
@@ -693,12 +694,12 @@ function Measurements({ data, fullPage, onAddCounter = null, added = [], place =
     <Section title={place ? "Counters" : "Measurements"} count={points.length + (belowCount || under.length) || null}
              action={onAddCounter ? { label: "Add a counter…", onClick: onAddCounter } : null}>
       {!points.length && !under.length && (place
-        ? <p className="td-quiet">No counter on this asset yet. One counter here (run hours, landings, starts) ages every part on it with a life in its unit: no need for one on each part.</p>
+        ? <EmptyState inline>No counter on this asset yet. One counter here (run hours, landings, starts) ages every part on it with a life in its unit: no need for one on each part.</EmptyState>
         : countedFrom(data?.ages, here).length
-          ? <p className="td-quiet">Nothing measured here. Its use is counted on {countedFrom(data?.ages, here).map((c) => `${c.name} (on ${c.on.name})`).join(" and ")}, which gives it its age.</p>
-          : <p className="td-quiet">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>)}
+          ? <p className="text-muted sm m-0">Nothing measured here. Its use is counted on {countedFrom(data?.ages, here).map((c) => `${c.name} (on ${c.on.name})`).join(" and ")}, which gives it its age.</p>
+          : <p className="text-muted sm m-0">Nothing measured here yet. A counter (hour meter, landings, starts) gives the parts here and below their ages.</p>)}
       {!points.length && under.length > 0 && !place && (
-        <p className="td-quiet">Nothing measured on this position itself. Below it:</p>
+        <p className="text-muted sm m-0">Nothing measured on this position itself. Below it:</p>
       )}
       <ul className="td-rows">
         {sorted.slice(0, SHOWN_POINTS).map((m) => (
@@ -719,7 +720,7 @@ function Measurements({ data, fullPage, onAddCounter = null, added = [], place =
         ))}
       </ul>
       {belowCount > under.length && (
-        <p className="td-quiet">{n(belowCount - under.length, "more measurement")} below: see {tabPlace("measurements")}.</p>
+        <p className="text-muted sm m-0">{n(belowCount - under.length, "more measurement")} below: see {tabPlace("measurements")}.</p>
       )}
       {(points.length > SHOWN_POINTS || alarms > 0) && fullPage && (
         <Link className="td-more" to={fullPage}>

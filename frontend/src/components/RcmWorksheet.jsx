@@ -699,9 +699,9 @@ export function Details({
   // the decision's evidence; a combination's member its own (or the decision's stands for it).
   const taskBasis = isTask && modeRow && (() => {
     const md = modeRow.ref.decision;
-    if (!md) return <p className="rim-tquiet">Decide the failure mode first: what the interval rests on is kept with its decision.</p>;
+    if (!md) return <p className="text-muted sm wrap-anywhere m-0">Decide the failure mode first: what the interval rests on is kept with its decision.</p>;
     const at = isCombination(md) ? md.outcomes.findIndex((o) => o.task_id === r.ref.task_id) : null;
-    if (at != null && at < 0) return <p className="rim-tquiet">Linked beside the decision, so it has no evidence of its own.</p>;
+    if (at != null && at < 0) return <p className="text-muted sm wrap-anywhere m-0">Linked beside the decision, so it has no evidence of its own.</p>;
     const e = at != null ? md.outcomes[at] : md;
     const own = at == null || !!e.evidence;
     const none = !e.status || e.status === "unevidenced";
@@ -856,7 +856,7 @@ export function Details({
           <section className="rw-sg rw-serves" aria-label="Serves">
             <StepLabel>Serves</StepLabel>
             <div className="rw-sc rim-tcell">
-              <p className="rim-tquiet">{`Serves ${n(serves.length, "failure mode")} here`}</p>
+              <p className="text-muted sm wrap-anywhere m-0">{`Serves ${n(serves.length, "failure mode")} here`}</p>
               <ul className="rw-servelist">
                 {serves.map(({ key, mode }) => {
                   const here = mode.key === r.ref.mode_id;
@@ -866,7 +866,7 @@ export function Details({
                       <button type="button" className="link rw-kgo" onClick={() => onSelect(mode.key)} title="Show the failure mode">
                         {nameOf(mode) || "(failure mode)"}
                       </button>
-                      {here && <span className="rim-tquiet"> · this one</span>}
+                      {here && <span className="text-muted sm wrap-anywhere"> · this one</span>}
                       {serves.length > 1 && !readOnly && ops?.removeTask && (
                         <button type="button" className="link rw-serves-rm" aria-label={`Remove from “${nameOf(mode)}”`}
                                 onClick={async () => {
@@ -1295,22 +1295,22 @@ function TaskLogistics({ taskId, positionId }) {
     <section className="rw-sg rw-logistics" aria-label="Cost and needs">
       <StepLabel>Cost and needs</StepLabel>
       <div className="rw-sc rim-tcell">
-        {!here ? <Loading inline as="p" label="Reading…" /> : state.error ? <p className="rim-tquiet">Couldn&apos;t read it: {state.error}</p> : (
+        {!here ? <Loading inline as="p" label="Reading…" /> : state.error ? <p className="text-muted sm wrap-anywhere m-0">Couldn&apos;t read it: {state.error}</p> : (
           <>
             <TaskExtras open={open} onToggle={(k, o) => setOpen((x) => ({ ...x, [k]: o }))} items={[
               { key: "cost", title: "Cost", summary: costSum, body: (
-                <p className="rim-tline rim-tquiet">
+                <p className="text-muted sm rim-tline wrap-anywhere">
                   {task.cost?.amount != null ? `${money(task.cost.amount)} each time. ` : ""}{costWhere(task.cost)} {change("cost", "Change")}
                 </p>
               ) },
               { key: "labour", title: "Labour", summary: labourWords(res.labour), body: (
-                <p className="rim-tline rim-tquiet">{labourWords(res.labour) || "None set yet."} {change("labour", labourWords(res.labour) ? "Change" : "Add")}</p>
+                <p className="text-muted sm rim-tline wrap-anywhere">{labourWords(res.labour) || "None set yet."} {change("labour", labourWords(res.labour) ? "Change" : "Add")}</p>
               ) },
               { key: "parts", title: "Parts", summary: partWords(res.spares), body: (
-                <p className="rim-tline rim-tquiet">{partWords(res.spares) || "None set yet."} {change("parts", partWords(res.spares) ? "Change" : "Add")}</p>
+                <p className="text-muted sm rim-tline wrap-anywhere">{partWords(res.spares) || "None set yet."} {change("parts", partWords(res.spares) ? "Change" : "Add")}</p>
               ) },
               { key: "needs", title: "Tools and method", summary: rest.join(" · "), body: (
-                <p className="rim-tline rim-tquiet">{rest.length ? rest.join(" · ") : "None set yet."} {change("needs", rest.length ? "Change" : "Add")}</p>
+                <p className="text-muted sm rim-tline wrap-anywhere">{rest.length ? rest.join(" · ") : "None set yet."} {change("needs", rest.length ? "Change" : "Add")}</p>
               ) },
             ]} />
           </>

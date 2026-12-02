@@ -87,18 +87,18 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
   const importPart = (
     <section className="ts-part" aria-labelledby="ts-import">
       <h3 id="ts-import" className="ts-title">Import from Excel</h3>
-      <p className="rim-tquiet ts-intro">
+      <p className="text-muted sm ts-intro wrap-anywhere m-0">
         One row per position: its Path (Plant 1 &gt; Unit 2 &gt; Feed pump A), and if you like its tag, class, location
         and the item fitted there. Start from an export to get the columns. Rows match by ID, else Path: matches are
         updated, new rows added, and nothing is deleted. You see what will change before anything is written.
       </p>
-      {readOnly && <p className="rim-tquiet" role="note">{readOnly}</p>}
+      {readOnly && <p className="text-muted sm wrap-anywhere m-0" role="note">{readOnly}</p>}
       <label className="ts-file">
         <span className="ts-label">Excel or CSV file</span>
         <input ref={input} type="file" accept={ACCEPT} disabled={!!readOnly || checking || importing}
                onChange={(e) => pick(e.target.files?.[0])} />
       </label>
-      {checking && <p className="rim-tquiet" role="status">Checking every row…</p>}
+      {checking && <p className="text-muted sm wrap-anywhere m-0" role="status">Checking every row…</p>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
       {done && (
         <div className="ts-done" role="status">
@@ -115,8 +115,8 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
               <ul>{report.moves.map((mv) => <li key={mv.row}>Row {mv.row}: {mv.from} → {mv.to}</li>)}</ul>
             </Fold>
           )}
-          {notInFileText(report) && <p className="rim-tquiet">{notInFileText(report)}</p>}
-          {roomText(report) && <p className="rim-tquiet">{roomText(report)}</p>}
+          {notInFileText(report) && <p className="text-muted sm wrap-anywhere m-0">{notInFileText(report)}</p>}
+          {roomText(report) && <p className="text-muted sm wrap-anywhere m-0">{roomText(report)}</p>}
           {problems.length > 0 && (
             <>
               <h4 className="ts-sub">{report.problem_count === 1 ? "1 problem to fix in the file" : `${report.problem_count} problems to fix in the file`}</h4>
@@ -130,7 +130,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
                   </tbody>
                 </table>
               </div>
-              {more > 0 && <p className="rim-tquiet">And {more} more: fix these and check it again.</p>}
+              {more > 0 && <p className="text-muted sm wrap-anywhere m-0">And {more} more: fix these and check it again.</p>}
             </>
           )}
         </div>
@@ -149,7 +149,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
           <button type="button" className="secondary" onClick={() => pick(file)} disabled={!file || checking || importing}>
             Check again
           </button>
-          {blocked && <span className="rim-tquiet">{blocked}</span>}
+          {blocked && <span className="text-muted sm wrap-anywhere">{blocked}</span>}
         </div>
       )}
     </section>
@@ -158,7 +158,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
   const exportPart = (
     <section className="ts-part" aria-labelledby="ts-export">
       <h3 id="ts-export" className="ts-title">Export</h3>
-      <p className="rim-tquiet ts-intro">
+      <p className="text-muted sm ts-intro wrap-anywhere m-0">
         The positions with their tags, classes, locations and the items fitted now, plus a Read me sheet on each column.
         Edit it in Excel and import it again: nothing is duplicated. CSV holds the Hierarchy sheet alone.
       </p>

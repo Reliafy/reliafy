@@ -80,10 +80,12 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Done in:** models; RBDs; forecasts and maintenance; the rest; then the close-out (bracket and credible forms, percentages, the `toFixed` guard). Rounding changes are listed in What's new as intentional.
 - **Size:** medium.
 
-### 7. Muted text: `planned` (priority 5)
+### 7. Muted text: `in progress` (priority 5)
 
-- **Use (Derryn, 2 Dec 2026: one design over several sizes):** one muted-text style, `.text-muted` (`text-secondary` colour, regular weight), at the type scale's sizes as needed: body (14px, the default), `.text-muted.sm` (13px) and `.text-muted.xs` (12px, captions only). No other class sets muted text.
-- **Retire:** `lib-date` used as general muted text, `muted`, `muted-line`, `hint`, `rim-tquiet` (an RCM class used across the app), `td-quiet`, `mf-note`, `rs-note`, `ds-hint`.
+- **Use (Derryn, 2 Dec 2026: one design over several sizes):** one muted-text style, `.text-muted` (`text-secondary` colour, regular weight), at the type scale's sizes as needed: body (14px, the default), `.text-muted.sm` (13px) and `.text-muted.xs` (12px, captions only). No other class sets muted text. In `frontend/src/text.css`, guideline [`components/MutedText.md`](components/MutedText.md).
+- **Stage 1, done (December 2026):** `muted-line`, `hint` (as muted text; a field's help stays `Field`'s), `rim-tquiet`, `td-quiet`, `mf-note`, `rs-note` and `ds-hint` (about 900 uses in about 200 files) are on `text-muted` at the size each rendered at, and their CSS is gone. What they carried besides the look moved to layout only: `mf-pad` (a model frame panel's padded slot), the `m-0` / `mt-1` utilities where a class had zeroed a paragraph's margin, `wrap-anywhere` where `rim-tquiet` broke long words. Rules that set a muted line's size for a context (a modal footer's note, the standby settings, the fault tree's canvas tools, the consent page) became `sm` on the element; co-classes that set a size beside them (`ft-note`, `rc-hint`, `td-sub`, …) now carry layout only. 18 "nothing here" lines among them are `EmptyState inline`.
+- **Guard:** `frontend/src/components/mutedTextGuard.test.js` fails on the retired classes in a component or a stylesheet, on a rule round `.text-muted` outside `text.css` that sets its colour or size, and, per file, on more uses of `lib-date` (670 in 86 files) or `muted` (123 in 30), or more `color: var(--text-secondary)` declarations in a stylesheet (673 in 83), than `mutedTextGuard.baseline.json` allows; it may only shrink.
+- **Stage 2, left:** `lib-date` used as general grey text and `muted` (which has no rule of its own, so most uses render in the normal text colour: stage 2 decides each), in four batches: maintenance and forecasts (about 610 `lib-date` uses in 60 files), RBDs (about 90 `muted` in 17), models and data (about 50 in 20), the rest (about 35 in 11). Then the stylesheets' own `text-secondary` text rules that are plain muted words; warning-toned lines left on `text-muted` with a warning class move to `InlineError` or a `Callout`.
 - **Size:** medium.
 
 ### 8. Headings and page headers: `planned` (priority 5)

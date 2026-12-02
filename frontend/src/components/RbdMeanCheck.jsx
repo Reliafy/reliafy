@@ -41,7 +41,7 @@ export default function RbdMeanCheck({ node, unit }) {
           {!r.within && <span className="rbd-mean-check-off"> — outside the interval</span>}
         </p>
       )}
-      {state.status === "error" && <p className="hint" role="alert">{state.message}</p>}
+      {state.status === "error" && <p className="text-muted" role="alert">{state.message}</p>}
     </div>
   );
 }

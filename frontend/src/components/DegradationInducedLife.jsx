@@ -70,10 +70,10 @@ export function InducedLifeCheck({ induced, unit, name }) {
   let body;
   let verdict = v?.words || null;
   if (!data) {
-    body = <p className="muted-line">{error || "Drawing 10,000 paths from the fitted population…"}</p>;
+    body = <p className="text-muted">{error || "Drawing 10,000 paths from the fitted population…"}</p>;
     verdict = null;
   } else if (!data.available) {
-    body = <p className="muted-line">No induced life for this model: {data.reason}</p>;
+    body = <p className="text-muted">No induced life for this model: {data.reason}</p>;
   } else {
     const curve = data.curve || {};
     const traces = [];
@@ -104,7 +104,7 @@ export function InducedLifeCheck({ induced, unit, name }) {
     <CheckCard chart question="Do the two routes to a life agree?" term="induced life, Lu–Meeker"
                tone={v?.tone} verdict={verdict}
                footer={data?.available && (
-                 <p className="muted-line">
+                 <p className="text-muted">
                    Solid: {formatCount(Number(data.n_samples || 0))} paths drawn from the fitted population, each
                    run to the threshold. Dashed: the life model fitted to the items' own crossing times.
                    {data.curve?.beyond > 0 && <> The chart stops at {formatNumber(data.curve.x[data.curve.x.length - 1])}{unit ? ` ${unitInText(unit)}` : ""}: {formatPercent(data.curve.beyond)} of the drawn paths cross later or never.</>}
@@ -156,8 +156,8 @@ export function InducedLifeCard({ induced, unit }) {
         data.mean != null && !(data.prob_never_fails > 0) && { key: "mean", label: "Mean life", value: `${formatNumber(data.mean)}${u}` },
         data.prob_never_fails > 0 && { key: "never", label: "Never reach the threshold", value: formatPercent(data.prob_never_fails) },
       ]} />
-      {busy && <p className="mf-note">Working…</p>}
-      {error && <p className="mf-note" role="alert">{error}</p>}
+      {busy && <p className="text-muted sm mf-pad">Working…</p>}
+      {error && <p className="text-muted sm mf-pad" role="alert">{error}</p>}
     </Panel>
   );
 }

@@ -373,7 +373,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                 <Button key={c.id} variant="secondary" size="sm" disabled={!c.allowed}
                         title={c.allowed ? undefined : c.why || "Can't be combined with the tasks chosen: one redesign at most."}
                         onClick={() => addExtra(c.id)}>
-                  + {labelOf(c.id)}{n ? <span className="muted-line"> ({n} added)</span> : null}
+                  + {labelOf(c.id)}{n ? <span className="text-muted"> ({n} added)</span> : null}
                 </Button>
               );
             })}

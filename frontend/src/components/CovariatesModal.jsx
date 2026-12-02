@@ -88,7 +88,7 @@ export default function CovariatesModal({
 
   const footer = (
     <>
-      <span className="hint">
+      <span className="text-muted sm">
         {blocked ? "Fix the schedule above to apply." : "Constants feed the calculation; schedules are saved with the diagram."}
       </span>
       <div className="row m-0">
@@ -104,11 +104,11 @@ export default function CovariatesModal({
 
   return (
     <Modal title="Covariates" onClose={onClose} footer={footer} className="rbd-cov-modal">
-      <p className="hint mt-0">
+      <p className="text-muted mt-0">
         These blocks use covariate models. Set each covariate to a constant value, or a schedule over time.
       </p>
       {repairable && (
-        <p className="hint mt-0">
+        <p className="text-muted mt-0">
           In this repairable diagram a schedule follows the plant&apos;s clock: a repaired or replaced unit carries on
           under the load in force at that time. Blocks on a schedule are simulated (Pro); the preview shows a first
           unit from new.

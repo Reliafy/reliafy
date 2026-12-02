@@ -235,7 +235,7 @@ export default function RbdTargets({ graph, onBuild }) {
 
   return (
     <div className="rbd-targets">
-      <p className="muted-line rbd-targets-intro">
+      <p className="text-muted rbd-targets-intro">
         Set a target for the whole system and see what each block needs to meet it. Exact, and free.
       </p>
 
@@ -435,7 +435,7 @@ function TargetResult({ result, stale, unit }) {
         </table>
       </ScrollCue>
       {repairable && result.method === "availability" && (
-        <p className="hint">Either the mean life or the repair time shown gives a block its availability (or any pair in the same ratio).</p>
+        <p className="text-muted">Either the mean life or the repair time shown gives a block its availability (or any pair in the same ratio).</p>
       )}
       {result.notes?.length > 0 && (
         <ResultDetails summary="Notes">

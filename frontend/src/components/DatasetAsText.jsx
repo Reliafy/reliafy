@@ -34,12 +34,12 @@ export default function DatasetAsText({ datasetId, onClose }) {
         As text{out?.unit ? ` · times in ${String(out.unit).toLowerCase()}` : ""}
       </div>
       {!out && !error && <Loading inline as="p" label="Writing it as text…" />}
-      {error && <p className="muted-line m-0" role="status">{error}</p>}
+      {error && <p className="text-muted m-0" role="status">{error}</p>}
       {out && (
         <>
           <TextArea className="paste-area" readOnly value={out.text} aria-label="The data as text"
                     onFocus={(e) => e.target.select()} />
-          <p className="hint m-0">
+          <p className="text-muted m-0">
             Plain numbers failed there, <code>1000+</code> was still running at 1000, <code>[a, b]</code> failed
             in that window. Paste it into <strong>New dataset › Type it in</strong> to make the same data again.
           </p>

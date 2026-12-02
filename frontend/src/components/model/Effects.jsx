@@ -27,7 +27,7 @@ const AXIS_TITLE = {
 export function ForestChart({ rows, ratioLabel, name, download }) {
   const additive = rows.some((r) => r.additive);
   const shown = rows.map(chartRow).filter((r) => (additive ? r.value != null : r.ratio != null && r.ratio > 0));
-  if (!shown.length) return <p className="muted-line">No covariate effects to chart.</p>;
+  if (!shown.length) return <p className="text-muted">No covariate effects to chart.</p>;
   const across = shown.some((r) => r.across);
   const label = (r) => (r.across ? r.label : r.unit ? `${r.label || r.name} (per ${r.unit})` : r.label || r.name);
   const point = (r) => (additive ? r.value : r.ratio);
@@ -71,7 +71,7 @@ export function ForestChart({ rows, ratioLabel, name, download }) {
     <>
       <Plot fill data={[trace]} layout={layout} download={download || `${name || "Model"} — effects`} />
       {across && (
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           Each number is drawn across its data's range, lowest to highest value, so the effects share one scale.
           The effect per +1 is in words below.
         </p>
@@ -85,7 +85,7 @@ function EffectWords({ rows, ratioLabel, readings }) {
   const items = readings?.length
     ? readings.map((r) => ({ key: r.name, text: r.text }))
     : rows.map((r) => ({ key: r.name, text: effectText(r, ratioLabel), p: r.p }));
-  if (!items.length) return <p className="mf-note">This model has no covariates.</p>;
+  if (!items.length) return <p className="text-muted sm mf-pad">This model has no covariates.</p>;
   return (
     <ul className="mf-effects-words">
       {items.map((it) => (
@@ -118,7 +118,7 @@ export function GroupTest({ test, unit }) {
                bound: `${g.failures} of ${g.units} failed`,
              })),
            ]}>
-      {test.method && <p className="mf-note">{test.method}</p>}
+      {test.method && <p className="text-muted sm mf-pad">{test.method}</p>}
     </Panel>
   );
 }
@@ -156,7 +156,7 @@ function EffectsPanel({ result, split }) {
                  { key: "theta", label: <span title="How much the groups' hidden multipliers vary">Spread θ</span>, value: formatNumber(f.theta),
                    bound: f.theta_ci ? formatBound(null, { lower: f.theta_ci[0], upper: f.theta_ci[1] }, { level: f.theta_ci_level ?? 0.95 }) || null : null },
                ]}>
-          {f.reading && <p className="mf-note">{f.reading}</p>}
+          {f.reading && <p className="text-muted sm mf-pad">{f.reading}</p>}
         </Panel>
       )}
       <CiNote params={params} note={result.ci_note} level={ciPct(result)} />
@@ -211,7 +211,7 @@ export function JointEffects({ results, name }) {
         <ScrollCard title="In words" className="mf-effects-card">
           {rows.length ? (
             <ul className="mf-effects-words">{rows.map((r) => <li key={r.name}>{r.text}</li>)}</ul>
-          ) : <p className="mf-note">No risk coefficients.</p>}
+          ) : <p className="text-muted sm mf-pad">No risk coefficients.</p>}
         </ScrollCard>
       }
       side={

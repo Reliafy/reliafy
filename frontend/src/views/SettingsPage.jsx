@@ -74,7 +74,7 @@ function PlanCard() {
         )}
       />
       {error ? (
-        <p className="muted-line">{error}</p>
+        <p className="text-muted">{error}</p>
       ) : !data ? (
         <Loading />
       ) : (
@@ -145,7 +145,7 @@ function EmailPreferences() {
           <b>Product update emails</b> — a short monthly note on what's new, and a couple of getting-started tips when you join.
         </span>}
       />
-      <p className="muted-line mb-0">
+      <p className="text-muted mb-0">
         Emails you trigger yourself, like team invites and shares, aren't affected.
       </p>
       {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
@@ -172,7 +172,7 @@ function EditingPreferences() {
           <b>Autosave diagrams</b> — an RBD you've saved keeps each change a moment after you make it. Undo (Ctrl+Z) takes a change back.
         </span>}
       />
-      <p className="muted-line mb-0">
+      <p className="text-muted mb-0">
         Off: the builder shows Save and asks before you leave with changes not saved.
       </p>
       {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
@@ -234,7 +234,7 @@ export default function SettingsPage() {
               <span className="ava lg">{initials(user)}</span>
               <div>
                 <div className="set-name">{user?.displayName || "—"}</div>
-                <div className="muted-line">{user?.email || ""}</div>
+                <div className="text-muted">{user?.email || ""}</div>
               </div>
             </div>
           </Card>

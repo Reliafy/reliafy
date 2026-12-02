@@ -32,7 +32,7 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
 
   const footer = (
     <>
-      <span className="hint">The units share the load; survivors carry more and fail faster.</span>
+      <span className="text-muted sm">The units share the load; survivors carry more and fail faster.</span>
       <div className="row m-0">
         <button className="secondary" onClick={onClose}>Cancel</button>
         <button
@@ -57,7 +57,7 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
           placeholder={models.length ? "Pick a saved model…" : "No saved covariate models"}
         />
       </Field>
-      <p className="hint mt-1-5">
+      <p className="text-muted mt-1-5">
         Must be an <strong>accelerated-failure-time</strong> model with the{" "}
         <strong>load as its single covariate</strong> (e.g. a Weibull AFT fitted
         against a load column). Fit one under Life data → New model if you don't
@@ -77,7 +77,7 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
                      onChange={(e) => setK(e.target.value)} />
         </Field>
       </div>
-      {kk > nUnits && <p className="hint">k can't exceed the number of units.</p>}
+      {kk > nUnits && <p className="text-muted">k can't exceed the number of units.</p>}
       <RbdMeanCheck unit={unit} node={valid ? {
         type: "loadshare",
         data: { label: initial?.label, model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk },

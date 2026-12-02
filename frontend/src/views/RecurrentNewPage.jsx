@@ -370,7 +370,7 @@ export default function RecurrentNewPage() {
     nav = (
       <>
         <button className="secondary" onClick={goBack} disabled={loading}>Cancel</button>
-        <span className="hint m-0">Pick a saved dataset, or upload a CSV or Excel file, to continue</span>
+        <span className="text-muted m-0">Pick a saved dataset, or upload a CSV or Excel file, to continue</span>
       </>
     );
   } else if (step === 2) {
@@ -378,9 +378,9 @@ export default function RecurrentNewPage() {
       <>
         <button className="secondary" onClick={goBack} disabled={loading}>Back</button>
         <button onClick={onFit} disabled={loading || !!fitBlock}>{loading ? "Fitting…" : `Fit ${modelEntry?.short || modelName}`}</button>
-        {fitBlock && !loading && <span className="hint ds-next-why m-0" role="status">{fitBlock}</span>}
+        {fitBlock && !loading && <span className="text-muted ds-next-why m-0" role="status">{fitBlock}</span>}
         {loading && model !== "crow_amsaa" && (
-          <span className="hint m-0" role="status">
+          <span className="text-muted m-0" role="status">
             The fit check refits this model up to 200 times: allow 10–30 seconds.
           </span>
         )}
@@ -548,15 +548,15 @@ export default function RecurrentNewPage() {
                 )
               )}
               {someOnly && allSystems != null && (
-                <p className="muted-line m-0">
+                <p className="text-muted m-0">
                   {systems.length ? `${systems.length} of ${allSystems.length} systems chosen.` : "None chosen yet."}
                 </p>
               )}
             </Field>
-            <p className="muted-line">Choose how repairs work, then the model to fit to the fleet's event history.</p>
+            <p className="text-muted">Choose how repairs work, then the model to fit to the fleet's event history.</p>
             <SegmentedControl options={FAMILIES} value={family} onChange={pickFamily} label="Kind of model"
                               style={{ alignSelf: "flex-start", maxWidth: "100%" }} />
-            <p className="muted-line m-0">{FAMILY_DESC[family]}</p>
+            <p className="text-muted m-0">{FAMILY_DESC[family]}</p>
             {family !== "best" && (
             <div style={{ width: 320, maxWidth: "100%" }}>
               <Field label="Model">
@@ -567,7 +567,7 @@ export default function RecurrentNewPage() {
             </div>
             )}
             {(MODEL_DESC[model] || modelEntry?.desc) && (
-              <p className="muted-line m-0">
+              <p className="text-muted m-0">
                 {MODEL_DESC[model] || modelEntry.desc}
                 {MODEL_DESC[model] && <RefLink entryId={model} label="What is this growth model?" />}
               </p>
@@ -582,7 +582,7 @@ export default function RecurrentNewPage() {
               </div>
             )}
             {(model === "ara" || model === "ari") && (
-              <p className="muted-line m-0">
+              <p className="text-muted m-0">
                 Each repair acts on{" "}
                 <b>{(MEMORY.find((m) => m.value === String(options.m ?? (model === "ara" ? "2" : "1")))?.label || "").toLowerCase()}</b>
                 {options.m == null ? " (the default)" : ""}: change it under Advanced.
@@ -612,7 +612,7 @@ export default function RecurrentNewPage() {
               </ResultDetails>
             )}
             <ResultDetails summary="Downtime and cost (optional)" open={!!(costs.downtime || costs.cost)}>
-              <p className="muted-line m-0">
+              <p className="text-muted m-0">
                 Columns with each failure's hours stopped and its cost: the Data tab then totals them for each system.
               </p>
               <div className="row" style={{ gap: 12, flexWrap: "wrap", margin: 0 }}>
@@ -637,7 +637,7 @@ export default function RecurrentNewPage() {
                              onChange={(m) => setGaps({ ws: m.ws || "", we: m.we || "" })}
                              windows={windows} onWindowsChange={setWindows} />
             </ResultDetails>
-            {modelBlock && <p className="hint m-0">{modelBlock}</p>}
+            {modelBlock && <p className="text-muted m-0">{modelBlock}</p>}
               </>
             )}
           </div>
@@ -649,7 +649,7 @@ export default function RecurrentNewPage() {
               <TextInput autoFocus value={name} placeholder="e.g. Delivery trucks — engines"
                          onChange={(e) => setName(e.target.value)} />
             </Field>
-            <p className="muted-line m-0">
+            <p className="text-muted m-0">
               Review the fit below. Go <b>Back</b> to change the model or how the columns are read and fit again, or save it.
             </p>
             {/* The model page's frame, inside the wizard: the answer line over the tabs. */}

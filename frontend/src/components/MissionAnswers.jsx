@@ -30,7 +30,7 @@ export function OutOfDate({ stale, onRefresh = null, busy = false }) {
       <ul className="mission-blocked-list">
         {stale.blocks.map((b) => <li key={b.id}><b>{b.label}</b> now uses {b.now}; this mission still uses {b.was}.</li>)}
       </ul>
-      {stale.added?.length > 0 && <p className="rim-tquiet">Added since, and not drawn in this mission: {stale.added.join(", ")}.</p>}
+      {stale.added?.length > 0 && <p className="text-muted sm wrap-anywhere m-0">Added since, and not drawn in this mission: {stale.added.join(", ")}.</p>}
       {onRefresh && <button type="button" className="secondary sm" onClick={onRefresh} disabled={busy}>{busy ? "Refreshing…" : "Refresh"}</button>}
     </Card>
   );
@@ -63,8 +63,8 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
   // Changed and not saved: the answers worked out before the change aren't shown, and it says so
   // plainly, so an old one-phase figure is never read as final.
   if (!answers) {
-    return busy ? <p className="rim-tquiet mission-wait" role="status">Working out the answers…</p> : (
-      <p className="rim-tquiet mission-wait" role="status">
+    return busy ? <p className="text-muted sm mission-wait wrap-anywhere" role="status">Working out the answers…</p> : (
+      <p className="text-muted sm mission-wait wrap-anywhere" role="status">
         <Chip tone="warning">Not yet worked out with your phases</Chip> Save to work its answers out with your changes.
       </p>
     );
@@ -100,7 +100,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           )}
           {/* As today with no age to read (a product's design has no items): said beside the figure (#990). */}
           {chance?.value != null && answers.setup?.from === "today" && answers.setup?.no_ages && (
-            <p className="rim-tquiet">No block has an age to read (a product&apos;s design has no items, or nothing fitted has a date or counter), so this is the from-new figure.{" "}
+            <p className="text-muted sm wrap-anywhere m-0">No block has an age to read (a product&apos;s design has no items, or nothing fitted has a date or counter), so this is the from-new figure.{" "}
               {builtCopies?.length
                 ? <>Each built item flies it from its own ages: {builtCopies.map((r, i) => (
                     <span key={r.rbd_id}>{i ? ", " : ""}<Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></span>
@@ -125,10 +125,10 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           )}
           {failures?.method === "simulated" && <Chip tone="warning" title={`${formatCount(failures.range?.runs || 0)} simulated missions, seeded`}>Simulated</Chip>}
           {failures?.pro && failures?.expected != null && (
-            <p className="rim-tquiet">The {intervalWords("range")} comes from simulated missions, which is Pro: it adds the range of outcomes. <Link to="/billing">Upgrade to Pro</Link></p>
+            <p className="text-muted sm wrap-anywhere m-0">The {intervalWords("range")} comes from simulated missions, which is Pro: it adds the range of outcomes. <Link to="/billing">Upgrade to Pro</Link></p>
           )}
           {failures?.pro && failures?.expected == null && (
-            <p className="rim-tquiet">{failures.note} <Link to="/billing">Upgrade to Pro</Link></p>
+            <p className="text-muted sm wrap-anywhere m-0">{failures.note} <Link to="/billing">Upgrade to Pro</Link></p>
           )}
         </Card>
       </div>

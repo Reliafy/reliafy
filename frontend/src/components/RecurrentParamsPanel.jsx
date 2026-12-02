@@ -56,7 +56,7 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
 
   return (
     <div className="card">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Build a simple repairable-system model from known parameters — no data. Use it for
         reliability-growth planning and repair-vs-replace decisions, like the optimal number of
         repairs before replacement.
@@ -94,12 +94,12 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
         <Units value={unit} onChange={setUnit} listId="recurrent-units" />
       </div>
 
-      {MODEL_DESC[model] && <p className="muted-line" style={{ margin: "0.6rem 0 0" }}>{MODEL_DESC[model]}</p>}
-      {growth && <p className="muted-line" style={{ margin: "0.3rem 0 0" }}>β = {nb} → <b>{growth}</b>.</p>}
+      {MODEL_DESC[model] && <p className="text-muted" style={{ margin: "0.6rem 0 0" }}>{MODEL_DESC[model]}</p>}
+      {growth && <p className="text-muted" style={{ margin: "0.3rem 0 0" }}>β = {nb} → <b>{growth}</b>.</p>}
       <ErrorNotice error={error} />
 
       <div className="fit-flow-foot">
-        {why ? <span className="hint ds-next-why m-0" role="status">{why}</span> : <span />}
+        {why ? <span className="text-muted ds-next-why m-0" role="status">{why}</span> : <span />}
         <div className="row m-0">
           <button className="secondary" onClick={onBack} disabled={busy}>Back</button>
           <button onClick={onSave} disabled={!valid}>{busy ? "Saving…" : "Save model"}</button>

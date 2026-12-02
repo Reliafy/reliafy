@@ -281,7 +281,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
 
   return (
     <div className="rbd-design">
-      <p className="muted-line rbd-design-intro">
+      <p className="text-muted rbd-design-intro">
         Choose how many copies of each block to fit: the most reliable design within a budget, or
         the cheapest one that reaches a target reliability at the mission time. Exact, and free.
       </p>
@@ -342,7 +342,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       </div>
 
       {designable.length === 0 ? (
-        <p className="hint">
+        <p className="text-muted">
           Add components with non-repairable models on the Builder tab — each one can then be given copies.
         </p>
       ) : (
@@ -461,7 +461,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
         </ScrollCue>
       )}
       {fixed.length > 0 && (
-        <p className="hint rbd-design-fixed">
+        <p className="text-muted rbd-design-fixed">
           Stay as drawn —{" "}
           {Object.entries(
             fixed.reduce((groups, n) => {
@@ -480,7 +480,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
         <button type="button" onClick={find} disabled={phase === "working" || included.length === 0}>
           {phase === "working" ? "Finding design…" : result && !stale ? "Find again" : "Find design"}
         </button>
-        {stale && !appliedCurrent && <span className="hint">The diagram has changed — find the design again.</span>}
+        {stale && !appliedCurrent && <span className="text-muted">The diagram has changed — find the design again.</span>}
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
@@ -597,7 +597,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         ))}
       </div>
       {(result.common_cause || []).map((g) => (
-        <p className="hint" key={g.id}>
+        <p className="text-muted" key={g.id}>
           Common-cause group {g.members.join(" · ")} (β = {formatPercent(g.beta)}{g.basis === "probability" ? ", probability basis" : ""}) is included
           {g.designed.length
             ? ": extra copies share the group, so redundancy pays off less than with independent failures."
@@ -605,7 +605,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         </p>
       ))}
       {result.method === "greedy" && (
-        <p className="hint">
+        <p className="text-muted">
           Too many combinations for a proven optimum in reasonable time, so this is the library's
           fast greedy search: usually optimal, not guaranteed. Fewer max copies or blocks gives an
           exact answer.
@@ -656,7 +656,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         <button type="button" onClick={onApply} title="Draw this design on the canvas — nothing is saved">
           Apply to diagram
         </button>
-        <span className="hint">Draws the design on the canvas for you to review; nothing is saved.</span>
+        <span className="text-muted">Draws the design on the canvas for you to review; nothing is saved.</span>
       </div>
 
       {front.length > 1 && (
@@ -676,7 +676,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
               if (p && p.curveNumber === 0) onPick(p.pointIndex);
             }}
           />
-          <p className="muted-line m-0">
+          <p className="text-muted m-0">
             Each point is the most reliable design for its cost
             {extra.length ? ` within the ${extra.join(" and ")} limits` : ""}. Click one to inspect it
             and apply it instead.
@@ -684,7 +684,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
           </p>
         </>
       )}
-      {front.length <= 1 && result.front_note && <p className="muted-line">{result.front_note}</p>}
+      {front.length <= 1 && result.front_note && <p className="text-muted">{result.front_note}</p>}
     </div>
   );
 }

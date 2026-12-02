@@ -99,7 +99,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
               }} />
       ) : (
         <form className="td-fit-form" onSubmit={submit} aria-label={`Add several positions inside ${parent.name}`}>
-          <p className="td-quiet">Like positions at once, numbered: eight motors, four landing legs.</p>
+          <p className="text-muted sm m-0">Like positions at once, numbered: eight motors, four landing legs.</p>
           <Field label="Names" help={names.length ? `Makes ${namesLine(names)}` : "{n} is the number: Motor {n} makes Motor 1, Motor 2 …"}>
             <TextInput value={pattern} maxLength={200} onChange={edit(setPattern)} disabled={busy} />
           </Field>
@@ -122,7 +122,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
                 {preview.count ? `Adds ${formatCount(preview.count)} ${preview.count === 1 ? "position" : "positions"}: ${namesLine(preview.names)}.`
                   : "Nothing to add: every name is there already."}
               </p>
-              {preview.skipped.length > 0 && <p className="td-quiet">Already there, skipped: {namesLine(preview.skipped)}.</p>}
+              {preview.skipped.length > 0 && <p className="text-muted sm m-0">Already there, skipped: {namesLine(preview.skipped)}.</p>}
             </div>
           )}
           {error && <p className="field-error" role="alert">{error}</p>}
@@ -133,7 +133,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
             </button>
             <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>
           </div>
-          {missing && <p className="td-quiet">{missing}</p>}
+          {missing && <p className="text-muted sm m-0">{missing}</p>}
         </form>
       )}
     </Section>
@@ -181,7 +181,7 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
               }} />
       ) : (
         <form className="td-fit-form" onSubmit={submit} aria-label={`Fit every empty position inside ${root.name}`}>
-          <p className="td-quiet">
+          <p className="text-muted sm m-0">
             A new item in each empty position inside {root.name}, named after its position, all in on one date:
             a first fit, so each position's tasks count from then. Fit any part that went in on another date
             (a replacement) on its own afterwards.
@@ -201,11 +201,11 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
               {preview.count > 0 && (
                 <ul className="td-bulk-list">
                   {preview.positions.map((p) => <li key={p.position_id}>{p.path}</li>)}
-                  {preview.count > preview.positions.length && <li className="td-quiet">and {formatCount(preview.count - preview.positions.length)} more</li>}
+                  {preview.count > preview.positions.length && <li className="text-muted sm">and {formatCount(preview.count - preview.positions.length)} more</li>}
                 </ul>
               )}
               {preview.left_empty.length > 0 && (
-                <p className="td-quiet">Left empty: {namesLine(preview.left_empty.map((p) => p.name))}.</p>
+                <p className="text-muted sm m-0">Left empty: {namesLine(preview.left_empty.map((p) => p.name))}.</p>
               )}
             </div>
           )}
@@ -217,7 +217,7 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
             </button>
             <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>
           </div>
-          {missing && <p className="td-quiet">{missing}</p>}
+          {missing && <p className="text-muted sm m-0">{missing}</p>}
         </form>
       )}
     </Section>

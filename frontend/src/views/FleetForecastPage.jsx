@@ -476,9 +476,9 @@ export default function FleetForecastPage() {
               </datalist>
             </Field>
           </div>
-          {periodNote && <p className="hint mb-0" data-testid="fleet-period-note">{periodNote}</p>}
+          {periodNote && <p className="text-muted mb-0" data-testid="fleet-period-note">{periodNote}</p>}
           {noUsage > 0 && (
-            <p id="fleet-usage-missing" className="hint fleet-alert-warn mb-0">
+            <p id="fleet-usage-missing" className="text-muted fleet-alert-warn mb-0">
               Set the usage per {settingsWord}: {noUsage === items.length ? "the items have" : `${noUsage} item${noUsage === 1 ? " has" : "s have"}`} no
               own rate, so without it they don’t age and the forecast can’t count any failures.
             </p>
@@ -490,7 +490,7 @@ export default function FleetForecastPage() {
           {(repairable || byConditions || single) && (
             <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
               <FailureCostField settings={settings} readOnly={readOnly} onSetting={setSetting} />
-              <p className="muted-line" style={{ margin: 0, flex: "1 1 220px" }}>
+              <p className="text-muted" style={{ margin: 0, flex: "1 1 220px" }}>
                 With the cost of a failure, the forecast adds what failures cost each year.
               </p>
             </div>
@@ -499,7 +499,7 @@ export default function FleetForecastPage() {
           {fields.length > 0 && (
             <>
               <h3 className="fleet-assume-h">{forecast.model_kind === "alt" ? "Operating stress" : "Operating conditions"}</h3>
-              <p className="muted-line mt-0">
+              <p className="text-muted mt-0">
                 {forecast.model_kind === "alt"
                   ? "The stress every item runs at, unless an item sets its own."
                   : "The covariate values every item runs at, unless an item sets its own. Blank uses the model's default (the training-data mean, or its most common level)."}
@@ -533,7 +533,7 @@ export default function FleetForecastPage() {
               </Field>
             </div>
             {repairable && (
-              <p className="rs-note">
+              <p className="text-muted sm mt-1 mb-0">
                 Repairable items: each failure is repaired and the item runs on, so every repeat failure is counted
                 from the item’s age (time since new) under the repairable model. An item named as one of the model’s
                 systems uses that system’s own history.
@@ -551,7 +551,7 @@ export default function FleetForecastPage() {
                                  min="0" value={settings.warranty_periods ?? ""} placeholder="no limit"
                                  onChange={(text) => setSetting("warranty_periods", text === "" ? null : text)} />
                 </Field>
-                <p className="muted-line">
+                <p className="text-muted">
                   Failures after an item's warranty ends (whichever limit comes first) aren't counted.
                   {forecast.out_of_warranty
                     ? ` ${forecast.out_of_warranty} item${forecast.out_of_warranty === 1 ? " is" : "s are"} already out of warranty.`
@@ -559,13 +559,13 @@ export default function FleetForecastPage() {
                 </p>
               </div>
             )}
-            <p className="rs-note">
+            <p className="text-muted sm mt-1 mb-0">
               {settings.rate_source === "estimated"
                 ? "Each item uses the rate estimated from meter readings sent through the API with a read_at time; items without one fall back to their own rate, then the usage per period."
                 : "Rates come from the usage per period and each item's own rate. Switch to “Estimated” to use rates learned from timestamped API meter readings."}
             </p>
             {settings.rate_source === "estimated" && !isCalendarUnit(settings.period_label) && (
-              <p className="hint fleet-alert-warn mb-0">
+              <p className="text-muted fleet-alert-warn mb-0">
                 “{settings.period_label}” isn’t a calendar unit (days, weeks, months, quarters or years), so usage
                 rates can’t be estimated from API readings — items use their manual rates.
               </p>
@@ -635,7 +635,7 @@ export default function FleetForecastPage() {
                 }}
               />
               {periodBand && (
-                <p className="rs-note">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}).</p>
+                <p className="text-muted sm mt-1 mb-0">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}).</p>
               )}
             </>
           )}
@@ -779,13 +779,13 @@ export default function FleetForecastPage() {
                             : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet" : undefined}>
                         {r.expected === undefined || itemFiguresStale ? "—" : formatNumber(r.expected, { sig: 2 })}
                         {!itemFiguresStale && r.rate_factor != null && Math.abs(r.rate_factor - 1) >= 0.1 && (
-                          <div className="hint">×{formatNumber(r.rate_factor, { sig: 2 })} fleet rate</div>
+                          <div className="text-muted">×{formatNumber(r.rate_factor, { sig: 2 })} fleet rate</div>
                         )}
                       </td>
                       {!hideProb && (
                         <td className="num">
                           {r.prob_any === undefined || itemFiguresStale ? "—" : formatPercent(r.prob_any)}
-                          {Number(it.count) > 1 && r.prob_any !== undefined && !itemFiguresStale && <div className="hint">each unit</div>}
+                          {Number(it.count) > 1 && r.prob_any !== undefined && !itemFiguresStale && <div className="text-muted">each unit</div>}
                         </td>
                       )}
                       <td className="num">
@@ -804,7 +804,7 @@ export default function FleetForecastPage() {
                                  onChange={(e) => setItem(idx, "rate", e.target.value === "" ? null : e.target.value)} />
                         )}
                         {it.estimated_rate_n >= 1 && (
-                          <div className="hint fleet-rate-est"
+                          <div className="text-muted sm fleet-rate-est"
                                title={`Estimated from ${it.estimated_rate_n} interval(s) between API meter readings`}>
                             est. {formatNumber(it.estimated_rate)} / {settingsWord}
                             {!dirty && r.rate_basis === "estimated" ? " · in use" : ` · n=${it.estimated_rate_n}`}
@@ -870,7 +870,7 @@ export default function FleetForecastPage() {
           </>
         )}
         {hideProb && (
-          <p className="rs-note">Every item is more than 95% likely to fail within the horizon.</p>
+          <p className="text-muted sm mt-1 mb-0">Every item is more than 95% likely to fail within the horizon.</p>
         )}
       </div>
 
@@ -886,7 +886,7 @@ export default function FleetForecastPage() {
                 <span className="fleet-risk-name">{nameById[r.id] || r.id}</span>
                 <span className="fleet-risk-p">{formatPercent(r.prob_any)}</span>
                 {r.covariates && Object.keys(r.covariates).length > 0 && (
-                  <span className="hint fleet-risk-cond">
+                  <span className="text-muted fleet-risk-cond">
                     {fields.map((f) => `${fieldLabel(f)} ${r.covariates[f.name]}`).join(" · ")}
                   </span>
                 )}

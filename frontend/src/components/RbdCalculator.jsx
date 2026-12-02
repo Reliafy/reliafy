@@ -252,7 +252,7 @@ function JointAgesNote({ result }) {
   if (!blocks.length) return null;
   const unit = result.unit ? ` ${unitInText(result.unit)}` : "";
   return (
-    <p className="muted-line rbd-joint-note" role="note">
+    <p className="text-muted rbd-joint-note" role="note">
       Condition and life {blocks.length === 1 ? "block" : "blocks"}{" "}
       {blocks.map((b) => `${b.label} (runs from age ${formatNumber(b.joint_age, { sig: 4 })}${unit})`).join(", ")}:{" "}
       {blocks.length === 1 ? "its" : "their"} reliability is from now, given {blocks.length === 1 ? "its" : "their"} readings.
@@ -377,7 +377,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           <span className="drop">{formatPercentDecimals(result.ccf.reliability_without, { decimals: 1 })}</span>
           <span>to</span>
           <span className="drop">{formatPercentDecimals(result.ccf.reliability_with, { decimals: 1 })}</span>
-          <span className="muted-line m-0">
+          <span className="text-muted m-0">
             ({result.ccf.groups.map((g) => (g.shocks
               ? `${g.members.join(" & ")} shocks once every ${formatNumber(1 / g.shocks.rate, { sig: 4 })}${unit ? ` ${unitInText(unit)}` : ""}`
               : `${g.members.join(" & ")} ${g.alpha?.length ? `α ${g.alpha.map((a) => formatNumber(a, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`)).join("; ")}, at t={formatNumber(result.ccf.time, { sig: 4 })}{unit ? ` ${unitInText(unit)}` : ""})
@@ -385,11 +385,11 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         </div>
       )}
       {(result.warnings || []).filter((w) => t == null || t === "" || !heldBesideAnswer(w, result)).map((w) => (
-        <p className="muted-line" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>
+        <p className="text-muted" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>
       ))}
       {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}
       {(result.unit_conversions || []).map((c) => (
-        <p className="muted-line" key={`${c.id}-${c.repair}`}>{c.note}</p>
+        <p className="text-muted" key={`${c.id}-${c.repair}`}>{c.note}</p>
       ))}
       {(now || result.as_of_all_new) && <AsOfNote result={result} idToLabel={idToLabel} />}
       <JointAgesNote result={result} />
@@ -460,7 +460,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             Importance at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}
             {impR != null && <span className="muted"> (system reliability {formatReliability(impR)} there)</span>}
           </div>
-          {impHead && <p className="hint rbd-importance-why">{impHead.why.charAt(0).toUpperCase() + impHead.why.slice(1)}. The ranking can change with time.</p>}
+          {impHead && <p className="text-muted rbd-importance-why">{impHead.why.charAt(0).toUpperCase() + impHead.why.slice(1)}. The ranking can change with time.</p>}
           {impOff && (
             <div className="rbd-importance-stale" role="status">
               <span>
@@ -595,7 +595,7 @@ function DowntimeBars({ rows, title, note }) {
           <span className="rbd-avail-bar-pct">{formatPercentDecimals(n.share || 0, { decimals: 1 })}</span>
         </div>
       ))}
-      {note && <p className="muted-line m-0">{note}</p>}
+      {note && <p className="text-muted m-0">{note}</p>}
     </div>
   );
 }
@@ -667,7 +667,7 @@ function AnswerCard({ tone = "neutral", lead, rows = [], note, action, className
               ))}
             </dl>
           )}
-          {note && <div className="rs-note">{note}</div>}
+          {note && <div className="text-muted sm mt-1">{note}</div>}
           {action}
         </div>
       </div>
@@ -1541,14 +1541,14 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
   const outMode = repairable ? "down" : "failed";
   return (
     <div className="rbd-asof-panel">
-      <p className="hint m-0">
+      <p className="text-muted m-0">
         {repairable
           ? "Mark blocks that are down now (with how long they've been in repair) or set how long " +
             "they've been running since new or their last renewal. Blocks left as New start new."
           : "Mark blocks that have failed, or set how long they've been running. Results then run " +
             "from now: the remaining life. Blocks left as New start new."}
       </p>
-      {agesNote && <p className="hint m-0">{agesNote}</p>}
+      {agesNote && <p className="text-muted m-0">{agesNote}</p>}
       <ScrollCue className="rbd-avail-imp-scroll rbd-asof-scroll">
         <table className="table table-numbers">
           <thead>
@@ -2242,7 +2242,7 @@ export default function RbdCalculator({
         </button>
       )}
       {dirty && (
-        <span className="hint">Recalculate to apply your changes.</span>
+        <span className="text-muted">Recalculate to apply your changes.</span>
       )}
       {job && (
         <span className="rbd-job-status" role="status" aria-live="polite">
@@ -2332,7 +2332,7 @@ export default function RbdCalculator({
           <button className="secondary" onClick={() => setShowBound(true)} disabled={!onNodeData}>
             Covariates…
           </button>
-          <span className="hint" role="status">
+          <span className="text-muted" role="status">
             {bound.length} block{bound.length === 1 ? " takes" : "s take"} covariates set here (left open at {bound.length === 1 ? "its position" : "their positions"})
             {boundNeeds.length ? `. Still needed: ${boundNeeds.join("; ")}.` : ": every one has a value."}
           </span>
@@ -2344,7 +2344,7 @@ export default function RbdCalculator({
           <button className="secondary" onClick={() => setShowCov(true)}>
             Set covariates
           </button>
-          <span className="hint">
+          <span className="text-muted">
             {covNodes.length} proportional-hazards node
             {covNodes.length === 1 ? "" : "s"} —{" "}
             {covNodes
@@ -2401,7 +2401,7 @@ export default function RbdCalculator({
             agesNote={treeAges.note}
           />
           {jointBlocks.length > 0 && (
-            <p className="hint" style={{ margin: "4px 0 0" }}>
+            <p className="text-muted" style={{ margin: "4px 0 0" }}>
               Already as of now: {jointBlocks.join(", ")} (condition and life, at {jointBlocks.length === 1 ? "its" : "each"}{" "}
               unit's age from its readings).
             </p>
@@ -2452,11 +2452,11 @@ export default function RbdCalculator({
       )}
 
       {result && stale && phase !== "calculating" && !checking && (
-        <p className="hint">The diagram has changed since these results: recalculate to update them.</p>
+        <p className="text-muted">The diagram has changed since these results: recalculate to update them.</p>
       )}
 
       {cancelNote && phase !== "calculating" && (
-        <p className="hint" role="status">{cancelNote}</p>
+        <p className="text-muted" role="status">{cancelNote}</p>
       )}
 
       {error && (

@@ -40,7 +40,7 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
       </Field>
       <Fold className="ds-more" title="What can I type?">
         <div className="ds-more-body">
-          <p className="hint m-0">
+          <p className="text-muted m-0">
             Separate the lives with commas, or put each on its own line. Times are in the unit below.
           </p>
           <dl className="ds-notation-rules">
@@ -51,7 +51,7 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
               </div>
             ))}
           </dl>
-          <p className="hint m-0">
+          <p className="text-muted m-0">
             For example <code>120, 310, [400, 450], 1000+</code> is four units: two failed, one between 400 and
             450, one still running at 1000.
           </p>

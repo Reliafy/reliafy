@@ -45,7 +45,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
     <div className="card mt-4" data-testid="fleet-spares">
       <CardHeader title="Spares: how many to hold"
                   subtitle="For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution." />
-      <p className="hint" data-testid="fleet-spares-when-to-use" style={{ margin: "0 0 0.6rem" }}>
+      <p className="text-muted" data-testid="fleet-spares-when-to-use" style={{ margin: "0 0 0.6rem" }}>
         Use this for a fleet of individual items with known ages and a life model, with a lead time. For a stream of
         replacements counted as one process, such as a fleet's replacements against fleet hours, use the Calculator's
         stock to hold on a <Link to="/models/recurrent">repairable model</Link>.
@@ -64,7 +64,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         {field("stock", "In stock now", {}, "parts")}
         {field("unit_cost", costLabel("Cost each", workspaceCurrency()))}
       </div>
-      {!readOnly && leadHint && <p className="hint" data-testid="fleet-spares-lead-hint" style={{ margin: "0.4rem 0 0" }}>Lead time: {leadHint}.</p>}
+      {!readOnly && leadHint && <p className="text-muted" data-testid="fleet-spares-lead-hint" style={{ margin: "0.4rem 0 0" }}>Lead time: {leadHint}.</p>}
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
         <Checkbox checked={!!sp.repairable} disabled={readOnly}
                   onChange={(e) => set("repairable", e.target.checked || null)}
@@ -113,7 +113,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
             <button className="secondary" onClick={() => saveText(fleetSparesCsv(answer, { fleet: fleet.name, periodLabel: label }),
               fileName(fleet.name))}>Export spares plan (CSV)</button>
           </div>
-          <p className="rs-note">{answer.basis} {answer.repairable ? "One site: every unit sent for repair comes back." : ""}</p>
+          <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.repairable ? "One site: every unit sent for repair comes back." : ""}</p>
         </>
       )}
     </div>
@@ -136,8 +136,8 @@ function YearAnswer({ year }) {
           {rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}
         </tbody>
       </table>
-      {year.buy == null && year.order_now == null && <p className="hint">Enter what’s in stock now to see what to order and buy.</p>}
-      <p className="hint">{year.rule} The high case uses the 90th percentile of the demand.</p>
+      {year.buy == null && year.order_now == null && <p className="text-muted">Enter what’s in stock now to see what to order and buy.</p>}
+      <p className="text-muted">{year.rule} The high case uses the 90th percentile of the demand.</p>
     </div>
   );
 }

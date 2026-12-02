@@ -17,7 +17,7 @@ export default function StrategyCompare() {
         help={TOOL.help}
         purpose="Put two items head-to-head — a fitted distribution or raw (non-parametric) data on each side — to see which is more reliable."
       />
-      <p className="hint">
+      <p className="text-muted">
         One file with a column saying which group each unit is in? Open it in <Link to="/data">Data</Link> and
         use Compare groups: it tests every group at once.
       </p>

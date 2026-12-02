@@ -23,7 +23,7 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
     <section className="mission-grid" aria-labelledby="mission-grid-h">
       <h3 className="mission-k" id="mission-grid-h">{title}</h3>
       {phases.length === 0 ? (
-        <p className="rim-tquiet">Add a phase to set which blocks run, stand by, are guaranteed or aren't needed in it.</p>
+        <p className="text-muted sm wrap-anywhere m-0">Add a phase to set which blocks run, stand by, are guaranteed or aren't needed in it.</p>
       ) : (
         <div className="maint-scroll mission-grid-scroll">
           <table className="table">

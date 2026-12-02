@@ -26,7 +26,7 @@ export default class ErrorBoundary extends Component {
       <div className="app p-8">
         <div className="card error-boundary">
           <h2>Something went wrong</h2>
-          <p className="muted-line">
+          <p className="text-muted">
             The page hit an unexpected error. It's been reported — reloading
             usually fixes it, and your saved work is safe on the server.
           </p>

@@ -354,7 +354,7 @@ const notesQuiet = async (page) => {
   const notes = panel(page).getByRole("region", { name: "Notes and rationale" });
   await expect(notes.locator(".psec-head").getByRole("button", { name: "Add notes" })).toBeVisible();
   await expect(notes.locator(".add-row")).toHaveCount(0);
-  await expect(notes.locator(".rw-notes-prompt, .td-quiet")).toHaveCount(0);
+  await expect(notes.locator(".rw-notes-prompt, .rw-notes-none")).toHaveCount(0);
   await expect(notes).not.toContainText(/Why th(is|ese)/);
   // Nothing else in it but a function's PDFs (its own row, "Attach a PDF…").
   await expect(notes).toHaveText(/^\s*Notes and rationale\s*Add notes\s*(Attach a PDF…)?\s*$/);

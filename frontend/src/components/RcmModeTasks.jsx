@@ -1063,7 +1063,7 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
           {/* What raises it besides its interval (a reading past a limit, an event someone logs) is
               the Maintenance tab's (Derryn, 23 Nov 2026): said here, changed there. */}
           {t.trigger && (
-            <p className="rim-tquiet">
+            <p className="text-muted sm wrap-anywhere m-0">
               {eventOnly ? "Only " : "Or "}{triggerText(t.trigger)}{eventOnly ? "" : ", whichever comes first"}.{" "}
               <Link className="rim-quietgo" to={explorerHere(location.pathname, location.search, { sel: t.position_id || mode?.ref.position_id, tab: "maintenance", mtask: t.id })}>
                 Change in Maintenance ›
@@ -1247,7 +1247,7 @@ export function IntervalBasis({ mode, task, kind, ops, can, status = null, saved
                               setTick((n) => n + 1);
                             }} />
       )}
-      {saved && <p className="rim-tquiet rw-basis-saved">Saved as {saved}</p>}
+      {saved && <p className="text-muted xs rw-basis-saved wrap-anywhere m-0">Saved as {saved}</p>}
     </div>
   );
 }
@@ -1321,7 +1321,7 @@ function ModeRestoration({ task, modeId, can, busy, onSave }) {
                      className="interval-input" placeholder="e.g. 70" aria-label="Restores (% of the age)"
                      aria-invalid={tried && problem ? "true" : undefined}
                      onChange={(e) => setF((x) => ({ ...x, restores: e.target.value }))} />
-          <span className="rim-tquiet">% of the age</span>
+          <span className="text-muted sm wrap-anywhere">% of the age</span>
         </InputGroup>
       )}
       {changed && <button type="submit" className="sm" disabled={busy}>{busy ? "Saving…" : "Save"}</button>}
@@ -1346,7 +1346,7 @@ function DueLine({ task, can, busy, onSave }) {
   if (!open) {
     if (!text && !can) return null;
     return (
-      <p className="rim-tquiet rim-tdue">
+      <p className="text-muted sm rim-tdue wrap-anywhere">
         {text ? text.charAt(0).toUpperCase() + text.slice(1) : plan ? "No planned date yet" : "No due date yet"}
         {can && <> · <button type="button" className="link" disabled={busy} onClick={() => setOpen(true)}>Change…</button></>}
       </p>

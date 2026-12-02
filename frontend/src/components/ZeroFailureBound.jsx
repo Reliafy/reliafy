@@ -59,7 +59,7 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
   return (
     <section className="zero-failure" aria-labelledby="zf-title">
       <h3 id="zf-title" className="zero-failure-title">No failures in this data: what you can still claim</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         With every unit still running there's nothing to fit a distribution to, but a lower bound on life
         follows once you state the shape of the life distribution: 1 for a constant failure rate.
       </p>
@@ -87,11 +87,11 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
               )}
             </tbody>
           </table>
-          <p className="muted-line">
+          <p className="text-muted">
             {formatCount(d.units)} units, {formatNumber(d.total_time)}{u} on test in all. Every bound is{" "}
             {levelPct(d.confidence)} one-sided. <b>{d.assumption}</b>
           </p>
-          {d.success_run && <p className="muted-line">{d.success_run}</p>}
+          {d.success_run && <p className="text-muted">{d.success_run}</p>}
           <button type="button" className="secondary" onClick={download}>Download as Python</button>
         </>
       )}

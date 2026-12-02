@@ -202,10 +202,10 @@ export default function MaintainabilityNewPage() {
             <Select ariaLabel="Start from a product" value={form.product?.id || ""} onChange={pickProduct} options={productOptions} />
           )}
           <button type="button" className="secondary" onClick={() => setPaste("")}>Paste a parts list</button>
-          {!form.lines.some((l) => !isBlank(l)) && <span className="muted-line">…or type the lines below.</span>}
-          {form.product && <span className="muted-line">Product: <Link to={`/products/${encodeURIComponent(form.product.id)}`}>{form.product.name}</Link></span>}
+          {!form.lines.some((l) => !isBlank(l)) && <span className="text-muted">…or type the lines below.</span>}
+          {form.product && <span className="text-muted">Product: <Link to={`/products/${encodeURIComponent(form.product.id)}`}>{form.product.name}</Link></span>}
         </div>
-        {productNote && <p className="muted-line">{productNote}</p>}
+        {productNote && <p className="text-muted">{productNote}</p>}
 
         <div className="mp-settings">
           <Field label="Repair times in" help="Every time below, and the results.">
@@ -246,7 +246,7 @@ export default function MaintainabilityNewPage() {
         </div>
         <div className="mp-add">
           <button type="button" className="secondary sm" onClick={() => setForm((f) => ({ ...f, lines: [...f.lines, emptyLine()] }))}><PlusIcon /> Add line</button>
-          <span className="muted-line">
+          <span className="text-muted">
             {split || anyElements
               ? "Enter each step of a repair; its MTTR is their sum. "
               : "Give each line its mean time to repair (MTTR). "}
@@ -293,14 +293,14 @@ export default function MaintainabilityNewPage() {
           }
         >
           <div className="mp-paste">
-            <p className="muted-line">
+            <p className="text-muted">
               One line per row, from a spreadsheet or typed: <code>part number, name, quantity</code> (or just the
               name). A header row names the columns, so a sheet with <code>failure rate</code>, <code>mttr</code> or
               the elements fills those too.
             </p>
             <TextArea value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Parts list"
               placeholder={"SQ-M2210, Brushless motor, 4\nSQ-ESC30, Speed controller, 4\nFlight controller, 1"} autoFocus />
-            <p className="muted-line">{parsePartsList(paste).length} lines found. These replace the lines in the table.</p>
+            <p className="text-muted">{parsePartsList(paste).length} lines found. These replace the lines in the table.</p>
           </div>
         </Modal>
       )}
@@ -321,7 +321,7 @@ export default function MaintainabilityNewPage() {
           <Field label="Name">
             <TextInput value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />
           </Field>
-          <p className="muted-line">The lines are kept with the result, computed again on the server when saved.</p>
+          <p className="text-muted">The lines are kept with the result, computed again on the server when saved.</p>
         </Modal>
       )}
     </div>

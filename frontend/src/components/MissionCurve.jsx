@@ -86,7 +86,7 @@ export function MissionProNote({ message }) {
   return (
     <div className="card note mission-pro" role="status">
       <p>{message}</p>
-      <p className="rim-tquiet">Pro runs the seeded simulation (20,000 missions), with its range, the curve through the
+      <p className="text-muted sm wrap-anywhere m-0">Pro runs the seeded simulation (20,000 missions), with its range, the curve through the
         mission and what drives each phase&apos;s failures.</p>
       <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
     </div>

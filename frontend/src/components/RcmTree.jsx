@@ -150,7 +150,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
   return (
     <div className="rcm-tree">
       {functions.length === 0 && (
-        <p className="muted-line">
+        <p className="text-muted">
           Start with a function — what the system must do, ideally with a performance standard.
         </p>
       )}

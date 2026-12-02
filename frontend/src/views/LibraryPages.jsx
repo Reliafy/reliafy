@@ -22,6 +22,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "../components/ListSearch.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
 // an equipment type in one pooling group, its failure modes together, each with its own page) (Derryn, 9 Nov 2026): the libraries
@@ -169,7 +170,7 @@ export function LibrarySource({ sourceId: given = null }) {
                 ))}
               </tbody>
             </table>
-            <p className="rim-tquiet">{shown.length} of {rows.length} records.</p>
+            <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {rows.length} records.</p>
           </div>
         )}
       </section>
@@ -198,13 +199,13 @@ function ComponentTable({ comps, q, setQ }) {
             {shown.map((c) => (
               <tr key={c.id}>
                 <td><Link to={componentPath(c.id)}>{c.label}</Link></td>
-                <td>{c.mode_names.join(", ")}{c.alternatives ? <span className="rim-tquiet"> (+{c.alternatives} not added)</span> : null}</td>
+                <td>{c.mode_names.join(", ")}{c.alternatives ? <span className="text-muted sm wrap-anywhere"> (+{c.alternatives} not added)</span> : null}</td>
                 <td>{c.triggers.map((x) => TRIGGER_WORDS[x] || x).join("; ")}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="rim-tquiet">{shown.length} of {comps.length} components.</p>
+        <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {comps.length} components.</p>
       </div>
     </section>
   );
@@ -250,7 +251,7 @@ export function LibraryComponent() {
           <section className="card">
             <h2 className="lib-h">How its modes combine</h2>
             <p>{d.how}</p>
-            <p className="rim-tquiet">From {d.citation}. Industry averages, not this equipment’s own data.</p>
+            <p className="text-muted sm wrap-anywhere m-0">From {d.citation}. Industry averages, not this equipment’s own data.</p>
           </section>
           <section className="card">
             <h2 className="lib-h">Try it</h2>
@@ -265,7 +266,7 @@ export function LibraryComponent() {
                 <tbody>
                   {counted.map((m) => (
                     <tr key={m.record_id}>
-                      <td><Link to={recordPath(m.record_id)}>{m.mode}</Link> <span className="rim-tquiet">{m.code}</span></td>
+                      <td><Link to={recordPath(m.record_id)}>{m.mode}</Link> <span className="text-muted sm wrap-anywhere">{m.code}</span></td>
                       <td>{TRIGGER_WORDS[m.trigger] || m.trigger_words}</td>
                       <td className="num">{sig(m.record.mean)}</td><td>{m.record.units}</td><td className="num">{rangeText(m.record)}</td>
                     </tr>
@@ -318,7 +319,7 @@ function CovariateTable({ rows, total, shown }) {
           ))}
         </tbody>
       </table>
-      <p className="rim-tquiet">{rows.length} parts and failure modes in {shown} of {total} components.</p>
+      <p className="text-muted sm wrap-anywhere m-0">{rows.length} parts and failure modes in {shown} of {total} components.</p>
     </div>
   );
 }
@@ -357,7 +358,7 @@ function CovariateRecord({ rec, d, source }) {
       </section>
       <section className="card">
         <h2 className="lib-h">The formula</h2>
-        <p className="lib-formula"><code>{m.formula}</code> <span className="rim-tquiet">(Eq. {m.equation}, p. {m.page})</span></p>
+        <p className="lib-formula"><code>{m.formula}</code> <span className="text-muted sm wrap-anywhere">(Eq. {m.equation}, p. {m.page})</span></p>
         {(m.modes || []).map((mode) => (
           <div key={mode.key} className="lib-cov-mode">
             <h3 className="lib-h3">{mode.name}{mode.symbol ? ` (${mode.symbol})` : ""}{mode.count ? " × how many there are" : ""}</h3>
@@ -370,20 +371,20 @@ function CovariateRecord({ rec, d, source }) {
                   <tbody>
                     <tr><td>{mode.base.symbol}</td><td>{mode.base.name}{"value" in mode.base ? `: ${mode.base.value} ${unitShort(m.rate_unit)}` : ""}</td><td>{mode.base.equation ? `Eq. ${mode.base.equation}` : mode.base.source || "—"}</td><td className="num">{mode.base.page}</td></tr>
                     {(mode.factors || []).map((f) => (
-                      <tr key={f.symbol}><td>{f.symbol}</td><td>{f.name}{f.words ? <span className="rim-tquiet"> · {f.words}</span> : null}</td>
+                      <tr key={f.symbol}><td>{f.symbol}</td><td>{f.name}{f.words ? <span className="text-muted sm wrap-anywhere"> · {f.words}</span> : null}</td>
                         <td>{[f.equation ? `Eq. ${f.equation}` : null, f.source].filter(Boolean).join(", ") || "—"}</td><td className="num">{f.page}</td></tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            {mode.note && !mode.uses && <p className="rim-tquiet">{mode.note}</p>}
+            {mode.note && !mode.uses && <p className="text-muted sm wrap-anywhere m-0">{mode.note}</p>}
           </div>
         ))}
       </section>
       <section className="card" aria-labelledby="cov-try">
         <h2 id="cov-try" className="lib-h">Try it</h2>
-        <p className="rim-tquiet">Change the conditions to see the rate. Blank inputs take the default shown; the handbook’s limits are under each one.</p>
+        <p className="text-muted sm wrap-anywhere m-0">Change the conditions to see the rate. Blank inputs take the default shown; the handbook’s limits are under each one.</p>
         <CovariateCalculator recordId={rec.id} inputs={cov.inputs || []} unit={m.rate_unit} values={values} onChange={setValues} idPrefix="try" />
       </section>
       {(rec.failure_modes || []).length > 0 && (
@@ -396,7 +397,7 @@ function CovariateRecord({ rec, d, source }) {
         <h2 className="lib-h">Source and licence</h2>
         <p>{cite.title}{cite.report ? ` (${cite.report})` : ""}, {cite.table}, p. {cite.page}, {cite.year}.</p>
         {d.disclaimer && <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {d.disclaimer}</p>}
-        {source?.licence && <p className="rim-tquiet">{source.licence.name}.</p>}
+        {source?.licence && <p className="text-muted sm wrap-anywhere m-0">{source.licence.name}.</p>}
         {(d.caveats || []).length > 0 && <ul>{d.caveats.filter((c) => c !== d.disclaimer).map((c) => <li key={c}>{c}</li>)}</ul>}
       </section>
     </div>
@@ -546,12 +547,12 @@ export function LibraryRecord() {
                   {rec.created_at ? ` on ${formatDate(rec.created_at)}` : ""}.
                   {" "}A later refit of the model doesn’t change this record.
                 </p>
-                {lib.notes ? <p className="lib-notes rim-tquiet">{lib.notes}</p> : <p className="rim-tquiet">No notes or licence text on this library yet.</p>}
+                {lib.notes ? <p className="text-muted sm lib-notes wrap-anywhere m-0">{lib.notes}</p> : <EmptyState inline>No notes or licence text on this library yet.</EmptyState>}
               </>
             ) : (
               <>
                 <p>{cite.title || source?.title}{cite.report ? ` (${cite.report})` : ""}{cite.table ? `, ${cite.table}` : ""}{cite.page ? `, p. ${cite.page}` : ""}{cite.year ? `, ${cite.year}` : ""}.</p>
-                {source?.licence && <p className="rim-tquiet">{source.licence.name}. {source.licence.attribution}</p>}
+                {source?.licence && <p className="text-muted sm wrap-anywhere m-0">{source.licence.name}. {source.licence.attribution}</p>}
               </>
             )}
             {(d.caveats || []).length > 0 && <ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul>}

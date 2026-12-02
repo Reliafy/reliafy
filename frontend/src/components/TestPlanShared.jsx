@@ -231,7 +231,7 @@ export function SimulationCheck({ kind, inputs }) {
   return (
     <div className="tp-sim">
       <h3 className="demo-h">Check it by simulation</h3>
-      <p className="rs-note">
+      <p className="text-muted sm mt-1 mb-0">
         The precision above is an approximation that holds for large tests. To see how this exact test would do,
         simulate it hundreds of times, fit each result, and look at how far the estimates spread.
       </p>
@@ -243,8 +243,8 @@ export function SimulationCheck({ kind, inputs }) {
           Cancel
         </button>
       )}
-      {busy && job && <p className="hint" role="status" aria-live="polite">{jobText(job)}</p>}
-      {cancelNote && !busy && <p className="hint" role="status">{cancelNote}</p>}
+      {busy && job && <p className="text-muted" role="status" aria-live="polite">{jobText(job)}</p>}
+      {cancelNote && !busy && <p className="text-muted" role="status">{cancelNote}</p>}
       {needsPro && (
         <div className="card note" role="status">
           <p className="m-0">

@@ -195,14 +195,14 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
           <SegmentedControl label="Gate type" size="sm" value={node.gate}
             options={["or", "and", "vote"].map((g) => ({ value: g, label: GATE_LABELS[g], title: GATE_WORDS[g], disabled: readOnly }))}
             onChange={(g) => onChange(setGate(tree, node.id, g))} />
-          <p className="hint">{GATE_WORDS[node.gate].replace("k", node.k ?? "k")}.</p>
+          <p className="text-muted">{GATE_WORDS[node.gate].replace("k", node.k ?? "k")}.</p>
         </div>
         {node.gate === "vote" && (
           <VoteK key={node.id} node={node} n={n} readOnly={readOnly}
                  onK={(k) => onChange(setGate(tree, node.id, "vote", k))} />
         )}
         {node.gate === "vote" && voteWarnings({ nodes: [node] }).map((w) => (
-          <p key={w.id} className="hint ft-warn" role="status">{w.msg.charAt(0).toUpperCase() + w.msg.slice(1)}.</p>
+          <p key={w.id} className="text-muted ft-warn" role="status">{w.msg.charAt(0).toUpperCase() + w.msg.slice(1)}.</p>
         ))}
         </Panel.Section>
       </Panel>
@@ -254,7 +254,7 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
                  }} />
         </Field>
       )}
-      {source === "none" && <p className="hint">Set its data before analysing: a model, a rate or a probability. A guess is fine if you mark it.</p>}
+      {source === "none" && <p className="text-muted">Set its data before analysing: a model, a rate or a probability. A guess is fine if you mark it.</p>}
       {source !== "none" && (
         <Checkbox className="ft-check" checked={!!node.placeholder} disabled={readOnly}
                   onChange={(e) => onChange(setEventData(tree, node.id, { model: node.model, probability: node.probability, placeholder: e.target.checked }))}
@@ -521,7 +521,7 @@ export default function FaultTreeEditor() {
           {doc && <button className="ovm-item danger" onClick={onDelete}>{doc.is_sample ? "Hide this sample" : "Delete"}</button>}
         </>}
       >
-        {readOnly && <p className="hint ft-head-note">A shared sample: change anything you like, then <b>Save a copy</b> to keep it.</p>}
+        {readOnly && <p className="text-muted ft-head-note">A shared sample: change anything you like, then <b>Save a copy</b> to keep it.</p>}
       </PageHeader>
 
       {notes.length > 0 && (
@@ -531,7 +531,7 @@ export default function FaultTreeEditor() {
         </div>
       )}
       {doc?.rbd_id && (
-        <p className="hint">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>
+        <p className="text-muted">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>
       )}
       <ErrorNotice error={error} />
 
@@ -544,7 +544,7 @@ export default function FaultTreeEditor() {
                          onChange={(e) => edit({ ...tree, unit: e.target.value })} />
             </Field>
           </div>
-          <p className="hint">Select a row to edit it; its ⋯ menu (or a right-click) adds, moves and deletes.</p>
+          <p className="text-muted">Select a row to edit it; its ⋯ menu (or a right-click) adds, moves and deletes.</p>
           <ul className="ft-rows" role="list">
             {rows.map((row) => (
               <OutlineRow key={row.key} row={row} selected={selRow?.key === row.key} issue={issueOf[row.id]}
@@ -565,7 +565,7 @@ export default function FaultTreeEditor() {
           <div className="card ft-todo">
             <b>To see the results, finish the tree:</b>
             <ul>{issues.slice(0, 8).map((i) => <li key={i.id}>{i.text}</li>)}</ul>
-            {issues.length > 8 && <p className="hint">…and {issues.length - 8} more.</p>}
+            {issues.length > 8 && <p className="text-muted">…and {issues.length - 8} more.</p>}
           </div>
         ) : (
           <>
@@ -576,7 +576,7 @@ export default function FaultTreeEditor() {
               </div>
             )}
             {analysis.error && <Callout tone="danger">{analysis.error}</Callout>}
-            {analysis.phase === "loading" && !result && <p className="muted-line">Working out the top event…</p>}
+            {analysis.phase === "loading" && !result && <p className="text-muted">Working out the top event…</p>}
             {result && (
               <div className={stale ? "ft-stale" : undefined}>
                 {timed && (

@@ -43,7 +43,7 @@ export function TimeZoneNudge({ zone, onSet }) {
     }
   };
   return (
-    <div className="muted-line maint-tz">
+    <div className="text-muted maint-tz">
       <span>Dates here follow UTC: today ends at midnight UTC, not where you are.</span>{" "}
       <button type="button" className="secondary sm" onClick={use} disabled={busy}>
         {busy ? "Saving…" : `Use ${place}`}

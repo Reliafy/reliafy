@@ -65,7 +65,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
 
   if (repairable) {
     return (
-      <p className="muted-line" role="status">
+      <p className="text-muted" role="status">
         A condition and life block is one unit in service now, given its readings. A repairable diagram replaces a
         failed unit with a new one that has none of those readings, so it can't take one: use it in a
         non-repairable diagram, or give this block a life distribution.
@@ -74,7 +74,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
   }
   if (models && !models.length) {
     return (
-      <p className="muted-line">
+      <p className="text-muted">
         No condition and life models yet. <Link to="/models/joint/new">Fit one</Link> from your units' readings.
       </p>
     );
@@ -112,7 +112,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
                   }))]}
                 />
               </Field>
-            ) : <p className="muted-line">This model has no running units: enter one.</p>
+            ) : <p className="text-muted">This model has no running units: enter one.</p>
           ) : (
             <div className="param-fields">
               <Field label={`Age now${unit ? ` (${unit.toLowerCase()}, since new)` : " (since new)"}`} size="compact">
@@ -129,7 +129,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
               </Field>
             </div>
           )}
-          <p className="hint mb-0">
+          <p className="text-muted mb-0">
             This block runs from the unit's age now: at time t in the diagram, its reliability is its chance of
             surviving from its age to age + t, given its readings.
           </p>

@@ -330,7 +330,7 @@ export function FormModal({ title, submitLabel, pendingLabel = "Saving…", onCl
       onClose={onClose}
       footer={missing == null ? buttons : (
         <>
-          <span className="hint" role="status">{why}</span>
+          <span className="text-muted sm" role="status">{why}</span>
           <div className="row">{buttons}</div>
         </>
       )}

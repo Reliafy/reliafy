@@ -69,7 +69,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
         {cheaper ? <>{cheaper.label} {vsBestWords(vsBest(cheaper))} than this plan: consider it, or search more overhauls.</> : null}
       </ResultSummary>
       {(result.warnings || []).filter((w) => !cheaper || !w.includes(cheaper.label)).map((w) => (
-        <p key={w} className="hint" role="note">! {w}</p>
+        <p key={w} className="text-muted" role="note">! {w}</p>
       ))}
       {actions && <div className="rs-actions">{actions}</div>}
 
@@ -112,13 +112,13 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
         </div>
       </ResultDetails>
       <ResultDetails summary="How it's worked out">
-        <p className="rs-note">
+        <p className="text-muted sm mt-1 mb-0">
           For each number of overhauls N, the interval X with the lowest long-run cost per {ut ? ut.replace(/s$/, "") : "unit of time"} is
           found; the cheapest pair is the plan. A replacement cycle is N + 1 periods of X: the repairs expected over
           it (the unit ages through each period, and each overhaul takes off part of its age), N overhauls and one
           replacement, divided by its length. Exact, from the model's failure intensity (RePyability).
         </p>
-        <ul className="rs-note">{(result.assumptions || []).map((a) => <li key={a}>{a}</li>)}</ul>
+        <ul className="text-muted sm mt-1 mb-0">{(result.assumptions || []).map((a) => <li key={a}>{a}</li>)}</ul>
       </ResultDetails>
     </>
   );

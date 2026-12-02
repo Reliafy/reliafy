@@ -80,7 +80,7 @@ export function RolesCard({ offer = false, style }) {
             {roles.length > 0 && (
               <Button variant="secondary" onClick={() => save([])} disabled={busy}>Show everything</Button>
             )}
-            {saved && <span className="muted-line" role="status">Saved.</span>}
+            {saved && <span className="text-muted" role="status">Saved.</span>}
           </>
         )}
       </div>

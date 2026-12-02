@@ -834,26 +834,26 @@ export default function Calculator({ functions, unit, params, state, setState, n
         )}
       </div>
       )}
-      {spread && <p className="muted-line calc-spread-words">{spreadWords(spread)}</p>}
+      {spread && <p className="text-muted calc-spread-words">{spreadWords(spread)}</p>}
       {timeMode && lifePath && tar.key === tarKey && tar.error && (
-        <p className="hint" style={{ margin: "0 0 0.4rem" }}>Couldn't compute the time: {tar.error}</p>
+        <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>Couldn't compute the time: {tar.error}</p>
       )}
       {/* No confidence path (made from parameters): the note beside the inputs says why already. */}
       {timeMode && confidencePath && tarPoint && tar.data?.bounds_note && ci.bound !== "none" && (
-        <p className="muted-line" style={{ margin: "0 0 0.4rem" }}>{tar.data.bounds_note}</p>
+        <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>{tar.data.bounds_note}</p>
       )}
       {timeMode && tarPoint?.lower_note && ci.bound !== "none" && (
-        <p className="muted-line" style={{ margin: "0 0 0.4rem" }}>{tarPoint.lower_note}</p>
+        <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>{tarPoint.lower_note}</p>
       )}
       {curveWarning && <Callout tone="warning">{curveWarning}</Callout>}
       <ExtrapolationNote words={extrapolation} />
       {confidencePath && ci.bound !== "none" && bandError && (
-        <p className="hint" style={{ margin: "0 0 0.4rem" }}>
+        <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>
           Couldn't compute {credible ? "credible intervals" : "confidence bounds"}: {bandError}
         </p>
       )}
       {remainMode && (
-        <p className="muted-line" style={{ margin: "0 0 0.4rem" }}>
+        <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>
           {!lifePath ? "This model can't give a mean remaining life."
             : remNow?.error ? remNow.error
             : "The average further time a unit that age lasts, from the fitted model. The chart shows its reliability from that age on."}
@@ -866,7 +866,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           ? "No bound on the density given a survived age: choose reliability, chance of failing, hazard or cumulative hazard for one."
           : wantCond && condBand.key === condKey && condBand.error ? `No bound: ${condBand.error}`
           : condData?.bounds_note || null;
-        return why ? <p className="muted-line" style={{ margin: "0 0 0.4rem" }}>{why}</p> : null;
+        return why ? <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>{why}</p> : null;
       })()}
 
       {multi && timeMode ? (
@@ -1114,7 +1114,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
         >
           <fieldset className="calc-axis-group">
             <legend>Time axis</legend>
-            <p className="muted-line">
+            <p className="text-muted">
               Where the chart starts and ends. Leave a box blank and it fits the model's curves.
               {evaluatePath ? " The curves are worked out again over the range you set." : ""}
               {" "}It changes as you type.
@@ -1142,7 +1142,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
             </div>
           }
         >
-          <p className="hint mt-0">
+          <p className="text-muted mt-0">
             Each combination is evaluated by the model and overlaid on the chart.
             Changes apply live.
           </p>

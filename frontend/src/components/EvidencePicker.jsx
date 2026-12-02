@@ -164,7 +164,7 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
       {shown === "found" ? (
         <FoundEvidence positionId={positionId} modeId={modeId} value={value} onChange={onChange} group={group} />
       ) : list === null ? <Loading inline as="p" label="Loading evidence options…" />
-        : list.length === 0 ? <p className="muted-line">No {empty}</p> : (
+        : list.length === 0 ? <p className="text-muted">No {empty}</p> : (
           <div className="evidence-picker">
             <ChoiceTile size="sm" label={EVIDENCE_KIND_LABEL[shown]} value={value ? `${value.type}:${value.id}` : null}
                         onChange={(k) => { const o = list.find((x) => optKey(x) === k); onChange({ type: optType(o), id: o.id }); }}
@@ -226,10 +226,10 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
         </Field>
         <Select ariaLabel="Kind of evidence" value={kind} onChange={setKind} options={kindOptions(data?.kinds)} />
       </div>
-      {data === null ? <p className="muted-line">Finding what's on record…</p>
+      {data === null ? <p className="text-muted">Finding what's on record…</p>
         : failed ? <p className="field-error" role="alert">Couldn't list the evidence: {failed}</p>
         : !groups.length ? (
-          <p className="muted-line">{(data.candidates || []).length
+          <p className="text-muted">{(data.candidates || []).length
             ? "Nothing matches the search: clear it or choose every kind."
             : "Nothing on record here yet: fit a model, save an analysis, record failures or readings, or file a failure report."}</p>
         ) : (

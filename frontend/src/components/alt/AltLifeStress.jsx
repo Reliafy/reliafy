@@ -236,7 +236,7 @@ function Side({ results, modelId, use, onUse, edited, state }) {
           </tbody>
         </table>
         {modelId && (
-          <p className="mf-note">How many times longer a unit lasts at the use stress than at each tested level.</p>
+          <p className="text-muted sm mf-pad">How many times longer a unit lasts at the use stress than at each tested level.</p>
         )}
       </ScrollCard>
     </>

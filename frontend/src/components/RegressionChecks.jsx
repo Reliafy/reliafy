@@ -227,9 +227,9 @@ function ResidualPlots({ path, ph, unit }) {
     };
   }, [path]);
   if (!path) return null;
-  if (error) return <p className="hint">Couldn't load the residuals: {error}</p>;
-  if (!res) return <p className="muted-line">Computing the residuals…</p>;
-  if (!res.available) return <p className="muted-line">{res.reason}</p>;
+  if (error) return <p className="text-muted">Couldn't load the residuals: {error}</p>;
+  if (!res) return <p className="text-muted">Computing the residuals…</p>;
+  if (!res.available) return <p className="text-muted">{res.reason}</p>;
 
   const u = unit ? ` (${unitInText(unit)})` : "";
   const pOf = Object.fromEntries((ph?.rows || []).map((r) => [r.covariate, r.p]));
@@ -240,7 +240,7 @@ function ResidualPlots({ path, ph, unit }) {
     <>
       <SegmentedControl label="Residuals" size="sm" className="resid-tabs" value={kind} onChange={setKind}
                         options={KINDS} />
-      <p className="muted-line" style={{ margin: "0 0 10px" }}>{KIND_TEXT[kind]}</p>
+      <p className="text-muted" style={{ margin: "0 0 10px" }}>{KIND_TEXT[kind]}</p>
       {kind === "schoenfeld" ? (
         <div className="resid-grid">
           {res.schoenfeld.map((s, i) => {
@@ -278,9 +278,9 @@ function ResidualPlots({ path, ph, unit }) {
           download={`${kind === "martingale" ? "Martingale" : "Deviance"} residuals`}
         />
       )}
-      {res.source_note && <p className="muted-line">{res.source_note}</p>}
+      {res.source_note && <p className="text-muted">{res.source_note}</p>}
       {res.n > res.martingale.x.length && kind !== "schoenfeld" && (
-        <p className="muted-line">{formatCount(res.martingale.x.length)} of {formatCount(res.n)} units shown, spread evenly.</p>
+        <p className="text-muted">{formatCount(res.martingale.x.length)} of {formatCount(res.n)} units shown, spread evenly.</p>
       )}
     </>
   );
@@ -301,7 +301,7 @@ function ChecksModal({ d, residualsPath, unit, onClose }) {
           <h3>Proportional-hazards test</h3>
           <Verdict check={ph} />
           <PhTable ph={ph} />
-          <p className="muted-line">
+          <p className="text-muted">
             Grambsch-Therneau test on the scaled Schoenfeld residuals, against the Kaplan-Meier time scale. A p
             below {ph.alpha} says that covariate's effect changes over time; the GLOBAL row tests them all
             together. {ph.source_note || ""}
@@ -319,7 +319,7 @@ function ChecksModal({ d, residualsPath, unit, onClose }) {
           <h3>Robust standard errors</h3>
           <Verdict check={rob} />
           <RobustTable rob={rob} />
-          <p className="muted-line">
+          <p className="text-muted">
             Sandwich (Lin-Wei) standard errors{rob.cluster ? `, clustered by ${rob.cluster} (${rob.n_clusters} groups)` : ""}:
             they stay valid when rows aren't independent (several rows from one unit, units grouped by site).
           </p>

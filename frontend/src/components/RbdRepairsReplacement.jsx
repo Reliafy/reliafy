@@ -98,7 +98,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
         </p>
       )}
       {info && !info.rule_offered ? (
-        <p className="hint">A constant rate never wears out, so it needs no replacement rule.</p>
+        <p className="text-muted">A constant rate never wears out, so it needs no replacement rule.</p>
       ) : (
         <>
           <Field label="Replace it with a new one"
@@ -149,7 +149,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
           </div>
         </>
       )}
-      {info?.band_note && <p className="hint">{info.band_note}</p>}
+      {info?.band_note && <p className="text-muted">{info.band_note}</p>}
       {info?.route && (
         <p className="rbd-rr-route">
           <Chip tone={info.route.price === "pro" ? "warning" : "neutral"}>{info.route.words}</Chip>{" "}

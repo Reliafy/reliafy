@@ -73,7 +73,7 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
 
   const footer = (
     <>
-      <span className="hint">{useShocks ? "Shocks add to each block's own failures." : useAlpha ? "Typical α1 is 0.9–0.99." : "Typical β is 1–20%."}</span>
+      <span className="text-muted sm">{useShocks ? "Shocks add to each block's own failures." : useAlpha ? "Typical α1 is 0.9–0.99." : "Typical β is 1–20%."}</span>
       <div className="row m-0">
         <button className="secondary" onClick={onClose}>Cancel</button>
         <button onClick={() => valid && onSubmit(answer())} disabled={!valid}>
@@ -85,7 +85,7 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
 
   return (
     <Modal title="Common-cause group" onClose={onClose} footer={footer}>
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         These redundant components share a failure cause:{" "}
         <strong>{memberLabels.join(", ")}</strong>.{" "}
         {useShocks
@@ -110,14 +110,14 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
               </Field>
             ))}
           </div>
-          {!alphaOk.ok && <p className="hint" role="alert">{alphaOk.message}</p>}
+          {!alphaOk.ok && <p className="text-muted" role="alert">{alphaOk.message}</p>}
           <Field label="Counted with the members tested" size="compact">
             <Select value={testing} onChange={(e) => setTesting(e.target.value)}>
               <option value="staggered">One after another (staggered) — most published tables</option>
               <option value="non-staggered">All at once (non-staggered)</option>
             </Select>
           </Field>
-          <p className="hint">
+          <p className="text-muted">
             Use the testing scheme your source gives: the two count a failure of several members differently, so
             the same alpha factors mean a different share of shared failures.
           </p>
@@ -135,9 +135,9 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
                          onChange={(e) => setShockPct(e.target.value)} />
             </Field>
           </div>
-          {!shocksOk.ok && <p className="hint" role="alert">{shocksOk.message}</p>}
+          {!shocksOk.ok && <p className="text-muted" role="alert">{shocksOk.message}</p>}
           {repairable && (
-            <p className="hint" role="alert">
+            <p className="text-muted" role="alert">
               A repairable diagram's figures don't follow shocks yet, so it won't calculate with this group. Use a
               beta factor here, or work the shocks out on a non-repairable diagram.
             </p>
@@ -166,8 +166,8 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
                   </Field>
                 ))}
               </div>
-              {!validMgl && <p className="hint">Each letter is a probability from 0 to 1.</p>}
-              <p className="hint">
+              {!validMgl && <p className="text-muted">Each letter is a probability from 0 to 1.</p>}
+              <p className="text-muted">
                 β is the share of each member's failures that are shared; the letters split those shared failures
                 by how many members they take, so a cause can take two of {n} without taking all {n}.
               </p>
@@ -183,13 +183,13 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
         </Field>
       )}
       {!repairable && !useShocks && basis === "probability" && (
-        <p className="hint">
+        <p className="text-muted">
           The probability split is a rare-event model: over a lifetime it makes the group more reliable
           than it is, and the MTTF isn't given.
         </p>
       )}
       {repairable && !useShocks && (
-        <p className="hint">
+        <p className="text-muted">
           {splitWord} each member's failure rate. The group is followed over time in every availability
           figure — the long run, A(t), events and costs, the simulation — when its members have exponential
           lives (revealed failures with exponential repairs, or proof-tested ones repaired in no time, a fixed
@@ -198,7 +198,7 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
           frequency leaves it out, and the results say so.
         </p>
       )}
-      <p className="hint">
+      <p className="text-muted">
         {useShocks
           ? `${Number(shockPct) >= 100 ? "Each shock fails all" : `Each shock fails each block with chance ${shockPct}%, so it can take up to`} ${n} at once — on top of their own failures, which still enjoy the redundancy. `
           : <>{formatChanceSig(shownShare)} of each component's failures are shared-cause{useAlpha ? " (as these alpha factors have it)" : ""} — they take out{" "}

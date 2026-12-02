@@ -78,7 +78,7 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
                             ...saved.map((m) => ({ value: m.id, label: m.name, hint: m.path_model || undefined }))]} />
         </Field>
       )}
-      {linked && <p className="muted-line">Linked to “{linked.name}”: its numbers fill the fields below. Change one to use your own instead.</p>}
+      {linked && <p className="text-muted">Linked to “{linked.name}”: its numbers fill the fields below. Change one to use your own instead.</p>}
       {pickError && <InlineError>{pickError}</InlineError>}
       <Field size="compact" label="How it wears" as="fieldset">
         <ChoiceChips label="How it wears" value={process}
@@ -112,7 +112,7 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
       {model?.error && <InlineError>{model.error}</InlineError>}
       {model && !model.error && <p className="rbd-dlg-echo">{wearEcho(model)}</p>}
       {!onPosition && (
-        <p className="muted-line">
+        <p className="text-muted">
           Its wear measured today goes in the Calculator’s As of now (Measured): its life is then from that
           reading, not its age.
         </p>

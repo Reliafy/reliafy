@@ -96,7 +96,7 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
       {listOpen && (
         <Modal title="Use this model" className="modal-sm use-model-modal" onClose={() => setListOpen(false)}
                locked={!!busy && busy !== "rbd"}>
-          <p className="muted-line use-model-intro">Open a tool with this model already chosen.</p>
+          <p className="text-muted use-model-intro">Open a tool with this model already chosen.</p>
           <ul className="use-model-list">
             {steps.map((s) => (
               <li key={s}>
@@ -110,7 +110,7 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
               </li>
             ))}
           </ul>
-          {!modelId && <p className="muted-line use-model-note">Saves the model first, under the name beside Save.</p>}
+          {!modelId && <p className="text-muted xs use-model-note">Saves the model first, under the name beside Save.</p>}
           {error && <InlineError className="use-model-note">{error}</InlineError>}
         </Modal>
       )}
@@ -167,7 +167,7 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
           ]}
         />
       </Field>
-      <p className="muted-line">
+      <p className="text-muted">
         {target
           ? "The block is added below the others, not wired in yet: connect it where it belongs, then Save."
           : "A new diagram with this block from Input to Output, ready to calculate."}

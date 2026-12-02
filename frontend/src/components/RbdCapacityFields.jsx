@@ -35,7 +35,7 @@ export default function RbdCapacityFold({ initial, onChange }) {
   return (
     <Panel.Section title="Capacity" summary={capacitySummary(parsed.valid ? parsed.value : null)} open={open} onToggle={setOpen}
                    bodyClassName="rbd-capacity">
-        <p className="hint">
+        <p className="text-muted">
           What it delivers while it works, for the production availability. Blocks in series pass the least of
           their capacities; blocks in parallel add up. Leave it empty for a block that limits nothing.
         </p>

@@ -80,7 +80,7 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
         <Select value={column} onChange={setColumn} ariaLabel="Group by"
                 options={[{ value: "", label: "— no grouping: one dataset —" }, ...columns]} />
       </div>
-      <span className="hint m-0">
+      <span className="text-muted m-0">
         Optional. Each group (a value of the column) becomes its own dataset, named by the value.
       </span>
     </div>
@@ -102,7 +102,7 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
         </table>
       </div>
       {warn && <p className="ds-header-note" role="status"><span>{warn}</span></p>}
-      <p className="muted-line m-0">
+      <p className="text-muted m-0">
         Each is saved on its own, without the “{column}” column, and every one is read as set below.
       </p>
       {room && (
@@ -130,7 +130,7 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
           </tbody>
         </table>
       </div>
-      <p className="muted-line m-0">
+      <p className="text-muted m-0">
         Open one to fit a model to it.
         {saved.left_out ? ` ${blankWarning(saved.left_out, column)}.` : ""}
       </p>

@@ -145,7 +145,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
       {(result.schedule || []).length > 0 && (
         <section className="cal-block" data-testid="calendar-schedule">
           <h3>The next {result.horizon_months} months</h3>
-          <p className="muted-line">
+          <p className="text-muted">
             At each shut, replace the part if it's older than the age shown. The chance is how often that happens
             in the long run.
           </p>
@@ -187,7 +187,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
           result.mc_samples && { label: "Samples", value: result.mc_samples },
         ]}
       >
-        <p className="rs-note">{result.convention}</p>
+        <p className="text-muted sm mt-1 mb-0">{result.convention}</p>
         <ul className="cal-rule">
           {(result.opportunities || []).map((o) => (
             <li key={o.name}>

@@ -153,7 +153,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
     return (
       <div className="rbd-design rbd-intervals">
         <div className="ds-section-h">Maintenance and proof-test intervals</div>
-        <p className="muted-line m-0">
+        <p className="text-muted m-0">
           Give blocks <b>age replacement</b> or <b>proof tests</b> (double-click a block on the Builder tab → Cost
           &amp; maintenance) to choose their intervals together here — the cheapest, or the cheapest that keeps the
           availability (or a safety function's PFDavg) on target.
@@ -286,7 +286,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   return (
     <div className="rbd-design rbd-intervals">
       <div className="ds-section-h">Maintenance and proof-test intervals</div>
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Every block's interval chosen together — a block whose failure stops the system is worth maintaining
         sooner than one with a standby. Each candidate plan is scored by the diagram's exact long-run cost and
         availability{safety ? " (PFDavg, with its common-cause groups)" : ""}.
@@ -376,7 +376,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 disabled={phase === "working" || picked.length === 0 || (target !== "cost" && value === "") || (target === "availability" && !availPct.ready) || (kind === "proof_test" && !cal && !allowedText.trim() && tested > 1)}>
           {phase === "working" ? "Choosing…" : "Choose intervals"}
         </button>
-        <span className="hint">
+        <span className="text-muted">
           {picked.length === 0
             ? "Tick at least one block."
             : candidates.length > 1
@@ -393,7 +393,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
 
       {result && result.status === "ok" && (
         <div className={"rbd-cheapest-result" + (stale ? " stale" : "")}>
-          {stale && <p className="hint">The diagram changed since these intervals were chosen — choose them again.</p>}
+          {stale && <p className="text-muted">The diagram changed since these intervals were chosen — choose them again.</p>}
           <p className={`rbd-compare-verdict ${result.changed ? "b_higher" : ""}`}>
             {!result.changed
               ? <>The intervals as drawn are already the best for this target.</>
@@ -512,9 +512,9 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               </tbody>
             </table>
           </ScrollCue>
-          {showTogether && !together.met && <p className="hint m-0">Tests together: {together.message}</p>}
+          {showTogether && !together.met && <p className="text-muted m-0">Tests together: {together.message}</p>}
           {result.current == null && result.current_note && (
-            <p className="hint m-0">As drawn: {result.current_note}</p>
+            <p className="text-muted m-0">As drawn: {result.current_note}</p>
           )}
 
           {waits && (
@@ -550,11 +550,11 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   </button>
                 </div>
               )}
-              {crewSim?.state === "error" && <p className="hint" style={{ margin: "6px 0 0" }}>{crewSim.message}</p>}
+              {crewSim?.state === "error" && <p className="text-muted" style={{ margin: "6px 0 0" }}>{crewSim.message}</p>}
             </div>
           )}
-          {result.common_cause?.note && <p className="hint m-0">{result.common_cause.note}</p>}
-          {(result.notes || []).map((n) => <p key={n} className="hint m-0">{n}</p>)}
+          {result.common_cause?.note && <p className="text-muted m-0">{result.common_cause.note}</p>}
+          {(result.notes || []).map((n) => <p key={n} className="text-muted m-0">{n}</p>)}
 
           {result.changed && (!stale || appliedCurrent) && (
             <div className="rbd-calc-actions">
@@ -562,19 +562,19 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 <>
                   <button type="button" onClick={() => onView?.()}>View on canvas</button>
                   <button type="button" className="secondary" onClick={undo}>Undo</button>
-                  <span className="hint">Written on the blocks — review and save when you're happy.</span>
+                  <span className="text-muted">Written on the blocks — review and save when you're happy.</span>
                 </>
               ) : (
                 <>
                   <button type="button" onClick={apply} title="Write these intervals on the blocks — nothing is saved">
                     Apply to diagram
                   </button>
-                  <span className="hint">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved.</span>
+                  <span className="text-muted">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved.</span>
                 </>
               )}
             </div>
           )}
-          <p className="muted-line m-0">
+          <p className="text-muted m-0">
             RePyability {result.repyability_version} ·{" "}
             {kind === "replacement"
               ? "optimal_replacement_intervals: a gradient search over the exact long-run values, shown to four significant figures."

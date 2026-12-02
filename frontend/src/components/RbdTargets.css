@@ -17,7 +17,7 @@
 .rbd-targets-up { font-weight: 600; color: var(--text); }
 .rbd-targets-result { margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .rbd-targets-result.stale { opacity: 0.6; }
-.rbd-targets-result .hint { margin: 0; }
+.rbd-targets-result .text-muted { margin: 0; }
 .rbd-targets-notes { margin: 0; padding-left: var(--space-4); }
 .rbd-targets .result-summary { margin-top: var(--space-1); }
 @media (max-width: 640px) {

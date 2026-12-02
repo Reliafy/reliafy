@@ -52,7 +52,7 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
 
   const footer = (
     <>
-      <span className="hint">
+      <span className="text-muted sm">
         {runNum > 1 ? `${runNum} running` : "One active unit"} with {spares} standby spare(s)
         {repairable ? ", each repaired after it fails" : ""}.
       </span>
@@ -121,7 +121,7 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
                 { value: "own", label: "Its own repairer", title: "The group has its own repairer, who repairs one failed unit at a time." },
               ]}
             />
-            <p className="hint rbd-dlg-seg-hint">
+            <p className="text-muted rbd-dlg-seg-hint">
               {oneAtATime
                 ? "One failed unit at a time, by the group's own repairer; the diagram's crews aren't used."
                 : crews ? "Each failed unit joins the queue for the diagram's repair crews."

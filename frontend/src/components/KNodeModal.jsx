@@ -37,7 +37,7 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
 
   const footer = (
     <>
-      <span className="hint">The branches are the wires into it. 1 needed is a plain junction.</span>
+      <span className="text-muted sm">The branches are the wires into it. 1 needed is a plain junction.</span>
       <div className="row m-0">
         <button className="secondary" onClick={onClose}>
           Cancel
@@ -55,7 +55,7 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
       <Panel.Section>
       {state === "all_must_work" || !valid
         ? <InlineError warning className="m-0">{line}</InlineError>
-        : <p className="muted-line m-0" role="status">{line}</p>}
+        : <p className="text-muted m-0" role="status">{line}</p>}
       {state === "all_must_work" && (
         <p className="m-0">
           <button type="button" className="secondary sm" onClick={() => setN(1)}>Make it 1 of {inputs}</button>

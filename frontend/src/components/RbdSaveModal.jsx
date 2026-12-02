@@ -26,7 +26,7 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
 
   const footer = (
     <>
-      <span className="hint">
+      <span className="text-muted sm">
         {asNew ? "A separate copy: this diagram stays as it was last saved." : "Saved RBDs can be embedded as sub-systems."}
       </span>
       <div className="row m-0">

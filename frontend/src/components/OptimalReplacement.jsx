@@ -96,7 +96,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
         <ModelPicker key={wanted || ""} label="Life model (non-repairable or degradation)" value={model} onChange={pickModel} preferSaved wanted={wanted} degradationModels
                      onSource={setSource} wt="repl-model" />
         {isRegression && (
-          <p className="hint">
+          <p className="text-muted">
             Pick a plain distribution — proportional-hazards models aren't
             supported here.
           </p>
@@ -130,10 +130,10 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
       {error && <Callout tone="danger">{error}</Callout>}
 
       {result && stale && (
-        <p className="hint" role="status">The inputs changed: Compute to update the answer below.</p>
+        <p className="text-muted" role="status">The inputs changed: Compute to update the answer below.</p>
       )}
       {result?.calendar && (
-        <p className="hint" data-testid="repl-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>
+        <p className="text-muted" data-testid="repl-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>
       )}
       {result && (
         <ReplacementResult

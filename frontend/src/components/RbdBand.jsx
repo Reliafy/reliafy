@@ -199,7 +199,7 @@ export function BandTargets({ band, unit, onChange }) {
           </button>
         </div>
       )}
-      <p className="muted-line m-0">
+      <p className="text-muted m-0">
         Every bound and interval comes from the same {formatCount(band.n_draws)} draws of the fitted models, in
         one run. A B-life gets a one-sided lower bound (at least this long, {pct(band.level)} sure), and so does a
         reliability (at least this likely to survive).

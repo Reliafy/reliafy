@@ -106,7 +106,7 @@ export default function OperatingContextCard({ positionId, state, onSaved }) {
   } else if (!text) {
     body = (
       <>
-        <p className="td-quiet">{CONTEXT_PROMPT}</p>
+        <p className="text-muted sm m-0">{CONTEXT_PROMPT}</p>
         <AddRow ref={startBtn} onClick={start}>Add the operating context</AddRow>
       </>
     );

@@ -215,7 +215,7 @@ export default function StrategyTracking() {
             )}
           />
           {selected.prediction?.method === "error" && (
-            <p className="muted-line">
+            <p className="text-muted">
               Not enough data to predict yet ({selected.prediction.detail}) — add
               more measurements below.
             </p>
@@ -264,7 +264,7 @@ export default function StrategyTracking() {
             </div>
           )}
           {(selected.read_only ?? selected.is_sample) && (
-            <p className="muted-line">{selected.is_sample ? "Sample items are read-only — register your own item to add measurements." : "This item is read-only in your workspace."}</p>
+            <p className="text-muted">{selected.is_sample ? "Sample items are read-only — register your own item to add measurements." : "This item is read-only in your workspace."}</p>
           )}
           {measureError && <Callout tone="danger">{measureError}</Callout>}
         </div>

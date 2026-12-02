@@ -198,14 +198,14 @@ export default function DegradationNewPage() {
   let nav;
   if (step === 1) {
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Cancel</button>
-      <span className="hint m-0">Pick a dataset and press <b>Use this dataset</b>, or upload a CSV or Excel file</span></>);
+      <span className="text-muted m-0">Pick a dataset and press <b>Use this dataset</b>, or upload a CSV or Excel file</span></>);
   } else {
     const editing = rd.editing || measEditing;
     const why = editing ? "First save or cancel the change to the reading."
       : !mappingValid ? "First settle what the reading lacks (above)."
         : thresholdBlocks ? "First enter the failure threshold." : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
-      {why && <span className="hint ds-next-why m-0" role="status">{why}</span>}
+      {why && <span className="text-muted ds-next-why m-0" role="status">{why}</span>}
       <button onClick={onFit} disabled={loading || !name.trim() || !!why}>
         {loading ? "Fitting…" : "Fit and save"}
       </button></>);
@@ -295,7 +295,7 @@ export default function DegradationNewPage() {
 
         {step === 2 && detail && (
           <>
-            <p className="muted-line mt-0">
+            <p className="text-muted mt-0">
               {sourceName} · {formatCount(csv?.n_rows ?? 0)} {hasPart ? "readings (its measurements)" : "rows"}
             </p>
             {!rd.editing && !measEditing && (
@@ -388,7 +388,7 @@ export default function DegradationNewPage() {
                 {select("Life distribution", distribution, setDistribution, options.distributions)}
                 {select("Population method", populationMethod, setPopulationMethod, options.population_methods)}
               </div>
-              <ul className="hint deg-advanced-notes">
+              <ul className="text-muted deg-advanced-notes">
                 <li><b>Life distribution</b>: the shape of the spread in when items reach the threshold.</li>
                 <li><b>Population method</b>: how the items' paths are pooled into one model for the whole population.</li>
               </ul>

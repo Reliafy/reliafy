@@ -95,7 +95,7 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
             </ul>
           </section>
         )}
-        {!choices.length ? <p className="hint">{none}</p> : (
+        {!choices.length ? <p className="text-muted">{none}</p> : (
           <>
             {choices.length > 1 && (
               <Tabs label="Strategies for this model" idPrefix="sp" value={tool.id} onChange={(id) => onHow?.(id)}

@@ -18,6 +18,7 @@ import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
 import { clockWords, parseRate, rateHint, rateLabel, rateText } from "../twoClocks.js";
 import { InlineError } from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The shape or spread a mean leaves open, in the words the Mean entry uses
 // (#299): a lognormal "takes mean + spread".
@@ -480,7 +481,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           })}
         </>
       ) : saved.length === 0 && !repairables.length && !degradations.length ? (
-        <p className="muted-line">No saved distribution models yet.</p>
+        <EmptyState inline>No saved distribution models yet.</EmptyState>
       ) : (
         <FieldOr grid={grid} label="Model">
           <Select
@@ -527,7 +528,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
       {children}
       {rbdBlock && source === "saved" && blockConversion(value, unit) && (
         // A model fitted in another unit of the diagram's kind: converted by the analysis.
-        <p className="muted-line">{`${blockConversion(value, unit).text}: the analysis converts its life to the diagram's unit.`}</p>
+        <p className="text-muted">{`${blockConversion(value, unit).text}: the analysis converts its life to the diagram's unit.`}</p>
       )}
       {source === "saved" && value?.kind === "two_clock" && (
         <>

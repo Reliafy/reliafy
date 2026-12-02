@@ -93,7 +93,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
           open={open} onToggle={setOpen} className="class-costs">
       {!key && read?.id ? (
         <form className="td-fit-form" onSubmit={giveClass} aria-label={`A class for ${name || read?.name || "this position"}`}>
-          <p className="td-quiet">
+          <p className="text-muted sm m-0">
             Costs are kept per class, so like positions share them. Give {name || read?.name || "this position"} a class first:
             what kind of part goes in it. A failure mode's own costs go on the RCM tab.
           </p>
@@ -106,7 +106,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
           </div>
         </form>
       ) : !key ? (
-        <p className="td-quiet">
+        <p className="text-muted sm m-0">
           Costs are kept per class, so like positions share them. Give {name || read?.name || "this position"} a class
           first; a failure mode's own costs go on the RCM tab.
         </p>
@@ -116,13 +116,13 @@ export default function ClassCosts({ position = null, positionId = null, designR
         <Loading inline as="p" label="Reading the costs…" />
       ) : (
         <form className="td-fit-form" onSubmit={save} aria-label={`Costs of a ${label}`}>
-          <p className="td-quiet">Kept on the class {label}: every position of it shares them. A failure mode's own costs (RCM tab) win.</p>
+          <p className="text-muted sm m-0">Kept on the class {label}: every position of it shares them. A failure mode's own costs (RCM tab) win.</p>
           {field("failure_cost", "A failure costs to put right", "Repair, parts and any damage.")}
           {field("planned_cost", "A planned replacement costs", "Changed before it fails, as planned.")}
           {field("downtime_hours", "A failure keeps it out of use (hours)", null, true)}
           {field("downtime_rate", "An hour out of use costs", null, true)}
           {(problem || said) && (
-            <p className={problem || said?.error ? "field-error" : "td-quiet"} role={problem || said?.error ? "alert" : "status"}>
+            <p className={problem || said?.error ? "field-error" : "text-muted sm m-0"} role={problem || said?.error ? "alert" : "status"}>
               {problem || said.text}
             </p>
           )}

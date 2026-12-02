@@ -114,7 +114,7 @@ function ModesAside({ result, onGroups }) {
                  ariaLabel: `By ${gray.group_column}: ${gray.results.some((r) => r.significant) ? "differs" : "no clear difference"}. Open Diagnostics`,
                },
              ]}>
-        {gray && !gray.available && <p className="mf-note cr-note">{gray.reason}</p>}
+        {gray && !gray.available && <p className="text-muted xs cr-note mf-pad">{gray.reason}</p>}
       </Panel>
       <div className="life-reading">
         <div className="life-reading-title">{causes.length > 1 && top ? `${cap(top.name)} leads` : "Reading"}</div>
@@ -163,7 +163,7 @@ function EliminatedCard({ result }) {
                bound: r.lower != null ? boundText({ lo: at(r.lower, unit), level: r.confidence ?? 0.9, side: "lower" }) : null,
              })),
            ]}>
-      <p className="mf-note">
+      <p className="text-muted sm mf-pad">
         &ldquo;As now&rdquo; is read off the curves with no distribution assumed. Each &ldquo;No …&rdquo; is a Weibull
         fitted to the other modes&apos; failures, with the eliminated mode&apos;s failures counted as still running at
         the time they failed. They assume the modes act independently: fixing one doesn&apos;t change how the others wear.
@@ -238,13 +238,13 @@ function EffectsTab({ result, name }) {
             </ul>
           </ScrollCard>
           <Panel mode="inline" compact className="mf-flex-none" title="Reading the ratios">
-            <p className="mf-note">
+            <p className="text-muted sm mf-pad">
               {reg.model === "Cox"
                 ? "A ratio multiplies the failure rate from that mode, among units still running."
                 : "A ratio multiplies the chance of failing from that mode, with the other modes acting."}{" "}
               Above 1 the mode comes sooner; below 1, later.
             </p>
-            {failed && <p className="mf-note cr-warn">The fit has no finite maximum: these ratios aren&apos;t estimates.</p>}
+            {failed && <p className="text-muted sm cr-warn mf-pad">The fit has no finite maximum: these ratios aren&apos;t estimates.</p>}
           </Panel>
         </>
       )}
@@ -504,8 +504,8 @@ function RegressionCheck({ reg }) {
                verdict={ok
                  ? `The fit found its maximum${notes.length ? ", with a note from the fit" : ""}.`
                  : "The fit has no finite maximum: the ratios on Effects aren't estimates."}>
-      {reg.aic != null && <p className="muted-line">AIC {formatNumber(reg.aic, { sig: 5 })}</p>}
-      {notes.map((w) => <p className="muted-line" key={w}>{w}</p>)}
+      {reg.aic != null && <p className="text-muted">AIC {formatNumber(reg.aic, { sig: 5 })}</p>}
+      {notes.map((w) => <p className="text-muted" key={w}>{w}</p>)}
     </CheckCard>
   );
 }
@@ -530,7 +530,7 @@ function CrDiagnostics({ result, name }) {
                    result.last_failure != null && { key: "last", label: "Last failure", value: at(result.last_failure, unit) },
                  ]} />
           <Panel mode="inline" compact className="mf-flex-none" title="About these checks">
-            <p className="mf-note">
+            <p className="text-muted sm mf-pad">
               No distribution is assumed, so there is no fit to test: each curve is the data&apos;s own. These checks
               say how much data stands behind each curve
               {result.gray ? " and whether the groups differ" : ""}.
@@ -673,11 +673,11 @@ function CrDataTab({ result, datasetId }) {
             </ScrollCard>
           ) : (
             <Panel mode="inline" compact className="mf-flex-none" title="Parameters">
-              <p className="mf-note">None: the curves assume no distribution, so there are no fitted parameters.</p>
+              <p className="text-muted sm mf-pad">None: the curves assume no distribution, so there are no fitted parameters.</p>
             </Panel>
           )}
           <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
-            {howNotes(result).map((t) => <p className="mf-note" key={t}>{t}</p>)}
+            {howNotes(result).map((t) => <p className="text-muted sm mf-pad" key={t}>{t}</p>)}
           </Panel>
         </>
       )}

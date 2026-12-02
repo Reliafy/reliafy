@@ -62,7 +62,7 @@ function serverPreview(up) {
     <>
       <PreviewTable columns={cols.columns} rows={cols.preview.slice(0, 5)} types={types} />
       {notes.length > 0 && (
-        <ul className="hint ds-number-notes" aria-label="How the numbers were read">
+        <ul className="text-muted ds-number-notes" aria-label="How the numbers were read">
           {notes.map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
@@ -236,7 +236,7 @@ export default function NewDatasetModal({
   const readingBox = (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
       <div className="ds-section-h">How the columns are read for modelling</div>
-      <p className="hint m-0">
+      <p className="text-muted m-0">
         Checked once, here: every model built from this dataset reads it this way. You can change it later.
       </p>
       {up.loading && !reading && <Loading inline as="p" label="Reading the columns…" />}
@@ -247,7 +247,7 @@ export default function NewDatasetModal({
                        onLeaveOut={readings ? null : leaveOutBlank} />
       )}
       {leftOut && (
-        <p className="muted-line" role="status">
+        <p className="text-muted" role="status">
           ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with no value in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
         </p>
       )}
@@ -406,7 +406,7 @@ export default function NewDatasetModal({
   ) : split.active ? (
     <>
       {(split.waitingFor || readingWait) && (
-        <span className="hint ds-next-why m-0" role="status">{split.waitingFor || readingWait}</span>
+        <span className="text-muted ds-next-why m-0" role="status">{split.waitingFor || readingWait}</span>
       )}
       <button className="ds-foot-primary" onClick={onSaveSplit}
               disabled={!split.canSave || !!readingWait || (libraryChoice && !libraryChoiceReady(library))}>{split.saveLabel}</button>
@@ -417,9 +417,9 @@ export default function NewDatasetModal({
     <>
       {enter && <button className="secondary" onClick={() => go("upload")} disabled={busy}>Back</button>}
       {needsReading && readingWait && (step === "upload" ? !!picked : true) && (
-        <span className="hint ds-next-why m-0" role="status">{readingWait}</span>
+        <span className="text-muted ds-next-why m-0" role="status">{readingWait}</span>
       )}
-      {typedWait && <span className="hint ds-next-why m-0">{typedWait}</span>}
+      {typedWait && <span className="text-muted ds-next-why m-0">{typedWait}</span>}
       <button className="ds-foot-primary" onClick={run} disabled={!valid || busy}>
         {busy ? "Creating…" : "Create dataset"}
       </button>
@@ -432,7 +432,7 @@ export default function NewDatasetModal({
           summary={partHasData(measurements) ? "Readings added" : ""}
           open={measOpen ?? partHasData(measurements)} onToggle={setMeasOpen}>
       <div className="ds-more-body">
-        <p className="hint m-0">{PART_WORDS.measurements.hint}</p>
+        <p className="text-muted m-0">{PART_WORDS.measurements.hint}</p>
         <DatasetPartInput value={measurements} onChange={setMeasurements} label="readings"
                           placeholder={PART_WORDS.measurements.placeholder} disabled={busy} />
       </div>
@@ -570,9 +570,9 @@ export default function NewDatasetModal({
                 <div>
                   <div className="ds-section-h">Preview · {preview.nRows} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</div>
                   {serverPreview(up) || <PreviewTable columns={preview.columns} rows={preview.preview} />}
-                  {preview.nCols === 1 && <p className="hint">Only one column detected — separate columns with commas or tabs.</p>}
+                  {preview.nCols === 1 && <p className="text-muted">Only one column detected — separate columns with commas or tabs.</p>}
                 </div>
-              ) : text.trim() ? <p className="hint">Add a header row and at least one data row.</p> : null}
+              ) : text.trim() ? <p className="text-muted">Add a header row and at least one data row.</p> : null}
               {noHeaderBox(false)}
               {readingBox}
               {libraryBox}
@@ -580,7 +580,7 @@ export default function NewDatasetModal({
             </>
           ) : (
             <div className="ds-form">
-              <p className="muted-line m-0">
+              <p className="text-muted m-0">
                 One value per unit, separated by commas.
               </p>
               <ListField f="x" v={vals.x} onChange={setVal} disabled={fieldDisabled("x")}
@@ -605,7 +605,7 @@ export default function NewDatasetModal({
                 </div>
               </Fold>
               {hasValue && !lengthsMatch && (
-                <p className="hint">Each list needs one value per unit: {rowCount} here.</p>
+                <p className="text-muted">Each list needs one value per unit: {rowCount} here.</p>
               )}
               {libraryBox}
               {measurementsBox}

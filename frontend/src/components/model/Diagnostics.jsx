@@ -47,8 +47,8 @@ export function FitStatsCard({ gof, n, note, extra = [] }) {
              })),
              n != null && { key: "n", label: "Observations", value: formatCount(Number(n)) },
            ]}>
-      {!rows.length && <p className="mf-note">No fit statistics for this model.</p>}
-      <p className="mf-note">
+      {!rows.length && <p className="text-muted sm mf-pad">No fit statistics for this model.</p>}
+      <p className="text-muted sm mf-pad">
         {note ? `${note} ` : ""}These only mean something beside another model fitted to the same data.
       </p>
     </Panel>
@@ -125,7 +125,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
   return (
     <CheckCard question={question} term={`${label} ranking`} tone={tone} verdict={verdict}
                footer={rows.length > 0 && (
-                 <p className="muted-line">
+                 <p className="text-muted">
                    Lower {label} is better; under 2 apart, the data can't tell two models apart.
                    {onPick ? " Pick a name to fit that one instead." : ""}
                  </p>
@@ -160,20 +160,20 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
         </table>
       )}
       {hasAd && (
-        <p className="muted-line">
+        <p className="text-muted">
           A-D: each candidate's Anderson-Darling statistic, how far the data sit from its curve (lower is closer).
           Whether this model fits at all is the goodness-of-fit test below.
         </p>
       )}
       {selection?.failed?.length > 0 && (showReasons ? (
-        <ul className="muted-line compare-notes">
+        <ul className="text-muted compare-notes">
           {selection.failed.map((f) => <li key={f.id || f.name}>Couldn&rsquo;t fit {f.name}: {f.reason}.</li>)}
         </ul>
       ) : (
-        <p className="muted-line">Couldn't fit: {selection.failed.map((f) => f.name).join(", ")}.</p>
+        <p className="text-muted">Couldn't fit: {selection.failed.map((f) => f.name).join(", ")}.</p>
       ))}
       {showReasons && selection?.left_out?.length > 0 && (
-        <ul className="muted-line compare-notes">
+        <ul className="text-muted compare-notes">
           {selection.left_out.map((f) => <li key={f.id || f.name}>Not ranked, {f.name}: {f.reason}.</li>)}
         </ul>
       )}
@@ -195,7 +195,7 @@ function WarningCard({ result }) {
 // ---- Non-repairable: a distribution or a mixture -------------------------------
 
 function noPoints() {
-  return <p className="muted-line">Not stored with this model: refit it (⋯ › Edit fit) to see this check.</p>;
+  return <p className="text-muted">Not stored with this model: refit it (⋯ › Edit fit) to see this check.</p>;
 }
 
 function CurveOverData({ result, name }) {
@@ -258,7 +258,7 @@ function GofTestCheck({ result, modelId }) {
                verdict={p != null ? `p-value ${p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })}: data drawn from this model sit this far off ${p < 0.01 ? "1 time in 100 or less" : `about ${Math.round(p * 100)} times in 100`}.` : null}>
       {test ? <FitTest test={test} bare gof={gof} />
         : legacy ? <PValueButton gof={legacy} />
-        : <p className="muted-line">No test for this fit.</p>}
+        : <p className="text-muted">No test for this fit.</p>}
     </CheckCard>
   );
 }
@@ -305,7 +305,7 @@ function FlexibleDiagnostics({ result, name, compare, modelId }) {
                 download={`${name || result.distribution} — hazard rate`}
                 layout={{ ...SMALL, showlegend: false, xaxis: tAxis(result.unit),
                           yaxis: { title: { text: "Hazard rate, h(t)" }, rangemode: "tozero" } }} />
-        ) : <p className="muted-line">This model gives no hazard rate.</p>}
+        ) : <p className="text-muted">This model gives no hazard rate.</p>}
       </CheckCard>
     </ChecksGrid>
   );
@@ -370,7 +370,7 @@ function ResidualChecks({ result, name }) {
   const [which, setWhich] = useState(0);
   const u = result.unit ? ` (${unitInText(result.unit)})` : "";
   const dots = (color) => ({ type: "scatter", mode: "markers", marker: { size: 4, color, opacity: 0.55 }, hoverinfo: "x+y" });
-  const empty = (text) => <p className="muted-line">{text}</p>;
+  const empty = (text) => <p className="text-muted">{text}</p>;
   const body = (draw) => (loading ? empty("Computing the residuals…")
     : error ? empty(`Couldn't load the residuals: ${error}`)
     : !res ? empty("No residuals for this model.")
@@ -438,7 +438,7 @@ function ModelChecksCard({ checks }) {
     <CheckCard question="Do the model's own assumptions hold?" term="model checks" tone={tone}
                verdict={checks.reading}
                footer={checks.advice?.length > 0 && (
-                 <ul className="muted-line model-checks-advice">
+                 <ul className="text-muted model-checks-advice">
                    {checks.advice.map((a) => <li key={a.check}><b>{a.title}.</b> {a.text}</li>)}
                  </ul>
                )}>
@@ -485,9 +485,9 @@ function AccuracyChecks({ result, modelId }) {
     <>
       <CheckCard question="Does it put units in the right order?" term="Harrell's C" tone={RATING_TONE[c.rating]}
                  verdict={c.reading}
-                 footer={(v.note || v.sample_note) && <p className="muted-line">{v.note} {v.sample_note || ""}</p>}>
+                 footer={(v.note || v.sample_note) && <p className="text-muted">{v.note} {v.sample_note || ""}</p>}>
         <p className="mf-big-number">{n2(c.value)}</p>
-        <p className="muted-line">0.5 is a coin toss, 1 is perfect.</p>
+        <p className="text-muted">0.5 is a coin toss, 1 is perfect.</p>
       </CheckCard>
       <CheckCard question="How far off are its predictions?" term="integrated Brier score"
                  tone={b ? (b.model < b.baseline ? "good" : "caveat") : undefined}
@@ -495,7 +495,7 @@ function AccuracyChecks({ result, modelId }) {
         {b && (
           <>
             <p className="mf-big-number">{n3(b.model)}</p>
-            <p className="muted-line">
+            <p className="text-muted">
               {n3(b.baseline)} with one survival curve for every unit (no covariates). Lower is better; from{" "}
               {time(b.from)} to {time(b.to)}{u}.
             </p>
@@ -509,7 +509,7 @@ function AccuracyChecks({ result, modelId }) {
                               marker: { color: COLORWAY[0] }, hovertemplate: "%{x}: %{y:.2f}<extra></extra>" }]}
                 layout={{ ...SMALL, showlegend: false, yaxis: { range: [0, 1], title: { text: "AUC" } },
                           xaxis: { type: "category" }, shapes: [referenceShape({ y: 0.5, line: { dash: "dot" } })] }} />
-        ) : <p className="muted-line">Not available for this model.</p>}
+        ) : <p className="text-muted">Not available for this model.</p>}
       </CheckCard>
     </>
   );
@@ -571,7 +571,7 @@ export function JointDiagnostics({ results, name, PathChart }) {
           <FitStatsCard gof={extra} n={r.n_items} />
           {(r.notes || []).length > 0 && (
             <Panel mode="inline" compact title="Notes">
-              {r.notes.map((n) => <p className="mf-note" key={n}>{n}</p>)}
+              {r.notes.map((n) => <p className="text-muted sm mf-pad" key={n}>{n}</p>)}
             </Panel>
           )}
         </>

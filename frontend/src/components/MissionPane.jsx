@@ -28,6 +28,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatBound, formatRange, roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The diagram loads only when "Show the RBD" asks for it (React Flow is large).
 const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
@@ -57,7 +58,7 @@ function DesignLinks({ detail }) {
   if (d) {
     const href = d.rbd_id ? missionHref({ top: d.top_position_id, position: d.position_id, rbdId: d.rbd_id }) : null;
     return (
-      <p className="rim-tquiet mission-on">
+      <p className="text-muted sm mission-on wrap-anywhere">
         From the design&apos;s mission{d.product ? <> on <b>{d.product}</b></> : null}
         {href ? <> (<Link to={href}>open it</Link>)</> : " (since deleted)"}.{" "}
         {detail.follows_design
@@ -69,7 +70,7 @@ function DesignLinks({ detail }) {
   const rows = detail?.built_copies || [];
   if (!rows.length) return null;
   return (
-    <p className="rim-tquiet mission-on">
+    <p className="text-muted sm mission-on wrap-anywhere">
       Flown on the items built from this design, each from its own ages:{" "}
       {rows.map((r, i) => (
         <span key={r.rbd_id}>{i ? ", " : ""}<Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></span>
@@ -347,7 +348,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           <TextInput value={name} maxLength={80} disabled={readOnly}
                      onChange={(e) => { setName(e.target.value); setDirty(true); onDirty?.(true); }} />
         </Field>
-        <p className="rim-tquiet mission-on">
+        <p className="text-muted sm mission-on wrap-anywhere">
           Covers <b>{position.name}</b> and what&apos;s inside it, nothing above it. Runs on <b>{detail.rbd.name}</b>
           {onOpenRbd ? <> (<button type="button" className="link" onClick={onOpenRbd}>open it</button>)</> : null}
           : {rows.length} phase{rows.length === 1 ? "" : "s"}, {shownLength(total)} in all
@@ -374,7 +375,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             )}
           </div>
         )}
-        {!setupOn && !simple && <p className="rim-tquiet">This mission is stored on a shared RBD: its start and calendar are set on missions with an RBD of their own.</p>}
+        {!setupOn && !simple && <p className="text-muted sm wrap-anywhere m-0">This mission is stored on a shared RBD: its start and calendar are set on missions with an RBD of their own.</p>}
       </section>
       {(detail.series_warning || result?.series_warning) && (
         <section className="mission-ph mission-series" role="note" aria-label="Blocks placed in series">
@@ -394,7 +395,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       </section>
       <section className="mission-sec" aria-labelledby="mission-phases-h">
         <h3 className="mission-k" id="mission-phases-h">Phases</h3>
-        {rows.length === 0 ? <p className="rim-tquiet">No phases yet. Add the first: a start-up, steady running, a peak…</p> : (
+        {rows.length === 0 ? <EmptyState inline>No phases yet. Add the first: a start-up, steady running, a peak…</EmptyState> : (
           <div className="maint-scroll mission-phase-scroll">
             <table className="table table-compact">
               <thead>
@@ -471,7 +472,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       <section className="mission-sec" aria-labelledby="phase-covs-h">
         <h3 className="mission-k" id="phase-covs-h">Covariates in this phase</h3>
         {atCovs.length === 0 ? (
-          <p className="rim-tquiet">No block in this RBD has use or environment covariates left open: each block keeps one life model.</p>
+          <p className="text-muted sm wrap-anywhere m-0">No block in this RBD has use or environment covariates left open: each block keeps one life model.</p>
         ) : (
           <PhaseCovariateList key={atRow.key} rows={atCovs} phase={atRow} idPrefix={`mp-${atRow.key}`} readOnly={readOnly} unit={unit}
                               onChange={(next) => patch(atRow.key, next)} />
@@ -479,7 +480,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       </section>
       <section className="mission-sec" aria-labelledby="phase-result-h">
         <h3 className="mission-k" id="phase-result-h">Result</h3>
-        {dirty ? <p className="rim-tquiet" role="status"><Chip tone="warning">Not yet worked out with your phases</Chip> Save (or Calculate) to work it out with your changes.</p>
+        {dirty ? <p className="text-muted sm wrap-anywhere m-0" role="status"><Chip tone="warning">Not yet worked out with your phases</Chip> Save (or Calculate) to work it out with your changes.</p>
           : atRes?.waiting ? <Chip tone="warning">Needs values: {phaseNeeds(atCovs).join(", ")}</Chip>
           : atRes ? (
             <dl className="mission-phase-result-list">
@@ -487,7 +488,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               <div><dt>Still going</dt><dd><b>{pct(atRes.reliability_at_end)}</b> <span className="mission-sub">at its end, from the mission's start</span></dd></div>
               {atRes.weakest && <div><dt>Weakest block</dt><dd><b>{atRes.weakest.label}</b> <span className="mission-sub">{fmt(atRes.weakest.share * 100)}% of this phase's failures{driversText(atRes) ? `; also ${driversText(atRes)}` : ""}</span></dd></div>}
             </dl>
-          ) : <p className="rim-tquiet">{calc.busy ? "Working it out…" : "Calculate to work it out."}</p>}
+          ) : <p className="text-muted sm wrap-anywhere m-0">{calc.busy ? "Working it out…" : "Calculate to work it out."}</p>}
       </section>
       <nav className="mission-phase-nav" aria-label="Phases">
         <button type="button" className="secondary sm" disabled={ai <= 0} onClick={() => setAt(ai - 1)}>‹ Previous phase</button>
@@ -534,7 +535,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                 </button>
               )}
             </div>
-            {readOnly && <p className="rim-tquiet">This RBD isn't yours to change: you can work its missions out, not edit them.</p>}
+            {readOnly && <p className="text-muted sm wrap-anywhere m-0">This RBD isn't yours to change: you can work its missions out, not edit them.</p>}
           </>
         )}
         {detail && !answersMode && (
@@ -545,12 +546,12 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                            onChange={(e) => { setName(e.target.value); setDirty(true); onDirty?.(true); }} />
               </Field>
               {lengthOnly ? (
-                <p className="rim-tquiet mission-on">
+                <p className="text-muted sm mission-on wrap-anywhere">
                   Runs on <b>{detail.rbd.name}</b>{u ? `, in ${u}` : ""}: the chance its item lasts the mission&apos;s length from the age it starts at.{" "}
                   <ShowMe help={{ guide: "missions-and-phases" }}>Read the guide</ShowMe>
                 </p>
               ) : (
-              <p className="rim-tquiet mission-on">
+              <p className="text-muted sm mission-on wrap-anywhere">
                 Runs on <b>{detail.rbd.name}</b>{onOpenRbd ? <> (<button type="button" className="link" onClick={onOpenRbd}>open it</button>)</> : null}{u ? `, in ${u}` : ""}: {rows.length} phase{rows.length === 1 ? "" : "s"},{" "}
                 {lengthText(total, unit)} in all. The blocks age through the whole mission (a spare idle on standby only as fast as its setting): wear in one phase stays for the next.{" "}
                 <ShowMe help={{ guide: "missions-and-phases" }}>Read the guide</ShowMe>
@@ -581,7 +582,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                                    invalid={startBad && tried ? true : undefined} onChange={(text) => pickStart({ age: text })} />
                   )}
                   {start.mode === "now" && !fitted && (
-                    <span className="rim-tquiet">{detail?.age_now?.reason ? `Its age can't be read (${detail.age_now.reason}), so it's worked out from new.` : "Its age can't be read here, so it's worked out from new."}</span>
+                    <span className="text-muted sm wrap-anywhere">{detail?.age_now?.reason ? `Its age can't be read (${detail.age_now.reason}), so it's worked out from new.` : "Its age can't be read here, so it's worked out from new."}</span>
                   )}
                 </div>
               </section>
@@ -670,7 +671,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                         <section aria-label={`Covariates in ${row.name || `phase ${i + 1}`}`}>
                           <h4 className="mission-k">Covariates in this phase</h4>
                           {covs.length === 0 ? (
-                            <p className="rim-tquiet">No block in this RBD has use or environment covariates left open: each block keeps one life model.</p>
+                            <p className="text-muted sm wrap-anywhere m-0">No block in this RBD has use or environment covariates left open: each block keeps one life model.</p>
                           ) : (
                             <PhaseCovariates rows={covs} phase={row} idPrefix={`mp-${row.key}`} readOnly={readOnly}
                                              onChange={(next) => patch(row.key, next)} />
@@ -689,14 +690,14 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                         {shown === row.key && (
                           graph ? (
                             <figure className="mission-rbd">
-                              <Suspense fallback={<p className="rim-tquiet">Drawing the RBD…</p>}>
+                              <Suspense fallback={<p className="text-muted sm wrap-anywhere m-0">Drawing the RBD…</p>}>
                                 <RbdDiagramView graph={graph} dim={fadedIn(row)} label={`The RBD in ${row.name}: faded blocks aren't needed or are standing by`} />
                               </Suspense>
-                              <figcaption className="rim-tquiet">
+                              <figcaption className="text-muted sm wrap-anywhere m-0">
                                 {fadedIn(row).size ? "Faded blocks aren't needed in this phase (they still age) or stand by (they don't)." : "Every block runs in this phase."}
                               </figcaption>
                             </figure>
-                          ) : <p className="rim-tquiet">Drawing the RBD…</p>
+                          ) : <p className="text-muted sm wrap-anywhere m-0">Drawing the RBD…</p>
                         )}
                       </div>
                     )}
@@ -705,7 +706,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               })}
             </ol>
             )}
-            {rows.length === 0 && !lengthOnly && <p className="rim-tquiet">No phases yet. Add the first: a start-up, steady running, a peak…</p>}
+            {rows.length === 0 && !lengthOnly && <EmptyState inline>No phases yet. Add the first: a start-up, steady running, a peak…</EmptyState>}
 
             {tried && errors.length > 0 && (
               <InlineError as="ul">{errors.map((e) => <li key={e}>{e}</li>)}</InlineError>
@@ -731,7 +732,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                 </button>
               )}
             </div>
-            {readOnly && <p className="rim-tquiet">This RBD isn't yours to change: you can work its missions out, not edit them.</p>}
+            {readOnly && <p className="text-muted sm wrap-anywhere m-0">This RBD isn't yours to change: you can work its missions out, not edit them.</p>}
           </>
         )}
       </div>
@@ -824,14 +825,14 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
                                 </Select>
                               </Field>
                             )} />
-              <p className="rim-tquiet mission-form-note">
+              <p className="text-muted sm mission-form-note wrap-anywhere">
                 A mission is a saved what-if: this system run through phases. It starts as one phase of this length; add phases,
                 their covariates and the blocks each needs once it&apos;s made. It uses the current maintenance plan.{" "}
                 <ShowMe help={{ guide: "missions" }}>Read the guide</ShowMe>
               </p>
             </>
           ) : (
-          <p className="rim-tquiet">
+          <p className="text-muted sm wrap-anywhere m-0">
             A mission is the system run through phases, each with its own length and the blocks it needs.{" "}
             {on ? <>Adding it makes an RBD of its own from {on}, named after the mission; you then give it its phases.</>
               : <>Adding it builds an RBD of its own from what&apos;s inside {position.name}, named after the mission; you then give it its phases.</>}{" "}
@@ -855,7 +856,7 @@ function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, sim
   if (error && pro) return <MissionProNote message={error} />;
   if (error) return <p className="field-error" role="alert">{error}</p>;
   if (!result) {
-    return <p className="rim-tquiet mission-wait" role="status">{busy ? "Working the mission out…" : stale ? <><Chip tone="warning">Not yet worked out with your phases</Chip> Calculate to work it out with your changes.</>
+    return <p className="text-muted sm mission-wait wrap-anywhere" role="status">{busy ? "Working the mission out…" : stale ? <><Chip tone="warning">Not yet worked out with your phases</Chip> Calculate to work it out with your changes.</>
       : simple && !total ? "Give the mission its length, then Calculate." : "Calculate to work out the chance the mission completes."}</p>;
   }
   const lb = result.lower_bound;
@@ -924,7 +925,7 @@ function MissionPlaceholders({ result, readOnly, onOpenRbd, onLeaveOut }) {
   if (!ph) {
     if (!out.length) return null;
     return (
-      <p className="rim-tquiet mission-ph-out" role="note">
+      <p className="text-muted sm mission-ph-out wrap-anywhere" role="note">
         {out.join(", ")} {out.length === 1 ? "has" : "have"} no model and {out.length === 1 ? "is" : "are"} left out of this mission (Not needed in every phase), so the result doesn't rest on {out.length === 1 ? "it" : "them"}.
       </p>
     );

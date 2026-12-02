@@ -37,7 +37,7 @@ export default function StrategyReplacement() {
     return () => { live = false; };
   }, [fromKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const fromLine = from && (
-    <p className="hint" role="note" data-testid="repl-from">
+    <p className="text-muted" role="note" data-testid="repl-from">
       {start.error ? `Couldn't fill it in from the Explorer: ${start.error}`
         : !start.data ? "Filling it in from the Explorer…"
           : <>From: <Link to={start.data.from.link}>{start.data.from.path || start.data.from.name}</Link>

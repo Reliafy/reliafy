@@ -191,7 +191,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
     return (
       <div className="compare-dists">
         <h3 className="compare-dists-title">Compare distributions</h3>
-        <p className="muted-line">Fit every distribution to the same data and rank them by AIC.</p>
+        <p className="text-muted">Fit every distribution to the same data and rank them by AIC.</p>
         <button type="button" className="secondary" onClick={run} disabled={busy}>
           {busy ? "Comparing…" : "Compare with other distributions"}
         </button>
@@ -212,7 +212,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
     <div className="compare-dists">
       {title && <h3 className="compare-dists-title">{title}</h3>}
       <p className="compare-sentence">{bestFitSentence(rows)}</p>
-      {selection.summary && <p className="muted-line">{selection.summary}</p>}
+      {selection.summary && <p className="text-muted">{selection.summary}</p>}
       <ScrollCue className="rs-table-wrap">
         <table className="table table-compact table-numbers">
           <thead>
@@ -250,19 +250,19 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
           </tbody>
         </table>
       </ScrollCue>
-      <p className="muted-line">
+      <p className="text-muted">
         Lower {label} is better.{key === "neg_ll" ? "" : ` Under 2 apart, the data can't tell two ${nameHeading === "Distribution" ? "distributions" : "models"} apart.`}
         {hasAd ? " AIC only ranks the distributions; Anderson-Darling says how far each sits from the data (lower is closer), and Goodness of fit gives this fit's p-value." : ""}
         {onPick ? " Pick a name to fit that one instead." : ""}
       </p>
-      {(selection.guidance || []).map((g) => <p key={g} className="muted-line compare-guidance">{g}</p>)}
+      {(selection.guidance || []).map((g) => <p key={g} className="text-muted compare-guidance">{g}</p>)}
       {selection.failed?.length > 0 && (
-        <p className="muted-line">
+        <p className="text-muted">
           Couldn't fit: {selection.failed.map((f) => (f.reason ? `${f.name} (${f.reason})` : f.name)).join("; ")}.
         </p>
       )}
       {selection.left_out?.length > 0 && (
-        <p className="muted-line">
+        <p className="text-muted">
           Not ranked: {selection.left_out.map((f) => `${f.name} (${f.reason})`).join("; ")}.
         </p>
       )}
