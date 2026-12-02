@@ -17,7 +17,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 ## Detail panels and card sections: `in progress`
 
-- **Use:** `Panel` (see [`components/panel.md`](components/panel.md), added in its own change).
+- **Use:** `Panel` (built; see [`components/panel.md`](components/panel.md)). The remaining detail panels and card sections move onto it.
 - **Retire:** hand-built detail-panel heads, key-fact grids and card sections.
 
 ## The jobs
@@ -54,8 +54,8 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 ### 6. Number, unit and bound formatting: `planned` (priority 1, correctness)
 
-- **Use:** `format.js` for every number shown (`formatNumber`, `formatPercent`, `formatChanceSig`, `formatWithUnit`, …), in its one locale; `levels.js` for the level (`LEVEL_TEXT`, `levelPct`, `ciPct`, `ruleBound`). Two helpers are planned in `format.js`: `formatBound(value, {lower, upper}, {side, level, unit})` and `formatRange(lo, hi, fmt)`, which write the one bound wording in the README.
-- **Retire:** direct `toPrecision(` calls; the local `sig`, `fmt`, `fmtT`, `fmtLife`, `num` helpers (about 40); every `toLocaleString` with "en-AU", "en-GB", "en-US" or no locale at all (a German browser shows "1.234" for one thousand two hundred and thirty-four); hard-coded "90%" where `LEVEL_TEXT` exists; the other bound wordings ("X (90% two-sided A–B)", "(≥ X at 90%, one-sided)", "X (two-sided A–B)", …).
+- **Use:** `format.js` for every number shown (`formatNumber`, `formatPercent`, `formatChanceSig`, `formatWithUnit`, …), in its one locale; `levels.js` for the level (`LEVEL_TEXT`, `levelPct`, `ciPct`, `ruleBound`). Two helpers are planned in `format.js`: `formatBound(value, {lower, upper}, {side, level, unit})` and `formatRange(lo, hi, fmt)`, which write the README's two bound layouts (the row form in `Panel` fact rows and table cells, the sentence form everywhere else). `formatBound` takes over from `Panel`'s `boundText`.
+- **Retire:** direct `toPrecision(` calls; the local `sig`, `fmt`, `fmtT`, `fmtLife`, `num` helpers (about 40); every `toLocaleString` with "en-AU", "en-GB", "en-US" or no locale at all (a German browser shows "1.234" for one thousand two hundred and thirty-four); hard-coded "90%" where `LEVEL_TEXT` exists; every other bound wording ("X (90% two-sided A–B)", "(≥ X at 90%, one-sided)", "X (two-sided A–B)", …).
 - **Size:** medium.
 
 ### 7. Muted text: `planned` (priority 5)
