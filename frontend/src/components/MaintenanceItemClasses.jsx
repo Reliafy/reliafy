@@ -23,6 +23,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // ---- pickers ---------------------------------------------------------------------------
 
@@ -102,22 +103,22 @@ export function ItemKindCard({ item, kinds, onChanged }) {
       <dl className="maint-plate">
         <dt>Item class</dt>
         <dd>{item.item_class ? <>{item.item_class.display}
-          {viaText(item.item_class.via) && <span className="lib-date"> ({viaText(item.item_class.via)})</span>}</> : "—"}</dd>
+          {viaText(item.item_class.via) && <span className="text-muted"> ({viaText(item.item_class.via)})</span>}</> : "—"}</dd>
         <dt>Model (part)</dt>
         <dd>{item.part ? <Link to={partsPath()}>{item.part.part_number}</Link> : "—"}
-          {item.part && <span className="lib-date"> · {item.part.name}</span>}</dd>
+          {item.part && <span className="text-muted"> · {item.part.name}</span>}</dd>
         <dt>Manufacturer</dt>
         <dd>{item.manufacturer_entry ? <>{item.manufacturer_entry.name}
-          {viaText(item.manufacturer_entry.via) && <span className="lib-date"> ({viaText(item.manufacturer_entry.via)})</span>}</>
-          : <span className="lib-date">{item.manufacturer ? `“${item.manufacturer}”, not linked to the register` : "—"}</span>}</dd>
+          {viaText(item.manufacturer_entry.via) && <span className="text-muted"> ({viaText(item.manufacturer_entry.via)})</span>}</>
+          : <span className="text-muted">{item.manufacturer ? `“${item.manufacturer}”, not linked to the register` : "—"}</span>}</dd>
         {item.attributes.map((a) => (
           <Fragment key={a.name}><dt>{a.name}</dt><dd>{attributeValueText(a)}</dd></Fragment>
         ))}
         {other.map(([k, v]) => (
-          <Fragment key={k}><dt>{k}</dt><dd>{String(v)} <span className="lib-date">(not an attribute of its class now)</span></dd></Fragment>
+          <Fragment key={k}><dt>{k}</dt><dd>{String(v)} <span className="text-muted">(not an attribute of its class now)</span></dd></Fragment>
         ))}
       </dl>
-      {item.item_class && item.attributes.length === 0 && <p className="lib-date">Its class has no attributes yet.</p>}
+      {item.item_class && item.attributes.length === 0 && <EmptyState inline>Its class has no attributes yet.</EmptyState>}
       {modal === "kind" && <ItemKindModal item={item} kinds={kinds} onClose={() => setModal(null)}
                                           onDone={(d) => { setModal(null); onChanged(d); }} />}
       {modal === "values" && <AttributesModal item={item} onClose={() => setModal(null)}
@@ -184,12 +185,12 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
           {makeError && <p className="field-error" role="alert">{makeError}</p>}
         </div>
       )}
-      <p className="lib-date">Failure and replacement costs are kept on its position&apos;s class: set them on the position, in the Explorer&apos;s Summary.</p>
+      <p className="text-muted">Failure and replacement costs are kept on its position&apos;s class: set them on the position, in the Explorer&apos;s Summary.</p>
       <Field label="Its own manufacturer link (None: its part's)">
         <MakerPicker makers={kinds.makers} value={f.makerId} onChange={(v) => setF({ ...f, makerId: v })} />
       </Field>
       {match?.match && !f.makerId && (
-        <p className="lib-date">“{item.manufacturer}” matches {match.match.name} in the register.{" "}
+        <p className="text-muted">“{item.manufacturer}” matches {match.match.name} in the register.{" "}
           <button className="secondary" onClick={() => setF({ ...f, makerId: match.match.id })}>Use it</button></p>
       )}
     </FormModal>
@@ -208,7 +209,7 @@ function AttributesModal({ item, onClose, onDone }) {
   };
   return (
     <FormModal title={`${item.name}: attributes`} submitLabel="Save" onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">From its class, {item.item_class.display}. Numbers in the unit shown; anything else from the
+      <p className="text-muted">From its class, {item.item_class.display}. Numbers in the unit shown; anything else from the
         nameplate goes in its nameplate fields.</p>
       {item.attributes.map((a) => (
         <Field key={a.name} label={a.kind === "number" ? a.name : `${a.name}${a.unit ? ` (${a.unit})` : ""}`}>
@@ -239,7 +240,7 @@ export function PartKindModal({ part, kinds, onClose, onDone }) {
                  if ((part.manufacturer_entry?.id || null) !== f.makerId) await linkManufacturer(part.id, f.makerId);
                  onDone();
                }}>
-      <p className="lib-date">Items linked to this part (its make and model) take its class and maker unless they have their own.</p>
+      <p className="text-muted">Items linked to this part (its make and model) take its class and maker unless they have their own.</p>
       <Field label="Item class"><ClassPicker classes={kinds.classes} value={f.itemClassId}
                                              onChange={(v) => setF({ ...f, itemClassId: v })} /></Field>
       <Field label="Manufacturer"><MakerPicker makers={kinds.makers} value={f.makerId}
@@ -255,7 +256,7 @@ const classRow = (onSelect) => (node, { primary }) => (
   <>
     <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
     {node.code && <span className="maint-badge">{node.code}</span>}
-    {node.level && <span className="lib-date">{node.level}</span>}
+    {node.level && <span className="text-muted">{node.level}</span>}
     <span className="nl-meta">
       {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
     </span>
@@ -284,14 +285,14 @@ export function ItemClassesSection() {
           </div></>}>
         {error && <Callout tone="danger">{error}</Callout>}
         {data === null ? <Loading /> : empty ? (
-          <p className="lib-date">
+          <p className="text-muted">
             Optional. Say what kind of thing each item is (Rotating equipment › Pump › Centrifugal), with attributes to fill in
             from its nameplate. Not the same as a position's class, which is its duty. Start from Reliafy's starter
             taxonomy, import your own (CSV or JSON), or add classes one at a time.
           </p>
         ) : (
           <>
-            <p className="lib-date">
+            <p className="text-muted">
               {data.counts.items_classified} of {data.counts.items} items and {data.counts.parts_classified} of{" "}
               {data.counts.parts} parts have a class. Counts include the classes inside each.
             </p>
@@ -346,15 +347,15 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
         {c.source && <><dt>From</dt><dd>{c.source}</dd></>}
       </dl>
       <h3>Attributes</h3>
-      {c.attributes.length === 0 ? <p className="lib-date">None yet: add the ratings items of this kind carry.</p> : (
+      {c.attributes.length === 0 ? <EmptyState inline>None yet: add the ratings items of this kind carry.</EmptyState> : (
         <table className="table">
           <thead><tr><th>Attribute</th><th>Kind</th><th>From</th></tr></thead>
           <tbody>
             {c.attributes.map((a) => (
               <tr key={a.name}>
                 <td>{attributeText(a)}</td>
-                <td className="lib-date">{a.kind}</td>
-                <td className="lib-date">{a.from.id === c.id ? "this class" : a.from.name}</td>
+                <td className="text-muted sm">{a.kind}</td>
+                <td className="text-muted sm">{a.from.id === c.id ? "this class" : a.from.name}</td>
               </tr>
             ))}
           </tbody>
@@ -365,12 +366,12 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
         <ul className="maint-list">
           {c.items.map((i) => (
             <li key={i.id}><Link to={`/asset-register/items/${i.id}`}>{i.name}</Link>
-              <span className="lib-date"> · {[i.manufacturer, i.model, i.serial].filter(Boolean).join(" ") || "—"}
+              <span className="text-muted"> · {[i.manufacturer, i.model, i.serial].filter(Boolean).join(" ") || "—"}
                 {i.item_class && i.item_class.id !== c.id ? ` · ${i.item_class.name}` : ""}</span></li>
           ))}
         </ul>
       )}
-      {c.parts.length > 0 && <p className="lib-date">Parts: {c.parts.map((pt) => pt.part_number).join(", ")}</p>}
+      {c.parts.length > 0 && <p className="text-muted">Parts: {c.parts.map((pt) => pt.part_number).join(", ")}</p>}
       {modal === "edit" && <EditClassModal c={c} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "attributes" && <ClassAttributesModal c={c} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "move" && <MoveClassModal c={c} data={data} onClose={() => setModal(null)} onDone={changed} />}
@@ -416,7 +417,7 @@ function ClassAttributesModal({ c, onClose, onDone }) {
     <FormModal title={`${c.name}: attributes`} submitLabel="Save" onClose={onClose}
                onSubmit={async () => onDone(await updateItemClass(c.id, { attributes: attributesBody(rows) }))}>
       {inherited.length > 0 && (
-        <p className="lib-date">Inherited: {inherited.map((a) => `${attributeText(a)} (${a.from.name})`).join("; ")}.</p>
+        <p className="text-muted">Inherited: {inherited.map((a) => `${attributeText(a)} (${a.from.name})`).join("; ")}.</p>
       )}
       {rows.map((r, i) => (
         <div key={i} className="maint-row mt-1">
@@ -431,7 +432,7 @@ function ClassAttributesModal({ c, onClose, onDone }) {
       ))}
       <button className="secondary mt-2"
               onClick={() => setRows([...rows, { name: "", unit: "", kind: "number", options: "" }])}>Add an attribute</button>
-      <p className="lib-date">Classes inside it inherit these. Values items already have for one you remove stay on them.</p>
+      <p className="text-muted">Classes inside it inherit these. Values items already have for one you remove stay on them.</p>
     </FormModal>
   );
 }
@@ -442,7 +443,7 @@ function MoveClassModal({ c, data, onClose, onDone }) {
   return (
     <FormModal title={`Move ${c.name}`} submitLabel="Move" onClose={onClose}
                onSubmit={async () => onDone(await updateItemClass(c.id, { parent_id: to }))}>
-      <p className="lib-date">The classes inside it, and its items and parts, go with it.</p>
+      <p className="text-muted">The classes inside it, and its items and parts, go with it.</p>
       <Field label="Inside"><ClassPicker classes={data.classes} value={to} exclude={exclude} emptyLabel="Nothing (top level)"
                                          onChange={setTo} /></Field>
     </FormModal>
@@ -459,7 +460,7 @@ function ImportResult({ result }) {
       )}
       {result.conflicts.length > 0 && (
         <ul className="maint-list">{result.conflicts.map((x, i) => (
-          <li key={i} className="lib-date">{x.path}{x.attribute ? `, ${x.attribute}` : x.field ? `, ${x.field}` : ""}: {x.why}</li>
+          <li key={i} className="text-muted">{x.path}{x.attribute ? `, ${x.attribute}` : x.field ? `, ${x.field}` : ""}: {x.why}</li>
         ))}</ul>
       )}
     </>
@@ -473,13 +474,13 @@ function StarterModal({ onClose, onDone }) {
   return (
     <FormModal title="Reliafy starter taxonomy" submitLabel="Load it" canSubmit={!!adds} onClose={onClose}
                onSubmit={async () => { await loadStarterItemClasses(false); onDone(); }}>
-      <p className="lib-date">
+      <p className="text-muted">
         Reliafy's own short list of common equipment (pumps, motors, compressors, fans, valves, vessels, heat exchangers,
         conveyors, gearboxes, engines, generators, transformers, switchgear, instruments, HVAC and water heaters), with
         typical attributes. It isn't ISO 14224 or OREDA, and has no codes. Rename, extend or retire anything in it;
         loading it again adds only what's missing.
       </p>
-      {preview === null ? <p className="lib-date">Checking…</p> : <ImportResult result={preview} />}
+      {preview === null ? <Loading inline as="p" label="Checking…" /> : <ImportResult result={preview} />}
     </FormModal>
   );
 }
@@ -499,7 +500,7 @@ function ImportClassesModal({ onClose, onDone }) {
                onClose={onClose}
                onSubmit={async () => (preview?.ok ? (await importItemClasses(body(false)), onDone())
                  : setPreview(await importItemClasses(body(true))))}>
-      <p className="lib-date">
+      <p className="text-muted">
         Your own taxonomy (your company's, or a copy of a standard you hold a licence for) as CSV or JSON. CSV columns:
         path (Rotating equipment &gt; Pump &gt; Centrifugal), and optionally code, level, description and attributes
         (“Flow (m3/h); Stages [number]; Seal [choice: mechanical | packing]”). Classes already here are matched by path
@@ -529,7 +530,7 @@ export function ManufacturersCard() {
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {makers === null ? <Loading /> : makers.length === 0 ? (
-        <p className="lib-date">Optional. A register of makers and the names they go by (KSB, K.S.B., KSB SE &amp; Co. KGaA), so
+        <p className="text-muted">Optional. A register of makers and the names they go by (KSB, K.S.B., KSB SE &amp; Co. KGaA), so
           items and parts typed in different ways count as one maker. Their typed manufacturer stays as it is.</p>
       ) : (
         <table className="table">
@@ -538,7 +539,7 @@ export function ManufacturersCard() {
             {makers.map((mk) => (
               <tr key={mk.id}>
                 <td>{mk.name}</td>
-                <td className="lib-date">{mk.aliases.join(", ") || "—"}</td>
+                <td className="text-muted sm">{mk.aliases.join(", ") || "—"}</td>
                 <td>{mk.items}</td><td>{mk.parts}</td>
                 <td>
                   <button className="secondary" onClick={() => setModal({ edit: mk })}>Edit</button>{" "}
@@ -584,7 +585,7 @@ function MergeMakerModal({ maker, makers, onClose, onDone }) {
   return (
     <FormModal title={`Merge ${maker.name}`} submitLabel="Merge" canSubmit={!!into} onClose={onClose}
                onSubmit={async () => onDone(await mergeManufacturers(maker.id, into))}>
-      <p className="lib-date">For two entries that are the same maker: its items and parts move to the other, and its name and
+      <p className="text-muted">For two entries that are the same maker: its items and parts move to the other, and its name and
         aliases become the other's aliases.</p>
       <Field label="Into"><MakerPicker makers={makers} value={into} exclude={maker.id} emptyLabel="Choose…" onChange={setInto} /></Field>
     </FormModal>
@@ -598,16 +599,16 @@ function LinkByNameModal({ onClose, onDone }) {
     <FormModal title="Link items and parts by their manufacturer" submitLabel={`Link ${preview?.links.length || 0}`}
                canSubmit={!!preview?.links.length} onClose={onClose}
                onSubmit={async () => { await linkManufacturersByName(false); onDone(); }}>
-      <p className="lib-date">Items and parts with a manufacturer typed in and no link yet, matched to the register by name or alias.</p>
-      {preview === null ? <p className="lib-date">Checking…</p> : (
+      <p className="text-muted">Items and parts with a manufacturer typed in and no link yet, matched to the register by name or alias.</p>
+      {preview === null ? <Loading inline as="p" label="Checking…" /> : (
         <>
           {preview.links.length === 0 ? <p>Nothing to link.</p> : (
             <ul className="maint-list">{preview.links.slice(0, 50).map((l) => (
-              <li key={l.target.id}>{l.target.name} <span className="lib-date">({l.target.kind}, “{l.text}”)</span> → {l.manufacturer.name}</li>
-            ))}{preview.links.length > 50 && <li className="lib-date">and {preview.links.length - 50} more</li>}</ul>
+              <li key={l.target.id}>{l.target.name} <span className="text-muted">({l.target.kind}, “{l.text}”)</span> → {l.manufacturer.name}</li>
+            ))}{preview.links.length > 50 && <li className="text-muted">and {preview.links.length - 50} more</li>}</ul>
           )}
           {preview.unmatched.length > 0 && (
-            <p className="lib-date">Not in the register: {preview.unmatched.slice(0, 20).map((u) => `${u.text} (${u.count})`).join(", ")}.
+            <p className="text-muted">Not in the register: {preview.unmatched.slice(0, 20).map((u) => `${u.text} (${u.count})`).join(", ")}.
               Add them, or as aliases, then link again.</p>
           )}
         </>

@@ -17,6 +17,7 @@ import { partsPath } from "../redirects.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // One catalogue part (#435): its details and indenture level, its structure (the
 // parts it's made of, expand and collapse), the quantities rolled up, and where it's
@@ -67,14 +68,14 @@ export default function MaintenancePart() {
 
       <Panel.Section title="Details" headingLevel={2} className="maint-card">
         <dl className="maint-plate">
-          <dt>Indenture level</dt><dd>{part.level || <span className="lib-date">none</span>}</dd>
+          <dt>Indenture level</dt><dd>{part.level || <span className="text-muted">none</span>}</dd>
           {(part.manufacturer_entry?.name || part.manufacturer) && <><dt>Manufacturer</dt><dd>{part.manufacturer_entry?.name || part.manufacturer}</dd></>}
           {part.item_class && <><dt>Item class</dt><dd>{part.item_class.name}</dd></>}
-          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="lib-date"> · {part.unit_cost} each</span>}</dd>
+          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="text-muted"> · {part.unit_cost} each</span>}</dd>
           <dt>On hand</dt><dd>{qtyNumber(part.on_hand)}{part.stock.length > 0 && (
-            <span className="lib-date"> · {part.stock.map((s) => `${s.location.name}: ${qtyNumber(s.quantity)}`).join(", ")}</span>)}
+            <span className="text-muted"> · {part.stock.map((s) => `${s.location.name}: ${qtyNumber(s.quantity)}`).join(", ")}</span>)}
             {(part.on_hand > 0 || part.counted_on) && (
-              <span className={countIsOld(part, workspaceToday()) ? "maint-overdue" : "lib-date"}>
+              <span className={countIsOld(part, workspaceToday()) ? "maint-overdue" : "text-muted"}>
                 {" "}· {countedText(part, workspaceToday())}{part.counted_on ? ` (${part.counted_on})` : ""}</span>)}</dd>
           <dt>Items of it</dt><dd>{part.items}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
@@ -87,17 +88,17 @@ export default function MaintenancePart() {
             <button className="secondary" onClick={() => setModal({ line: null })}>Add a part</button>
           </div></>}>
         {lines.length === 0 ? (
-          <p className="lib-date">Nothing inside it yet. Add the parts it's made of (assemblies, replaceable units, components),
-            each with how many go into one, or import a BOM on the Parts page.</p>
+          <EmptyState inline>Nothing inside it yet. Add the parts it's made of (assemblies, replaceable units, components),
+            each with how many go into one, or import a BOM on the Parts page.</EmptyState>
         ) : (
           <>
-            <p className="lib-date">{structure.counts.parts} part{structure.counts.parts === 1 ? "" : "s"} in {structure.counts.depth} level{structure.counts.depth === 1 ? "" : "s"} below it.
+            <p className="text-muted">{structure.counts.parts} part{structure.counts.parts === 1 ? "" : "s"} in {structure.counts.depth} level{structure.counts.depth === 1 ? "" : "s"} below it.
               {structure.truncated && " A large structure: some lines aren't drawn."}</p>
             <StructureTree tree={structure.tree} showTop={false}
                            onEdit={(line) => setModal({ line })} onRemove={remove} />
           </>
         )}
-        {made && <p className="lib-date">{positionsPlanSummary(made)}{made.top && <> <Link to={`/asset-register/positions/${made.top}`}>Open the top one</Link>.</>}</p>}
+        {made && <p className="text-muted">{positionsPlanSummary(made)}{made.top && <> <Link to={`/asset-register/positions/${made.top}`}>Open the top one</Link>.</>}</p>}
       </Panel.Section>
 
       {lines.length > 0 && <RollupCard structure={structure} />}

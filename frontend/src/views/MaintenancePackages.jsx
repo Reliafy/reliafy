@@ -99,7 +99,7 @@ export default function MaintenancePackages() {
         {rows == null ? null : rows.length === 0 ? (
           <EmptyState body={status ? "No packages with that status." : <>No packages yet. Pick tasks on the Explorer&apos;s <Link to={LSA_PATH}>{tabPlace("maintenance")}</Link> tab and package them into visits.</>} />
         ) : shown.length === 0 ? (
-          <p className="lib-date">No package matches.</p>
+          <EmptyState inline>No package matches.</EmptyState>
         ) : (
           <div className="maint-scroll"><table className="table">
             <thead><tr><th>Name</th><th>On</th><th>Timing</th><th>{planWords(workOrders).next}</th><th>Tasks</th><th>Status</th></tr></thead>
@@ -119,20 +119,20 @@ function PackageRow({ p, navigate }) {
     <tr className="is-clickable" onClick={rowOpen(navigate, packagePath(p.id))}>
       <td>
         <RowLink to={packagePath(p.id)}>{p.name}</RowLink>
-        {p.parent && <div className="lib-date">a layer on {p.parent.name}</div>}
+        {p.parent && <div className="text-muted sm">a layer on {p.parent.name}</div>}
       </td>
       <td><SubjectCell subject={p.subject} link={false} /></td>
-      <td className="lib-date">{p.cadence?.text}{p.season?.text ? `, ${p.season.text}` : ""}</td>
+      <td className="text-muted sm">{p.cadence?.text}{p.season?.text ? `, ${p.season.text}` : ""}</td>
       <td className="maint-nowrap">
         {wo ? (
           <>
-            <span className="lib-date">#{wo.number} · {fmtDate(wo.visit_on)}</span>
+            <span className="text-muted sm">#{wo.number} · {fmtDate(wo.visit_on)}</span>
             {wo.late && <> <span className="chip chip-danger">{lateText(wo.days_late) || "late"}</span></>}
           </>
-        ) : <span className="lib-date">{fmtDate(p.next_visit)}</span>}
+        ) : <span className="text-muted sm">{fmtDate(p.next_visit)}</span>}
       </td>
       <td>{p.task_count}</td>
-      <td className={p.status === "active" && !wo?.late ? "lib-date" : undefined}>{packageStatusText(p)}</td>
+      <td className={p.status === "active" && !wo?.late ? "text-muted sm" : undefined}>{packageStatusText(p)}</td>
     </tr>
   );
 }

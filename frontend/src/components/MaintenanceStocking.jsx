@@ -57,7 +57,7 @@ function PartStockingModal({ spare, onClose, onDone }) {
         <QuantityInput label="Cost each" min="0" value={f.unit_cost} suffix={workspaceCurrency()} chars={8}
                        onChange={(v) => setF({ ...f, unit_cost: v })} />
       </Field>
-      <p className="lib-date">
+      <p className="text-muted">
         Hold covers the lead time (plus the review period). A repairable part’s pool covers its repair turnaround
         instead: one site, every unit sent comes back.
       </p>
@@ -103,17 +103,17 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
               return (
                 <tr key={s.part.id} title={st.summary}>
                   <td>{s.part.part_number} {s.part.name}
-                    {s.planned_expected > 0 && <div className="lib-date">{splitText({ mean: s.expected, failures: s.failures_expected, planned: s.planned_expected })} over the forecast</div>}</td>
+                    {s.planned_expected > 0 && <div className="text-muted sm">{splitText({ mean: s.expected, failures: s.failures_expected, planned: s.planned_expected })} over the forecast</div>}</td>
                   <td><b>{formatNumber(st.hold)}</b>
-                    {st.hold_cost != null && <span className="lib-date"> ({money(st.hold_cost)})</span>}</td>
-                  <td>{st.reorder_at == null ? <span className="lib-date">repair each</span>
-                    : !st.review_days && st.hold > 0 && st.reorder_at >= st.hold ? <span className="lib-date">one for one</span> : formatNumber(st.reorder_at)}</td>
+                    {st.hold_cost != null && <span className="text-muted sm"> ({money(st.hold_cost)})</span>}</td>
+                  <td>{st.reorder_at == null ? <span className="text-muted sm">repair each</span>
+                    : !st.review_days && st.hold > 0 && st.reorder_at >= st.hold ? <span className="text-muted sm">one for one</span> : formatNumber(st.reorder_at)}</td>
                   <td>{formatNumber(s.usable_on_hand)}
                     {st.below_reorder && <span className="maint-overdue"> {st.repairable ? "short" : "reorder now"}</span>}</td>
                   <td className={st.risk_at_stock > 1 - st.service_level + 1e-9 ? "maint-overdue" : undefined}>
                     {riskText(st.risk_at_stock)}</td>
-                  <td>{orderLines(st).length ? orderLines(st).map((l) => <div key={l}>{l}</div>) : <span className="lib-date">—</span>}</td>
-                  <td className="lib-date">{windowText(st)} at {levelText(st.service_level)}</td>
+                  <td>{orderLines(st).length ? orderLines(st).map((l) => <div key={l}>{l}</div>) : <span className="text-muted sm">—</span>}</td>
+                  <td className="text-muted sm">{windowText(st)} at {levelText(st.service_level)}</td>
                   <td><button className="secondary sm" onClick={() => setEditing(s)}
                               aria-label={`Stock levels for ${s.part.part_number}`}>Set</button></td>
                 </tr>
@@ -125,7 +125,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
       {chosen && (
         <>
           {rows.length > 1 && (
-            <p className="maint-row lib-date gap-1-5">
+            <p className="maint-row text-muted gap-1-5">
               <label htmlFor="stock-part">Part</label>
               <Select id="stock-part" value={chosen.part.id} onChange={(e) => setPick(e.target.value)}>
                 {rows.map((s) => <option key={s.part.id} value={s.part.id}>{s.part.part_number} {s.part.name}</option>)}
@@ -142,7 +142,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
                 {chosen.stocking.per_period.map((p, i) => (
                   <tr key={p.start}>
                     <td>{labels[i]}</td>
-                    <td className="lib-date">≈ {formatNumber(chosen.per_period[i]?.mean ?? 0, { sig: 2 })}</td>
+                    <td className="text-muted sm">≈ {formatNumber(chosen.per_period[i]?.mean ?? 0, { sig: 2 })}</td>
                     <td>{formatNumber(p.hold)}</td>
                     <td>{p.reorder_at == null ? "—" : formatNumber(p.reorder_at)}</td>
                   </tr>
@@ -156,7 +156,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
         <button className="secondary" onClick={() => saveText(stockingCsv(data.spares, { positionClass: data.position_class || name, period: data.period }),
           fileName(data.position_class || name))}>Export stocking plan (CSV)</button>
       </div>
-      {meta.note && <p className="lib-date">{meta.note}</p>}
+      {meta.note && <p className="text-muted">{meta.note}</p>}
       {editing && <PartStockingModal spare={editing} onClose={() => setEditing(null)}
                                      onDone={() => { setEditing(null); onChanged(); }} />}
     </div>

@@ -37,6 +37,7 @@ import { restorationBody, restorationForm, restorationProblem, RESTORE_CHOICES }
 import { canSupport, COMBINE_HELP, SOURCE_WORD, SUPPORT_HELP, SUPPORT_SOURCES, impactWords, supportBody, supportForm, supportProblem, withFit } from "../taskSupport.js";
 import Chip from "./ui/Chip.jsx";
 import { formatBound, formatNumber } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // A task on the Explorer's Maintenance tab, in the panel beside the tree (never a dialog):
 // "Add task" (?addtask=<the row>), a task opened from the table (?mtask=<id>), and a failure mode's
@@ -824,18 +825,18 @@ export function TradeRates({ onBack = null, onChanged }) {
           <h3 className="pk-view-name">Trade rates</h3>
         </>
       )}
-      <p className="lib-date">An hourly rate for each trade prices the labour in every task&apos;s LSA, and so its cost each time. Leave one blank to leave that trade unpriced.</p>
-      {said && <p className="lib-date" role="status">{said}</p>}
+      <p className="text-muted">An hourly rate for each trade prices the labour in every task&apos;s LSA, and so its cost each time. Leave one blank to leave that trade unpriced.</p>
+      {said && <p className="text-muted" role="status">{said}</p>}
       {state.error && <LoadFailed what="Couldn't load the trade rates." error={state.error} onRetry={load} />}
       {!state.rates && !state.error && <Loading shape="fields" rows={3} label="Loading the trade rates…" />}
-      {state.rates?.length === 0 && <p className="lib-date">No trades yet: they come from the labour in the tasks&apos; LSA.</p>}
+      {state.rates?.length === 0 && <EmptyState inline>No trades yet: they come from the labour in the tasks&apos; LSA.</EmptyState>}
       {state.rates?.length > 0 && (
         <ul className="pk-members mt-rate-list">
           {state.rates.map((r) => (
             <li key={r.trade} className="pk-member">
               <div className="pk-member-main">
                 <span className="pk-member-name">{r.trade}</span>
-                <span className="lib-date pk-sub">{r.tasks ? `${r.tasks} task${r.tasks === 1 ? "" : "s"}` : "No tasks use it"}</span>
+                <span className="text-muted pk-sub">{r.tasks ? `${r.tasks} task${r.tasks === 1 ? "" : "s"}` : "No tasks use it"}</span>
               </div>
               <QuantityInput size="compact" label={`Hourly rate for ${r.trade}`} min="0" suffix={`${workspaceCurrency()} an hour`}
                              value={draft[r.trade] ?? (r.rate ?? "")} onChange={(v) => setDraft({ ...draft, [r.trade]: v })}

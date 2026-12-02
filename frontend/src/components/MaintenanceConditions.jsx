@@ -22,6 +22,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // ---- on a location, position or item ----------------------------------------------------------
 
@@ -45,14 +46,14 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
     <Panel.Section title="Conditions" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {applied.length + excluded.length === 0 ? (
-        <p className="lib-date">{emptyText || `Nothing recorded. Say what ${target.name} is exposed to (outdoors, seawater, a hazardous area, heat): what's inside it takes it too.`}</p>
+        <EmptyState inline>{emptyText || `Nothing recorded. Say what ${target.name} is exposed to (outdoors, seawater, a hazardous area, heat): what's inside it takes it too.`}</EmptyState>
       ) : (
         <ul className="maint-chips">
           {applied.map((e) => (
             <li key={e.condition.id} className={`maint-chip${e.own ? "" : " maint-chip-inherited"}`}>
               <span className="maint-chip-name">{conditionText(e)}</span>
-              {e.note && <span className="lib-date">{e.note}</span>}
-              <span className="lib-date"><SourceLink entry={e} /></span>
+              {e.note && <span className="text-muted">{e.note}</span>}
+              <span className="text-muted"><SourceLink entry={e} /></span>
               <span className="maint-chip-actions">
                 {e.own ? (
                   <>
@@ -75,7 +76,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
           {excluded.map((e) => (
             <li key={e.condition.id} className="maint-chip maint-chip-excluded">
               <span className="maint-chip-name"><s>{e.condition.display}</s></span>
-              <span className="lib-date"><SourceLink entry={e} /></span>
+              <span className="text-muted"><SourceLink entry={e} /></span>
               {e.own && (
                 <span className="maint-chip-actions">
                   <button className="crumb-link" onClick={() => act({ conditionId: e.condition.id, action: "remove" })}>undo</button>
@@ -132,7 +133,7 @@ function ConditionModal({ target, view, entry, onClose, onDone }) {
       {!entry && (
         <Field label="Condition">
           {register === null ? <Loading inline /> : register.length === 0 ? (
-            <span className="lib-date">The register is empty: add conditions on the <Link to={classesPath()}>Classes</Link> page first.</span>
+            <EmptyState inline as="span">The register is empty: add conditions on the <Link to={classesPath()}>Classes</Link> page first.</EmptyState>
           ) : (
             <Select autoFocus value={conditionId} onChange={(e) => setConditionId(e.target.value)}>
               <option value="">Choose…</option>
@@ -150,9 +151,9 @@ function ConditionModal({ target, view, entry, onClose, onDone }) {
         <TextInput value={note} placeholder="e.g. salt spray, severe" onChange={(e) => setNote(e.target.value)} />
       </Field>
       {target.kind === "Interface" ? (
-        <p className="lib-date">A connection has only its own conditions: none come from the positions at either end.</p>
+        <p className="text-muted">A connection has only its own conditions: none come from the positions at either end.</p>
       ) : (
-        <p className="lib-date">Set here, it applies to everything inside or under {target.name} too, unless one of them excludes it.
+        <p className="text-muted">Set here, it applies to everything inside or under {target.name} too, unless one of them excludes it.
           A value set lower down wins over one from above.</p>
       )}
     </FormModal>
@@ -166,7 +167,7 @@ const conditionRow = (onSelect) => (node, { primary }) => (
   <>
     <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
     {node.unit && <span className="maint-badge">{node.unit}</span>}
-    {node.code && <span className="lib-date">{node.code}</span>}
+    {node.code && <span className="text-muted">{node.code}</span>}
     <span className="nl-meta">
       {node.applied ? `set on ${node.applied}` : "not used yet"}{node.excluded ? ` · excluded on ${node.excluded}` : ""}
     </span>
@@ -194,7 +195,7 @@ export function ConditionsSection() {
           </div></>}>
         {error && <Callout tone="danger">{error}</Callout>}
         {data === null ? <Loading /> : empty ? (
-          <p className="lib-date">
+          <p className="text-muted">
             Optional. Your own list of what places and equipment are exposed to: Outdoor, Coastal, Seawater, Hazardous
             area › Zone 1, or a value such as Ambient temperature in °C. Set them on locations, positions and items: what's
             inside or under them takes them too. Add them one at a time or import your list (CSV or JSON).
@@ -225,7 +226,7 @@ function TargetRows({ rows, condition }) {
         const to = sourcePath({ kind: r.kind, id: r.id });
         return (
           <li key={r.id}>{to ? <Link to={to}>{r.name}</Link> : r.name}
-            <span className="lib-date">
+            <span className="text-muted">
               {" · "}{r.kind === "Interface" ? "connection" : r.kind.toLowerCase()}
               {r.value !== null && r.value !== undefined && ` · ${conditionText({ condition, value: r.value }).split(": ").pop()}`}
               {r.note && ` · ${r.note}`}
@@ -266,7 +267,7 @@ function ConditionPanel({ id, data, onChanged, onRetired, onAddChild }) {
       </dl>
       <h3>Set on ({c.applied_to.length})</h3>
       {c.applied_to.length === 0 ? (
-        <p className="lib-date">Nowhere yet. Add it on a location's, position's or item's page; what's inside or under it takes it too.</p>
+        <EmptyState inline>Nowhere yet. Add it on a location's, position's or item's page; what's inside or under it takes it too.</EmptyState>
       ) : <TargetRows rows={c.applied_to} condition={c} />}
       {c.excluded_on.length > 0 && (
         <>
@@ -342,7 +343,7 @@ function MoveConditionModal({ c, data, onClose, onDone }) {
   return (
     <FormModal title={`Move ${c.name}`} submitLabel="Move" onClose={onClose}
                onSubmit={async () => onDone(await updateCondition(c.id, { parent_id: to }))}>
-      <p className="lib-date">The conditions inside it go with it; where it's set doesn't change.</p>
+      <p className="text-muted">The conditions inside it go with it; where it's set doesn't change.</p>
       <Field label="Inside"><ConditionPicker conditions={data.conditions} value={to} exclude={exclude}
                                              emptyLabel="Nothing (top level)" onChange={setTo} /></Field>
     </FormModal>
@@ -364,7 +365,7 @@ function ImportConditionsModal({ onClose, onDone }) {
                onClose={onClose}
                onSubmit={async () => (preview?.ok ? (await importConditions(body(false)), onDone())
                  : setPreview(await importConditions(body(true))))}>
-      <p className="lib-date">
+      <p className="text-muted">
         Your site's list as CSV or JSON. CSV columns: path (Hazardous area &gt; Zone 1), and optionally kind (presence or
         value), unit, code and description. Conditions already here are matched by path and only gain what they lack.
         Every row is checked first; if any is wrong, nothing is imported.
@@ -377,7 +378,7 @@ function ImportConditionsModal({ onClose, onDone }) {
             <ul className="maint-list">{preview.errors.map((e, i) => <li key={i} className="maint-overdue">{e.row ? `${e.row}: ` : ""}{e.error}</li>)}</ul>
           )}
           {preview.conflicts.length > 0 && (
-            <ul className="maint-list">{preview.conflicts.map((x, i) => <li key={i} className="lib-date">{x.path}, {x.field}: {x.why}</li>)}</ul>
+            <ul className="maint-list">{preview.conflicts.map((x, i) => <li key={i} className="text-muted">{x.path}, {x.field}: {x.why}</li>)}</ul>
           )}
         </>
       )}

@@ -76,7 +76,7 @@ export default function MaintenanceFieldReports() {
           <EmptyState body={status ? "No reports with that status." : "No field reports yet. They arrive from the field app, or from the API "
                 + "(reliafy capture new)."} />
         ) : shown.length === 0 ? (
-          <p className="lib-date">No report matches.</p>
+          <EmptyState inline>No report matches.</EmptyState>
         ) : (
           <div className="maint-scroll"><table className="table">
             <thead><tr><th>Report</th><th>Made</th><th>By</th><th>About</th><th>Holds</th><th>Status</th></tr></thead>
@@ -104,15 +104,15 @@ function ReportRows({ report, day, open, onToggle }) {
           <button type="button" className="link" aria-expanded={open} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
             {report.title}
           </button>
-          <div className="lib-date">{report.notes_preview || "No notes"}</div>
+          <div className="text-muted sm">{report.notes_preview || "No notes"}</div>
         </td>
-        <td className="maint-nowrap lib-date">{takenText(report.taken_at)}</td>
-        <td className="lib-date">{report.by_name || "—"}</td>
-        <td className="lib-date">{report.about.map((a) => a.name || KIND[a.kind]).join(", ") || "—"}</td>
-        <td className="lib-date">{holds || "Notes only"}{!report.complete && <> <span className="chip chip-warning">arriving</span></>}</td>
+        <td className="maint-nowrap text-muted sm">{takenText(report.taken_at)}</td>
+        <td className="text-muted sm">{report.by_name || "—"}</td>
+        <td className="text-muted sm">{report.about.map((a) => a.name || KIND[a.kind]).join(", ") || "—"}</td>
+        <td className="text-muted sm">{holds || "Notes only"}{!report.complete && <> <span className="chip chip-warning">arriving</span></>}</td>
         <td className="maint-nowrap">
           <span className={`chip ${STATUS_CHIP[report.status]}`}>{STATUS_LABEL[report.status]}</span>
-          <div className="lib-date">{keepText(report, day)}</div>
+          <div className="text-muted sm">{keepText(report, day)}</div>
         </td>
       </tr>
     </>
@@ -184,22 +184,22 @@ function ReportDetail({ id, row, day, onChanged }) {
                    {report.keep ? "Stop keeping" : "Keep"}
                  </button>
                )}
-               {report.status_note && <span className="lib-date">Note: {report.status_note}</span>}
+               {report.status_note && <span className="text-muted">Note: {report.status_note}</span>}
              </Panel.Footer>
            )}>
       <div className="field-report">
       {error && <Callout tone="danger">{error}</Callout>}
       {report.expired ? (
-        <p className="lib-date">This report's content was deleted on {report.expired_on}. Only the record that it existed is kept.</p>
+        <p className="text-muted">This report's content was deleted on {report.expired_on}. Only the record that it existed is kept.</p>
       ) : (
         <>
           {report.clock_suspect && (
-            <p className="lib-date">The phone's clock was ahead of the server's when this arrived, so the time it shows may be wrong.</p>
+            <p className="text-muted">The phone's clock was ahead of the server's when this arrived, so the time it shows may be wrong.</p>
           )}
-          {arriving && <p className="lib-date">{arriving}</p>}
-          <p className="field-report-notes">{report.notes || <span className="lib-date">No notes.</span>}</p>
+          {arriving && <p className="text-muted">{arriving}</p>}
+          <p className="field-report-notes">{report.notes || <span className="text-muted">No notes.</span>}</p>
           {report.about.length > 0 && (
-            <p className="lib-date">
+            <p className="text-muted">
               About:{" "}
               {report.about.map((a, i) => (
                 <span key={a.id}>
@@ -214,11 +214,11 @@ function ReportDetail({ id, row, day, onChanged }) {
             </p>
           )}
           {report.about_missing > 0 && (
-            <p className="lib-date">It also pointed at {report.about_missing} thing{report.about_missing === 1 ? "" : "s"} that
+            <p className="text-muted">It also pointed at {report.about_missing} thing{report.about_missing === 1 ? "" : "s"} that
               {report.about_missing === 1 ? " is" : " are"} no longer in the workspace.</p>
           )}
           {report.location && (
-            <p className="lib-date">
+            <p className="text-muted">
               Location (added by its author): {report.location.lat}, {report.location.lon}
               {report.location.accuracy_m != null && ` (within ${Math.round(report.location.accuracy_m)} m)`}
             </p>
@@ -229,7 +229,7 @@ function ReportDetail({ id, row, day, onChanged }) {
                 <figure key={m.id}>
                   <Media reportId={id} media={m} size="full" />
                   {(m.caption || m.also_on?.length > 0) && (
-                    <figcaption className="lib-date">
+                    <figcaption className="text-muted">
                       {m.caption}{m.also_on?.length > 0 && ` Also on ${m.also_on.map((t) => t.name).join(", ")}.`}
                     </figcaption>
                   )}
@@ -239,13 +239,13 @@ function ReportDetail({ id, row, day, onChanged }) {
           )}
           {sounds.map((m, i) => (
             <div key={m.id} className="field-report-sound">
-              <span className="lib-date">Recording {i + 1}{m.duration_s ? ` (${clockLength(m.duration_s)})` : ""}</span>
+              <span className="text-muted">Recording {i + 1}{m.duration_s ? ` (${clockLength(m.duration_s)})` : ""}</span>
               <Media reportId={id} media={m} />
             </div>
           ))}
           {files.map((m) => (
             <div key={m.id} className="field-report-sound">
-              <span className="lib-date">{m.name}</span>
+              <span className="text-muted">{m.name}</span>
               <Media reportId={id} media={m} />
             </div>
           ))}
@@ -275,7 +275,7 @@ function Media({ reportId, media, size = "full" }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [reportId, media.id, size]);
-  if (failed) return <span className="lib-date">Could not be loaded.</span>;
+  if (failed) return <span className="text-muted">Could not be loaded.</span>;
   if (media.kind === "photo") {
     return src ? <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={media.caption || "Photo from the report"} className="maint-photo" /></a>
       : <div className="maint-photo maint-photo-blank" />;

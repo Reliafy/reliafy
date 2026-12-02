@@ -29,6 +29,7 @@ import { workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
@@ -81,16 +82,16 @@ export default function MaintenanceWorkOrder() {
       {modal === "edit" && <EditWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
       {modal === "cancel" && <CancelWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
       {wo.subject?.kind === "item" && (
-        <p className="lib-date">On the item <Link to={subjectPath(wo.subject)}>{wo.subject.name}</Link>, which goes with it:
+        <p className="text-muted">On the item <Link to={subjectPath(wo.subject)}>{wo.subject.name}</Link>, which goes with it:
           {" "}{itemAtText(wo.item_at) || "not fitted or placed anywhere"}.</p>
       )}
       {wo.subject?.kind === "location" && (
-        <p className="lib-date">For the place <Link to={subjectPath(wo.subject)}>{wo.subject.name}</Link>: a round or area
+        <p className="text-muted">For the place <Link to={subjectPath(wo.subject)}>{wo.subject.name}</Link>: a round or area
           inspection. A replacement is recorded on a position's own work order.</p>
       )}
-      {wo.task && <p className="lib-date">From the task “{wo.task.name}”.</p>}
+      {wo.task && <p className="text-muted">From the task “{wo.task.name}”.</p>}
       {(wo.failure_reports || []).map((r) => (
-        <p key={`${r.id}-${r.action.id}`} className="lib-date">
+        <p key={`${r.id}-${r.action.id}`} className="text-muted">
           Corrective action on <Link to={reportLink(r)}>{r.label}</Link> {r.title ? `(${r.title})` : ""}: {r.action.what}
         </p>
       ))}
@@ -99,8 +100,8 @@ export default function MaintenanceWorkOrder() {
           <p><strong>Under warranty.</strong>{" "}
             {wo.warranty.item && <Link to={`/asset-register/items/${wo.warranty.item.id}`}>{wo.warranty.item.name}</Link>}
             {" "}was in warranty when this was raised (until {fmtDate(wo.warranty.ends_on)}). Check the warranty before paying for the work.</p>
-          {wo.warranty.coverage && <p className="lib-date">Covers: {wo.warranty.coverage}</p>}
-          {wo.warranty.terms && <p className="lib-date" style={{ whiteSpace: "pre-wrap" }}>{wo.warranty.terms}</p>}
+          {wo.warranty.coverage && <p className="text-muted">Covers: {wo.warranty.coverage}</p>}
+          {wo.warranty.terms && <p className="text-muted" style={{ whiteSpace: "pre-wrap" }}>{wo.warranty.terms}</p>}
         </div>
       )}
       {!["closed", "cancelled"].includes(wo.status) && (
@@ -112,7 +113,7 @@ export default function MaintenanceWorkOrder() {
                 <option value="in_progress">In progress</option><option value="waiting">Waiting (parts or access)</option>
               </Select>
             </label>
-            <span className="lib-date">{wo.assignee ? `Assigned to ${wo.assignee}` : "Not assigned"}
+            <span className="text-muted">{wo.assignee ? `Assigned to ${wo.assignee}` : "Not assigned"}
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
             <button className="crumb-link" onClick={() => setModal("edit")}>Change</button>
           </div>
@@ -128,7 +129,7 @@ export default function MaintenanceWorkOrder() {
                         <span style={c.done ? { textDecoration: "line-through", color: "var(--text-secondary)" } : null}>
                           {c.position_id ? <Link to={`/asset-register/positions/${c.position_id}`}>{c.text}</Link> : c.text}</span>
                         {c.task_id && !c.step && progressText(wo.readings_by_task?.[c.task_id]) && (
-                          <> <span className="lib-date maint-line-readings">{progressText(wo.readings_by_task[c.task_id])}</span></>
+                          <> <span className="text-muted maint-line-readings">{progressText(wo.readings_by_task[c.task_id])}</span></>
                         )}
                       </>} />
           ))}
@@ -149,7 +150,7 @@ export default function MaintenanceWorkOrder() {
         <Panel.Section label="Cancelled"><p>Cancelled {fmtDate(wo.closed)}{wo.cancel_reason ? `: ${wo.cancel_reason}` : ""}.</p></Panel.Section>
       ) : wo.status === "closed" ? (
         <Panel.Section title="What was done" headingLevel={2} className="maint-card">
-          {wo.actions.length === 0 ? <p className="lib-date">Closed with no actions recorded.</p> : (
+          {wo.actions.length === 0 ? <EmptyState inline>Closed with no actions recorded.</EmptyState> : (
             <ul className="maint-list">
               {wo.actions.map((a) => (
                 <li key={a.id}>
@@ -159,7 +160,7 @@ export default function MaintenanceWorkOrder() {
                   {a.failure_mode && <span> · failure mode: {a.failure_mode.text}</span>}
                   {a.removed && <span> · out: {a.removed.name}{a.removed.serial ? ` (${a.removed.serial})` : ""}</span>}
                   {a.fitted && <span> · in: {a.fitted.name}{a.fitted.serial ? ` (${a.fitted.serial})` : ""}</span>}
-                  {a.notes && <div className="lib-date">{a.notes}</div>}
+                  {a.notes && <div className="text-muted">{a.notes}</div>}
                 </li>
               ))}
             </ul>
@@ -344,15 +345,15 @@ function CostsCard({ wo, onChanged }) {
           </div>
         </div>
       )}
-      {rows.length === 0 ? <p className="lib-date">Nothing recorded yet.</p> : (
+      {rows.length === 0 ? <EmptyState inline>Nothing recorded yet.</EmptyState> : (
         <table className="table">
           <thead><tr><th>What</th><th>Detail</th><th>Cost</th><th><span className="sr-only">Remove</span></th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id}><td>{r.what}</td><td className="lib-date">{r.detail}</td><td>{money(r.cost)}</td>
+              <tr key={r.id}><td>{r.what}</td><td className="text-muted sm">{r.detail}</td><td>{money(r.cost)}</td>
                 <td><button className="crumb-link" onClick={() => remove(r.id)}>remove</button></td></tr>
             ))}
-            <tr><td><strong>Total</strong></td><td className="lib-date">{t.hours} h</td><td><strong>{money(t.total)}</strong></td><td /></tr>
+            <tr><td><strong>Total</strong></td><td className="text-muted sm">{t.hours} h</td><td><strong>{money(t.total)}</strong></td><td /></tr>
           </tbody>
         </table>
       )}

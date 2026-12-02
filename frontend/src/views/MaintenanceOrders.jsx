@@ -183,7 +183,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate }) {
         </span>
         <span className="grow" />
         {locations?.length > 0 && (
-          <label className="maint-row lib-date mt-0 gap-2">
+          <label className="maint-row text-muted mt-0 gap-2">
             In
             <LocationPicker locations={locations} value={locationId} emptyLabel="Every location" onChange={onLocation} />
           </label>
@@ -192,9 +192,9 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate }) {
         <ListSearch value={query} onChange={setQuery} placeholder="Search open work orders…" />
       </div>
       {rows == null ? null : rows.length === 0 ? (
-        <p className="lib-date">{locationId ? "None open there." : "None open."}</p>
+        <EmptyState inline>{locationId ? "None open there." : "None open."}</EmptyState>
       ) : shown.length === 0 ? (
-        <p className="lib-date">Nothing open matches.</p>
+        <EmptyState inline>Nothing open matches.</EmptyState>
       ) : (
         <>
           {overdue.length > 0 && (
@@ -228,18 +228,18 @@ function OpenTable({ rows, today, navigate }) {
               <td>
                 <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
                 {w.under_warranty && <> <span className="maint-badge">warranty</span></>}
-                {w.package && <div className="lib-date">{w.package.name}</div>}
+                {w.package && <div className="text-muted sm">{w.package.name}</div>}
               </td>
               <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
-              <td className="lib-date">{w.location?.name || "—"}</td>
-              <td className="lib-date">{w.trade || "—"}</td>
+              <td className="text-muted sm">{w.location?.name || "—"}</td>
+              <td className="text-muted sm">{w.trade || "—"}</td>
               <td className="maint-nowrap">
-                <span className="lib-date">{fmtDate(w.due)}</span>
+                <span className="text-muted sm">{fmtDate(w.due)}</span>
                 {late != null
                   ? <> <span className="chip chip-danger">{lateText(late)}</span></>
                   : w.overdue && <> <span className="chip chip-danger">late</span></>}
               </td>
-              <td className="lib-date maint-nowrap">{linesText(w) || "—"}</td>
+              <td className="text-muted sm maint-nowrap">{linesText(w) || "—"}</td>
             </tr>
           );
         })}
@@ -332,18 +332,18 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
     <Panel.Section title={`Due in the next ${horizon} days${where ? ` in ${where}` : ""}`} headingLevel={2} className="maint-card" aside={<>{plan.total > 0 && (
           <div className="maint-create">
             <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
-            <span className="lib-date">{createDetail(plan)}</span>
+            <span className="text-muted">{createDetail(plan)}</span>
           </div>
         )}</>}>
       {raised && (
-        <p className="lib-date" role="status">
+        <p className="text-muted" role="status">
           {raised.raised ? "Raised " : "Already open: "}
           <Link to={workOrderPath(raised.work_order.id)}>#{raised.work_order.number}</Link> for {raised.name}
           {raised.lines_added ? `, with ${raised.lines_added} more ${raised.lines_added === 1 ? "line" : "lines"}` : ""}.
         </p>
       )}
       {made != null && (
-        <p className="lib-date" role="status">
+        <p className="text-muted" role="status">
           {made === 0 ? "No new work orders: everything due has one." : `${made} work order${made === 1 ? "" : "s"} created.`}
         </p>
       )}
@@ -353,7 +353,7 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
         </span>
         <span className="grow" />
         {locations?.length > 0 && (
-          <label className="maint-row lib-date mt-0 gap-2">
+          <label className="maint-row text-muted mt-0 gap-2">
             In
             <LocationPicker locations={locations} value={locationId} emptyLabel="Every location" onChange={onLocation} />
           </label>
@@ -364,9 +364,9 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
         <ListSearch value={query} onChange={setQuery} placeholder="Search what's due…" />
       </div>
       {rows == null ? null : rows.length === 0 ? (
-        <p className="lib-date">Nothing due.</p>
+        <EmptyState inline>Nothing due.</EmptyState>
       ) : shown.length === 0 ? (
-        <p className="lib-date">{here.length === 0 ? "Nothing due there." : "Nothing due matches."}</p>
+        <EmptyState inline>{here.length === 0 ? "Nothing due there." : "Nothing due matches."}</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>Due</th><th>Work order</th></tr></thead>
@@ -377,9 +377,9 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
                 <th colSpan={4} scope="colgroup">
                   {g.package
                     ? <><Link to={packagePath(g.package.id)}>{g.package.name}</Link>
-                      {g.package.active === false && <span className="lib-date"> · paused</span>}</>
+                      {g.package.active === false && <span> · paused</span>}</>
                     : "Not in a package"}
-                  <span className="lib-date"> · {g.tasks.length} {g.tasks.length === 1 ? "task" : "tasks"}</span>
+                  <span> · {g.tasks.length} {g.tasks.length === 1 ? "task" : "tasks"}</span>
                   {g.package && g.package.active !== false && !g.tasks.every((t) => t.open_work_order) && (
                     <button type="button" className="secondary sm maint-group-btn" disabled={raising === g.package.id}
                             onClick={() => raise(g.package)}>
@@ -395,7 +395,7 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
                   <td className="maint-nowrap"><DueChip task={t} /></td>
                   <td>{t.open_work_order
                     ? <Link to={workOrderPath(t.open_work_order.id)}>#{t.open_work_order.number}</Link>
-                    : <span className="lib-date">none yet</span>}</td>
+                    : <span className="text-muted sm">none yet</span>}</td>
                 </tr>
               ))}
             </Fragment>
@@ -437,7 +437,7 @@ function ClosedTab({ navigate }) {
       </div>
       {failed && <LoadFailed what="Couldn't load the closed work orders." error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
       {rows == null ? null : rows.length === 0 ? (
-        <p className="lib-date">{query ? "Nothing closed matches." : "None closed yet."}</p>
+        <EmptyState inline>{query ? "Nothing closed matches." : "None closed yet."}</EmptyState>
       ) : phone ? <ClosedCards rows={rows} /> : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>On</th><th>Closed</th><th>What was done</th></tr></thead>
@@ -447,11 +447,11 @@ function ClosedTab({ navigate }) {
                 <td>{w.number}</td>
                 <td>
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
-                  {w.package && <div className="lib-date">{w.package.name}</div>}
+                  {w.package && <div className="text-muted sm">{w.package.name}</div>}
                 </td>
                 <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
-                <td className="lib-date maint-nowrap">{fmtDate(w.closed)}</td>
-                <td className={w.status === "cancelled" ? "lib-date" : undefined}>{doneText(w)}</td>
+                <td className="text-muted sm maint-nowrap">{fmtDate(w.closed)}</td>
+                <td className={w.status === "cancelled" ? "text-muted sm" : undefined}>{doneText(w)}</td>
               </tr>
             ))}
           </tbody>

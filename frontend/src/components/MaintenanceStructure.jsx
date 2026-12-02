@@ -18,6 +18,7 @@ import Loading from "./ui/Loading.jsx";
 import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
 
@@ -33,11 +34,11 @@ const structureRow = ({ onEdit, onRemove, parentOf }) => (node, { key, primary }
       <Link {...primary} className="nl-name" to={partLink(node.id)}>{node.part_number}</Link>
       <span>{node.name}</span>
       {node.level && <span className="maint-badge">{node.level}</span>}
-      {node.ref && <span className="lib-date">{node.ref}</span>}
+      {node.ref && <span className="text-muted">{node.ref}</span>}
       {node.total != null && node.qty != null && Number(node.total) !== Number(node.qty) && (
-        <span className="lib-date">{qtyNumber(node.total)} in all</span>
+        <span className="text-muted">{qtyNumber(node.total)} in all</span>
       )}
-      {node.more && <span className="lib-date">(more not shown)</span>}
+      {node.more && <span className="text-muted">(more not shown)</span>}
       {parentId && (onEdit || onRemove) && (
         <span className="maint-chip-actions">
           {onEdit && <button type="button" className="crumb-link" onClick={() => onEdit({ parentId, node })}>edit</button>}
@@ -75,8 +76,8 @@ export function RollupCard({ structure, design = false }) {
   const rows = (structure.rollup || []).filter((r) => every || r.lowest);
   const installed = !design && structure.items > 0;
   return (
-    <Panel.Section title="Quantities rolled up" headingLevel={2} className="maint-card" aside={<><Checkbox className="lib-date" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" /></>}>
-      <p className="lib-date">
+    <Panel.Section title="Quantities rolled up" headingLevel={2} className="maint-card" aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" /></>}>
+      <p className="text-muted">
         How many of each part go into one {structure.part.part_number}, multiplied down the tree (an SRU inside an LRU
         counts by both quantities). {every ? "Every part below it." : "The lowest level only: tick Every level for assemblies and replaceable units too."}
       </p>
@@ -89,10 +90,10 @@ export function RollupCard({ structure, design = false }) {
             <tr key={r.id}>
               <td><Link to={partLink(r.id)}>{r.part_number}</Link></td>
               <td>{r.name}</td>
-              <td className="lib-date">{r.level || "—"}</td>
+              <td className="text-muted sm">{r.level || "—"}</td>
               <td>{qtyNumber(r.total)} {r.unit && r.unit !== "each" ? r.unit : ""}</td>
               {installed && <td>{qtyNumber(r.installed)}</td>}
-              {!design && <td className="lib-date">{qtyNumber(r.on_hand)}</td>}
+              {!design && <td className="text-muted sm">{qtyNumber(r.on_hand)}</td>}
             </tr>
           ))}
         </tbody>
@@ -107,7 +108,7 @@ export function WhereUsedCard({ used }) {
   const nothing = !used.parents.length && !used.positions.length && !used.items.length;
   return (
     <Panel.Section title="Where used" headingLevel={2} className="maint-card">
-      {nothing ? <p className="lib-date">Not in any other part's structure, on any position's parts list, or fitted anywhere.</p> : (
+      {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, or fitted anywhere.</EmptyState> : (
         <>
           {used.parents.length > 0 && (
             <>
@@ -117,7 +118,7 @@ export function WhereUsedCard({ used }) {
                   <li key={a.id}>
                     <Link to={partLink(a.id)}>{a.part_number}</Link> {a.name}
                     {a.level && <> <span className="maint-badge">{a.level}</span></>}
-                    <span className="lib-date"> · {qtyNumber(a.total)} in one{a.direct ? "" : " (further up)"}
+                    <span className="text-muted"> · {qtyNumber(a.total)} in one{a.direct ? "" : " (further up)"}
                       {a.direct && (used.parents.find((p) => p.id === a.id)?.ref) ? ` · ${used.parents.find((p) => p.id === a.id).ref}` : ""}</span>
                   </li>
                 ))}
@@ -131,8 +132,8 @@ export function WhereUsedCard({ used }) {
                 {used.positions.map((p, i) => (
                   <li key={`${p.position.id}-${p.how}-${i}`}>
                     <Link to={`/asset-register/positions/${p.position.id}`}>{p.position.name}</Link>
-                    {p.position.path.length > 0 && <span className="lib-date"> · {p.position.path.join(" › ")}</span>}
-                    <span className="lib-date"> · {p.how === "fitted"
+                    {p.position.path.length > 0 && <span className="text-muted"> · {p.position.path.join(" › ")}</span>}
+                    <span className="text-muted"> · {p.how === "fitted"
                       ? <>fitted: <Link to={`/asset-register/items/${p.item.id}`}>{p.item.name}{p.item.serial ? ` ${p.item.serial}` : ""}</Link></>
                       : `on its parts list (${p.role}, ${qtyNumber(p.quantity)} a job)`}</span>
                   </li>
@@ -147,8 +148,8 @@ export function WhereUsedCard({ used }) {
                 {used.items.map((it) => (
                   <li key={it.id}>
                     <Link to={`/asset-register/items/${it.id}`}>{it.name}</Link>
-                    {it.serial && <span className="lib-date"> · {it.serial}</span>}
-                    <span className="lib-date"> · {it.fitted_to ? `fitted to ${it.fitted_to.name}` : it.location || "not fitted"}
+                    {it.serial && <span className="text-muted"> · {it.serial}</span>}
+                    <span className="text-muted"> · {it.fitted_to ? `fitted to ${it.fitted_to.name}` : it.location || "not fitted"}
                       {!it.linked && " · its part number typed in, not linked"}</span>
                   </li>
                 ))}
@@ -198,7 +199,7 @@ export function ComponentModal({ part, line, onClose, onDone }) {
       <Field label="Reference (optional)">
         <TextInput value={ref} placeholder="e.g. B1, B2 (a designator or position in the assembly)" onChange={(e) => setRef(e.target.value)} />
       </Field>
-      {!line && <p className="lib-date">A part can't go inside one it's already inside: that would make a loop.</p>}
+      {!line && <p className="text-muted">A part can't go inside one it's already inside: that would make a loop.</p>}
     </FormModal>
   );
 }
@@ -223,7 +224,7 @@ export function LevelModal({ part, onClose, onDone }) {
           {(levels || []).map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
         </Select>
       </Field>
-      <p className="lib-date">Where it sits in a structure: a system, an assembly, a line-replaceable unit… The list is the
+      <p className="text-muted">Where it sits in a structure: a system, an assembly, a line-replaceable unit… The list is the
         workspace's own: change it from the Parts page.</p>
     </FormModal>
   );
@@ -251,13 +252,13 @@ export function LevelsModal({ onClose, onDone }) {
   return (
     <FormModal title="Indenture levels" submitLabel="Save" canSubmit={!!rows?.some((r) => r.name.trim())}
                onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">Top first. Rename a level and the parts at it follow. A level parts are at can't be removed.</p>
+      <p className="text-muted">Top first. Rename a level and the parts at it follow. A level parts are at can't be removed.</p>
       {rows === null ? <Loading /> : (
         <ol className="maint-levels">
           {rows.map((r, i) => (
             <li key={i}>
               <TextInput aria-label={`Level ${i + 1}`} value={r.name} maxLength={60} onChange={(e) => set(i, e.target.value)} />
-              <span className="lib-date">{r.parts ? `${r.parts} part${r.parts === 1 ? "" : "s"}` : ""}</span>
+              <span className="text-muted">{r.parts ? `${r.parts} part${r.parts === 1 ? "" : "s"}` : ""}</span>
               <button className="crumb-link" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
               <button className="crumb-link" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
               <button className="crumb-link" disabled={r.parts > 0} aria-label={`Remove ${r.name || "this level"}`}
@@ -304,7 +305,7 @@ export function ImportBomModal({ onClose, onDone }) {
     <>
       <FormModal title="Import a BOM" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={!!file} onClose={onClose}
                  onSubmit={async () => (preview?.ok ? onDone(await send(false)) : setPreview(await send(true)))}>
-        <p className="lib-date">
+        <p className="text-muted">
           A bill of materials as CSV or Excel, one row per line: the parent's part number (NHA), the part number that goes
           in it (PN), the quantity, and optionally nomenclature, indenture level, manufacturer and reference. An indented
           BOM works too: rows in tree order with a level instead of a parent (0/1/2, .1/..2, 1.1.2 or an LCN). Parts are
@@ -312,22 +313,22 @@ export function ImportBomModal({ onClose, onDone }) {
           imported. Running the same file again changes nothing.
         </p>
         <Field label="File"><input type="file" accept={`.csv,${SPREADSHEET_ACCEPT}`} onChange={(e) => pick(e.target.files[0] || null)} /></Field>
-        {sheet && <p className="lib-date">Sheet {sheet.sheet}{sheet.headerRow ? `, headers in row ${sheet.headerRow}` : ""}.</p>}
+        {sheet && <p className="text-muted">Sheet {sheet.sheet}{sheet.headerRow ? `, headers in row ${sheet.headerRow}` : ""}.</p>}
         {preview && (
           <>
             <p>{bomImportSummary(preview)}</p>
-            {preview.format && <p className="lib-date">Read as: {bomFormatText(preview)}</p>}
+            {preview.format && <p className="text-muted">Read as: {bomFormatText(preview)}</p>}
             {bomIsIndented(preview) && (
-              <Checkbox className="lib-date" checked={byDepth} onChange={(e) => nameByDepth(e.target.checked)}
+              <Checkbox className="text-muted" checked={byDepth} onChange={(e) => nameByDepth(e.target.checked)}
                         label={<>Name each part's indenture level by its depth, from this workspace's list (a part's own indenture
                           level column still wins)</>} />
             )}
-            <p className="lib-date">Columns: {Object.entries(preview.columns).map(([f, c]) => `${FIELD_NAMES[f] || f} = "${c}"`).join("; ")}.</p>
+            <p className="text-muted">Columns: {Object.entries(preview.columns).map(([f, c]) => `${FIELD_NAMES[f] || f} = "${c}"`).join("; ")}.</p>
             {preview.errors.length > 0 && (
               <ul className="maint-list">{preview.errors.map((e, i) => <li key={i} className="maint-overdue">{e.row ? `Row ${e.row}: ` : ""}{e.error}</li>)}</ul>
             )}
             {preview.conflicts.length > 0 && (
-              <ul className="maint-list">{preview.conflicts.map((x, i) => <li key={i} className="lib-date">{x.part_number}, {x.field}: {x.why}</li>)}</ul>
+              <ul className="maint-list">{preview.conflicts.map((x, i) => <li key={i} className="text-muted">{x.part_number}, {x.field}: {x.why}</li>)}</ul>
             )}
           </>
         )}
@@ -356,7 +357,7 @@ export function PositionsFromStructureModal({ structure, onClose, onDone }) {
                canSubmit={every || chosen.size > 0} onClose={onClose}
                onSubmit={async () => (preview ? onDone(await positionsFromStructure(structure.part.id, opts(false)))
                  : setPreview(await positionsFromStructure(structure.part.id, opts(true))))}>
-      <p className="lib-date">Turns the structure into positions: one for each part and each one of its quantity (Pump unit 1,
+      <p className="text-muted">Turns the structure into positions: one for each part and each one of its quantity (Pump unit 1,
         Pump unit 2), tagged with the line's references, each with its part as the replacement part. Positions already there
         with the same name are used again.</p>
       <Field label="Under">
@@ -376,18 +377,18 @@ export function PositionsFromStructureModal({ structure, onClose, onDone }) {
             ))}
           </div>
         )}
-        {!every && <p className="lib-date">A part at another level (or none) is passed through: what's inside it comes in under the position above.</p>}
+        {!every && <p className="text-muted">A part at another level (or none) is passed through: what's inside it comes in under the position above.</p>}
       </fieldset>
       {preview && (
         <>
           <p>{positionsPlanSummary(preview)}</p>
           <ul className="maint-list">
             {preview.positions.slice(0, 40).map((r, i) => (
-              <li key={i} className={r.new ? undefined : "lib-date"}>{r.path}{r.tag && <span className="lib-date"> · {r.tag}</span>}
+              <li key={i} className={r.new ? undefined : "text-muted"}>{r.path}{r.tag && <span className="text-muted"> · {r.tag}</span>}
                 {!r.new && " (already there)"}</li>
             ))}
           </ul>
-          {preview.positions.length > 40 && <p className="lib-date">and {preview.positions.length - 40} more.</p>}
+          {preview.positions.length > 40 && <p className="text-muted">and {preview.positions.length - 40} more.</p>}
         </>
       )}
     </FormModal>
@@ -405,7 +406,7 @@ export function ItemPartStructureCard({ part }) {
   if (!structure || !(structure.tree.children || []).length) return null;
   return (
     <Panel.Section title="What it's made of" headingLevel={2} className="maint-card" aside={<><Link to={partLink(part.id)}>{part.part_number}'s structure</Link></>}>
-      <p className="lib-date">As designed: the structure of its part, {part.part_number}. Change it on the part's page.</p>
+      <p className="text-muted">As designed: the structure of its part, {part.part_number}. Change it on the part's page.</p>
       <StructureTree tree={structure.tree} showTop={false} />
     </Panel.Section>
   );

@@ -62,9 +62,9 @@ export function SubjectCell({ subject, at, link = true }) {
   const badge = subjectBadge(subject);
   return (
     <>
-      {subject.within && <span className="lib-date" title={`Inside ${subject.within}`}>{subject.within} › </span>}
+      {subject.within && <span className="text-muted sm" title={`Inside ${subject.within}`}>{subject.within} › </span>}
       {name}{badge && <> <span className="maint-badge">{badge}</span></>}
-      {at && <div className="lib-date">{itemAtText(at)}</div>}
+      {at && <div className="text-muted sm">{itemAtText(at)}</div>}
     </>
   );
 }
@@ -127,7 +127,7 @@ export function ImportModal({ onClose, onDone }) {
   return (
     <FormModal title="Import from a spreadsheet" submitLabel={preview ? "Import" : "Check it"} canSubmit={!!file}
                onClose={onClose} onSubmit={async () => (preview ? onDone(await importMaintenanceSheet(file, false)) : check())}>
-      <p className="lib-date">
+      <p className="text-muted">
         A CSV or Excel sheet, one row per item per position. Columns: position (a path like House &gt; Pool &gt; Pump),
         and optionally class, item, serial, manufacturer, model, fitted, removed, failed (yes/no) and failure mode.
         Every row is checked first; if any is wrong, nothing is imported.

@@ -38,6 +38,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const ITEM_DATES = [
   { key: "purchase_date", label: "Bought" },
@@ -112,7 +113,7 @@ export default function MaintenanceItem() {
       {item.retired && (
         <Panel.Section label="Deleted">
           <p className="field-warning" role="status">{deletedBanner(item, fmtDate)}</p>
-          <p className="lib-date">Restore brings it back{item.product ? ", with its tree if that went with it" : ""}. It isn't fitted anywhere until you fit or place it.</p>
+          <p className="text-muted">Restore brings it back{item.product ? ", with its tree if that went with it" : ""}. It isn't fitted anywhere until you fit or place it.</p>
         </Panel.Section>
       )}
 
@@ -125,38 +126,38 @@ export default function MaintenanceItem() {
           <dd>{item.fitted_to ? <>
             On its position, {item.fitted_to.name}, so whatever is fitted there takes them.{" "}
             <Link to={explorerPath("positions", { sel: item.fitted_to.id, tab: "models" })}>Open its life model</Link>
-          </> : <span className="lib-date">Kept on a position: fitted, it takes that position&apos;s life model and its class&apos;s costs.</span>}</dd>
+          </> : <span className="text-muted">Kept on a position: fitted, it takes that position&apos;s life model and its class&apos;s costs.</span>}</dd>
           <dt>Location</dt>
           <dd>
             {where.locationId ? <Link to={`/asset-register/locations/${where.locationId}`}>{where.label}</Link> : where.label || "—"}
-            {where.note && <span className="lib-date"> · {where.note}</span>}
+            {where.note && <span className="text-muted"> · {where.note}</span>}
           </dd>
           {item.part_number && <><dt>Part number</dt><dd>{item.part_number}</dd></>}
           {ITEM_DATES.filter((d) => item[d.key]).map((d) => (
             <Fragment key={d.key}>
               <dt>{d.label}</dt>
               <dd>{fmtDated(item[d.key].date, item[d.key].precision)}
-                {item[d.key].source && <span className="lib-date"> ({item[d.key].source})</span>}</dd>
+                {item[d.key].source && <span className="text-muted"> ({item[d.key].source})</span>}</dd>
             </Fragment>
           ))}
           {(item.replacement_cost || item.class_replacement_cost) && <>
             <dt>Replacement cost</dt>
             <dd>{item.replacement_cost ? costText(item.replacement_cost, fmtDate) : <>
               {costText(item.class_replacement_cost, fmtDate)}
-              <span className="lib-date"> (the {item.class_replacement_cost.position_class} default)</span></>}</dd>
+              <span className="text-muted"> (the {item.class_replacement_cost.position_class} default)</span></>}</dd>
           </>}
           {item.warranty && <>
             <dt>Warranty</dt>
             <dd>
               <span className={item.warranty.registration_overdue ? "maint-overdue" : undefined}>{item.warranty.summary}</span>
-              {item.warranty.coverage && <div className="lib-date">Covers: {item.warranty.coverage}</div>}
-              {item.warranty.terms && <div className="lib-date" style={{ whiteSpace: "pre-wrap" }}>{item.warranty.terms}</div>}
+              {item.warranty.coverage && <div className="text-muted">Covers: {item.warranty.coverage}</div>}
+              {item.warranty.terms && <div className="text-muted" style={{ whiteSpace: "pre-wrap" }}>{item.warranty.terms}</div>}
             </dd>
           </>}
           {plate.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
         </dl>
         {plate.length === 0 && (
-          <p className="lib-date">No nameplate details yet. Add a photo of the nameplate and ask Claude to read it, or edit them here.</p>
+          <EmptyState inline>No nameplate details yet. Add a photo of the nameplate and ask Claude to read it, or edit them here.</EmptyState>
         )}
       </Panel.Section>
 
@@ -183,16 +184,16 @@ export default function MaintenanceItem() {
       <MeasurementsCard measurements={item.measurements || []} target={{ kind: "item", id: item.id }} onChanged={refresh} />
 
       <Panel.Section title="Where it has been" headingLevel={2} className="maint-card">
-        {item.history.length === 0 ? <p className="lib-date">Never fitted.</p> : (
+        {item.history.length === 0 ? <EmptyState inline>Never fitted.</EmptyState> : (
           <table className="table">
             <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Why it came out</th></tr></thead>
             <tbody>
               {item.history.map((h) => (
                 <tr key={h.id}>
                   <td>{h.position && <Link to={`/asset-register/positions/${h.position.id}`}>{h.position.name}</Link>}</td>
-                  <td className="lib-date">{fmtDated(h.from, h.from_precision)}</td>
-                  <td className="lib-date">{h.to ? fmtDated(h.to, h.to_precision) : "still fitted"}</td>
-                  <td className="lib-date">{h.end_reason === "failure"
+                  <td className="text-muted sm">{fmtDated(h.from, h.from_precision)}</td>
+                  <td className="text-muted sm">{h.to ? fmtDated(h.to, h.to_precision) : "still fitted"}</td>
+                  <td className="text-muted sm">{h.end_reason === "failure"
                     ? `failed${h.failure_mode ? `: ${h.failure_mode.text}` : ""}` : h.end_reason || "—"}</td>
                 </tr>
               ))}
@@ -203,13 +204,13 @@ export default function MaintenanceItem() {
 
       <Panel.Section title="Positions inside it" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("child")}>Add a position inside it</button></>}>
         {item.positions.length === 0 ? (
-          <p className="lib-date">None. For parts that travel with this item (an engine's turbos), add positions here.</p>
+          <EmptyState inline>None. For parts that travel with this item (an engine's turbos), add positions here.</EmptyState>
         ) : (
           <ul className="maint-list">
             {item.positions.map((p) => (
               <li key={p.id}>
                 <Link to={`/asset-register/positions/${p.id}`}>{p.name}</Link>
-                <span className="lib-date"> · {p.item ? p.item.name : "nothing fitted"}</span>
+                <span className="text-muted"> · {p.item ? p.item.name : "nothing fitted"}</span>
               </li>
             ))}
           </ul>
@@ -300,7 +301,7 @@ function DetailsModal({ item, onClose, onDone }) {
   const setW = (k) => (e) => setWarranty({ ...warranty, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   return (
     <FormModal title={`${item.name}: dates, cost and warranty`} submitLabel="Save" onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">Known only roughly? Say so (a year, a month, or an estimate) rather than guessing a day.</p>
+      <p className="text-muted">Known only roughly? Say so (a year, a month, or an estimate) rather than guessing a day.</p>
       {ITEM_DATES.map(({ key, label }) => (
         <div key={key}>
           <RoughDateField label={label} value={dates[key]} max={today()}
@@ -348,7 +349,7 @@ function MoveModal({ item, onClose, onDone }) {
   return (
     <FormModal title={`Move ${item.name}`} submitLabel="Move" canSubmit={!!to} onClose={onClose}
                onSubmit={async () => onDone(await moveMaintenanceItem(item.id, to, on))}>
-      <p className="lib-date">
+      <p className="text-muted">
         {item.fitted_to ? `It comes out of ${item.fitted_to.name} (a planned removal) and goes in here.` : "It goes in here."}
         {" "}The position must be empty.
       </p>
@@ -367,7 +368,7 @@ function PlaceModal({ item, onClose, onDone }) {
   return (
     <FormModal title={`Where is ${item.name}?`} submitLabel="Save" canSubmit={!!to} onClose={onClose}
                onSubmit={async () => onDone(await placeMaintenanceItem(item.id, to))}>
-      <p className="lib-date">For an item that isn't fitted: a spare in a store, or one away for repair.</p>
+      <p className="text-muted">For an item that isn't fitted: a spare in a store, or one away for repair.</p>
       <Field label="Location">
         <LocationPicker locations={locations} value={to} onChange={(v) => setTo(v || "")}
                         emptyLabel={locations?.length === 0 ? "No locations yet: add one under Locations" : "Choose…"} />
@@ -381,7 +382,7 @@ function ChildModal({ item, onClose, onDone }) {
   return (
     <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenancePosition({ name, parent_id: item.id }))}>
-      <p className="lib-date">It travels with {item.name}: whatever is fitted to it goes where the item goes.</p>
+      <p className="text-muted">It travels with {item.name}: whatever is fitted to it goes where the item goes.</p>
       <Field label="Name" text={name}><TextInput autoFocus value={name} placeholder="e.g. Turbo 1" onChange={(e) => setName(e.target.value)} /></Field>
     </FormModal>
   );

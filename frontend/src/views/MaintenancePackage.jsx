@@ -33,6 +33,7 @@ import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { formatCost, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") : unit);
@@ -112,7 +113,7 @@ export default function MaintenancePackage() {
         id={pkg.id}
       />
       <p className="maint-answer">{packageSentence(pkg, today)}</p>
-      {said && <p className="lib-date" role="status">{said}</p>}
+      {said && <p className="text-muted" role="status">{said}</p>}
 
       <div className={"pkg-page" + (editing && !phone ? " is-editing" : "")}>
         <div className="pkg-main">
@@ -157,11 +158,11 @@ function Details({ pkg }) {
             {pkg.cadence.by_hours.reading ? `: ${formatDecimals(pkg.cadence.by_hours.reading.value)} h on ${fmtDate(pkg.cadence.by_hours.reading.on)}` : ""}
             {` · counted from ${formatDecimals(pkg.cadence.by_hours.anchor_reading)} h`}
             {pkg.cadence.by_hours.basis?.text ? (
-              <div className="lib-date">Dates: {pkg.cadence.by_hours.basis.text}
+              <div className="text-muted">Dates: {pkg.cadence.by_hours.basis.text}
                 {noDutyBasis(pkg.cadence.by_hours.basis) && pkg.subject?.kind === "position"
                   ? <>. <Link to={dutyHref(pkg.subject.id)}>Set a duty in Operations</Link>.</> : null}</div>
             ) : null}
-            {pkg.cadence.by_hours.note ? <div className="lib-date">No dates yet: {pkg.cadence.by_hours.note}.</div> : null}
+            {pkg.cadence.by_hours.note ? <div className="text-muted">No dates yet: {pkg.cadence.by_hours.note}.</div> : null}
           </dd></>
         )}
         {pkg.tolerance?.amount ? <><dt>On time within</dt><dd>{pkg.tolerance.amount} {unitWord(pkg.tolerance.amount, pkg.tolerance.unit)} after the visit date</dd></> : null}
@@ -191,12 +192,12 @@ function Details({ pkg }) {
         )}
       </dl>
       {pkg.parent && (
-        <p className="lib-date">
+        <p className="text-muted">
           A layer: its tasks go on <Link to={packagePath(pkg.parent.id)}>{pkg.parent.name}</Link>&apos;s work order on the days it visits.
         </p>
       )}
       {pkg.layers?.length > 0 && (
-        <p className="lib-date">
+        <p className="text-muted">
           Layers on its visits: {pkg.layers.map((l, i) => <span key={l.id}>{i > 0 && ", "}<Link to={packagePath(l.id)}>{l.name}</Link></span>)}.
         </p>
       )}
@@ -217,7 +218,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
           </button>
         )}</>}>
       {visits.length === 0 ? (
-        <p className="lib-date">
+        <p className="text-muted">
           {pkg.status === "paused" ? "None while it's paused."
             : pkg.status === "retired" ? "None: it's retired."
               : pkg.parent ? <>Its tasks go on <Link to={packagePath(pkg.parent.id)}>{pkg.parent.name}</Link>&apos;s visits.</>
@@ -232,7 +233,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
                 <td className="maint-nowrap">
                   {/* No duty and no meter rate: an hours visit is due at a reading, with no date. */}
                   {v.on ? visitDay(v.on, today) : v.due_at}
-                  {v.on && v.hours != null && <div className="lib-date">at {formatDecimals(v.hours)} h</div>}
+                  {v.on && v.hours != null && <div className="text-muted sm">at {formatDecimals(v.hours)} h</div>}
                   {v.open_work_order && (
                     <div>
                       <Link to={workOrderPath(v.open_work_order.id)}>#{v.open_work_order.number} open</Link>
@@ -241,7 +242,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
                   )}
                 </td>
                 <td>{v.tasks}</td>
-                <td className="lib-date">{visitTasksText(v.task_ids, pkg.tasks) || "—"}</td>
+                <td className="text-muted sm">{visitTasksText(v.task_ids, pkg.tasks) || "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -255,7 +256,7 @@ function Tasks({ pkg, workOrders = true }) {
   const tasks = pkg.tasks || [];
   return (
     <Panel.Section title="Tasks" count={tasks.length} headingLevel={2} className="maint-card">
-      {tasks.length === 0 ? <p className="lib-date">No tasks in it yet. Add them from the Explorer&apos;s {tabPlace("maintenance")} tab.</p> : (
+      {tasks.length === 0 ? <EmptyState inline>No tasks in it yet. Add them from the Explorer&apos;s {tabPlace("maintenance")} tab.</EmptyState> : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>On which visits</th><th>Interval</th><th>{planWords(workOrders).next}</th><th>Last done</th></tr></thead>
           <tbody>
@@ -265,13 +266,13 @@ function Tasks({ pkg, workOrders = true }) {
                   {t.name}
                   {t.owed && <> <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip></>}
                   {t.retired && <> <Chip>Retired</Chip></>}
-                  {t.suppresses?.length > 0 && <div className="lib-date">covers {t.suppresses.map((s) => s.name).join(", ")}</div>}
+                  {t.suppresses?.length > 0 && <div className="text-muted sm">covers {t.suppresses.map((s) => s.name).join(", ")}</div>}
                 </td>
                 <td><SubjectCell subject={t.subject} /></td>
                 <td className="maint-nowrap">{visitRuleText(t)}</td>
-                <td className="lib-date maint-nowrap">{t.rule_text || `every ${t.interval} ${unitWord(t.interval, t.unit)}`}</td>
+                <td className="text-muted sm maint-nowrap">{t.rule_text || `every ${t.interval} ${unitWord(t.interval, t.unit)}`}</td>
                 <td className="maint-nowrap"><DueChip task={t} /></td>
-                <td className="lib-date maint-nowrap">{fmtDate(t.last_done)}</td>
+                <td className="text-muted sm maint-nowrap">{fmtDate(t.last_done)}</td>
               </tr>
             ))}
           </tbody>
@@ -285,7 +286,7 @@ function WorkOrders({ pkg, navigate }) {
   const rows = pkg.work_orders || [];
   return (
     <Panel.Section title="Recent work orders" headingLevel={2} className="maint-card">
-      {rows.length === 0 ? <p className="lib-date">None raised yet.</p> : (
+      {rows.length === 0 ? <EmptyState inline>None raised yet.</EmptyState> : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Visit</th><th>Outcome</th><th>Lines</th></tr></thead>
           <tbody>
@@ -294,7 +295,7 @@ function WorkOrders({ pkg, navigate }) {
                 <td><RowLink to={workOrderPath(w.id)}>#{w.number}</RowLink></td>
                 <td className="maint-nowrap">{fmtDate(w.visit_on || w.due)}</td>
                 <td className={w.overdue ? "maint-overdue" : undefined}>{outcomeText(w)}</td>
-                <td className="lib-date maint-nowrap">{linesText(w) || "—"}</td>
+                <td className="text-muted sm maint-nowrap">{linesText(w) || "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -360,7 +361,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
           {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
         </fieldset>
         {layer ? (
-          <p className="lib-date">A layer visits on some of {pkg.parent.name}&apos;s set dates; its on-time window is {pkg.parent.name}&apos;s.</p>
+          <p className="text-muted">A layer visits on some of {pkg.parent.name}&apos;s set dates; its on-time window is {pkg.parent.name}&apos;s.</p>
         ) : (
           <div className="pk-dialog-row">
             <Field label="On time within (0: none)">
@@ -388,7 +389,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
                 </div>
                 <Checkbox className="mt-mode" checked={form.shutIdle} onChange={(e) => setForm((f) => ({ ...f, shutIdle: e.target.checked }))}
                           label="Items not worked on keep ageing during the shut" />
-                <p className="lib-date">Its tasks are the work done at each shut. A repairable RBD on {pkg.subject?.name || "the position"} reads it as a planned outage.</p>
+                <p className="text-muted">Its tasks are the work done at each shut. A repairable RBD on {pkg.subject?.name || "the position"} reads it as a planned outage.</p>
               </>
             )}
           </fieldset>
@@ -423,7 +424,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
             })}
           </fieldset>
         )}
-        <p className="lib-date">Work orders already raised stay as they are; the change applies from the next one.</p>
+        <p className="text-muted">Work orders already raised stay as they are; the change applies from the next one.</p>
         {(failed || (problem && !nothing)) && <p className="field-error" role="alert">{failed || problem}</p>}
         <div className="pkg-edit-actions">
           <button type="submit" disabled={busy || !!problem || nothing}>{busy ? "Saving…" : "Save changes"}</button>
