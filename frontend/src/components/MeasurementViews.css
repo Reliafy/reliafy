@@ -1,33 +1,14 @@
-/* A measuring point or a sensor channel open in full in the Explorer's
-   Measurements tab (MeasurementViews.jsx): the back link, the name, then the
-   facts in a grid of small blocks that wrap to two columns where the panel is
-   narrow (a phone, or a narrow panel beside the tree). Nothing is wider than
-   the panel. */
-.mv-view { container: mview / inline-size; }
-.mv-back { margin: 0 0 var(--space-2); display: inline-block; }
-.mv-name { margin: 0; font-size: var(--fs-16); overflow-wrap: anywhere; }
-.mv-meta { margin: var(--space-0-5) 0 var(--space-3); }
-.mv-section { margin: var(--space-4) 0 0; }
-.mv-section > h4 { margin: 0 0 var(--space-2); font-size: var(--fs-14); }
-.mp-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
-}
-.mp-fact { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
-.mp-fact-label { font-size: var(--fs-12); color: var(--text-secondary); }
-.mp-fact-value { font-size: var(--fs-16); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.mp-fact .lib-date { overflow-wrap: anywhere; }
-.mp-range-sep { font-weight: 400; color: var(--text-secondary); }
+/* A measuring point, a sensor channel or a consumable open in full in the Explorer's Measurements
+   tab (MeasurementViews.jsx, ConsumableViews.jsx), inside the row's Panel: the meta line, the key
+   facts as the Panel's rows, then each part as a Panel section. The Panel's plain card around the
+   view draws nothing of its own, so the sections aren't cards in a card. */
+.pnl-sec-bare:has(> .mv-view) { padding: 0; border: 0; background: transparent; }
+.mv-view { container: mview / inline-size; display: flex; flex-direction: column; gap: var(--space-3); }
+.mv-meta { margin: 0; }
+.mv-view > .pnl-facts { margin: 0; }
 .mp-intro { margin: 0 0 var(--space-2); }
 .mp-chart-empty { margin: 0; }
 .mp-empty { margin: 0; }
-@container mview (max-width: 480px) {
-  .mp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-3); }
-}
 
 /* A setting's changes: one line each, newest first. */
 .mv-summary { margin: 0 0 var(--space-2); }

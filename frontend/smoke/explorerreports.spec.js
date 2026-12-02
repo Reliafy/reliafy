@@ -36,7 +36,7 @@ const query = (page) => new URL(page.url()).searchParams;
 const panel = (page) => page.locator(".fr-panel, .fr-detail").first();
 const detail = (page) => page.locator(".fr-detail");
 const stepper = (page) => page.getByRole("list", { name: "Stage" });
-const status = (page) => page.locator(".fr-h2 .td-pill");
+const status = (page) => page.locator(".fr-detail .pnl-status .td-pill");
 const said = (page) => page.locator(".fr-msg");
 
 test("Failure reports: file one from the row menu, see it under the parent, and take it round the loop", async ({ page, request, problems }) => {
@@ -86,7 +86,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect.poll(() => query(page).get("report")).toBeTruthy();
   expect(query(page).get("tab")).toBe("reports");
   expect(query(page).get("sel")).toBe(p.pump.id);
-  await expect(detail(page).locator(".fr-h2")).toContainText(/FR-\d+ Seal leaking at the drive end/);
+  await expect(detail(page).locator(".pnl-title")).toContainText(/FR-\d+ Seal leaking at the drive end/);
   await expect(page.locator(".tt-headslot")).toContainText(/Reported FR-\d+\./);
   await expect(status(page)).toHaveText("Reported");
   await expect(detail(page)).toContainText(`Report unit ${tag} · serial RU-${tag}`);
@@ -112,7 +112,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(detail(page)).toContainText("Investigated: Seal faces worn through");
 
   // The parent's list: the report with its level under the parent, and the counts.
-  await detail(page).getByRole("button", { name: "‹ All reports" }).click();
+  await detail(page).getByRole("button", { name: "Back to all reports" }).click();
   await expect.poll(() => query(page).get("report")).toBeNull();
   await row(page, `Report pool ${tag}`).click();
   await expect.poll(() => query(page).get("sel")).toBe(p.pool.id);
@@ -160,7 +160,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(row(page, `Report pump ${tag}`).locator(".tp-mini")).toHaveCount(0);
   // A link opens on the report.
   await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${p.pump.id}&report=${reportId}`);
-  await expect(detail(page).locator(".fr-h2")).toContainText(/Seal leaking at the drive end/);
+  await expect(detail(page).locator(".pnl-title")).toContainText(/Seal leaking at the drive end/);
   await expect(status(page)).toHaveText("Closed");
   await expectHealthy(page, problems, { label: "failure reports", root: ".tx" });
 });
@@ -187,7 +187,7 @@ test("Failure reports at 400 px: the ⋯ button offers Add failure report…, th
 
   // The report, as its own screen, on the Failure reports tab.
   await expect.poll(() => query(page).get("report")).toBeTruthy();
-  await expect(detail(page).locator(".fr-h2")).toContainText(/Flow dropped to half/);
+  await expect(detail(page).locator(".pnl-title")).toContainText(/Flow dropped to half/);
   await expect(page.getByRole("tab", { name: "History", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await shot(page, "reports-phone-report");
@@ -195,7 +195,7 @@ test("Failure reports at 400 px: the ⋯ button offers Add failure report…, th
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 
   // Back to the list: the row stacks; the filters wrap.
-  await detail(page).getByRole("button", { name: "‹ All reports" }).click();
+  await detail(page).getByRole("button", { name: "Back to all reports" }).click();
   const list = page.getByRole("list", { name: "Failure reports" });
   await expect(list.getByRole("button", { name: /Flow dropped to half/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);

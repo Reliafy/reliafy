@@ -68,6 +68,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
+import Panel from "../components/Panel.jsx";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -123,19 +124,17 @@ export default function MaintenancePosition() {
         {p.description && <ClampLines text={p.description} lines={3} what="the description" className="ph-desc" />}
       </PageHeader>
       {error && <div className="card error">{error}</div>}
+      {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
+      <Panel mode="inline" bare className="maint-record" ariaLabel={`${p.name}: the position`}>
 
-      <section className="card">
-        <div className="maint-head">
-          <h2>Fitted</h2>
-          {p.fitted ? (
+      <Panel.Section title="Fitted" headingLevel={2} className="maint-card" aside={<>{p.fitted ? (
             <button className="secondary" onClick={() => setModal("remove")}>Remove</button>
           ) : p.in_design ? (
             // A product's design: nothing is fitted here; its items are built from it.
             <Link to={productPath(p.in_design.id, "items")}>The items built from {p.in_design.name}</Link>
           ) : (
             <button onClick={() => setModal("fit")}>Fit an item</button>
-          )}
-        </div>
+          )}</>}>
         {p.fitted ? (
           <p>
             <strong>{p.fitted.item ? <Link to={`/asset-register/items/${p.fitted.item.id}`}>{p.fitted.item.name}</Link> : "?"}</strong>
@@ -145,15 +144,11 @@ export default function MaintenancePosition() {
         ) : (
           <p className="lib-date">Nothing fitted. Fit the item doing this job, with the date it went in.</p>
         )}
-      </section>
+      </Panel.Section>
 
-      <section className="card">
-        <div className="maint-head">
-          <h2>Location</h2>
-          <button className="secondary" onClick={() => setModal("location")}>
+      <Panel.Section title="Location" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("location")}>
             {p.location && !p.location.inherited ? "Change" : "Set location"}
-          </button>
-        </div>
+          </button></>}>
         {p.location ? (
           <p>
             <Link to={`/asset-register/locations/${p.location.id}`}>{p.location.display}</Link>
@@ -170,7 +165,7 @@ export default function MaintenancePosition() {
           <p className="lib-date">Not set. Say where this position physically is: the positions inside it, and whatever is
             fitted, are there too unless they say otherwise.</p>
         )}
-      </section>
+      </Panel.Section>
 
       <ConditionsCard target={{ id: p.id, name: p.name, kind: "Position" }} view={p} onChanged={refresh} />
 
@@ -204,8 +199,7 @@ export default function MaintenancePosition() {
 
       <ConnectionsCard p={p} onChanged={refresh} />
 
-      {workOrders && <section className="card">
-        <div className="maint-head"><h2>Work orders</h2></div>
+      {workOrders && <Panel.Section title="Work orders" headingLevel={2} className="maint-card">
         {p.work_orders.length === 0 ? (
           <p className="lib-date">None yet.</p>
         ) : (
@@ -223,13 +217,9 @@ export default function MaintenancePosition() {
             </tbody>
           </table></div>
         )}
-      </section>}
+      </Panel.Section>}
 
-      <section className="card">
-        <div className="maint-head">
-          <h2>Failure modes</h2>
-          <button className="secondary" onClick={() => setModal({ mode: {} })}><PlusIcon /> Add failure mode</button>
-        </div>
+      <Panel.Section title="Failure modes" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal({ mode: {} })}><PlusIcon /> Add failure mode</button></>}>
         {p.failure_modes.length === 0 ? (
           <p className="lib-date">None yet. They are added here or on the Explorer's RCM tab, or are recorded when
             something fails.</p>
@@ -249,31 +239,26 @@ export default function MaintenancePosition() {
             </tbody>
           </table></div>
         )}
-      </section>
+      </Panel.Section>
 
-      <section className="card">
-        <div className="maint-head">
-          <h2>Life data</h2>
-          <div className="maint-row mt-0">
+      <Panel.Section title="Life data" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
             <span className="lib-date">one row per item fitted here</span>
             <button className="secondary" onClick={() => setModal("past")}>Add past fitment</button>
-          </div>
-        </div>
+          </div></>}>
         {p.life_data.length === 0 ? (
           <p className="lib-date">No fitments yet.</p>
         ) : (
           <LifeTable rows={p.life_data} onFix={(r) => setModal({ fix: r })} />
         )}
-      </section>
+      </Panel.Section>
 
       {p.children.length > 0 && <RbdCard p={p} onChanged={refresh} />}
       {p.children.length > 0 && (
-        <section className="card">
-          <div className="maint-head"><h2>Positions inside</h2></div>
+        <Panel.Section title="Positions inside" headingLevel={2} className="maint-card">
           <ul className="maint-list">
             {p.children.map((c) => <li key={c.id}><Link to={`/asset-register/positions/${c.id}`}>{c.name}</Link></li>)}
           </ul>
-        </section>
+        </Panel.Section>
       )}
 
       {modal === "location" && <LocationModal p={p} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
@@ -297,6 +282,7 @@ export default function MaintenancePosition() {
         <NewPositionModal positions={positions} parentId={id} parentName={p.name} onClose={() => setModal(null)}
                           onCreated={(c) => navigate(`/asset-register/positions/${c.id}`)} />
       )}
+      </Panel>
     </div>
   );
 }
@@ -551,12 +537,8 @@ function PartsListCard({ p, onChanged }) {
     try { await removePositionPart(entry.id); onChanged(); } catch (e) { setError(e.message); }
   };
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Parts</h2>
-        <ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
-        <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button>
-      </div>
+    <Panel.Section title="Parts" headingLevel={2} className="maint-card" aside={<><ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
+        <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
       {error && <div className="card error">{error}</div>}
       {list.length === 0 ? (
         <p className="lib-date">No parts listed. Add the part that replaces what's fitted, and the kits and
@@ -591,7 +573,7 @@ function PartsListCard({ p, onChanged }) {
       )}
       {modal && <PartEntryModal p={p} entry={modal.id ? modal : null} onClose={() => setModal(null)}
                                 onDone={() => { setModal(null); onChanged(); }} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -610,17 +592,13 @@ function ConnectionsCard({ p, onChanged }) {
   };
   const { upstream, downstream } = p.connections;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Connections and redundancy</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title="Connections and redundancy" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => getPositionImpact(p.id).then(setImpact).catch((e) => setError(e.message))}>
             What depends on it?
           </button>
           <button className="secondary" onClick={() => open("group")}>Redundancy group</button>
           <button onClick={() => open("connect")}>Connect</button>
-        </div>
-      </div>
+        </div></>}>
       {error && <div className="card error">{error}</div>}
       {upstream.length + downstream.length === 0 ? (
         <p className="lib-date">Not connected. Say what feeds it and what it feeds (water, power, signals): the generated RBD and the impact use it.</p>
@@ -659,7 +637,7 @@ function ConnectionsCard({ p, onChanged }) {
                                             onDone={() => { setModal(null); onChanged(); }} />}
       {modal === "group" && <GroupModal p={p} positions={positions} onClose={() => setModal(null)}
                                         onDone={() => { setModal(null); onChanged(); }} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -742,18 +720,14 @@ function RbdCard({ p, onChanged }) {
   };
   const rbdId = result?.rbd_id || p.rbd_id;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Reliability block diagram</h2>
-        <div className="maint-row mt-0">
+    <Panel.Section title="Reliability block diagram" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
           {rbdId && <Link to={`/systems/b/${rbdId}`}>Open the RBD</Link>}
           <button onClick={make} disabled={busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
-        </div>
-      </div>
+        </div></>}>
       {error && <div className="card error">{error}</div>}
       <p className="lib-date">The positions inside {p.name} become blocks, wired by their connections, with redundancy groups as k of n. Blocks take their class's fitted non-repairable model.</p>
       {result?.notes?.length > 0 && <ul className="maint-list">{result.notes.map((n, i) => <li key={i} className="lib-date">{n}</li>)}</ul>}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -787,16 +761,12 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
   const workOrders = useWorkManagementOn();
   const [modal, setModal] = useState(null);
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Measurements</h2>
-        {/* An hour meter or landings counter is its own button (persona runs, Dec 2026: "Add a counter"
+    <Panel.Section title="Measurements" headingLevel={2} className="maint-card" aside={<>{/* An hour meter or landings counter is its own button (persona runs, Dec 2026: "Add a counter"
             was only words in the empty state, and the measuring-point form opened on condition). */}
         <div className="maint-row mt-0">
           <button onClick={() => setModal("counter")}>Add a counter</button>
           <button className="secondary" onClick={() => setModal("add")}>Add a measurement</button>
-        </div>
-      </div>
+        </div></>}>
       {measurements.length === 0 ? (
         <p className="lib-date">
           Nothing measured. Add a counter (running hours, landings, cycles): it gives the parts here and
@@ -842,7 +812,7 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
       {modal === "counter" && <PointModal target={target} kind="counter" onClose={() => setModal(null)} onDone={() => { setModal(null); onChanged(); }} />}
       {modal?.read && <PointReadingModal point={modal.read} onClose={() => setModal(null)} onDone={() => { setModal(null); onChanged(); }} />}
       {modal?.list && <ReadingsModal point={modal.list} onClose={() => { setModal(null); onChanged(); }} />}
-    </section>
+    </Panel.Section>
   );
 }
 

@@ -15,6 +15,7 @@ import "./Maintenance.css";
 import { PageTitle } from "../components/usePageTitle.js";
 import { partsPath } from "../redirects.js";
 import Loading from "../components/ui/Loading.jsx";
+import Panel from "../components/Panel.jsx";
 
 // One catalogue part (#435): its details and indenture level, its structure (the
 // parts it's made of, expand and collapse), the quantities rolled up, and where it's
@@ -60,9 +61,10 @@ export default function MaintenancePart() {
         primary={<button onClick={() => setModal({ line: null })}>Add a part to it</button>}
       />
       {error && <div className="card error">{error}</div>}
+      {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
+      <Panel mode="inline" bare className="maint-record" ariaLabel={`${part.part_number}: the part`}>
 
-      <section className="card">
-        <div className="maint-head"><h2>Details</h2></div>
+      <Panel.Section title="Details" headingLevel={2} className="maint-card">
         <dl className="maint-plate">
           <dt>Indenture level</dt><dd>{part.level || <span className="lib-date">none</span>}</dd>
           {(part.manufacturer_entry?.name || part.manufacturer) && <><dt>Manufacturer</dt><dd>{part.manufacturer_entry?.name || part.manufacturer}</dd></>}
@@ -77,16 +79,12 @@ export default function MaintenancePart() {
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}
         </dl>
-      </section>
+      </Panel.Section>
 
-      <section className="card">
-        <div className="maint-head">
-          <h2>Structure</h2>
-          <div className="maint-row mt-0">
+      <Panel.Section title="Structure" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
             {lines.length > 0 && <button className="secondary" onClick={() => setModal("positions")}>Create positions from it</button>}
             <button className="secondary" onClick={() => setModal({ line: null })}>Add a part</button>
-          </div>
-        </div>
+          </div></>}>
         {lines.length === 0 ? (
           <p className="lib-date">Nothing inside it yet. Add the parts it's made of (assemblies, replaceable units, components),
             each with how many go into one, or import a BOM on the Parts page.</p>
@@ -99,7 +97,7 @@ export default function MaintenancePart() {
           </>
         )}
         {made && <p className="lib-date">{positionsPlanSummary(made)}{made.top && <> <Link to={`/asset-register/positions/${made.top}`}>Open the top one</Link>.</>}</p>}
-      </section>
+      </Panel.Section>
 
       {lines.length > 0 && <RollupCard structure={structure} />}
       <WhereUsedCard used={used} />
@@ -113,6 +111,7 @@ export default function MaintenancePart() {
         <PositionsFromStructureModal structure={structure} onClose={() => setModal(null)}
                                      onDone={(r) => { setModal(null); setMade(r); load(); }} />
       )}
+      </Panel>
     </div>
   );
 }

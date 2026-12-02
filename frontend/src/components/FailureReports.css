@@ -78,16 +78,11 @@
 .td-pill.act-dropped { color: var(--text-secondary); }
 
 /* ---- One report -------------------------------------------------------- */
-.fr-detail { display: flex; flex-direction: column; gap: var(--space-2); }
-.fr-detail .td-card { margin: 0; }
-.fr-detail-top { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.fr-back { flex: none; }
-.fr-msg { margin: 0; font-size: var(--fs-13); color: var(--success-text); }
+/* The report: a wide Panel (Panel.jsx) in place of the list. */
+.fr-detail .fr-label { font-size: var(--fs-14); }
+.fr-detail .pnl-title .fr-label { margin-right: var(--space-1); }
+.fr-msg { font-size: var(--fs-13); color: var(--success-text); }
 .fr-msg.error { color: var(--danger-text); font-weight: 600; }
-.fr-h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-18); line-height: var(--lh-18); }
-.fr-h2 .fr-label { font-size: var(--fs-14); }
-.fr-h2 > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.fr-h2 > span:first-child:focus-visible {  border-radius: var(--radius-sm); }
 
 .fr-steps { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
 .fr-step { display: flex; align-items: center; }
@@ -112,13 +107,6 @@ button.fr-step-btn:focus-visible {  }
 .fr-signoff { margin: 0; font-size: var(--fs-13); }
 .fr-signoff.td-ok,
 .fr-repeat.td-ok { color: var(--success-text); }
-.fr-card-h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.fr-fold { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-.fr-fold:hover:not(:disabled),
-.fr-fold:active:not(:disabled) { background: none; color: var(--accent-text); box-shadow: none; }
-.fr-fold:focus-visible {  border-radius: var(--radius-sm); }
-.fr-fold-arrow { display: inline-block; width: 1em; color: var(--text-secondary); }
-.fr-card-sum { font-weight: 400; font-size: var(--fs-13); }
 .fr-form { margin-top: var(--space-2); gap: var(--space-2); }
 .fr-form-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
 /* minmax(0, 1fr): a column never grows to its widest control's own width (a select with a long
@@ -138,7 +126,7 @@ button.fr-step-btn:focus-visible {  }
 .fr-whys ol { margin: 0 0 var(--space-1-5); padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--space-1); }
 .fr-whys li { display: flex; gap: var(--space-1-5); align-items: center; }
 .fr-whys li input { flex: 1 1 auto; min-width: 0; }
-.fr-whys-read { margin: 0; padding-left: 1.4em; }
+.fr-whys-read { margin: 0; padding-left: 1.4em; text-align: left; font-weight: 400; }
 .fr-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--space-2); }
 .fr-repeat { margin: 0 0 var(--space-2); font-size: var(--fs-13); }
 .fr-block { margin: 0; font-size: var(--fs-13); color: var(--danger-text); }
