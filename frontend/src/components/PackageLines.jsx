@@ -5,7 +5,7 @@ import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { progressText } from "../workOrderReadings.js";
 import { LINE_CHOICES, choiceAsks, groupLines, lineChoice, lineText, markBody } from "../packageLines.js";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 
 // A work package's work order: its lines grouped by position, each answered
@@ -68,7 +68,7 @@ function Line({ wo, line, open, onChanged }) {
                    onChange={(v) => (v ? choose(v) : save(""))} clearable disabled={!open || busy} />
       {ask ? (
         <form className="maint-row pkg-ask" onSubmit={(e) => { e.preventDefault(); save(draft.choice, draft.text); }}>
-          <input autoFocus aria-label={ask} placeholder={ask} value={draft.text}
+          <TextInput autoFocus aria-label={ask} placeholder={ask} value={draft.text}
                  onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
           <button type="submit" disabled={busy || !draft.text.trim()}>Save</button>
           <button type="button" className="secondary" onClick={() => setDraft(null)}>Cancel</button>

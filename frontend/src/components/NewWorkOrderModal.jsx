@@ -3,7 +3,7 @@ import { openWorkOrder } from "../api.js";
 import { Field, FormModal, PositionPicker } from "./MaintenanceParts.jsx";
 import { tooLong } from "../maintenanceText.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
 
 // A new work order on a position: what needs doing, its type and when it's due.
 // On a position's page the position is that one (`positionId`); on the
@@ -22,7 +22,7 @@ export default function NewWorkOrderModal({ positionId = null, positions = null,
         </Field>
       )}
       <Field label="What needs doing" text={title} hint="add the detail to the notes once it's open">
-        <input autoFocus={!!positionId} value={title} placeholder="e.g. No hot water" onChange={(e) => setTitle(e.target.value)} />
+        <TextInput autoFocus={!!positionId} value={title} placeholder="e.g. No hot water" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label="Type">
         <Select value={type} onChange={(e) => setType(e.target.value)}>

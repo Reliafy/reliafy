@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { buildProductItem, createProduct, getDesignRollup } from "../api.js";
 import { Field, FormModal, RoughDateField, fmtDate, roughDate, today } from "./MaintenanceParts.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { roughDateValue } from "../maintenanceFields.js";
 import { consequenceShort, isOpen, statusLabel } from "../failureReports.js";
 import { buildProblem, itemPagePath, itemTreePath, revText } from "../products.js";
@@ -87,11 +87,11 @@ export function NewProductModal({ onClose, onDone }) {
   return (
     <FormModal title="New product" submitLabel="Create" canSubmit={!nameMissing(name)} missing={nameMissing(name, "the product")} onClose={onClose}
                onSubmit={async () => onDone(await createProduct({ name: name.trim(), part_number: number.trim(), rev: rev.trim() }))}>
-      <Field label="Name" text={name} help="Such as IN-8 line inspection drone."><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
+      <Field label="Name" text={name} help="Such as IN-8 line inspection drone."><TextInput value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
       <Field label="Part number (optional)" help="Its code, such as PS-200: a new part in the catalogue, whose bill of materials is the product's parts list.">
-        <input value={number} onChange={(e) => setNumber(e.target.value)} />
+        <TextInput value={number} onChange={(e) => setNumber(e.target.value)} />
       </Field>
-      <Field label="Revision" help="Such as A or 2.1."><input value={rev} onChange={(e) => setRev(e.target.value)} /></Field>
+      <Field label="Revision" help="Such as A or 2.1."><TextInput value={rev} onChange={(e) => setRev(e.target.value)} /></Field>
       <p className="lib-date">Then add its functional structure (what each part of it does) on its page, and build items from it.</p>
     </FormModal>
   );
@@ -123,8 +123,8 @@ export function BuildItemModal({ product, onClose, onDone }) {
   return (
     <FormModal title={`Build an item: ${product.name}`} submitLabel={preview ? "Build item" : "Check"}
                pendingLabel={preview ? "Building…" : "Checking…"} canSubmit={!problem} onClose={onClose} onSubmit={submit}>
-      <Field label="Serial number" text={serial}><input value={serial} onChange={change(setSerial)} autoFocus placeholder="e.g. 0010" /></Field>
-      <Field label="Revision"><input value={rev} onChange={change(setRev)} /></Field>
+      <Field label="Serial number" text={serial}><TextInput value={serial} onChange={change(setSerial)} autoFocus placeholder="e.g. 0010" /></Field>
+      <Field label="Revision"><TextInput value={rev} onChange={change(setRev)} /></Field>
       {!unknown && <RoughDateField label="Built on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
       <p className="lib-date">The item is fitted new on this day and its positions start then, so its age and its tasks count from it.</p>

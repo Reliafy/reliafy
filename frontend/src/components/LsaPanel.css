@@ -94,17 +94,16 @@
 .lsa-wide { flex: 1 1 11.25rem; }
 .lsa-row select, .lsa-row .sel-trigger { flex: 1 1 10rem; max-width: 100%; }
 .lsa-num { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); white-space: nowrap; }
-.lsa-num input { width: 4.5rem; }
+.lsa-num input:not(.qty-num) { width: 4.5rem; }
 .lsa-qty { width: 4.5rem; }
 .lsa-unit { width: 4.5rem; }
 .lsa-remove { min-width: var(--control-md); min-height: var(--control-md); }
 .lsa-add { margin-top: var(--space-1); }
 .lsa-duration { display: flex; width: fit-content; margin-top: var(--space-2); }
-/* Each input with its label above it (LsaTask's Cell). */
+/* Each input with its label above it (LsaTask's Cell: a compact Field). */
 .lsa-cell { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.lsa-cell-label { font-size: var(--fs-12); line-height: var(--lh-16); font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
 .lsa-cell.lsa-num { display: flex; align-items: stretch; }
-.lsa-cell.lsa-num input { width: 5.5rem; }
+.lsa-cell.lsa-num input:not(.qty-num) { width: 5.5rem; }
 .lsa-cell.lsa-wide input, .lsa-cell.lsa-wide select, .lsa-cell.lsa-wide .sel-trigger { width: 100%; max-width: none; }
 .lsa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11.25rem, 1fr)); gap: var(--space-2) var(--space-3); }
 .lsa-full { width: 100%; box-sizing: border-box; }
@@ -115,7 +114,6 @@
 .mt-pane { max-width: 40rem; }
 .mt-rates { display: flex; flex-direction: column; gap: var(--space-2); }
 .mt-rate .ctl { width: 7rem; }
-.mt-rate-list .lsa-num input { width: 7rem; }
 
 /* A task's details (TaskSide → MaintenanceTask): the title, the body in Sections, the footer.
    The form adds no box of its own: its title, body and footer are the panel's own (display:

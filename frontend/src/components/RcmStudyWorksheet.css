@@ -331,7 +331,6 @@
   border-radius: var(--radius-sm);
   box-shadow: var(--focus-ring);
 }
-.rsw-unit { color: var(--text-secondary); font-size: var(--fs-12); flex: none; }
 /* A function's text being typed in its cell: the counter at its end. */
 .rsw-count { font-size: var(--fs-12); margin-left: 0; }
 .rsw .rsw-edit[aria-invalid="true"] { border-color: var(--danger); }

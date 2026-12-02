@@ -13,6 +13,8 @@ import { deleteOrRemoveConfirm } from "../confirm.js";
 import "../components/RegisterList.css";
 import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import { TextArea, TextInput } from "../components/ui/Controls.jsx";
+import Field from "../components/ui/Field.jsx";
 
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
 // nudge on 402.
@@ -197,35 +199,30 @@ export default function RcmHome() {
             </p>
           )}
           <div className="rcm-form">
-            <label className="login-field">
-              <span>Name</span>
-              <input
-                type="text"
+            <Field label="Name">
+              <TextInput
                 autoFocus
                 value={name}
                 placeholder="e.g. Conveyor line 2 — RCM"
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && onCreate()}
               />
-            </label>
-            <label className="login-field">
-              <span>System (optional)</span>
-              <input
-                type="text"
+            </Field>
+            <Field label="System" optional>
+              <TextInput
                 value={system}
                 placeholder="e.g. Conveyor line 2"
                 onChange={(e) => setSystem(e.target.value)}
               />
-            </label>
-            <label className="login-field">
-              <span>Description (optional)</span>
-              <textarea
+            </Field>
+            <Field label="Description" optional>
+              <TextArea
                 rows={2}
                 value={description}
                 placeholder="Scope, operating context, assumptions"
                 onChange={(e) => setDescription(e.target.value)}
               />
-            </label>
+            </Field>
           </div>
         </Modal>
       )}

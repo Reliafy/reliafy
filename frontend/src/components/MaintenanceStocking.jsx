@@ -11,6 +11,8 @@ import { money, periodLabels } from "../maintenanceForecast.js";
 import { SERVICE_LEVELS, levelText, overText, riskText, saveText, stockingCsv, windowText } from "../sparesPlan.js";
 import { orderLines, splitText } from "../sparesYear.js";
 import { Checkbox, Select } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { workspaceCurrency } from "../money.js";
 import Fold from "./ui/Fold.jsx";
 import Callout from "./ui/Callout.jsx";
 
@@ -33,9 +35,9 @@ function PartStockingModal({ spare, onClose, onDone }) {
                  repairable: f.repairable, turnaround_days: f.repairable ? num(f.turnaround_days) : null,
                  unit_cost: num(f.unit_cost),
                }))}>
-      <Field label="Lead time to replenish (days)">
-        <input autoFocus type="number" inputMode="decimal" min="0" step="any" value={f.lead_time_days}
-               placeholder="30 assumed" onChange={set("lead_time_days")} />
+      <Field label="Lead time to replenish">
+        <QuantityInput label="Lead time to replenish" autoFocus min="0" value={f.lead_time_days} placeholder="30 assumed" chars={8}
+                       suffix="days" onChange={(v) => setF({ ...f, lead_time_days: v })} />
       </Field>
       <Field label="Service level (chance of no stock-out)">
         <Select value={f.service_level} onChange={set("service_level")}>
@@ -46,13 +48,14 @@ function PartStockingModal({ spare, onClose, onDone }) {
       <Checkbox checked={f.repairable} onChange={(e) => setF({ ...f, repairable: e.target.checked })}
                 label="Repairable: failed ones are repaired and come back" />
       {f.repairable && (
-        <Field label="Repair turnaround (days)">
-          <input type="number" inputMode="decimal" min="0" step="any" value={f.turnaround_days}
-                 onChange={set("turnaround_days")} />
+        <Field label="Repair turnaround">
+          <QuantityInput label="Repair turnaround" min="0" value={f.turnaround_days} suffix="days"
+                         onChange={(v) => setF({ ...f, turnaround_days: v })} />
         </Field>
       )}
-      <Field label="Cost each (optional)">
-        <input type="number" inputMode="decimal" min="0" step="any" value={f.unit_cost} onChange={set("unit_cost")} />
+      <Field label="Cost each" optional>
+        <QuantityInput label="Cost each" min="0" value={f.unit_cost} suffix={workspaceCurrency()} chars={8}
+                       onChange={(v) => setF({ ...f, unit_cost: v })} />
       </Field>
       <p className="lib-date">
         Hold covers the lead time (plus the review period). A repairable part’s pool covers its repair turnaround
@@ -79,17 +82,17 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
   return (
     <div data-testid="spares-stocking">
       <h3 className="maint-sub">Stock to hold</h3>
-      <div className="maint-row" style={{ marginTop: 0, flexWrap: "wrap", gap: "0.5rem" }}>
-        <label className="lib-date" htmlFor="stock-sl">Service level</label>
-        <Select id="stock-sl" value={serviceLevel || ""} onChange={(e) => onOptions({ serviceLevel: e.target.value })}>
-          <option value="">Each part’s own (default 95%)</option>
-          {SERVICE_LEVELS.map((l) => <option key={l} value={l}>{levelText(l)} for every part</option>)}
-        </Select>
-        <label className="lib-date" htmlFor="stock-review">Stock checked every</label>
-        <input id="stock-review" type="number" inputMode="decimal" min="0" step="any" value={review}
-               placeholder="0" style={{ width: "4.5rem" }} onChange={(e) => setReview(e.target.value)}
-               onBlur={commitReview} onKeyDown={(e) => { if (e.key === "Enter") commitReview(); }} />
-        <span className="lib-date">days</span>
+      <div className="maint-row" style={{ marginTop: 0, flexWrap: "wrap", gap: "0.5rem", alignItems: "flex-end" }}>
+        <Field label="Service level" size="compact">
+          <Select value={serviceLevel || ""} onChange={(e) => onOptions({ serviceLevel: e.target.value })}>
+            <option value="">Each part’s own (default 95%)</option>
+            {SERVICE_LEVELS.map((l) => <option key={l} value={l}>{levelText(l)} for every part</option>)}
+          </Select>
+        </Field>
+        <Field label="Stock checked every" size="compact">
+          <QuantityInput label="Stock checked every" min="0" value={review} placeholder="0" chars={4} suffix="days"
+                         onChange={setReview} onBlur={commitReview} onKeyDown={(e) => { if (e.key === "Enter") commitReview(); }} />
+        </Field>
       </div>
       {meta.error ? <Callout tone="danger">{meta.error}</Callout> : (
         <div className="maint-scroll"><table className="table">

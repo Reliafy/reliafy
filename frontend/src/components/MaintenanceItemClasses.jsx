@@ -18,7 +18,8 @@ import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
 import { partsPath } from "../redirects.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -174,7 +175,7 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
       {making !== null && (
         <div className="maint-row">
           <Field label="New item class">
-            <input autoFocus value={making} maxLength={120} placeholder="e.g. Dredge impeller"
+            <TextInput autoFocus value={making} maxLength={120} placeholder="e.g. Dredge impeller"
                    onChange={(e) => setMaking(e.target.value)}
                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); makeClass(); } }} />
           </Field>
@@ -210,15 +211,17 @@ function AttributesModal({ item, onClose, onDone }) {
       <p className="lib-date">From its class, {item.item_class.display}. Numbers in the unit shown; anything else from the
         nameplate goes in its nameplate fields.</p>
       {item.attributes.map((a) => (
-        <Field key={a.name} label={`${a.name}${a.unit ? ` (${a.unit})` : ""}`}>
+        <Field key={a.name} label={a.kind === "number" ? a.name : `${a.name}${a.unit ? ` (${a.unit})` : ""}`}>
           {a.kind === "choice" ? (
             <Select value={values[a.name] ?? ""} onChange={(e) => setValues({ ...values, [a.name]: e.target.value })}>
               <option value="">—</option>
               {a.options.map((o) => <option key={o} value={o}>{o}</option>)}
             </Select>
+          ) : a.kind === "number" ? (
+            <QuantityInput label={a.name} value={values[a.name] ?? ""} suffix={a.unit || null}
+                           onChange={(v) => setValues({ ...values, [a.name]: v })} />
           ) : (
-            <input type={a.kind === "number" ? "number" : "text"} step="any" inputMode={a.kind === "number" ? "decimal" : undefined}
-                   value={values[a.name] ?? ""} onChange={(e) => setValues({ ...values, [a.name]: e.target.value })} />
+            <TextInput value={values[a.name] ?? ""} onChange={(e) => setValues({ ...values, [a.name]: e.target.value })} />
           )}
         </Field>
       ))}
@@ -381,12 +384,12 @@ function NewClassModal({ parentId, classes, onClose, onDone }) {
   return (
     <FormModal title="New item class" submitLabel="Create" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
                onSubmit={async () => onDone(await createItemClass(f))}>
-      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><input autoFocus value={f.name} placeholder="e.g. Centrifugal pump" onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput autoFocus value={f.name} placeholder="e.g. Centrifugal pump" onChange={set("name")} /></Field>
       <Field label="Inside"><ClassPicker classes={classes} value={f.parent_id} emptyLabel="Nothing (top level)"
                                          onChange={(v) => setF({ ...f, parent_id: v })} /></Field>
-      <Field label="Code (optional: your own, e.g. to map to a standard you hold)"><input value={f.code} onChange={set("code")} /></Field>
-      <Field label="Level (optional: e.g. class, type, subunit)"><input value={f.level} onChange={set("level")} /></Field>
-      <Field label="Description (optional)"><input value={f.description} onChange={set("description")} /></Field>
+      <Field label="Code (optional: your own, e.g. to map to a standard you hold)"><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Level (optional: e.g. class, type, subunit)"><TextInput value={f.level} onChange={set("level")} /></Field>
+      <Field label="Description (optional)"><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -397,10 +400,10 @@ function EditClassModal({ c, onClose, onDone }) {
   return (
     <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
                onSubmit={async () => onDone(await updateItemClass(c.id, f))}>
-      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><input value={f.name} onChange={set("name")} /></Field>
-      <Field label="Code"><input value={f.code} onChange={set("code")} /></Field>
-      <Field label="Level"><input value={f.level} onChange={set("level")} /></Field>
-      <Field label="Description"><input value={f.description} onChange={set("description")} /></Field>
+      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput value={f.name} onChange={set("name")} /></Field>
+      <Field label="Code"><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Level"><TextInput value={f.level} onChange={set("level")} /></Field>
+      <Field label="Description"><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -417,12 +420,12 @@ function ClassAttributesModal({ c, onClose, onDone }) {
       )}
       {rows.map((r, i) => (
         <div key={i} className="maint-row mt-1">
-          <input placeholder="e.g. Flow" value={r.name} onChange={setRow(i, "name")} />
-          <input placeholder="unit, e.g. m3/h" value={r.unit} style={{ width: "7rem" }} onChange={setRow(i, "unit")} />
-          <Select value={r.kind} onChange={setRow(i, "kind")}>
+          <TextInput aria-label={`Attribute ${i + 1}: name`} placeholder="e.g. Flow" value={r.name} onChange={setRow(i, "name")} />
+          <TextInput aria-label={`Attribute ${i + 1}: unit`} placeholder="unit, e.g. m3/h" value={r.unit} style={{ width: "7rem" }} onChange={setRow(i, "unit")} />
+          <Select aria-label={`Attribute ${i + 1}: kind`} value={r.kind} onChange={setRow(i, "kind")}>
             {ATTRIBUTE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
           </Select>
-          {r.kind === "choice" && <input placeholder="options: a | b | c" value={r.options} onChange={setRow(i, "options")} />}
+          {r.kind === "choice" && <TextInput aria-label={`Attribute ${i + 1}: options`} placeholder="options: a | b | c" value={r.options} onChange={setRow(i, "options")} />}
           <button className="secondary" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button>
         </div>
       ))}
@@ -568,9 +571,9 @@ function MakerModal({ maker, onClose, onDone }) {
   return (
     <FormModal title={maker ? `Edit ${maker.name}` : "Add a manufacturer"} submitLabel="Save" canSubmit={!!name.trim()}
                onClose={onClose} onSubmit={submit}>
-      <Field label="Name"><input autoFocus value={name} placeholder="e.g. KSB" onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Name"><TextInput autoFocus value={name} placeholder="e.g. KSB" onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Also known as (one per line; case and punctuation don't matter)">
-        <textarea rows={4} value={aliases} placeholder={"KSB SE & Co. KGaA\nKSB Pumps"} onChange={(e) => setAliases(e.target.value)} />
+        <TextArea rows={4} value={aliases} placeholder={"KSB SE & Co. KGaA\nKSB Pumps"} onChange={(e) => setAliases(e.target.value)} />
       </Field>
     </FormModal>
   );

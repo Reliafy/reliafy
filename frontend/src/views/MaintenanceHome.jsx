@@ -12,7 +12,7 @@ import { itemAtText, subjectBadge, subjectPath } from "../maintenanceSubjects.js
 import "./Maintenance.css";
 import { DESCRIPTION_HINT, nameMissing } from "../maintenanceText.js";
 import { locationChoices } from "../maintenanceAssets.js";
-import { Select } from "../components/ui/Controls.jsx";
+import { Select, TextInput } from "../components/ui/Controls.jsx";
 
 // One quiet line when the workspace has no time zone and this device isn't on
 // UTC: the dates here follow UTC until it's set. One button sets this device's
@@ -96,7 +96,7 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
       }), { parentId: parent || null, locationId: location || null })}
     >
       <Field label="Name" text={name} hint={DESCRIPTION_HINT} help="What it does, such as Hot water system or Pump A.">
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label="Inside" help="The position it's part of: the pump an impeller sits in.">
         <PositionPicker positions={positions} value={parent} onChange={setParent} emptyLabel={emptyLabel}
@@ -111,7 +111,7 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
         </Field>
       )}
       <Field label="Tag (optional)" help="Its code on drawings, such as =HOUSE.HWS or P-201.">
-        <input value={tag} onChange={(e) => setTag(e.target.value)} />
+        <TextInput value={tag} onChange={(e) => setTag(e.target.value)} />
       </Field>
       <Field label="Class (optional, to compare like positions)" help="Pick one or type a new one, such as Electric storage water heater. Like positions share its costs.">
         <PositionClassInput value={positionClass} onChange={setPositionClass} placeholder="" />

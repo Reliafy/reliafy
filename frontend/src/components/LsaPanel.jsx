@@ -35,7 +35,8 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -183,8 +184,9 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
             {WEEKDAYS.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
           </Select>
         </Field>
-        <Field label="On time up to (days after)">
-          <input type="number" min="0" max="366" step="1" inputMode="numeric" value={tolerance} onChange={(e) => setTolerance(e.target.value)} />
+        <Field label="On time up to">
+          <QuantityInput label="On time up to" min="0" max="366" step="1" inputMode="numeric" value={tolerance} onChange={setTolerance}
+                         suffix="days after" chars={4} />
         </Field>
       </div>
       {state.error && <LoadFailed what="Couldn't load the proposals." error={state.error} />}
@@ -199,7 +201,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
               <Checkbox checked={r.ticked} aria-label={`Make ${r.name || r.draft.name}`}
                         onChange={(e) => setRows(toggleRow(rows, r.ref, e.target.checked))} />
               <div className="pk-prow-main">
-                <input type="text" className="pk-name-input" value={r.name} aria-label={`Name of ${r.draft.name}`} maxLength={200}
+                <TextInput size="compact" className="pk-name-input" value={r.name} aria-label={`Name of ${r.draft.name}`} maxLength={200}
                        onChange={(e) => setRows(renameRow(rows, r.ref, e.target.value))} />
                 <span className="lib-date pk-sub" title={r.draft.tasks.map((t) => t.name).join(", ")}>
                   {[cadenceWords(r.draft), plural(r.draft.tasks.length, "task"), r.draft.trade || null,
@@ -310,7 +312,7 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
           {overdueNote(tasks.filter((t) => t.overdue).length)}
         </p>
       )}
-      <Field label="Name" text={name}><input autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="e.g. Weekly inspection" /></Field>
+      <Field label="Name" text={name}><TextInput autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="e.g. Weekly inspection" /></Field>
       <Field label="Dates">
         <Select value={timing} onChange={(e) => setTiming(e.target.value)}>
           <option value="fixed">Set dates</option>
@@ -324,8 +326,10 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
         {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
       </fieldset>
       <div className="pk-dialog-row">
-        <Field label="Trade (optional)" text={trade}><input value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Fitter" /></Field>
-        <Field label="On time up to (days after)"><input type="number" min="0" step="1" inputMode="numeric" value={tolerance} onChange={(e) => setTolerance(e.target.value)} /></Field>
+        <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Fitter" /></Field>
+        <Field label="On time up to">
+          <QuantityInput label="On time up to" min="0" step="1" inputMode="numeric" value={tolerance} onChange={setTolerance} suffix="days after" chars={4} />
+        </Field>
       </div>
     </Frame>
   );
@@ -339,7 +343,7 @@ export function PauseDialog({ pkg, onClose, onDone }) {
     <FormModal title={`Pause ${pkg.name}`} submitLabel="Pause" canSubmit={!!reason.trim()} onClose={onClose}
                onSubmit={async () => onDone(await changePackage(pkg.id, "pause", { reason: reason.trim(), until: until || null, full_visit: full }), "Paused.")}>
       <p className="lib-date">While it&apos;s paused it raises no work orders and its tasks aren&apos;t overdue. It comes back by itself on the return date.</p>
-      <Field label="Why" text={reason}><input autoFocus value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Plant shut down for overhaul" /></Field>
+      <Field label="Why" text={reason}><TextInput autoFocus value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Plant shut down for overhaul" /></Field>
       <Field label="Back on (leave blank if not known)"><DateInput value={until} onChange={(e) => setUntil(e.target.value)} /></Field>
       <Checkbox className="pk-check" checked={full} onChange={(e) => setFull(e.target.checked)} label="The first visit back does everything missed while paused" />
     </FormModal>
@@ -352,7 +356,7 @@ export function RetireDialog({ pkg, onClose, onDone }) {
     <FormModal title={`Retire ${pkg.name}?`} submitLabel="Retire" danger onClose={onClose}
                onSubmit={async () => onDone(await changePackage(pkg.id, "retire", { reason: reason.trim() }), "Retired.")}>
       <p>Its tasks go back to being raised on their own{pkg.layers?.length ? `, and its ${plural(pkg.layers.length, "layer")} retire with it` : ""}. It stays in the history and can be restored.</p>
-      <Field label="Why (optional)" text={reason}><input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></Field>
+      <Field label="Why (optional)" text={reason}><TextInput value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -404,7 +408,7 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
             <option value="nth">Every Nth visit</option>
           </Select>
         </Field>
-        {rule === "nth" && <Field label="N"><input type="number" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={(e) => setNth(e.target.value)} /></Field>}
+        {rule === "nth" && <Field label="N"><QuantityInput label="N" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={setNth} suffix="visits" chars={4} /></Field>}
       </div>
     </FormModal>
   );
@@ -453,7 +457,7 @@ function AddToPackageDialog({ scope, tasks, onClose, onDone }) {
             <option value="nth">Every Nth visit</option>
           </Select>
         </Field>
-        {rule === "nth" && <Field label="N"><input type="number" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={(e) => setNth(e.target.value)} /></Field>}
+        {rule === "nth" && <Field label="N"><QuantityInput label="N" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={setNth} suffix="visits" chars={4} /></Field>}
       </div>
     </FormModal>
   );

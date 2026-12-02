@@ -64,7 +64,9 @@ import { countIsOld, countedText } from "../sparesYear.js";
 import { itemTreePath, productPath } from "../products.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
-import { Select } from "../components/ui/Controls.jsx";
+import { Select, TextInput } from "../components/ui/Controls.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
+import { workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import Fold from "../components/ui/Fold.jsx";
 import { paramLabel } from "../paramLabels.js";
@@ -95,10 +97,10 @@ export function NewItemModal({ locations, locationId = null, onClose, onDone }) 
       <p className="lib-date">An item is one physical thing, with its own history. To fit a new one, open the
         position it goes in and fit it there instead.</p>
       <Field label="Name" text={name}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spare seal kit, Motor M-118" />
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spare seal kit, Motor M-118" />
       </Field>
       <Field label="Serial number (optional)" text={serial}>
-        <input value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="e.g. SK-0042" />
+        <TextInput value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="e.g. SK-0042" />
       </Field>
       <Field label="Where it is">
         <Select value={where} onChange={(e) => setWhere(e.target.value)}>
@@ -136,7 +138,7 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
       )}
       <Field label="Name" text={name}
              help={asset ? "Such as 12 Smith Street or North mine site." : designOf ? "Such as Forward left arm or Battery bay." : "Such as Laundry, Garage or Store A."}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       {!asset && (
         <Field label="Inside">
@@ -359,8 +361,8 @@ function RenameLocation({ loc, onClose, onDone }) {
   return (
     <FormModal title="Rename location" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
                onSubmit={async () => onDone(await updateMaintenanceLocation(loc.id, { name, description }))}>
-      <Field label="Name" text={name}><input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Description"><input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+      <Field label="Name" text={name}><TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Description"><TextInput value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -518,16 +520,19 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
       <Panel.Section title={`${label}: non-repairable model and costs`} headingLevel={2} className="maint-card">
         {error && <Callout tone="danger">{error}</Callout>}
         <div className="rcm-form">
-          <Field label="A planned replacement costs"><input type="number" inputMode="decimal" min="0" step="any" value={costs.planned_cost}
-                 onChange={(e) => setCosts({ ...costs, planned_cost: e.target.value })} /></Field>
-          <Field label="A failure costs to put right (repair, parts, damage)"><input type="number" inputMode="decimal" min="0" step="any" value={costs.failure_cost}
-                 onChange={(e) => setCosts({ ...costs, failure_cost: e.target.value })} /></Field>
-          <Field label="A failure keeps it out of use (hours)" help="The default for its positions' failure modes; a mode's own figure wins.">
-            <input type="number" inputMode="decimal" min="0" step="any" value={costs.downtime_hours}
-                   onChange={(e) => setCosts({ ...costs, downtime_hours: e.target.value })} /></Field>
-          <Field label="An hour out of use costs" optional><input type="number" inputMode="decimal" min="0" step="any" value={costs.downtime_rate}
-                 onChange={(e) => setCosts({ ...costs, downtime_rate: e.target.value })} /></Field>
-          <Field label="Hidden functions must be available (e.g. 0.99)"><input type="number" inputMode="decimal" min="0" max="1" step="any"
+          <Field label="A planned replacement costs">
+            <QuantityInput label="A planned replacement costs" min="0" value={costs.planned_cost} suffix={workspaceCurrency()} chars={8}
+                           onChange={(v) => setCosts({ ...costs, planned_cost: v })} /></Field>
+          <Field label="A failure costs to put right (repair, parts, damage)">
+            <QuantityInput label="A failure costs to put right (repair, parts, damage)" min="0" value={costs.failure_cost} suffix={workspaceCurrency()} chars={8}
+                           onChange={(v) => setCosts({ ...costs, failure_cost: v })} /></Field>
+          <Field label="A failure keeps it out of use" help="The default for its positions' failure modes; a mode's own figure wins.">
+            <QuantityInput label="A failure keeps it out of use" min="0" value={costs.downtime_hours} suffix="h"
+                           onChange={(v) => setCosts({ ...costs, downtime_hours: v })} /></Field>
+          <Field label="An hour out of use costs" optional>
+            <QuantityInput label="An hour out of use costs" min="0" value={costs.downtime_rate} suffix={workspaceCurrency()} chars={8}
+                           onChange={(v) => setCosts({ ...costs, downtime_rate: v })} /></Field>
+          <Field label="Hidden functions must be available (e.g. 0.99)"><TextInput type="number" inputMode="decimal" min="0" max="1" step="any"
                  value={costs.availability_target} onChange={(e) => setCosts({ ...costs, availability_target: e.target.value })} /></Field>
         </div>
         <div className="maint-row">
@@ -585,11 +590,11 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
       {error && <Callout tone="danger">{error}</Callout>}
       <p className="lib-date">The default for items in these positions with no replacement cost of their own.</p>
       <div className="maint-row mt-0">
-        <input type="number" inputMode="decimal" min="0" step="any" placeholder="amount" value={f.amount} style={{ width: "8rem" }}
+        <TextInput type="number" inputMode="decimal" min="0" step="any" placeholder="amount" aria-label="Replacement cost" value={f.amount} style={{ width: "8rem" }}
                onChange={(e) => setF({ ...f, amount: e.target.value })} />
-        <input placeholder="AUD" maxLength={3} value={f.currency} style={{ width: "5rem" }}
+        <TextInput placeholder="AUD" aria-label="Currency" maxLength={3} value={f.currency} style={{ width: "5rem" }}
                onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} />
-        <input placeholder="source, e.g. list price" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
+        <TextInput placeholder="source, e.g. list price" aria-label="Where the cost came from" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
         <button className="secondary" onClick={save} disabled={busy}>{busy ? "Saving…" : f.amount === "" ? "Clear" : "Save"}</button>
       </div>
     </Panel.Section>
@@ -616,15 +621,12 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
       {error && <Callout tone="danger">{error}</Callout>}
       <div className="maint-row mt-0">
         <span className="lib-date">What if every</span>
-        <input type="number" inputMode="decimal" min="0" step="any" value={whatIf} style={{ width: "5rem" }} onChange={(e) => setWhatIf(e.target.value)} />
-        <Select value={unit} onChange={(e) => setUnit(e.target.value)}>
-          {[...(byUse ? [modelUnit] : []), "days", "weeks", "months", "years"].map((u) => <option key={u} value={u}>{u}</option>)}
-        </Select>
+        <QuantityInput label="What-if interval" min="0" value={whatIf} chars={5} onChange={setWhatIf}
+                       units={[...(byUse ? [modelUnit] : []), "days", "weeks", "months", "years"]} unit={unit} unitLabel="What-if interval unit" onUnitChange={setUnit} />
         <span className="lib-date">over</span>
-        <input type="number" inputMode="numeric" min="1" max="100" value={years} style={{ width: "4rem" }} onChange={(e) => setYears(e.target.value)} />
-        <span className="lib-date">years at</span>
-        <input type="number" inputMode="decimal" min="0" max="99" step="any" value={rate} style={{ width: "4rem" }} onChange={(e) => setRate(e.target.value)} />
-        <span className="lib-date">%</span>
+        <QuantityInput label="Over how many years" min="1" max="100" inputMode="numeric" value={years} chars={3} suffix="years" onChange={setYears} />
+        <span className="lib-date">at</span>
+        <QuantityInput label="Discount rate" min="0" max="99" value={rate} chars={3} suffix="%" onChange={setRate} />
         <button className="secondary" onClick={load}>Work it out</button>
       </div>
       {data && (
@@ -680,12 +682,9 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
       {note && <p className="lib-date">{note}</p>}
       <div className="maint-row mt-0">
         <span className="lib-date">Next</span>
-        <input type="number" inputMode="numeric" min="1" max={most} value={periods} style={{ width: "4.5rem" }}
-               aria-label="How many periods" onChange={(e) => setPeriods(e.target.value)} />
-        <Select value={period} aria-label="Period"
-                onChange={(e) => { setPeriod(e.target.value); setPeriods({ month: 12, quarter: 4, year: 3 }[e.target.value]); }}>
-          {FORECAST_PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label.toLowerCase()}</option>)}
-        </Select>
+        <QuantityInput label="How many periods" min="1" max={most} inputMode="numeric" value={periods} chars={4} onChange={setPeriods}
+                       units={FORECAST_PERIODS.map((p) => ({ value: p.id, label: p.label.toLowerCase() }))} unit={period} unitLabel="Period"
+                       onUnitChange={(v) => { setPeriod(v); setPeriods({ month: 12, quarter: 4, year: 3 }[v]); }} />
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
@@ -1029,12 +1028,12 @@ export function StockModal({ part, locations, onClose, onDone }) {
       {counting ? (
         <>
           <Field label="On the shelf when counted">
-            <input type="number" inputMode="decimal" min="0" step="any" value={qty} placeholder="e.g. 2" onChange={(e) => setQty(e.target.value)} />
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={qty} placeholder="e.g. 2" onChange={(e) => setQty(e.target.value)} />
           </Field>
           <Field label="Counted on">
             <DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} />
           </Field>
-          <Field label="Counted by (optional)"><input value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} /></Field>
+          <Field label="Counted by (optional)"><TextInput value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} /></Field>
           <p className="lib-date">
             {here?.counted ? `Last counted ${here.counted.quantity} on ${here.counted.on}. ` : "Not counted here before. "}
             Anything received or issued after the count date still stands.
@@ -1042,11 +1041,11 @@ export function StockModal({ part, locations, onClose, onDone }) {
         </>
       ) : (
         <>
-          <Field label="Received (+) or issued (−)"><input type="number" step="any" value={qty} placeholder="e.g. 3 or -1" onChange={(e) => setQty(e.target.value)} /></Field>
+          <Field label="Received (+) or issued (−)"><TextInput type="number" step="any" value={qty} placeholder="e.g. 3 or -1" onChange={(e) => setQty(e.target.value)} /></Field>
           <Field label="On (default today)"><DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} /></Field>
         </>
       )}
-      <Field label="Reorder at (optional)"><input type="number" inputMode="decimal" min="0" step="any" value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
+      <Field label="Reorder at (optional)"><TextInput type="number" inputMode="decimal" min="0" step="any" value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
     </FormModal>
   );
 }

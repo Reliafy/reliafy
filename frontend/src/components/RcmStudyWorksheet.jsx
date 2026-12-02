@@ -214,18 +214,24 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
       </Select>
     );
   }
+  // The interval: a number in its unit, as one control.
+  if (col.id === "interval") {
+    return (
+      <span className="rsw-edit-wrap">
+        <QuantityInput size="compact" autoFocus ref={field} label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
+                       min="0" suffix={d.interval_unit || "hours"} onChange={setValue} onBlur={() => commit()} />
+      </span>
+    );
+  }
   // A function's text: kept to 200 characters, with a counter at its end.
   const count = col.id === "name" && r.type === "fn" ? functionCount(value, r.ref.text || "") : null;
   return (
     <span className="rsw-edit-wrap">
-      <input className="rsw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
+      <TextInput className="rsw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
              maxLength={count ? FUNCTION_MAX : undefined} title={count ? FUNCTION_NUDGE : undefined}
              aria-description={count ? `${count.n} of ${count.max} characters. ${FUNCTION_NUDGE}` : undefined}
              aria-invalid={count?.over ? "true" : undefined}
-             type={col.id === "interval" ? "number" : "text"} inputMode={col.id === "interval" ? "decimal" : undefined}
-             min={col.id === "interval" ? "0" : undefined} step={col.id === "interval" ? "any" : undefined}
              onChange={(e) => setValue(e.target.value)} onBlur={() => commit()} />
-      {col.id === "interval" && <span className="rsw-unit">{d.interval_unit || "hours"}</span>}
       {count && <span className={"char-count rsw-count" + (count.tone ? ` ${count.tone}` : "")} aria-hidden="true">{count.text}</span>}
     </span>
   );

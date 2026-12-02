@@ -355,19 +355,6 @@
   }
 }
 
-/* A name or title nearing its length limit, and past it. */
-.maint-length {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-}
-
-.maint-length-over {
-  color: var(--danger-text);
-  font-weight: 600;
-}
-
 /* Assets: the top-level places, with the positions at no place last. */
 .maint-assets .num {
   text-align: right;
@@ -547,7 +534,6 @@
 .pkg-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); padding: var(--space-1-5) 0; }
 .pkg-rule + .pkg-rule { border-top: 1px solid var(--border-subtle); }
 .pkg-rule-name { flex: 1 1 100%; font-size: var(--fs-14); overflow-wrap: anywhere; }
-.pkg-rule-n { width: 5em; }
 .pkg-edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .pkg-notes { white-space: pre-wrap; }
 @media (max-width: 1100px) {

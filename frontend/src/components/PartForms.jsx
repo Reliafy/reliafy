@@ -6,7 +6,9 @@ import { ClassPicker } from "./MaintenanceItemClasses.jsx";
 import { PART_ROLES } from "../maintenanceSpares.js";
 import { partsPath } from "../redirects.js";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { workspaceCurrency } from "../money.js";
 
 // The parts forms, one copy each wherever they're used (Derryn, 9 Nov 2026: "use the same
 // components so a change in one place appears in the other"): New part (the Parts tab; the
@@ -32,19 +34,22 @@ export function NewPartModal({ kinds = {}, onClose, onDone, place = null }) {
   };
   return (
     <FormModal title="New part" submitLabel="Add" canSubmit={ready} onClose={onClose} onSubmit={submit}>
-      <Field label="Part number"><input autoFocus value={f.part_number} onChange={set("part_number")} /></Field>
-      <Field label="Name"><input value={f.name} placeholder="e.g. Magnesium anode" onChange={set("name")} /></Field>
+      <Field label="Part number"><TextInput autoFocus value={f.part_number} onChange={set("part_number")} /></Field>
+      <Field label="Name"><TextInput value={f.name} placeholder="e.g. Magnesium anode" onChange={set("name")} /></Field>
       {place && (
         <>
           <Field label="On (the position whose parts list it goes on)">
             <PositionPicker positions={place.positions} value={on} onChange={setOn} emptyLabel={null} aria-label="On" />
           </Field>
-          <Field label="Quantity"><input type="number" inputMode="decimal" min="0" step="any" value={quantity}
+          <Field label="Quantity"><TextInput type="number" inputMode="decimal" min="0" step="any" value={quantity}
                  onChange={(e) => setQuantity(e.target.value)} /></Field>
         </>
       )}
-      <Field label="Manufacturer (optional)"><input value={f.manufacturer} onChange={set("manufacturer")} /></Field>
-      <Field label="Cost each (optional)"><input type="number" inputMode="decimal" min="0" step="any" value={f.unit_cost} onChange={set("unit_cost")} /></Field>
+      <Field label="Manufacturer (optional)"><TextInput value={f.manufacturer} onChange={set("manufacturer")} /></Field>
+      <Field label="Cost each" optional>
+        <QuantityInput label="Cost each" min="0" value={f.unit_cost} suffix={workspaceCurrency()} chars={8}
+                       onChange={(v) => setF({ ...f, unit_cost: v })} />
+      </Field>
       {kinds.classes?.length > 0 && (
         <Field label="Item class (optional: what kind of thing it is)">
           <ClassPicker classes={kinds.classes} value={f.item_class_id} onChange={(v) => setF({ ...f, item_class_id: v })} />
@@ -118,15 +123,15 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
           {PART_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
         </Select>
       </Field>
-      <Field label="Quantity per job"><input type="number" inputMode="decimal" min="0" step="any" value={f.quantity}
+      <Field label="Quantity per job"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.quantity}
              onChange={set("quantity")} /></Field>
       <Checkbox className="maint-row" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })}
                 label="Critical spare: keep some in stock" />
       {f.critical && (
-        <Field label="Keep at least (blank: one job's worth)"><input type="number" inputMode="decimal" min="0" step="any"
+        <Field label="Keep at least (blank: one job's worth)"><TextInput type="number" inputMode="decimal" min="0" step="any"
                value={f.min} onChange={set("min")} /></Field>
       )}
-      <Field label="Compatibility notes (optional)"><textarea rows={2} value={f.notes}
+      <Field label="Compatibility notes (optional)"><TextArea rows={2} value={f.notes}
              placeholder="e.g. needs the matching button kit; fits from serial 4000 on" onChange={set("notes")} /></Field>
       <p className="lib-date">What supersedes a part, and the parts interchangeable with it, come from the catalogue.</p>
     </FormModal>

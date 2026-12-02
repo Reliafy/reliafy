@@ -7,6 +7,7 @@ import { explorerHere } from "../products.js";
 import { taskKey } from "../explorerRcm.js";
 import { Cell, Rows } from "./LsaTask.jsx";
 import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Section from "./ui/Section.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 
@@ -92,15 +93,15 @@ export default function NeedsBody({ data, needs, disabled = false }) {
         <Rows label="Tool lines" rows={draft.tools} onRows={(v) => set("tools", v)} blank={{ name: "", qty: "", note: "", point_id: "" }} addLabel="+ Add a tool"
               render={(x, patch, i) => (
                 <>
-                  <Cell label="Tool" className="lsa-wide"><input aria-label={`Tool, line ${i + 1}`} placeholder="e.g. Torque wrench" value={x.name} maxLength={200} disabled={disabled} onChange={(e) => patch({ name: e.target.value })} /></Cell>
-                  <Cell label="How many" className="lsa-num"><input type="number" min="0" step="1" inputMode="numeric" aria-label={`How many, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
+                  <Cell label="Tool" className="lsa-wide"><TextInput aria-label={`Tool, line ${i + 1}`} placeholder="e.g. Torque wrench" value={x.name} maxLength={200} disabled={disabled} onChange={(e) => patch({ name: e.target.value })} /></Cell>
+                  <Cell label="How many" className="lsa-num"><TextInput type="number" min="0" step="1" inputMode="numeric" aria-label={`How many, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
                   {data.points.length > 0 && (
                     <Cell label="Reads" className="lsa-wide"><Select aria-label={`Reads, line ${i + 1}`} value={x.point_id} disabled={disabled} onChange={(e) => patch({ point_id: e.target.value })}>
                       <option value="">Reads no point</option>
                       {data.points.map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` (${p.unit})` : ""}{p.kind === "channel" ? " · channel" : ""}{p.on ? ` · ${p.on}` : ""}</option>)}
                     </Select></Cell>
                   )}
-                  <Cell label="Note" className="lsa-wide"><input aria-label={`Note, line ${i + 1}`} value={x.note} maxLength={200} disabled={disabled} onChange={(e) => patch({ note: e.target.value })} /></Cell>
+                  <Cell label="Note" className="lsa-wide"><TextInput aria-label={`Note, line ${i + 1}`} value={x.note} maxLength={200} disabled={disabled} onChange={(e) => patch({ note: e.target.value })} /></Cell>
                 </>
               )} />
       </Section>
@@ -110,18 +111,18 @@ export default function NeedsBody({ data, needs, disabled = false }) {
         <Rows label="Consumable lines" rows={draft.consumables} onRows={(v) => set("consumables", v)} blank={{ name: "", qty: "1", unit: "", cost: "" }} addLabel="+ Add a consumable"
               render={(x, patch, i) => (
                 <>
-                  <Cell label="Consumable" className="lsa-wide"><input aria-label={`Consumable, line ${i + 1}`} placeholder="e.g. Grease" value={x.name} maxLength={200} disabled={disabled} onChange={(e) => patch({ name: e.target.value })} /></Cell>
-                  <Cell label="Quantity" className="lsa-num"><input type="number" min="0" step="any" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
-                  <Cell label="Unit" className="lsa-num"><input aria-label={`Unit, line ${i + 1}`} placeholder="e.g. litre" value={x.unit} maxLength={20} disabled={disabled} onChange={(e) => patch({ unit: e.target.value })} /></Cell>
-                  <Cell label={`Cost (${workspaceCurrency()})`} className="lsa-num"><input type="number" min="0" step="any" inputMode="decimal" aria-label={`Cost, line ${i + 1}`} value={x.cost} disabled={disabled} onChange={(e) => patch({ cost: e.target.value })} /></Cell>
+                  <Cell label="Consumable" className="lsa-wide"><TextInput aria-label={`Consumable, line ${i + 1}`} placeholder="e.g. Grease" value={x.name} maxLength={200} disabled={disabled} onChange={(e) => patch({ name: e.target.value })} /></Cell>
+                  <Cell label="Quantity" className="lsa-num"><TextInput type="number" min="0" step="any" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
+                  <Cell label="Unit" className="lsa-num"><TextInput aria-label={`Unit, line ${i + 1}`} placeholder="e.g. litre" value={x.unit} maxLength={20} disabled={disabled} onChange={(e) => patch({ unit: e.target.value })} /></Cell>
+                  <Cell label="Cost" className="lsa-num"><QuantityInput label={`Cost, line ${i + 1}`} min="0" value={x.cost} disabled={disabled} onChange={(v) => patch({ cost: v })} suffix={workspaceCurrency()} chars={5} /></Cell>
                 </>
               )} />
       </Section>
 
       <Section title="Access and downtime" headingLevel={4} className="mt-needs-sub">
         <div className="lsa-grid">
-          <Field label="Downtime (h)" optional>
-            <TextInput type="number" min="0" step="0.25" inputMode="decimal" value={draft.access.downtime_hours} disabled={disabled} onChange={(e) => set("access", { ...draft.access, downtime_hours: e.target.value })} />
+          <Field label="Downtime" optional>
+            <QuantityInput label="Downtime" min="0" step="0.25" value={draft.access.downtime_hours} disabled={disabled} onChange={(v) => set("access", { ...draft.access, downtime_hours: v })} suffix="h" chars={5} />
           </Field>
           <Field label="Permits (comma between)" optional>
             <TextInput value={draft.access.permits} placeholder="e.g. Hot work, Confined space" disabled={disabled} onChange={(e) => set("access", { ...draft.access, permits: e.target.value })} />
@@ -157,13 +158,13 @@ export function LabourRows({ data, needs, disabled = false }) {
       <Rows label="Labour lines" rows={draft.labour} onRows={(v) => set("labour", v)} blank={{ trade: t.trade || "", people: "1", hours: "" }} addLabel="+ Add labour"
             render={(x, patch, i) => (
               <>
-                <Cell label="Trade" className="lsa-wide"><input aria-label={`Trade, line ${i + 1}`} placeholder="e.g. Fitter" value={x.trade} maxLength={200} disabled={disabled} onChange={(e) => patch({ trade: e.target.value })} /></Cell>
-                <Cell label="People" className="lsa-num"><input type="number" min="1" step="1" inputMode="numeric" aria-label={`People, line ${i + 1}`} value={x.people} disabled={disabled} onChange={(e) => patch({ people: e.target.value })} /></Cell>
-                <Cell label="Hours each" className="lsa-num"><input type="number" min="0" step="0.25" inputMode="decimal" aria-label={`Hours each, line ${i + 1}`} value={x.hours} disabled={disabled} onChange={(e) => patch({ hours: e.target.value })} /></Cell>
+                <Cell label="Trade" className="lsa-wide"><TextInput aria-label={`Trade, line ${i + 1}`} placeholder="e.g. Fitter" value={x.trade} maxLength={200} disabled={disabled} onChange={(e) => patch({ trade: e.target.value })} /></Cell>
+                <Cell label="People" className="lsa-num"><TextInput type="number" min="1" step="1" inputMode="numeric" aria-label={`People, line ${i + 1}`} value={x.people} disabled={disabled} onChange={(e) => patch({ people: e.target.value })} /></Cell>
+                <Cell label="Hours each" className="lsa-num"><QuantityInput label={`Hours each, line ${i + 1}`} min="0" step="0.25" value={x.hours} disabled={disabled} onChange={(v) => patch({ hours: v })} suffix="h" chars={4} /></Cell>
               </>
             )} />
-      <Field label="Elapsed, start to finish (h)" optional className="lsa-duration">
-        <TextInput type="number" min="0" step="0.25" inputMode="decimal" aria-label="Elapsed hours" value={draft.duration_hours} disabled={disabled} onChange={(e) => set("duration_hours", e.target.value)} />
+      <Field label="Elapsed, start to finish" optional className="lsa-duration">
+        <QuantityInput label="Elapsed hours" min="0" step="0.25" value={draft.duration_hours} disabled={disabled} onChange={(v) => set("duration_hours", v)} suffix="h" chars={5} />
       </Field>
     </>
   );
@@ -186,13 +187,13 @@ export function SparesRows({ data, needs, disabled = false }) {
       <Rows label="Spare lines" rows={draft.spares} onRows={(v) => set("spares", v)} blank={{ part_id: "", name: "", qty: "1", part_number: "" }} addLabel="+ Add a spare"
             render={(x, patch, i) => (
               <>
-                <Cell label="Spare" className="lsa-wide"><input list="lsa-parts" aria-label={`Spare, line ${i + 1}`} placeholder="Part number or name"
+                <Cell label="Spare" className="lsa-wide"><TextInput list="lsa-parts" aria-label={`Spare, line ${i + 1}`} placeholder="Part number or name"
                        value={x.part_id ? `${x.part_number ? `${x.part_number} ` : ""}${x.name}` : x.name} maxLength={200} disabled={disabled} onFocus={needParts}
                        onChange={(e) => {
                          const hit = register.find((p) => partLabel(p) === e.target.value);
                          patch(hit ? { part_id: hit.id, name: hit.name, part_number: hit.part_number } : { part_id: "", name: e.target.value, part_number: "" });
                        }} /></Cell>
-                <Cell label="Quantity" className="lsa-num"><input type="number" min="0" step="1" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
+                <Cell label="Quantity" className="lsa-num"><TextInput type="number" min="0" step="1" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
                 {x.part_id ? <span className="lib-date">from the register</span> : null}
               </>
             )} />

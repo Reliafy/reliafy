@@ -15,7 +15,7 @@ import {
   bomFormatText, bomImportSummary, bomIsIndented, levelsIn, positionsPlanSummary, qtyNumber, qtyText,
 } from "../maintenanceStructure.js";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 
@@ -193,10 +193,10 @@ export function ComponentModal({ part, line, onClose, onDone }) {
         </Field>
       )}
       <Field label={`How many in one ${part.part_number}`}>
-        <input type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
+        <TextInput type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
       </Field>
       <Field label="Reference (optional)">
-        <input value={ref} placeholder="e.g. B1, B2 (a designator or position in the assembly)" onChange={(e) => setRef(e.target.value)} />
+        <TextInput value={ref} placeholder="e.g. B1, B2 (a designator or position in the assembly)" onChange={(e) => setRef(e.target.value)} />
       </Field>
       {!line && <p className="lib-date">A part can't go inside one it's already inside: that would make a loop.</p>}
     </FormModal>
@@ -256,7 +256,7 @@ export function LevelsModal({ onClose, onDone }) {
         <ol className="maint-levels">
           {rows.map((r, i) => (
             <li key={i}>
-              <input aria-label={`Level ${i + 1}`} value={r.name} maxLength={60} onChange={(e) => set(i, e.target.value)} />
+              <TextInput aria-label={`Level ${i + 1}`} value={r.name} maxLength={60} onChange={(e) => set(i, e.target.value)} />
               <span className="lib-date">{r.parts ? `${r.parts} part${r.parts === 1 ? "" : "s"}` : ""}</span>
               <button className="crumb-link" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
               <button className="crumb-link" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>

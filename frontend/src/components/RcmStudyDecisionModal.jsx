@@ -1,12 +1,14 @@
 import { useId, useMemo, useRef, useState } from "react";
 import Modal from "./Modal.jsx";
 import EvidencePicker from "./RcmStudyEvidencePicker.jsx";
-import Select from "./Select.jsx";
 import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { saveErrorText } from "../confirm.js";
 import { INTERVAL_UNITS, NEEDS_INTERVAL, checkDecision, rememberUnit, startUnit } from "../decisionCheck.js";
 import { InlineError } from "./ui/Callout.jsx";
+import { TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The RCM study's decision dialog for one failure mode: consequence → outcome
 // (suggested first, per the classic decision diagram) → task details →
@@ -139,41 +141,34 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
 
       {(fields.includes("task") || fields.includes("interval")) && (
         <div className="decision-step">
-          <label className="field-label">{needsInterval ? "Task and interval (the interval is needed)" : "Task"}</label>
-          <div className="field-row">
+          <div className="field-row decision-task-row">
             {fields.includes("task") && (
-              <input
-                type="text"
-                value={task}
-                placeholder={outcome === "rtf" ? "Corrective action on failure (optional)" : "e.g. Replace brake pads"}
-                onChange={(e) => setTask(e.target.value)}
-              />
+              <Field label="Task" className="decision-task">
+                <TextInput
+                  value={task}
+                  placeholder={outcome === "rtf" ? "Corrective action on failure (optional)" : "e.g. Replace brake pads"}
+                  onChange={(e) => setTask(e.target.value)}
+                />
+              </Field>
             )}
             {fields.includes("interval") && (
-              <>
-                <input
-                  type="number" inputMode="decimal"
-                  className="interval-input"
-                  min="0"
-                  step="any"
+              <Field label={needsInterval ? "Interval (needed)" : "Interval"} error={check.intervalError}
+                     title="Use the same time unit as the linked analysis — a mismatch resolves as inconclusive.">
+                <QuantityInput
+                  label={needsInterval ? "Interval (needed)" : "Interval"}
                   value={interval}
+                  onChange={setInterval_}
+                  min="0"
                   placeholder="Interval"
-                  aria-label={needsInterval ? "Interval (needed)" : "Interval"}
+                  units={INTERVAL_UNITS}
+                  unit={intervalUnit}
+                  unitLabel="Interval unit"
+                  onUnitChange={(u) => { setIntervalUnit(u); rememberUnit(u); }}
                   aria-required={needsInterval || undefined}
-                  aria-invalid={check.intervalError ? "true" : undefined}
-                  aria-describedby={check.intervalError ? `${id}-interval` : undefined}
-                  onChange={(e) => setInterval_(e.target.value)}
                 />
-                <Select
-                  value={intervalUnit}
-                  onChange={(u) => { setIntervalUnit(u); rememberUnit(u); }}
-                  title="Use the same time unit as the linked analysis — a mismatch resolves as inconclusive."
-                  options={INTERVAL_UNITS}
-                />
-              </>
+              </Field>
             )}
           </div>
-          {check.intervalError && <p className="field-error decision-interval-error" id={`${id}-interval`}>{check.intervalError}</p>}
           {check.notice && <p className="option-hint decision-notice" role="note">{check.notice}</p>}
           {fields.includes("interval") && expectedEvidence && (
             <p className="option-hint">
@@ -197,13 +192,14 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
       )}
 
       <div className="decision-step">
-        <label className="field-label">Notes</label>
-        <textarea
-          rows={2}
-          value={notes}
-          placeholder={outcome === "redesign" || outcome === "accept" ? "Document the rationale" : "Optional"}
-          onChange={(e) => setNotes(e.target.value)}
-        />
+        <Field label="Notes">
+          <TextArea
+            rows={2}
+            value={notes}
+            placeholder={outcome === "redesign" || outcome === "accept" ? "Document the rationale" : "Optional"}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </Field>
       </div>
     </Modal>
   );

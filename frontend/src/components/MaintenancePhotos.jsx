@@ -22,7 +22,7 @@ import Modal from "./Modal.jsx";
 import { Field, FormModal, flatten, fmtDate } from "./MaintenanceParts.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { EXPLORER_PATH } from "../navigation.js";
-import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 
 import { formatDecimals } from "../format.js";
@@ -333,7 +333,9 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                footer={<button onClick={() => setLink(null)}>Done</button>}>
           <p>Open this link on the phone (no sign-in needed). It takes up to {link.max_photos} photos and
             expires in 30 minutes.</p>
-          <p><input readOnly value={link.url} style={{ width: "100%" }} onFocus={(e) => e.target.select()} /></p>
+          <Field label="Link for the phone">
+            <TextInput readOnly value={link.url} onFocus={(e) => e.target.select()} />
+          </Field>
         </Modal>
       )}
     </Panel.Section>

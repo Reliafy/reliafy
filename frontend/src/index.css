@@ -7100,7 +7100,10 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .field-row input[type="text"] { flex: 1; }
 .interval-input { width: 110px; }
 .interval-input[aria-invalid="true"] { border-color: var(--danger); }
-.decision-interval-error { font-size: var(--fs-12); color: var(--danger-text); line-height: var(--lh-12); margin: var(--space-1-5) 0 0; }
+/* Task and interval side by side: the task takes the room left, the interval only what it needs. */
+.decision-task-row { flex-wrap: wrap; align-items: flex-start; }
+.decision-task { flex: 1 1 14rem; }
+.decision-cost { margin-top: var(--space-3); }
 /* A combination of tasks: each further task's name and interval under the choice. */
 /* The decision diagram's tasks, in order, each with what makes it worth doing here. */
 .decision-list { display: flex; flex-direction: column; gap: var(--space-1-5); }
@@ -7148,35 +7151,11 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
   color: var(--text);
   background: var(--bg-canvas);
 }
-.decision-step input,
-.decision-step textarea {
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-1-5) var(--space-3);
-  min-height: 34px;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  font-family: inherit;
-  color: var(--text);
-  background: var(--bg-surface);
-}
-.decision-step select, .decision-step .sel-trigger {
-  border-radius: var(--radius-md);
-  padding: var(--space-1-5) var(--space-8) var(--space-1-5) var(--space-3);
-  min-height: 34px;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  background-color: var(--bg-surface);
-}
-.decision-step .sel-trigger { padding-right: var(--space-2); }
-.login-field textarea:focus,
-.decision-step input:focus,
-.decision-step textarea:focus {
+.login-field textarea:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
 }
-.decision-step textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 
 /* ---- Workspace switcher (teams, in the top bar) -------------------------- */
 .nav-workspace {
