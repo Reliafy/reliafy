@@ -383,8 +383,7 @@ export default function JointNewPage() {
         <div className="card">
           <h2>3. Model</h2>
           <div className="joint-fields">
-            <label className="dist-field">
-              <span className="dist-label">Reading's path</span>
+            <Field label="Reading's path">
               <Select
                 value={path}
                 onChange={setPath}
@@ -392,13 +391,12 @@ export default function JointNewPage() {
                 options={(opts?.paths || [{ id: "linear", name: "Linear", formula: "a + b t" }])
                   .map((p) => ({ value: p.id, label: p.name, hint: p.formula }))}
               />
-            </label>
+            </Field>
           </div>
           {pathOpt?.description && <p className="hint">{pathOpt.description}</p>}
           <Fold className="deg-advanced joint-advanced" title="Advanced (the defaults are fine)"
                 summary={link !== "value" && linkOpt ? `The risk follows: ${linkOpt.label}` : ""}>
-            <div className="dist-field">
-              <span className="dist-label">What the risk follows</span>
+            <Field id="joint-link" label="What the risk follows">
               <ChoiceChips
                 id="joint-link"
                 label="What the risk follows"
@@ -406,7 +404,7 @@ export default function JointNewPage() {
                 value={link}
                 onChange={(v) => setLink(v || "value")}
               />
-            </div>
+            </Field>
             {linkProblem
               ? <p className="xcn-issue" role="alert">{linkProblem}</p>
               : <p className="hint">{linkOpt?.title} {link === "cumulative"
@@ -425,14 +423,12 @@ export default function JointNewPage() {
             )}
           </Fold>
           <div className="joint-fields">
-            <label className="dist-field">
-              <span className="dist-label">What is read</span>
-              <input value={marker} onChange={(e) => setMarkerTyped(e.target.value)} placeholder="e.g. vibration" />
-            </label>
-            <label className="dist-field">
-              <span className="dist-label">Model name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feed pumps" />
-            </label>
+            <Field label="What is read">
+              <TextInput value={marker} onChange={(e) => setMarkerTyped(e.target.value)} placeholder="e.g. vibration" />
+            </Field>
+            <Field label="Model name">
+              <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feed pumps" />
+            </Field>
           </div>
           <p className="hint">Ages and the risk horizons are in {unitWord}, counted from new.</p>
 

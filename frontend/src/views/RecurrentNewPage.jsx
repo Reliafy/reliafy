@@ -558,11 +558,12 @@ export default function RecurrentNewPage() {
                               style={{ alignSelf: "flex-start", maxWidth: "100%" }} />
             <p className="muted-line m-0">{FAMILY_DESC[family]}</p>
             {family !== "best" && (
-            <div className="dist-field" style={{ width: 320, maxWidth: "100%" }}>
-              <span className="dist-label">Model</span>
-              <Select value={model} onChange={(v) => { setModel(v); setOptions({}); }}
-                      options={modelOpts.filter((m) => (m.family || "nhpp") === family)
-                        .map((m) => ({ value: m.id, label: m.name }))} />
+            <div style={{ width: 320, maxWidth: "100%" }}>
+              <Field label="Model">
+                <Select value={model} onChange={(v) => { setModel(v); setOptions({}); }}
+                        options={modelOpts.filter((m) => (m.family || "nhpp") === family)
+                          .map((m) => ({ value: m.id, label: m.name }))} />
+              </Field>
             </div>
             )}
             {(MODEL_DESC[model] || modelEntry?.desc) && (
@@ -572,11 +573,12 @@ export default function RecurrentNewPage() {
               </p>
             )}
             {model === "renewal" && renewalDists.length > 0 && (
-              <div className="dist-field" style={{ width: 320, maxWidth: "100%" }}>
-                <span className="dist-label">Time between failures</span>
-                <Select value={options.dist || "weibull"} ariaLabel="Distribution of the time between failures"
-                        onChange={(v) => setOptions((o) => ({ ...o, dist: v }))}
-                        options={renewalDists.map((d) => ({ value: d.id, label: d.name }))} />
+              <div style={{ width: 320, maxWidth: "100%" }}>
+                <Field label="Time between failures">
+                  <Select value={options.dist || "weibull"} ariaLabel="Distribution of the time between failures"
+                          onChange={(v) => setOptions((o) => ({ ...o, dist: v }))}
+                          options={renewalDists.map((d) => ({ value: d.id, label: d.name }))} />
+                </Field>
               </div>
             )}
             {(model === "ara" || model === "ari") && (
@@ -590,18 +592,20 @@ export default function RecurrentNewPage() {
               <ResultDetails summary="Advanced">
                 <div className="row" style={{ gap: 12, flexWrap: "wrap", margin: 0 }}>
                   {(model === "pi_nhpp" || model === "ari") && (
-                    <div className="dist-field" style={{ width: 220 }}>
-                      <span className="dist-label">Baseline failure rate</span>
-                      <Select value={options.baseline || "crow_amsaa"}
-                              onChange={(v) => setOptions((o) => ({ ...o, baseline: v }))}
-                              options={baselines.map((b) => ({ value: b.id, label: b.name }))} />
+                    <div style={{ width: 220 }}>
+                      <Field label="Baseline failure rate">
+                        <Select value={options.baseline || "crow_amsaa"}
+                                onChange={(v) => setOptions((o) => ({ ...o, baseline: v }))}
+                                options={baselines.map((b) => ({ value: b.id, label: b.name }))} />
+                      </Field>
                     </div>
                   )}
                   {(model === "ara" || model === "ari") && (
-                    <div className="dist-field" style={{ width: 220 }}>
-                      <span className="dist-label">Each repair acts on</span>
-                      <Select value={String(options.m ?? (model === "ara" ? "2" : "1"))}
-                              onChange={(v) => setOptions((o) => ({ ...o, m: v }))} options={MEMORY} />
+                    <div style={{ width: 220 }}>
+                      <Field label="Each repair acts on">
+                        <Select value={String(options.m ?? (model === "ara" ? "2" : "1"))}
+                                onChange={(v) => setOptions((o) => ({ ...o, m: v }))} options={MEMORY} />
+                      </Field>
                     </div>
                   )}
                 </div>
@@ -612,17 +616,19 @@ export default function RecurrentNewPage() {
                 Columns with each failure's hours stopped and its cost: the Data tab then totals them for each system.
               </p>
               <div className="row" style={{ gap: 12, flexWrap: "wrap", margin: 0 }}>
-                <div className="dist-field" style={{ width: 220, maxWidth: "100%" }}>
-                  <span className="dist-label">Downtime (hours)</span>
-                  <Select value={costs.downtime} onChange={(v) => setCosts((c) => ({ ...c, downtime: v }))}
-                          ariaLabel="Downtime column"
-                          options={[{ value: "", label: "None" }, ...(rd.cols?.columns || [])]} />
+                <div style={{ width: 220, maxWidth: "100%" }}>
+                  <Field label="Downtime (hours)">
+                    <Select value={costs.downtime} onChange={(v) => setCosts((c) => ({ ...c, downtime: v }))}
+                            ariaLabel="Downtime column"
+                            options={[{ value: "", label: "None" }, ...(rd.cols?.columns || [])]} />
+                  </Field>
                 </div>
-                <div className="dist-field" style={{ width: 220, maxWidth: "100%" }}>
-                  <span className="dist-label">Cost</span>
-                  <Select value={costs.cost} onChange={(v) => setCosts((c) => ({ ...c, cost: v }))}
-                          ariaLabel="Cost column"
-                          options={[{ value: "", label: "None" }, ...(rd.cols?.columns || [])]} />
+                <div style={{ width: 220, maxWidth: "100%" }}>
+                  <Field label="Cost">
+                    <Select value={costs.cost} onChange={(v) => setCosts((c) => ({ ...c, cost: v }))}
+                            ariaLabel="Cost column"
+                            options={[{ value: "", label: "None" }, ...(rd.cols?.columns || [])]} />
+                  </Field>
                 </div>
               </div>
             </ResultDetails>

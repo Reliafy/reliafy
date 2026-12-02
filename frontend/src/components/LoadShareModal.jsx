@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
 import { listModels } from "../api.js";
 import RbdMeanCheck from "./RbdMeanCheck.jsx";
 import { RbdUnitContext } from "./RbdNodes.jsx";
@@ -47,15 +48,14 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
 
   return (
     <Modal title="Load-sharing node" onClose={onClose} footer={footer}>
-      <div className="dist-field">
-        <span className="dist-label">Load-life model</span>
+      <Field label="Load-life model" size="compact">
         <Select
           value={modelId}
           onChange={setModelId}
           options={models.map((m) => ({ value: m.id, label: `${m.name} · ${m.distribution}` }))}
           placeholder={models.length ? "Pick a saved model…" : "No saved covariate models"}
         />
-      </div>
+      </Field>
       <p className="hint mt-1-5">
         Must be an <strong>accelerated-failure-time</strong> model with the{" "}
         <strong>load as its single covariate</strong> (e.g. a Weibull AFT fitted

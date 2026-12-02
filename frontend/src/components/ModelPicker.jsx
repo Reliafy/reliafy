@@ -71,15 +71,9 @@ export function repairableRef(doc) {
   };
 }
 
-// The saved-model select's frame: the shared Field in the grid layout, the older label elsewhere.
+// The saved-model select's frame: the shared Field, compact in the stacked picker (a block dialog's panel).
 function FieldOr({ grid, label, children }) {
-  if (grid) return <Field label={label}>{children}</Field>;
-  return (
-    <label className="dist-field" style={{ maxWidth: 320 }}>
-      <span className="dist-label">{label}</span>
-      {children}
-    </label>
-  );
+  return <Field label={label} size={grid ? undefined : "compact"}>{children}</Field>;
 }
 
 const REP = "rep:"; // a repairable model's id in the saved-model list
@@ -324,14 +318,13 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
       <Select value={valueId} onChange={onPick} options={options.map((d) => ({ value: d.id, label: d.name }))} />
     </Field>
   ) : (
-    <label className="dist-field" style={{ maxWidth: 280 }}>
-      <span className="dist-label">Distribution</span>
+    <Field label="Distribution" size="compact">
       <Select
         value={valueId}
         onChange={onPick}
         options={options.map((d) => ({ value: d.id, label: d.name }))}
       />
-    </label>
+    </Field>
   ));
 
   return (
@@ -377,9 +370,8 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             emitMean(id, meanVal, nextGiven);
           })}
           <div className="param-fields">
-            <label className="param-field">
-              <span>{meanEntry}{u ? ` (${u})` : ""}</span>
-              <input
+            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact">
+              <TextInput
                 type="number" inputMode="decimal"
                 step="any"
                 min="0"
@@ -389,11 +381,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                   emitMean(meanDistId, e.target.value, given);
                 }}
               />
-            </label>
+            </Field>
             {(forms?.[meanDistId]?.given || []).map((g) => (
-              <label className="param-field" key={g}>
-                <span>{GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit)}</span>
-                <input
+              <Field label={GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit)} key={g} size="compact">
+                <TextInput
                   type="number" inputMode="decimal"
                   step="any"
                   min="0"
@@ -404,7 +395,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                     emitMean(meanDistId, meanVal, next);
                   }}
                 />
-              </label>
+              </Field>
             ))}
           </div>
           {meanOut?.error && <InlineError>{meanOut.error}</InlineError>}
@@ -447,9 +438,8 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             </Field>
           )) : <div className="param-fields">
             {(dist?.params || []).map((p) => (
-              <label className="param-field" key={p}>
-                <span>{paramLabel(distId, p, unit)}</span>
-                <input
+              <Field label={paramLabel(distId, p, unit)} key={p} size="compact">
+                <TextInput
                   type="number"
                   step="any"
                   value={pvals[p] ?? ""}
@@ -459,7 +449,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                     emitParams(distId, next);
                   }}
                 />
-              </label>
+              </Field>
             ))}
           </div>}
           {!(distId === "exponential" && !meanEntry) && (dist?.params || []).map((p) => {
@@ -540,26 +530,23 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
         <p className="muted-line">{`${blockConversion(value, unit).text}: the analysis converts its life to the diagram's unit.`}</p>
       )}
       {source === "saved" && value?.kind === "two_clock" && (
-        <label className="dist-field" style={{ maxWidth: 320 }}>
-          <span className="dist-label">{rateLabel(clockWords(value.clocks, value.unit, value.second_unit))}</span>
-          <input className="ctl" type="text" inputMode="decimal"
-                 aria-label={rateLabel(clockWords(value.clocks, value.unit, value.second_unit))}
-                 value={rateBox ?? rateText(value.usage_rate)}
-                 onChange={(e) => setRateBox(e.target.value)} onBlur={applyRate}
-                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyRate(); } }} />
-          {rateError ? <InlineError as="span">{rateError}</InlineError> : (
-          <span className="rbd-dlg-echo">
-            {(value.rate_words ? `${value.rate_words}: a life on two clocks, used at this rate.`
-              : rateHint(clockWords(value.clocks, value.unit, value.second_unit)))}
-          </span>
-          )}
+        <>
+          <Field label={rateLabel(clockWords(value.clocks, value.unit, value.second_unit))} size="compact" error={rateError || null}
+                 help={value.rate_words ? `${value.rate_words}: a life on two clocks, used at this rate.`
+                   : rateHint(clockWords(value.clocks, value.unit, value.second_unit))}>
+            <TextInput type="text" inputMode="decimal"
+                       aria-label={rateLabel(clockWords(value.clocks, value.unit, value.second_unit))}
+                       value={rateBox ?? rateText(value.usage_rate)}
+                       onChange={(e) => setRateBox(e.target.value)} onBlur={applyRate}
+                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyRate(); } }} />
+          </Field>
           {rbdBlock && (
             // Usage counts are phase behaviour: a mission's phases count the second clock; this rate fills in only
             // for answers over time and a phase that counts none.
-            <span className="rbd-dlg-echo">{`In a mission, each phase counts its ${clockWords(value.clocks, value.unit, value.second_unit).second_word}: `
-              + "this rate is only the fallback, for answers over time and a phase that counts none."}</span>
+            <p className="rbd-dlg-echo">{`In a mission, each phase counts its ${clockWords(value.clocks, value.unit, value.second_unit).second_word}: `
+              + "this rate is only the fallback, for answers over time and a phase that counts none."}</p>
           )}
-        </label>
+        </>
       )}
     </div>
   );

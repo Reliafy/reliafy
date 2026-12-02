@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { evaluateLibraryRecord } from "../api.js";
 import Field from "./ui/Field.jsx";
-import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import CovariateInputs from "./CovariateInputs.jsx";
 import { cycleWord, fmtRate, neededInputs, perCycle, recordAnswer, resultLine, unitShort, valuesForServer } from "../covariate.js";
 import "./CovariateCalculator.css";
@@ -52,6 +52,7 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
   const cph = Number(cycles);
   const perHour = answer?.ok && cyc && cph > 0 ? answer.result.total * cph : null;
   const generic = answer?.ok ? recordAnswer(answer.result) : null;
+  const cyclesLabel = `${cycleWord(unit) === "operations" ? "Operations" : "Cycles"} an hour`;
 
   return (
     <div className={"cov" + (stacked ? " cov-stacked" : "")}>
@@ -60,13 +61,11 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
         {cyc && (
           <fieldset className="cov-group">
             <legend className="cov-legend">How often it works</legend>
-            <Field id={`${idPrefix}-cycles`} label={`${cycleWord(unit) === "operations" ? "Operations" : "Cycles"} an hour`}
+            <Field id={`${idPrefix}-cycles`} label={cyclesLabel}
                    help={`Its rate is ${unitShort(unit)}: the prediction needs how many ${cycleWord(unit)} it makes an hour to give a rate per hour.`}
                    error={String(cycles ?? "").trim() !== "" && !(cph > 0) ? "A number more than 0." : null}>
-              <span className="cov-num">
-                <TextInput inputMode="decimal" value={cycles ?? ""} placeholder="Needed" onChange={(e) => onCycles(e.target.value)} />
-                <span className="cov-unit">per hour</span>
-              </span>
+              <QuantityInput type="text" label={cyclesLabel} unit="per hour" value={cycles ?? ""} placeholder="Needed"
+                             onChange={(text) => onCycles(text)} />
             </Field>
           </fieldset>
         )}

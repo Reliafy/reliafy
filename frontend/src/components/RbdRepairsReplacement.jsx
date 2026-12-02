@@ -9,6 +9,7 @@ import { unitAbbr } from "./rbdModelText.js";
 import { readRule } from "../rbdReplacement.js";
 import { paramLabel as recurrentParamLabel } from "../recurrentResults.js";
 import "./RbdBlockOptions.css";
+import { TextInput } from "./ui/Controls.jsx";
 
 // "Repairs and replacement" (#367): a block on a fitted repairable model — how the unit fails
 // between replacements — and when it's replaced with a new one. The server says whether the model
@@ -107,30 +108,26 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
           </Field>
           {rule === "age" && (
             <div className="param-fields">
-              <label className="param-field">
-                <span>Replace at age{u ? ` (${u})` : ""}</span>
-                <input type="number" inputMode="decimal" step="any" min="0" value={age} aria-label="Replace at age"
-                       onChange={edit(setAge)} />
-              </label>
-              <label className="param-field">
-                <span>Replacement takes{u ? ` (${u})` : ""} <span className="muted">optional</span></span>
-                <input type="number" inputMode="decimal" step="any" min="0" value={duration} placeholder="0"
-                       aria-label="Planned replacement time" onChange={edit(setDuration)} />
-              </label>
-              <label className="param-field">
-                <span>Replacement costs <span className="muted">optional</span></span>
-                <input type="number" inputMode="decimal" step="any" min="0" value={cost}
-                       placeholder="From Costs" aria-label="Planned replacement cost" onChange={edit(setCost)} />
-              </label>
+              <Field label={`Replace at age${u ? ` (${u})` : ""}`} size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" value={age} aria-label="Replace at age"
+                           onChange={edit(setAge)} />
+              </Field>
+              <Field label={`Replacement takes${u ? ` (${u})` : ""}`} optional size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" value={duration} placeholder="0"
+                           aria-label="Planned replacement time" onChange={edit(setDuration)} />
+              </Field>
+              <Field label="Replacement costs" optional size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost}
+                           placeholder="From Costs" aria-label="Planned replacement cost" onChange={edit(setCost)} />
+              </Field>
             </div>
           )}
           {rule === "repairs" && (
             <div className="param-fields">
-              <label className="param-field">
-                <span>Repairs before replacing</span>
-                <input type="number" inputMode="numeric" step="1" min="0" value={repairs} aria-label="Repairs before replacing"
-                       onChange={edit(setRepairs)} />
-              </label>
+              <Field label="Repairs before replacing" size="compact">
+                <TextInput type="number" inputMode="numeric" step="1" min="0" value={repairs} aria-label="Repairs before replacing"
+                           onChange={edit(setRepairs)} />
+              </Field>
             </div>
           )}
           {!read.valid && rule && <p className="rbd-rr-problem" role="alert">! {read.error}</p>}

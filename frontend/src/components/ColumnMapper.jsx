@@ -7,7 +7,8 @@ import {
   UNITLESS, codeReading, countProblem, isUnitless, issueRow, lateEntryWords, setMappingField, statusCodesOnly, unitColumnWords,
 } from "../lifeData.js";
 import { TVC_STATUS } from "./TvcColumns.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import Button from "./ui/Button.jsx";
 
 // The Data step's selectors, one per SurPyval input, each with its label (i,
@@ -129,16 +130,17 @@ export default function ColumnMapper({
   };
 
   const unitBox = (value, onSet, id, aria, placeholder) => onSet && (
-    <span className="xcn-unit">
-      <span className="xcn-words">unit</span>
-      <input className="units-input" type="text" list={id} aria-label={aria}
-             value={isUnitless(value) ? "" : value || ""} disabled={isUnitless(value)}
-             placeholder={isUnitless(value) ? "No unit" : placeholder}
-             onChange={(e) => onSet(e.target.value)} />
-      <datalist id={id}>{COMMON_UNITS.map((u) => <option value={u} key={u} />)}</datalist>
-      <Checkbox className="ds-unitless" checked={isUnitless(value)} onChange={(e) => onSet(e.target.checked ? UNITLESS : "")}
-                label="no unit" />
-    </span>
+    <Field label="Unit" className="xcn-end">
+      <div className="xcn-inline">
+        <TextInput list={id} aria-label={aria}
+                   value={isUnitless(value) ? "" : value || ""} disabled={isUnitless(value)}
+                   placeholder={isUnitless(value) ? "No unit" : placeholder}
+                   onChange={(e) => onSet(e.target.value)} />
+        <datalist id={id}>{COMMON_UNITS.map((u) => <option value={u} key={u} />)}</datalist>
+        <Checkbox className="ds-unitless" checked={isUnitless(value)} onChange={(e) => onSet(e.target.checked ? UNITLESS : "")}
+                  label="no unit" />
+      </div>
+    </Field>
   );
   const xUnit = unitBox(unit, onUnitChange, "xcn-units", "Unit of the values", "hours, cycles, km…");
   // A column of per-row units (hrs / days), guessed or picked from a question.
@@ -329,12 +331,11 @@ export default function ColumnMapper({
       <div className="xcn-fields">
         {pick("x2", none.x2 || "— none —", "Second clock")}
         {val("x2") && onX2UnitChange && (
-          <span className="xcn-unit">
-            <span className="xcn-words">unit</span>
-            <input className="units-input" type="text" aria-label="Unit of the second clock"
-                   value={x2Unit || ""} placeholder="cycles, landings, starts…"
-                   onChange={(e) => onX2UnitChange(e.target.value)} />
-          </span>
+          <Field label="Unit" className="xcn-end">
+            <TextInput aria-label="Unit of the second clock"
+                       value={x2Unit || ""} placeholder="cycles, landings, starts…"
+                       onChange={(e) => onX2UnitChange(e.target.value)} />
+          </Field>
         )}
       </div>
       {below("x2")}

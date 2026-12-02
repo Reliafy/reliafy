@@ -1,5 +1,6 @@
 import Field from "./ui/Field.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { ROLES, TEMPERATURE_UNITS, defaultText, groupInputs, joinTemperature, limitProblem, limitText, neededInputs,
   splitTemperature } from "../covariate.js";
 import "./CovariateCalculator.css";
@@ -67,12 +68,9 @@ export default function CovariateInputs({
                       <TemperatureInput input={i} value={raw} disabled={off} onChange={(v) => set(i.key, v)}
                                         placeholder={from?.value != null ? String(from.value) : i.default != null ? String(i.default) : "Needed"} />
                     ) : (
-                      <span className="cov-num">
-                        <TextInput inputMode="decimal" value={raw} disabled={off}
-                                   placeholder={from?.value != null ? String(from.value) : i.default != null ? String(i.default) : "Needed"}
-                                   onChange={(e) => set(i.key, e.target.value)} />
-                        {i.unit ? <span className="cov-unit">{i.unit}</span> : null}
-                      </span>
+                      <QuantityInput type="text" label={label} unit={i.unit || null} value={raw} disabled={off}
+                                     placeholder={from?.value != null ? String(from.value) : i.default != null ? String(i.default) : "Needed"}
+                                     onChange={(text) => set(i.key, text)} />
                     )}
                   </Field>
                   {(fix || onRole || (onMap && conditions?.length)) && (

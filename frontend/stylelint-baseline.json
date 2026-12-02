@@ -15,7 +15,7 @@
  "src/components/ReportComposer.css declaration-property-unit-disallowed-list": 2,
  "src/components/TreeSummary.css declaration-property-unit-disallowed-list": 2,
  "src/index.css color-no-hex": 4,
- "src/index.css declaration-property-unit-disallowed-list": 72,
+ "src/index.css declaration-property-unit-disallowed-list": 71,
  "src/views/AssetExplorer.css declaration-property-unit-disallowed-list": 4,
  "src/views/FaultTree.css declaration-property-unit-disallowed-list": 2,
  "src/views/Maintenance.css declaration-property-unit-disallowed-list": 2

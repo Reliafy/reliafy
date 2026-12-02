@@ -11,9 +11,13 @@
   min-width: 0;
 }
 .rbd-mix-mode > legend { padding: 0 var(--space-1); font-size: var(--fs-13); font-weight: 600; color: var(--text); }
+/* Mode 2's share: a read-out (100% less mode 1's), not a field; laid out like the compact fields beside it. */
+.rbd-mix > .field { max-width: 280px; }
+.rbd-mix-rest { display: flex; flex-direction: column; gap: var(--space-0-5); flex: 0 1 150px; min-width: 0; }
+.rbd-mix-rest-label { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); }
 .rbd-mix-rest output {
   display: block;
-  padding: var(--space-2) 0;
+  padding: var(--space-1) 0;
   font-size: var(--fs-14);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;

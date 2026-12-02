@@ -334,10 +334,7 @@
 .rsw-unit { color: var(--text-secondary); font-size: var(--fs-12); flex: none; }
 /* A function's text being typed in its cell: the counter at its end. */
 .rsw-count { font-size: var(--fs-12); margin-left: 0; }
-.rsw-flabel-count { display: flex; align-items: baseline; gap: var(--space-2); }
-.rsw-flabel-count .char-count { font-weight: 500; }
-.rsw-flabel-count .char-count.near, .rsw-flabel-count .char-count.over { font-weight: 600; }
-.rsw-field textarea[aria-invalid="true"], .rsw-field input[aria-invalid="true"], .rsw .rsw-edit[aria-invalid="true"] { border-color: var(--danger); }
+.rsw .rsw-edit[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Where the rows would be when there are none (an EmptyState). */
 .rsw-blank {
@@ -360,27 +357,8 @@
 .rsw-crumbs button { display: block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .rsw-crumbs button + button::before { content: "›"; color: var(--text-disabled); margin-right: var(--space-2); }
 .rsw-fields { display: flex; flex-direction: column; gap: var(--space-2); }
-.rsw-field { display: flex; flex-direction: column; gap: var(--space-1); }
 .rsw-flabel { font-size: var(--fs-12); font-weight: 600; color: var(--text-secondary); }
-.rsw-fin { display: flex; align-items: center; gap: var(--space-1-5); }
-.rsw-fin input, .rsw-fin textarea { flex: 1; min-width: 0; width: 100%; }
-.rsw-fin input, .rsw-fin textarea {
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font-family: inherit;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  color: var(--text);
-  background: var(--bg-canvas);
-}
-.rsw-fin input:focus, .rsw-fin textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
-.rsw-fin [aria-invalid="true"] { border-color: var(--danger); }
-.rsw-fin textarea { resize: vertical; min-height: 56px; }
-.rsw-field select, .rsw-field .sel-trigger { max-width: 100%; }
 .rsw-fval { font-size: var(--fs-14); overflow-wrap: anywhere; }
-.rsw-fhelp { font-size: var(--fs-12); color: var(--text-secondary); }
-.rsw-ferr { font-size: var(--fs-12); color: var(--danger-text); font-weight: 600; }
 .rsw-decision { display: flex; flex-direction: column; gap: var(--space-2); }
 .rsw-dline { margin: 0; font-size: var(--fs-14); }
 .rsw-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); font-size: var(--fs-13); }

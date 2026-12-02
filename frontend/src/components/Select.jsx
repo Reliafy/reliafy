@@ -220,7 +220,8 @@ const Select = forwardRef(function Select({
         type="button"
         ref={setTrigger}
         id={id || field?.id}
-        className={"sel-trigger" + (open ? " open" : "") + (className ? " " + className : "")}
+        className={"sel-trigger" + (open ? " open" : "") + (className ? " " + className : "")
+          + (field?.size === "compact" && !/\bctl-sm\b/.test(className) ? " ctl-sm" : "")}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
         onBlur={onBlur && blurOut}

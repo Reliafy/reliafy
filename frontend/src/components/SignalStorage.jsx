@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { getSignalStorage, setSignalStorageCap } from "../api.js";
 import { fmtMB } from "../signals.js";
 import { formatCount } from "../format.js";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // What the workspace's snapshots take up, with an optional warning level.
 // It only warns: nothing is ever deleted. Shown once there is something stored.
@@ -41,9 +43,9 @@ export default function SignalStorage({ refresh }) {
         </button>
       ) : (
         <form className="sg-inline-row" onSubmit={(e) => { e.preventDefault(); save(cap === "" ? null : Number(cap)); }}>
-          <label className="sg-field">Warn above (MB)
-            <input type="number" inputMode="decimal" min="1" step="any" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="no warning" />
-          </label>
+          <Field label="Warn above (MB)" size="compact">
+            <TextInput type="number" inputMode="decimal" min="1" step="any" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="no warning" />
+          </Field>
           <button type="submit" className="sm">Save</button>
           {st.cap_mb && <button type="button" className="secondary sm" onClick={() => save(null)}>Turn off</button>}
           <button type="button" className="ghost sm" onClick={() => setEditing(false)}>Cancel</button>

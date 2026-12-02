@@ -14,7 +14,9 @@ import {
 } from "../rcmStudyWorksheet.js";
 import { charCount } from "../maintenanceText.js";
 import "./RcmStudyWorksheet.css";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
@@ -346,9 +348,9 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
     const column = col === "name" ? NAME_COLUMN : COLUMN[col];
     const value = col === "name" ? r.ref.text || "" : column.onDecision ? d?.[column.field] ?? "" : r.ref[column.field] || "";
     return (
-      <Field key={`${r.key}:${col}`} label={label} help={help} value={value} area={area} readOnly={readOnly} limit={limit}
-             type={col === "interval" ? "number" : "text"} suffix={col === "interval" ? d?.interval_unit || "hours" : null}
-             onCommit={(raw) => onCommit(r, col, raw)} autoFocus={col === "name" && !r.ref.text && !readOnly} />
+      <PanelField key={`${r.key}:${col}`} label={label} help={help} value={value} area={area} readOnly={readOnly} limit={limit}
+                  type={col === "interval" ? "number" : "text"} suffix={col === "interval" ? d?.interval_unit || "hours" : null}
+                  onCommit={(raw) => onCommit(r, col, raw)} autoFocus={col === "name" && !r.ref.text && !readOnly} />
     );
   };
   const crumbs = up.length > 0 && (
@@ -390,15 +392,19 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
           {r.type === "fn" && field("Performance standard", "standard", { help: "Optional, e.g. within 30 m from 60 km/h" })}
           {r.type === "mode" && field("Failure effects", "effects", { area: true })}
           {r.type === "mode" && (
-            <label className="rsw-field">
-              <span className="rsw-flabel">Consequence</span>
-              {readOnly ? <span className="rsw-fval">{CONSEQUENCE_LABEL[r.ref.consequence] || "Not set"}</span> : (
+            readOnly ? (
+              <div>
+                <div className="rsw-flabel">Consequence</div>
+                <div className="rsw-fval">{CONSEQUENCE_LABEL[r.ref.consequence] || "Not set"}</div>
+              </div>
+            ) : (
+              <Field label="Consequence" size="compact">
                 <Select value={r.ref.consequence || ""} onChange={(e) => onCommit(r, "consequence", e.target.value)}>
                   <option value="">Not set</option>
                   {Object.entries(CONSEQUENCE_LABEL).map(([id, l]) => <option key={id} value={id}>{l}</option>)}
                 </Select>
-              )}
-            </label>
+              </Field>
+            )
           )}
           {r.type === "mode" && field("Mode notes", "notes", { area: true })}
         </Panel.Section>
@@ -448,7 +454,7 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
 // limit, red past it), the box stopping at `max`, and the nudge under it. A
 // text saved longer before stays as it is, red, and a change to it is saved
 // only once it's short enough (onCommit says so).
-function Field({ label, help, value, area, readOnly, type, suffix, onCommit, autoFocus, limit = null }) {
+function PanelField({ label, help, value, area, readOnly, type, suffix, onCommit, autoFocus, limit = null }) {
   const [draft, setDraft] = useState(String(value ?? ""));
   const [error, setError] = useState(null);
   // What was last sent: Enter then leaving the field (or Enter twice) sends it
@@ -457,9 +463,9 @@ function Field({ label, help, value, area, readOnly, type, suffix, onCommit, aut
   useEffect(() => { setDraft(String(value ?? "")); setError(null); sent.current = null; }, [value]);
   if (readOnly) {
     return (
-      <div className="rsw-field">
-        <span className="rsw-flabel">{label}</span>
-        <span className="rsw-fval">{value === "" || value == null ? "—" : `${value}${suffix ? ` ${suffix}` : ""}`}</span>
+      <div>
+        <div className="rsw-flabel">{label}</div>
+        <div className="rsw-fval">{value === "" || value == null ? "—" : `${value}${suffix ? ` ${suffix}` : ""}`}</div>
       </div>
     );
   }
@@ -479,30 +485,37 @@ function Field({ label, help, value, area, readOnly, type, suffix, onCommit, aut
       });
     }
   };
-  const Tag = area ? "textarea" : "input";
   const count = limit ? charCount(draft, { max: limit.max, before: String(value ?? "") }) : null;
+  const invalid = error || count?.over ? "true" : undefined;
+  const props = {
+    value: draft, autoFocus,
+    maxLength: limit ? limit.max : undefined,
+    "aria-description": count ? `${count.n} of ${count.max} characters.${limit.nudge ? ` ${limit.nudge}` : ""}` : undefined,
+    "aria-invalid": invalid,
+    onBlur: commit,
+    onFocus: () => { sent.current = null; },
+    onKeyDown: (e) => { if (e.key === "Enter" && !area) { e.preventDefault(); commit(); } },
+  };
+  const typed = (text) => { setDraft(text); sent.current = null; };
+  // The help and the nudge share the one line under the box (an error takes their place).
+  const notes = [help, limit?.nudge].filter(Boolean).join(" ");
   return (
-    <label className="rsw-field">
-      <span className={"rsw-flabel" + (count ? " rsw-flabel-count" : "")}>
-        {label}
-        {count && <span className={"char-count" + (count.tone ? ` ${count.tone}` : "")} aria-hidden="true">{count.text}</span>}
-      </span>
-      <span className="rsw-fin">
-        <Tag value={draft} rows={area ? 2 : undefined} type={area ? undefined : type} autoFocus={autoFocus}
-             maxLength={limit ? limit.max : undefined}
-             aria-description={count ? `${count.n} of ${count.max} characters.${limit.nudge ? ` ${limit.nudge}` : ""}` : undefined}
-             inputMode={type === "number" ? "decimal" : undefined} min={type === "number" ? "0" : undefined}
-             step={type === "number" ? "any" : undefined} aria-invalid={error || count?.over ? "true" : undefined}
-             onChange={(e) => { setDraft(e.target.value); sent.current = null; }} onBlur={commit}
-             onFocus={() => { sent.current = null; }}
-             onKeyDown={(e) => { if (e.key === "Enter" && !area) { e.preventDefault(); commit(); } }} />
-        {suffix && <span className="rsw-unit">{suffix}</span>}
-      </span>
-      {help && !error && <span className="rsw-fhelp">{help}</span>}
-      {limit?.nudge && !error && <span className="rsw-fhelp rsw-nudge">{limit.nudge}</span>}
-      {count?.over && !error && <span className="rsw-ferr">{count.message}</span>}
-      {error && <span className="rsw-ferr" role="alert">{error}</span>}
-    </label>
+    <Field label={label} size="compact"
+           error={error || (count?.over ? count.message : null)}
+           help={notes || null}
+           count={count ? <span className={"char-count" + (count.tone ? ` ${count.tone}` : "")}>{count.text}</span> : null}>
+      {area ? (
+        <TextArea {...props} rows={2} onChange={(e) => typed(e.target.value)} />
+      ) : suffix ? (
+        <QuantityInput {...props} type={type === "number" ? "number" : "text"} unit={suffix} invalid={invalid ? true : undefined}
+                       min={type === "number" ? "0" : undefined}
+                       onChange={typed} />
+      ) : (
+        <TextInput {...props} type={type || "text"} onChange={(e) => typed(e.target.value)}
+                   inputMode={type === "number" ? "decimal" : undefined} min={type === "number" ? "0" : undefined}
+                   step={type === "number" ? "any" : undefined} />
+      )}
+    </Field>
   );
 }
 

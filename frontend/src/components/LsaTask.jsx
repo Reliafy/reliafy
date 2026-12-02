@@ -8,7 +8,8 @@ import { explorerHere } from "../products.js";
 import { taskKey } from "../explorerRcm.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 
 // One task's LSA in the Explorer's LSA tab (?task=<id>, with a back link): the
 // task's name, kind, interval, position and the failure modes it serves, then
@@ -260,14 +261,14 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
 
       <Section title="Access and downtime" state={saved.access} onLeave={() => leave(["access"])}>
         <div className="lsa-grid">
-          <label className="lsa-field"><span>Downtime (h; empty: none)</span>
-            <input type="number" min="0" step="0.25" inputMode="decimal" value={draft.access.downtime_hours} onChange={(e) => set("access", { ...draft.access, downtime_hours: e.target.value })} /></label>
-          <label className="lsa-field"><span>Permits (comma between)</span>
-            <input value={draft.access.permits} placeholder="e.g. Hot work, Confined space" onChange={(e) => set("access", { ...draft.access, permits: e.target.value })} /></label>
-          <label className="lsa-field"><span>Isolation</span>
-            <input value={draft.access.isolation} maxLength={200} placeholder="e.g. Lock out the pump starter" onChange={(e) => set("access", { ...draft.access, isolation: e.target.value })} /></label>
-          <label className="lsa-field"><span>Access equipment</span>
-            <input value={draft.access.access_equipment} maxLength={200} placeholder="e.g. Scaffold, EWP" onChange={(e) => set("access", { ...draft.access, access_equipment: e.target.value })} /></label>
+          <Field label="Downtime (h; empty: none)" size="compact">
+            <TextInput type="number" min="0" step="0.25" inputMode="decimal" value={draft.access.downtime_hours} onChange={(e) => set("access", { ...draft.access, downtime_hours: e.target.value })} /></Field>
+          <Field label="Permits (comma between)" size="compact">
+            <TextInput value={draft.access.permits} placeholder="e.g. Hot work, Confined space" onChange={(e) => set("access", { ...draft.access, permits: e.target.value })} /></Field>
+          <Field label="Isolation" size="compact">
+            <TextInput value={draft.access.isolation} maxLength={200} placeholder="e.g. Lock out the pump starter" onChange={(e) => set("access", { ...draft.access, isolation: e.target.value })} /></Field>
+          <Field label="Access equipment" size="compact">
+            <TextInput value={draft.access.access_equipment} maxLength={200} placeholder="e.g. Scaffold, EWP" onChange={(e) => set("access", { ...draft.access, access_equipment: e.target.value })} /></Field>
         </div>
       </Section>
 

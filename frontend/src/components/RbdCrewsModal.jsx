@@ -1,7 +1,8 @@
 import { useState } from "react";
 import Modal from "./Modal.jsx";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
 
 // A repairable diagram's repair crews, maintenance groups and safety function
 // (#156, #157). Stored on the graph as
@@ -85,12 +86,11 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
           {safety && (
             <>
               <div className="param-fields">
-                <label className="param-field rbd-cost-field">
-                  <span>Target SIL</span>
+                <Field label="Target SIL" size="compact">
                   <Select value={sil} onChange={(e) => setSil(e.target.value)} aria-label="Target SIL">
                     {SILS.map((s) => <option key={s} value={s}>{s ? `SIL ${s}` : "None"}</option>)}
                   </Select>
-                </label>
+                </Field>
               </div>
               <p className="hint">
                 PFDavg is the long-run unavailability over the proof-test cycle. Stagger redundant channels' tests
@@ -109,12 +109,11 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
             exact long-run values (a Markov chain of the repair queue); anything else is simulated.
           </p>
           <div className="param-fields">
-            <label className="param-field rbd-cost-field" title="Every block's repairs (and each failed unit of a standby group) share these crews. Blank: as many as are needed, so no repair ever waits.">
-              <span>Crews</span>
-              <input type="number" inputMode="numeric" min="1" step="1" value={crews} placeholder="unlimited" aria-label="Repair crews"
-                     onChange={(e) => setCrews(e.target.value)} />
-              <small>shared by every block · blank = unlimited</small>
-            </label>
+            <Field label="Crews" title="Every block's repairs (and each failed unit of a standby group) share these crews. Blank: as many as are needed, so no repair ever waits."
+                   help="shared by every block · blank = unlimited" size="compact">
+              <TextInput type="number" inputMode="numeric" min="1" step="1" value={crews} placeholder="unlimited" aria-label="Repair crews"
+                         onChange={(e) => setCrews(e.target.value)} />
+            </Field>
           </div>
           <div className="rbd-costs-h">Maintenance groups</div>
           {groups.length === 0 ? (

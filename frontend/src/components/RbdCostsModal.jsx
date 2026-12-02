@@ -3,6 +3,8 @@ import Modal from "./Modal.jsx";
 import { unitInText } from "./unitText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // Diagram-level costs of a repairable RBD (#99): what an hour (unit) of system
 // downtime costs — lost production — and how long the system is owned, for the
@@ -53,21 +55,15 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
         cost of ownership is a present value.
       </p>
       <div className="param-fields">
-        <label className="param-field rbd-cost-field" title="Charged for every unit of time the whole system is down (lost production).">
-          <span>{costLabel("System downtime cost", workspaceCurrency())}</span>
-          <input type="number" inputMode="decimal" step="any" min="0" value={rate} placeholder="—" onChange={(e) => setRate(e.target.value)} />
-          <small>per {u} the system is down</small>
-        </label>
-        <label className="param-field rbd-cost-field" title="How long the system is owned: the total cost of ownership is purchase prices + running cost over this long. Blank uses the simulated window.">
-          <span>Ownership horizon</span>
-          <input type="number" inputMode="decimal" step="any" min="0" value={horizon} placeholder="—" onChange={(e) => setHorizon(e.target.value)} />
-          <small>{unit || "time"} · e.g. 87600 h = 10 years</small>
-        </label>
-        <label className="param-field rbd-cost-field" title="Makes the total cost of ownership a present value: purchases at the start, running costs discounted continuously over the horizon. Converted to the diagram's time unit. Blank or 0: undiscounted.">
-          <span>Discount rate</span>
-          <input type="number" inputMode="decimal" step="any" min="0" max="100" value={discount} placeholder="—" onChange={(e) => setDiscount(e.target.value)} />
-          <small>% a year · e.g. 7</small>
-        </label>
+        <Field label={costLabel("System downtime cost", workspaceCurrency())} title="Charged for every unit of time the whole system is down (lost production)." help={`per ${u} the system is down`} size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={rate} placeholder="—" onChange={(e) => setRate(e.target.value)} />
+        </Field>
+        <Field label="Ownership horizon" title="How long the system is owned: the total cost of ownership is purchase prices + running cost over this long. Blank uses the simulated window." help={`${unit || "time"} · e.g. 87600 h = 10 years`} size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={horizon} placeholder="—" onChange={(e) => setHorizon(e.target.value)} />
+        </Field>
+        <Field label="Discount rate" title="Makes the total cost of ownership a present value: purchases at the start, running costs discounted continuously over the horizon. Converted to the diagram's time unit. Blank or 0: undiscounted." help="% a year · e.g. 7" size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={discount} placeholder="—" onChange={(e) => setDiscount(e.target.value)} />
+        </Field>
       </div>
       {!valid && (
         <InlineError as="ul">

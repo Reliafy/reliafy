@@ -115,12 +115,9 @@
 .ft-panel { display: flex; flex-direction: column; gap: var(--space-3); }
 /* The node's mark in the Panel's kind line: no outline-row margin. */
 .ft-side .pnl-kind .ft-mark { margin: 0; }
-.ft-field { display: flex; flex-direction: column; gap: var(--space-1-5); }
-.ft-field > span:first-child { font-size: var(--fs-13); color: var(--text-secondary); }
-.ft-field .hint { margin: 0; }
-.ft-k { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.ft-k > span:first-child { color: var(--text); }
-.ft-k input { width: 72px; }
+.ft-panel .hint { margin: 0; }
+.ft-k { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-13); }
+.ft-k .ctl { width: 72px; }
 .ft-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-13); }
 .ft-plain { border: none; margin: 0; padding: 0; min-width: 0; }
 

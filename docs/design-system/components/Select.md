@@ -12,7 +12,7 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
   - Typing a letter on the closed trigger opens it with that letter already in the box (type-ahead).
 - `ariaLabel` (or `aria-label`), `title`, `disabled`, `id`, `autoFocus`, `onBlur`, `className` (`sel-embedded`: borderless, inside a bordered parent).
 - `ref` reaches the trigger button (to focus it). `onKeyDown` gets the keys pressed while the list is shut, before Select's own (an in-cell editor's Escape); `preventDefault()` keeps Select from acting on one.
-- Inside a `<Field>` the trigger takes the field's id, help and error (`aria-invalid` draws it red), so the field's label names it.
+- Inside a `<Field>` the trigger takes the field's id, help and error (`aria-invalid` draws it red), so the field's label names it. In a `Field size="compact"` it takes the compact size too (`ctl-sm`: `control-sm`, 13/20 text); `ui/Controls`' Select also takes `size="compact"` on its own.
 - The trigger carries the chosen value as `data-value`, and each row its value, so a smoke test can read and pick them (`smoke/select.js`: `choose`, `expectChosen`, `optionLabels`).
 
 ## In a form: `ui/Controls`' Select

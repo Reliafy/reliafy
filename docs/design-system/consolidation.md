@@ -22,11 +22,13 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 ## The jobs
 
-### 1. Form fields: `planned` (priority 4)
+### 1. Form fields: `in progress` (priority 4)
 
-- **Use:** `Field` with `TextInput` / `TextArea` / `Select` (existing), plus a `compact` size (planned). A number with a unit is always `QuantityInput`, or `InputGroup` for a non-numeric addon.
+- **Use:** `Field` with `TextInput` / `TextArea` / `Select`, and `size="compact"` in a dense panel (built, December 2026: `control-sm`, 28px, with the label and help tightened). A number with a unit is always `QuantityInput` (fixed `unit`/`suffix`, or a `units` drop-down; `validate` checks as you type), or `InputGroup` for a non-numeric addon; a percentage is `PercentField`, now a `Field` round `QuantityInput unit="%"`. Guidelines: [`components/Field.md`](components/Field.md), [`components/QuantityInput.md`](components/QuantityInput.md).
 - **Label placement (Derryn, 2 Dec 2026):** the label sits **above** its control everywhere, settings panels included; there is no label-left field layout. Dense panels use the `compact` size instead. Read-only facts in detail panels (`Panel.Facts`) keep their label on the left: they are not fields.
-- **Retire:** the field families `login-field` (used app-wide, not just at sign-in), `param-field` (RBD, fixed width), `dist-field`, `sg-field`, `rbd-cost-field`, `calc-row-label`, `ft-field`, `lsa-field`, `rsw-field`, `ds-field`, `fcd-field`; raw `<input>` and `<textarea>` in forms; `PercentField`'s own "%" suffix; the hand-made unit spans `cov-unit`, `rbd-plan-with-suffix`, `xcn-unit`.
+- **Stage 1, done (December 2026):** the field families `param-field` (RBD block dialogs and model pickers, now compact Fields), `dist-field`, `sg-field`, `rbd-cost-field`, `calc-row-label`, `ft-field`, `lsa-field`, `rsw-field`, `ds-field`, `fcd-field`; `PercentField`'s own "%" suffix; the hand-made unit spans `cov-unit`, `rbd-plan-with-suffix`, `xcn-unit`; and their CSS.
+- **Guard:** `frontend/src/components/fieldGuard.test.js` fails on any retired class in a component or a stylesheet, and counts per file what stage 2 has left (`fieldGuard.baseline.json`, may only shrink): `login-field` uses, raw `<input>` (not checkbox, radio, file, hidden, range or colour) and raw `<textarea>` outside `components/ui/`.
+- **Stage 2, left:** `login-field` (used app-wide, not just at sign-in) and the raw `<input>` / `<textarea>` in forms, file by file from the baseline (the `calc-t` label family in the Calculator and strategy forms goes with them).
 - **Size:** large.
 
 ### 2. Inline errors, warnings and callouts: `done` (priority 3)

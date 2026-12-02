@@ -13,6 +13,8 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // What to improve's other measures (#225, #325), one tab each beside the
 // ranked steps: RePyability's importance over time, shares of a change, joint
@@ -188,11 +190,9 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
         ]} />
       <Fold className="rbd-measure-adv" title="Advanced" summary={sentTimes?.length ? `Also at ${sentTimes.join(", ")} ${unit || "time"}` : ""}>
         <div className="rbd-measure-adv-body">
-          <label className="param-field rbd-cost-field">
-            <span>Also at times</span>
-            <input type="text" value={timesText} placeholder="e.g. 730, 8760" onChange={(e) => setTimesText(e.target.value)} />
-            <small>{unit || "time"} · up to 6<ProTag /></small>
-          </label>
+          <Field label="Also at times" help={<>{unit || "time"} · up to 6<ProTag /></>} size="compact">
+            <TextInput type="text" value={timesText} placeholder="e.g. 730, 8760" onChange={(e) => setTimesText(e.target.value)} />
+          </Field>
           <button type="button" className="secondary" disabled={busy || (!valid && !sentTimes)}
                   onClick={() => setSentTimes(valid ? parsed : null)}>
             {valid ? "Work out at these times" : "Clear times"}

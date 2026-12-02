@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
 
 // Cox PH's own fit options (#61), folded under "Advanced", as the plain
 // distributions' are: how tied failure times are handled, a column to
@@ -27,18 +28,15 @@ export default function CoxOptions({ value, onChange, columns = [] }) {
       </button>
       {open && (
         <div className="fitopts-body cox-opts">
-          <label className="dist-field" style={{ width: 240 }}>
-            <span className="dist-label">Tied failure times</span>
+          <Field label="Tied failure times">
             <Select value={v.tie_method || ""} onChange={(x) => set("tie_method", x)} options={TIES} />
-          </label>
-          <label className="dist-field" style={{ width: 240 }}>
-            <span className="dist-label">Stratify by</span>
+          </Field>
+          <Field label="Stratify by">
             <Select value={v.strata || ""} onChange={(x) => set("strata", x)} options={none} />
-          </label>
-          <label className="dist-field" style={{ width: 240 }}>
-            <span className="dist-label">Cluster robust errors by</span>
+          </Field>
+          <Field label="Cluster robust errors by">
             <Select value={v.cluster || ""} onChange={(x) => set("cluster", x)} options={none} />
-          </label>
+          </Field>
           <p className="muted-line" style={{ margin: 0, width: "100%" }}>
             Stratify on a column whose levels fail differently in a way you don't need to measure (site,
             batch): each level gets its own baseline, and the covariates&rsquo; effects are shared. Cluster by a

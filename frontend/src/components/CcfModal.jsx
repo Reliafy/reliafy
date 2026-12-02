@@ -3,10 +3,11 @@ import Modal from "./Modal.jsx";
 import { openGuide } from "./HelpButton.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import "./RbdBlockOptions.css";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
 import { alphaCheck, defaultAlphas, everyFromRate, impliedBeta, methodOf, rateFromEvery, shocksCheck } from "../ccfModels.js";
 import { unitInText } from "./unitText.js";
 import { formatChanceSig, roundSig } from "../format.js";
+import Field from "./ui/Field.jsx";
 
 // The letters after β of the multiple Greek letter model (#84): γ for a group
 // of three, γ and δ for four, …; each the chance a shared failure that takes
@@ -101,12 +102,11 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
         <div className="ccf-model">
           <div className="param-fields">
             {alpha.map((v, i) => (
-              <label className="param-field" key={`a${i + 1}`}
-                     title={`The share of the group's failure events that failed exactly ${i + 1} of the ${n}.`}>
-                <span>α{i + 1} — {i === 0 ? "one alone" : i === n - 1 ? `all ${n} together` : `${i + 1} together`}</span>
-                <input type="number" inputMode="decimal" step="any" min="0" max="1" value={v}
-                       onChange={(e) => setAlpha((a) => a.map((x, j) => (j === i ? e.target.value : x)))} />
-              </label>
+              <Field label={`α${i + 1} — ${i === 0 ? "one alone" : i === n - 1 ? `all ${n} together` : `${i + 1} together`}`} key={`a${i + 1}`}
+                     title={`The share of the group's failure events that failed exactly ${i + 1} of the ${n}.`} size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" max="1" value={v}
+                           onChange={(e) => setAlpha((a) => a.map((x, j) => (j === i ? e.target.value : x)))} />
+              </Field>
             ))}
           </div>
           {!alphaOk.ok && <p className="hint" role="alert">{alphaOk.message}</p>}
@@ -126,16 +126,14 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
       {useShocks && (
         <div className="ccf-model">
           <div className="param-fields">
-            <label className="param-field" title={`The average time between shocks, in the diagram's unit (${unitWords}).`}>
-              <span>About once every ({unitWords})</span>
-              <input type="number" inputMode="decimal" step="any" min="0" value={every} placeholder="e.g. 20000"
-                     onChange={(e) => setEvery(e.target.value)} />
-            </label>
-            <label className="param-field" title="100%: every shock fails every member. Less: each member a shock reaches fails with this chance, on its own.">
-              <span>Chance a shock fails each one (%)</span>
-              <input type="number" inputMode="decimal" step="any" min="0" max="100" value={shockPct}
-                     onChange={(e) => setShockPct(e.target.value)} />
-            </label>
+            <Field label={`About once every (${unitWords})`} title={`The average time between shocks, in the diagram's unit (${unitWords}).`} size="compact">
+              <TextInput type="number" inputMode="decimal" step="any" min="0" value={every} placeholder="e.g. 20000"
+                         onChange={(e) => setEvery(e.target.value)} />
+            </Field>
+            <Field label="Chance a shock fails each one (%)" title="100%: every shock fails every member. Less: each member a shock reaches fails with this chance, on its own." size="compact">
+              <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={shockPct}
+                         onChange={(e) => setShockPct(e.target.value)} />
+            </Field>
           </div>
           {!shocksOk.ok && <p className="hint" role="alert">{shocksOk.message}</p>}
           {repairable && (
@@ -165,12 +163,11 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
             <>
               <div className="param-fields">
                 {mgl.map((v, i) => (
-                  <label className="param-field" key={LETTERS[i][0]}
-                         title={`Of the shared failures that take ${LETTERS[i][1] - 1} or more, the share that take at least ${LETTERS[i][1]}.`}>
-                    <span>{LETTERS[i][0]} — at least {LETTERS[i][1]} of {n}</span>
-                    <input type="number" inputMode="decimal" step="any" min="0" max="1" value={v}
-                           onChange={(e) => setMgl((m) => m.map((x, j) => (j === i ? e.target.value : x)))} />
-                  </label>
+                  <Field label={`${LETTERS[i][0]} — at least ${LETTERS[i][1]} of ${n}`} key={LETTERS[i][0]}
+                         title={`Of the shared failures that take ${LETTERS[i][1] - 1} or more, the share that take at least ${LETTERS[i][1]}.`} size="compact">
+                    <TextInput type="number" inputMode="decimal" step="any" min="0" max="1" value={v}
+                               onChange={(e) => setMgl((m) => m.map((x, j) => (j === i ? e.target.value : x)))} />
+                  </Field>
                 ))}
               </div>
               {!validMgl && <p className="hint">Each letter is a probability from 0 to 1.</p>}

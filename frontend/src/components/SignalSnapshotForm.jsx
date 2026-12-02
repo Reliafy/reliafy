@@ -6,7 +6,8 @@ import {
   fmt, localToIso, parseCsv, parseJsonSnapshots, parseWav, sizeProblem, snapshotBody, thinWave, trimAxes,
 } from "../signals.js";
 import { DateTimeInput } from "./ui/DateTimeInput.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 
 // "Add a snapshot" on a channel (Signals tab): choose a JSON, CSV or WAV file,
@@ -129,9 +130,9 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
         Choose a file from the sensor or logger: JSON (the format in the guide), CSV or text with one column of numbers per axis,
         or a WAV recording. Reliafy works out the spectrum when you add it. Values are taken to be in {ch.unit}.
       </p>
-      <label className="sg-field">File (.json, .csv, .txt or .wav)
+      <Field label="File (.json, .csv, .txt or .wav)" size="compact">
         <input type="file" accept=".json,.csv,.txt,.wav,application/json,text/csv,audio/wav" onChange={(e) => read(e.target.files?.[0])} />
-      </label>
+      </Field>
       {error && <p className="sg-note sg-bad" role="alert">{error}</p>}
 
       {parsed?.kind === "json" && (
@@ -169,39 +170,39 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
       {parsed && (
         <div className="sg-grid">
           {needsTime && (
-            <label className="sg-field">Time taken{parsed.kind === "json" ? " (for any snapshot without one)" : ""}
+            <Field label={`Time taken${parsed.kind === "json" ? " (for any snapshot without one)" : ""}`} size="compact"
+                   help="In your browser's time zone. Reliafy never guesses a time.">
               <span className="sg-inline-row">
                 <DateTimeInput value={time} onChange={(e) => setTime(e.target.value)} required={parsed.kind === "axes"} />
                 <button type="button" className="secondary sm" onClick={() => setTime(nowLocal())}>Now</button>
               </span>
-              <span className="sg-hint">In your browser's time zone. Reliafy never guesses a time.</span>
-            </label>
+            </Field>
           )}
           {parsed.kind === "axes" && (
             <>
-              <label className="sg-field">Sample rate, Hz
-                <input type="number" inputMode="decimal" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} required />
-              </label>
-              <label className="sg-field">Axis names (one per column)
-                <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="X, Y, Z" aria-invalid={!namesOk} />
-                {!namesOk && <span className="sg-bad">Give {axisKeys.length} different name{axisKeys.length === 1 ? "" : "s"}, separated by commas.</span>}
-              </label>
+              <Field label="Sample rate, Hz" size="compact">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} required />
+              </Field>
+              <Field label="Axis names (one per column)" size="compact"
+                     error={namesOk ? null : `Give ${axisKeys.length} different name${axisKeys.length === 1 ? "" : "s"}, separated by commas.`}>
+                <TextInput value={names} onChange={(e) => setNames(e.target.value)} placeholder="X, Y, Z" aria-invalid={!namesOk} />
+              </Field>
               {parsed.source === "wav" && (
-                <label className="sg-field">{ch.unit} per full scale
-                  <input type="number" inputMode="decimal" step="any" value={scale} onChange={(e) => setScale(e.target.value)} />
-                </label>
+                <Field label={`${ch.unit} per full scale`} size="compact">
+                  <TextInput type="number" inputMode="decimal" step="any" value={scale} onChange={(e) => setScale(e.target.value)} />
+                </Field>
               )}
-              <label className="sg-field">Running speed, rpm (optional)
-                <input type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} placeholder={ch.rpm ? `${ch.rpm} (the channel's)` : ""} />
-              </label>
-              <label className="sg-field">Was the machine running?
+              <Field label="Running speed, rpm (optional)" size="compact">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} placeholder={ch.rpm ? `${ch.rpm} (the channel's)` : ""} />
+              </Field>
+              <Field label="Was the machine running?" size="compact">
                 <Select value={running} onChange={(e) => setRunning(e.target.value)}>
                   <option value="unknown">Not stated</option>
                   <option value="yes">Running</option>
                   <option value="no">Stopped</option>
                 </Select>
-              </label>
-              <label className="sg-field">Note (optional)<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
+              </Field>
+              <Field label="Note (optional)" size="compact"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
             </>
           )}
         </div>

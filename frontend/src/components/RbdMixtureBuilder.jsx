@@ -5,7 +5,8 @@ import { modelMean, unitAbbr } from "./rbdModelText.js";
 import { formatNumber } from "../format.js";
 import { PARAMS, paramLabel } from "../paramLabels.js";
 import "./RbdBlockOptions.css";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
 
 // A life of two failure modes in one population (#318) — early failures and
 // wear-out, say — built in the block dialog: one distribution for both modes,
@@ -111,14 +112,13 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
                 label={<>Two failure modes <span className="muted">— a mixture, e.g. early failures and wear-out</span></>} />
       {on && (
         <>
-          <label className="dist-field" style={{ maxWidth: 280 }}>
-            <span className="dist-label">Distribution of each mode</span>
+          <Field label="Distribution of each mode" size="compact">
             <Select
               value={base}
               onChange={(id) => { setBase(id); setModes({ 1: {}, 2: {} }); }}
               options={dists.map((d) => ({ value: d.id, label: d.name }))}
             />
-          </label>
+          </Field>
           {[1, 2].map((j) => (
             <fieldset className="rbd-mix-mode" key={j}>
               <legend>Mode {j}</legend>
@@ -126,22 +126,20 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
                 {names.map((n) => {
                   const [short, full] = paramLabels(base, n, unit);
                   return (
-                    <label className="param-field" key={n}>
-                      <span>{full}</span>
-                      <input type="number" step="any" value={modes[j][n] ?? ""} aria-label={`Mode ${j} ${short}`}
-                             onChange={(e) => set(j, n, e.target.value)} />
-                    </label>
+                    <Field label={full} key={n} size="compact">
+                      <TextInput type="number" step="any" value={modes[j][n] ?? ""} aria-label={`Mode ${j} ${short}`}
+                                 onChange={(e) => set(j, n, e.target.value)} />
+                    </Field>
                   );
                 })}
                 {j === 1 ? (
-                  <label className="param-field" title="The share of units that fail by this mode.">
-                    <span>Share of units (%)</span>
-                    <input type="number" inputMode="decimal" step="any" min="0" max="100" value={share} aria-label="Mode 1 share of units"
-                           onChange={(e) => setShare(e.target.value)} />
-                  </label>
+                  <Field label="Share of units (%)" title="The share of units that fail by this mode." size="compact">
+                    <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={share} aria-label="Mode 1 share of units"
+                               onChange={(e) => setShare(e.target.value)} />
+                  </Field>
                 ) : (
-                  <div className="param-field rbd-mix-rest">
-                    <span>Share of units (%)</span>
+                  <div className="rbd-mix-rest">
+                    <span className="rbd-mix-rest-label">Share of units (%)</span>
                     <output>{validShare ? formatNumber(100 - Number(share)) : "—"}</output>
                   </div>
                 )}

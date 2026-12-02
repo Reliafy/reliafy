@@ -293,8 +293,7 @@
 .detail-panel .model-chars-card .model-chars-blives { display: block; padding: 0 var(--space-4) var(--space-3); }
 .mf-joint-calc { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-4); }
 .mf-joint-calc .joint-enter { display: flex; flex-direction: column; gap: var(--space-2); }
-.mf-joint-calc .joint-enter .dist-field,
-.mf-joint-calc .joint-enter .joint-readings { flex: none !important; max-width: none !important; display: flex; flex-direction: column; gap: var(--space-1); }
+.mf-joint-calc .joint-enter > .field { flex: none !important; max-width: none !important; }
 .mf-joint-calc .joint-enter input,
 .mf-joint-calc .joint-enter textarea { width: 100%; box-sizing: border-box; }
 .mf-joint-calc-form { min-height: 0; overflow-y: auto; padding: 1px; }
