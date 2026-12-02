@@ -635,14 +635,14 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
         <section className="card sg-card" aria-label="Watch bands" id="bands" ref={bandsRef}>
           <h3 className="sg-h">Watch bands and levels</h3>
           <div className="maint-scroll">
-            <table className="sg-table">
-              <thead><tr><th>Name</th><th>What it reads</th><th>Latest</th><th>Levels</th><th /></tr></thead>
+            <table className="table">
+              <thead><tr><th>Name</th><th>What it reads</th><th className="num">Latest</th><th>Levels</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {bands.map((b) => (
                   <tr key={b.point_id}>
                     <td>{b.name}</td>
                     <td>{bandLabel(b.rule)}{b.versions ? <span className="sg-hint"> (range changed {b.versions.length - 1} time{b.versions.length === 2 ? "" : "s"}; the trend marks when)</span> : null}</td>
-                    <td>{b.latest ? <>{fmt(b.latest.value)} {b.unit}{b.status !== "ok" ? <strong className="sg-bad"> ({b.status})</strong> : null}</> : "–"}</td>
+                    <td className="num">{b.latest ? <>{fmt(b.latest.value)} {b.unit}{b.status !== "ok" ? <strong className="sg-bad"> ({b.status})</strong> : null}</> : "–"}</td>
                     <td>{limitLines(b).length ? limitLines(b).map((l) => l.label).join("; ") : "none"}</td>
                     <td className="sg-rowact">
                       <button type="button" className="ghost sm" onClick={() => setEditing(editing === b.point_id ? null : b.point_id)}>Edit</button>

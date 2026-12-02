@@ -268,7 +268,7 @@
 .mf-effects-words li { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
 .mf-effects-words li:last-child { border-bottom: none; }
 .mf-effects-words .mf-effect-p { color: var(--text-secondary); }
-.mf-l1 .mf-effects-table { flex: 0 1 auto; max-height: 42%; }
+.mf-l1 .mf-effects-card { flex: 0 1 auto; max-height: 42%; }
 
 /* Condition and life. Risk now: the risk table and the chosen unit in words
    across the top (the table scrolls inside its card), its two charts under
@@ -288,10 +288,6 @@
 .mf-joint-risk > .chart-pair { flex: 1 0 300px; }
 .mf-joint-risk-words { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-2); }
 .mf-joint-risk-words > * { flex: none; margin: 0; }
-.mf-joint-risk .joint-risk tr.is-selected td { background: var(--accent-subtle); }
-.mf-joint-risk .joint-risk tbody tr { cursor: pointer; }
-/* A unit's name and its figures stay on one line, so every row is one line high. */
-.mf-joint-risk .joint-risk tbody td { white-space: nowrap; }
 .mf-unit { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; flex: 1 1 auto; }
 .joint-unit-sum { flex: none; margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .detail-panel .model-chars-card .model-chars-blives { display: block; padding: 0 var(--space-4) var(--space-3); }
@@ -321,7 +317,7 @@
   .mf-l3-side, .mf-l5-side { overflow: visible; }
   .detail-panel.mf-l6 { display: flex; flex-direction: column; overflow: visible; }
   .mf-scroll { max-height: 60vh; }
-  .mf-l1 .mf-effects-table { max-height: none; }
+  .mf-l1 .mf-effects-card { max-height: none; }
   .mf-body .calc-side-rail { overflow: visible; }
   .mf-joint-risk-top { display: flex; flex-direction: column; max-height: none; min-height: 0; }
   .mf-joint-risk > .chart-pair { flex: none; }
@@ -364,16 +360,18 @@ html.print-layout .app.model-frame { height: auto !important; overflow: visible 
 
 /* The model's own assumption checks: what to try, under the table. */
 .model-checks-advice { margin: 0; padding-left: var(--space-4); }
-.model-checks td:first-child { white-space: normal; }
-.model-checks td:last-child, .model-checks th:last-child { text-align: left; white-space: nowrap; }
 .compare-guidance { margin-top: var(--space-1-5); }
 
 /* A library model's failure rate and its spread across plants, in words first. */
 .mf-note.model-chars-spread { color: var(--text); font-size: var(--fs-14); }
 .calc-spread-words { margin: calc(-1 * var(--space-1)) 0 var(--space-2); }
 
+/* The risk table (RiskTable.jsx): a unit's name and its figures stay on one
+   line, so every row is one line high; a row with no risk says why across it. */
+tr.risk-row > td { white-space: nowrap; }
+tr.risk-row > td.joint-risk-why { white-space: normal; min-width: 240px; color: var(--text-secondary); }
 /* A chance's 90% upper bound under it in the risk table. */
-.joint-risk .joint-risk-up { display: block; font-size: var(--fs-12); color: var(--text-secondary); margin-top: var(--space-0-5); }
+.joint-risk-up { display: block; font-size: var(--fs-12); color: var(--text-secondary); margin-top: var(--space-0-5); }
 /* ModelSetsInterval.jsx: the tasks whose interval rests on this model, a quiet line under the header. */
 .model-frame > .model-sets { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .model-frame > .model-sets .model-sets-moved { color: var(--warning-text); }

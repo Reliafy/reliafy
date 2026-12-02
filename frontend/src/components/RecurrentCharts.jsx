@@ -118,7 +118,7 @@ export function RecurrentEffects({ r, name }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-table">
+        <ScrollCard title="In words" className="mf-effects-card">
           <ul className="mf-effects-words">
             {coefs.map((c) => (
               <li key={c.name} className="rec-effect-line">
@@ -181,7 +181,7 @@ export function NextFailureView({ r, name }) {
       side={
         <>
           <ScrollCard title="Next failure" sub={unit ? `${unit} from now, soonest first` : "soonest first"}>
-            <table className="table table-compact table-numbers rec-nf-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th>System</th><th>Failures</th><th>Median</th><th>10% by</th></tr></thead>
               <tbody>
                 {(nf.units || []).map((u) => (

@@ -34,7 +34,7 @@ for (const width of [1440, 400]) {
     await expect(page.locator(".modal, [role=dialog]")).toHaveCount(0);
     const panel = page.locator(".adj");
     await expect(panel.getByLabel("Hazard ratio")).toHaveValue("1.5");
-    const table = panel.locator(".adj-table");
+    const table = panel.locator(".adj-result table");
     await expect(table).toContainText("325 hours");
     await expect(table).toContainText("265 hours");
     await expect(panel).toContainText("No confidence bounds"); // from parameters: nothing to base them on
@@ -72,7 +72,7 @@ for (const width of [1440, 400]) {
     await expect(pane).toBeVisible();
     await expect(page).toHaveURL(/adjust=/);
     await pane.getByLabel("Hazard ratio").fill("2");
-    await expect(pane.locator(".adj-table")).toContainText("230 hours"); // 1000 * sqrt(-ln 0.9 / 2) = 229.5
+    await expect(pane.locator(".adj-result table")).toContainText("230 hours"); // 1000 * sqrt(-ln 0.9 / 2) = 229.5
     await expect(pane.getByRole("radio", { name: `Use it here in place of Pump model ${tag}` })).toBeChecked();
     await shot(page, `adjust-explorer-pane-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);

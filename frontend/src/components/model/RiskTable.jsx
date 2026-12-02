@@ -100,7 +100,7 @@ export function RiskTable({
     { id: "age", label: `Age${unit ? ` (${unit})` : ""}`, num: true, cell: (r) => n3(r.age) },
   ];
   return (
-    <table className="table table-numbers joint-risk">
+    <table className="table">
       <thead>
         <tr>
           {columns.map((c) => <th key={c.id} className={`col-${c.id}${c.num ? " num" : ""}`}>{c.label}</th>)}
@@ -114,7 +114,7 @@ export function RiskTable({
           const why = !r.risk && whyNot ? whyNot(r) : null;
           const pick = r.risk ? () => onPick(r.id) : undefined;
           return (
-            <tr key={r.id} className={(selected === r.id ? "is-selected" : "") + (r.risk ? "" : " no-risk")} onClick={pick}>
+            <tr key={r.id} className={"risk-row" + (r.risk ? " is-clickable" : "") + (selected === r.id ? " is-selected" : "")} onClick={pick}>
               {columns.map((c) => <td key={c.id} className={`col-${c.id}${c.num ? " num" : ""}`}>{c.cell(r)}</td>)}
               {r.risk ? (
                 <>

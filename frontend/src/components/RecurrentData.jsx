@@ -148,7 +148,7 @@ function Systems({ r, modelId }) {
   if (nf.length) {
     return (
       <ScrollCard title="Each system" sub={`${nf.length} · failures and where its history ends`} actions={pick}>
-        <table className="table table-compact table-numbers rec-stats-table">
+        <table className="table table-compact table-numbers">
           <thead><tr><th>System</th><th>Failures</th><th>Age now{u}</th><th>Since the last{u}</th>{costHeads}{fitHead}</tr></thead>
           <tbody>
             {order(nf).map((s) => (
@@ -168,7 +168,7 @@ function Systems({ r, modelId }) {
     return (
       <ScrollCard title="Each system" actions={pick}
                   sub={`${rows.length}${r.n_systems > rows.length ? ` of ${r.n_systems}` : ""} · failures${res.length ? " and what the model expects" : ""}`}>
-        <table className="table table-compact table-numbers rec-stats-table">
+        <table className="table table-compact table-numbers">
           <thead><tr><th>System</th><th>Failures</th>{res.length > 0 && <th>Expected</th>}{costHeads}{fitHead}</tr></thead>
           <tbody>
             {order(rows).map((s) => (
@@ -192,7 +192,7 @@ function Parameters({ r }) {
   const coefs = r.coefficients || [];
   return (
     <ScrollCard title="Every parameter" sub={params.some((p) => p.ci) ? `with ${ciPct(r)} intervals` : null}>
-      <table className="table table-compact table-numbers rec-stats-table">
+      <table className="table table-compact table-numbers">
         <thead><tr><th>Parameter</th><th>Estimate</th><th>{ciPct(r)} interval</th></tr></thead>
         <tbody>
           {params.map((p) => {

@@ -88,7 +88,7 @@ function SystemsCheck({ r, modelId }) {
                    )}
                  </>
                )}>
-      <table className="table table-compact table-numbers rec-stats-table">
+      <table className="table table-compact table-numbers">
         <thead><tr><th>System</th><th>Failures</th><th>Expected</th></tr></thead>
         <tbody>
           {c.rows.map((s) => (

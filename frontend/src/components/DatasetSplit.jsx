@@ -90,12 +90,12 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
     <section className="split-summary" aria-label="Datasets this file makes">
       <h3>This file makes {n} dataset{n === 1 ? "" : "s"}:</h3>
       <div className="maint-scroll split-scroll">
-        <table className="split-table">
+        <table className="table table-compact">
           <tbody>
             {plan.parts.map((p) => (
               <tr key={p.value}>
                 <th scope="row">{p.name}</th>
-                <td>{formatCount(p.rows)} row{p.rows === 1 ? "" : "s"}</td>
+                <td className="num">{formatCount(p.rows)} row{p.rows === 1 ? "" : "s"}</td>
               </tr>
             ))}
           </tbody>
@@ -119,12 +119,12 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
     <section className="split-summary" aria-label="Saved datasets">
       <h3>Saved {saved.datasets.length} dataset{saved.datasets.length === 1 ? "" : "s"}:</h3>
       <div className="maint-scroll split-scroll">
-        <table className="split-table">
+        <table className="table table-compact">
           <tbody>
             {saved.datasets.map((d) => (
               <tr key={d.id}>
                 <th scope="row"><Link to={`/data/${d.id}`}>{d.name}</Link></th>
-                <td>{formatCount(d.n_rows)} row{d.n_rows === 1 ? "" : "s"}{d.reused ? " · already saved" : ""}</td>
+                <td className="num">{formatCount(d.n_rows)} row{d.n_rows === 1 ? "" : "s"}{d.reused ? " · already saved" : ""}</td>
               </tr>
             ))}
           </tbody>

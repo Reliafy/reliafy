@@ -100,7 +100,7 @@ export function PerDemandPanel({ result }) {
         )}
       </div>
       {batches.length > 1 && (
-        <ScrollCue className="pd-batch-table">
+        <ScrollCue className="pd-batch-scroll">
           <table className="table table-compact table-numbers">
             <thead><tr><th>Batch</th><th>Demands</th><th>Failures</th><th>Failures / demand</th></tr></thead>
             <tbody>

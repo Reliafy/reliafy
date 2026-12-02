@@ -713,8 +713,8 @@ export default function FleetForecastPage() {
               <button className="secondary sm" onClick={() => setSelected(new Set())}>Clear</button>
             </div>
           )}
-          <ScrollCue className="fleet-items-scroll" data-wt="fleet-items">
-            <table className={"fleet-items" + (repairable ? " repairable" : "")}>
+          <ScrollCue className={"fleet-items-scroll" + (repairable ? " repairable" : "")} data-wt="fleet-items">
+            <table className="table">
               <thead>
                 <tr>
                   {!readOnly && (
@@ -750,7 +750,7 @@ export default function FleetForecastPage() {
                 {items.map((it, idx) => {
                   const r = perItem[it.id] || {};
                   return (
-                    <tr key={it.id || idx} className={selected.has(idx) ? "selected" : undefined}>
+                    <tr key={it.id || idx} className={selected.has(idx) ? "is-selected" : undefined}>
                       {!readOnly && (
                         <td className="fleet-items-sel">
                           <Checkbox checked={selected.has(idx)} onChange={() => toggle(idx)}
