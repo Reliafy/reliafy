@@ -532,12 +532,12 @@ test("Model characteristics: the mean life and its bound", async ({ page, proble
   await open(page, "/models/m/sample-model-bearings-weibull");
   await page.getByRole("tab", { name: "Model characteristics" }).click();
   await expect(chars(page)).toContainText("Mean life (MTTF)");
-  await expect(chars(page)).toContainText(/1,270 hours\s*(≈ [\d.]+ months\s*)?≥ 1,150 hours( \(≈ [\d.]+ months\))? at 90%/);
+  await expect(chars(page)).toContainText(/1,270 hours\s*(≈ [\d.]+ months\s*)?≥ 1,150 hours( \(≈ [\d.]+ months\))? · 90% one-sided/);
   await expect(chars(page)).toContainText("Here the median is 1,240 hours");
   // A level chosen here is the Calculator's too, and the link opens Time at reliability.
   await page.getByRole("combobox", { name: "Confidence of the lower bound" }).click();
   await page.getByRole("option", { name: "95% lower bound" }).click();
-  await expect(chars(page)).toContainText(/at 95%/);
+  await expect(chars(page)).toContainText(/· 95% one-sided/);
   // The B-lives sit beside it, with their bounds at the same confidence.
   await expect(page.getByRole("region", { name: "B-lives" })).toContainText(/B10\s*582 hours\s*(≈ [\d.]+ months\s*)?≥ \d+/);
   await page.getByRole("button", { name: /Another reliability: use Time at reliability/ }).click();
@@ -549,12 +549,12 @@ test("Model characteristics: the mean life and its bound", async ({ page, proble
   const expo = await saveModel(page, { ...pumps, name: "Smoke mean exponential", distribution: "exponential" });
   await open(page, `/models/m/${expo}`);
   await page.getByRole("tab", { name: "Model characteristics" }).click();
-  await expect(chars(page)).toContainText(/Mean life \(MTTF\)\s*35\.1 months\s*(≈ [\d.]+ \w+\s*)?≥ [\d.]+ months( \(≈ [\d.]+ \w+\))? at 90%/);
+  await expect(chars(page)).toContainText(/Mean life \(MTTF\)\s*35\.1 months\s*(≈ [\d.]+ \w+\s*)?≥ [\d.]+ months( \(≈ [\d.]+ \w+\))? · 90% one-sided/);
   const km = await saveModel(page, { ...pumps, name: "Smoke mean Kaplan-Meier", distribution: "kaplan_meier" });
   await open(page, `/models/m/${km}`);
   await page.getByRole("tab", { name: "Model characteristics" }).click();
   await page.getByLabel(/Count up to/).fill("20");
-  await expect(chars(page)).toContainText(/Mean to 20 months\s*[\d.]+ months\s*(≈ [\d.]+ \w+\s*)?≥ [\d.]+ months( \(≈ [\d.]+ \w+\))? at 90%/);
+  await expect(chars(page)).toContainText(/Mean to 20 months\s*[\d.]+ months\s*(≈ [\d.]+ \w+\s*)?≥ [\d.]+ months( \(≈ [\d.]+ \w+\))? · 90% one-sided/);
   await expect(chars(page)).toContainText("counting only up to that time");
 
   // An infinite mean: none, and why; never Infinity.
@@ -582,11 +582,11 @@ test("Model characteristics on a page that can't ask for another level", async (
                                                  body: '{"detail":"Not authenticated"}' }));
   await open(page, "/models/m/sample-model-bearings-weibull");
   await page.getByRole("tab", { name: "Model characteristics" }).click();
-  await expect(chars(page)).toContainText(/1,270 hours\s*(≈ [\d.]+ months\s*)?≥ 1,150 hours( \(≈ [\d.]+ months\))? at 90%/);
+  await expect(chars(page)).toContainText(/1,270 hours\s*(≈ [\d.]+ months\s*)?≥ 1,150 hours( \(≈ [\d.]+ months\))? · 90% one-sided/);
   await page.getByRole("combobox", { name: "Confidence of the lower bound" }).click();
   await page.getByRole("option", { name: "99% lower bound" }).click();
   await expect(chars(page)).toContainText("needs you signed in to a copy of this model");
-  await expect(chars(page)).toContainText(/≥ 1,150 hours( \(≈ [\d.]+ months\))? at 90%/);
+  await expect(chars(page)).toContainText(/≥ 1,150 hours( \(≈ [\d.]+ months\))? · 90% one-sided/);
   expect(problems.filter((p) => !/status of 401\b/.test(p))).toEqual([]);
 });
 

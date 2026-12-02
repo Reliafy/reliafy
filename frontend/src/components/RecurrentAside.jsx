@@ -2,13 +2,20 @@ import { openGuide } from "./HelpButton.jsx";
 import { formatNumber } from "../format.js";
 import { boundWords } from "../lifeResults.js";
 import { COLORWAY } from "../plotTheme.js";
-import { ciPct } from "../levels.js";
+import { ciLevelOf, ciPct } from "../levels.js";
+import Panel from "./Panel.jsx";
+import { boundText } from "./panel.js";
+import "./RecurrentAside.css";
 import {
   endNumber,
   ciText, dataText, familyOf, growthReading, pct, perUnit, ratioText, repairTitle, restoresRange, scaledParam,
 } from "../recurrentResults.js";
 
 const sig = (v, n = 3) => formatNumber(v, { sig: n });
+
+// A two-sided interval as a Panel bound: "1.53–2.78 · 90% two-sided".
+const twoSided = (ci, r, n = 3) => (ciText(ci, n)
+  ? boundText({ lo: sig(ci[0], n), hi: sig(ci[1], n), level: ciLevelOf(r) }) : null);
 
 // The panel beside a repairable model's mean cumulative function (the
 // Failures over time tab), like a non-repairable model's: the failure rate and
@@ -50,45 +57,20 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
         </div>
       )}
 
-      <div className="gof-card">
-        <div className="gofh life-card-head">
-          <span>Model</span>
-          <button type="button" className="link life-help" onClick={() => openGuide("recurrent-events")}>
-            What does this mean?
-          </button>
-        </div>
-        <div className="gofr">
-          <span className="gk">Model</span>
-          <span className="gv">{fam === "regression" && r.baseline ? `${r.baseline.name} baseline` : r.model?.name || "—"}</span>
-        </div>
-        {shape && fam !== "renewal" && (() => {
-          const d = scaledParam(r, shape);
-          return (
-            <div className="gofr">
-              <span className="gk">{d.label}</span>
-              <span className="gv-col">
-                <span className="gv">{sig(d.value)}</span>
-                {ciText(d.ci) && <span className="param-ci">{ciPct(r)} two-sided {ciText(d.ci)}</span>}
-              </span>
-            </div>
-          );
-        })()}
-        {data && (
-          <div className="gofr"><span className="gk">Data</span><span className="gv">{data}</span></div>
-        )}
-        {onStats && (
-          <button type="button" className="gofr gofr-link" onClick={onStats}>
-            <span className="gk">Fit statistics</span>
-            <span className="gv">{aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "Checks"} ›</span>
-          </button>
-        )}
-        {onData && (
-          <button type="button" className="gofr gofr-link" onClick={onData}>
-            <span className="gk">Every parameter</span>
-            <span className="gv">{(r.params || []).length + (r.coefficients || []).length} ›</span>
-          </button>
-        )}
-      </div>
+      <Panel mode="inline" compact title="Model"
+             aside={<button type="button" className="link life-help" onClick={() => openGuide("recurrent-events")}>What does this mean?</button>}
+             facts={[
+               { key: "model", label: "Model", value: fam === "regression" && r.baseline ? `${r.baseline.name} baseline` : r.model?.name || "—" },
+               shape && fam !== "renewal" && (() => {
+                 const d = scaledParam(r, shape);
+                 return { key: "shape", label: d.label, value: sig(d.value), bound: twoSided(d.ci, r) };
+               })(),
+               data && { key: "data", label: "Data", value: data },
+               onStats && { key: "stats", label: "Fit statistics", value: aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "Checks",
+                            onClick: onStats, ariaLabel: `Fit statistics: ${aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "checks"}. Open Diagnostics` },
+               onData && { key: "params", label: "Every parameter", value: String((r.params || []).length + (r.coefficients || []).length),
+                           onClick: onData, ariaLabel: "Every parameter. Open Data" },
+             ]} />
     </>
   );
 }
@@ -105,34 +87,24 @@ function NowCard({ r, unit }) {
     dm?.lower != null ? boundWords(level, "lower", dm.lower, null, fmtT) : null,
     ciText(r.mtbf_ci) ? `${ciPct(r)} interval ${ciText(r.mtbf_ci)}` : null,
   ].filter(Boolean).join(". ");
+  const sub = at != null
+    ? `at ${endNumber(at)}${unit ? ` ${unit}` : ""}${r.rates_at ? ", at the fleet's average covariates" : ""}` : null;
   return (
-    <div className="gof-card life-card">
-      <div className="gofh life-card-head">
-        <span>{r.from_params ? "At the horizon" : "Now"}</span>
-        {at != null && <span className="gof-sub">at {endNumber(at)}{unit ? ` ${unit}` : ""}{r.rates_at ? ", at the fleet's average covariates" : ""}</span>}
-      </div>
-      {(r.rates_by_group || []).filter((g) => g.mtbf != null).map((g) => (
-        <div className="gofr life-row" key={g.label}
-             title={g.mtbf_lower != null ? `At least ${sig(g.mtbf_lower)} (90% one-sided)` : undefined}>
-          <span className="gk">MTBF, {g.label}</span>
-          <span className="gv">{sig(g.mtbf)}</span>
-          <span className="life-lo">{g.mtbf_lower != null ? `≥ ${sig(g.mtbf_lower)} (90%)` : ""}</span>
-        </div>
-      ))}
-      <div className="gofr life-row" title={`${mtbfTitle}.`}>
-        <span className="gk">MTBF{unit ? ` (${unit})` : ""}</span>
-        <span className="gv">{sig(r.mtbf)}</span>
-        <span className="life-lo">
-          {dm?.lower != null ? `≥ ${sig(dm.lower)} (${level}%, one-sided)` : ciText(r.mtbf_ci) ? `${ciText(r.mtbf_ci)} (two-sided)` : ""}
-        </span>
-      </div>
-      <div className="gofr life-row"
-           title={ciText(r.rocof_ci) ? `Failures per ${perUnit(unit) || "unit time"}. ${ciPct(r)} interval ${ciText(r.rocof_ci)}.` : undefined}>
-        <span className="gk">Failure rate</span>
-        <span className="gv">{sig(r.rocof)}</span>
-        <span className="life-lo">{unit ? `per ${perUnit(unit)}` : ""}</span>
-      </div>
-    </div>
+    <Panel mode="inline" compact className="life-card" title={r.from_params ? "At the horizon" : "Now"} sub={sub}
+           facts={[
+             ...(r.rates_by_group || []).filter((g) => g.mtbf != null).map((g) => ({
+               key: `g-${g.label}`, label: `MTBF, ${g.label}`, value: sig(g.mtbf),
+               bound: g.mtbf_lower != null ? boundText({ lo: sig(g.mtbf_lower), level: 0.9, side: "lower" }) : null,
+             })),
+             {
+               key: "mtbf", label: `MTBF${unit ? ` (${unit})` : ""}`, value: sig(r.mtbf), title: `${mtbfTitle}.`,
+               bound: dm?.lower != null ? boundText({ lo: sig(dm.lower), level, side: "lower" }) : twoSided(r.mtbf_ci, r),
+             },
+             {
+               key: "rate", label: "Failure rate", value: `${sig(r.rocof)}${unit ? ` per ${perUnit(unit)}` : ""}`,
+               bound: twoSided(r.rocof_ci, r),
+             },
+           ]} />
   );
 }
 
@@ -147,24 +119,26 @@ const shownEffectiveness = (rest) => {
 // Imperfect repair: how much of the age a repair takes away (or, for G1, the
 // gap ratio), with its interval.
 function RepairCard({ rest, level }) {
+  const range = restoresRange(rest);
+  const ratioCi = rest.ratio != null && rest.ratio_ci ? ciText(rest.ratio_ci, 3) : null;
+  const shown = rest.ratio != null ? ratioCi : range?.text;
   return (
-    <div className="gof-card life-card">
-      <div className="gofh life-card-head"><span>Each repair</span><span className="gof-sub">{level} two-sided</span></div>
-      <div className="gofr life-row" title={`${rest.sentence} ${rest.scale || ""}`}>
-        <span className="gk">{rest.ratio != null ? "Gap ratio" : rest.parameter === "q"
-          ? <>Restores <span className="gof-sub">1 − q, q = {formatNumber(rest.value, { sig: 3 })}</span></> : "Restores"}</span>
-        <span className="gv">{rest.ratio != null ? ratioText(rest.ratio) : pct(shownEffectiveness(rest))}</span>
-        <span className="life-lo">
-          {rest.ratio != null ? rest.ratio_ci && ciText(rest.ratio_ci, 3) : restoresRange(rest)?.text}
-        </span>
-      </div>
-      {rest.ratio == null && (rest.parameter === "q" || restoresRange(rest)?.reach) && (
+    <Panel mode="inline" compact className="life-card" title="Each repair"
+           facts={[{
+             key: "restores",
+             label: rest.ratio != null ? "Gap ratio" : rest.parameter === "q"
+               ? <>Restores <span className="gof-sub">1 − q, q = {formatNumber(rest.value, { sig: 3 })}</span></> : "Restores",
+             value: rest.ratio != null ? ratioText(rest.ratio) : pct(shownEffectiveness(rest)),
+             bound: shown ? `${shown} · ${level} two-sided` : null,
+             title: `${rest.sentence} ${rest.scale || ""}`,
+           }]}>
+      {rest.ratio == null && (rest.parameter === "q" || range?.reach) && (
         <p className="mf-note">
           {rest.parameter === "q" ? "q is the share of the age a repair leaves; it restores the rest. " : ""}
-          {restoresRange(rest)?.reach ? `The ${level} range is ${restoresRange(rest).reach}.` : ""}
+          {range?.reach ? `The ${level} range is ${range.reach}.` : ""}
         </p>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -173,30 +147,19 @@ function RepairCard({ rest, level }) {
 function NextCard({ nf, unit, onNext }) {
   const rows = nf.units.slice(0, 2);
   return (
-    <div className="gof-card life-card">
-      <div className="gofh life-card-head">
-        <span>Next failure</span>
-        <span className="gof-sub">{unit ? `${unit} from now` : "from now"}</span>
-      </div>
-      <div className="gofr life-row life-row-cols" aria-hidden="true">
-        <span className="gk">System</span>
-        <span className="gv">Half by</span>
-        <span className="life-lo">1 in 10 by</span>
-      </div>
-      {rows.map((u) => (
-        <div className="gofr life-row" key={u.system}
-             title={`${u.system}: ${u.failures} failures, ${formatNumber(u.since_failure)}${unit ? ` ${unit}` : ""} since the last. Half the chance of a failure within ${formatNumber(u.median)}; a 10% chance within ${formatNumber(u.b10)}.`}>
-          <span className="gk">{u.system}</span>
-          <span className="gv">{u.median != null ? sig(u.median) : "—"}</span>
-          <span className="life-lo">{u.b10 != null ? sig(u.b10) : ""}</span>
-        </div>
-      ))}
-      {onNext && nf.units.length > 2 && (
-        <button type="button" className="gofr gofr-link" onClick={onNext}>
-          <span className="gk">Every system</span><span className="gv">{nf.units.length} ›</span>
-        </button>
-      )}
-    </div>
+    <Panel mode="inline" compact className="life-card" title="Next failure"
+           sub={unit ? `${unit} from now` : "from now"}
+           facts={[
+             ...rows.map((u) => ({
+               key: u.system, label: u.system, value: u.median != null ? `half by ${sig(u.median)}` : "—",
+               bound: u.b10 != null ? `1 in 10 by ${sig(u.b10)}` : null,
+               title: `${u.system}: ${u.failures} failures, ${formatNumber(u.since_failure)}${unit ? ` ${unit}` : ""} since the last. Half the chance of a failure within ${formatNumber(u.median)}; a 10% chance within ${formatNumber(u.b10)}.`,
+             })),
+             onNext && nf.units.length > 2 && {
+               key: "every", label: "Every system", value: String(nf.units.length), onClick: onNext,
+               ariaLabel: `Every system: ${nf.units.length}. Open Plan ahead`,
+             },
+           ]} />
   );
 }
 
@@ -213,23 +176,23 @@ export function CausesSide({ r, chosen, onChoose }) {
     : null;
   return (
     <>
-      <div className="gof-card">
-        <div className="gofh life-card-head">
-          <span>Causes</span>
-          <span className="gof-sub">failures · shape β</span>
+      {/* Choosing a cause picks its band, so its rows are toggle buttons (not the Panel's
+          way-deeper rows), laid out as the Panel's ruled rows. */}
+      <Panel mode="inline" compact title="Causes" sub="failures · shape β">
+        <div className="rec-causes" role="group" aria-label="Choose a cause">
+          {causes.map((c, k) => (
+            <button type="button" key={c.label}
+                    className={"rec-cause-row" + (c === current ? " on" : "")}
+                    aria-pressed={c === current} onClick={() => onChoose(c.label)}>
+              <span className="rec-cause-k"><span className="rec-dot" style={{ background: COLORWAY[k % COLORWAY.length] }} />{c.label}</span>
+              <span className="rec-cause-v">
+                <span className="pnl-v">{c.failures} <span className="gof-sub">({pct(c.share)})</span></span>
+                {c.fit && <span className="pnl-b">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
+              </span>
+            </button>
+          ))}
         </div>
-        {causes.map((c, k) => (
-          <button type="button" key={c.label}
-                  className={"gofr rec-cause-row" + (c === current ? " on" : "")}
-                  aria-pressed={c === current} onClick={() => onChoose(c.label)}>
-            <span className="gk"><span className="rec-dot" style={{ background: COLORWAY[k % COLORWAY.length] }} />{c.label}</span>
-            <span className="gv-col">
-              <span className="gv">{c.failures} <span className="gof-sub">({pct(c.share)})</span></span>
-              {c.fit && <span className="param-ci">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
-            </span>
-          </button>
-        ))}
-      </div>
+      </Panel>
       {current && reading && (
         <div className="life-reading">
           <div className="life-reading-title">{current.label}: {reading.title.toLowerCase()}</div>

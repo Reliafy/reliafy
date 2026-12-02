@@ -2,13 +2,13 @@
    calculator's table, and the tables in Diagnostics and Data. */
 .cr-name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .cr-dot { width: 8px; height: 8px; border-radius: var(--radius-full); flex: 0 0 auto; }
-.detail-panel .gofr .cr-note { font-size: var(--fs-12); line-height: var(--lh-12); }
+.mf-note.cr-note { font-size: var(--fs-12); line-height: var(--lh-12); }
 
-/* Failure modes: each mode's row, its name and counts under it, its share. */
-.detail-panel .gofr.cr-mode-row { align-items: center; }
-.detail-panel .cr-mode-row .gk { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
-.cr-mode-sub { padding-left: var(--space-4); font-size: var(--fs-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.detail-panel .cr-mode-row .gv { font-size: var(--fs-16); }
+/* Failure modes (a compact Panel): each mode's row, its name and counts under it, its share. */
+.pnl.cr-modes > .pnl-facts .pnl-fact-k { display: flex; flex-direction: column; gap: var(--space-0-5); flex: 1 1 0; min-width: 0; }
+.pnl.cr-modes > .pnl-facts .pnl-fact-v { flex: none; max-width: 50%; }
+.cr-mode-sub { padding-left: var(--space-4); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.cr-modes .pnl-fact.cr-mode-row .pnl-v { font-size: var(--fs-16); line-height: var(--lh-16); }
 .detail-panel .mf-note.cr-share-note { padding-top: var(--space-1-5); padding-bottom: var(--space-2); font-size: var(--fs-12); }
 .detail-panel .aside.mf-side.cr-side { width: 288px; display: flex; flex-direction: column; gap: var(--space-3); }
 .detail-panel .aside.mf-side.cr-side > * { flex: none; }
@@ -27,10 +27,10 @@
 .cr-few { color: var(--warning); font-size: var(--fs-12); }
 .cr-table-wrap { overflow-x: auto; }
 .cr-table-wrap .mini-table { width: 100%; }
-.gof-card .cr-table-wrap .mini-table th:first-child,
-.gof-card .cr-table-wrap .mini-table td:first-child { padding-left: var(--space-4); }
-.gof-card .cr-table-wrap .mini-table th:last-child,
-.gof-card .cr-table-wrap .mini-table td:last-child { padding-right: var(--space-4); }
+.pnl .cr-table-wrap .mini-table th:first-child,
+.pnl .cr-table-wrap .mini-table td:first-child { padding-left: var(--space-4); }
+.pnl .cr-table-wrap .mini-table th:last-child,
+.pnl .cr-table-wrap .mini-table td:last-child { padding-right: var(--space-4); }
 
 .dist-picker .cr-group-field { margin-top: var(--space-3); }
 
@@ -40,8 +40,6 @@
   .cr-calc .cr-calc-table { max-height: none; }
 }
 
-.detail-panel .gofr.cr-mode-head { padding-top: var(--space-2); padding-bottom: var(--space-1-5); }
-.detail-panel .gofr.cr-mode-head .gk { font-size: var(--fs-12); color: var(--text-secondary); }
 .cr-calc .calc-table th:first-child, .cr-calc .calc-table td.cr-left { text-align: left; }
 .cr-calc .calc-table tr.cr-any-row td { color: var(--text-secondary); }
 

@@ -9,6 +9,7 @@ import CiNote from "../CiNote.jsx";
 import PreviewTable from "../PreviewTable.jsx";
 import { paramView } from "../LifeSummary.jsx";
 import { ScrollCard, TablePanel } from "./ModelLayouts.jsx";
+import Panel from "../Panel.jsx";
 import { getDataset } from "../../api.js";
 import { formatNumber, formatPercent } from "../../format.js";
 import { bestFitSentence, compareRows } from "../../lifeResults.js";
@@ -98,19 +99,14 @@ function Counts({ result, split, datasetId }) {
   if (result.n != null) rows.push(["Observations", result.n]);
   if (result.frailty) rows.push([`Groups (${result.frailty.group_column})`, result.frailty.n_groups]);
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="mf-data-counts">
-      <div className="gofh mf-card-head">
-        <h3 className="mf-card-title" id="mf-data-counts">What it was fitted to</h3>
-        {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
-      </div>
-      {rows.filter(([, v]) => v != null).map(([k, v]) => (
-        <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{Number(v).toLocaleString()}</span></div>
-      ))}
+    <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+           aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
+           facts={[
+             ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: Number(v).toLocaleString() })),
+             result.unit && { key: "unit", label: "Time unit", value: unitInText(result.unit) },
+           ]}>
       {!rows.length && <p className="mf-note">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}
-      {result.unit && (
-        <div className="gofr"><span className="gk">Time unit</span><span className="gv">{unitInText(result.unit)}</span></div>
-      )}
-    </section>
+    </Panel>
   );
 }
 
@@ -265,10 +261,9 @@ function Parameters({ result }) {
   const coefs = result.coefficients || [];
   if (!params.length && !extra.length && !coefs.length) {
     return (
-      <section className="gof-card mf-flex-none">
-        <div className="gofh">Parameters</div>
+      <Panel mode="inline" compact className="mf-flex-none" title="Parameters">
         <p className="mf-note">None: {result.kind === "nonparametric" ? "the estimate assumes no distribution." : "this model has none."}</p>
-      </section>
+      </Panel>
     );
   }
   const lv = intervalLevel(result);
@@ -352,10 +347,9 @@ export default function DataTab({ result, split, datasetId = null }) {
         <>
           <Parameters result={result} />
           {notes.length > 0 && (
-            <section className="gof-card mf-flex-none" aria-labelledby="mf-data-how">
-              <div className="gofh"><h3 className="mf-card-title" id="mf-data-how">How it was fitted</h3></div>
+            <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
               {notes.map((n, i) => <p className="mf-note" key={i}>{n}</p>)}
-            </section>
+            </Panel>
           )}
         </>
       }

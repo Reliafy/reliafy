@@ -8,6 +8,7 @@ A fold-out part of a form or panel: one quiet line, "› Title", that opens what
 - `summary` — what's set inside, one short line, shown only while folded; `""` when nothing is.
 - `open` and `onToggle(open)` — controlled (a link that opens one, such as a tree row's `?msec=`); else `defaultOpen`.
 - `id` — on the fold, for a link or a scroll to it. `className`, children.
+- `label` — the open body's name when `title` is a node rather than plain words (`ResultDetails` passes the title's words).
 
 ## Rules
 
@@ -18,3 +19,4 @@ A fold-out part of a form or panel: one quiet line, "› Title", that opens what
 - Use it, not a native `<details>`, for any fold-out in the app (the native ones are to move onto it; see `../consolidation.md`, role 21).
 - Several folds in a row sit `space-1` apart, under one `Section` or ruled block; don't put a fold inside a fold.
 - A whole section that folds is a `Panel.Section` (see `panel.md`), not a `Fold` around a `Section`.
+- `ResultDetails` (the "Details" under a result, and the Data step's More columns) is this fold, with its body kept in `rs-details-body`.

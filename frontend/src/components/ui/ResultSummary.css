@@ -1,0 +1,6 @@
+/* ResultDetails (ResultSummary.jsx): the shared Fold under a result. The fold already spaces its
+   body, so the body's own top padding (index.css .rs-details-body) goes. */
+.rs-details > .fold-body > .rs-details-body { padding-top: 0; min-width: 0; }
+/* A title that carries its own words after it (the Data step's "More columns late entry, item…")
+   wraps inside the line rather than pushing it wider. */
+.rs-details > .fold-head > .fold-title { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }

@@ -6,6 +6,7 @@ import Plot from "../Plot.jsx";
 import CiNote from "../CiNote.jsx";
 import { paramView } from "../LifeSummary.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "./ModelLayouts.jsx";
+import Panel from "../Panel.jsx";
 import { ACCENT, DATA_INK, logTicks, referenceShape } from "../../plotTheme.js";
 import { formatNumber } from "../../format.js";
 import { SHARED_SHAPE_NOTE, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
@@ -107,24 +108,18 @@ export function GroupTest({ test, unit }) {
   if (!test) return null;
   const u = unitInText(unit);
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="mf-group-test">
-      <div className="gofh"><h3 className="mf-card-title" id="mf-group-test">Do the groups really differ?</h3></div>
-      <p className="mf-note">{test.text}</p>
-      <div className="gofr">
-        <span className="gk">Log-rank test</span>
-        <span className="gv">χ² {formatNumber(test.statistic, { sig: 3 })}, {test.dof} d.f., p {test.p_value < 0.001 ? "" : "= "}{fmtP(test.p_value)}</span>
-      </div>
-      {(test.groups || []).map((g) => (
-        <div className="gofr" key={g.group}>
-          <span className="gk">{test.column} {g.group}</span>
-          <span className="gv-col">
-            <span className="gv">median {g.median != null ? `${formatNumber(g.median)}${u ? ` ${u}` : ""}` : "not reached"}</span>
-            <span className="param-ci">{g.failures} of {g.units} failed</span>
-          </span>
-        </div>
-      ))}
-      <p className="mf-note">{test.method}</p>
-    </section>
+    <Panel mode="inline" compact className="mf-flex-none" title="Do the groups really differ?" answer={test.text}
+           facts={[
+             { key: "logrank", label: "Log-rank test",
+               value: <>χ² {formatNumber(test.statistic, { sig: 3 })}, {test.dof} d.f., p {test.p_value < 0.001 ? "" : "= "}{fmtP(test.p_value)}</> },
+             ...(test.groups || []).map((g) => ({
+               key: `g-${g.group}`, label: `${test.column} ${g.group}`,
+               value: `median ${g.median != null ? `${formatNumber(g.median)}${u ? ` ${u}` : ""}` : "not reached"}`,
+               bound: `${g.failures} of ${g.units} failed`,
+             })),
+           ]}>
+      {test.method && <p className="mf-note">{test.method}</p>}
+    </Panel>
   );
 }
 
@@ -145,38 +140,24 @@ function EffectsPanel({ result, split }) {
   return (
     <>
       <GroupTest test={result.group_test} unit={result.unit} />
-      <div className="gof-card">
-        <div className="gofh">{params.length ? "Baseline (every covariate at 0)" : "Model"}</div>
-        {params.map((p) => {
-          const v = paramView(base, p);
-          return (
-            <div className="gofr" key={p.name}>
-              <span className="gk">{v.label}</span>
-              <span className="gv-col">
-                <span className="gv">{v.value}</span>
-                {v.ci && <span className="param-ci">{ciPct(result)} {v.ci}</span>}
-              </span>
-            </div>
-          );
-        })}
-        {!params.length && (
-          <div className="gofr"><span className="gk">Baseline</span><span className="gv">none (semi-parametric)</span></div>
-        )}
-        {data && <div className="gofr"><span className="gk">Data</span><span className="gv">{data}</span></div>}
-      </div>
+      <Panel mode="inline" compact title={params.length ? "Baseline (every covariate at 0)" : "Model"}
+             facts={[
+               ...params.map((p) => {
+                 const v = paramView(base, p);
+                 return { key: p.name, label: v.label, value: v.value, bound: v.ci ? `${v.ci} · ${ciPct(result)} two-sided` : null };
+               }),
+               !params.length && { key: "baseline", label: "Baseline", value: "none (semi-parametric)" },
+               data && { key: "data", label: "Data", value: data },
+             ]} />
       {f && (
-        <div className="gof-card">
-          <div className="gofh">Group effect</div>
-          <div className="gofr"><span className="gk">Grouped by</span><span className="gv">{f.group_column} · {f.n_groups} groups</span></div>
-          <div className="gofr">
-            <span className="gk" title="How much the groups' hidden multipliers vary">Spread θ</span>
-            <span className="gv-col">
-              <span className="gv">{formatNumber(f.theta)}</span>
-              {f.theta_ci && <span className="param-ci">{levelPct(f.theta_ci_level ?? 0.95)} {formatNumber(f.theta_ci[0])}–{formatNumber(f.theta_ci[1])}</span>}
-            </span>
-          </div>
+        <Panel mode="inline" compact title="Group effect"
+               facts={[
+                 { key: "by", label: "Grouped by", value: `${f.group_column} · ${f.n_groups} groups` },
+                 { key: "theta", label: <span title="How much the groups' hidden multipliers vary">Spread θ</span>, value: formatNumber(f.theta),
+                   bound: f.theta_ci ? `${formatNumber(f.theta_ci[0])}–${formatNumber(f.theta_ci[1])} · ${levelPct(f.theta_ci_level ?? 0.95)} two-sided` : null },
+               ]}>
           {f.reading && <p className="mf-note">{f.reading}</p>}
-        </div>
+        </Panel>
       )}
       <CiNote params={params} note={result.ci_note} level={ciPct(result)} />
       <p className="life-method">
@@ -235,12 +216,12 @@ export function JointEffects({ results, name }) {
       }
       side={
         <>
-          <div className="gof-card">
-            <div className="gofh">The risk part</div>
-            <div className="gofr"><span className="gk">Reading</span><span className="gv">{results.marker || "reading"}{results.marker_unit ? ` (${results.marker_unit})` : ""}</span></div>
-            <div className="gofr"><span className="gk">Covariates</span><span className="gv">{(results.hazard_covariates || results.covariates || []).join(", ") || "none"}</span></div>
-            <div className="gofr"><span className="gk">Baseline</span><span className="gv">Weibull</span></div>
-          </div>
+          <Panel mode="inline" compact title="The risk part"
+                 facts={[
+                   { key: "reading", label: "Reading", value: `${results.marker || "reading"}${results.marker_unit ? ` (${results.marker_unit})` : ""}` },
+                   { key: "covariates", label: "Covariates", value: (results.hazard_covariates || results.covariates || []).join(", ") || "none" },
+                   { key: "baseline", label: "Baseline", value: "Weibull" },
+                 ]} />
           <p className="life-method">
             A hazard ratio of 2 doubles the failure rate at any moment; 0.5 halves it. The reading's ratio is per
             unit of the reading; a covariate's is at the same reading. Every parameter is in the Data tab.

@@ -11,6 +11,8 @@ import { meanLevels } from "../meanLife.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel, VerdictChip } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
+import Panel from "./Panel.jsx";
+import { boundText } from "./panel.js";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
   PATH_FORMULAS, POPULATION_METHODS, bLives, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
@@ -117,6 +119,9 @@ function relTraces(curves, xTitle, rel, life, atTime) {
 
 // "3,210–3,950 hours" (or "—").
 const spanText = (lo, hi, u) => (lo != null && hi != null ? `${formatNumber(lo)}–${formatNumber(hi)}${u}` : "—");
+// A band as a Panel bound: "1,200–1,900 h · 90% two-sided"; null with no band.
+const bandBound = (lo, hi, u, level) => (lo != null && hi != null
+  ? boundText({ lo: formatNumber(lo), hi: formatNumber(hi), unit: u.trim(), level }) : null);
 
 // The model's life model, parameters by their plain names (shape before scale).
 function lifeParams(r) {
@@ -150,37 +155,18 @@ function PathsTab({ r, name, design, onDiag, onCalc }) {
       }
       side={
         <>
-          <div className="gof-card">
-            <div className="gofh">The model</div>
-            <div className="gofr">
-              <span className="gk">Path</span>
-              <span className="gv-col">
-                <span className="gv">{r.path_model?.name || "—"}</span>
-                {formula && <span className="param-ci">y = {formula}</span>}
-              </span>
-            </div>
-            <div className="gofr"><span className="gk">Threshold</span><span className="gv">{thresholdText(r)}</span></div>
-            <div className="gofr"><span className="gk">Life</span><span className="gv">{r.life_model?.distribution || "—"}</span></div>
-            {lifeParams(r).map((p) => (
-              <div className="gofr" key={p.name}><span className="gk">{p.label}</span><span className="gv">{p.value}</span></div>
-            ))}
-            {mean.kind === "mean" && (
-              <div className="gofr"><span className="gk">Mean life</span><span className="gv">{formatNumber(mean.value)}{tUnit}</span></div>
-            )}
-            <div className="gofr">
-              <span className="gk">Data</span>
-              <span className="gv">
-                {(r.n_units ?? units.length).toLocaleString("en-US")} items{never ? `, ${never} not at the threshold` : ""}
-              </span>
-            </div>
-            {best && onDiag && (
-              <button type="button" className="gofr gofr-link" onClick={onDiag}
-                      aria-label={`Path comparison: ${best.name} has the lowest AICc. Open Diagnostics`}>
-                <span className="gk">Path comparison</span>
-                <span className="gv">AICc {formatNumber(best.aicc, { sig: 4 })} ›</span>
-              </button>
-            )}
-          </div>
+          <Panel mode="inline" compact title="The model"
+                 facts={[
+                   { key: "path", label: "Path", value: r.path_model?.name || "—", bound: formula ? `y = ${formula}` : null },
+                   { key: "threshold", label: "Threshold", value: thresholdText(r) },
+                   { key: "life", label: "Life", value: r.life_model?.distribution || "—" },
+                   ...lifeParams(r).map((p) => ({ key: `p-${p.name}`, label: p.label, value: p.value })),
+                   mean.kind === "mean" && { key: "mean", label: "Mean life", value: `${formatNumber(mean.value)}${tUnit}` },
+                   { key: "data", label: "Data",
+                     value: `${(r.n_units ?? units.length).toLocaleString("en-US")} items${never ? `, ${never} not at the threshold` : ""}` },
+                   best && onDiag && { key: "paths", label: "Path comparison", value: `AICc ${formatNumber(best.aicc, { sig: 4 })}`, onClick: onDiag,
+                                       ariaLabel: `Path comparison: ${best.name} has the lowest AICc. Open Diagnostics` },
+                 ]} />
           {design && <DesignLife design={design} onCalc={onCalc} />}
           <p className="life-method">
             Each item's path is extended to the threshold; the {r.life_model?.distribution || "life"} model is fitted
@@ -237,8 +223,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
       }
       side={
         <>
-          <div className="gof-card">
-            <div className="gofh">Ask the model</div>
+          <Panel mode="inline" compact title="Ask the model">
             <div className="calc-eval-body">
               <label className="calc-t">
                 <span>Reliability %</span>
@@ -252,28 +237,25 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
               </label>
               <BandInput band={band} />
             </div>
-          </div>
+          </Panel>
           {band.error && <div className="life-reading caveat" role="alert">{band.error}</div>}
-          <div className="gof-card" aria-live="polite">
-            <div className="gofh">Time to {pct(relPct)}% reliability</div>
-            <div className="gofr"><span className="gk">Best estimate</span><span className="gv">{life?.value != null ? `${formatNumber(life.value)}${u}` : "—"}</span></div>
-            <div className="gofr"><span className="gk">Design life ({pct(os)}% lower bound)</span><span className="gv">{life?.lower != null ? `${formatNumber(life.lower)}${u}` : "—"}</span></div>
-            <div className="gofr"><span className="gk">{pct(level)}% band</span><span className="gv">{spanText(life?.bandLower, life?.upper, u)}</span></div>
+          <div className="deg-answers" aria-live="polite">
+            <Panel mode="inline" compact title={`Time to ${pct(relPct)}% reliability`}
+                   facts={[
+                     // The bound under the estimate is the design life: the cautious figure to plan with.
+                     { key: "best", label: "Best estimate", value: life?.value != null ? `${formatNumber(life.value)}${u}` : "—",
+                       bound: life?.lower != null ? boundText({ lo: `${formatNumber(life.lower)}${u}`, level: os, side: "lower" }) : null,
+                       title: "The design life: a one-sided lower bound on the time to this reliability" },
+                     { key: "band", label: `${pct(level)}% band`, value: spanText(life?.bandLower, life?.upper, u) },
+                   ]} />
             {at && (
-              <>
-                <div className="gofh deg-subhead">Reliability at {formatNumber(t)}{u}</div>
-                {at.beyond ? (
-                  <p className="mf-note">Past the curve's end, where 99% have failed.</p>
-                ) : (
-                  <>
-                    <div className="gofr"><span className="gk">Best estimate</span><span className="gv">{formatPercent(at.value, { sig: 3 })}</span></div>
-                    {at.lower != null && (
-                      <div className="gofr"><span className="gk">{pct(level)}% band</span>
-                        <span className="gv">{formatPercent(at.lower, { sig: 3 })}–{formatPercent(at.upper, { sig: 3 })}</span></div>
-                    )}
-                  </>
-                )}
-              </>
+              <Panel mode="inline" compact title={`Reliability at ${formatNumber(t)}${u}`}
+                     facts={at.beyond ? [] : [{
+                       key: "rel", label: "Best estimate", value: formatPercent(at.value, { sig: 3 }),
+                       bound: at.lower != null ? boundText({ lo: formatPercent(at.lower, { sig: 3 }), hi: formatPercent(at.upper, { sig: 3 }), level }) : null,
+                     }]}>
+                {at.beyond && <p className="mf-note">Past the curve's end, where 99% have failed.</p>}
+              </Panel>
             )}
           </div>
           <p className="life-method">
@@ -338,56 +320,36 @@ function CharsTab({ r, curves, band, onCalc }) {
   ) : null;
   return (
     <NumbersSheet className="model-chars">
-      <section className="gof-card model-chars-card" aria-labelledby="deg-chars-mean">
-        <div className="gofh life-card-head">
-          <h3 id="deg-chars-mean" className="model-chars-h">Mean and design life</h3>
-        </div>
-        <div className="gofr">
-          <span className="gk">Mean life (MTTF)</span>
-          <span className="gv-col">
-            <span className="gv">{mean.kind === "mean" ? `${formatNumber(mean.value)}${u}` : "None"}</span>
-            {mean.kind === "mean" && <span className="param-ci">no band: the fit gives the mean alone</span>}
-          </span>
-        </div>
-        {b10?.lower != null && (
-          <div className="gofr">
-            <span className="gk">Design life (B10)</span>
-            <span className="gv-col">
-              <span className="gv">{formatNumber(b10.lower)}{u}</span>
-              <span className="param-ci">B10 lower bound ({pct(os)}%, one-sided){curves?.life_lower ? "" : `: the ${pct(level)}% band's lower end`}</span>
-            </span>
-          </div>
-        )}
-        {median?.value != null && (
-          <div className="gofr">
-            <span className="gk">Median (B50)</span>
-            <span className="gv-col">
-              <span className="gv">{formatNumber(median.value)}{u}</span>
-              {median.lower != null && <span className="param-ci">{pct(level)}% band {spanText(median.lower, median.upper, "")}</span>}
-            </span>
-          </div>
-        )}
+      <Panel mode="inline" compact className="model-chars-card" title="Mean and design life"
+             facts={[
+               { key: "mean", label: "Mean life (MTTF)", value: mean.kind === "mean" ? `${formatNumber(mean.value)}${u}` : "None" },
+               // The design life is B10's one-sided lower bound (or the band's lower end, for a model saved before).
+               b10?.lower != null && {
+                 key: "b10", label: "B10 (design life)", value: b10.value != null ? `${formatNumber(b10.value)}${u}` : "—",
+                 bound: boundText({ lo: `${formatNumber(b10.lower)}${u}`, level: os, side: "lower" }),
+                 title: curves?.life_lower ? "The design life: B10's one-sided lower bound" : `The design life: the ${pct(level)}% band's lower end`,
+               },
+               median?.value != null && {
+                 key: "median", label: "Median (B50)", value: `${formatNumber(median.value)}${u}`,
+                 bound: median.lower != null ? bandBound(median.lower, median.upper, "", level) : null,
+               },
+             ]}>
         <div className="model-chars-what">
           {mean.kind === "mean" ? (
-            <p>The average time to reach the threshold, from the life model fitted to the items' crossing times. Half
-              the items reach it by the median.</p>
+            <p>The average time to reach the threshold, from the life model fitted to the items' crossing times (the
+              fit gives the mean alone, with no band). Half the items reach it by the median.</p>
           ) : <p>{mean.why}</p>}
           {mean.caveat && <p className="hint">{mean.caveat}</p>}
         </div>
-      </section>
-      <section className="gof-card model-chars-card" aria-labelledby="deg-chars-blives">
-        <div className="gofh life-card-head">
-          <h3 id="deg-chars-blives" className="model-chars-h">B-lives</h3>
-          {chooser || <span className="gof-sub">{pct(level)}% band</span>}
-        </div>
+      </Panel>
+      <Panel mode="inline" compact className="model-chars-card" title="B-lives" aside={chooser}
+             facts={rows.map((b) => ({
+               key: b.label, label: b.label === "B50" ? "B50 (median)" : b.label,
+               value: b.value != null ? `${formatNumber(b.value)}${u}` : "—",
+               bound: bandBound(b.lower, b.upper, "", level),
+               title: `${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`,
+             }))}>
         {!rows.length && <p className="mf-note">This model gives no reliability curve.</p>}
-        {rows.map((b) => (
-          <div className="gofr life-row" key={b.label} title={`${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`}>
-            <span className="gk">{b.label === "B50" ? "B50 (median)" : b.label}</span>
-            <span className="gv">{b.value != null ? `${formatNumber(b.value)}${u}` : "—"}</span>
-            <span className="life-lo">{spanText(b.lower, b.upper, "")}</span>
-          </div>
-        ))}
         {band.busy && <p className="mf-note">Working…</p>}
         {band.error && <p className="mf-note" role="alert">{band.error}</p>}
         <p className="mf-note">
@@ -399,7 +361,7 @@ function CharsTab({ r, curves, band, onCalc }) {
             Another reliability: use the Calculator ›
           </button>
         )}
-      </section>
+      </Panel>
     </NumbersSheet>
   );
 }
@@ -486,9 +448,9 @@ function DiagTab({ r, name, modelId }) {
           {ranking && <PathRankingCheck r={r} />}
           {modelId && <InducedLifeCard induced={induced} unit={r.unit} />}
           {notes.length > 0 && (
-            <section className="gof-card mf-flex-none" aria-label="About these checks">
+            <Panel mode="inline" compact className="mf-flex-none" title="About these checks">
               {notes.map((n) => <p className="mf-note" key={n}>{n}</p>)}
-            </section>
+            </Panel>
           )}
         </>
       }
@@ -520,17 +482,13 @@ function DataTab({ r, datasetId }) {
     <TablePanel
       main={
         <>
-          <section className="gof-card mf-flex-none" aria-labelledby="deg-data-counts">
-            <div className="gofh mf-card-head">
-              <h3 className="mf-card-title" id="deg-data-counts">What it was fitted to</h3>
-              {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
-            </div>
-            {counts.map(([k, n]) => (
-              <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{Number(n).toLocaleString("en-US")}</span></div>
-            ))}
-            {r.unit && <div className="gofr"><span className="gk">Time unit</span><span className="gv">{unitInText(r.unit)}</span></div>}
-            {r.measurement_unit && <div className="gofr"><span className="gk">Measurement unit</span><span className="gv">{r.measurement_unit}</span></div>}
-          </section>
+          <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+                 aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
+                 facts={[
+                   ...counts.map(([k, n]) => ({ key: k, label: k, value: Number(n).toLocaleString("en-US") })),
+                   r.unit && { key: "unit", label: "Time unit", value: unitInText(r.unit) },
+                   r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
+                 ]} />
           <ScrollCard className="deg-crossings" title="Crossing times" sub="when each item's path reaches the threshold: the life model is fitted to these">
             <table className="mini-table">
               <thead><tr><th>Item</th><th className="mf-num">Readings</th><th className="mf-num">Crossing{u}</th></tr></thead>
@@ -571,14 +529,13 @@ function DataTab({ r, datasetId }) {
               </tbody>
             </table>
           </ScrollCard>
-          <section className="gof-card mf-flex-none" aria-labelledby="deg-data-how">
-            <div className="gofh"><h3 className="mf-card-title" id="deg-data-how">How it was fitted</h3></div>
+          <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
             <p className="mf-note">
               A {String(r.path_model?.name || "fitted").toLowerCase()} path ({chosen}) for each item, run on to the
               threshold of {thresholdText(r)}. The {r.life_model?.distribution || "life"} model is fitted to the crossing
               times; the population of paths by {POPULATION_METHODS[r.population_method] || r.population_method || "moments"}.
             </p>
-          </section>
+          </Panel>
         </>
       }
     />

@@ -17,7 +17,7 @@ test("Life-stress: median or B10 with its lower bound, and the MTTF at the use s
   await expect(page.locator(".plot-container .ytitle").first()).toHaveText(/^B10 life/);
   await shown.getByRole("radio", { name: "Characteristic" }).click();
   await expect(page.locator(".plot-container .ytitle").first()).toHaveText(/^Characteristic life/);
-  const mttf = page.locator(".gofr", { hasText: "Mean life (MTTF)" });
+  const mttf = page.locator(".pnl-fact", { hasText: "Mean life (MTTF)" });
   await expect(mttf).toContainText(/two-sided/);
   await expectHealthy(page, problems, { label: "ALT life-stress", chart: true });
 });

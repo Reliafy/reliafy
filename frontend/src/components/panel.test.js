@@ -74,3 +74,19 @@ test("the model page's side column is a compact inline Panel with its facts as r
   assert.doesNotMatch(src, /className="gofr/);
   assert.doesNotMatch(src, /life-card-head/);
 });
+
+test("every other model page card is a compact inline Panel, and ResultDetails is the shared Fold", () => {
+  const CARDS = ["RecurrentAside.jsx", "ModelCharacteristics.jsx", "model/Diagnostics.jsx", "model/Effects.jsx",
+    "model/DataTab.jsx", "model/ModelLayouts.jsx", "DegradationResultView.jsx", "DegradationInducedLife.jsx",
+    "AltResultView.jsx", "alt/AltLifeStress.jsx", "alt/AltData.jsx", "WearProcessView.jsx", "CompetingRisksResult.jsx",
+    "RecurrentData.jsx", "RecurrentProjection.jsx", "RecurrentOverhaul.jsx", "GoodnessOfFit.jsx"];
+  for (const f of CARDS) {
+    const src = read(f);
+    assert.doesNotMatch(src, /className="gof-card/, f);
+    assert.doesNotMatch(src, /className="gofr/, f);
+    assert.match(src, /<Panel mode="inline" compact/, f);
+  }
+  const details = read("ui/ResultSummary.jsx");
+  assert.doesNotMatch(details, /<details/);
+  assert.match(details, /<Fold /);
+});

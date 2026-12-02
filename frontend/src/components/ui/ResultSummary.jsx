@@ -1,3 +1,7 @@
+import { useState } from "react";
+import Fold from "./Fold.jsx";
+import "./ResultSummary.css";
+
 // The answer, first (#311): one plain sentence with the numbers in bold, then
 // at most four tiles, then (outside this component) one chart, then the rest
 // folded under ResultDetails.
@@ -39,14 +43,29 @@ export default function ResultSummary({ tone = "neutral", sentence, stats = [], 
   );
 }
 
-// Secondary figures and method notes, folded away under "Details".
-//   summary   the disclosure's label ("Details" by default)
+// The words of a node, for a name: "More columns late entry, item" from its JSX.
+function textOf(node) {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  return textOf(node.props?.children);
+}
+
+// Secondary figures and method notes, folded away under "Details": the shared Fold.
+//   summary   the fold's label ("Details" by default)
 //   rows      [{ label, value }] — shown as a two-column list (optional)
 //   children  anything else (notes, a table)
+//   open      open to begin with; it opens again whenever this turns true (a field inside in
+//             use), and never closes under someone typing when it turns false
 export function ResultDetails({ summary = "Details", rows = [], children, open = false }) {
+  const [shown, setShown] = useState(open);
+  const [was, setWas] = useState(open);
+  if (open !== was) {
+    setWas(open);
+    if (open) setShown(true);
+  }
   return (
-    <details className="rs-details" open={open}>
-      <summary>{summary}</summary>
+    <Fold className="rs-details" title={summary} label={textOf(summary)} open={shown} onToggle={setShown}>
       <div className="rs-details-body">
         {rows.length > 0 && (
           <dl className="rs-dl">
@@ -60,6 +79,6 @@ export function ResultDetails({ summary = "Details", rows = [], children, open =
         )}
         {children}
       </div>
-    </details>
+    </Fold>
   );
 }

@@ -11,6 +11,7 @@ import Chip from "../ui/Chip.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
+import Panel from "../Panel.jsx";
 import { getModelValidation, getResiduals } from "../../api.js";
 import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
 import { formatNumber } from "../../format.js";
@@ -38,26 +39,19 @@ const BETTER = { log_likelihood: "higher is better", aic: "lower is better", aic
 export function FitStatsCard({ gof, n, note, extra = [] }) {
   const rows = [...(gof || []), ...extra];
   return (
-    <section className="gof-card" aria-labelledby="mf-fit-stats">
-      <div className="gofh life-card-head">
-        <h3 className="mf-card-title" id="mf-fit-stats">Fit statistics</h3>
-      </div>
-      {rows.length ? rows.map((g) => (
-        <div className="gofr" key={g.id}>
-          <span className="gk">
-            {g.label}
-            {BETTER[g.id] && <span className="gof-sub"> · {BETTER[g.id]}</span>}
-          </span>
-          <span className="gv">{fmt5(g.value)}</span>
-        </div>
-      )) : <p className="mf-note">No fit statistics for this model.</p>}
-      {n != null && (
-        <div className="gofr"><span className="gk">Observations</span><span className="gv">{Number(n).toLocaleString()}</span></div>
-      )}
+    <Panel mode="inline" compact title="Fit statistics"
+           facts={[
+             ...rows.map((g) => ({
+               key: g.id, value: fmt5(g.value),
+               label: <>{g.label}{BETTER[g.id] && <span className="gof-sub"> · {BETTER[g.id]}</span>}</>,
+             })),
+             n != null && { key: "n", label: "Observations", value: Number(n).toLocaleString() },
+           ]}>
+      {!rows.length && <p className="mf-note">No fit statistics for this model.</p>}
       <p className="mf-note">
         {note ? `${note} ` : ""}These only mean something beside another model fitted to the same data.
       </p>
-    </section>
+    </Panel>
   );
 }
 
@@ -576,10 +570,9 @@ export function JointDiagnostics({ results, name, PathChart }) {
                        : "No: the fit didn't reach a verified maximum, so treat these numbers with care."} />
           <FitStatsCard gof={extra} n={r.n_items} />
           {(r.notes || []).length > 0 && (
-            <div className="gof-card">
-              <div className="gofh">Notes</div>
+            <Panel mode="inline" compact title="Notes">
               {r.notes.map((n) => <p className="mf-note" key={n}>{n}</p>)}
-            </div>
+            </Panel>
           )}
         </>
       }

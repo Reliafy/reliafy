@@ -1,5 +1,6 @@
 /* The degradation model page's own bits (the frame is model/ModelFrame.css). */
-.gof-card .gofh.deg-subhead { border-top: 1px solid var(--border-subtle); }
+/* The Calculator's answers (compact Panels), announced as they change. */
+.deg-answers { display: flex; flex-direction: column; gap: var(--space-3); flex: none; }
 .life-reading .deg-to-calc { display: inline-block; margin-top: var(--space-1-5); }
 .deg-params .mini-table tr.deg-part th {
   text-align: left;
@@ -14,3 +15,8 @@
 .deg-diag .mf-l3-side > .mf-check { flex: none; overflow: visible; }
 .deg-diag .mf-l3-side > .mf-check .mf-check-body { overflow: visible; }
 .deg-crossings .mini-table .mf-num { text-align: right; }
+/* The induced life's figures (DegradationInducedLife.jsx), under its inputs: the Panel's ruled
+   rows, flush in the compact card. */
+.deg-induced .pnl-facts.deg-induced-facts { margin: 0; border: 0; border-top: 1px solid var(--border-subtle); border-radius: 0; }
+.deg-induced .deg-induced-facts > .pnl-fact { padding: var(--space-3) var(--space-4); align-items: center; }
+.deg-induced .deg-induced-facts .pnl-v { font-size: var(--fs-13); line-height: var(--lh-13); }

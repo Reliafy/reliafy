@@ -1,0 +1,9 @@
+/* Goodness of fit (GoodnessOfFit.jsx): compact inline Panels; the test's figures inside a
+   Diagnostics check as the Panel's rows on their own. */
+.gof-panel, .gof-test-card { max-width: 420px; }
+.gof-test-card { margin-top: var(--space-4); }
+.gof-test-card .gof-test-words { margin: 0; padding: var(--space-2) var(--space-4); }
+.gof-test-card .pnl-body > .mt-2 { padding: 0 var(--space-4) var(--space-3); }
+.gof-test-bare .pnl-facts { margin: 0; }
+.gof-test-bare .gof-test-words { margin: var(--space-2) 0 0; }
+.modal .gof-panel, .modal .gof-test-card { max-width: none; }

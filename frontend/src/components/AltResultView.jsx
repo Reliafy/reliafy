@@ -5,6 +5,7 @@ import AltCalculator, { initAltCalc } from "./AltCalculator.jsx";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
 import AltLifeStress from "./alt/AltLifeStress.jsx";
 import AltDiagnostics from "./alt/AltDiagnostics.jsx";
 import AltData from "./alt/AltData.jsx";
@@ -139,8 +140,8 @@ function ProbabilityTab({ results, name }) {
     <PlotPanel
       plot={<PlotCard><Plot fill data={traces} layout={layout} download={`${name || "Model"} — probability plot`} /></PlotCard>}
       side={(
-        <section className="gof-card mf-flex-none" aria-labelledby="alt-prob-h">
-          <div className="gofh life-card-head"><h3 className="mf-card-title" id="alt-prob-h">Reading it</h3></div>
+        <Panel mode="inline" compact className="mf-flex-none" title="Reading it"
+               facts={[shape && { key: "shape", label: shape.label, value: formatNumber(shape.value) }]}>
           <p className="mf-note">
             Each colour is a tested level on {prob.distribution || r.distribution} paper: the points are its failures,
             the line the model's fit for it.
@@ -149,13 +150,7 @@ function ProbabilityTab({ results, name }) {
             <b>Parallel lines</b> mean one shape at every stress. <b>Points along their line</b> mean the
             distribution fits. Diagnostics tests both.
           </p>
-          {shape && (
-            <div className="gofr">
-              <span className="gk">{shape.label}</span>
-              <span className="gv">{formatNumber(shape.value)}</span>
-            </div>
-          )}
-        </section>
+        </Panel>
       )}
     />
   );

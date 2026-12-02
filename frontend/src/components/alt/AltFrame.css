@@ -13,7 +13,10 @@
 .alt-use-field input { width: 100%; box-sizing: border-box; padding: var(--space-1-5) var(--space-2); font-size: var(--fs-14); }
 .alt-use-hint { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); }
 .alt-use-hint.error-text { color: var(--danger); }
-.alt-ci { display: block; text-align: right; }
+/* The figures under the use stress: the Panel's ruled rows, flush in the compact card. */
+.alt-use-card .pnl-facts.alt-use-facts { margin: 0; border: 0; border-radius: 0; }
+.alt-use-card .alt-use-facts > .pnl-fact { padding: var(--space-3) var(--space-4); align-items: center; }
+.alt-use-card .alt-use-facts .pnl-v { font-size: var(--fs-13); line-height: var(--lh-13); }
 
 /* The Calculator: the answer and the chart, the inputs in a rail on the right. */
 .mf-body .alt-calc.mf-alt-calc {
