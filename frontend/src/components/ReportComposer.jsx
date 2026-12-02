@@ -21,6 +21,7 @@ import "./ReportComposer.css";
 import { Select } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // How each kind of item is renamed (the picker's Rename).
 const RENAME = {
@@ -420,11 +421,11 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
       </div>
 
       {error && (
-        <div className="error rc-error" role="alert">
+        <Callout tone="danger">
           {error.credits ? (
             <>{error.credits} <Link to="/billing">Top up credits</Link></>
           ) : error}
-        </div>
+        </Callout>
       )}
 
       {reportId && !inTeam && (

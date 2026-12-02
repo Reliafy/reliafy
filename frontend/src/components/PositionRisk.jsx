@@ -5,6 +5,7 @@ import { positionRisk } from "../joint.js";
 import { UnitCharts, UnitSummary } from "./model/RiskTable.jsx";
 import { tabPlace } from "../explorerTabs.js";
 import "./PositionRisk.css";
+import LoadFailed from "./LoadFailed.jsx";
 
 // One position's risk now, the one implementation for both places it shows in
 // the Explorer: a position's Condition monitoring tab, and the member chosen
@@ -23,6 +24,7 @@ import "./PositionRisk.css";
 export default function PositionRisk({ positionId, version, onModelling = null, detail = false, label = "This position's risk now" }) {
   const [read, setRead] = useState(null);
   const [error, setError] = useState(null);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -31,10 +33,10 @@ export default function PositionRisk({ positionId, version, onModelling = null, 
       .then((d) => live && setRead(d))
       .catch((e) => live && setError(e.message));
     return () => { live = false; };
-  }, [positionId, version]);
+  }, [positionId, version, tries]);
 
   if (error) {
-    return <div className="card error" role="alert">This position's risk didn't load: {error} Choose the position again to retry.</div>;
+    return <LoadFailed what="This position's risk didn't load." error={error} onRetry={() => setTries((n) => n + 1)} />;
   }
   const mine = read && read.position?.id === positionId ? read : null;
   if (!mine) return <p className="hint">Working out this position's risk…</p>;

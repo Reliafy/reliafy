@@ -5,6 +5,7 @@ import {
   csvFileName, factorsText, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
   paretoBars,
 } from "../predictions.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 // A reliability prediction's results (backend/services/reliability_prediction.py:
 // compute): the answer first, the Pareto, the rate per assembly, every line,
@@ -74,9 +75,9 @@ export default function PredictionResult({ results, name = "Reliability predicti
       {r.left_out_note && <p className="hint" role="note">{r.left_out_note}</p>}
 
       {warnings.length > 0 && (
-        <div className="calc-warn" role="status">
-          {warnings.map((w, i) => <div key={i}>{w}</div>)}
-        </div>
+        <Callout tone="warning">
+          {warnings.map((w, i) => <p key={i}>{w}</p>)}
+        </Callout>
       )}
 
       {chart && (
@@ -165,7 +166,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
                         {l.quality_factor_source === "default" && l.quality_level && (
                           <div className="lib-date">πQ {fmtQuantity(l.quality_factor)}: {l.quality_level.toLowerCase()} (the default)</div>
                         )}
-                        {(l.line_warnings || []).map((w, j) => <div key={j} className="muted-line warn">{w}</div>)}
+                        {(l.line_warnings || []).map((w, j) => <InlineError warning as="div" key={j}>{w}</InlineError>)}
                       </>
                     ) : l.excluded ? <span className="lib-date">Not an electronic part: left out</span>
                       : <span className="lib-date">No handbook part type: left out of the total</span>}

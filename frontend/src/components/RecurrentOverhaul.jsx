@@ -11,6 +11,7 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { beyondDataWords } from "../recurrentResults.js";
+import Callout from "./ui/Callout.jsx";
 
 // Optimal overhaul interval for a saved recurrent model: minimal repair between
 // overhauls, an overhaul renews the system. Minimises the long-run cost rate
@@ -103,7 +104,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
             </div>
           </Panel>
 
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
 
           {opt && (
             <>

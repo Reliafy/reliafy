@@ -5,6 +5,7 @@ import "./LifeModelModal.css";
 import { BlockNameField } from "./LifeModelModal.jsx";
 import { moonText } from "./RbdNodes.jsx";
 import { voteState } from "../rbdVotes.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Set a voting node (MooN): the system through this node works if at least
 // M of the N branches wired into it work. N is the wires coming in (counted, never
@@ -50,7 +51,9 @@ export default function KNodeModal({ initial, onClose, onSubmit }) {
     <Modal title="Voting node (MooN)" onClose={onClose} footer={footer} className="rbd-block-dlg">
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Level transmitters vote" />
       <Panel.Section>
-      <p className={state === "all_must_work" || !valid ? "muted-line warn m-0" : "muted-line m-0"} role="status">{line}</p>
+      {state === "all_must_work" || !valid
+        ? <InlineError warning className="m-0">{line}</InlineError>
+        : <p className="muted-line m-0" role="status">{line}</p>}
       {state === "all_must_work" && (
         <p className="m-0">
           <button type="button" className="secondary sm" onClick={() => setN(1)}>Make it 1 of {inputs}</button>

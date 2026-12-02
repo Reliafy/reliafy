@@ -17,6 +17,7 @@ import "./RbdTargets.css";
 import "./RbdDesignPanel.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // The Targets tab (#53): design to a system target. Enter a target — a
 // reliability at a mission time, or a repairable diagram's long-run
@@ -352,7 +353,7 @@ export default function RbdTargets({ graph, onBuild }) {
           )}
         </ResultSummary>
       )}
-      {error && !reach && <p className="error" role="alert">{error.message}</p>}
+      {error && !reach && <Callout tone="danger">{error.message}</Callout>}
 
       {result && <TargetResult result={result} stale={stale} unit={u} />}
     </div>
@@ -371,7 +372,7 @@ function TargetResult({ result, stale, unit }) {
 
   return (
     <div className={"rbd-targets-result" + (stale ? " stale" : "")}>
-      {stale && <p className="muted-line warn">The diagram has changed since: allocate again to update.</p>}
+      {stale && <Callout tone="warning">The diagram has changed since: allocate again to update.</Callout>}
       <ResultSummary
         tone={met ? "good" : "neutral"}
         sentence={

@@ -14,6 +14,7 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import { levelPct } from "../levels.js";
+import Callout from "./ui/Callout.jsx";
 
 const MODEL_OPTIONS = Object.fromEntries(Object.entries(PLAN_LIFE_MODELS).map(([k, v]) => [k, v.label]));
 const MODEL_HINT = {
@@ -177,7 +178,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
         splits the units to estimate the B-life at use as precisely as the test allows.
       </p>
       {from && <p className="hint">Starting from the fit of <b>{from}</b>: give the use stress.</p>}
-      {fromError && <div className="calc-warn">{fromError}</div>}
+      {fromError && <Callout tone="warning">{fromError}</Callout>}
       <div className="strategy-form">
         <div className="demo-toggles">
           <SegmentedControl
@@ -234,7 +235,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The answer belongs to the form it was worked out from: after a switch
           between finding a test and checking one, Compute again. */}
       {result && otherMode && (

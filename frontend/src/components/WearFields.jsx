@@ -5,6 +5,7 @@ import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Select from "./Select.jsx";
 import { getDegradationModel, listDegradationModels } from "../api.js";
 import { linkedWearId, wearEcho, wearFromSaved, wearModel } from "../wear.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A wear-process block's model in the block dialog: wear that builds up in random steps until it
 // reaches a limit (a liner worn to 12 mm). Gamma: the wear only grows (shape per unit of time, rate
@@ -78,7 +79,7 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
         </Field>
       )}
       {linked && <p className="muted-line">Linked to “{linked.name}”: its numbers fill the fields below. Change one to use your own instead.</p>}
-      {pickError && <p className="rbd-dlg-echo is-error" role="alert">{pickError}</p>}
+      {pickError && <InlineError>{pickError}</InlineError>}
       <Field label="How it wears" as="fieldset">
         <ChoiceChips label="How it wears" value={process}
                      onChange={(v) => { const p = v || "gamma"; setProcess(p); emit({ process: p }); }}
@@ -108,7 +109,7 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
                      onChange={(e) => { setY0(e.target.value); emit({ y0: e.target.value }); }} />
         </Field>
       </div>
-      {model?.error && <p className="rbd-dlg-echo is-error" role="alert">{model.error}</p>}
+      {model?.error && <InlineError>{model.error}</InlineError>}
       {model && !model.error && <p className="rbd-dlg-echo">{wearEcho(model)}</p>}
       {!onPosition && (
         <p className="muted-line">

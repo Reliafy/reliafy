@@ -17,6 +17,7 @@ import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel } from "../money.js";
 import { unitInText } from "./unitText.js";
 import { savedInputs } from "../analysisInputs.js";
+import Callout from "./ui/Callout.jsx";
 
 // Failure-finding interval tool: how often to check a HIDDEN function (e.g. a
 // protective device) so its availability stays above the target.
@@ -132,7 +133,7 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result?.calendar && (
         <p className="hint" data-testid="ffi-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>

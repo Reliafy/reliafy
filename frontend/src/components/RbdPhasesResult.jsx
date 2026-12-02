@@ -13,6 +13,7 @@ import "./RbdMission.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import MissionCurve, { MissionProNote, driversText } from "./MissionCurve.jsx";
 import { placeholderWarning } from "../explorerMissions.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The Calculator tab's "Phased mission" section (#160), under the diagram's
 // own results when it has phases: the mission's reliability (exact, or
@@ -56,7 +57,7 @@ export default function RbdPhasesResult({ graph, active, name, onEdit, currentSt
   return (
     <section className="rbd-mission" aria-label="Phased mission" aria-busy={loading}>
       <MissionHead onEdit={onEdit} />
-      {error && !stale && (state.pro ? <MissionProNote message={error} /> : <p className="rbd-mission-error" role="alert">{error}</p>)}
+      {error && !stale && (state.pro ? <MissionProNote message={error} /> : <InlineError>{error}</InlineError>)}
       {!result && !error && <p className="muted-line">Working out the mission…</p>}
       {result && <MissionAnswer result={result} unit={graph.unit} name={name} dim={stale || loading} />}
     </section>

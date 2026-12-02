@@ -89,8 +89,6 @@
 }
 .rc-section textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 
-.rc-error { margin: 0; }
-.rc-error a { color: inherit; font-weight: 600; }
 .rc-publish .pl-section { margin-top: 0; }
 .rc-hint { margin: 0 0 var(--space-2); font-size: var(--fs-13); }
 

@@ -26,6 +26,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatNumber, formatPercentDecimals } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 const FIELDS = [
   { key: "asset", label: "Asset", help: "The block (its label or id) each outage belongs to", req: true },
@@ -181,7 +182,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {preview && mapping && (
         <>
@@ -273,7 +274,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
               </div>
             </div>
           ) : (
-            <div className="error outage-errors">
+            <Callout tone="danger" className="outage-errors">
               {preview.errors?.length ? (
                 <>
                   <b>{preview.errors.length} row{preview.errors.length === 1 ? "" : "s"} can't be read:</b>
@@ -282,7 +283,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
               ) : (
                 preview.error
               )}
-            </div>
+            </Callout>
           )}
         </>
       )}
@@ -530,7 +531,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
           </button>
         </div>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {result && (
         <>
           <ScrollCue className="rbd-avail-imp-scroll">
@@ -695,7 +696,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
       />
     );
   }
-  if (error && !logs?.length) return <div className="error">{error}</div>;
+  if (error && !logs?.length) return <Callout tone="danger">{error}</Callout>;
   if (logs == null) return <Loading />;
 
   const active = logs.find((l) => l.id === activeId);
@@ -755,7 +756,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
           )}
         </div>
       )}
-      {error && logs.length > 0 && <div className="error">{error}</div>}
+      {error && logs.length > 0 && <Callout tone="danger">{error}</Callout>}
 
       {active && !importing && history && (
         <>

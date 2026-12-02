@@ -9,6 +9,7 @@ import { Checkbox } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import UiField from "./ui/Field.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // "Move…" for a measuring point (the Measurements tab's ⋯ menu and the
 // point's own page): pick another position from the tree, searchable, and
@@ -49,7 +50,7 @@ export default function PointMoveModal({ point, onClose, onDone }) {
         <Checkbox className="maint-place-any" checked={anyAsset} onChange={(e) => { setAnyAsset(e.target.checked); setTo(""); }}
                   label={<>Any asset <span className="lib-date">(not only the one open)</span></>} />
       )}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {positions === null && !error ? <Loading inline as="p" label="Loading the tree…" /> : (
         <ul className="rcm-move-tree" role="listbox" aria-label="Positions">
           {rows.map((r) => (

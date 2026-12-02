@@ -9,6 +9,7 @@ import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./RbdMission.css";
 import { Select } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The phased-mission editor (#160), from the builder's ⋯ menu: the mission's
 // phases in order, each with a name and a duration, and — folded under each
@@ -283,9 +284,9 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
         Add phase
       </button>
       {tried && errors.length > 0 && (
-        <ul className="rbd-costs-errors">
+        <InlineError as="ul">
           {errors.map((e) => <li key={e}>{e}</li>)}
-        </ul>
+        </InlineError>
       )}
     </Modal>
   );

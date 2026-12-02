@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getMeasurementPoint, listSignalChannels, updateMeasurementPoint } from "../api.js";
-import { isNotFound } from "./loadFailed.js";
 import Chip from "./ui/Chip.jsx";
 import Panel from "./Panel.jsx";
 import Plot from "./Plot.jsx";
@@ -23,6 +22,8 @@ import "../views/Maintenance.css";
 import "./MeasurementViews.css";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
+import LoadFailed from "./LoadFailed.jsx";
 
 // A measuring point, or a sensor channel, open in full inside the Explorer's
 // Measurements tab (?tab=measurements&point=<id> or &channel=<id>): the tree
@@ -159,9 +160,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
   if (error && !point) {
     return (
       <div className="td-tab-page mv-view">
-        <div className={"card load-failed" + (isNotFound(error) ? "" : " error")} role={isNotFound(error) ? "status" : "alert"}>
-          {isNotFound(error) ? "Measuring point not found. It may have been deleted, or the link may be mistyped." : `Couldn't load the point: ${error}`}
-        </div>
+        <LoadFailed what="Couldn't load the point." error={error} notFound="Measuring point not found. It may have been deleted, or the link may be mistyped." />
       </div>
     );
   }
@@ -184,7 +183,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
       
       <p className="lib-date mv-meta">{pointMeta(point)}</p>
       {moved && <p className="lib-date" role="status">{moved}</p>}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {/* The figures as the Panel's key-fact rows (label left, value right over its line). */}
       <Panel.Facts label="Latest reading and limits" facts={[
@@ -283,9 +282,8 @@ export function ChannelPane({ id, onMenu = null }) {
   if ((error && !all) || (all && !ch)) {
     return (
       <div className="td-tab-page mv-view">
-        <div className={"card load-failed" + (error ? " error" : "")} role={error ? "alert" : "status"}>
-          {error ? `Couldn't load the channel: ${error}` : "Sensor channel not found. It may have been deleted, or the link may be mistyped."}
-        </div>
+        <LoadFailed what="Couldn't load the channel." error={error || "Not found"}
+                    notFound="Sensor channel not found. It may have been deleted, or the link may be mistyped." />
       </div>
     );
   }

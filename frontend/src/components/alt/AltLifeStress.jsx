@@ -22,6 +22,7 @@ import { unitInText } from "../unitText.js";
 import { ciLevelOf } from "../../levels.js";
 import Panel from "../Panel.jsx";
 import { boundText } from "../panel.js";
+import { InlineError } from "../ui/Callout.jsx";
 
 const SERIES = COLORWAY;
 // The use point and line: the warning colour (the token, read as the chart draws).
@@ -186,7 +187,7 @@ function Side({ results, modelId, use, onUse, edited, state }) {
             <UseInputs results={r} use={use} onUse={onUse} />
             {!edited && <p className="alt-use-hint">The mildest tested level: enter your own.</p>}
             {kelvinWords(r, use) && <p className="alt-use-hint">{kelvinWords(r, use)}, as the model reads it.</p>}
-            {state?.error && <p className="alt-use-hint error-text" role="alert">{state.error}</p>}
+            {state?.error && <InlineError>{state.error}</InlineError>}
           </div>
         )}
         {modelId && <ExtrapolationNote words={useRangeWarning(r, useForModel(r, use), ev?.acceleration_factor)} />}

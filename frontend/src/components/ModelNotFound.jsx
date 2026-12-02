@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getAltModel, getDegradationModel, getJointModel, getModel, getRecurrentModel } from "../api.js";
 import { firstFound, modelPage, otherModelPage, otherPages } from "../modelRoute.js";
+import Callout from "./ui/Callout.jsx";
 
 const GETTERS = {
   life: getModel,
@@ -66,13 +67,13 @@ export default function ModelNotFound({ id, kind }) {
 export function ModelDrawFailed() {
   return (
     <div className="mf-body mf-single">
-      <div className="card error" role="alert">
-        <p className="mt-0">This model's results couldn't be shown. The problem has been reported.</p>
-        <p className="mb-0">
+      <Callout tone="danger">
+        <p>This model's results couldn't be shown. The problem has been reported.</p>
+        <p>
           <button type="button" className="link" onClick={() => window.location.reload()}>Reload the page</button>
           {" "}· <Link to="/models">All models</Link>
         </p>
-      </div>
+      </Callout>
     </div>
   );
 }

@@ -1,0 +1,46 @@
+/* Callout (docs/design-system/components/Callout.md): the one box for an
+   error, a warning or a note in a page or panel. The tone's -bg box and
+   -border, a glyph (✕ ! i) so colour isn't the only signal, -text words. */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.callout:first-child { margin-top: 0; }
+.callout-glyph {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-top: var(--space-0-5);
+  border-radius: var(--radius-full);
+  background: var(--text-secondary);
+  color: var(--text-on-fill);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: 1;
+}
+.callout-body { flex: 1 1 auto; min-width: 0; }
+.callout-body > :where(p, ul) { margin: 0; }
+.callout-body > * + * { margin-top: var(--space-1); }
+.callout-body ul { padding-left: var(--space-4); }
+.callout-body a, .callout-body .link { color: inherit; font-weight: 600; }
+.callout-title { font-weight: 600; }
+.callout-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+
+.callout-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+.callout-danger .callout-glyph { background: var(--danger); }
+.callout-warning { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text); }
+.callout-warning .callout-glyph { background: var(--warning); }
+.callout .fold-head { color: inherit; }

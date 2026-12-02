@@ -12,6 +12,7 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatNumber } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // The Design tab for a repairable diagram (#99): how many copies of each block
 // with a purchase price own the system at the lowest total cost over a
@@ -190,7 +191,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
           it's part of Pro. <Link to="/billing">Upgrade to Pro</Link>
         </div>
       )}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result && (
         <div className={"rbd-cheapest-result" + (stale ? " stale" : "")}>

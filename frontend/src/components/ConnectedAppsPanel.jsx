@@ -9,6 +9,7 @@ import Card, { CardHeader } from "./ui/Card.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // No app yet: how to connect Claude, with the MCP address to copy.
 function ConnectClaude() {
@@ -72,7 +73,7 @@ export default function ConnectedAppsPanel() {
 
       <Card>
         <CardHeader title="Connected apps" />
-        {error && <div className="error mt-0">{error}</div>}
+        {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
         {!mcp && grants?.length > 0 && <McpOnRequest />}
         {grants === null ? (
           <Loading />

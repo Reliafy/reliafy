@@ -27,6 +27,7 @@ function preview(how, task, subject) {
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Panel from "./Panel.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // What a task on each kind of subject is for, under the Add task form.
 const SUBJECT_NOTES = {
@@ -90,7 +91,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
 
   return (
     <Panel.Section title="Tasks" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {tasks.length === 0 && itemTasks.length === 0 ? (
         <p className="lib-date">{emptyText || "No scheduled tasks yet."}</p>
       ) : (

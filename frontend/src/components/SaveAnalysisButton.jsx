@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import Modal from "./Modal.jsx";
 import { saveStrategyAnalysis } from "../api.js";
+import Callout from "./ui/Callout.jsx";
 
 export const SAVED_EVENT = "reliafy:strategy-analysis-saved";
 
@@ -68,7 +69,7 @@ export default function SaveAnalysisButton({ kind, inputs, defaultName }) {
             Saved analyses can be linked as evidence for RCM decisions. The result
             is recomputed on the server from your inputs when saved.
           </p>
-          {error && <div className="error">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </Modal>
       )}
     </>

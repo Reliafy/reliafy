@@ -6,6 +6,7 @@ import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { saveErrorText } from "../confirm.js";
 import { INTERVAL_UNITS, NEEDS_INTERVAL, checkDecision, rememberUnit, startUnit } from "../decisionCheck.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The RCM study's decision dialog for one failure mode: consequence → outcome
 // (suggested first, per the classic decision diagram) → task details →
@@ -98,9 +99,8 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
           <button className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
           <div className="decision-apply">
             {(failed || !canSave) && (
-              <p className={"decision-why" + (failed ? " error" : "")} id={`${id}-why`} role={failed ? "alert" : "status"}>
-                {failed || check.blockers.join(" ")}
-              </p>
+              failed ? <InlineError id={`${id}-why`} className="decision-why">{failed}</InlineError>
+                : <p className="decision-why" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
             )}
             <button onClick={save} disabled={!canSave || saving} aria-busy={saving || undefined}
                     aria-describedby={failed || !canSave ? `${id}-why` : undefined}>

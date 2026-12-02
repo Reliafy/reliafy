@@ -2263,6 +2263,11 @@ select.ctl { padding-right: var(--space-8); }
   border-radius: var(--radius-full); background: var(--warning); color: var(--text-on-fill); font-size: var(--fs-12); font-weight: 600; line-height: 1;
 }
 
+/* InlineError as="ul": a list of reasons, one per line, under the same red (or amber) words. */
+ul.field-error, ul.field-warning { display: block; padding-left: var(--space-4); }
+ul.field-error::before, ul.field-warning::before { content: none; }
+span.field-error, span.field-warning { display: inline-flex; }
+
 /* A checkbox with its label (ui/Controls Checkbox): the whole label is the target. */
 .check { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; padding: var(--space-1) 0;
   font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
@@ -2649,12 +2654,6 @@ h1 .chip,
   font-family: inherit;
   color: var(--text);
   background: var(--bg-canvas);
-}
-.confirm-error {
-  margin: var(--space-2) 0 0;
-  font-size: var(--fs-13);
-  color: var(--danger-text);
-  line-height: var(--lh-13);
 }
 .confirm-field input:focus {
   outline: none;
@@ -3647,26 +3646,6 @@ h1 .chip,
   font-variant-numeric: tabular-nums;
 }
 
-.rbd-sched-warn,
-.rbd-sched-error {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--fs-13);
-}
-
-.rbd-sched-warn {
-  color: var(--warning-text);
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border);
-}
-
-.rbd-sched-error {
-  color: var(--danger-text);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-}
-
 .rbd-sched-loading {
   margin: 0;
   min-height: 1em;
@@ -3905,12 +3884,6 @@ h1 .chip,
 .combo-remove:hover:not(:disabled) {
   background: var(--border);
   color: var(--text);
-}
-
-.combo-err {
-  color: var(--danger-text);
-  font-size: var(--fs-13);
-  align-self: center;
 }
 
 .combo-add {
@@ -4917,7 +4890,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 .xcn-words { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .xcn-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
 .xcn-pick { min-width: 0; width: 15rem; max-width: 100%; }
-.xcn-sub, .xcn-below, .xcn-row > .xcn-warning, .xcn-note-line { grid-column: 2; min-width: 0; }
+.xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 2; min-width: 0; }
 .xcn-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .xcn-pair { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .xcn-pair .xcn-pick { width: 12rem; }
@@ -4942,20 +4915,8 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 /* A one-click way past the note ("Leave out those 2 rows"), after its text. */
 .xcn-issue-action { margin-left: var(--space-2); vertical-align: middle; }
 .xcn-below .ds-flag-notice { margin: 0; }
-/* Rows left out of the fit (x and a range both filled): loud, never blocking. */
-.xcn-warning {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border);
-  border-left: 4px solid var(--warning);
-  border-radius: var(--radius-md);
-  color: var(--warning-text);
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
-}
+/* Rows left out of the fit (x and a range both filled): a warning Callout, loud, never blocking. */
+.xcn-row > .xcn-x-range { margin: 0; }
 .ds-status-compact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
 .ds-status-pair { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); }
 .ds-status-pair .ds-status-value { overflow-wrap: anywhere; }
@@ -4963,7 +4924,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
 /* A phone: each row's label above its pickers. */
 @media (max-width: 720px) {
   .xcn-row { grid-template-columns: minmax(0, 1fr); }
-  .xcn-sub, .xcn-below, .xcn-row > .xcn-warning, .xcn-note-line { grid-column: 1; }
+  .xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 1; }
   .xcn-pick, .xcn-pair .xcn-pick { width: 100%; }
   .xcn-unit { margin-left: 0; }
   .xcn-tick, .ds-status-pair .seg-btn { min-height: 44px; }
@@ -7235,19 +7196,6 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 
 .notice-ok { border-color: var(--success-border); background: var(--success-bg); color: var(--success-text); }
 
-/* Calculator warning banner (e.g. additive-hazards fit with negative cumulative
-   hazard, so the reliability rises above 1). */
-.calc-warn {
-  margin: 0 0 var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--warning-border);
-  background: var(--warning-bg);
-  color: var(--warning-text);
-  border-radius: var(--radius-md);
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
-}
-
 /* The fit wizard's warning when a status column's name ("failed") and its
    reading (0 = failed) disagree, with the one-click flip beside it. */
 .fit-flag-warn {
@@ -7789,8 +7737,8 @@ button.pl-revoke:hover:not(:disabled) { background: var(--danger-bg); color: var
 .decision-extra .field-row input[type="text"] { min-width: 12rem; }
 /* Apply, and beside it what's missing while it can't be pressed. */
 .decision-apply { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; min-width: 0; }
-.decision-why { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); text-align: right; line-height: var(--lh-13); }
-.decision-why.error { color: var(--danger-text); }
+.decision-why { margin: 0; text-align: right; justify-content: flex-end; }
+.decision-why:not(.field-error) { font-size: var(--fs-13); color: var(--text-secondary); line-height: var(--lh-13); }
 
 /* Evidence picker */
 .evidence-picker { max-height: 220px; overflow-y: auto; min-width: 0; }
@@ -8904,11 +8852,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .fitopts-method { margin-bottom: var(--space-3); }
 .fitopts-mpp { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
 .fitopts-mixture { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-end; margin-bottom: var(--space-3); }
-.detail-note.warn {
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border);
-  color: var(--warning-text);
-}
 
 /* "1 = failed" checkbox (Compare groups). */
 .map-invert {
@@ -8963,7 +8906,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .fleet-alert-cond { font-weight: 600; font-size: var(--fs-14); overflow-wrap: anywhere; }
 .fleet-alert-warn { color: var(--warning-text); }
 .fleet-alert-toggle { flex: none; min-width: 64px; }
-.fleet-alert-plan { margin: var(--space-2) 0 0; font-size: var(--fs-13); }
+.fleet-alert-plan { margin: var(--space-2) 0 0; }
 .fleet-alert-form { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
 .fleet-alert-fields { margin-top: var(--space-3); align-items: flex-end; flex-wrap: wrap; }
 .fleet-alert-row .lib-acts { opacity: 1; }
@@ -9098,7 +9041,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-instant-repair input { width: auto; margin: 0; }
 /* The block's planned work in words; edited in the Maintenance plan (RbdMaintenancePlan.jsx). */
 .rbd-dlg-echo { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.rbd-dlg-echo.is-error { color: var(--danger-text); }
 .rbd-dlg-echo.is-warn { color: var(--warning-text); }
 .modal .hint.is-warn { color: var(--warning-text); }
 .rbd-bounds-note { margin: var(--space-1) 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
@@ -9123,7 +9065,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-cost-field .rbd-range-inputs input { width: 66px; padding-left: var(--space-2); padding-right: var(--space-1-5); -moz-appearance: textfield; appearance: textfield; }
 .rbd-range-inputs input::-webkit-outer-spin-button,
 .rbd-range-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.rbd-costs-errors { margin: 0; padding-left: var(--space-4); color: var(--danger-text); font-size: var(--fs-13); }
 /* A block's chips (#314): one neutral style with an icon each, overhanging
    the card's bottom edge so the card keeps its size; big enough to read at
    fit-to-view. */
@@ -9805,6 +9746,8 @@ a.ovm-item svg { width: 15px; height: 15px; flex: none; }
 /* A list that couldn't be read (LoadFailed): the error card in place of the rows. */
 .home-list .load-failed { margin: 0; }
 /* LoadFailed's "Try again", under the reason. */
+/* The failed kind: the red error card (a missing item stays a neutral card). */
+.load-failed.is-failed { margin-top: var(--space-4); color: var(--danger-text); background: var(--danger-bg); border-color: var(--danger-border); }
 .load-failed .load-failed-retry { margin-top: var(--space-3); }
 @media (max-width: 720px) {
   .load-failed .load-failed-retry { min-height: var(--control-lg); }

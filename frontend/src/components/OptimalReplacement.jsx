@@ -12,6 +12,7 @@ import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel } from "../money.js";
 import { savedInputs } from "../analysisInputs.js";
+import Callout from "./ui/Callout.jsx";
 
 // Optimal preventive-replacement tool: the age that minimises the long-run
 // cost rate given planned vs. unplanned costs.
@@ -127,7 +128,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result && stale && (
         <p className="hint" role="status">The inputs changed: Compute to update the answer below.</p>

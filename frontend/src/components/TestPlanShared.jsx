@@ -8,6 +8,7 @@ import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
 import { percentApiMessage } from "../percent.js";
 import ProTag from "./ProTag.jsx";
 import { Select } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
 
 export function Field({ label, value, onChange, type = "number", ...props }) {
   return (
@@ -101,7 +102,7 @@ export function TestPlanPythonButton({ kind, inputs }) {
               title={TEST_PLAN_PYTHON_TIP}>
         {busy ? "Preparing…" : "Download as Python"}
       </button>
-      {error && <span className="calc-warn" role="alert">{error}</span>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </>
   );
 }
@@ -253,8 +254,10 @@ export function SimulationCheck({ kind, inputs }) {
           <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
         </div>
       )}
-      {error && <div className="calc-warn">{error}</div>}
-      {out && <p className={`tp-sim-out${out.verdict === "weak" ? " calc-warn" : ""}`} role="status">{out.summary}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
+      {out && (out.verdict === "weak"
+        ? <Callout tone="warning" className="tp-sim-out">{out.summary}</Callout>
+        : <p className="tp-sim-out" role="status">{out.summary}</p>)}
     </div>
   );
 }

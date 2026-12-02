@@ -7,6 +7,7 @@ import Switch from "./ui/Switch.jsx";
 import { PlusIcon } from "./LibRows.jsx";
 import { Radio } from "./ui/Controls.jsx";
 import { formatDecimals } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 const TrashIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -66,7 +67,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   }, [loaded]);
 
   if (!data) {
-    return error ? <div className="card error mt-4">{error}</div> : null;
+    return error ? <Callout tone="danger" className="mt-4">{error}</Callout> : null;
   }
 
   const label = data.period_label || "periods";
@@ -128,10 +129,10 @@ export default function FleetAlertsCard({ fleetId, version }) {
         )}
       />
       {!canFire && (
-        <p className="muted-line warn fleet-alert-plan">
+        <Callout tone="warning" role={null} className="fleet-alert-plan">
           Usage arrives through the API only on Pro, so on your plan these alerts won’t fire.{" "}
           <Link to="/billing" className="evidence-link">Upgrade to Pro</Link>
-        </p>
+        </Callout>
       )}
 
       {rules.length > 0 && (
@@ -209,7 +210,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
         </form>
       )}
       {full && <p className="muted-line">This fleet has the maximum of {data.max_alerts} alerts.</p>}
-      {error && <div className="error mt-2 mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mt-2 mb-0">{error}</Callout>}
     </div>
   );
 }

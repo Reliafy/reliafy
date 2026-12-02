@@ -18,6 +18,7 @@ import CsvButton from "./CsvButton.jsx";
 import { csvFileName } from "../csv.js";
 import { paramsCsvRows } from "../modelCsv.js";
 import { intervalLevel } from "../modelFrame.js";
+import Callout from "./ui/Callout.jsx";
 
 // The side panel beside a fitted life distribution's plot (#311): its
 // parameters by their plain names with their intervals, the data, and a quiet
@@ -194,7 +195,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
         <button type="button" className="secondary" onClick={run} disabled={busy}>
           {busy ? "Comparing…" : "Compare with other distributions"}
         </button>
-        {error && <p className="error mt-2">{error}</p>}
+        {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       </div>
     );
   }

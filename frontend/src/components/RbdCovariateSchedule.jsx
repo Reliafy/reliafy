@@ -4,6 +4,7 @@ import { withUnit } from "./stressName.js";
 import { formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { PRESETS, presetExpression, stairPoints, stairValueAt } from "../rbdTvc.js";
+import Callout from "./ui/Callout.jsx";
 
 // One covariate's schedule in the node covariate modal (#52): an expression
 // in t with presets that insert an editable template (numeric covariates),
@@ -125,9 +126,7 @@ function PhaseTable({ field, draft, onDraft, unit, inPhase = false }) {
 export function RbdSchedulePreview({ preview, error, loading, unit }) {
   if (error) {
     return (
-      <p className="rbd-sched-error" role="alert">
-        {error}
-      </p>
+      <Callout tone="danger">{error}</Callout>
     );
   }
   if (!preview) {
@@ -165,9 +164,7 @@ export function RbdSchedulePreview({ preview, error, loading, unit }) {
         <p className="hint rbd-sched-note">Repeats every {formatNumber(preview.repeats_every)} {unitWord(unit)}.</p>
       ) : null}
       {preview.warnings?.map((w) => (
-        <p key={w} className="rbd-sched-warn">
-          {w}
-        </p>
+        <Callout tone="warning" role={null} key={w}>{w}</Callout>
       ))}
     </div>
   );

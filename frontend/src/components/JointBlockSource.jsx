@@ -5,6 +5,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { getJointModel, listJointModels } from "../api.js";
 import { formatNumber } from "../format.js";
 import { jointBlockModel, parseReadings, readingsText } from "../joint.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // An RBD block that is one unit of a condition and life (joint) model: a
 // running unit of the fit, or one entered (its age now, readings, covariates).
@@ -137,7 +138,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
           </p>
         </>
       )}
-      {error && <p className="rbd-dlg-echo is-error" role="alert">{error}</p>}
+      {error && <InlineError>{error}</InlineError>}
     </div>
   );
 }

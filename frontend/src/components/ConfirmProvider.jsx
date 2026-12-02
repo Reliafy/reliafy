@@ -5,6 +5,7 @@ import { buttonClass } from "./ui/Button.jsx";
 import { normaliseConfirm, normalisePrompt, saveErrorText } from "../confirm.js";
 import { SHORT_TEXT, charCount } from "../maintenanceText.js";
 import { useBackdropClose } from "./backdropClose.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The app's own confirm dialog (replaces window.confirm and window.prompt).
 // Mounted once near the root; any component asks with
@@ -202,8 +203,8 @@ function ConfirmDialog({ request, onAnswer }) {
                       aria-label={`${count.n} of ${count.max} characters`}>{count.text}</span>
               </div>
             )}
-            {count?.over && <p className="confirm-error" role="alert">{count.message}</p>}
-            {failed && <p className="confirm-error" role="alert">{failed}</p>}
+            {count?.over && <InlineError className="mt-2">{count.message}</InlineError>}
+            {failed && <InlineError className="mt-2">{failed}</InlineError>}
           </div>
         )}
         <div className="modal-foot">

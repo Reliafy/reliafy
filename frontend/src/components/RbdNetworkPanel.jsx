@@ -11,6 +11,7 @@ import { formatCount, formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMission.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 // The Calculator tab of a network diagram (#160): an undirected network's
 // two-terminal reliability. The terminals are chosen here (Input and Output
@@ -93,8 +94,8 @@ export default function RbdNetworkPanel({ graph, active, name, onNetworkChange, 
   return (
     <div className="rbd-calc rbd-network" aria-busy={loading}>
       {controls}
-      {!tOk && <p className="rbd-mission-error">The time must be a number of 0 or more.</p>}
-      {error && !stale && <div className="card error">{error}</div>}
+      {!tOk && <InlineError>The time must be a number of 0 or more.</InlineError>}
+      {error && !stale && <Callout tone="danger">{error}</Callout>}
       {!result && !error && <p className="muted-line">Working out the network…</p>}
       {result && <NetworkAnswer result={result} unit={unit} name={name} dim={stale || loading} />}
     </div>

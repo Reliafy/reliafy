@@ -284,7 +284,7 @@ function LibraryForm({ library, onClose, onDone }) {
       <Field label="Notes" help="Shown on the library’s page.">
         <TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
       </Field>
-      <ErrorNotice error={failed} className="field-error" role="alert" />
+      <ErrorNotice error={failed} inline />
     </Modal>
   );
 }
@@ -405,7 +405,7 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
           )}
         </>
       )}
-      <ErrorNotice error={failed} className="field-error" role="alert" />
+      <ErrorNotice error={failed} inline />
     </Modal>
   );
 }

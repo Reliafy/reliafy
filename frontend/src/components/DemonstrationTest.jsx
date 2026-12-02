@@ -11,6 +11,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { percentApiMessage } from "../percent.js";
+import Callout from "./ui/Callout.jsx";
 
 const num = (s) => (s === "" || s == null ? null : Number(s));
 
@@ -269,7 +270,7 @@ export default function DemonstrationTest({ initial = null }) {
         </p>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result && (
         <DemoTestResult

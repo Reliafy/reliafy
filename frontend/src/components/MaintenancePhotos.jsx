@@ -26,6 +26,7 @@ import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 
 import { formatDecimals } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 // What the picker can choose from, loaded once per kind when it's first asked for.
 const LOADERS = {
   Position: () => getMaintenanceOverview().then((d) => ({ positions: flatten(d.tree) })),
@@ -250,7 +251,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
         </div>
         <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden
                onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} /></>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {offer && (
         <div className="maint-ask">
           <p>

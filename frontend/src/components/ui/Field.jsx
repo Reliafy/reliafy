@@ -1,4 +1,5 @@
 import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
+import { InlineError } from "./Callout.jsx";
 
 // A form field (#UI): the label, an "optional" marker beside it, a slot at the
 // label's right end (a character counter, or "✓ Saved" for 2 s after a save),
@@ -71,7 +72,7 @@ export default function Field({
         </span>
         {kids}
         {error ? (
-          <p id={helpId} className="field-error" role="alert">{error}</p>
+          <InlineError id={helpId}>{error}</InlineError>
         ) : help ? (
           <p id={helpId} className="field-help">{help}</p>
         ) : null}

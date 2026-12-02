@@ -10,6 +10,7 @@ import { PLAN_DISTRIBUTIONS, logTicks, num } from "../testPlanning.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
+import Callout from "./ui/Callout.jsx";
 
 const PARAMS = { weibull: ["alpha", "beta"], lognormal: ["mu", "sigma"] };
 const PARAM_LABEL = {
@@ -171,7 +172,7 @@ export default function LifeTestPlan() {
         </p>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {result && (
         <>
           <PlanAnswer kind="life" inputs={inputs} result={result} stats={stats} />

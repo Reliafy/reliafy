@@ -15,6 +15,7 @@ import { windowText } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals, formatNumber, formatRange } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
@@ -181,18 +182,18 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
         </p>
       )}
       {fit && (
-        <p className="calc-warn cg-warn">
+        <Callout tone="warning" className="cg-warn">
           Each <b>{repeated.column}</b> has several rows here (its {fit.what}), but Compare treats every
           row as a separate unit, so its answer would mislead. To model this data,{" "}
           <Link to={`${fit.to}${repeated.kind !== "degradation" ? `?dataset=${encodeURIComponent(dataset.id)}` : ""}`}>
             {fit.label}
           </Link>.
-        </p>
+        </Callout>
       )}
 
       <div className="cg-panel">
         <div className="cg-main">
-          {error && <div className="error">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
           {result ? (
             <CompareGroupsResult
               result={result}

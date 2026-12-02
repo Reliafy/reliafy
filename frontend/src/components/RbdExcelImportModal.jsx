@@ -5,6 +5,7 @@ import ExcelSheetPicker, { useExcelInspection } from "./ExcelSheetPicker.jsx";
 import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
 import { downloadRbdTemplate, excelTable, importRbdFile } from "../api.js";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const BLOCK_SHEETS = /^(blocks?|components?|rbd|diagram)$/i;
 const LINK_SHEETS = /^(connections?|links|edges|arrows|wiring)$/i;
@@ -113,7 +114,7 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
             </button>
           </p>
           {loading && <Loading inline as="p" label="Reading the workbook…" />}
-          {inspectError && <div className="error">{inspectError}</div>}
+          {inspectError && <Callout tone="danger">{inspectError}</Callout>}
           {inspection && blocksSel && (
             <ExcelSheetPicker inspection={inspection} value={blocksSel} onChange={setBlocksSel} sheetLabel="Blocks sheet" />
           )}
@@ -157,7 +158,7 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
           </div>
         </div>
       )}
-      {error && <div className="error" ref={errorRef}>{error}</div>}
+      {error && <Callout tone="danger" ref={errorRef}>{error}</Callout>}
     </Modal>
   );
 }

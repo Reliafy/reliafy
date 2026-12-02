@@ -3,6 +3,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Panel from "./Panel.jsx";
 import "./RbdProduction.css";
 import { capacityFromRows, capacityRows, capacitySummary } from "../rbdCapacity.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A block's capacity (#122), its own folded section of the block dialog: the
 // throughput while it works — one value, or levels it works at with the share
@@ -85,7 +86,7 @@ export default function RbdCapacityFold({ initial, onChange }) {
             </button>
           </div>
         )}
-        {!parsed.valid && <p className="rbd-capacity-error" role="alert">{parsed.error}</p>}
+        {!parsed.valid && <InlineError>{parsed.error}</InlineError>}
     </Panel.Section>
   );
 }

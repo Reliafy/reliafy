@@ -20,6 +20,7 @@ import {
   defaultAction, extraBody, modeAnswers, pruneExtras, rememberUnit, startUnit,
 } from "../decisionCheck.js";
 import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The first question's choices when the server's options don't carry them (an older server).
 const EVIDENT_HIDDEN = [
@@ -228,9 +229,8 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
           <button className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
           <div className="decision-apply">
             {(failed || !canSave) && (
-              <p className={"decision-why" + (failed ? " error" : "")} id={`${id}-why`} role={failed ? "alert" : "status"}>
-                {failed || check.blockers.join(" ")}
-              </p>
+              failed ? <InlineError id={`${id}-why`} className="decision-why">{failed}</InlineError>
+                : <p className="decision-why" id={`${id}-why`} role="status">{check.blockers.join(" ")}</p>
             )}
             <button onClick={save} disabled={!canSave || saving} aria-busy={saving || undefined}
                     aria-describedby={failed || !canSave ? `${id}-why` : undefined}>

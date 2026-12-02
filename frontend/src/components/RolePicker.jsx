@@ -5,6 +5,7 @@ import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
 import ChoiceTile from "./ui/ChoiceTile.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -83,7 +84,7 @@ export function RolesCard({ offer = false, style }) {
           </>
         )}
       </div>
-      {error && <div className="error mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </Card>
   );
 }

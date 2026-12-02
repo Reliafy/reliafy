@@ -13,6 +13,7 @@ import { columnFacts, unitSettled } from "../lifeData.js";
 import Units from "./Units.jsx";
 import { unitInText } from "./unitText.js";
 import { parseColumn, sideUnit, statusReading } from "../compareData.js";
+import Callout from "./ui/Callout.jsx";
 
 
 // Editor for one side of the comparison: a parametric non-repairable model, or a CSV of
@@ -214,7 +215,7 @@ export default function CompareTwoModels() {
         </button>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {/* A side in another unit of the same kind, converted to the comparison's unit. */}
       {(result?.unit_conversions || []).map((n) => <p className="muted-line" key={n}>{n}</p>)}

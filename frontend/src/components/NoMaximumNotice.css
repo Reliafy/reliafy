@@ -1,5 +1,4 @@
 /* NoMaximumNotice.jsx: what SurPyval reported, folded under the warning. The fold's line keeps the
    warning's own text colour, so it reads as part of the notice. */
 .no-max-notice .no-max-detail { margin-top: var(--space-1-5); }
-.no-max-notice .no-max-detail .fold-head { color: inherit; }
 .no-max-notice .no-max-detail p { margin: 0; }

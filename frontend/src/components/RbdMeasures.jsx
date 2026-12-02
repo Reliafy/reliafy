@@ -11,6 +11,7 @@ import { unitInText } from "./unitText.js";
 import "./RbdMeasures.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // What to improve's other measures (#225, #325), one tab each beside the
 // ranked steps: RePyability's importance over time, shares of a change, joint
@@ -166,7 +167,7 @@ export default function RbdMeasure({ graph, rbdId = null, measure, windowLen = n
   return (
     <div className="rbd-measure">
       {controls && <div className="rbd-improve-controls">{controls}</div>}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
       {busy && !job && <p className="hint m-0" role="status">Working it out…</p>}
       {shown && !busy && <MeasureBody data={shown} unit={unit} colorOf={colorOf} onUseSteps={onUseSteps} />}

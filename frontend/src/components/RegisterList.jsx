@@ -17,6 +17,7 @@ export function rowContextMenu(e) {
 import LoadFailed from "./LoadFailed.jsx";
 import "./RegisterList.css";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // The landing page of a register: Assets (the places you look after) and
 // Products (what you design and build) share it, so the two look and work the
@@ -59,7 +60,7 @@ export default function RegisterList({
     <div className={"app reg-page" + (className ? ` ${className}` : "")}>
       <SectionHeader title={title} purpose={purpose} help={help} primary={primary} actions={actions} menu={menu} />
       {pane}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {loadError ? (
         <LoadFailed what={`Couldn't load your ${many}.`} error={loadError} onRetry={onRetry} />
       ) : rows === null ? (

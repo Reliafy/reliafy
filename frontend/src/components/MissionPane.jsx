@@ -27,6 +27,7 @@ import { Select, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatBound, formatRange, roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The diagram loads only when "Show the RBD" asks for it (React Flow is large).
 const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
@@ -507,16 +508,16 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                headingRef={headingRef} onClose={onClose} className="mission-pane">
       <div className="mission">
         {error && (
-          <p className="field-error" role="alert">
+          <InlineError>
             {error.status === 404 ? "This mission isn't there any more: it was deleted, or its RBD was." : `The mission didn't load: ${error.message}`}
-          </p>
+          </InlineError>
         )}
         {!detail && !error && <Loading inline as="p" label="Opening the mission…" />}
         {detail && answersMode && (
           <>
             {missionView}
             {phaseView}
-            {tried && errors.length > 0 && <ul className="rbd-costs-errors">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
+            {tried && errors.length > 0 && <InlineError as="ul">{errors.map((e) => <li key={e}>{e}</li>)}</InlineError>}
             {saveError && <p className="field-error" role="alert">{saveError}</p>}
             <div className="mission-foot">
               <span className="mission-foot-gap" />
@@ -724,7 +725,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             {rows.length === 0 && !lengthOnly && <p className="rim-tquiet">No phases yet. Add the first: a start-up, steady running, a peak…</p>}
 
             {tried && errors.length > 0 && (
-              <ul className="rbd-costs-errors">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+              <InlineError as="ul">{errors.map((e) => <li key={e}>{e}</li>)}</InlineError>
             )}
             {saveError && <p className="field-error" role="alert">{saveError}</p>}
             <div className="mission-foot">

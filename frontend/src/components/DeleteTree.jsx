@@ -8,6 +8,7 @@ import { FormModal } from "./MaintenanceParts.jsx";
 import { hasOpenLayer } from "../fullScreen.js";
 import Toast from "./ui/Toast.jsx";
 import "./DeleteTree.css";
+import Callout from "./ui/Callout.jsx";
 
 // Delete… on a position or location (the Explorer's row menu, the Assets and
 // Products lists, the position and location pages; never an item). The dialog asks the
@@ -33,7 +34,7 @@ export function DeleteTreeModal({ kind, id, name, onClose, onDone }) {
                  const done = { ...answer, kind, name: answer.name || counts.name };
                  onDone(done, { text: deletedText(done), kind, id, name: done.name });
                }}>
-      {error && <p className="card error">{error}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {!counts && !error && <p className="lib-date" aria-live="polite">Counting what's inside it…</p>}
       {counts && (
         <div className="td-body" data-testid="delete-counts">
@@ -77,7 +78,7 @@ export function DeleteRcmModal({ kind, id, name, onClose, onDone }) {
                  const done = { ...counts, ...answer, kind, name: answer.name || counts.name };
                  onDone(done, { text: rcmDeletedText(done), id, name: done.name });
                }}>
-      {error && <p className="card error">{error}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {!counts && !error && <p className="lib-date" aria-live="polite">Counting what's under it…</p>}
       {counts && (
         <div className="td-body" data-testid="delete-counts">

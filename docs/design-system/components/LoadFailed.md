@@ -2,12 +2,12 @@
 
 What a page, or a part of one, shows when its read failed: the reason in words, and a way on. It is the one error state for a load, so a failure never falls back to an empty or first-run message ("Nothing here yet", "Nothing needs you right now"), which would be a guess.
 
-A load error is never a `card error` or a bare `.error` paragraph; those move onto LoadFailed (a load) or the planned `Callout` (anything else). See `../consolidation.md` (role 2).
+A load error is never a `Callout`, a `card error` or a bare `.error` paragraph: a load is LoadFailed, anything else is a [`Callout`](Callout.md) or an `InlineError`. See `../consolidation.md` (role 2).
 
 ## Kinds
 
 - **Missing** (the message says "not found"): a neutral card with `role="status"`. It says the item may have been deleted or the link mistyped, and links back to its list.
-- **Failed** (anything else: the server, the connection): the red error card (`danger-text` on `danger-bg`) with `role="alert"`. It offers **Try again** when the caller can load again, and a link back to the list when there is one.
+- **Failed** (anything else: the server, the connection): the red error card (`danger-text` on `danger-bg`, `danger-border`; its own `load-failed is-failed` rule) with `role="alert"`. It offers **Try again** when the caller can load again, and a link back to the list when there is one.
 
 ## Props
 

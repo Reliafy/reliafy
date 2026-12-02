@@ -36,7 +36,6 @@
 .rbd-mission-body { transition: opacity 0.15s; }
 .rbd-mission-body.is-stale { opacity: 0.6; }
 .rbd-mission-chart { margin-top: var(--space-3); }
-.rbd-mission-error { color: var(--danger-text); font-size: var(--fs-13); margin: 0 0 var(--space-2); }
 .rbd-mission-table td, .rbd-mission-table th { white-space: nowrap; }
 .rbd-mission-table thead th:first-child { text-align: left; }
 .rbd-mission-table .calc-row-label { flex-direction: column; align-items: flex-start; gap: var(--space-0-5); }

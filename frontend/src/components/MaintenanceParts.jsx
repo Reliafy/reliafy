@@ -20,6 +20,7 @@ import { Select as FormSelect } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Fold from "./ui/Fold.jsx";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Shared pieces for the Reliafy Maintenance pages.
 
@@ -143,7 +144,7 @@ export function DocumentViewer({ doc, onClose }) {
       <p className="lib-date maint-pdf-meta">
         {[doc.kind, fileSizeText(doc.size), doc.added_on && `added ${fmtDate(doc.added_on)}`].filter(Boolean).join(" · ")}
       </p>
-      {error ? <div className="card error">{error}</div>
+      {error ? <Callout tone="danger">{error}</Callout>
         : !url ? <Loading inline as="p" label="Loading the PDF…" />
           : <iframe className="maint-pdf-frame" src={url} title={`PDF: ${doc.title || name}`} />}
       {url && (
@@ -194,7 +195,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
             <button onClick={() => setAdding("pdf")}>Add a PDF</button>
           </div>
         )}</>}>
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {adding && (
         <div className="maint-action">
           <div className="rcm-form">
@@ -336,7 +337,7 @@ export function FormModal({ title, submitLabel, pendingLabel = "Saving…", onCl
         </>
       )}
     >
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="rcm-form">{children}</div>
     </Modal>
   );
@@ -431,7 +432,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
   };
   return (
     <Panel.Section title="Proposed changes" headingLevel={2} className="maint-card" className="maint-card maint-proposals">
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {proposals.map((p) => (
         <div key={p.id} className="maint-proposal">
           <p>
@@ -467,7 +468,7 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
   const changes = [...history].reverse();
   return (
     <Panel.Section title={title} headingLevel={2} className="maint-card">
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {notes ? <p className="maint-notes">{notes}</p> : <p className="lib-date">No notes yet.</p>}
       {canAppend && (
         <div className="maint-row">

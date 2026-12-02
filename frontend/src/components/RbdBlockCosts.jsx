@@ -5,6 +5,7 @@ import { unitAbbr } from "./rbdModelText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
 import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
 import { formatChanceSig, formatNumber } from "../format.js";
+import { InlineError } from "./ui/Callout.jsx";
 
 // A repairable block's costs and maintenance (#99, #100, #156, #157). The block
 // dialog edits its costs and crew priority here; its planned work (schedule,
@@ -295,9 +296,9 @@ export function PriorityField({ ctl }) {
 export function ExtrasErrors({ ctl }) {
   if (!ctl.errs.length) return null;
   return (
-    <ul className="rbd-costs-errors">
+    <InlineError as="ul">
       {ctl.errs.map((e) => <li key={e}>{e}</li>)}
-    </ul>
+    </InlineError>
   );
 }
 

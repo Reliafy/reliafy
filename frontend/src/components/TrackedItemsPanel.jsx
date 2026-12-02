@@ -8,6 +8,7 @@ import { CardHeader } from "./ui/Card.jsx";
 import { PlusIcon } from "./LibRows.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { formatWithUnit } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // Health badge from a cached prediction: how worried should the owner be?
 export function healthBadge(pred) {
@@ -188,7 +189,7 @@ function AddMeasurementModal({ model, item, onClose, onAdded }) {
           <input type="number" step="any" value={y} onChange={(e) => setY(e.target.value)} />
         </label>
       </div>
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </Modal>
   );
 }
@@ -267,7 +268,7 @@ function RegisterItemModal({ model, fleetId, onClose, onCreated }) {
         <PlusIcon /> Add measurement
       </button>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </Modal>
   );
 }

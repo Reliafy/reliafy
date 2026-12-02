@@ -158,7 +158,7 @@ export default function RbdHome() {
 
       <SafetyStarterCard />
 
-      <ErrorNotice error={error} className="card error" />
+      <ErrorNotice error={error} />
       {/* At the Free limit: what it is and the upgrade link (the refusal card
           above says the same after a refused copy, so one card at a time). */}
       {!isCapRefusal(error) && (

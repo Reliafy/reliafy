@@ -6,6 +6,7 @@ import { countIsOld, countedText, dayText, demandText, holdBasis, orderLines, sp
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import "./SparesYear.css";
 import { ShowMe } from "./SectionPage.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Spares for the year: one row per part that a failure or a task uses, here and inside it, worked out
 // on read by the server (backend/maintenance/spares_year.py; maintenance get.spares_year over MCP).
@@ -94,7 +95,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
           <button type="submit" className="secondary">Work it out</button>
         </form>
       )}
-      {error && <div className="card error">Couldn&apos;t work out the spares: {error}</div>}
+      {error && <Callout tone="danger">Couldn&apos;t work out the spares: {error}</Callout>}
       {!data && !error && <div className="card empty">Working out the spares…</div>}
       {data && unbuilt && !data.fleet_size && (
         <p className="lib-date">Nothing is built from it yet. Say how many you plan to build to size their spares, each new today.</p>

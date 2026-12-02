@@ -53,6 +53,7 @@ import { Checkbox, Select } from "./ui/Controls.jsx";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
 import { intervalWords } from "../levels.js";
+import Callout from "./ui/Callout.jsx";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -2477,7 +2478,7 @@ export default function RbdCalculator({
       )}
 
       {error && (
-        <div className="card error">
+        <Callout tone="danger">
           {error}
           {retryable && (
             <div className="rbd-upgrade-actions">
@@ -2491,7 +2492,7 @@ export default function RbdCalculator({
               </button>
             </div>
           )}
-        </div>
+        </Callout>
       )}
 
       {needsPro && !stale && (

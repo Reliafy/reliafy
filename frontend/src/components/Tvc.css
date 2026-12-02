@@ -66,7 +66,7 @@
 /* Phone: the answer, then the inputs and life, then the chart. */
 @media (max-width: 900px) {
   .tvc-calc .calc-main { display: contents; }
-  .tvc-calc .calc-answer, .tvc-calc .calc-warn, .tvc-calc .tvc-msg { order: 1; }
+  .tvc-calc .calc-answer, .tvc-calc .callout, .tvc-calc .tvc-msg { order: 1; }
   .tvc-calc .calc-side-rail { order: 2; }
   .tvc-calc .tvc-plot { order: 3; width: 100%; }
   .tvc-calc .calc-answer { margin-bottom: 0; }

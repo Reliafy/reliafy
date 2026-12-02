@@ -8,6 +8,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency, workspaceCurrency } from "../money.js";
 import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
+import Callout from "./ui/Callout.jsx";
 
 // "What to improve" on a repairable diagram's availability results (#225):
 // every lever RePyability exposes (a block's mean life and repair time, its
@@ -302,7 +303,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
         )}
       </div>
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
       {phase === "running" && !job && <p className="hint m-0" role="status">Working out what to improve…</p>}
 

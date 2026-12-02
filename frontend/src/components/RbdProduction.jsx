@@ -9,6 +9,7 @@ import { graphSignature } from "./RbdValidation.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import "./RbdProduction.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Production availability (#122), a section of the Calculator tab for a
 // diagram whose blocks carry capacities: the share of the demand the system
@@ -102,7 +103,7 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
           />
         </div>
       </div>
-      {state.error && !loading && <p className="error" role="alert">{state.error}</p>}
+      {state.error && !loading && <Callout tone="danger">{state.error}</Callout>}
       {p && (
         <div className={loading ? "rbd-production-body stale" : "rbd-production-body"}>
           <ResultSummary

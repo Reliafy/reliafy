@@ -7,7 +7,7 @@ The one warning that an answer lies outside the data behind it. Use it wherever 
 
 ## Look
 
-A caveat box: `warning-bg` with a `warning-border` edge and `warning-text` (the `.calc-warn` style), `radius-md`, 13/20 text. It starts with "!" so the tone isn't colour alone, and screen readers hear "Extrapolation:" first.
+A warning `Callout` (see [`Callout.md`](Callout.md)): `warning-bg` with a `warning-border` edge and `warning-text`, `radius-md`, 13/20 text, the round "!" glyph so the tone isn't colour alone. It is `role="note"`, and screen readers hear "Extrapolation:" first.
 
 ## Props
 

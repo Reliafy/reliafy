@@ -6,6 +6,7 @@ import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import { perUnit } from "../lifeResults.js";
 import { levelPct } from "../levels.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 // No failures in the data: nothing to fit, but a lower bound on life still
 // follows once the shape of the life distribution is assumed (the zero-failure
@@ -64,17 +65,17 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
           <span>Assumed shape β</span>
           <input type="text" inputMode="decimal" value={shape} aria-invalid={!shapeOk || undefined}
                  onChange={(e) => setShape(e.target.value)} />
-          {!shapeOk && <span className="combo-err" role="alert">Enter a shape above 0 (at most 20).</span>}
+          {!shapeOk && <InlineError as="span">Enter a shape above 0 (at most 20).</InlineError>}
         </label>
         <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={level} />
         <label className="calc-t">
           <span>Mission time{u ? ` (${u.trim()})` : ""}</span>
           <input type="text" inputMode="decimal" value={mission} placeholder="the longest run"
                  aria-invalid={!missionOk || undefined} onChange={(e) => setMission(e.target.value)} />
-          {!missionOk && <span className="combo-err" role="alert">Enter a time above 0, or leave it blank.</span>}
+          {!missionOk && <InlineError as="span">Enter a time above 0, or leave it blank.</InlineError>}
         </label>
       </div>
-      {state?.error && <p className="error">{state.error}</p>}
+      {state?.error && <Callout tone="danger">{state.error}</Callout>}
       {d && (
         <>
           <p className="zero-failure-answer">{d.answer}</p>

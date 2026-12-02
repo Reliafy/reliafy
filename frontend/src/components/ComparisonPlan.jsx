@@ -12,6 +12,7 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import { Checkbox } from "./ui/Controls.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
@@ -192,7 +193,7 @@ export default function ComparisonPlan() {
         </p>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {result && (
         <>
           <PlanAnswer kind="comparison" inputs={inputs} result={result} stats={stats} tone={tone} note={result.note || null} />

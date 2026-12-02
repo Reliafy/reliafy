@@ -9,6 +9,7 @@ import { unitInText } from "./unitText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -216,7 +217,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
           <Link to="/billing">Upgrade to Pro</Link>
         </div>
       )}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {c?.cost_note && <p className="hint m-0">{c.cost_note}</p>}
 
       {c && QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {

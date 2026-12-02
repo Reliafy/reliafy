@@ -114,7 +114,6 @@
   align-items: flex-start;
 }
 .cg-main { flex: 1; min-width: 0; }
-.cg-main > .error { margin-top: 0; }
 .cg-aside {
   flex: 0 0 248px;
   display: flex;
