@@ -140,10 +140,11 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retired:** `.rcm-toast` (rule for rule the same as `.undo-toast`), `.undo-toast` as its own class, `pred2-toast`, `rbd-tb-flash`, and their CSS. `toast.test.js` fails if any of them, or a new `*-toast` class, comes back.
 - **Size:** small.
 
-### 20. Segmented and toggle groups: `planned` (priority 2)
+### 20. Segmented and toggle groups: `done` (priority 2)
 
-- **Use:** `SegmentedControl` (existing; icons planned) to switch a view, `ChoiceChips` for a saved value from a few, `Switch` for a setting that applies at once, and `ChoiceTile` (planned, [`components/ChoiceTile.md`](components/ChoiceTile.md)) for a large choice with a line of explanation.
-- **Retire:** hand-built button groups in SignalsPanel, LibraryPages, DataModelPage, OutlineBits, TreeControlsMenu and TreePane (icons); the tile styles `option-tile`, `ds-choice`, `role-option`, `redundancy-choice`, `evidence-option`.
+- **Use:** `SegmentedControl` (existing; now with `icon`, `iconOnly`, `disabled` with a reason, and roving arrow keys) to switch a view, `ChoiceChips` for a saved value from a few, `Switch` for a setting that applies at once, and `ChoiceTile` (built, [`components/ChoiceTile.md`](components/ChoiceTile.md)) for a large choice with a line of explanation.
+- **Retired (December 2026):** the hand-built button groups in SignalsPanel, LibraryPages, DataModelPage, OutlineBits and TreePane's arrangement switch (all on `SegmentedControl`); TreeControlsMenu's own segment styles (its levels keep menu radio roles inside the ⋯ menu, with the `.seg` look); the tile styles `option-tile` (decision dialogs: `ChoiceChips`), `ds-choice`, `role-option`, `redundancy-choice` and `evidence-option` (all `ChoiceTile`), with their CSS. `guardChoices.test.js` fails if any comes back.
+- **Left, with reasons in the guard:** DatasetPicker's rows (rich list rows: the list job).
 - **Size:** small.
 
 ### 21. Fold and disclosure: `planned` (priority 5)

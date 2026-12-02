@@ -45,7 +45,7 @@ test("with graph access: the diagram, the table, the three views and the details
     .toBe(file.nodes.find((n) => n.caption === "Widget").id);
 
   // The table, and a kind's details from it.
-  await page.getByRole("button", { name: "Table", exact: true }).click();
+  await page.getByRole("radio", { name: "Table", exact: true }).click();
   const table = page.locator(".dm-table");
   await expect(table.locator("tbody tr")).toHaveCount(5);
   await expect(table.getByRole("row", { name: /Widget PART_OF Widget 60/ })).toBeVisible();
@@ -70,13 +70,13 @@ test("with graph access: the diagram, the table, the three views and the details
   await page.getByRole("searchbox").fill("");
 
   // What's designed: the design only, proposed ones marked.
-  await page.getByRole("button", { name: "What's designed" }).click();
+  await page.getByRole("radio", { name: "What's designed" }).click();
   await expect(table.getByRole("row", { name: /Box INSIDE Crate .*Proposed/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Shelf/ })).toHaveCount(0);
   await expect(page.getByText("Dashed: proposed, not yet decided.")).toBeVisible();
 
   // Both: what's not built yet and what's not in the design.
-  await page.getByRole("button", { name: "Both" }).click();
+  await page.getByRole("radio", { name: "Both" }).click();
   await expect(table.getByRole("row", { name: /Box INSIDE Crate .*Designed, not built yet/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Box ON Shelf .*Built, not in the design/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Widget INSIDE Box .*Built and designed/ })).toBeVisible();
@@ -85,7 +85,7 @@ test("with graph access: the diagram, the table, the three views and the details
   await expect(details.getByText("A big box, for moving boxes together.")).toBeVisible();
 
   // And the diagram of Both draws too.
-  await page.getByRole("button", { name: "Diagram", exact: true }).click();
+  await page.getByRole("radio", { name: "Diagram", exact: true }).click();
   await expect(page.locator(".dm-canvas")).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
   await expect(page.locator(".dm-canvas")).toHaveAttribute("aria-label", /5 kinds of thing and 7 connections/);
   await expectHealthy(page, problems, { label: "/data-model (stubbed)" });
@@ -94,8 +94,8 @@ test("with graph access: the diagram, the table, the three views and the details
 test("the graph not connected: the design still shows, and the reason is plain", async ({ page }) => {
   await stubGraph(page, { schemaStatus: 503 });
   await open(page, "/data-model");
-  await expect(page.getByRole("button", { name: "What's built" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "What's designed" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "What's built" })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: "What's designed" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("isn't connected on this server")).toBeVisible();
   await expect(page.locator(".dm-canvas")).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
 });
@@ -104,7 +104,7 @@ test("on a phone it opens on the table, with nothing wider than the screen", asy
   await page.setViewportSize({ width: 400, height: 860 });
   await stubGraph(page);
   await open(page, "/data-model");
-  await expect(page.getByRole("button", { name: "Table", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Table", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".dm-table tbody tr")).toHaveCount(5);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(wide).toBeLessThanOrEqual(0);

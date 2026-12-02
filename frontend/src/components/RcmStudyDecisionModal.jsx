@@ -3,6 +3,7 @@ import Modal from "./Modal.jsx";
 import EvidencePicker from "./RcmStudyEvidencePicker.jsx";
 import Select from "./Select.jsx";
 import Chip from "./ui/Chip.jsx";
+import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { saveErrorText } from "../confirm.js";
 import { INTERVAL_UNITS, NEEDS_INTERVAL, checkDecision, rememberUnit, startUnit } from "../decisionCheck.js";
 
@@ -111,67 +112,27 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
     >
       <div className="decision-step">
         <label className="field-label">1. Consequence of failure</label>
-        <div className="option-grid">
-          {options.consequences.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={"option-tile" + (consequence === c.id ? " selected" : "")}
-              aria-pressed={consequence === c.id}
-              onClick={() => setConsequence(c.id)}
-            >
-              <span className="option-title">{c.label}</span>
-            </button>
-          ))}
-        </div>
+        <ChoiceChips label="Consequence of failure" value={consequence} onChange={setConsequence}
+                     options={options.consequences.map((c) => ({ value: c.id, label: c.label }))} />
         {consequenceOpt && <p className="option-hint">{consequenceOpt.hint}</p>}
       </div>
 
       <div className="decision-step">
         <label className="field-label">2. Maintenance decision</label>
-        <div className="option-grid">
-          {orderedOutcomes.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              className={
-                "option-tile" +
-                (outcome === o.id ? " selected" : "") +
-                (suggested.includes(o.id) ? " suggested" : "")
-              }
-              aria-pressed={outcome === o.id}
-              onClick={() => {
-                setOutcome(o.id);
-                if (o.id !== "rtf") setRtfBasis(null);
-                setEvidenceId(null);
-              }}
-            >
-              <span className="option-title">
-                {o.label}
-                {suggested.includes(o.id) && <Chip tone="accent" style={{ marginLeft: 6 }}>Suggested</Chip>}
-              </span>
-            </button>
-          ))}
-        </div>
+        <ChoiceChips label="Maintenance decision" value={outcome}
+                     onChange={(v) => { setOutcome(v); if (v !== "rtf") setRtfBasis(null); setEvidenceId(null); }}
+                     options={orderedOutcomes.map((o) => ({
+                       value: o.id,
+                       label: <>{o.label}{suggested.includes(o.id) && <Chip tone="accent" style={{ marginLeft: 6 }}>Suggested</Chip>}</>,
+                     }))} />
         {outcomeOpt && <p className="option-hint">{outcomeOpt.hint}</p>}
       </div>
 
       {outcome === "rtf" && (
         <div className="decision-step">
           <label className="field-label">Why run-to-failure?</label>
-          <div className="option-grid">
-            {options.rtf_bases.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={"option-tile" + (rtfBasis === b.id ? " selected" : "")}
-                aria-pressed={rtfBasis === b.id}
-                onClick={() => { setRtfBasis(b.id); setEvidenceId(null); }}
-              >
-                <span className="option-title">{b.label}</span>
-              </button>
-            ))}
-          </div>
+          <ChoiceChips label="Why run-to-failure?" value={rtfBasis} onChange={(v) => { setRtfBasis(v); setEvidenceId(null); }}
+                       options={options.rtf_bases.map((b) => ({ value: b.id, label: b.label }))} />
           {rtfBasisOpt && <p className="option-hint">{rtfBasisOpt.hint}</p>}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Switch from "../components/ui/Switch.jsx";
+import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { Link } from "react-router-dom";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
@@ -168,22 +169,10 @@ function DataModel({ header, live, design }) {
       {header}
 
       <div className="dm-toolbar" role="toolbar" aria-label="Data model view">
-        <div className="seg seg-sm" role="group" aria-label="What to show">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" className={"seg-btn" + (view === v.id ? " active" : "")}
-              aria-pressed={view === v.id} disabled={!available(v.id)} title={why(v.id)} onClick={() => setView(v.id)}>
-              {v.label}
-            </button>
-          ))}
-        </div>
-        <div className="seg seg-sm" role="group" aria-label="Show as">
-          {[["diagram", "Diagram"], ["table", "Table"]].map(([id, label]) => (
-            <button key={id} type="button" className={"seg-btn" + (display === id ? " active" : "")}
-              aria-pressed={display === id} onClick={() => setDisplay(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl size="sm" label="What to show" value={view} onChange={setView}
+                          options={VIEWS.map((v) => ({ value: v.id, label: v.label, title: why(v.id), disabled: !available(v.id) }))} />
+        <SegmentedControl size="sm" label="Show as" value={display} onChange={setDisplay}
+                          options={[{ value: "diagram", label: "Diagram" }, { value: "table", label: "Table" }]} />
         <ListSearch value={query} onChange={setQuery} placeholder="Find a kind or connection" label="Find a kind or a connection"
                     onKeyDown={pickSearch} aria-describedby="dm-search-result" className="dm-search" />
         <Switch className="dm-check" checked={showCounts} onChange={setShowCounts} label="Show counts" ariaLabel="Show counts" />

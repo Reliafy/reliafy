@@ -5,8 +5,9 @@ import { STANDBY_KINDS, blankDraft, draftBody, draftFrom, draftProblems, setWord
 import { useConfirm } from "./ConfirmProvider.jsx";
 import TablePane from "./TablePane.jsx";
 import "./RedundancyPane.css";
-import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
+import ChoiceTile from "./ui/ChoiceTile.jsx";
 
 // Redundancy inside a position, in the Explorer's table area beside the tree (Derryn, 12 Nov 2026;
 // no modal): the positions inside it that back each other up, as sets. Each set is either "any k of
@@ -139,15 +140,15 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
                           </>} />
               ))}
             </fieldset>
-            <fieldset className="redundancy-mode">
-              <legend>How they back each other up</legend>
-              <Radio className="redundancy-choice" name="redundancy-mode" checked={draft.mode === "active"}
-                     onChange={() => edit({ ...draft, mode: "active" })}
-                     label={<span><b>Any of them can do the job</b> · all running at once</span>} />
-              <Radio className="redundancy-choice" name="redundancy-mode" checked={draft.mode === "standby"}
-                     onChange={() => edit({ ...draft, mode: "standby" })}
-                     label={<span><b>Duty and standby</b> · the others wait to take over</span>} />
-            </fieldset>
+            <div className="redundancy-mode">
+              <p className="redundancy-mode-h" id="redundancy-mode-h">How they back each other up</p>
+              <ChoiceTile size="sm" labelledBy="redundancy-mode-h" value={draft.mode}
+                          onChange={(mode) => edit({ ...draft, mode })}
+                          options={[
+                            { value: "active", title: "Any of them can do the job", body: "all running at once" },
+                            { value: "standby", title: "Duty and standby", body: "the others wait to take over" },
+                          ]} />
+            </div>
             <div className="redundancy-fields">
               <label className="redundancy-field">
                 <span>{draft.mode === "standby" ? "Running at once" : "Needed at once"}</span>

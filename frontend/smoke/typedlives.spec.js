@@ -72,7 +72,7 @@ test("New model › Enter parameters: an exponential takes its MTBF first and wa
   for (const [width, height] of [[400, 860], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await open(page, "/models/new");
-    await page.getByRole("button", { name: /Enter parameters/ }).click();
+    await page.getByRole("radio", { name: /Enter parameters/ }).click();
     await page.getByLabel("Model name").fill(`Avionics MTBF ${width} ${Date.now()}`);
     await choose(page.getByRole("combobox", { name: "Distribution" }), "exponential");
     await page.getByRole("combobox", { name: "Unit of the times" }).fill("flight hours");

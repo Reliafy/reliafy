@@ -46,7 +46,7 @@ test("data with covariates that change over time fits a covariate model", async 
 
   // The shared picker offers it for a non-repairable fit (not greyed).
   await open(page, "/models/new");
-  await page.getByRole("button", { name: /Fit to data/ }).click();
+  await page.getByRole("radio", { name: /Fit to data/ }).click();
   await page.getByRole("searchbox", { name: "Search datasets" }).fill("changing load");
   await expect(page.getByRole("radio", { name: /Pump bearings under changing load/ })).toBeEnabled();
 });
@@ -58,7 +58,7 @@ test("fit a new model from a saved dataset picked in the list", async ({ page, p
     { name: "Smoke saved lives", content: "hours,censored\n120,0\n340,0\n500,1\n610,0\n800,1\n" });
   try {
     await open(page, "/models/new");
-    await page.getByRole("button", { name: /Fit to data/ }).click();
+    await page.getByRole("radio", { name: /Fit to data/ }).click();
     await expect(page.getByRole("radio", { name: "Saved data" })).toHaveAttribute("aria-checked", "true");
     await page.getByRole("searchbox", { name: "Search datasets" }).fill("smoke saved");
     await page.getByRole("radio", { name: /Smoke saved lives/ }).click();
@@ -121,7 +121,7 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
 // that kind of model takes first, the rest greyed with what to fit them with instead.
 test("repairable, accelerated, degradation and condition-and-life flows share the saved-data list", async ({ page, problems }) => {
   await open(page, "/models/recurrent/new");
-  await page.getByRole("button", { name: /Fit to event data/ }).click();
+  await page.getByRole("radio", { name: /Fit to event data/ }).click();
   await page.getByRole("searchbox", { name: "Search datasets" }).fill("bearing fatigue");
   await expect(page.getByRole("radio", { name: /Bearing fatigue test/ }).first()).toBeDisabled();
   await expect(page.getByText(/fit a non-repairable model instead/).first()).toBeVisible();

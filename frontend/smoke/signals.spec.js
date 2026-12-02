@@ -95,13 +95,13 @@ test("view controls: orders, log scale, editable bands with levels, the storage 
   await expect(page.getByText(/Snapshots in this workspace/)).toBeVisible();
 
   // Orders and log: toggles that keep the chart drawn.
-  await spectrum.getByRole("button", { name: "Orders" }).click();
-  await expect(spectrum.getByRole("button", { name: "Orders" })).toHaveAttribute("aria-pressed", "true");
+  await spectrum.getByRole("radio", { name: "Orders" }).click();
+  await expect(spectrum.getByRole("radio", { name: "Orders" })).toHaveAttribute("aria-checked", "true");
   await expect(spectrum.getByText("Order (multiples of running speed)")).toBeVisible();
-  await spectrum.getByRole("button", { name: "Log" }).click();
+  await spectrum.getByRole("radio", { name: "Log" }).click();
   await expect(spectrum.getByText(/log scale/)).toBeVisible();
-  await spectrum.getByRole("button", { name: "Hz" }).click();
-  await spectrum.getByRole("button", { name: "Linear" }).click();
+  await spectrum.getByRole("radio", { name: "Hz" }).click();
+  await spectrum.getByRole("radio", { name: "Linear" }).click();
 
   // A band, then edit it: a warning and an alarm level and a new range.
   await spectrum.getByLabel("From (Hz)").fill("45");
@@ -143,7 +143,7 @@ test("a file with too many numbers is refused in plain words, and the controls f
   await page.getByLabel("Positions").getByText("Sig pump D", { exact: true }).click();
   const spectrum = page.getByRole("region", { name: "Spectrum" });
   await expect(spectrum).toBeVisible();
-  await expect(spectrum.getByRole("button", { name: "Orders" })).toBeVisible();
+  await expect(spectrum.getByRole("radio", { name: "Orders" })).toBeVisible();
   await page.getByRole("button", { name: "Add a snapshot from a file" }).click();
   const big = Array.from({ length: 260000 }, () => "0.1,0.2").join("\n");
   await page.locator('input[type="file"]').setInputFiles({ name: "big.csv", mimeType: "text/csv", buffer: Buffer.from(big) });

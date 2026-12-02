@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listModels, listStrategyAnalyses, listDegradationModels } from "../api.js";
-import { Radio } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
+import ChoiceTile from "./ui/ChoiceTile.jsx";
 
 const VERDICT_LABEL = {
   random: "random ✓",
@@ -71,19 +71,8 @@ export default function RcmStudyEvidencePicker({ expectedType, analysisKind, val
 
   return (
     <div className="evidence-picker">
-      {options.map((o) => (
-        <Radio
-          key={o.id}
-          className={"evidence-option" + (value === o.id ? " selected" : "")}
-          name="evidence"
-          checked={value === o.id}
-          onChange={() => onChange(o.id)}
-          label={<>
-            <span className="evidence-name">{o.label}</span>
-            <span className="evidence-meta">{o.meta}</span>
-          </>}
-        />
-      ))}
+      <ChoiceTile size="sm" label="Evidence" value={value} onChange={onChange}
+                  options={options.map((o) => ({ value: o.id, title: o.label, body: o.meta }))} />
     </div>
   );
 }

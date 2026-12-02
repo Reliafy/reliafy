@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import RowMenu from "./RowMenu.jsx";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ColumnFilter from "./ColumnFilter.jsx";
 import TreeControlsMenu from "./TreeControlsMenu.jsx";
 import { Chevron, Highlight, PinIcon } from "./OutlineBits.jsx";
@@ -284,62 +285,15 @@ function MoreButton({ r, open, onMenu }) {
   );
 }
 
-// Positions, Locations or Classes: the switch in the pane's heading (a radio
-// group: Tab reaches the one on, ← → move and choose, the way radios do). With
-// `locked` (the RCM and FME(C)A tabs are by position) it stays on show, greyed,
-// and says why, so the heading looks the same on every tab.
+// Positions, Locations or Classes: the switch in the pane's heading (the shared
+// SegmentedControl: Tab reaches the one on, ← → move and choose). With `locked`
+// (the RCM and FME(C)A tabs are by position) it stays on show, greyed, and says
+// why, so the heading looks the same on every tab.
 export function ArrangeSwitch({ value, options, onChange, locked = null }) {
-  const group = useRef(null);
-  const choose = (v) => {
-    if (locked || v === value) return;
-    onChange(v);
-  };
-  const onKeyDown = (e) => {
-    const i = options.findIndex((o) => o.value === value);
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step || locked) return;
-    e.preventDefault();
-    const next = options[(i + step + options.length) % options.length];
-    choose(next.value);
-    // The switch stays in the page as the address changes: the focus follows the choice.
-    setTimeout(() => group.current?.querySelector(`[data-value="${next.value}"]`)?.focus(), 0);
-  };
   return (
-    <div ref={group} className={"tp-arrange" + (locked ? " is-off" : "")} role="radiogroup" aria-label="Arrange by"
-         aria-disabled={locked ? "true" : undefined} title={locked || undefined} onKeyDown={onKeyDown}>
-      {options.map((o) => {
-        const on = o.value === value;
-        // Its label, or (a narrow tree pane: AssetExplorer.css) its icon, with the label in its name and tooltip.
-        return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} data-value={o.value}
-                  tabIndex={on ? 0 : -1} className={"tp-arrange-btn" + (on ? " on" : "")}
-                  aria-disabled={locked && !on ? "true" : undefined} aria-label={o.label}
-                  title={locked ? `${o.label}. ${locked}` : `${o.label}: ${o.title}`} onClick={() => choose(o.value)}>
-            <ArrangeIcon value={o.value} />
-            <span className="tp-arrange-lbl">{o.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// The switch's icons, shown in place of the labels where the tree pane is
-// narrow: a tree of boxes (what each position does, inside what), a map pin
-// (where things are) and a tag (what kind of thing is fitted).
-function ArrangeIcon({ value }) {
-  return (
-    <svg className="tp-arrange-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none"
-         stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      {value === "locations" ? (
-        <><path d="M8 14.5s4.5-4.2 4.5-7.8a4.5 4.5 0 0 0-9 0c0 3.6 4.5 7.8 4.5 7.8Z" /><circle cx="8" cy="6.6" r="1.6" /></>
-      ) : value === "classes" ? (
-        <><path d="M2.5 8.2V3.5a1 1 0 0 1 1-1h4.7a1 1 0 0 1 .7.3l4.8 4.8a1 1 0 0 1 0 1.4l-4.7 4.7a1 1 0 0 1-1.4 0L2.8 8.9a1 1 0 0 1-.3-.7z" /><circle cx="5.6" cy="5.6" r="0.9" /></>
-      ) : (
-        <><rect x="5.5" y="1.5" width="5" height="3.5" rx="0.8" /><rect x="1.5" y="11" width="5" height="3.5" rx="0.8" />
-          <rect x="9.5" y="11" width="5" height="3.5" rx="0.8" /><path d="M8 5v3M4 11V8h8v3" /></>
-      )}
-    </svg>
+    <SegmentedControl size="sm" className="tp-arrange" label="Arrange by" value={value} disabled={locked || false}
+                      onChange={(v) => { if (v !== value) onChange(v); }}
+                      options={options.map((o) => ({ value: o.value, label: o.label, title: `${o.label}: ${o.title}` }))} />
   );
 }
 

@@ -875,7 +875,7 @@ async function main() {
         await m.getByRole("button", { name: /Fixed-interval replacement/ }).click(); await wait(800);
         await m.getByPlaceholder("e.g. Replace brake pads").fill("Replace the gearbox input bearing");
         await m.getByPlaceholder("Interval").fill("580");
-        await m.locator(".evidence-option", { hasText: /Bearing preventive replacement/ }).click(); await wait(500);
+        await m.locator(".choice-tile", { hasText: /Bearing preventive replacement/ }).click(); await wait(500);
       } },
     // --- Maintainability prediction: a saved one (the fixture's pump skid) ---
     { file: "mp-01-result.png", url: `/maintainability/${fx.maintainabilityId}`, settle: 1500 },

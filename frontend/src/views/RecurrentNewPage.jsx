@@ -3,6 +3,7 @@ import { DataSourceStep } from "../components/DatasetPicker.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Select from "../components/Select.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
+import ChoiceTile from "../components/ui/ChoiceTile.jsx";
 import { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -418,22 +419,15 @@ export default function RecurrentNewPage() {
 
       {mode === null && (
         <div className="card">
-          <div className="ds-choose">
-            <button className="ds-choice" onClick={() => setMode("data")}>
-              <span className="ds-choice-h">Fit to event data</span>
-              <span className="ds-choice-b">
-                Upload or pick a saved dataset of a repairable fleet's failure history —
-                fit an MCF and a growth model with confidence bounds, trend tests and a goodness-of-fit test.
-              </span>
-            </button>
-            <button className="ds-choice" onClick={() => setMode("params")}>
-              <span className="ds-choice-h">From parameters</span>
-              <span className="ds-choice-b">
-                No data — enter a growth model's parameters (α, β) directly. A simple model
-                for reliability-growth planning and repair-vs-replace decisions.
-              </span>
-            </button>
-          </div>
+          <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null} onChange={setMode}
+                      options={[
+                        { value: "data", title: "Fit to event data",
+                          body: "Upload or pick a saved dataset of a repairable fleet's failure history — fit an MCF and a growth "
+                            + "model with confidence bounds, trend tests and a goodness-of-fit test." },
+                        { value: "params", title: "From parameters",
+                          body: "No data — enter a growth model's parameters (α, β) directly. A simple model for "
+                            + "reliability-growth planning and repair-vs-replace decisions." },
+                      ]} />
         </div>
       )}
 

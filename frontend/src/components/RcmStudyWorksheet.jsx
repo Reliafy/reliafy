@@ -6,7 +6,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Chevron, Highlight, LevelButtons } from "./OutlineBits.jsx";
 import useOutlineNav from "./useOutlineNav.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { ancestorsOf, depthOf, filterOpen, flatten, levelSet, visiblePick } from "../outlineTree.js";
+import { ancestorsOf, depthOf, filterOpen, flatten, levelSet, openLevel, visiblePick } from "../outlineTree.js";
 import {
   CHIPS, COLUMN, COLUMNS, CONSEQUENCE_LABEL, DEFAULT_COLUMNS, FUNCTION_MAX, FUNCTION_NUDGE, LEVELS, LEVEL_OF, NAME_COLUMN, functionCount,
   addNode, belowDecisionText, belowOf, belowPending, buildRcmDisplay, phoneLine, consequenceWords, checkCounts, checkValue, chipCounts, clampCol, computeFilter, decisionText, insideWords,
@@ -740,12 +740,13 @@ export default function RcmStudyWorksheet({
     onCommit: commit, onCancel: () => setEditing(null), onDecision,
   });
 
+  const levelList = Array.from({ length: Math.min(depth, LEVELS.length) }, (_, i) => i + 1);
   return (
     <div className={"rsw" + (phone ? " phone" : "") + (prefs.density === "compact" ? " compact" : "")}>
       <div className="rsw-bar">
         <ListSearch value={query} onChange={setQuery} className="rsw-filter"
                     placeholder="Filter: description, effects, task, notes" label="Filter the worksheet" />
-        <LevelButtons levels={Array.from({ length: Math.min(depth, LEVELS.length) }, (_, i) => i + 1)}
+        <LevelButtons levels={levelList} value={openLevel(display, shownOpen, levelList, filter?.keep)}
                       names={LEVELS.map((l) => l.plural)} onLevel={setLevel} onCloseAll={() => setOpen(new Set())}
                       className="tp-levels rsw-levels" />
         <div className="rsw-tools">

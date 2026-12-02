@@ -18,8 +18,6 @@
 .lib-actions-col .lib-why { text-align: right; }
 @media (max-width: 720px) { .lib-actions-col { align-items: flex-start; } .lib-actions-col .lib-why { text-align: left; } }
 .lib-record { display: flex; flex-direction: column; gap: var(--space-3); }
-.lib-picker { display: flex; flex-direction: column; gap: var(--space-2); }
-.evidence-option.off { opacity: 0.6; }
 /* "Yours" and "Published" in sentence case, as every other list's sections. */
 .lib-section { font-size: var(--fs-14); font-weight: 600; color: var(--text-secondary); margin: var(--space-4) 0 var(--space-2); }
 .lib-notes { white-space: pre-wrap; }
@@ -29,7 +27,6 @@
 .lib-formula code { white-space: normal; overflow-wrap: anywhere; }
 .lib-h3 { font-size: var(--fs-16); margin: var(--space-4) 0 var(--space-1-5); }
 .lib-cov-mode + .lib-cov-mode { border-top: 1px solid var(--border-subtle); }
-.lib-view { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 /* Libraries (Libraries.jsx, PublicLibraryPage.jsx, components/LibraryEntries.jsx): the cards, a
    library's about block, its entries (each opening in place) and the Sharing panel. */

@@ -132,7 +132,7 @@ test("no evidence linked: no warnings, no Evidence check column; the column come
   const dialog = page.getByRole("dialog", { name: "Link evidence" });
   await expect(dialog).toBeVisible();
   // Only the picker: none of the decision's questions.
-  await expect(dialog.getByRole("button", { name: "Evident" })).toHaveCount(0);
+  await expect(dialog.getByRole("radio", { name: "Evident" })).toHaveCount(0);
   await expect(dialog.getByRole("radiogroup", { name: "Which task is worth doing?" })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: /^Decision/ })).toHaveCount(0);
   await page.keyboard.press("Escape");

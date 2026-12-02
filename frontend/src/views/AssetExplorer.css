@@ -87,38 +87,9 @@
    the menu rail's toggle has the "sidebar" glyph, the tree its chevrons, so
    the two controls are told apart. */
 
-/* Positions or Locations (ArrangeSwitch): a two-way switch in the heading,
-   the one on filled. Greyed where the tab is by position (it says why). */
-.tp-arrange {
-  display: inline-flex;
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--bg-surface);
-}
-.tp .tp-arrange button.tp-arrange-btn {
-  min-height: 0;
-  height: 100%;
-  padding: 0 var(--space-2);
-  border: none;
-  border-left: 1px solid var(--border);
-  border-radius: 0;
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  box-shadow: none;
-  font-size: var(--fs-13);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.tp .tp-arrange button.tp-arrange-btn:first-child { border-left: none; }
-.tp .tp-arrange button.tp-arrange-btn:hover:not(.on):not([aria-disabled="true"]) { background: var(--accent-wash); color: var(--text); }
-.tp .tp-arrange button.tp-arrange-btn.on { background: var(--accent-subtle); color: var(--accent-text); font-weight: 600; }
-.tp .tp-arrange button.tp-arrange-btn:focus-visible { outline-offset: -2px; }
-.tp-arrange.is-off { opacity: 0.55; }
-/* The icons stand in for the labels where the tree pane is narrow (below). */
-.tp-arrange-ico { display: none; flex: none; }
-.tp .tp-arrange.is-off button.tp-arrange-btn { cursor: default; }
+/* Positions, Locations or Classes (ArrangeSwitch): the shared SegmentedControl,
+   compact, its words kept on one line in the heading. */
+.tp .tp-arrange .seg-btn { white-space: nowrap; overflow-wrap: normal; }
 
 /* The search line: the filter box, then the ⋯ menu beside it. */
 .tp-search-row {
@@ -625,7 +596,7 @@ button.rw-cklink {
    "Classes", and a second line cost the RCM tab a row at 1280x720). */
 .tt-cell { container: ttcell / inline-size; }
 @container ttcell (max-width: 420px) {
-  .tp .tp-arrange button.tp-arrange-btn { padding: 0 var(--space-1-5); font-size: var(--fs-12); }
+  .tp .tp-arrange .seg-btn { padding: 0 var(--space-1-5); font-size: var(--fs-12); }
 }
 
 .tt-headslot {
@@ -1121,35 +1092,8 @@ button.rw-cklink {
   color: var(--text-secondary);
 }
 .tm-note { margin: 0; padding: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
-.tm-seg {
-  display: flex;
-  margin: 0 var(--space-1) var(--space-0-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.tm-menu button.tm-seg-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 30px;
-  padding: 0 var(--space-1);
-  border: none;
-  border-left: 1px solid var(--border);
-  border-radius: 0;
-  background: var(--bg-surface);
-  color: var(--text);
-  box-shadow: none;
-  font-size: var(--fs-13);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  justify-content: center;
-  text-align: center;
-}
-.tm-menu button.tm-seg-btn:first-child { border-left: none; }
-.tm-menu button.tm-seg-btn:hover:not(:disabled) { background: var(--accent-wash); color: var(--text); }
-.tm-menu button.tm-seg-btn.on { background: var(--accent-subtle); color: var(--accent-text); font-weight: 600; }
+/* The levels: the shared segmented look (.seg), inside the menu as menu radios. */
+.tm-menu .tm-seg { width: auto; margin: 0 var(--space-1) var(--space-0-5); }
 .tm-menu .tm-item { display: flex; align-items: center; gap: var(--space-2); min-height: 30px; }
 .tm-menu .tm-item.on { font-weight: 600; }
 .tm-tick {
@@ -1169,16 +1113,14 @@ button.rw-cklink {
 .tm-menu .tm-reset { flex: 1 1 auto; min-width: 0; color: var(--accent-text); font-weight: 600; }
 .tm-menu .tm-done { flex: none; width: auto; margin-left: auto; justify-content: center; font-weight: 600; }
 .tm-menu button:focus-visible { outline-offset: -2px; }
-.tm-menu button.tm-seg-btn:focus-visible { outline-offset: -3px; }
 @media (max-width: 720px), (hover: none) {
-  .tm-menu button.tm-seg-btn, .tm-menu .tm-item { min-height: 40px; }
+  .tm-menu .tm-item { min-height: 40px; }
   .tx.phone .tp button.tm-trigger { min-width: 44px; height: 44px; }
 }
 /* A phone: the heading's switch and the search line's ⋯ are 44 px targets;
    the add row is as tall as the rows (44 px). */
 @media (max-width: 720px) {
-  .tx.phone .tp-arrange { height: auto; }
-  .tx.phone .tp .tp-arrange button.tp-arrange-btn { height: 44px; min-width: 44px; padding: 0 var(--space-3); font-size: var(--fs-14); }
+  .tx.phone .tp .tp-arrange .seg-btn { min-height: var(--control-touch); min-width: 44px; padding: 0 var(--space-3); font-size: var(--fs-14); }
   .tx.phone .tp button:is(.tp-addrow, .tp-addrow-several) { font-size: var(--fs-14); padding-left: 40px; }
   .tx.phone .tp button.tp-addrow-several { padding: 0 var(--space-3); }
 }

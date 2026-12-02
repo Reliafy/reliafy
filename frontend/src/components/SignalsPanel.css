@@ -302,36 +302,11 @@
   margin: var(--space-1) 0 var(--space-1-5);
 }
 
-.sg-seg {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.sg-seg button {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  padding: var(--space-1) var(--space-3);
-  min-height: 30px;
-  font-size: var(--fs-13);
-}
-
-.sg-seg button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--text-on-fill);
-}
-
 .sg-settings {
   margin-top: var(--space-2);
   font-size: var(--fs-13);
 }
 
-@media (max-width: 720px) {
-  .sg-seg button { min-height: 40px; padding: var(--space-1-5) var(--space-3); }
-}
 
 .sg-rowact {
   white-space: nowrap;

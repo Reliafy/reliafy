@@ -5,6 +5,7 @@ import EvidencePicker from "./EvidencePicker.jsx";
 import Select from "./Select.jsx";
 import TaskChoice from "./TaskChoice.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
+import Button from "./ui/Button.jsx";
 import { FOUND_EMPTY, ROLE, findsSomething } from "../rcmWorksheet.js";
 import { workspaceCurrency } from "../money.js";
 import { decisionExtrasCheck } from "../decisionCheck.js";
@@ -13,7 +14,6 @@ import { decisionExtrasCheck } from "../decisionCheck.js";
 const LINKED_ONLY = new Set(["report", "working"]);
 
 // The chosen tile's ✓, so the choice isn't shown by colour alone (not part of its name).
-const Tick = () => <span className="choice-tick" aria-hidden="true">✓ </span>;
 import { saveErrorText } from "../confirm.js";
 import {
   DEFAULT_OUTCOMES, INTERVAL_UNITS, NEEDS_INTERVAL, SCHEDULED, TASK_ORDER, analysisKindOf, checkDecision, combineChoices,
@@ -242,14 +242,9 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
     >
       <div className="decision-step">
         <label className="field-label" id={`${id}-q1`}>1. Would the crew notice the failure on its own?</label>
-        <div className="option-grid" role="group" aria-labelledby={`${id}-q1`}>
-          {evidentHidden.map((c) => (
-            <button key={c.id} type="button" className={"option-tile" + (hiddenKey === c.id ? " selected" : "")}
-                    aria-pressed={hiddenKey === c.id} onClick={() => setHidden(c.id === "hidden")}>
-              <span className="option-title">{hiddenKey === c.id && <Tick />}{c.label}</span>
-            </button>
-          ))}
-        </div>
+        <ChoiceChips label="Would the crew notice the failure on its own?" value={hiddenKey}
+                     onChange={(v) => setHidden(v === "hidden")}
+                     options={evidentHidden.map((c) => ({ value: c.id, label: c.label }))} />
         {hiddenOpt && <p className="option-hint">{hiddenOpt.hint}</p>}
       </div>
 
@@ -257,19 +252,9 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
         <label className="field-label" id={`${id}-q2`}>
           {hidden ? "2. What would the multiple failure do?" : "2. Consequence of failure"}
         </label>
-        <div className="option-grid" role="group" aria-labelledby={`${id}-q2`}>
-          {options.consequences.filter((c) => c.id !== "hidden").map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={"option-tile" + (consequence === c.id ? " selected" : "")}
-              aria-pressed={consequence === c.id}
-              onClick={() => setConsequence(c.id)}
-            >
-              <span className="option-title">{consequence === c.id && <Tick />}{c.label}</span>
-            </button>
-          ))}
-        </div>
+        <ChoiceChips label={hidden ? "What would the multiple failure do?" : "Consequence of failure"} value={consequence}
+                     onChange={setConsequence}
+                     options={options.consequences.filter((c) => c.id !== "hidden").map((c) => ({ value: c.id, label: c.label }))} />
         <p className="option-hint">
           {consequenceOpt
             ? [consequenceOpt.hint, consequenceOpt.worth_doing].filter(Boolean).join(" ")
@@ -392,11 +377,11 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
             {choices.map((c) => {
               const n = chosen.filter((x) => x === c.id).length;
               return (
-                <button key={c.id} type="button" className="option-tile" disabled={!c.allowed}
+                <Button key={c.id} variant="secondary" size="sm" disabled={!c.allowed}
                         title={c.allowed ? undefined : c.why || "Can't be combined with the tasks chosen: one redesign at most."}
                         onClick={() => addExtra(c.id)}>
-                  <span className="option-title">+ {labelOf(c.id)}{n ? <span className="muted-line"> ({n} added)</span> : null}</span>
-                </button>
+                  + {labelOf(c.id)}{n ? <span className="muted-line"> ({n} added)</span> : null}
+                </Button>
               );
             })}
           </div>

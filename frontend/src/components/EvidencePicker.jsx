@@ -8,7 +8,8 @@ import { EVIDENCE_KIND_LABEL, evidenceKinds, startKind } from "../rcmWorksheet.j
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field from "./ui/Field.jsx";
-import { Radio, TextInput } from "./ui/Controls.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import ChoiceTile from "./ui/ChoiceTile.jsx";
 import Button from "./ui/Button.jsx";
 import Select from "./Select.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -140,7 +141,7 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
 
   const typeOf = (k) => (k === "model" ? expectedType : k);
   const optType = (o) => o.type || typeOf(shown);
-  const isChosen = (o) => !!value && value.id === o.id && value.type === optType(o);
+  const optKey = (o) => `${optType(o)}:${o.id}`;
   const empty = {
     model: {
       model: "non-repairable models (fit one under Models)",
@@ -164,20 +165,10 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
         <FoundEvidence positionId={positionId} modeId={modeId} value={value} onChange={onChange} group={group} />
       ) : list === null ? <Loading inline as="p" label="Loading evidence options…" />
         : list.length === 0 ? <p className="muted-line">No {empty}</p> : (
-          <div className="evidence-picker" role="radiogroup" aria-label={EVIDENCE_KIND_LABEL[shown]}>
-            {list.map((o) => (
-              <Radio
-                key={`${optType(o)}:${o.id}`}
-                className={"evidence-option" + (isChosen(o) ? " selected" : "")}
-                name={`evidence-${group}`}
-                checked={isChosen(o)}
-                onChange={() => onChange({ type: optType(o), id: o.id })}
-                label={<>
-                  <span className="evidence-name">{o.label}</span>
-                  <span className="evidence-meta">{o.meta}</span>
-                </>}
-              />
-            ))}
+          <div className="evidence-picker">
+            <ChoiceTile size="sm" label={EVIDENCE_KIND_LABEL[shown]} value={value ? `${value.type}:${value.id}` : null}
+                        onChange={(k) => { const o = list.find((x) => optKey(x) === k); onChange({ type: optType(o), id: o.id }); }}
+                        options={list.map((o) => ({ value: optKey(o), title: o.label, body: o.meta }))} />
           </div>
         )}
       {value && (
@@ -209,6 +200,7 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
   const groups = groupByScope(shown);
   const chosen = (c) => !!value && value.type === c.type && value.id === c.id;
   const pick = (c) => onChange(evidenceBody({ type: c.type, id: c.id, window: c.window || null }));
+  const foundKey = value ? `${value.type}:${value.id}` : null;
   const picked = (data?.candidates || []).find(chosen) || null;
   const windowed = picked && picked.type === "history";
   const setWindow = (since, until) => onChange(evidenceBody({ ...value, window: windowFrom(since, until) }));
@@ -241,20 +233,13 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
             ? "Nothing matches the search: clear it or choose every kind."
             : "Nothing on record here yet: fit a model, save an analysis, record failures or readings, or file a failure report."}</p>
         ) : (
-          <div className="evidence-picker" role="radiogroup" aria-label="Evidence found here">
-            {groups.map((g) => (
-              <div key={g.scope} className="evidence-group" role="group" aria-label={g.words}>
-                <p className="evidence-group-head">{g.words}</p>
-                {g.items.map((c) => (
-                  <Radio key={`${c.type}:${c.id}`} className={"evidence-option" + (chosen(c) ? " selected" : "")}
-                         name={`evidence-${group}`} checked={chosen(c)} onChange={() => pick(c)}
-                         label={<>
-                           <span className="evidence-name">{c.label}</span>
-                           <span className="evidence-meta">{c.meta}</span>
-                         </>} />
-                ))}
-              </div>
-            ))}
+          <div className="evidence-picker">
+            <ChoiceTile size="sm" label="Evidence found here" value={foundKey}
+                        onChange={(k) => pick(groups.flatMap((g) => g.items).find((c) => `${c.type}:${c.id}` === k))}
+                        groups={groups.map((g) => ({
+                          title: g.words,
+                          options: g.items.map((c) => ({ value: `${c.type}:${c.id}`, title: c.label, body: c.meta })),
+                        }))} />
           </div>
         )}
       {windowed && (

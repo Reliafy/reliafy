@@ -4,7 +4,7 @@ import { useRoles } from "../RolesProvider.jsx";
 import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import ChoiceTile from "./ui/ChoiceTile.jsx";
 
 const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -12,24 +12,12 @@ const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]
 // primary role. `value` and `onChange` carry the role ids.
 export default function RolePicker({ value, onChange, disabled = false }) {
   return (
-    <div className="role-picker" role="group" aria-label="What do you do?">
-      {ROLES.map((r) => {
-        const at = value.indexOf(r.id);
-        return (
-          <Checkbox
-            key={r.id}
-            className={"role-option" + (at >= 0 ? " on" : "")}
-            checked={at >= 0}
-            disabled={disabled}
-            onChange={() => onChange(at >= 0 ? value.filter((x) => x !== r.id) : [...value, r.id])}
-            label={<>
-              <span className="role-option-label">{r.label}</span>
-              {at === 0 && value.length > 1 && <Chip tone="accent">Primary</Chip>}
-            </>}
-          />
-        );
-      })}
-    </div>
+    <ChoiceTile multiple size="sm" columns="auto" className="role-picker" label="What do you do?" value={value}
+                onChange={onChange} disabled={disabled}
+                options={ROLES.map((r) => ({
+                  value: r.id, title: r.label,
+                  badge: value[0] === r.id && value.length > 1 ? <Chip tone="accent">Primary</Chip> : null,
+                }))} />
   );
 }
 

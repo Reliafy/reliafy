@@ -73,12 +73,12 @@ test("the worksheet: levels, open and close, filter, chips and columns", async (
   await expect(fn.getByText("1 to decide")).toBeVisible();
   await expect(grid(page).getByRole("columnheader", { name: /Decision/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "Open to level 1" }).click();
+  await page.getByRole("radio", { name: "Open to level 1" }).click();
   await expect(row(page, "No flow at all")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open to level 2" }).click();
+  await page.getByRole("radio", { name: "Open to level 2" }).click();
   await expect(row(page, "No flow at all")).toBeVisible();
   await expect(row(page, "Impeller worn")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open everything" }).click();
+  await page.getByRole("radio", { name: "Open everything" }).click();
   await expect(row(page, "Impeller worn")).toBeVisible();
 
   // The arrow keys close and open, and move to the parent.
@@ -161,8 +161,8 @@ test("editing from the worksheet: the panel, a cell in place, the decision dialo
   // "To decide" opens the decision dialog.
   await row(page, "Impeller worn").getByRole("button", { name: "To decide" }).click();
   const dialog = page.locator(".decision-modal");
-  await dialog.getByRole("button", { name: /^Run-to-failure/ }).click();
-  await dialog.getByRole("button", { name: /^Failures are random/ }).click();
+  await dialog.getByRole("radio", { name: /^Run-to-failure/ }).click();
+  await dialog.getByRole("radio", { name: /^Failures are random/ }).click();
   await dialog.getByRole("button", { name: "Apply" }).click();
   await expect(row(page, "Impeller worn").getByText("Run-to-failure (random)")).toBeVisible();
 
@@ -230,7 +230,7 @@ test("a study of about 2,000 rows opens quickly and draws only what's on screen"
   await expect(row(page, "Failure 1.1: line 1 stops")).toBeVisible();
   await expect(row(page, "Mode 1.1.1:")).toHaveCount(0);
   const before = await page.evaluate(() => performance.now());
-  await page.getByRole("button", { name: "Open everything" }).click();
+  await page.getByRole("radio", { name: "Open everything" }).click();
   await expect(row(page, "Mode 1.1.1:")).toBeVisible();
   const expandAll = await page.evaluate((t) => performance.now() - t, before);
   const drawn = await grid(page).locator('[role="row"][data-key]').count();

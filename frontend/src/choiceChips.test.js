@@ -23,3 +23,18 @@ test("Tab lands on the chosen chip, else the first", () => {
   assert.equal(chipTabStop(opts, "b"), 1);
   assert.equal(chipTabStop(opts, ""), 0);
 });
+
+test("SegmentedControl and ChoiceTile: the arrows skip disabled options and go round the ends", async () => {
+  const { choiceStep, choiceTabStop, choiceToggle } = await import("./choiceChips.js");
+  const opts = [{ value: "a" }, { value: "b", disabled: true }, { value: "c" }];
+  assert.equal(choiceStep(opts, 0, "ArrowRight"), 2);
+  assert.equal(choiceStep(opts, 2, "ArrowRight"), 0);
+  assert.equal(choiceStep(opts, 0, "ArrowLeft"), 2);
+  assert.equal(choiceStep(opts, 0, "Enter"), null);
+  assert.equal(choiceStep([{ value: "a" }, { value: "b", disabled: true }], 0, "ArrowDown"), null);
+  assert.equal(choiceTabStop(opts, "c"), 2);
+  assert.equal(choiceTabStop(opts, "b"), 0);
+  assert.equal(choiceTabStop([{ value: "a", disabled: true }, { value: "b" }], null), 1);
+  assert.deepEqual(choiceToggle(["x"], "y"), ["x", "y"]);
+  assert.deepEqual(choiceToggle(["x", "y"], "x"), ["y"]);
+});
