@@ -107,12 +107,17 @@ test("Import maintenance plan… is a position's only: a location has no tasks o
 test("the Maintenance tab opens the shared import in plan mode, and says how many tasks it added", () => {
   const src = readFileSync(new URL("./views/AssetExplorer.jsx", import.meta.url), "utf8");
   assert.match(src, /id === "maint-import-plan"\) return setSheetFor\(\{ id: r\.key, name: r\.ref\.name, mode: "plan" \}\)/);
-  assert.match(src, /<RcmImportModal position=\{sheetFor\} mode=\{sheetFor\.mode \|\| "rcm"\}/);
+  assert.match(src, /<RcmImportPane[^>]*position=\{sheetFor\} mode=\{sheetFor\.mode \|\| "rcm"\}/);
   assert.match(src, /pos\.mode === "plan"\) \{\s*ptasks\.load\(\);\s*say\(planImportedText\(/);
   // The RCM tab keeps Import worksheet… (the FMEA / RCM worksheet), in the RCM mode.
   assert.match(src, /id: "import-sheet", label: "Import worksheet…", onSelect: \(\) => setSheetFor\(\{ id: posRow\.key, name: posRow\.ref\.name \}\)/);
-  const modal = readFileSync(new URL("./components/RcmImportModal.jsx", import.meta.url), "utf8");
-  assert.match(modal, /Import maintenance plan onto/);
+  const modal = readFileSync(new URL("./components/RcmImportPane.jsx", import.meta.url), "utf8");
+  assert.match(modal, /"Import a maintenance plan"/);
+  // It opens in the table area, the tree beside it (a pane, not a dialog), on the tab it belongs to.
+  assert.match(src, /const importOn = !!sheetFor && \(sheetFor\.mode === "plan" \? tasksOn : rcmOn\)/);
+  assert.match(src, /missionsLanding \|\| importOn\) && !phone/);
+  assert.doesNotMatch(modal, /<FormModal|<Modal\b/);
+  assert.match(modal, /<ImportPane title=\{plan \? "Import a maintenance plan" : "Import a worksheet"\} subject=\{position\.name\}/);
   // A plan maps a task's columns only, with no consequence or decision values to map.
   assert.match(modal, /plan \? planFields\(table\?\.fields\)/);
   assert.match(modal, /\{preview && !plan && \(\s*<>\s*<ValueMap/);

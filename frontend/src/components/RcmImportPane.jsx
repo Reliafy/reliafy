@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import FormModal from "./ui/FormModal.jsx";
+import ImportPane from "./ImportPane.jsx";
 import Select from "./Select.jsx";
 import ExcelSheetPicker, { useExcelInspection } from "./ExcelSheetPicker.jsx";
 import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
@@ -28,7 +28,8 @@ const OUTCOMES = [
 ];
 
 // Import an FMEA / RCM worksheet onto a position's RCM (``position``: {id,
-// name}): pick the file (Excel, or CSV: no sheet to pick), the sheet and
+// name}), in the Explorer's table area with the tree beside it (ImportPane: a
+// TablePane, not a dialog; ``phone``: it takes the screen). Pick the file (Excel, or CSV: no sheet to pick), the sheet and
 // header row, map columns (function / functional failure / failure mode /
 // effects / consequence / decision…), check how consequence and decision
 // values map onto Reliafy's categories, then add it. The preview says what it
@@ -39,7 +40,9 @@ const OUTCOMES = [
 // Interval and its unit, task type, Task ID, trade, labour hours) and each row
 // becomes a task on the position: no functions, failures, consequences or
 // decision values (rcmImport.js planFields).
-export default function RcmImportModal({ position, onClose, onImported, mode = "rcm" }) {
+// ``dirtyRef``: set while closing would lose something (a file chosen), so the
+// Explorer asks before another tab takes the pane away.
+export default function RcmImportPane({ position, onClose, onImported, mode = "rcm", phone = false, dirtyRef = null }) {
   const plan = mode === "plan";
   const fileRef = useRef(null);
   const [file, setFile] = useState(null);
@@ -56,9 +59,14 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
   const [preview, setPreview] = useState(null);
   const [previewError, setPreviewError] = useState(null);
   // A CSV read straight after it's picked (no sheet to choose): its wait and any failure show
-  // in the file step. The steps' own sends (Next, Add) are FormModal's.
+  // in the file step. The steps' own sends (Next, Add) are ImportPane's.
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState(null);
+
+  useEffect(() => {
+    if (dirtyRef) dirtyRef.current = !!file;
+  }, [file, dirtyRef]);
+  useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, [dirtyRef]);
 
   useEffect(() => {
     const first = inspection?.sheets?.find((s) => s.rows > 0) || inspection?.sheets?.[0];
@@ -130,7 +138,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
   const summary = preview ? (plan ? planSummary(preview.counts) : importSummary(preview.counts)) : null;
   const canImport = !!(ready && preview && preview.ok && !summary.nothing);
 
-  // Each step's footer, from FormModal: Cancel, Back (past the file), and the step's own action;
+  // Each step's footer (FormModal's, in ImportPane): Cancel, Back (past the file), and the step's own action;
   // a greyed action says why, and the last step says what it adds (the full preview is above,
   // maybe out of view).
   const steps = {
@@ -164,17 +172,17 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
   const at = steps[step];
 
   return (
-    <FormModal title={plan ? `Import maintenance plan onto “${clip(position.name)}”` : `Import a worksheet onto “${clip(position.name)}”`}
-               className="modal-xl rcm-import" onClose={onClose} {...at}>
+    <ImportPane title={plan ? "Import a maintenance plan" : "Import a worksheet"} subject={position.name}
+                phone={phone} dirty={!!file} step={step} className="rcm-import" onClose={onClose} {...at}>
       {step === "file" && (
         <div className="fit-step">
           {plan ? (
             <>
-              <p className="text-muted mt-0">
+              <p className="text-muted import-pane-intro">
                 The maintenance plan you have, one task per row — columns like Task, Interval and
                 Interval unit, and optionally Task ID, Trade and Labour hours.
               </p>
-              <p className="text-muted">
+              <p className="text-muted import-pane-intro">
                 Each task is added to {clip(position.name)}, ready to link to the failure modes it prevents on
                 the RCM tab. Nothing there is changed or removed: a task with the same Task ID (or, without one,
                 the same name) is left as it is, so importing the same file again adds nothing.
@@ -182,13 +190,13 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
             </>
           ) : (
             <>
-              <p className="text-muted mt-0">
+              <p className="text-muted import-pane-intro">
                 An FMEA or RCM worksheet with one row per failure mode — columns like Function,
                 Functional failure, Failure mode, Effects, Consequence, Task and Interval. Blank
                 function / failure cells carry down from the row above, as in most worksheets. For a
                 maintenance plan with no failure modes yet, use Import maintenance plan… on the Maintenance tab.
               </p>
-              <p className="text-muted">
+              <p className="text-muted import-pane-intro">
                 It's added to {clip(position.name)}'s RCM. Nothing there is changed or removed: a function or
                 functional failure with the same words is used as it is, and failure modes already there are left
                 alone, so importing the same file again adds nothing.
@@ -219,7 +227,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
 
       {step === "map" && table && (
         <div className="fit-step">
-          <p className="text-muted m-0">
+          <p className="text-muted import-pane-lead">
             {plan ? (
               <><b>{table.sheet}</b> · {formatCount(table.n_rows)} rows. Map Task and Interval: each row
               with a task becomes a task on {clip(position.name)}. A row with no interval is left out.</>
@@ -265,7 +273,7 @@ export default function RcmImportModal({ position, onClose, onImported, mode = "
           )}
         </div>
       )}
-    </FormModal>
+    </ImportPane>
   );
 }
 
