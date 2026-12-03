@@ -151,10 +151,11 @@ as **Repairable**, ready for availability. Leave it out and it imports as
 non-repairable.
 
 Your own workbook doesn't have to follow the template. If Reliafy doesn't
-recognise the layout, it asks you to map it: choose the **Blocks sheet** and its
-header row, then **Next: map columns** to say which column is which. For the
-wiring, pick a **Connections sheet**, or choose *None* to use **Feeds** /
-**Fed by** columns on the blocks sheet. Then **Import diagram**.
+recognise the layout, it asks you to map it, in place of the list of diagrams:
+choose the **Blocks sheet** and its header row, then **Next: map columns** to
+say which column is which. For the wiring, pick a **Connections sheet**, or
+choose *None* to use **Feeds** / **Fed by** columns on the blocks sheet. Then
+**Import diagram**. **Cancel**, × or Esc goes back to the list.
 
 ## Take it back out
 

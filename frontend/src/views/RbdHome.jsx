@@ -2,7 +2,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useNavigate } from "react-router-dom";
 import { listRbds, deleteRbd, duplicateRbd, renameRbd, importRbdFile, downloadRbdTemplate } from "../api.js";
 import ShareDialog from "../components/ShareDialog.jsx";
-import RbdExcelImportModal from "../components/RbdExcelImportModal.jsx";
+import RbdExcelImportPane from "../components/RbdExcelImportPane.jsx";
+import usePhone from "../usePhone.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
@@ -38,6 +39,7 @@ export default function RbdHome() {
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState(null); // {file, diagrams} when a file holds several
   const [excelMapping, setExcelMapping] = useState(null); // {file, message}: a workbook to map by hand
+  const phone = usePhone();
 
   // Open an imported diagram in the builder, unsaved (the builder's Save keeps it).
   const openImported = (d) => navigate("/systems/b", { state: { imported: d } });
@@ -156,19 +158,12 @@ export default function RbdHome() {
         }
       />
 
-      <SafetyStarterCard />
-
-      <ErrorNotice error={error} />
-      {/* At the Free limit: what it is and the upgrade link (the refusal card
-          above says the same after a refused copy, so one card at a time). */}
-      {!isCapRefusal(error) && (
-        <StorageCapNotice kind="rbds" one="saved RBD" many="saved RBDs" refreshKey={rbds} />
-      )}
-
-      {excelMapping && (
-        <RbdExcelImportModal
+      {/* A workbook to map by hand: the import in the list's place, at its full width (× or Esc back to it). */}
+      {excelMapping ? (
+        <RbdExcelImportPane
           file={excelMapping.file}
           message={excelMapping.message}
+          phone={phone}
           onClose={() => setExcelMapping(null)}
           onImported={(result) => {
             const file = excelMapping.file;
@@ -176,6 +171,15 @@ export default function RbdHome() {
             showImported(file, result);
           }}
         />
+      ) : (
+      <>
+      <SafetyStarterCard />
+
+      <ErrorNotice error={error} />
+      {/* At the Free limit: what it is and the upgrade link (the refusal card
+          above says the same after a refused copy, so one card at a time). */}
+      {!isCapRefusal(error) && (
+        <StorageCapNotice kind="rbds" one="saved RBD" many="saved RBDs" refreshKey={rbds} />
       )}
 
       {imported && (
@@ -252,6 +256,8 @@ export default function RbdHome() {
           );
         }}
       />
+      </>
+      )}
 
       {sharing && (
         <ShareDialog

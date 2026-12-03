@@ -1,0 +1,31 @@
+/* ImportPane.jsx: a spreadsheet import in the table's room (TablePane.css). The steps scroll under
+   the heading; the footer (FormModal's: the note, Cancel, Back, the step's action) stays at the
+   pane's foot. In the Explorer the pane has a fixed height and its body scrolls; on the RBD list
+   (outside the Explorer) it takes the list's full width and the page scrolls, the footer sticky at
+   the window's foot. On a phone it takes the screen and scrolls as one. */
+.rw-panel.import-pane { padding: 0; gap: 0; display: flex; flex-direction: column; }
+.rw-panel.import-pane:not(.table-pane-phone) { width: 100%; }
+.rw-panel.import-pane.table-pane-phone { width: auto; }
+.import-pane > .table-pane-head { flex: none; }
+.import-pane-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+.import-pane-body > * { flex: none; min-width: 0; }
+.import-pane-foot { flex: none; position: sticky; bottom: 0; z-index: var(--z-sticky); background: var(--bg-surface);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-3); border-top: 1px solid var(--border-subtle); }
+.import-pane-note { flex: 1 1 16rem; min-width: 0; }
+.import-pane-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; min-width: 0; max-width: 100%; }
+.import-pane-btns > button:last-child { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The column step's opening line: the sheet, its rows and what to map, the same on both imports. */
+.import-pane-lead { margin: 0; max-width: 80ch; }
+.import-pane-intro { margin: 0; max-width: 80ch; }
+
+/* Outside the Explorer (the RBD list) the page scrolls: the body grows with its steps. */
+:not(.tt-side) > .rw-panel.import-pane:not(.table-pane-phone) { overflow: visible; }
+:not(.tt-side) > .rw-panel.import-pane:not(.table-pane-phone) .import-pane-body { overflow: visible; }
+
+/* A phone: the pane scrolls as one (TablePane.css), the footer at its foot, buttons full width. */
+.table-pane-phone.import-pane .import-pane-body { overflow: visible; flex: 1 0 auto; }
+.table-pane-phone .import-pane-foot { padding: var(--space-2) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+.table-pane-phone .import-pane-btns { flex: 1 1 100%; }
+.table-pane-phone .import-pane-btns > button { flex: 1 1 auto; min-height: 44px; }
+.table-pane-phone .import-pane-btns > button:last-child { flex: 1 1 100%; }

@@ -2,7 +2,8 @@
 // (the position row's menu, or the heading's ⋯ menu): upload, columns,
 // preview, "Add to <position>", and the rows on the RCM tab. Importing it again
 // adds nothing. The heading's ⋯ menu also downloads the position's RCM as CSV.
-// A phone: the row's ⋯ button, and the dialog fits 400 px.
+// It opens in the table area, the tree beside it (a pane, not a dialog); a phone: the row's ⋯
+// button, and the pane takes the 400 px screen.
 // The worksheet is smoke/fixtures/rcm-worksheet.csv (invented).
 import { readFileSync } from "node:fs";
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
@@ -22,7 +23,9 @@ const XLSX = { name: "conveyor-fmea.xlsx", mimeType: "application/vnd.openxmlfor
 const table = (page) => page.getByRole("treegrid", { name: /and their RCM/ });
 const trow = (page, name) => table(page).getByRole("row", { name: new RegExp(name) });
 const rowMenu = (page, name) => page.getByRole("menu", { name: new RegExp(`^Actions for ${name}`) });
-const dialogFor = (page, name) => page.getByRole("dialog", { name: `Import a worksheet onto “${name}”` });
+// The import pane: its heading says what and for which position ("Import a worksheet · <name>").
+const dialogFor = (page, name) => page.getByRole("region", { name: "Import a worksheet" })
+  .filter({ has: page.getByRole("heading", { name: `Import a worksheet · ${name}` }) });
 
 async function chooseFile(page, name, file = CSV) {
   const d = dialogFor(page, name);
@@ -49,9 +52,11 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
 
   // A CSV goes straight to the columns; the preview says what it adds.
   const d = await chooseFile(page, name);
+  await expect(page.getByRole("dialog")).toHaveCount(0); // a pane, the tree kept beside it
+  await expect(trow(page, `^${name}`)).toBeVisible();
   const result = d.getByTestId("rcm-import-result");
   await expect(result).toContainText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks");
-  await expect(d.locator(".modal-foot .text-muted")).toHaveText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks.");
+  await expect(d.locator(".import-pane-note")).toHaveText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks.");
   await expect(d.getByText("Severity", { exact: true }).first()).toBeVisible(); // kept in the notes
   await result.scrollIntoViewIfNeeded();
   await shot(page, "rcm-import-2-preview-1280");
@@ -72,7 +77,13 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   await expect(again.getByTestId("rcm-import-result")).toContainText(`Nothing new: it's all on ${name} already.`);
   await expect(again.getByTestId("rcm-import-result")).toContainText("Already there, left as they are: 2 functions · 3 functional failures · 4 failure modes.");
   await expect(again.getByRole("button", { name: `Add to “${name}”` })).toBeDisabled();
-  await expect(again.locator(".modal-foot .text-muted")).toHaveText("Nothing new to add.");
+  await expect(again.locator(".import-pane-note")).toHaveText("Nothing new to add.");
+  // Esc with a file chosen asks first; Keep importing leaves it as it was.
+  await page.keyboard.press("Escape");
+  const ask = page.getByRole("alertdialog", { name: "Discard this import?" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Keep importing" }).click();
+  await expect(again.getByTestId("rcm-import-result")).toBeVisible();
   await again.getByRole("button", { name: "Back" }).click();
   await page.keyboard.press("Escape");
   await expect(again).toHaveCount(0);
@@ -98,7 +109,7 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   await expectHealthy(page, problems, { label: "rcm worksheet import", root: ".tx" });
 });
 
-test("a phone: the row's ⋯ menu imports a workbook, and the dialog fits 400 px", async ({ page, request, problems }) => {
+test("a phone: the row's ⋯ menu imports a workbook, and the pane fits 400 px", async ({ page, request, problems }) => {
   await page.setViewportSize({ width: 400, height: 860 });
   const tag = `p${Date.now()}`;
   const name = `Phone conveyor ${tag}`;

@@ -74,7 +74,8 @@ import { placesFor } from "../useOnSeveral.js";
 import TreeDetail, { HeaderTabs, SlimHeader, fullPagePath, forgetPositions, prefetchPosition, rememberChange, usePosition } from "../components/TreeDetail.jsx";
 import DecisionModal from "../components/DecisionModal.jsx";
 import LinkFailurePicker from "../components/FailureLinks.jsx";
-import RcmImportModal from "../components/RcmImportModal.jsx";
+import RcmImportPane from "../components/RcmImportPane.jsx";
+import { IMPORT_DISCARD } from "../components/ImportPane.jsx";
 import RcmMoveModal from "../components/RcmMoveModal.jsx";
 import { MeasurementMoveModal } from "../components/TaskMeasurement.jsx";
 import { withMeasurement } from "../taskMeasurement.js";
@@ -585,8 +586,11 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Read a moment after the tree is in, on the Summary tab too, so the first
   // switch to the RCM tab draws its rows at once.
   const { rcm, error: rcmError, ops, load: loadRcm } = useTreeRcm({ on: rcmOn, prefetch: !!data, onTreeChanged: load, askText, within: root });
-  // A position an FMEA / RCM worksheet is being imported onto ({id, name}).
+  // A position an FMEA / RCM worksheet (or a maintenance plan) is being imported onto ({id, name, mode}):
+  // Import worksheet… (RCM, FME(C)A) or Import maintenance plan… (Maintenance): open in the table
+  // area, the tree beside it (RcmImportPane). `sheetDirty`: a file chosen, so leaving asks first.
   const [sheetFor, setSheetFor] = useState(null);
+  const sheetDirty = useRef(false);
   const [rcmFocus, setRcmFocus] = useState(null); // a function, failure or mode picked (its position is selected)
   // A row's Focus here / Focus › on now, by arrangement ({key, name, before}: what was open before,
   // for Clear focus; treeIsolate.js focusFrom). The tree pane and the tab's tree-table are one tree,
@@ -1084,6 +1088,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       if (!(await confirm(TABLE_PANES[paneKind].discard))) return;
       paneDirty.current = false;
     }
+    if (t !== tab && sheetFor && sheetDirty.current && !(await confirm(IMPORT_DISCARD))) return;
     setTabNow(t, opts);
   };
   const setTabNow = (t, { view = null } = {}) => {
@@ -3039,7 +3044,9 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Not on a phone, where the tree is the screen (EmptyState): there the row's ⋯ menu has New mission….
   const missionsLanding = missionTabOn && !phone && !panePosition && !!pmissions.links && posRow?.type === "pos"
     && (display.rows.get(posRow.key)?.mall?.missions || 0) === 0;
-  const paneWide = ((!!panePosition && !(opsOn && paneKind === "plan")) || (tasksOn && !!pkgPane) || missionsLanding) && !phone;
+  // The import open on the tab it belongs to (another tab closes it).
+  const importOn = !!sheetFor && (sheetFor.mode === "plan" ? tasksOn : rcmOn);
+  const paneWide = ((!!panePosition && !(opsOn && paneKind === "plan")) || (tasksOn && !!pkgPane) || missionsLanding || importOn) && !phone;
   const wideDetails = wideOn || paneWide;
   const cols = wideDetails ? [] : shownCols.map((id) => colMap[id]).filter(Boolean);
   const widths = {};
@@ -3910,12 +3917,19 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                    readOnly={viewOnly || null} onClose={() => setSheet(null)}
                    onChanged={(text) => { say(text, "ok", { fade: true }); load(); }} />
   ) : null;
-  const side = mergeSide && !phone ? mergeSide : sheetSide && !phone ? sheetSide : opsOn ? paneSide : rcmOn ? rcmSide : measOn ? paneSide || measSide : modelsOn ? paneSide || modelSide || missionSide || modelLandingSide : missionTabOn ? paneSide || (missionsLanding ? (
+  const importSide = importOn ? (
+    <div className="rw tt-side">
+      <RcmImportPane key={`${sheetFor.id}:${sheetFor.mode || "rcm"}`} position={sheetFor} mode={sheetFor.mode || "rcm"} phone={phone}
+                     dirtyRef={sheetDirty} onClose={() => setSheetFor(null)} onImported={sheetImported} />
+    </div>
+  ) : null;
+  const side = mergeSide && !phone ? mergeSide : sheetSide && !phone ? sheetSide : importSide || (opsOn ? paneSide : rcmOn ? rcmSide : measOn ? paneSide || measSide : modelsOn ? paneSide || modelSide || missionSide || modelLandingSide : missionTabOn ? paneSide || (missionsLanding ? (
       <div className="rw tt-side">
         <MissionsLanding row={display.rows.get(posRow.key) || posRow} onAdd={viewOnly ? null : () => addMission(posRow.key)} />
       </div>
     ) : missionSide)
-    : tasksOn ? pkgSide || paneSide || taskSide : paneSide || (phone ? null : summary);
+    : tasksOn ? pkgSide || paneSide || taskSide : paneSide || (phone ? null : summary));
+  useEffect(() => { if (sheetFor && !importOn) setSheetFor(null); }, [importOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The tree's quiet last row: a new position (or location) at the top level.
   // Inside a pinned branch, or one tree on show (a product's structure, an
@@ -4176,7 +4190,6 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                        onClose={() => setEventFor(null)} onDone={eventLogged} />
       )}
       {buildFor && <BuildItemModal product={buildFor} onClose={() => setBuildFor(null)} onDone={built} />}
-      {sheetFor && <RcmImportModal position={sheetFor} mode={sheetFor.mode || "rcm"} onClose={() => setSheetFor(null)} onImported={sheetImported} />}
       {assigning && (
         // A "No functional failure yet" row's modes, under one of the function's functional failures.
         <AssignFailureModal row={assigning} failures={fmeaFailuresOn(rcm, assigning.ref.position_id).filter((f) => f.function_id === assigning.ref.function_id)}

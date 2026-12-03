@@ -8263,14 +8263,6 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .xl-value-hint { grid-column: 1 / -1; font-size: var(--fs-12); color: var(--warning-text); }
 /* After the rules above, so a phone gets it: the value and "Auto" on one line, its choice below. */
 @media (max-width: 560px) { .xl-value { grid-template-columns: minmax(0, 1fr) auto; } .xl-value .sel-trigger { grid-column: 1 / -1; grid-row: 2; } }
-/* The import onto a position: its "Add to …" button shortens a long name rather than overflow. */
-.rcm-import .modal-foot > .row { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.rcm-import .modal-foot > .row > button:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* On a phone Cancel and Back share a line, and "Add to …" takes the next one whole. */
-@media (max-width: 480px) {
-  .rcm-import .modal-foot > .row { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
-  .rcm-import .modal-foot > .row > button:last-child { flex: 1 1 100%; }
-}
 .xl-auto { font-size: var(--fs-12);
   color: var(--success-text); border: 1px solid currentColor; border-radius: var(--radius-md); padding: 0 var(--space-1);
   font-variant-numeric: tabular-nums;

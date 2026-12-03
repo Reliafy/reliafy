@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import FormModal from "./ui/FormModal.jsx";
+import ImportPane from "./ImportPane.jsx";
 import Select from "./Select.jsx";
 import ExcelSheetPicker, { useExcelInspection } from "./ExcelSheetPicker.jsx";
 import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
 import { downloadRbdTemplate, excelTable, importRbdFile } from "../api.js";
+import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 
@@ -15,7 +16,9 @@ const NO_LINKS = "";
 // An Excel workbook that isn't laid out like the RBD template: say which sheet
 // holds the blocks and which columns mean what (and, optionally, which sheet
 // lists the connections), then import it through the regular RBD importer.
-export default function RbdExcelImportModal({ file, message, onClose, onImported }) {
+// It replaces the RBD list at its full width (ImportPane: a TablePane, not a
+// dialog), × or Esc back to the list; ``phone``: it takes the screen.
+export default function RbdExcelImportPane({ file, message, onClose, onImported, phone = false }) {
   const { inspection, error: inspectError, loading } = useExcelInspection(file);
   const [step, setStep] = useState("sheet"); // sheet | map
   const [blocksSel, setBlocksSel] = useState(null);
@@ -25,7 +28,7 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
   const [links, setLinks] = useState(null);
   const [linkMap, setLinkMap] = useState({});
   // What couldn't be read besides the step's own send (the connections sheet, the template):
-  // the send's refusal is FormModal's.
+  // the send's refusal is ImportPane's.
   const [readError, setReadError] = useState(null);
   const sheets = inspection?.sheets || [];
 
@@ -81,17 +84,17 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
   else if (!sheetStep && !linksOk) missing = "Map the connections sheet's columns, or choose None.";
 
   return (
-    <FormModal title={`Import RBD from ${file.name}`} className="modal-xl"
+    <ImportPane title="Import an RBD" subject={file.name} phone={phone} dirty step={step} className="rbd-import"
                submitLabel={sheetStep ? "Next: map columns" : "Import diagram"} pendingLabel={sheetStep ? "Reading…" : "Importing…"}
                canSubmit={sheetStep ? !!blocksSel : !!(blocksOk && linksOk)} missing={missing}
                onBack={sheetStep ? null : () => setStep("sheet")}
                onClose={onClose} onSubmit={sheetStep ? toMapping : doImport}>
       {step === "sheet" && (
         <div className="fit-step">
-          <p className="text-muted m-0">
+          <p className="text-muted import-pane-intro">
             {message || "This workbook isn't laid out like Reliafy's RBD template."} Pick the sheet that lists
             the blocks (one row per block) and its header row, then map its columns.{" "}
-            <button className="link" onClick={() => downloadRbdTemplate().catch((e) => setReadError(e.message))}>
+            <button type="button" className="link" onClick={() => downloadRbdTemplate().catch((e) => setReadError(e.message))}>
               Download the template
             </button>
           </p>
@@ -106,9 +109,8 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
       {step === "map" && blocks && (
         <div className="fit-step">
           <div className="xl-rbd-section">
-            <div className="ds-section-h">Blocks · {blocks.sheet} · {blocks.n_rows} rows</div>
-            <p className="text-muted m-0">
-              Each block needs an ID or a name, and (unless it's a k-of-n node) a failure distribution
+            <p className="text-muted import-pane-lead">
+              <b>{blocks.sheet}</b> · {formatCount(blocks.n_rows)} rows. Each block needs an ID or a name, and (unless it's a k-of-n node) a failure distribution
               with its parameters — Weibull (alpha, beta), Exponential (failure rate or MTTF),
               Lognormal / Normal (mu, sigma), Gamma, LogLogistic, Gumbel, Logistic, Rayleigh.
             </p>
@@ -141,6 +143,6 @@ export default function RbdExcelImportModal({ file, message, onClose, onImported
         </div>
       )}
       {readError && <Callout tone="danger">{readError}</Callout>}
-    </FormModal>
+    </ImportPane>
   );
 }
