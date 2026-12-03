@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import FormModal from "./ui/FormModal.jsx";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
+import Button from "./ui/Button.jsx";
+import { useSendOnce } from "./ui/useSendOnce.js";
+import { formModalFooter } from "./ui/formModalFooter.js";
+import { useConfirm } from "./ConfirmProvider.jsx";
+import { isCapRefusal } from "../plan.js";
+import "./EditFitPane.css";
 import ColumnMapper from "./ColumnMapper.jsx";
 import Covariates from "./Covariates.jsx";
 import PreviewTable from "./PreviewTable.jsx";
@@ -14,11 +22,30 @@ import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 
+// Leaving with changes not refitted asks first (the shared confirm).
+export const DISCARD_EDIT_FIT = {
+  title: "Discard these changes?", body: "The columns and options you've changed in Edit fit aren't refitted.",
+  confirmLabel: "Discard the changes", cancelLabel: "Keep editing",
+};
+
 // Edit a saved model's fit spec and refit in place: same dataset, same id.
 // Prefilled from the stored spec; anything referencing the model (RCM
 // evidence, RBD blocks, fleets) sees the updated fit.
-export default function EditFitModal({ model, onClose, onUpdated }) {
+//
+// A pane beside the model's page (the shared Panel, side; a sheet that takes
+// the screen on a phone), never a dialog, so the plot and the numbers stay in
+// view while the columns change. A refit hands the updated model to
+// `onUpdated` (the page redraws with it, no reload) and the pane stays open
+// to try another mapping; × or Esc closes it, asking first when there are
+// changes not yet refitted.
+export default function EditFitPane({ model, phone = false, onClose, onUpdated }) {
   const spec = model.spec || {};
+  const headingRef = useRef(null);
+  useEffect(() => { headingRef.current?.focus(); }, []);
+  // Changed by hand since it opened (or since the last refit): closing asks first.
+  const [dirty, setDirty] = useState(false);
+  const [refitted, setRefitted] = useState(false);
+  const touch = (fn) => (...args) => { setDirty(true); setRefitted(false); return fn(...args); };
   const [columns, setColumns] = useState(null);
   const [rows, setRows] = useState([]);
   // The censor inversion and status-word map are stored with the fit options
@@ -90,8 +117,8 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
     return () => { live = false; };
   }, [range, problems.length, mapping, model.dataset_id]);
   const mappingValid = problems.length === 0 && !reading?.error && !reading?.tr_problem;
-  const toggleCovariate = (col) =>
-    setCovariates((prev) => (prev.includes(col) ? prev.filter((c) => c !== col) : [...prev, col]));
+  const toggleCovariate = touch((col) =>
+    setCovariates((prev) => (prev.includes(col) ? prev.filter((c) => c !== col) : [...prev, col])));
 
   // Keep the selection valid when toggling between plain/covariate modes.
   useEffect(() => {
@@ -123,87 +150,130 @@ export default function EditFitModal({ model, onClose, onUpdated }) {
           ? (distribution === "cox_ph" ? { cox: coxOpts } : frailtyFitOptions(selectedOpt, fitOpts))
           : fitOpts,
     });
+    setDirty(false);
+    setRefitted(true);
     onUpdated(updated);
   };
   const canRefit = !!columns && mappingValid && !!distribution && !groupBlock;
   const why = loadError ? "The dataset couldn't be read." : !columns ? "Reading the dataset…"
     : groupBlock || (!mappingValid ? "Settle the notes beside the selectors first." : !distribution ? "Pick a distribution." : null);
 
+  // The send: FormModal's (once while in flight, the refusal in one place), drawn in the panel.
+  const { busy, error, failure, submit } = useSendOnce(onRefit, canRefit);
+  const f = formModalFooter({ busy, canSubmit: canRefit, missing: canRefit ? null : why });
+  const note = f.why || (refitted && !busy ? "✓ Refitted. The page shows the new fit." : null);
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
+  const confirm = useConfirm();
+  const close = async () => {
+    if (busy) return;
+    if (dirty && !(await confirm(DISCARD_EDIT_FIT))) return;
+    onClose();
+  };
+
   return (
-    <FormModal title={`Edit fit — ${model.name}`} onClose={onClose} submitLabel="Refit & update" pendingLabel="Refitting…"
-               canSubmit={canRefit} missing={canRefit ? null : why} onSubmit={onRefit}>
-      <p className="text-muted m-0">
-        Refits from the model's saved dataset. The model keeps its id — every
-        analysis that references it will use the updated fit.
-      </p>
-      {columns === null && !loadError && <Loading inline as="p" label="Loading the dataset…" />}
-      {columns && (
-        <>
-          <PreviewTable columns={columns} rows={rows} />
-          <ColumnMapper
-            columns={columns}
-            mapping={mapping}
-            onChange={setMapping}
-            unit={unit}
-            onUnitChange={setUnit}
-            facts={facts}
-            timeVarying={tvc}
-            issues={issues}
-            notes={tvc ? [] : dataStepNotes(mapping, facts)}
-            asides={{
-              x: reading?.error ? [<p className="xcn-issue" role="status" key="r">{reading.error}</p>] : [],
-              tr: reading?.tr_problem ? [<p className="xcn-issue" role="status" key="t">{reading.tr_problem.text}</p>] : [],
-            }}
-            warning={<XRangeWarning reading={reading} />}
-          />
-          {!mappingValid && (
-            <p className="text-muted" role="status">Settle the notes beside the selectors to refit.</p>
-          )}
-          <TvcToggle
-            layout={tvc}
-            onChange={(layout) => {
-              setTvc(layout);
-              setMapping((m) => tvcMapping(m, layout, columns, facts, nRows));
-            }}
-          />
-          <Covariates
-            columns={columns}
-            selected={covariates}
-            onToggle={toggleCovariate}
-            advanced={advanced}
-            onSetAdvanced={setAdvanced}
-            formula={formula}
-            onSetFormula={setFormula}
-            disabledColumns={mappedColumns}
-            units={covUnits}
-            onSetUnit={(col, u) => setCovUnits((prev) => ({ ...prev, [col]: u }))}
-          />
-          <div className="mt-3">
-            <DistributionStep
-              options={options}
-              value={distribution}
-              onChange={(id) => {
-                setDistribution(id);
-                setFitOpts({});
-              }}
-              fitOpts={fitOpts}
-              onFitOpts={setFitOpts}
-              columns={columns}
-              usedColumns={new Set([...mappedColumns, ...covariates])}
-              group={mapping.group || ""}
-              onGroup={(g) => setMapping((m) => ({ ...m, group: g }))}
-            />
-            {hasCovariates && distribution === "cox_ph" && (
-              <CoxOptions
-                value={coxOpts}
-                onChange={setCoxOpts}
-                columns={columns.filter((c) => !mappedColumns.has(c) && (advanced || !covariates.includes(c)))}
-              />
-            )}
-          </div>
-        </>
+    <Panel
+      mode={panelMode({ phone })}
+      className="ef-pane"
+      ariaLabel={`Edit fit · ${model.name}`}
+      kind="Non-repairable model"
+      title={`Edit fit · ${model.name}`}
+      headingRef={headingRef}
+      onClose={close}
+      closeLabel="Close edit fit"
+      locked={busy}
+      busy={busy}
+      footer={(
+        <Panel.Footer status={note}>
+          <Button variant="secondary" onClick={close} disabled={f.cancelDisabled}>
+            {refitted && !dirty ? "Close" : "Cancel"}
+          </Button>
+          <Button variant="primary" onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
+                  title={f.why || undefined}>{busy ? "Refitting…" : "Refit & update"}</Button>
+        </Panel.Footer>
       )}
-      {loadError && <Callout tone="danger" className="mb-0">{loadError}</Callout>}
-    </FormModal>
+    >
+      <div className="rcm-form">
+        <p className="text-muted m-0">
+          Refits from the model's saved dataset. The model keeps its id — every
+          analysis that references it will use the updated fit.
+        </p>
+        {columns === null && !loadError && <Loading inline as="p" label="Loading the dataset…" />}
+        {columns && (
+          <>
+            <PreviewTable columns={columns} rows={rows} />
+            <ColumnMapper
+              columns={columns}
+              mapping={mapping}
+              onChange={touch(setMapping)}
+              unit={unit}
+              onUnitChange={touch(setUnit)}
+              facts={facts}
+              timeVarying={tvc}
+              issues={issues}
+              notes={tvc ? [] : dataStepNotes(mapping, facts)}
+              asides={{
+                x: reading?.error ? [<p className="xcn-issue" role="status" key="r">{reading.error}</p>] : [],
+                tr: reading?.tr_problem ? [<p className="xcn-issue" role="status" key="t">{reading.tr_problem.text}</p>] : [],
+              }}
+              warning={<XRangeWarning reading={reading} />}
+            />
+            {!mappingValid && (
+              <p className="text-muted" role="status">Settle the notes beside the selectors to refit.</p>
+            )}
+            <TvcToggle
+              layout={tvc}
+              onChange={touch((layout) => {
+                setTvc(layout);
+                setMapping((m) => tvcMapping(m, layout, columns, facts, nRows));
+              })}
+            />
+            <Covariates
+              columns={columns}
+              selected={covariates}
+              onToggle={toggleCovariate}
+              advanced={advanced}
+              onSetAdvanced={touch(setAdvanced)}
+              formula={formula}
+              onSetFormula={touch(setFormula)}
+              disabledColumns={mappedColumns}
+              units={covUnits}
+              onSetUnit={touch((col, u) => setCovUnits((prev) => ({ ...prev, [col]: u })))}
+            />
+            <div className="mt-3">
+              <DistributionStep
+                options={options}
+                value={distribution}
+                onChange={touch((id) => {
+                  setDistribution(id);
+                  setFitOpts({});
+                })}
+                fitOpts={fitOpts}
+                onFitOpts={touch(setFitOpts)}
+                columns={columns}
+                usedColumns={new Set([...mappedColumns, ...covariates])}
+                group={mapping.group || ""}
+                onGroup={touch((g) => setMapping((m) => ({ ...m, group: g })))}
+              />
+              {hasCovariates && distribution === "cox_ph" && (
+                <CoxOptions
+                  value={coxOpts}
+                  onChange={touch(setCoxOpts)}
+                  columns={columns.filter((c) => !mappedColumns.has(c) && (advanced || !covariates.includes(c)))}
+                />
+              )}
+            </div>
+          </>
+        )}
+        {loadError && <Callout tone="danger" className="mb-0">{loadError}</Callout>}
+      </div>
+      {error && (isCapRefusal(failure) ? (
+        <div className="card upgrade-nudge mb-0" role="alert" ref={errorRef}>
+          <p>{failure.message} <Link to="/billing">Upgrade to Pro</Link></p>
+        </div>
+      ) : <Callout tone="danger" className="mb-0" ref={errorRef}>{error}</Callout>)}
+    </Panel>
   );
 }

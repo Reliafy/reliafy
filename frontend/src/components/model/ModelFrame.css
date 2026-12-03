@@ -372,3 +372,9 @@ tr.risk-row > td.joint-risk-why { white-space: normal; min-width: 240px; }
 .joint-risk-up { display: block; margin-top: var(--space-0-5); }
 /* ModelSetsInterval.jsx: the tasks whose interval rests on this model, a quiet line under the header. */
 .model-frame > .model-sets .model-sets-moved { color: var(--warning-text); }
+
+/* A pane beside the tabs (Edit fit, on the model page): the result keeps the
+   rest of the width and its height, the pane scrolls inside itself. On a
+   phone the pane is a sheet over the page instead. */
+.mf-split { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--space-4); }
+.mf-split-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }

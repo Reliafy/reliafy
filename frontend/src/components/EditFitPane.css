@@ -1,0 +1,17 @@
+/* Edit fit beside the model's tabs (EditFitPane.jsx): the shared Panel, side
+   mode, its own width and height; the body scrolls, the footer stays in view.
+   On a phone it's the Panel's sheet. */
+.mf-split > .pnl-side.ef-pane {
+  flex: none;
+  width: clamp(360px, 40%, 520px);
+  min-height: 0;
+  max-height: 100%;
+}
+.ef-pane .pnl-body > .rcm-form { min-width: 0; }
+/* The data preview is wider than the pane: it scrolls inside its own box. */
+.ef-pane .pnl-body { overflow-x: hidden; }
+/* A pane is narrow: each x / c / n row's label sits above its pickers, as on a phone. */
+.ef-pane .xcn-row { grid-template-columns: minmax(0, 1fr); }
+.ef-pane .xcn-sub, .ef-pane .xcn-below, .ef-pane .xcn-row > .xcn-x-range, .ef-pane .xcn-note-line { grid-column: 1; }
+.ef-pane .xcn-pick, .ef-pane .xcn-pair .xcn-pick { width: 100%; }
+.ef-pane .xcn-fields > .xcn-end { margin-left: 0; }
