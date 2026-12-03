@@ -35,7 +35,7 @@ export default function ReferenceIndex() {
         <header className="blog-head">
           <div className="landing-eyebrow">Reference</div>
           <h1>Every model Reliafy fits</h1>
-          <p>
+          <p className="text-muted lg">
             {totalEntries} models across {families.length} families — parameters,
             functional forms, what each is for, and what to watch out for. The
             parameters and bounds here are generated from the code that does the

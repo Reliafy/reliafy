@@ -243,6 +243,12 @@ upload: what you keep there is saved with the dataset and used by every later
 model. Models already made keep the reading they were fitted with, so a refit
 gives the same answer.
 
+To change how a saved model reads its data, open the model and choose
+**⋯ → Edit fit**. It opens beside the model's plot and numbers: change the
+x, c or n columns (or the distribution) and press **Refit & update**. The page
+shows the new fit straight away and the model keeps its id, so everything that
+uses it takes the new fit.
+
 To try a different reading without changing the dataset, press **Use for this
 fit only** instead of **Save the reading**. That suits a fit on one clock of
 two, or every failure fitted as one with the failure mode set to none. The line

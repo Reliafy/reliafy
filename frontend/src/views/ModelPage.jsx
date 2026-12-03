@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import ResultView from "../components/ResultView.jsx";
-import EditFitModal from "../components/EditFitModal.jsx";
+import EditFitPane from "../components/EditFitPane.jsx";
+import usePhone from "../usePhone.js";
 import { ParamsModal } from "../components/ModelTable.jsx";
 import { enteredOfModel } from "../explorerModels.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
@@ -43,7 +44,9 @@ export default function ModelPage() {
   const [error, setError] = useState(null);
   // Not on this list (404): ModelNotFound looks in the others.
   const [missing, setMissing] = useState(false);
+  // Edit fit opens as a pane beside the model's tabs (a sheet on a phone), not a dialog.
   const [editing, setEditing] = useState(false);
+  const phone = usePhone();
   const [editingParams, setEditingParams] = useState(false);
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useTabParam();
@@ -60,6 +63,7 @@ export default function ModelPage() {
     setError(null);
     setLoadError(null);
     setMissing(false);
+    setEditing(false);
     getModel(id)
       .then((m) => {
         // A condition and life model is stored with these: open its own page.
@@ -103,15 +107,9 @@ export default function ModelPage() {
   const split = results?.split || null;
   const title = model ? itemName(model) : "Model";
   const badges = model?.is_sample && <Chip>Sample</Chip>;
-  const editModal = editing && model && (
-    <EditFitModal
-      model={model}
-      onClose={() => setEditing(false)}
-      onUpdated={(updated) => {
-        setModel(updated);
-        setEditing(false);
-      }}
-    />
+  // A refit redraws the page with the updated model straight away (no reload); the pane stays open.
+  const editPane = editing && canEdit && (
+    <EditFitPane model={model} phone={phone} onClose={() => setEditing(false)} onUpdated={setModel} />
   );
 
   const tabs = results ? modelTabs(results) || [] : [];
@@ -164,24 +162,28 @@ export default function ModelPage() {
           </section>
         </div>
       ) : model ? (
-        // A model this page can't draw shows a card here, not the whole-app error page.
-        <ErrorBoundary key={model.id} fallback={<ModelDrawFailed />}>
-          <ResultView
-            result={results}
-            modelId={model.id}
-            name={model.name}
-            split={split}
-            datasetId={model.dataset_id || null}
-            compare={["distribution", "flexible"].includes(model.kind) && model.dataset_id ? () => compareModel(model.id) : null}
-            tab={tab}
-            onTab={(t) => setTab(t, tabs[0]?.id)}
-          />
-        </ErrorBoundary>
+        <div className={"mf-split" + (editPane && !phone ? " has-pane" : "")}>
+          <div className="mf-split-main">
+            {/* A model this page can't draw shows a card here, not the whole-app error page. */}
+            <ErrorBoundary key={model.id} fallback={<ModelDrawFailed />}>
+              <ResultView
+                result={results}
+                modelId={model.id}
+                name={model.name}
+                split={split}
+                datasetId={model.dataset_id || null}
+                compare={["distribution", "flexible"].includes(model.kind) && model.dataset_id ? () => compareModel(model.id) : null}
+                tab={tab}
+                onTab={(t) => setTab(t, tabs[0]?.id)}
+              />
+            </ErrorBoundary>
+          </div>
+          {editPane}
+        </div>
       ) : missing ? <ModelNotFound id={id} kind="life" />
         : loadError ? <LoadFailed what="Couldn't open this model." error={loadError} to="/models" label="See all your models"
                                   onRetry={() => setAttempt((n) => n + 1)} />
         : !error && <div className="mf-body mf-single"><Loading /></div>}
-      {editModal}
       {editingParams && entered && (
         <ParamsModal
           link={{ model_id: model.id, model: { name: model.name, entered } }}
