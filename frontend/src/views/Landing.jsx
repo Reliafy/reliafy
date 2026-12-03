@@ -211,7 +211,7 @@ export default function Landing() {
         <div className="landing-hero-text">
           <div className="landing-eyebrow">{HERO.eyebrow}</div>
           <h1>{HERO.h1}</h1>
-          <p>{HERO.lede}</p>
+          <p className="text-muted lg">{HERO.lede}</p>
           <div className="landing-cta">
             <Link className="cta cta-solid lg" to={primaryHref}>{primaryLabel}</Link>
           </div>
@@ -235,14 +235,14 @@ export default function Landing() {
         <div className="spotlight-text">
           <div className="landing-eyebrow">Reliability centred maintenance</div>
           <h2>Maintenance decisions that prove themselves.</h2>
-          <p>
+          <p className="text-muted lg">
             Each decision in an RCM study can link to the analysis behind it: a
             run-to-failure call cites the non-repairable model that shows
             failures are random, a fixed interval cites the cost-optimal
             replacement analysis, condition monitoring cites the degradation
             model.
           </p>
-          <p>
+          <p className="text-muted lg">
             And the links stay live — when new data shows a "random" failure
             mode is actually wearing out, the study flags the decision as
             <strong> contradicted</strong> instead of letting it quietly go
@@ -258,13 +258,13 @@ export default function Landing() {
         <div className="spotlight-text">
           <div className="landing-eyebrow">Degradation &amp; RUL</div>
           <h2>Know when it will fail — before it does.</h2>
-          <p>
+          <p className="text-muted lg">
             Your inspection sheets already contain the failure dates of
             equipment that hasn't failed yet. Fit a degradation model from
             historical wear data, register the items you're running today, and
             get a remaining-useful-life estimate for each one.
           </p>
-          <p>
+          <p className="text-muted lg">
             Every new reading tightens the prediction. Health badges turn from
             healthy to plan-replacement to replace-now while there's still
             time to act.
@@ -309,7 +309,7 @@ export default function Landing() {
         <div className="landing-pricing-head">
           <div className="landing-eyebrow">Pricing</div>
           <h2>Plans for one engineer or a whole organisation.</h2>
-          <p>
+          <p className="text-muted lg">
             The core is open source and always will be: run it yourself at no cost, or start on
             Cloud Free and move to Pro when the work grows. The cloud adds accounts, teams, the AI assistant and zero setup.
           </p>
@@ -345,7 +345,7 @@ export default function Landing() {
 
       <section className="landing-band">
         <h2>Built for the people who keep assets running.</h2>
-        <p>Upload a CSV, fit a model, build a system, and decide when to act — in one place.</p>
+        <p className="text-muted lg">Upload a CSV, fit a model, build a system, and decide when to act — in one place.</p>
         <Link className="cta cta-solid lg" to={primaryHref}>{primaryLabel}</Link>
       </section>
 

@@ -1,7 +1,9 @@
 /* Muted text (design system role 7): docs/design-system/components/MutedText.md.
    One muted-text style at the type scale's sizes: `text-muted` is the body size
    (14/20), `text-muted sm` the small size (13/20, meta lines and table
-   sub-lines), `text-muted xs` the help size (12/16, chip-sized captions only).
+   sub-lines), `text-muted xs` the help size (12/16, chip-sized captions only),
+   `text-muted lg` the large body size (16/24, marketing and public-page intro
+   lines under a large headline only, never in the app).
    No other class sets muted text: a component class around it carries layout
    only (margin, padding, flex), never its colour or size.
 
@@ -22,6 +24,10 @@
 .text-muted:where(.xs) {
   font-size: var(--fs-12);
   line-height: var(--lh-12);
+}
+.text-muted:where(.lg) {
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
 }
 /* A code sample or field name in a muted line breaks rather than widening a phone. */
 .text-muted code { overflow-wrap: anywhere; }

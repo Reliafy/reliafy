@@ -17,7 +17,7 @@ export default function ProductPage({ page }) {
         <div className="landing-hero-text">
           <div className="landing-eyebrow">{page.eyebrow}</div>
           <h1>{page.h1}</h1>
-          <p>{page.lede}</p>
+          <p className="text-muted lg">{page.lede}</p>
           <div className="landing-cta">
             <Link className="cta cta-solid lg" to={primaryHref}>Get started free</Link>
             <a className="cta cta-ghost lg" href="https://github.com/Reliafy/reliafy" target="_blank" rel="noreferrer">
@@ -32,7 +32,7 @@ export default function ProductPage({ page }) {
 
       <section className="landing-band">
         <h2>{page.band.h2}</h2>
-        <p>{page.band.p}</p>
+        <p className="text-muted lg">{page.band.p}</p>
         <Link className="cta cta-solid lg" to={primaryHref}>Get started free</Link>
       </section>
 

@@ -15,7 +15,7 @@ export default function WhatsNew() {
         <header className="blog-head">
           <div className="landing-eyebrow">What's new</div>
           <h1>Product updates</h1>
-          <p>
+          <p className="text-muted lg">
             What's changed in Reliafy, roughly monthly. For explainers of the
             methods themselves, <Link to="/blog">see the blog</Link>.
           </p>

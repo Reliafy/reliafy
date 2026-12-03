@@ -129,7 +129,7 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
 | `mono` | 13/20 | 400 | IDs, code, numeric readouts |
 
 - Only the 32px and larger display sizes are for public pages. The app tops out at `heading-lg`.
-- **Muted text is one class at three sizes:** `text-muted` (`body`), `text-muted sm` (`small`), `text-muted xs` (`help`), in `text-secondary` at regular weight (`frontend/src/text.css`, [`components/MutedText.md`](components/MutedText.md)). No other class sets muted text; a class beside it carries layout only.
+- **Muted text is one class at four sizes:** `text-muted` (`body`), `text-muted sm` (`small`), `text-muted xs` (`help`), `text-muted lg` (`body-lg`, public-page intro lines only), in `text-secondary` at regular weight (`frontend/src/text.css`, [`components/MutedText.md`](components/MutedText.md)). No other class sets muted text; a class beside it carries layout only.
 - Numbers that are compared (stats, tables, result sentences) use tabular numerals.
 - Controls use 16px text on a phone so iOS doesn't zoom.
 
