@@ -9,6 +9,7 @@ The one look for quieter words: a line under a heading or a result, a meta line 
 | `text-muted` | 14/20 (`body`) | The default: a sentence under a heading, a result or a form that explains it ("Planning values are your best guess before the test…"). |
 | `text-muted sm` | 13/20 (`small`) | Meta and dense spots: dates, counts, "saved 2 days ago", a table's sub-line, a panel or Explorer side line, a modal footer's note, a model frame panel's notes. |
 | `text-muted xs` | 12/16 (`help`) | Chip-sized captions only: a line under a chip or a small figure, a cell's second line in a dense table. Never a sentence someone has to read. |
+| `text-muted lg` | 16/24 (`body-lg`) | Marketing and public-page intro lines under a large headline only, never in the app (the landing hero and spotlights, the pricing head, the blog, Learn, Reference, Guides and What's new heads). |
 
 Pick the size for the spot, not the words: the same sentence is `sm` inside a dense side panel and the default in a page's body.
 

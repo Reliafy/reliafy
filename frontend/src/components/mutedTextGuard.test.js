@@ -1,6 +1,7 @@
 // ---- The muted-text guard (design system role 7) --------------------------------
 // Muted text is one style at the type scale's sizes: `text-muted` (14/20),
-// `text-muted sm` (13/20), `text-muted xs` (12/16), in src/text.css
+// `text-muted sm` (13/20), `text-muted xs` (12/16), `text-muted lg` (16/24,
+// public-page intro lines only), in src/text.css
 // (docs/design-system/components/MutedText.md). No other class sets muted text.
 // This fails, naming the file:
 //   - when a component or stylesheet uses one of the retired small classes again:
@@ -100,7 +101,7 @@ test("no component uses a retired muted-text class", () => {
     const got = classTokens(readFileSync(f, "utf8")).filter((t) => RETIRED.includes(t));
     if (got.length) over.push(`${rel(f)}: ${[...new Set(got)].join(", ")}`);
   }
-  assert.deepEqual(over, [], "use text-muted (sm, xs): docs/design-system/components/MutedText.md");
+  assert.deepEqual(over, [], "use text-muted (sm, xs, lg): docs/design-system/components/MutedText.md");
 });
 
 test("no stylesheet defines a retired muted-text class", () => {
@@ -122,7 +123,7 @@ test("only text.css sets the muted size modifiers on text-muted", () => {
       if (/(?:^|;)\s*(?:font-size|line-height|font-weight)\s*:|(?:^|;)\s*color\s*:\s*var\(--text-(?:secondary|tertiary)\)/.test(m[2])) over.push(`${rel(f)}: ${m[1].trim()}`);
     }
   }
-  assert.deepEqual(over, [], "a rule round text-muted carries layout only; pick the size with sm / xs");
+  assert.deepEqual(over, [], "a rule round text-muted carries layout only; pick the size with sm / xs / lg");
 });
 
 test("muted uses only shrink (mutedTextGuard.baseline.json)", () => {

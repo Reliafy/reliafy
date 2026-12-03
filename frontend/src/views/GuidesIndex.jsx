@@ -20,7 +20,7 @@ export default function GuidesIndex() {
         <header className="blog-head">
           <div className="landing-eyebrow">Guides</div>
           <h1>How to do it in Reliafy</h1>
-          <p>
+          <p className="text-muted lg">
             Step-by-step walkthroughs — do a real task in the app, with a
             screenshot for every step.
           </p>
