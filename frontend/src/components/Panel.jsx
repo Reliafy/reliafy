@@ -26,12 +26,13 @@ const cx = (...names) => names.filter(Boolean).join(" ");
 //   onExpand / onCollapse      both, to offer ⤢ and ⤡ (never on a phone)
 //   onClose, closeLabel        × (‹ Back on a sheet)
 //   aside                      a node at the right of the title row (inline: a CSV button)
+//   closeDisabled              × (‹ Back) greyed: a form in the panel is saving (Panel's `locked`)
 export function PanelHead({
   mode = "side", kind = null, kindIcon = null, where = "", kindTitle,
   title = null, heading = null, headingRef, headingLevel, titleTip,
   path = null, sub = null, status = null, answer = null, actions = null, aside = null,
   more = null, moreLabel = "More", onExpand = null, onCollapse = null, onClose = null, closeLabel = "Close the details",
-  className,
+  closeDisabled = false, className,
 }) {
   const tools = panelTools({ mode, canExpand: !!(onExpand && onCollapse), more: !!more?.length, canClose: !!onClose });
   const H = `h${headingLevel || (mode === "inline" ? 3 : 2)}`;
@@ -50,7 +51,8 @@ export function PanelHead({
       case "back":
         return null; // on its own row, first (below)
       case "close":
-        return <button key={t} type="button" className="ghost sm pnl-tool" onClick={onClose} aria-label={closeLabel} title="Close (Esc)"><CloseIcon /></button>;
+        return <button key={t} type="button" className="ghost sm pnl-tool" onClick={onClose} aria-label={closeLabel} title="Close (Esc)"
+                       disabled={closeDisabled}><CloseIcon /></button>;
       default:
         return null;
     }
@@ -59,7 +61,8 @@ export function PanelHead({
     <header className={cx("pnl-head", className)}>
       {/* A phone: the way out first, where a phone's back sits. Its name says what it does. */}
       {back && (
-        <button type="button" className="ghost pnl-back" onClick={onClose} aria-label={`Back (${closeLabel.toLowerCase()})`} title="Close (Esc)">
+        <button type="button" className="ghost pnl-back" onClick={onClose} aria-label={`Back (${closeLabel.toLowerCase()})`} title="Close (Esc)"
+                disabled={closeDisabled}>
           <span aria-hidden="true">‹</span> Back
         </button>
       )}
@@ -221,8 +224,9 @@ export function PanelFooter({ children, status = null, danger = null, className 
 //   bodyClassName on the body
 //   bare          the children are the whole panel: a form that draws its own PanelHead, body
 //                 (pnl-body) and PanelFooter (a task's form); Panel keeps the frame and Esc
+//   locked        a form in it is saving: × and ‹ Back are greyed and Esc doesn't close it
 export default function Panel({
-  mode = "side", facts = null, footer = null, ariaLabel, escIgnore = ESC_FIELDS, compact = false, bare = false,
+  mode = "side", facts = null, footer = null, ariaLabel, escIgnore = ESC_FIELDS, compact = false, bare = false, locked = false,
   className, bodyClassName, legacyClass = mode === "inline" ? "" : "rw-panel", busy, children, ...head
 }) {
   const { onExpand, onCollapse, onClose } = head;
@@ -235,6 +239,7 @@ export default function Panel({
     });
     if (!act) return;
     e.stopPropagation();
+    if (locked) return;
     if (act === "collapse") onCollapse(); else onClose();
   };
   return (
@@ -244,7 +249,7 @@ export default function Panel({
          aria-busy={busy || undefined} onKeyDown={onKeyDown}>
       {bare ? children : (
         <>
-          <PanelHead mode={mode} {...head} />
+          <PanelHead mode={mode} closeDisabled={locked} {...head} />
           {facts && <PanelFacts facts={facts} />}
           {children != null && children !== false && <div className={cx("pnl-body", bodyClassName)}>{children}</div>}
           {footer}
