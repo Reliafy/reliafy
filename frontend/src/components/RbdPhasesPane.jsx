@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import FormModal from "./ui/FormModal.jsx";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Panel from "./Panel.jsx";
 import Button from "./ui/Button.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Fold from "./ui/Fold.jsx";
@@ -14,17 +14,19 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 
-// The phased-mission editor (#160), from the builder's ⋯ menu: the mission's
-// phases in order, each with a name and a duration, and — folded under each
-// phase — each block's state in it (working, standby, guaranteed working, not
-// needed), its covariate values (one per covariate the diagram's life models
-// leave open: the same list, and the same stored values, as the Explorer's
-// mission tree) and any vote node that needs a different number of its inputs
-// in it. Stored as graph.phases (a mission's own RBD: that mission's phases);
-// Save with no phases clears it.
+// The phased-mission editor (#160), from the builder's ⋯ menu (and the Calculator's Edit phases): a
+// pane beside the canvas, the diagram kept in view while each phase's blocks are picked (Derryn,
+// 3 Dec 2026: table pane, not modals). On a phone it takes the screen, with ‹ Back. The mission's
+// phases in order, each with a name and a duration, and — folded under each phase — each block's
+// state in it (working, standby, guaranteed working, not needed), its covariate values (one per
+// covariate the diagram's life models leave open: the same list, and the same stored values, as
+// the Explorer's mission tree) and any vote node that needs a different number of its inputs in
+// it. Stored as graph.phases (a mission's own RBD: that mission's phases); Save with no phases
+// clears it. The diagram stays editable while it's open: the block and vote lists follow it.
 //
 //   initial   the diagram's phases (or none)
 //   nodes, edges, unit   the live diagram, for the block and vote lists
+//   name      the diagram's name, for the heading      phone   a phone: the pane is a sheet
 //   onSubmit(phases | null), onClose
 
 let rowKey = 0;
@@ -48,10 +50,16 @@ const fromStored = (p) => ({
   usage_rates: { ...(p.usage_rates || {}) },
 });
 
-export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions = [], onClose, onSubmit }) {
-  const [rows, setRows] = useState(() => (initial?.length ? initial.map(fromStored) : [newRow(0)]));
+export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions = [], name = "", phone = false, onClose, onSubmit }) {
+  const [rows, setRowsRaw] = useState(() => (initial?.length ? initial.map(fromStored) : [newRow(0)]));
+  // Any change to the phases: closing then asks first, so the edits aren't lost by a stray × or Esc.
+  const [touched, setTouched] = useState(false);
+  const setRows = (fn) => { setTouched(true); setRowsRaw(fn); };
   const [tried, setTried] = useState(false);
   const confirm = useConfirm();
+  const headingRef = useRef(null);
+  // Focus goes to the heading when it opens.
+  useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, []);
   const blocks = useMemo(() => phaseBlocks(nodes), [nodes]);
   const votes = useMemo(() => voteNodes(nodes, edges), [nodes, edges]);
   const labelOf = useMemo(() => new Map(blocks.map((b) => [b.id, b.label])), [blocks]);
@@ -110,17 +118,38 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
   };
   const blocked = tried && errors.length > 0;
 
+  // Cancel, ×, ‹ Back and Esc: with changes made, ask before they go.
+  const close = async () => {
+    if (touched) {
+      const ok = await confirm({
+        title: "Discard your changes to the phases?",
+        body: "The phases go back to how they were when you opened them.",
+        confirmLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+      });
+      if (!ok) return;
+    }
+    onClose();
+  };
+  const title = `Phased mission${name ? ` · ${name}` : ""}`;
+
   return (
-    <FormModal title="Phased mission" submitLabel="Save phases" className="rbd-phases-modal"
-               canSubmit={!blocked} missing={blocked ? "Fix the phases listed above to save them." : null}
-               start={initial?.length ? <Button variant="danger" size="sm" onClick={removeAll}>Remove the phases</Button> : null}
-               onClose={onClose} onSubmit={submit}>
-      <p className="text-muted mt-0">
+    <Panel mode={phone ? "sheet" : "side"} className="rbd-phases-pane" legacyClass="" ariaLabel="Phased mission"
+           title={title} titleTip={title} headingRef={headingRef} onClose={close} closeLabel="Close the phased mission"
+           bodyClassName="rbd-phases-body"
+           footer={(
+             <Panel.Footer status={blocked ? "Fix the phases listed above to save them." : null}
+                           danger={initial?.length ? { label: "Remove the phases", onClick: removeAll } : null}>
+               <Button variant="secondary" onClick={close}>Cancel</Button>
+               <Button onClick={submit} disabled={blocked} title={blocked ? "Fix the phases listed above to save them." : undefined}>Save phases</Button>
+             </Panel.Footer>
+           )}>
+      <p className="text-muted m-0">
         The mission runs through its phases in order. A block that fails in one phase stays failed for
         the rest of the mission, even through phases that don't need it.
       </p>
       {measures.length > 0 && (
-        <p className="text-muted">
+        <p className="text-muted m-0">
           Blocks with a life in {measures.join(" or ").toLowerCase()} wear by what each phase counts (none where it
           counts none); the others by its duration. A phase of {measures[0].toLowerCase()} only can last no time.
           {twoClocks.length > 0 && ` ${twoClocks.map((b) => b.label).join(", ")} ${twoClocks.length === 1 ? "wears" : "wear"} by each phase's duration plus its ${clockWords(twoClocks[0].model.clocks, twoClocks[0].model.unit, twoClocks[0].model.second_unit).second_word}; a block's own rate only fills in a phase that counts none.`}
@@ -278,7 +307,7 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
           );
         })}
       </ol>
-      <button type="button" className="secondary sm" onClick={() => setRows((rs) => [...rs, newRow(rs.length)])}
+      <button type="button" className="secondary sm rbd-phase-add" onClick={() => setRows((rs) => [...rs, newRow(rs.length)])}
               disabled={rows.length >= 50}>
         Add phase
       </button>
@@ -287,6 +316,6 @@ export default function RbdPhasesModal({ initial, nodes, edges, unit, conditions
           {errors.map((e) => <li key={e}>{e}</li>)}
         </InlineError>
       )}
-    </FormModal>
+    </Panel>
   );
 }

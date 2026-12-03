@@ -110,7 +110,7 @@ test("mission tree: details for missions and phases; covariate and node status r
   await expect(rbdPane.locator(".react-flow__node", { hasText: `Rear bearing ${tag}` })).toBeVisible({ timeout: 20_000 });
   await rbdPane.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: /^Phased mission/ }).click();
-  const modal = page.locator(".rbd-phases-modal");
+  const modal = page.locator(".rbd-phases-pane");
   await modal.locator(".rbd-phase-needs .fold-head").nth(1).click();
   await expectChosen(modal.getByRole("combobox", { name: `Rear bearing ${tag} in Survey` }), "guaranteed");
   await expect(modal.locator(".rbd-phase").nth(1).getByLabel(/^Operating speed/)).toHaveValue("1800", { timeout: 15_000 });

@@ -27,9 +27,20 @@ test("the RBD block dialogs stay modals, their groups Panel sections", () => {
   }
 });
 
+test("the phased mission editor is a pane beside the canvas, not a dialog", () => {
+  const src = read("RbdPhasesPane.jsx");
+  assert.match(src, /<Panel mode=\{phone \? "sheet" : "side"\}/);
+  assert.doesNotMatch(src, /FormModal|<Modal /);
+  for (const words of ["Save phases", "Cancel", "Remove the phases", "Add phase", "In this phase"]) assert.ok(src.includes(words), words);
+  const editor = read("RbdEditor.jsx");
+  assert.match(editor, /<RbdPhasesPane/);
+  assert.match(editor, /className=\{"rbd-stage"/);
+  assert.doesNotMatch(editor, /RbdPhasesModal|modal === "phases"|setModal\("phases"\)/);
+});
+
 test("no native <details> fold left in these files", () => {
   const files = ["LifeModelModal.jsx", "RbdCapacityFields.jsx", "RbdBlockCosts.jsx", "RbdRepairQuality.jsx",
-    "RbdRepairsReplacement.jsx", "RbdMeasures.jsx", "RbdTargets.jsx", "RbdValidation.jsx", "RbdPhasesModal.jsx",
+    "RbdRepairsReplacement.jsx", "RbdMeasures.jsx", "RbdTargets.jsx", "RbdValidation.jsx", "RbdPhasesPane.jsx",
     "RbdMaintenancePlan.jsx", "RbdCalculator.jsx", "StandbySettings.jsx", "MissionSetup.jsx", "MissionAnswers.jsx"];
   for (const f of files) assert.doesNotMatch(read(f), /<details|<summary/, f);
 });

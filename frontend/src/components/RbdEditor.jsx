@@ -77,7 +77,8 @@ import {
   RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets, splitIdentical,
 } from "../rbdBuilderOps.js";
 // Phased missions and undirected networks (#160).
-import RbdPhasesModal from "./RbdPhasesModal.jsx";
+import RbdPhasesPane from "./RbdPhasesPane.jsx";
+import usePhone from "../usePhone.js";
 import RbdPhasesResult from "./RbdPhasesResult.jsx";
 import RbdRepairAvailability from "./RbdRepairAvailability.jsx";
 import RbdNetworkPanel, { NetworkOnlyNote } from "./RbdNetworkPanel.jsx";
@@ -572,6 +573,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // ?tab=outages is the page's: in the Explorer, ?tab= is the Explorer's own.
   // The Maintenance plan (repairable): a table under the canvas, the one place planned work is edited.
   const [planOpen, setPlanOpen] = useState(false);
+  // The Phased mission pane, beside the canvas (a sheet on a phone): the diagram stays in view, and
+  // editable, while each phase's blocks are picked.
+  const [phasesOpen, setPhasesOpen] = useState(false);
+  const phone = usePhone();
   const [tab, setTab] = useState(() => (embedded ? "builder" : initialTab())); // 'builder' | 'calc' | 'tree' | 'design' | 'targets' | 'outages'
   // The canvas fills the frame; the result tabs scroll with the page (#311).
   useEffect(() => { onTab?.(tab); }, [onTab, tab]);
@@ -644,6 +649,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // A key for the builder: on the page, anywhere; in the Explorer, only from inside the builder
   // (or with nothing focused, after a click on the canvas), so the tree's keys stay the tree's.
   const ownsKey = useCallback((e) => {
+    // A key pressed in the Phased mission pane is the pane's, never the canvas's (C, F2, Delete, undo).
+    if (e.target?.closest?.(".rbd-phases-pane")) return false;
     if (!embedded) return true;
     const t = e.target;
     return !t || t === document.body || t === document.documentElement || !!shellRef.current?.contains(t);
@@ -695,6 +702,14 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     };
     window.requestAnimationFrame(attempt);
   }, [getNodes, sizeCanvas, embedded]);
+  // Opening or closing the Phased mission pane narrows or widens the canvas: fit the diagram to it
+  // again, so every block stays in view while its phases are picked.
+  const phasesFitRef = useRef(phasesOpen);
+  useEffect(() => {
+    if (phasesFitRef.current === phasesOpen) return;
+    phasesFitRef.current = phasesOpen;
+    if (!phone && tab === "builder") fitWhenMeasured();
+  }, [phasesOpen, phone, tab, fitWhenMeasured]);
   // A diagram loaded while another tab showed is sized when the canvas is.
   useEffect(() => {
     if (tab === "builder" && !sizedRef.current) fitWhenMeasured();
@@ -1903,7 +1918,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   useEffect(() => {
     if (tab !== "builder" || modal || menu || renaming) return undefined;
     const onKey = (e) => {
-      if (!isFullScreenKey(e) || hasOpenLayer(document)) return;
+      if (!isFullScreenKey(e) || hasOpenLayer(document) || e.target?.closest?.(".rbd-phases-pane")) return;
       // In the Explorer, F from outside the builder is the Explorer's own full screen.
       if (embedded && !shellRef.current?.contains(e.target)) return;
       e.preventDefault();
@@ -2138,6 +2153,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   };
   const removeCcf = (gid) => setCcfGroups((prev) => prev.filter((g) => g.id !== gid));
 
+  // The Phased mission pane beside the canvas (wide screens): the canvas then fills the stage's
+  // height rather than sizing itself to the diagram, so the pane has room.
+  const phasesSide = phasesOpen && !network && !phone;
+  const canvasSized = !!canvasH && !full && !(planOpen && repairable) && !phasesSide;
+
   return (
     <RbdUnitContext.Provider value={rbdUnit}>
     <RbdCountedContext.Provider value={countedMeasures}>
@@ -2327,7 +2347,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           {!network && (
             <button
               className="ovm-item"
-              onClick={() => setModal("phases")}
+              onClick={() => setPhasesOpen(true)}
               title={repairable ? "Its next mission through phases, with no repairs during it: each phase with its own duration and the blocks it needs"
                 : "A mission through phases (take-off, cruise, landing), each with its own duration and the blocks it needs"}
             >
@@ -2420,11 +2440,14 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         <button type="button" className="ghost sm" onClick={() => setAskUnit(false)}>Keep {unitInText(rbdUnit) || "it"}</button>
       </div>
     )}
+    {/* The canvas, and beside it the Phased mission pane while it's open (RbdMission.css: without
+        the pane the stage draws no box of its own). On a phone the pane is a sheet over the screen. */}
+    <div className={"rbd-stage" + (phasesSide ? " has-side" : "")}>
     <div
-      className={"rbd-canvas" + (canvasH && !full && !(planOpen && repairable) ? " is-sized" : "")}
+      className={"rbd-canvas" + (canvasSized ? " is-sized" : "")}
       data-wt="rbd-canvas"
       ref={wrapper}
-      style={canvasH && !full && !(planOpen && repairable) ? { height: canvasH } : undefined}
+      style={canvasSized ? { height: canvasH } : undefined}
     >
       <ReactFlow
         nodes={nodes}
@@ -2620,23 +2643,6 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           }}
         />
       )}
-      {modal === "phases" && (
-        <RbdPhasesModal
-          initial={mission.phases}
-          nodes={nodes}
-          edges={edges}
-          unit={rbdUnit}
-          conditions={conditions}
-          onClose={() => setModal(null)}
-          onSubmit={(phases) => {
-            setMission((m) => {
-              const { phases: _p, ...rest } = m;
-              return phases ? { ...rest, phases } : rest;
-            });
-            setModal(null);
-          }}
-        />
-      )}
       {modal === "saverbd" && (
         <RbdSaveModal
           initialName={savedRbdName}
@@ -2653,6 +2659,28 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           onSubmit={(name) => onSaveRbd(name, true)}
         />
       )}
+    </div>
+    {phasesOpen && !network && (
+      <div className={phasesSide ? "rbd-phases-slot" : undefined}>
+        <RbdPhasesPane
+          initial={mission.phases}
+          nodes={nodes}
+          edges={edges}
+          unit={rbdUnit}
+          conditions={conditions}
+          name={(savedRbdName || "").replace(SAMPLE_SUFFIX, "")}
+          phone={phone}
+          onClose={() => setPhasesOpen(false)}
+          onSubmit={(phases) => {
+            setMission((m) => {
+              const { phases: _p, ...rest } = m;
+              return phases ? { ...rest, phases } : rest;
+            });
+            setPhasesOpen(false);
+          }}
+        />
+      </div>
+    )}
     </div>
     {planOpen && repairable && (
       <RbdMaintenancePlan
@@ -2709,7 +2737,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         active={tab === "calc"}
         name={savedRbdName}
-        onEdit={savedRbdReadOnly ? null : () => setModal("phases")}
+        onEdit={savedRbdReadOnly ? null : () => { setTab("builder"); setPhasesOpen(true); }}
         currentState={asOfState}
       />
       <RbdRepairAvailability

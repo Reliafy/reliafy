@@ -29,7 +29,9 @@ Phases belong to a non-repairable diagram, or to a repairable one as its
 to its next failure and one that fails stays failed to the mission's end. A
 block whose model is a repairable process (Crow-AMSAA and the like) has no
 single life to its next failure and is refused until it has a life model. Open it from **Modelling → System models → RBDs**, open the
-**⋯** menu at the right of the toolbar and choose **Phased mission…**.
+**⋯** menu at the right of the toolbar and choose **Phased mission…**. The
+phases open in a pane beside the diagram, so you can see the blocks while you
+choose what each phase needs; on a phone they take the screen, with **‹ Back**.
 
 For each phase, give a **Name** and a **Duration** in the diagram's unit.
 When some blocks have lives counted in something other than time (landings,
@@ -102,8 +104,9 @@ The two pumps feed a voting node called *Hydraulics*, drawn as one of two.
 Take-off and landing set it to **2 of 2**.
 
 Press **Save phases**, then save the diagram. The **⋯** menu now shows
-**Phased mission… ✓**. **Remove the phases** in the same dialog takes them
-off again.
+**Phased mission… ✓**. **Remove the phases**, at the foot of the same pane, takes them
+off again. **Cancel** (or ×, or Esc) closes the pane without saving, and asks
+first if you changed anything.
 
 ## Read the result
 
