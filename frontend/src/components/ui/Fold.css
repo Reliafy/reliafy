@@ -11,5 +11,6 @@
 .fold-mark { display: inline-block; flex: none; transition: transform 0.15s; }
 .fold.is-open > .fold-head > .fold-mark { transform: rotate(90deg); }
 .fold-title { flex: none; }
-.fold-sum { flex: 1 1 12rem; min-width: 0; color: var(--text); font-weight: 400; overflow-wrap: anywhere; }
+/* white-space: normal undoes the button's nowrap, so the summary wraps under the title on a narrow panel. */
+.fold-sum { flex: 1 1 12rem; min-width: 0; color: var(--text); font-weight: 400; overflow-wrap: anywhere; white-space: normal; }
 .fold-body { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0 var(--space-1) var(--space-4); min-width: 0; }

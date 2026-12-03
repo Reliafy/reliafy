@@ -15,7 +15,7 @@ The one form in a dialog: a [`Modal`](Modal.md) with the form, Cancel and the su
 - **`submitOnEnter`.** Enter in a one-line field sends it, once (a name-and-go dialog: New study, New forecast). Not in a text area, and not when a dropdown took the Enter.
 - **`className`** goes on the Modal (its width: `modal-sm`, `modal-xl`, or the dialog's own class).
 - **A submit that edits in place.** A block dialog that changes the diagram and asks no server (Add block, Update group, Done) passes an `onSubmit` that returns nothing: it's done at once, with no "Saving…" flash and no lock; a throw still shows in the error place.
-- **`start`.** One quieter action at the footer's start, away from Cancel and the submit: "Remove the phases", which asks with `useConfirm` first. Pass `({busy}) => …` to make it wait while the request runs. Never a second primary; a step's Back is `onBack`.
+- **`start`.** One quieter action at the footer's start, away from Cancel and the submit: a destructive one, such as removing what the form edits, asks with `useConfirm` first (the Phased mission editor that used it is now a pane, its "Remove the phases" in the Panel footer). Pass `({busy}) => …` to make it wait while the request runs. Never a second primary; a step's Back is `onBack`.
 - The error scrolls into view when it shows, so a long form's refusal isn't missed.
 - **Fields that wait.** Pass the children as a function, `({ busy }) => …`, to disable a field or a link in the body while the request runs.
 - Focus, Escape and the focus trap are the Modal's.

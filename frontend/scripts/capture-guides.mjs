@@ -1044,7 +1044,7 @@ async function main() {
     { file: "phases-01-editor.png", url: `/systems/b/${fx.design?.flight}`, settle: 1600,
       async act(page) {
         await builderMenu(page, /^Phased mission/); await wait(800);
-        await page.locator(".rbd-phase-needs summary").nth(1).click(); await wait(500);
+        await page.locator(".rbd-phases-pane .rbd-phase-needs .fold-head").nth(1).click(); await wait(500);
       } },
     { file: "phases-02-result.png", url: `/systems/b/${fx.design?.flight}`, settle: 1400,
       async act(page) {
