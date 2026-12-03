@@ -4757,9 +4757,6 @@ select:disabled {
 .landing-hero-text p {
   margin: var(--space-4) 0 0;
   max-width: 52ch;
-  font-size: var(--fs-16);
-  line-height: var(--lh-16);
-  color: var(--text-secondary);
 }
 
 .landing-cta {
@@ -4871,8 +4868,6 @@ select:disabled {
 
 .landing-band p {
   margin: var(--space-3) 0 var(--space-6);
-  color: var(--text-secondary);
-  font-size: var(--fs-16);
 }
 
 .landing-foot {
@@ -5699,8 +5694,6 @@ select:disabled {
 
 .blog-head p {
   margin: var(--space-3) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-16);
 }
 
 .blog-posts {
@@ -6359,9 +6352,6 @@ select:disabled {
 .landing-pricing-head p {
   margin: var(--space-3) auto 0;
   max-width: 56ch;
-  color: var(--text-secondary);
-  font-size: var(--fs-16);
-  line-height: var(--lh-16);
 }
 .price-grid {
   display: grid;
@@ -6949,9 +6939,6 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
   margin: var(--space-2) 0 var(--space-3);
 }
 .spotlight-text p {
-  color: var(--text-secondary);
-  font-size: var(--fs-16);
-  line-height: var(--lh-16);
   margin: 0 0 var(--space-3);
 }
 .spotlight-shot img {

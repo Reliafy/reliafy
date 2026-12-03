@@ -50,7 +50,7 @@ export default function Blog() {
         <header className="blog-head">
           <div className="landing-eyebrow">Writing</div>
           <h1>Notes on reliability engineering</h1>
-          <p>
+          <p className="text-muted lg">
             Practical explainers of the methods behind the software, plus product
             updates from the Reliafy team. Looking for how to do something in the
             app? <Link to="/guides">See the guides</Link>.

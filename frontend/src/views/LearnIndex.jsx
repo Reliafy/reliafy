@@ -13,7 +13,7 @@ export default function LearnIndex() {
         <header className="blog-head">
           <div className="landing-eyebrow">Learn</div>
           <h1>Reliability engineering, explained properly</h1>
-          <p>
+          <p className="text-muted lg">
             Practical guides to the methods behind the software — worked
             examples included, no sign-up required.
           </p>
