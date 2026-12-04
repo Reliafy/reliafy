@@ -16,6 +16,10 @@ What fills the Explorer's table area, the tree kept beside it. Two things use th
 
 Rows that open nothing beside the table have no double-click: a position on the Maintenance, Monitoring, Models, Missions and Operations tabs (it's picked; its tabs above the table are its details), a heading row. The Summary tab is the plain tree, not a table: its panel is beside the tree, with no table to cover.
 
+## A form in the pane
+
+A form here (Add task, New mission, Package…) puts its submit in the footer. While a required field is empty the submit is greyed and the footer says why as a muted reason ([`Reason`](Reason.md)); the field's red error waits until the user tries to submit or edits that field. Never red the moment the pane opens.
+
 ## Props (TablePane.jsx)
 
 - `title`, `subject` — "Add a prediction · Controller".

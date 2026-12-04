@@ -1,6 +1,11 @@
 /* The Explorer's Maintenance tab (TaskTreeTable.jsx): a task's Packaged link, and Package… and
    Add to package… in the table pane. */
-.mt-pkg-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+/* One line, cut with an ellipsis (the whole name in its tooltip): `button.link` wraps by default,
+   which ran the link out of its row. */
+button.mt-pkg-link { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+/* A task's text cell (From, Trade, Interval…): one line, cut with an ellipsis, the whole text in its
+   tooltip. `.ml-src` is a flex column (two-line cells elsewhere), where an ellipsis can't show. */
+.ml-src.mt-cell-text { display: block; }
 /* As the forecast's pane (.mt-forecast-pane). */
 .mt-pkg-pane { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); overflow: auto; min-height: 0; flex: 1 1 auto; }
 .mt-pane-form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 640px; }

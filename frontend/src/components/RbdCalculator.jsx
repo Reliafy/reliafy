@@ -480,7 +480,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
           )}
           {/* Scrolls sideways on a phone rather than widening the page,
               as the availability table already does. */}
-          <ScrollCue className="rbd-avail-imp-scroll">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-imp-names">
           <table className="table table-numbers">
             <thead>
               <tr>

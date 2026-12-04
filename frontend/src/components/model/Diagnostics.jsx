@@ -116,7 +116,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
       + (mine && mine.delta > 0 ? ` · this model Δ${label}: +${formatDecimals(mine.delta, { min: 1, max: 1 })}` : "");
   }
   return (
-    <CheckCard question={question} term={`${label} ranking`} verdict={verdict}
+    <CheckCard question={question} term={`${label} ranking`} verdict={verdict} className="mf-check-compare"
                footer={rows.length > 0 && (
                  <p className="text-muted">
                    Lower {label} is better.
