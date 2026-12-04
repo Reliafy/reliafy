@@ -15,6 +15,8 @@ import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import ListSearch from "../components/ListSearch.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Legend from "../components/ui/Legend.jsx";
+import Swatch from "../components/ui/Swatch.jsx";
 
 // The diagram (and cytoscape.js with it) loads only when it's first shown.
 const DataModelDiagram = lazy(() => import("../components/DataModelDiagram.jsx"));
@@ -195,7 +197,7 @@ function DataModel({ header, live, design }) {
         </Empty>
       ) : (
         <>
-          <Legend view={view} />
+          <DataModelLegend view={view} />
           <div className={"dm-main" + (display === "table" ? " dm-main-table" : "")}>
             {display === "diagram" && (
               <div className="card dm-diagram-card">
@@ -234,20 +236,18 @@ function DataModel({ header, live, design }) {
   );
 }
 
-function Legend({ view }) {
+function DataModelLegend({ view }) {
+  const line = { shape: "line", color: "var(--text-secondary)" };
+  const dash = { shape: "line", dashed: true, color: "var(--text)" };
   return (
-    <ul className="dm-legend" aria-label="Legend">
-      <li><span className="dm-key dm-key-node" aria-hidden="true" /> A circle is a kind of thing, coloured by kind; bigger means more of them.</li>
-      <li><span className="dm-key dm-key-line" aria-hidden="true" /> An arrow is a connection, named on the line.</li>
-      <li><span className="dm-key dm-key-loop" aria-hidden="true" /> A loop connects a kind to itself (for example, one position that is part of another).</li>
-      {view === "designed" && <li><span className="dm-key dm-key-dash" aria-hidden="true" /> Dashed: proposed, not yet decided.</li>}
-      {view === "both" && (
-        <>
-          <li><span className="dm-key dm-key-dash" aria-hidden="true" /> Dashed: designed, not built yet.</li>
-          <li><span className="dm-key dm-key-warn" aria-hidden="true" style={{ borderColor: WARN }} /> Amber: built, but not in the design.</li>
-        </>
-      )}
-    </ul>
+    <Legend className="dm-legend" label="Legend" items={[
+      { label: "A circle is a kind of thing, coloured by kind; bigger means more of them.", size: "lg", color: "var(--accent)" },
+      { label: "An arrow is a connection, named on the line.", ...line },
+      { label: "A loop connects a kind to itself (for example, one position that is part of another).", size: "lg", className: "dm-key-loop" },
+      view === "designed" && { label: "Dashed: proposed, not yet decided.", ...dash },
+      view === "both" && { label: "Dashed: designed, not built yet.", ...dash },
+      view === "both" && { label: "Amber: built, but not in the design.", shape: "line", color: WARN },
+    ]} />
   );
 }
 
@@ -276,7 +276,7 @@ function DataModelTable({ model, view, showCounts, highlight, selected, onSelect
             const isSel = selected && selected.id === r.id;
             const kindCell = (label) => (
               <button type="button" className="link dm-kind" onClick={() => onSelect({ kind: "node", id: label })}>
-                <span className="dm-dot" style={{ background: nodeById.get(label)?.colour }} aria-hidden="true" />{label}
+                <Swatch color={nodeById.get(label)?.colour}>{label}</Swatch>
               </button>
             );
             return (
@@ -337,7 +337,7 @@ function Details({ model, view, selected, onSelect }) {
   const state = stateText(n, view);
   return (
     <Panel mode="side" className="dm-details" legacyClass="" ariaLabel="Details" kind="Kind of thing" where={n.structure || ""}
-           kindIcon={<span className="dm-dot" style={{ background: n.colour }} aria-hidden="true" />}
+           kindIcon={<Swatch color={n.colour} />}
            title={n.label} answer={n.definition ? <span className="dm-text">{n.definition}</span> : null}
            facts={[
              n.built && { key: "count", label: "How many", value: countText(n.count) },

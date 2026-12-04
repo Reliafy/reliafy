@@ -15,6 +15,7 @@ import { unitInText } from "./unitText.js";
 import { parseColumn, sideUnit, statusReading } from "../compareData.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import Swatch from "./ui/Swatch.jsx";
 
 
 // Editor for one side of the comparison: a parametric non-repairable model, or a CSV of
@@ -51,7 +52,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
   return (
     <div className="compare-side">
       <div className="compare-side-head">
-        <span className="combo-dot" style={{ background: COLORS[tag] }} />
+        <Swatch color={COLORS[tag]} />
         <TextInput
           size="compact"
           className="compare-label"

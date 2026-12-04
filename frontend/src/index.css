@@ -2224,12 +2224,6 @@ button.more-btn svg { width: 16px; height: 16px; }
 .chip-success { color: var(--success-text); background: var(--success-bg); border-color: var(--success-border); }
 .chip-warning { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
 .chip-danger { color: var(--danger-text); background: var(--danger-bg); border-color: var(--danger-border); }
-.chip-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-full);
-  flex-shrink: 0;
-}
 /* On/off switch (components/ui/Switch.jsx): a track and knob, label beside. */
 button.switch {
   background: none;
@@ -2764,7 +2758,6 @@ h1 .chip,
 /* A repairable model's tabs (RecurrentResultView.jsx, in the model frame):
    cause rows that pick a band, effects in words, the next-failure and
    per-system tables, the window in the calculator, and Plan ahead's tools. */
-.rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-full); margin-right: var(--space-2); vertical-align: 1px; }
 .mf-effects-words li.rec-effect-line { display: flex; align-items: flex-start; gap: var(--space-2); }
 .mf-effects-words li.rec-effect-line .chip { flex: none; }
 .rec-stats-dl { margin: 0; display: grid; gap: var(--space-1-5); font-size: var(--fs-13); }
@@ -3415,13 +3408,8 @@ h1 .chip,
   border-top: none;
 }
 
-.combo-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: var(--radius-full);
-  flex-shrink: 0;
-  margin-bottom: var(--space-2);
-}
+/* The combination's colour key, level with the inputs' boxes. */
+.combo-row > .swatch { margin-bottom: var(--space-2); }
 
 .combo-remove {
   background: transparent;
@@ -3600,7 +3588,7 @@ h1 .chip,
   align-items: flex-start;
   flex-wrap: wrap;
 }
-.calc-cov-rail-body .combo-dot {
+.calc-cov-rail-body .combo-row > .swatch {
   margin-top: var(--space-1-5);
   margin-bottom: 0;
 }
@@ -8294,7 +8282,6 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 
 /* ---- Compare groups (dataset page, #175) --------------------------------- */
 .cg-h { margin-top: var(--space-5); }
-.cg-wide .combo-dot { margin-bottom: 0; }
 .cg-wide .table { min-width: 560px; }
 .demo-table-wrap tr.strategy-best > td { font-weight: 600; }
 .cg-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }

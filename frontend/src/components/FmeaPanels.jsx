@@ -14,6 +14,7 @@ import {
 import "./FmeaPanels.css";
 import { Select } from "./ui/Controls.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Legend from "./ui/Legend.jsx";
 
 // The FME(C)A's parts of the Explorer's details panel (RcmWorksheet.jsx
 // Details draws them on a failure mode; AssetExplorer draws the position's):
@@ -204,13 +205,12 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
           ) : (
             <p className="rw-fhelp text-muted xs">No failure mode {where} has both a severity and an occurrence score yet.</p>
           )}
-          <p className="fm-legend rw-fhelp text-muted xs" aria-hidden="true">
-            {/* Each swatch stays with its word when the line wraps. */}
-            <span className="fm-key"><span className="fm-swatch ap-H" /> High</span>
-            <span className="fm-key"><span className="fm-swatch ap-M" /> Medium</span>
-            <span className="fm-key"><span className="fm-swatch ap-L" /> Low</span>
-            {matrix.byClass && <span className="fm-key-note">Columns are severity classes.</span>}
-          </p>
+          {/* The cells' tones, the same tokens as .fm-matrix td.ap-*. Hidden: each cell says its tone in words. */}
+          <Legend className="fm-legend" aria-hidden="true" items={[
+            { label: "High", shape: "square", size: "lg", color: "var(--danger-bg)", border: "var(--danger)" },
+            { label: "Medium", shape: "square", size: "lg", color: "var(--warning-bg)", border: "var(--warning-border)" },
+            { label: "Low", shape: "square", size: "lg", color: "var(--bg-surface)", border: "var(--border)" },
+          ]} note={matrix.byClass ? "Columns are severity classes." : null} />
         </Panel.Section>
         <Panel.Section title="Item criticality (Cr)" label="Item criticality">
           <Panel.Facts label="Item criticality" className="fm-cr" facts={[

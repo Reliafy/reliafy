@@ -1,0 +1,44 @@
+/* Swatch and Legend (docs/design-system/components/Swatch.md): the one colour
+   key. The colour comes in as --swatch-color (Swatch's `color`); sizes are the
+   swatch-* tokens. No margins: the row round it spaces it. */
+.swatch {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  background: var(--swatch-color, currentColor);
+}
+.swatch-dot { border-radius: var(--radius-full); }
+.swatch-square, .swatch-bar { border-radius: var(--radius-sm); }
+.swatch-sm { width: var(--swatch-sm); height: var(--swatch-sm); }
+.swatch-md { width: var(--swatch-md); height: var(--swatch-md); }
+.swatch-lg { width: var(--swatch-lg); height: var(--swatch-lg); }
+.swatch-bar.swatch-sm, .swatch-bar.swatch-md, .swatch-bar.swatch-lg { width: var(--icon-md); height: var(--swatch-lg); }
+.swatch.has-border { box-shadow: inset 0 0 0 1px var(--swatch-border); }
+.swatch-line {
+  width: var(--swatch-line);
+  height: 0;
+  background: none;
+  border-top: var(--swatch-stroke) solid var(--swatch-color, currentColor);
+  border-radius: 0;
+}
+.swatch-line.is-dashed { border-top-style: dashed; }
+
+/* A swatch with its words: one inline row, the words wrapping beside it. */
+.swatch-label { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; vertical-align: middle; }
+.swatch-text { min-width: 0; }
+
+/* Legend: a wrapping row of keys in the small muted text. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+}
+.legend > li { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; }
+.legend > .legend-note { flex: 1 1 100%; }

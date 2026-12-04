@@ -10,7 +10,7 @@ import { paramBound } from "./calcRail.js";
 import "./CalcRail.css";
 import { useEffect, useRef, useState } from "react";
 import Plot from "./Plot.jsx";
-import { COLORWAY, bandPair, pointMarker, referenceShape, legendBg } from "../plotTheme.js";
+import { COLORWAY, bandPair, pointMarker, referenceShape, legendBg, withAlpha } from "../plotTheme.js";
 import { confidenceAt, evaluateAt, lifeAt } from "../api.js";
 import { formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { calendarUnit } from "../friendlyTime.js";
@@ -34,6 +34,7 @@ import { CONDITIONAL_BOUNDED, conditionalOn, reliabilityBoundFor } from "../calc
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import Swatch from "./ui/Swatch.jsx";
 
 // The calculator's inputs (covariate combinations, active function, evaluation
 // time, conditional age) live in the parent (ResultView) so they survive tab
@@ -73,11 +74,8 @@ export function initCalcState(functions, times = null, bases = {}) {
 
 // Distinct colours for covariate-combination series, in the theme's order.
 const COLORS = COLORWAY;
-// A series colour as a light band fill ("#2f6df6" → rgba at 12%).
-const tint = (hex) => {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
-  return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},0.12)` : undefined;
-};
+// A series colour as a light band fill (the theme's band opacity, 12%).
+const tint = (colour) => withAlpha(colour, 0.12);
 const MAX_SERIES = 6;
 // The usual B-lives, one click each in "Time at reliability": [R %, label].
 const B_LIVES = [[99, "B1"], [95, "B5"], [90, "B10"], [50, "B50"]];
@@ -160,7 +158,7 @@ function CovariateCombos({ series, covariates, onUpdate, onRemove, onAdd, canAdd
     <>
       {series.map((s, i) => (
         <div className="combo-row" key={s.id}>
-          <span className="combo-dot" style={{ background: COLORS[i % COLORS.length] }} />
+          <Swatch color={COLORS[i % COLORS.length]} />
           <div className="calc-cov-fields">
             {covariates.map((c) => (
               <Field size="compact" key={c.name}
@@ -883,10 +881,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
               const pt = tarOf(s);
               return (
                 <tr key={s.id}>
-                  <td>
-                    <span className="combo-dot" style={{ background: COLORS[i % COLORS.length] }} />
-                    {labelOf(s)}
-                  </td>
+                  <td><Swatch color={COLORS[i % COLORS.length]}>{labelOf(s)}</Swatch></td>
                   <td>{tarTimes[i] != null ? formatNumber(tarTimes[i]) : s.pending ? WORKING : "—"}</td>
                   {lifePath && ci.bound !== "none" && (
                     <td>
@@ -921,13 +916,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           <tbody>
             {series.map((s, i) => (
               <tr key={s.id}>
-                <td>
-                  <span
-                    className="combo-dot"
-                    style={{ background: COLORS[i % COLORS.length] }}
-                  />
-                  {labelOf(s)}
-                </td>
+                <td><Swatch color={COLORS[i % COLORS.length]}>{labelOf(s)}</Swatch></td>
                 {meta.map((m) => (
                   <td key={m.id}>
                     {(() => {

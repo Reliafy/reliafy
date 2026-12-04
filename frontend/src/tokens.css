@@ -267,6 +267,11 @@
   --icon-sm: 14px;
   --icon-md: 16px;
   --icon-lg: 20px;
+  --swatch-sm: 6px;
+  --swatch-md: 10px;
+  --swatch-lg: 12px;
+  --swatch-line: 20px;
+  --swatch-stroke: 2px;
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;

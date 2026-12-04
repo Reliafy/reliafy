@@ -12,7 +12,7 @@ A small label: 12px sans, sentence case, 6px radius (`radius-md`). Colour only w
 
 ## Props
 
-`tone`, `dot` (a CSS colour: a small dot before the text, e.g. a distribution's chart colour), `onClick` (renders a `<button>` — an editable value such as a decision), `className`, children (the words).
+`tone`, `dot` (a CSS colour: a small `Swatch` (size `sm`) before the text, e.g. a distribution's chart colour; see [`Swatch.md`](Swatch.md)), `onClick` (renders a `<button>` — an editable value such as a decision), `className`, children (the words).
 
 The words carry the meaning; colour only reinforces it.
 

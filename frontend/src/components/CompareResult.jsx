@@ -4,6 +4,7 @@ import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { formatBound, formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { CardHeader } from "./ui/Card.jsx";
+import Swatch from "./ui/Swatch.jsx";
 
 // Item A and B take the theme's first two series colours (the form uses them too).
 export const COLORS = { a: COLORWAY[0], b: COLORWAY[1] };
@@ -104,8 +105,8 @@ export default function CompareResult({ result, name = null, actions = null }) {
             <thead>
               <tr>
                 <th>Metric{u}</th>
-                <th><span className="combo-dot" style={{ background: COLORS.a }} />{result.a.label}</th>
-                <th><span className="combo-dot" style={{ background: COLORS.b }} />{result.b.label}</th>
+                <th><Swatch color={COLORS.a}>{result.a.label}</Swatch></th>
+                <th><Swatch color={COLORS.b}>{result.b.label}</Swatch></th>
               </tr>
             </thead>
             <tbody>

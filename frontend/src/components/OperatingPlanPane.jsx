@@ -22,6 +22,7 @@ import Loading from "./ui/Loading.jsx";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import { CardHeader } from "./ui/Card.jsx";
+import Legend from "./ui/Legend.jsx";
 
 // A position's operating plan, in the Explorer's table area beside the tree (?plan=<position id>,
 // from the Measurements tab's row menu and the Summary's "Operating plan" line; no modal): how it
@@ -422,11 +423,11 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   {" · "}{hoursShort(total)} in the next two weeks
                 </p>
                 <Strip days={days} />
-                <p className="text-muted op-legend">
-                  <span className="op-key op-specific-key" aria-hidden="true" /> set runs
-                  <span className="op-key op-background-key" aria-hidden="true" /> the plan
-                  {form.kind === "rate" && <><span className="op-key op-spread-key" aria-hidden="true" /> a rate, spread over the day</>}
-                </p>
+                <Legend label="Key to the strip" items={[
+                  { label: "set runs", shape: "bar", color: "var(--accent)" },
+                  { label: "the plan", shape: "bar", color: "color-mix(in srgb, var(--accent) 55%, transparent)" },
+                  form.kind === "rate" && { label: "a rate, spread over the day", shape: "bar", className: "op-spread-key" },
+                ]} />
                 <p className="text-muted op-text">A quick preview in clock hours; once saved, the hours are worked out in the site&apos;s time zone (daylight saving counted).</p>
               </section>
             )}

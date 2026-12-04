@@ -62,11 +62,8 @@
 .op-l-specific { background: var(--accent); }
 .op-spread { position: absolute; top: var(--space-1); bottom: var(--space-1); right: 0; border-radius: var(--radius-sm);
   background: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 6px); opacity: 0.7; }
-.op-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; }
-.op-key { display: inline-block; width: var(--space-4); height: var(--space-3); border-radius: var(--radius-sm); margin-left: var(--space-1); }
-.op-specific-key { background: var(--accent); }
-.op-background-key { background: var(--accent); opacity: 0.55; }
-.op-spread-key { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 6px); }
+/* The strip's key is a shared Legend; a rate's hatching is a pattern, not a colour. */
+.swatch.op-spread-key { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 6px); }
 .op-history { max-width: 60rem; }
 .op-hist-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); }
 .op-actual { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0; }

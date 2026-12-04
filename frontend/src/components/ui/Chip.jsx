@@ -1,3 +1,5 @@
+import Swatch from "./Swatch.jsx";
+
 // A small label (#310): 12px sans, sentence case, 6px radius. Colour only when
 // it means something (#304):
 //   neutral  the default: a kind, a source, a flag ("Sample", "Shared")
@@ -13,7 +15,7 @@ export default function Chip({ tone = "neutral", dot, className, children, onCli
   const cls = "chip chip-" + (TONES.has(tone) ? tone : "neutral") + (onClick ? " chip-btn" : "") + (className ? " " + className : "");
   const body = (
     <>
-      {dot && <span className="chip-dot" style={{ background: dot }} aria-hidden="true" />}
+      {dot && <Swatch color={dot} size="sm" />}
       {children}
     </>
   );

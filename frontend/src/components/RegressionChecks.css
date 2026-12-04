@@ -1,10 +1,6 @@
 /* Regression models: the life card at a covariate row (#54) and the checks
    of the model's assumption (#61). */
 
-/* The life card in the calculator's rail (a compact inline Panel, CalcRail.css): the dot of the
-   covariate combination it's read at, before its title. */
-.rl-card .rl-dot { display: inline-block; margin: 0 var(--space-1-5) 0 0; vertical-align: -1px; }
-
 /* Why there's no band (Cox PH), in the inputs card. */
 .calc-note { margin: 0; }
 

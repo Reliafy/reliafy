@@ -20,6 +20,7 @@ import { formatCount, formatDecimals, formatNumber, formatRange } from "../forma
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
+import Swatch from "./ui/Swatch.jsx";
 
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
@@ -358,10 +359,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
               const d = diffs[g.group];
               return (
                 <tr key={g.group} className={v.significant && v.better === g.group ? "strategy-best" : ""}>
-                  <td>
-                    <span className="combo-dot" style={{ background: colorOf[g.group] }} />
-                    {g.group}
-                  </td>
+                  <td><Swatch color={colorOf[g.group]}>{g.group}</Swatch></td>
                   <td>{formatCount(g.units)}</td>
                   <td>{formatCount(g.failures)}</td>
                   <td>{g.median == null ? "not reached" : formatNumber(g.median)}</td>

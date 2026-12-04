@@ -198,6 +198,10 @@
       "n": 1,
       "why": "Loading: the inline wait line."
     },
+    "components/ui/Swatch.css": {
+      "n": 1,
+      "why": "Legend: the key's small words (moved from the data model's own legend)."
+    },
     "components/ui/WhereItLives.css": {
       "n": 1,
       "why": "WhereItLives: the component's note."
@@ -213,10 +217,6 @@
     "views/AssetExplorer.css": {
       "n": 20,
       "why": "Explorer tree: toolbar icon and add-row buttons, pin-gap marker, dimmed and no-standard rows, row icons, mini chips, ⋯ button, empty-cell hint, menu group label and counts, unpin button, drag grip and ghost, move dialog status (turns red when refused), here pill, move arrows."
-    },
-    "views/DataModelPage.css": {
-      "n": 1,
-      "why": "Data model diagram: the legend."
     },
     "views/ForecastTool.css": {
       "n": 1,
