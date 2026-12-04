@@ -2,7 +2,7 @@
 
 The app's buttons: a bare `<button>` is the primary style; the other variants are classes on it, so plain markup and the component look alike.
 
-**The default stays (December 2026).** A bare `<button>` is drawn as the primary (`index.css`, the `button` rule). There are about 1,143 raw `<button>`s against 75 `<Button>`s, so making the bare button quiet would restyle the app at once; it isn't changed now (`consolidation.md`, job 40). Write `<Button>` for an action; give a `<button>` that draws nothing of its own the `plain` class (below).
+**The default stays (December 2026).** A bare `<button>` is drawn as the primary (`index.css`, the `button` rule). There are about 1,143 raw `<button>`s against 75 `<Button>`s, so making the bare button quiet would restyle the app at once; it isn't changed now (`consolidation.md`, job 38). Write `<Button>` for an action; give a `<button>` that draws nothing of its own the `plain` class (below).
 
 ## Variants
 
@@ -27,8 +27,8 @@ The aim is one height per size, the same as inputs and selects (`control-md` 32p
 | secondary, ghost, danger | 30px | 30px | at least 40px |
 | link | its line of text | its line of text | its line of text |
 
-- The outlined variants add their 1px border to padding written for the borderless primary, so they come out 30px at both sizes. Bringing them to 32 / 28 changes every toolbar's height, so it waits for the header pass (job 30) (`consolidation.md`).
-- Some contexts set their own size: the page header's ⋯ (`.ovm-trigger`) is 42 × 42 and stretches the header's other buttons to 42 (job 30 brings it to the control height).
+- The outlined variants add their 1px border to padding written for the borderless primary, so they come out 30px at both sizes. Bringing them to 32 / 28 changes every toolbar's height, so it is left for a later pass (`consolidation.md`).
+- The page header's buttons, its ⋯ (`.ovm-trigger`) included, are all `control-md` (`control-lg` on a phone) since the header layout pass (`consolidation.md`, jobs 8 and 18; `PageHeader.md`).
 - On a phone the touch rule (`index.css`, at no weight) lifts every button but `link` to at least `control-lg`.
 
 ## Plain buttons

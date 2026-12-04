@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 
-// What's left (December 2026: 44 rules, from 52). May only shrink. Some are
+// What's left (December 2026: 43 rules, from 52). May only shrink. Some are
 // not buttons (a search box's input, a card inside a panel); they count all the same.
 const BASELINE = {
   "components/DatasetPicker.css": 1,
@@ -25,7 +25,6 @@ const BASELINE = {
   "components/ListSearch.css": 1,
   "components/Panel.css": 2,
   "components/RcmPositionPanel.css": 1,
-  "components/RcmStudyWorksheet.css": 1,
   "components/RcmWorksheet.css": 2,
   "components/ReadingsTable.css": 1,
   "components/SignalsPanel.css": 1,

@@ -34,6 +34,6 @@ Several of them (which failure modes a task prevents; a set of radios) go in one
 ## Rules
 
 - Never a raw `<input type="checkbox">` or `type="radio"`: `Checkbox` / `Radio`.
-- Never restyle `.check` in a page's stylesheet beyond layout (a gap, a margin); a smaller or greyer label (the RBD Calculator's "Off") is a fault to fix, not a variant.
+- Never restyle `.check` in a page's stylesheet beyond layout (a gap, a margin); a smaller or greyer label is a fault to fix, not a variant.
 
 Source: `frontend/src/components/ui/Controls.jsx` (`Checkbox`, `Radio`); styles `.check` in `frontend/src/index.css`. See also `Field.md`.

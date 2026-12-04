@@ -14,7 +14,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 3. **Errors and empty states** (2, 4).
 4. **Fields and tables** (1, 3).
 5. **Then the rest**, in the order below.
-6. **The December 2026 review's jobs** (27–40, the frame round the pages: phone faults, the page header, list pages, links, upgrade prompts, text, cards, hover-only reasons, tabs, swatches, breakpoints, buttons), each marked with the branch building it or "queued".
+6. **The December 2026 review's jobs** (27–38, the frame round the pages: phone faults, the page header, list pages, links, upgrade prompts, text, cards, hover-only reasons, tabs, swatches, breakpoints, buttons), each marked with the branch building it or "queued".
 
 ## Detail panels and card sections: `done`
 
@@ -105,7 +105,6 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 ### 9. Tree views: `in progress` (priority 2 for the maintenance trees, then 5)
 
-- **Next:** the two RCM worksheet stylesheets become one: job 37 (branch `ds/rcm-worksheet-css`).
 - **Use:** `TreeTable` / `TreePane` (existing) for a tree with columns; `NestedList` (built, [`components/NestedList.md`](components/NestedList.md)) for a plain foldable tree; `PositionTreePicker` (planned, [`components/PositionTreePicker.md`](components/PositionTreePicker.md)) to pick where something moves or merges to.
 - **Done (December 2026):** the three copy-paste `maint-node` trees (item classes, conditions, product structure) are on `NestedList`, a real `role="tree"` with the arrow keys and the outline's one chevron; their CSS is gone. `nestedList.test.js` fails if `maint-tree`, `maint-node`, `maint-node-item` or `maint-toggle` come back.
 - **Done (December 2026): the two RCM worksheets share one stylesheet.** The RCM study worksheet (`RcmStudyWorksheet`) and the Explorer's RCM tab both use the `rw-*` classes in `RcmWorksheet.css`; `RcmStudyWorksheet.css` (its `rsw-*` copy, 82 of 107 rule bodies the same) is gone, and the typed px left in the worksheet stylesheet are tokens (both files are off the stylelint baseline). Both worksheets look as before (screenshots at 1280 and 400).
@@ -176,7 +175,6 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Use:** `IconButton` (planned, [`components/IconButton.md`](components/IconButton.md)) on the control-height tokens.
 - **Done (December 2026):** the ⋯ trigger (`.ovm-trigger`) is on the control grid: `control-md` square (`control-lg` on a phone), not 42×42.
 - **Retire:** `tp-icon-btn` (defined three times), `rw-x` (30px, off the control grid), `rbd-icon-btn`, `chat-iconbtn`, `modal-close` and about 8 more.
-- **Next:** the header's ⋯ (`.ovm-trigger`, 42 × 42) first, with job 30's one header button height (branch `ds/phone-header`).
 - **Size:** small to medium.
 
 ### 19. Toasts: `done`
@@ -214,7 +212,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 - **Use:** a `.button-row` utility for a row of buttons, and a `FilterBar` for a list's filters (both planned).
 - **Retire:** the `*-actions` / `*-foot` / `*-btns` classes (103 classes, 190 uses) and the toolbar and filter classes (75 classes, 110 uses), as their files are touched.
-- **Also:** the row and stack utilities: job 38 (queued).
+- **Also:** the row and stack utilities: job 36 (queued).
 - **Size:** medium.
 
 ### 25. Small items: `planned` (priority 5)
@@ -264,7 +262,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Measured** (`ds-review` type script, 32 pages at 1280px): characters on a scale pair 86.5% → 98.8%; size/line pairs in use 21 → 15; text at a scale size with a `normal` line height 10.9% → 0%. What's left off the scale is the RBD canvas (zoomed), the tree pane's title row (`line-height: 1.25` on purpose) and the tree pane's row "+".
 - **Left:** the RCM worksheet stylesheets (their own job) and the link rules (the links job) still have sizes with no line height; then a guard that a size never comes without its line height.
 
-### 30. Links: `done`
+### 30. Links: `done` (review job 4)
 
 - **Use:** one link look ([`components/Link.md`](components/Link.md)): in running text accent, weight 500 and underlined, a bare `<a>`/`<Link>` or `link` (on a link or a button, or `Button variant="link"`); standing alone `link quiet` (underlined on hover or focus); quiet by context in a table cell, nav, menu, tab list or tree; `sm` for 13px. Row names, menu entries, breadcrumbs and tabs keep their own classes and are not underlined (Derryn, 4 Dec 2026: defaults).
 - **Retired (December 2026), with their CSS:** `evidence-link`, `linkish`, `lib-link` (`RowLink` now renders `lib-name`), `guide-full-link`, the link looks of `sif-card-cta`, `home-panel-all` and `mt-rcm-link` (layout only now), and the container rules `.saved-note a`, `.home-note a`, `.first-run-more a` (and its quiet tour buttons), `.first-run-agent a`, `.recent-models-head a` and the RBD run-history links. Navigating links in running text, which had no underline, now have one; action links already did.
@@ -274,23 +272,19 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 ## The December 2026 review: the frame round the pages
 
-A second review (4 Dec 2026) found the parts inside a page each have one way now; what's left is the frame round them. Its 14 jobs are below, each with its number in that review; two are already done above (upgrade prompts, job 27, and colour keys, job 28), and the rest are new or say which earlier job they extend. Each says the branch building it, or "queued". Defaults are Derryn's "defaults will do" (4 Dec 2026).
+A second review (4 Dec 2026) found the parts inside a page each have one way now; what's left is the frame round them. Defaults are Derryn's "defaults will do" (4 Dec 2026). Where each of its 14 jobs is written up:
 
-### 29. Phone-width faults in shared parts: `in progress` (branch `ds/phone-header`) (review job 1)
+- **Done:** 1 phone-width faults (job 31 below); 2 the page header (job 8, "header layout", and job 18); 4 links (job 30); 5 upgrade prompts (job 27); 6 base text (job 29); 10 the RCM worksheets' one stylesheet (job 9); 12 colour keys (job 28).
+- **In progress:** 3 list pages (job 32), 7 cards (job 33), 8 hover-only reasons (job 34), 9 tabs (job 35), 14 buttons (job 38).
+- **Queued:** 11 layout utilities (job 36), 13 one phone breakpoint (job 37).
 
-- **Fix:** the bare `Select` (`components/Select.jsx`, 71 files) stays 32px on a phone: `.sel-trigger`'s `min-height: var(--control-md)` outweighs the touch rule, which is written at no weight. The RBD toolbar overlaps at 400px (the validity chip over the common-cause chip; "Save a copy…" cut). The Data list's ⋯ column is cut off at 400px. Fold heads are 28px, Panel section toggles and the Assets disclosure 20px. The Orders search placeholder is clipped.
-- **Also:** two Selects: `ui/Controls.jsx`'s (75 files, 14px, 40px on a phone) and `components/Select.jsx` (71 files, 13px, 32px on a phone) become one look.
-- **Guard to add:** a smoke check at 400px that every visible control is at least 40px (with an allow-list) and nothing overflows outside a scroller.
+### 31. Phone-width faults in shared parts: `done` (review job 1)
+
+- **Done (December 2026):** the two Selects (`components/Select.jsx` and `ui/Controls.jsx`'s) share one look, `control-md` and `control-lg` on a phone by their own rule (the touch rule has no weight); fold heads, Panel section toggles and the Assets disclosure are 40px targets on a phone; the RBD toolbar no longer overlaps at 400px; the Data list's ⋯ column stays on screen; a list's search takes its own row. See [`components/Select.md`](components/Select.md), [`components/Fold.md`](components/Fold.md).
+- **Left:** a smoke check at 400px that every visible control is at least 40px (with an allow-list) and nothing overflows outside a scroller.
 - **Size:** small.
 
-### 30. Page header: one button height, one title position: `in progress` (branch `ds/phone-header`) (review job 2)
-
-- **Extends** jobs 8 and 18.
-- **Fix:** `.ovm-trigger`'s 42×42 minimum stretches the header buttons beside it (New asset, New diagram) to 42px against 32px elsewhere. The title's top sits at three heights: 108px on lists, 113px on a model page (its own rule), 135px on an RBD, order or package. "Read the guide" floats at mid-height when the purpose line wraps (RCM, Forecasts, Optimal replacement).
-- **Default:** one header button height (`control-md`), one title position from `PageHeader`, the help link on the purpose line's first line.
-- **Size:** small (1 PR).
-
-### 31. List pages: one layout, `SectionList`: `planned` (queued) (review job 3)
+### 32. List pages: one layout, `SectionList`: `in progress` (branches `ds/section-list-*`) (review job 3)
 
 - **Use:** the list-page template ([`components/ListPage.md`](components/ListPage.md)): `SectionHeader`, at most one `SectionStarter`, then `SectionList`.
 - **Retire:** the 13 hand-built `tablebar` copies in 9 files (MaintenanceOrders ×3, MaintenancePackages, MaintenanceFieldReports, MaintenanceLists ×2, RegisterList, RbdRuns); three layouts (table on the page, table in a card, a titled Panel card), three type filters (chips, a drop-down, a segmented control), four row-name looks and three phone layouts. Orders and Packages rows gain their ⋯.
@@ -298,66 +292,47 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Guard to add:** `tablebar` only inside `SectionList`.
 - **Size:** medium (3–4 PRs).
 
-### 32. Links: one look: `in progress` (branch `ds/links`) (review job 4)
-
-- **Rule (default):** a link in running text is underlined, whether it goes somewhere or runs an action; a row name, a menu entry and a breadcrumb are not. Today a link that goes somewhere has no underline (`index.css`, `a`) and an action link always has one (`button.link`), side by side; colour alone marks a link in a sentence, which the accessibility rule forbids.
-- **Retire:** 9 extra link classes (`evidence-link` 26 uses, `linkish` 7, `lib-link`, `guide-full-link`, `sif-card-cta`, `saved-note a`, `home-note a`, …).
-- **Size:** small to medium (2 PRs).
-
-### 33. Text: a base style and named type classes: `in progress` (branch `ds/base-type`) (review job 6)
-
-- **Fix:** `body` sets no size or line height, so 11% of the text on screen is a scale size at `line-height: normal`; 681 of 929 rules that set a `--fs-*` size set no line height; 21 size and line-height pairs are in use against the scale's 8. The README's named styles (`heading-sm`, `small`, `caption`, …) have no classes. The same section title renders at 14/normal, 14/20 and 14/24.
-- **Then:** revisit the share of secondary grey (64% of the characters on screen) once the base is set.
-- **Guards to add:** a font size needs its line height (baseline 681); the share of rendered text on the scale may only rise (86.5%).
-- **Size:** small (the base), medium (the classes).
-
-### 34. Cards and boxes: one `Card` with sizes: `planned` (queued) (review job 7)
+### 33. Cards and boxes: one `Card` with sizes: `in progress` (branch `ds/card`) (review job 7)
 
 - **Use (default):** `Card`: a page card at `space-6` padding with the hairline shadow; an inner box at `space-3` / `space-4`, a border and no shadow; the gaps between cards come from the page, not the card's own margin.
 - **Retire:** `className="card"` (177 uses in 87 files) with its `margin-top` and 24 context overrides; `maint-card` (61 in 17); 70 other own-box classes with 11 paddings.
 - **Guard to add:** no new own-box class outside `Card` and `Panel`.
 - **Size:** medium (3 PRs).
 
-### 35. Reasons that only show on hover: `planned` (queued) (review job 8)
+### 34. Reasons that only show on hover: `in progress` (branch `ds/visible-reasons`) (review job 8)
 
 - **Rule (default), written in [`components/Tip.md`](components/Tip.md):** a greyed control's reason is a muted line beside it (like `FormModal`'s `missing`); a column's help is the "?" `Tip`; `title` is only for text cut short.
 - **Move:** about 530 meaningful `title` attributes (159 spans, 132 buttons, 94 column headers, 83 chips), about 100 of them a greyed control's reason, which a phone or a keyboard never shows.
 - **Size:** large (start with 2 PRs: the greyed controls, then the column headers).
 
-### 36. Tabs and tool pages: where things go: `in progress` (rule written; branch `ds/docs-plain-tabs`) (review job 9)
+### 35. Tabs and tool pages: where things go: `in progress` (rule written; branch `ds/docs-plain-tabs`) (review job 9)
 
 - **Rule (written in [`components/Tabs.md`](components/Tabs.md) and the README's layout):** a page's tabs go on the page, under its header (Settings, Orders). The model and RBD pages, whose tabs sit inside a card, move when they're next touched, not now.
 - **Calculators:** not moved (a right rail on a model, a top row on an RBD, a card above the result on a tool), only their spacing fixed. **Done:** the model Calculator's "What to calculate" no longer wraps its words in the rail (`SegmentedControl`'s new `stack`: one option per row); the model picker's source switch (Optimal replacement, Calendar replacement, the RBD block dialogs) no longer touches the "Model" label under it (the picker's parts sit a field's gap apart, its label a label's gap above the switch).
-- **Left:** the model and RBD tabs onto the page; the RBD Calculator's "Confidence band" label (a different grey and weight) and its smaller "Off" checkbox.
+- **Left:** the model and RBD tabs onto the page. (The RBD Calculator's "Confidence band" is a `Field` with the standard `Checkbox` since job 31's pass.)
 - **Size:** small.
 
-### 37. RCM worksheets: one stylesheet: `in progress` (branch `ds/rcm-worksheet-css`) (review job 10)
-
-- **Extends** job 9 (the RCM study worksheet's treegrid).
-- **Fix:** 82 of the 107 rule bodies in `RcmStudyWorksheet.css` (`rsw-*`) repeat ones in `RcmWorksheet.css` (`rw-*`), and `RcmWorksheet.css` holds 61 class names nothing uses. One stylesheet for both worksheets, the dead classes gone; `rw-legend` / `rsw-legend` move onto `Legend` (job 28).
-- **Size:** small to medium (1–2 PRs).
-
-### 38. Layout utilities (rows and stacks): `planned` (queued) (review job 11)
+### 36. Layout utilities (rows and stacks): `planned` (queued) (review job 11)
 
 - **Extends** job 24.
 - **Fix:** 583 rules that only set flex and a gap, in 215 combinations; 632 rules that only set a margin; 103 `*-actions` / `*-foot` / `*-btns` classes (190 uses) and 75 toolbar or filter classes (110 uses).
 - **Use:** a few row and stack utilities on the spacing tokens, moved onto as files are touched.
 - **Size:** medium, as touched.
 
-### 39. One phone breakpoint (720px): `planned` (queued) (review job 13)
+### 37. One phone breakpoint (720px): `planned` (queued) (review job 13)
 
 - **Rule:** the phone layout starts at 720px (`usePhone`), and only there; a component that needs a second step says why.
 - **Move:** 20 breakpoints are in use: 720px (61), 600 (22), 640 (22), 560 (13), 480 (9), 700 (8), 760, 860, 900, …
 - **Guard to add:** only the allowed `@media` widths.
 - **Size:** small to medium (2 PRs).
 
-### 40. Buttons: share the resets, keep the default: `in progress` (branch `ds/docs-plain-tabs`) (review job 14)
+### 38. Buttons: share the resets, keep the default: `in progress` (branch `ds/docs-plain-tabs`) (review job 14)
 
-- **Decision (default):** a bare `<button>` stays the primary style (`index.css`); there are 1,143 raw buttons against 75 `<Button>`s, so changing the default now would restyle the app. One header button height comes with job 30.
+- **Decision (default):** a bare `<button>` stays the primary style (`index.css`); there are 1,143 raw buttons against 75 `<Button>`s, so changing the default now would restyle the app. One header button height came with job 8's header layout.
 - **Use:** `className="plain"` for a button that draws nothing of its own (a row, a title, a disclosure, a text action), instead of repeating `background: none; border: 0; box-shadow: none; padding: 0; font: inherit`. See [`components/Button.md`](components/Button.md), "Plain buttons".
-- **Done (December 2026):** the `plain` class, and 10 rules moved onto it (the failure report rows, the repairable model's cause rows, Assets' "Items of your products", `Fold`'s head, `linkish`, the consent page's sign-out, the RBD cost range toggle, the part type picker's name, the tree's add rows, the libraries' Add… menu), with two hover rules that only undid the primary's hover. `Button.md` now says the heights as they are.
-- **Guard:** `frontend/src/components/plainButtonGuard.test.js` counts, per stylesheet, the rules that still write the reset themselves (all of background none, border none and box-shadow none, or `all: unset`; the review's 86 also counted rules that reset only one or two of them): 44, from 52; a file's count may only go down.
-- **Left:** the 44, as their files are touched (the `all: unset` ones need their own display, alignment and white-space restated when they move); the outlined variants' 30px height (`Button.md`).
+- **Done (December 2026):** the `plain` class, and 9 rules moved onto it (a tenth, `linkish`, was retired by the links job) (the failure report rows, the repairable model's cause rows, Assets' "Items of your products", `Fold`'s head, the consent page's sign-out, the RBD cost range toggle, the part type picker's name, the tree's add rows, the libraries' Add… menu), with two hover rules that only undid the primary's hover. `Button.md` now says the heights as they are.
+- **Guard:** `frontend/src/components/plainButtonGuard.test.js` counts, per stylesheet, the rules that still write the reset themselves (all of background none, border none and box-shadow none, or `all: unset`; the review's 86 also counted rules that reset only one or two of them): 43, from 52; a file's count may only go down.
+- **Left:** the 43, as their files are touched (the `all: unset` ones need their own display, alignment and white-space restated when they move); the outlined variants' 30px height (`Button.md`).
 - **Size:** medium, as touched.
 
 ## Already one way: `done`

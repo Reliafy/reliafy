@@ -22,7 +22,7 @@ This is version 2: the app's look, with every value following a few rules.
 - **Buttons:** a bare `<button>` is the primary style, on purpose, for now (`components/Button.md`); write `<Button>` for an action, and give a `<button>` that draws nothing of its own (a row, a title, a disclosure) the `plain` class rather than resetting it in your own rule.
 - **Everything sits on a 4px grid:** spacing, line heights and control heights.
 - **One control height per size:** buttons, inputs, selects and segmented controls are all 32px (`control-md`), or 28px compact (`control-sm`), or 40px on a phone (`control-lg`). A text box is exactly that height (`.ctl` sets `height`, not just a minimum), so padding or a font never adds a pixel. The app's frame has two more: the top bar's workspace picker and help button are 36px (`control-bar`); on a phone the frame's own targets (menu button, help, workspace picker, the drawer's close button and rows) are 44px (`control-touch`). The sidebar's fold toggle and sub-menu rows are `control-md`.
-- **Touch on a phone:** at 720px and under (`usePhone`), every button, input, select, tab, segment and sidebar entry is at least 40px tall (`control-lg`), icon-only buttons 40px wide, and anything you type into uses 16px text. One block in `index.css` does it at no weight, so a control that sets its own size on purpose keeps it. **Known gap (December 2026):** that also lets a shared part's own minimum win by accident: the bare `Select` (`components/Select.jsx`, 71 files) stays 32px on a phone because `.sel-trigger` sets `min-height: var(--control-md)`, and fold heads (28px), Panel section toggles and the Assets disclosure (20px) are under 40px. Job 27 in `consolidation.md` fixes them; don't copy them.
+- **Touch on a phone:** at 720px and under (`usePhone`), every button, input, select, tab, segment and sidebar entry is at least 40px tall (`control-lg`), icon-only buttons 40px wide, and anything you type into uses 16px text. One block in `index.css` does it at no weight, so a control that sets its own size on purpose keeps it. A shared part whose own minimum would beat it (the `Select` trigger, a fold head) restates `control-lg` in its own phone rule (job 31 in `consolidation.md`).
 - **Shared components, checked:** `npm run lint:js` (`frontend/eslint.config.js`, run in CI) fails on a raw `<select>`: use the shared `Select`.
 
 ### One component per job
@@ -135,7 +135,6 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
 | `mono` | 13/20 | 400 | IDs, code, numeric readouts |
 
 - Only the 32px and larger display sizes are for public pages. The app tops out at `heading-lg`.
-- **As it is (December 2026):** `body` sets no size or line height, and the named styles above have no classes yet, so every rule writes its own `fs-N` (and too often no `lh-N`: 681 of 929 such rules). Until job 33 (`consolidation.md`) adds the base and the classes, write `fs-N` with its `lh-N` every time.
 - **Muted text is one class at four sizes:** `text-muted` (`body`), `text-muted sm` (`small`), `text-muted xs` (`help`), `text-muted lg` (`body-lg`, public-page intro lines only), in `text-secondary` at regular weight (`frontend/src/text.css`, [`components/MutedText.md`](components/MutedText.md)). No other class sets muted text; a class beside it carries layout only.
 - Numbers that are compared (stats, tables, result sentences) use tabular numerals.
 - Controls use 16px text on a phone so iOS doesn't zoom.
@@ -178,7 +177,7 @@ Write like an engineer briefing a manager: **the answer first, then the detail.*
 - Nothing scrolls the page sideways at 400px wide: wide tables scroll inside their own container.
 - **A list page** is the list-page template: `SectionHeader`, at most one `SectionStarter`, then `SectionList`, the table on the page ([`components/ListPage.md`](components/ListPage.md)).
 - **A page's tabs go on the page, under its header** (`PageHeader`, then the tab row, then the panel), never inside a card ([`components/Tabs.md`](components/Tabs.md), "Where tabs go"). The model and RBD pages, which still draw their tabs inside a card, move when they're next touched.
-- **One phone breakpoint: 720px** (`usePhone`). The phone layout and the touch sizes start there. About 20 other widths are still in use (600, 640, 560, 480, 700, …; job 39): don't add another, and use 720px for anything new.
+- **One phone breakpoint: 720px** (`usePhone`). The phone layout and the touch sizes start there. About 20 other widths are still in use (600, 640, 560, 480, 700, …; job 37): don't add another, and use 720px for anything new.
 
 ## Components
 
