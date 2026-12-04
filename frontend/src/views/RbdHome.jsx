@@ -19,6 +19,7 @@ import { ErrorNotice, StorageCapNotice } from "../components/StorageCap.jsx";
 import { isCapRefusal } from "../plan.js";
 import { formatCount } from "../format.js";
 
+import Card from "../components/ui/Card.jsx";
 const HELP = { walkthrough: "rbd", guide: "build-an-rbd" };
 
 const ImportIcon = () => (
@@ -183,7 +184,7 @@ export default function RbdHome() {
       )}
 
       {imported && (
-        <div className="card">
+        <Card>
           <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem" }}>
             <h2 className="m-0">Diagrams in {imported.file}</h2>
             <span className="grow" style={{ flex: 1 }} />
@@ -203,7 +204,7 @@ export default function RbdHome() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
 
       <SectionList

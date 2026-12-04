@@ -1,5 +1,5 @@
 /* Libraries: the built-in handbooks' pages (LibraryPages.jsx) and the user's own (Libraries.jsx). */
-.lib-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); }
+.lib-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); margin-top: var(--space-6); }
 .lib-source { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .lib-source:hover { border-color: var(--accent); }
 .lib-facts { display: flex; flex-wrap: wrap; gap: var(--space-1-5); margin: 0; }
@@ -13,7 +13,7 @@
 .lib-why { margin: 0; }
 .lib-actions-col .lib-why { text-align: right; }
 @media (max-width: 720px) { .lib-actions-col { align-items: flex-start; } .lib-actions-col .lib-why { text-align: left; } }
-.lib-record { display: flex; flex-direction: column; gap: var(--space-3); }
+.lib-record { display: flex; flex-direction: column; gap: var(--space-6); margin-top: var(--space-6); }
 .lib-notes { white-space: pre-wrap; }
 
 /* A covariate source (NSWC-11): its intro, the Navy's statement, and a record's formula and factors. */

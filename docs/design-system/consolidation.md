@@ -293,12 +293,13 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Guard:** `frontend/src/components/sectionListGuard.test.js`: `tablebar`, `section-tablebar` and `section-type-filter` only in `SectionToolbar.jsx` (its `PENDING` list is empty and must stay so); the bar styled only in `index.css` and `SectionList.css`, with no page variants.
 - **Size:** medium.
 
-### 33. Cards and boxes: one `Card` with sizes: `in progress` (branch `ds/card`) (review job 7)
+### 33. Cards and boxes: one `Card` with sizes: `in progress` (stage 1 of 2 done; review job 7)
 
-- **Use (default):** `Card`: a page card at `space-6` padding with the hairline shadow; an inner box at `space-3` / `space-4`, a border and no shadow; the gaps between cards come from the page, not the card's own margin.
-- **Retire:** `className="card"` (177 uses in 87 files) with its `margin-top` and 24 context overrides; `maint-card` (61 in 17); 70 other own-box classes with 11 paddings.
-- **Guard to add:** no new own-box class outside `Card` and `Panel`.
-- **Size:** medium (3 PRs).
+- **Use:** `Card` ([`components/Card.md`](components/Card.md)) with two sizes: a page card (`size="page"`: 24px padding, the hairline shadow) and an inner box (`size="inner"`: a border, no shadow, 16px or, with `pad="sm"`, 12px padding); `as` picks the element. `cardClass()` gives the classes for a shared component that takes a `className`. A section standing on its own on a page is `Panel.Section page`.
+- **No margin on a card.** `.card` lost its `margin-top`; the page's flow gives the gap (`:where(.app > *, .set-section > *) + .card`, the same weight as before), and a grid, stack or pane gives its own (the fault tree editor, a new prediction, the library record pages, a package page now set theirs). Checked by measuring the gap above every card on every page, and on every tab of the RBD, model, product, Settings and list pages, at 1280 and 400 before and after: the only changes are cards that had the margin added on top of their grid's or stack's own gap (36 → 24 on library records, 40 → 16 between a new prediction's stacked cards on a phone, 36 → 12 between outage-history cards and library tiles on a phone) and the Missions tab's empty state, which now sits at the pane's 8px instead of 24.
+- **Moved (stage 1):** all 157 `className="card …"` sites in 77 files are `<Card>` (or `cardClass()` where the element is a shared component); the 52 `maint-card` sections are `Panel.Section page`, and `maint-card` is gone.
+- **Guard:** `frontend/src/components/cardGuard.test.js` fails when a component writes the `card` class itself or `maint-card`, and when a stylesheet draws a new box of its own (a 1px solid border, a large radius and padding) outside Card and Panel. `cardGuard.baseline.json` lists the boxes left, in groups with why; it may only shrink.
+- **Stage 2 (next PR):** the own-box classes that are plain boxes become `Card size="inner"`.
 
 ### 34. Reasons that only show on hover: `in progress` (branch `ds/visible-reasons`) (review job 8)
 
@@ -337,15 +338,3 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Guard:** `frontend/src/components/plainButtonGuard.test.js` counts, per stylesheet, the rules that still write the reset themselves (all of background none, border none and box-shadow none, or `all: unset`; the review's 86 also counted rules that reset only one or two of them): 43, from 52; a file's count may only go down.
 - **Left:** the 43, as their files are touched (the `all: unset` ones need their own display, alignment and white-space restated when they move); the outlined variants' 30px height (`Button.md`).
 - **Size:** medium, as touched.
-
-## Already one way: `done`
-
-- **Tabs:** `Tabs` (`HeaderTabs` wraps it), guarded by `guardTabs.test.js`.
-- **Selects:** `Select`, guarded by `npm run lint:js`.
-- **Dates and times:** `DateTimeInput`.
-- **Confirmations:** the `useConfirm` dialog API.
-- **Colours:** tokens only, guarded by `npm run lint:css` (no raw hex).
-
-The px and rem baseline in `frontend/stylelint-baseline.json` (121 counted spots in 19 files on 4 Dec 2026, 75 of them in `index.css`; it was about 3,650 when the guard came in) comes down as these moves land; a file's count only goes down.
-
-Dates on this page: "December 2026" marks work done in the consolidation that month; counts quoted with a job are from the review of 4 Dec 2026 (`origin/dev` at `f2e86feb`) unless the entry says otherwise.

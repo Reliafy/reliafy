@@ -23,6 +23,7 @@ import Loading from "./ui/Loading.jsx";
 import Swatch from "./ui/Swatch.jsx";
 import Reason from "./ui/Reason.jsx";
 
+import Card from "./ui/Card.jsx";
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
 // failure mode) and say how much longer one group lasts on average (RMST).
@@ -163,7 +164,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   const fit = repeated && HISTORY_FIT[repeated.kind];
 
   return (
-    <section className="card cg-card" aria-labelledby="cg-title">
+    <Card as="section" className="cg-card" aria-labelledby="cg-title">
       <div className="cg-head">
         <h2 id="cg-title">
           Compare groups
@@ -266,7 +267,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
           {unread.length > 0 && <Reason under>Say what each status value means first</Reason>}
         </aside>
       </div>
-    </section>
+    </Card>
   );
 }
 

@@ -1,12 +1,26 @@
-// A white card (#310): the page's unit of content. Forms and results sit
-// directly on it; don't nest grey panels inside.
-export default function Card({ className, children, ...rest }) {
-  return (
-    <div className={"card" + (className ? " " + className : "")} {...rest}>
-      {children}
-    </div>
-  );
+import { forwardRef } from "react";
+
+// A card (#310; docs/design-system/components/Card.md). Two sizes:
+//   size="page"   (default) a white card on the page: 24px padding, the hairline shadow.
+//                 Forms and results sit directly on it; don't nest grey panels inside.
+//   size="inner"  a box inside a card or a pane: a border, no shadow, 16px padding
+//                 (pad="md", the default) or 12px (pad="sm").
+// A card carries no margin: the page, a stack or a grid gives the gap between cards.
+//   as   the element: "div" (default), "section", "aside", "form", "details", "fieldset", or a
+//        component (a router Link)
+export function cardClass({ size = "page", pad = "md", className } = {}) {
+  const base = size === "inner" ? "card-inner" + (pad === "sm" ? " card-inner-sm" : "") : "card";
+  return base + (className ? " " + className : "");
 }
+
+const Card = forwardRef(function Card({ as: As = "div", size = "page", pad = "md", className, children, ...rest }, ref) {
+  return (
+    <As ref={ref} className={cardClass({ size, pad, className })} {...rest}>
+      {children}
+    </As>
+  );
+});
+export default Card;
 
 // A card's heading row: a 16px semibold title, an optional muted 13px
 // subtitle under it, and actions (buttons, a select, a figure) on the right.

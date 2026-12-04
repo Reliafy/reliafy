@@ -18,6 +18,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const when = (iso) =>
   iso ? formatDateTime(iso) : "—";
 
@@ -164,29 +165,29 @@ export default function RbdRunsDetail() {
       {error && <Callout tone="danger">{error}</Callout>}
 
       {(run.status === "queued" || run.status === "running") && (
-        <div className="card text-muted" role="status" aria-live="polite">
+        <Card className="text-muted" role="status" aria-live="polite">
           {jobStatusLine(run)}
           {run.by?.you && (
             <div className="rbd-upgrade-actions">
               <button type="button" className="secondary" onClick={cancel} disabled={busy}>Cancel this run</button>
             </div>
           )}
-        </div>
+        </Card>
       )}
       {run.status === "cancelled" && (
-        <div className="card note" role="status">This run was cancelled before it finished, so it has no results.</div>
+        <Card className="note" role="status">This run was cancelled before it finished, so it has no results.</Card>
       )}
       {run.status === "failed" && <Callout tone="danger">{run.error || "The calculation failed."}</Callout>}
 
       {done && run.result ? (
-        <div className="card">
+        <Card>
           <AvailabilityView result={run.result} unit={unit} />
           <ResultDetails summary="This run" rows={rows} />
-        </div>
+        </Card>
       ) : (
-        <div className="card">
+        <Card>
           <ResultDetails summary="This run" rows={rows} open />
-        </div>
+        </Card>
       )}
     </div>
   );

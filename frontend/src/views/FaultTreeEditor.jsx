@@ -38,6 +38,7 @@ import { roundSig } from "../format.js";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import Reason from "../components/ui/Reason.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const DotsIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
     <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
@@ -529,10 +530,10 @@ export default function FaultTreeEditor() {
       </PageHeader>
 
       {notes.length > 0 && (
-        <div className="card ft-notes">
+        <Card className="ft-notes">
           <b>Import notes</b>
           <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
-        </div>
+        </Card>
       )}
       {doc?.rbd_id && (
         <p className="text-muted">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>
@@ -540,7 +541,7 @@ export default function FaultTreeEditor() {
       <ErrorNotice error={error} />
 
       <div className="ft-layout">
-        <section className="card ft-outline" aria-label="The tree">
+        <Card as="section" className="ft-outline" aria-label="The tree">
           <div className="ft-outline-head">
             <b>The tree</b>
             <Field label="Time unit" size="compact" className="ft-unit">
@@ -556,7 +557,7 @@ export default function FaultTreeEditor() {
                 onMenu={(at) => setMenuKey({ key: row.key, at })} onCloseMenu={() => setMenuKey(null)} actions={actions} />
             ))}
           </ul>
-        </section>
+        </Card>
         {selNode && (
           <NodePanel tree={tree} node={selNode} unit={tree.unit} onChange={edit} readOnly={false} className="ft-side"
                      isTop={selRow?.depth === 0} onAdd={(gid, type) => actions.add(selRow, type)} />
@@ -566,18 +567,18 @@ export default function FaultTreeEditor() {
       <section className="ft-results" aria-label="Results">
         <h2>Results</h2>
         {issues.length > 0 ? (
-          <div className="card ft-todo">
+          <Card className="ft-todo">
             <b>To see the results, finish the tree:</b>
             <ul>{issues.slice(0, 8).map((i) => <li key={i.id}>{i.text}</li>)}</ul>
             {issues.length > 8 && <p className="text-muted">…and {issues.length - 8} more.</p>}
-          </div>
+          </Card>
         ) : (
           <>
             {warnings.length > 0 && (
-              <div className="card note ft-todo" role="status">
+              <Card className="note ft-todo" role="status">
                 <b>Check {warnings.length === 1 ? "this vote gate" : "these vote gates"}:</b>
                 <ul>{warnings.map((w) => <li key={w.id}>{w.text}</li>)}</ul>
-              </div>
+              </Card>
             )}
             {analysis.error && <Callout tone="danger">{analysis.error}</Callout>}
             {analysis.phase === "loading" && !result && <p className="text-muted">Working out the top event…</p>}

@@ -8,6 +8,7 @@ import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 
 import { demandPct, successRunReliability } from "../perDemand.js";
+import Card from "./ui/Card.jsx";
 const isCount = (v, min) => v !== "" && Number.isInteger(Number(v)) && Number(v) >= min;
 const pct = demandPct;
 
@@ -84,7 +85,7 @@ export default function PerDemandPanel({ onCreated, onBack }) {
   };
 
   return (
-    <div className="card per-demand-new">
+    <Card className="per-demand-new">
       <p className="text-muted mt-0">
         Per-demand reliability for one-shot or protective equipment (a valve
         that must open, a device that must start). Enter how many times it was
@@ -188,6 +189,6 @@ export default function PerDemandPanel({ onCreated, onBack }) {
           <button onClick={onSave} disabled={!valid || busy}>{busy ? "Creating…" : "Create model"}</button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

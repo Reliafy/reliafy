@@ -4,6 +4,7 @@ import { getAltModel, getDegradationModel, getJointModel, getModel, getRecurrent
 import { firstFound, modelPage, otherModelPage, otherPages } from "../modelRoute.js";
 import Callout from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 const GETTERS = {
   life: getModel,
   recurrent: getRecurrentModel,
@@ -44,19 +45,19 @@ export default function ModelNotFound({ id, kind }) {
   if (state !== "missing") {
     return (
       <div className="mf-body mf-single">
-        <div className="card">This is a {state.label} model. <Link to={state.to}>Open it</Link></div>
+        <Card>This is a {state.label} model. <Link to={state.to}>Open it</Link></Card>
       </div>
     );
   }
   return (
     <div className="mf-body mf-single">
-      <div className="card" role="alert">
+      <Card role="alert">
         <p className="mt-0">We couldn't find this model. It may have been deleted, or the link may be mistyped.</p>
         <p className="mb-0">
           {own && <><Link to={own.list}>See your {own.listLabel.toLowerCase()}</Link> · </>}
           <Link to="/models">All models</Link>
         </p>
-      </div>
+      </Card>
     </div>
   );
 }

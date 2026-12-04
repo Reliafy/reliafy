@@ -26,6 +26,7 @@ import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { RowMore } from "./LibRows.jsx";
 
+import Card from "./ui/Card.jsx";
 // How each kind of item is renamed (the picker's Rename).
 const RENAME = {
   models: renameModel,
@@ -310,7 +311,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
   );
 
   return (
-    <section className="card report-composer" aria-labelledby="rc-heading">
+    <Card as="section" className="report-composer" aria-labelledby="rc-heading">
       <h2 id="rc-heading" className="sr-only">{reportId ? "Edit the report" : "New report"}</h2>
       <p className="text-muted sm rc-lede">
         Put several items on one page with a title and notes, ready to print.{" "}
@@ -446,6 +447,6 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
         </p>
       )}
       <div className="rc-foot">{footer}</div>
-    </section>
+    </Card>
   );
 }

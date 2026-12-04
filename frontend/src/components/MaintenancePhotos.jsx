@@ -247,7 +247,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
   };
 
   return (
-    <Panel.Section title={title} headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+    <Panel.Section title={title} headingLevel={2} page aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={phoneLink}>Link for a phone</button>
           <button onClick={() => input.current?.click()} disabled={!!busy}>{busy || "Add photos"}</button>
         </div>

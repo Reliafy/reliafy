@@ -16,6 +16,7 @@ import Field from "./ui/Field.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 
+import Card from "./ui/Card.jsx";
 // The Design tab for a repairable diagram (#99): how many copies of each block
 // with a purchase price own the system at the lowest total cost over a
 // horizon — buying them, running them (repairs, parts, maintenance, tests)
@@ -107,11 +108,11 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
         lost production they save. Every design is scored exactly.
       </p>
       {priced.length === 0 && (
-        <div className="card note" role="status">
+        <Card className="note" role="status">
           Give at least one block a <b>purchase price</b> (double-click it on the Builder tab →
           Costs), and set the <b>system downtime cost</b> under Costs, so extra copies can be
           weighed against the downtime they save.
-        </div>
+        </Card>
       )}
       {priced.length > 0 && (
         <>

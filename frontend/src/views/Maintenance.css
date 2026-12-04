@@ -511,8 +511,8 @@
 /* A work package's own page: the content, and Edit in a pane beside it. */
 .pkg-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .pkg-page.is-editing { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
-.pkg-main { min-width: 0; }
-.pkg-main > .card:first-child { margin-top: 0; }
+.pkg-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-6); }
+@media (max-width: 720px) { .pkg-main { gap: var(--space-4); } }
 .pkg-page.is-editing .pkg-edit { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
 .pkg-edit-form { padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
 .pkg-edit-form textarea { width: 100%; resize: vertical; }
@@ -624,9 +624,9 @@ tr.field-report-open {
 /* A record's own page (a position, an item, a part, a work order, a place): one Panel inline at page
    width (Panel.jsx), bare, drawing no frame of its own; its parts are Panel sections, each a
    bordered card with a ruled head that folds. A maintenance card on its own (the Classes tab, a
-   class's forecast under Forecasts) is the same Panel section: `maint-card` spaces it as a card. */
+   class's forecast under Forecasts) is the same Panel section, `page` (Panel.css: a page card). */
 .maint-record.pnl-inline { display: block; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
-.pnl-sec.maint-card, .maint-record > .pnl-sec { margin-top: var(--space-6); box-shadow: var(--shadow-sm); }
+.maint-record > .pnl-sec { margin-top: var(--space-6); box-shadow: var(--shadow-sm); }
 /* A section's own buttons sit on its head's row, and wrap under the title on a phone. */
 /* A picker in a section's head (Open work orders: In <location>): a long location path shortens the
    box rather than widening the page on a phone. */
@@ -634,8 +634,8 @@ tr.field-report-open {
 .pnl-sec-head > label select, .pnl-sec-head > label .sel-trigger { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .pnl-sec-head > .maint-row { margin: 0; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 /* A wide table in a card scrolls inside it, never the page sideways. */
-.pnl-sec.maint-card > .pnl-sec-body, .maint-record > .pnl-sec > .pnl-sec-body { overflow-x: auto; }
+.maint-record > .pnl-sec > .pnl-sec-body { overflow-x: auto; }
 @media (max-width: 720px) {
-  .pnl-sec.maint-card, .maint-record > .pnl-sec { margin-top: var(--space-4); }
-  .pnl-sec.maint-card > .pnl-sec-head, .maint-record > .pnl-sec > .pnl-sec-head { flex-wrap: wrap; }
+  .maint-record > .pnl-sec { margin-top: var(--space-4); }
+  .maint-record > .pnl-sec > .pnl-sec-head { flex-wrap: wrap; }
 }

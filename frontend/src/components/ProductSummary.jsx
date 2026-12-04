@@ -342,7 +342,7 @@ export function ProductPartsList({ productId }) {
   const empty = !(structure.tree?.children || []).length;
   return (
     <>
-      <Panel.Section title="Parts list" headingLevel={2} className="maint-card" aside={<><Link to={`/asset-register/parts/${part.id}`}>Change it on {part.part_number}'s page</Link></>}>
+      <Panel.Section title="Parts list" headingLevel={2} page aside={<><Link to={`/asset-register/parts/${part.id}`}>Change it on {part.part_number}'s page</Link></>}>
         <p className="text-muted">As designed: the structure of the product's part, {part.part_number} ({part.name}).</p>
         {empty ? <p>Nothing inside {part.part_number} yet: add what goes in it on the part's page, or import a BOM below.</p>
           : <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>}

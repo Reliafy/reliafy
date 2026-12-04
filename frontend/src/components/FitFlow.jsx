@@ -51,6 +51,7 @@ import { datasetReading, detailColumns, fitFromReading, pastedReading, readingIs
 import { formatDecimals } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
 import Reason from "./ui/Reason.jsx";
+import Card from "./ui/Card.jsx";
 // The steps shown (``n``: the flow's own step; 2, the old column step, is gone:
 // a dataset's reading says which column is which).
 const STEPS = [{ n: 1, label: "Source" }, { n: 3, label: "Model" }, { n: 4, label: "Result" }];
@@ -737,7 +738,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   }
 
   return (
-    <div className="card fit-flow">
+    <Card className="fit-flow">
       <div className="fit-flow-head">{stepper}</div>
       {step === 1 && (
         <>
@@ -1137,6 +1138,6 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       <div className="fit-flow-foot">
         <div className="row m-0">{nav}</div>
       </div>
-    </div>
+    </Card>
   );
 }

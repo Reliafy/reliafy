@@ -28,7 +28,7 @@ import Field from "./ui/Field.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
-import { CardHeader } from "./ui/Card.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 import Section from "./ui/Section.jsx";
 import { RowActions } from "./LibRows.jsx";
 import { rowOpenProps } from "../rowLinks.js";
@@ -556,7 +556,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
       {ch.snapshots.count > 0 && !hasSpectra && <ScalarSeries ch={ch} axis={axis} axes={axes} setAxis={setAxis} />}
 
       {hasSpectra && (
-        <section className="card sg-card" aria-label="Spectrum">
+        <Card as="section" className="sg-card" aria-label="Spectrum">
           <CardHeader level={3} title="Spectrum" actions={<>
             {axes.length > 1 && (
               <Field label="Axis" size="compact">
@@ -607,11 +607,11 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
 
           <BandForm range={range} setRange={setRange} rpm={ch.rpm} axis={axis} xUnit={xUnit}
                     onSave={saveBand} />
-        </section>
+        </Card>
       )}
 
       {hasSpectra && (
-        <section className="card sg-card" aria-label="Level over time">
+        <Card as="section" className="sg-card" aria-label="Level over time">
           <CardHeader level={3} title="Level over time" actions={<>
             <Field label="Band" size="compact">
               <Select value={bandSel} onChange={(e) => setBandSel(e.target.value)}>
@@ -633,11 +633,11 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
             times={times} withSpectrum={withSpectrum} head={head} playing={playing} loop={loop} setLoop={setLoop}
             speed={speed} setSpeed={setSpeed} fade={fade} setFade={setFade} cue={cue} loading={loadingAll} onPlay={play}
             onPause={() => setPlaying(false)} onScrub={scrub} />
-        </section>
+        </Card>
       )}
 
       {bands.length > 0 && (
-        <section className="card sg-card" aria-label="Watch bands" id="bands" ref={bandsRef}>
+        <Card as="section" className="sg-card" aria-label="Watch bands" id="bands" ref={bandsRef}>
           <CardHeader level={3} title="Watch bands and levels" />
           <div className="maint-scroll">
             <table className="table">
@@ -670,7 +670,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
                               }} />
           )}
           <p className="sg-hint text-muted xs">Each band is also a measurement point (a row of the Explorer's {tabPlace("measurements")}), so its alarm limits, trend and projected alarm date work as for any other.</p>
-        </section>
+        </Card>
       )}
       {bands.length > 0 && <TimeToLimit bands={bands} channelName={ch.name} selectedId={bandSel === "preview" ? null : bandSel} />}
       {more && <p className="sg-hint text-muted xs">Showing the latest {ch.snapshots.shown} of {formatCount(ch.snapshots.count)} snapshots.</p>}
@@ -763,7 +763,7 @@ function ScalarSeries({ ch, axis, axes, setAxis }) {
   const idx = ch.snapshots.index;
   const rows = idx.map((s) => ({ t: s.t, v: s.levels?.[axis]?.value })).filter((r) => r.v !== undefined && r.v !== null);
   return (
-    <section className="card sg-card" aria-label="Readings">
+    <Card as="section" className="sg-card" aria-label="Readings">
       <CardHeader level={3} title="Readings" actions={<>
         {axes.length > 1 && (
           <Field label="Axis" size="compact"><Select value={axis} onChange={(e) => setAxis(e.target.value)}>{axes.map((a) => <option key={a}>{a}</option>)}</Select></Field>
@@ -778,7 +778,7 @@ function ScalarSeries({ ch, axis, axes, setAxis }) {
         These are single values, with no spectrum. To trend them and set alarm limits, add a level (<code>signals.add_level</code>,
         stat <code>value</code>): it becomes a measurement point. See the <Link to={GUIDE}>guide</Link>.
       </p>
-    </section>
+    </Card>
   );
 }
 

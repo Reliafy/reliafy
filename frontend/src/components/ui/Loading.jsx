@@ -1,5 +1,6 @@
 import "./Loading.css";
 
+import Card from "./Card.jsx";
 // The one loading state: what sits where something will be while it loads.
 // Guideline: docs/design-system/components/Loading.md.
 //
@@ -54,5 +55,5 @@ export default function Loading({
       ))}
     </div>
   );
-  return card ? <div className={"card loading-card" + (className ? ` ${className}` : "")}>{body}</div> : body;
+  return card ? <Card className={"loading-card" + (className ? ` ${className}` : "")}>{body}</Card> : body;
 }

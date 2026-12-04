@@ -11,6 +11,7 @@ import "./ClassFleet.css";
 import { LEVEL_TEXT } from "../levels.js";
 import LoadFailed from "./LoadFailed.jsx";
 
+import Card from "./ui/Card.jsx";
 // A class's fleet, beside the Explorer's tree arranged by Classes: every
 // position whose fitted item is of the class (or a class inside it) as one
 // table, with its duty (the position class), item, age, last reading and risk
@@ -108,7 +109,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
   return (
     <div className="cf">
       <p className="cf-answer">{below ? belowAnswer(mine) : fleetAnswer(mine)}</p>
-      <section className="card cf-card" aria-label="Risk now">
+      <Card as="section" className="cf-card" aria-label="Risk now">
         <div className="cf-head">
           <h2 className="cf-title">Risk now</h2>
           {mine.scored > 0 && (
@@ -134,7 +135,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
             {" "}“At least” on the median life left is a {LEVEL_TEXT} lower bound (one-sided). “&gt; 99.9%” means very likely, not certain.
           </p>
         )}
-      </section>
+      </Card>
       {unitId && <PositionRisk positionId={unitId} version={version} label="The chosen position's prediction" />}
     </div>
   );

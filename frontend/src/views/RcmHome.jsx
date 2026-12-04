@@ -17,6 +17,7 @@ import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
 // nudge on 402.
 export default function RcmHome() {
@@ -90,7 +91,7 @@ export default function RcmHome() {
       )}
 
       {onTree?.length > 0 && (
-        <div className="card rcm-on-tree">
+        <Card className="rcm-on-tree">
           <h2 className="card-title">On your asset tree</h2>
           <p className="text-muted">
             RCM done on the asset tree sets the positions&apos; maintenance tasks directly. Open an asset to carry on there.
@@ -121,7 +122,7 @@ export default function RcmHome() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
       <SectionList

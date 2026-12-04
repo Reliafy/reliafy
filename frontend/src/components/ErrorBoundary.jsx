@@ -1,6 +1,7 @@
 import { Component } from "react";
 import { reportError } from "../telemetry.js";
 
+import Card from "./ui/Card.jsx";
 // Catches render crashes so a bug shows a recoverable card instead of a
 // white screen, and reports the error to the backend log. ``fallback``: the
 // card a boundary inside a page shows instead of the whole-app one.
@@ -24,7 +25,7 @@ export default class ErrorBoundary extends Component {
     if (this.props.fallback) return this.props.fallback;
     return (
       <div className="app p-8">
-        <div className="card error-boundary">
+        <Card className="error-boundary">
           <h2>Something went wrong</h2>
           <p className="text-muted">
             The page hit an unexpected error. It's been reported — reloading
@@ -39,7 +40,7 @@ export default class ErrorBoundary extends Component {
               Go to Home
             </button>
           </div>
-        </div>
+        </Card>
       </div>
     );
   }

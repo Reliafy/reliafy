@@ -3,6 +3,7 @@ import { getTaskTwins, updateMaintenanceTask } from "../api.js";
 import { saveErrorText } from "../confirm.js";
 import { twinOfferText, twinWrites, twinsToOffer } from "../taskTwins.js";
 
+import Card from "./ui/Card.jsx";
 // After a task's interval changes: the same task on identical positions (same class, or the same
 // parent and a name that differs only in its last letter or number) that still has another
 // interval, offered in one line with "Apply to …" and "Not now". Nothing changes on a twin unless
@@ -38,7 +39,7 @@ export default function TaskTwins({ taskId, name, interval, unit, onDone }) {
     onDone(`Gave ${twins.length === 1 ? twins[0].position.name : `${twins.length} identical positions`} the same interval.`);
   };
   return (
-    <div className="card task-twins" role="group" aria-label="The same task on identical positions">
+    <Card className="task-twins" role="group" aria-label="The same task on identical positions">
       <p>{twinOfferText(name, twins, interval, unit)}</p>
       <div className="maint-row">
         <button type="button" className="sm" onClick={apply} disabled={busy} aria-busy={busy || undefined}>
@@ -47,6 +48,6 @@ export default function TaskTwins({ taskId, name, interval, unit, onDone }) {
         <button type="button" className="secondary sm" onClick={() => onDone(null)} disabled={busy}>Not now</button>
       </div>
       {failed && <p className="field-error" role="alert">{failed}</p>}
-    </div>
+    </Card>
   );
 }

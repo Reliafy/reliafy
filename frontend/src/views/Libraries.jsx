@@ -29,7 +29,7 @@ import ListSearch from "../components/ListSearch.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 
 // Libraries (Derryn, 13 Nov 2026): your own libraries of datasets and models (copies, kept as they
 // were when added), shared with other workspaces by their IDs or published, beside the built-in
@@ -155,7 +155,7 @@ export function LibraryEntriesPage({ type }) {
                        : "Every dataset in the libraries you can see: yours, shared with you and public."} />
       {error && <LoadFailed what={`Couldn't load the ${isModel ? "models" : "data"} in your libraries.`} error={error}
                             onRetry={() => setAttempt((n) => n + 1)} />}
-      <section className="card">
+      <Card as="section">
         {isModel && d?.builtin?.length > 0 && (
           <p className="lib-builtin-links">
             Plus the published handbooks’ rates:{" "}
@@ -170,7 +170,7 @@ export function LibraryEntriesPage({ type }) {
                        ? "No models in any library you can see yet. Add one with Add to library… in a model’s ⋯ menu."
                        : "No data in any library you can see yet. Add one with Add to library… in a dataset’s ⋯ menu."} />
         )}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -215,7 +215,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
            label={<><strong>{label}</strong><br /><span className="text-muted sm">{words}</span></>} />
   );
   return (
-    <section className="card lib-share" aria-labelledby="lib-share-h">
+    <Card as="section" className="lib-share" aria-labelledby="lib-share-h">
       <CardHeader id="lib-share-h" title="Sharing" />
       <fieldset>
         <legend className="sr-only">Who can see this library</legend>
@@ -269,7 +269,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
         <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save"}</button>
         <button type="button" className="secondary" onClick={onClose} disabled={busy}>Close</button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -353,10 +353,10 @@ export function LibraryPage() {
     return (
       <div className="app">
         <PageHeader crumbs={CRUMBS} title="Library not found" />
-        <div className="card" role="alert">
+        <Card role="alert">
           <p className="mt-0">We couldn’t find this library. It may have been deleted or made private, or the link may be mistyped.</p>
           <p className="mb-0"><Link to={LIBRARIES_PATH}>All libraries</Link></p>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -431,7 +431,7 @@ export function LibraryPage() {
             </LibrariesProNotice>
           )}
           <LibraryAbout lib={lib} />
-          <section className="card" aria-labelledby="lib-entries-h">
+          <Card as="section" aria-labelledby="lib-entries-h">
             <CardHeader id="lib-entries-h" title="Entries" />
             {canEdit && !(lib.entries || []).length ? (
               <EmptyState inline>
@@ -444,7 +444,7 @@ export function LibraryPage() {
                          onChanged={(entry) => entry && setEntries((xs) => xs.map((e) => (e.id === entry.id ? { ...e, ...entry } : e)))}
                          onRemoved={(entryId) => setEntries((xs) => xs.filter((e) => e.id !== entryId))} />
             )}
-          </section>
+          </Card>
         </>
       )}
       {uploading && lib && (

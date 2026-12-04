@@ -26,6 +26,7 @@ import { fileStem } from "../datasetGuess.js";
 import { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // A thermal model's temperature must be absolute: the unit is asked, and °C or
 // °F are converted to kelvin before the fit.
 const TEMPERATURE_OPTIONS = [
@@ -271,7 +272,7 @@ export default function AltNewPage() {
         meta="Pick data, choose a distribution, a life-stress relationship and its stresses, then fit and save."
       />
 
-      <div className="card fit-flow">
+      <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>
         {step === 1 && (
           <>
@@ -440,7 +441,7 @@ export default function AltNewPage() {
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

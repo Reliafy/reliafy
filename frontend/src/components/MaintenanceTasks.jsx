@@ -98,7 +98,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   ));
 
   return (
-    <Panel.Section title="Tasks" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
+    <Panel.Section title="Tasks" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {tasks.length === 0 && itemTasks.length === 0 ? (
         <EmptyState inline>{emptyText || "No scheduled tasks yet."}</EmptyState>
@@ -305,7 +305,7 @@ export function WorkOrdersCard({ workOrders, emptyText = "None yet." }) {
   const shown = useWorkManagementOn();
   if (!shown) return null;
   return (
-    <Panel.Section title="Work orders" headingLevel={2} className="maint-card">
+    <Panel.Section title="Work orders" headingLevel={2} page>
       {workOrders.length === 0 ? <EmptyState inline>{emptyText}</EmptyState> : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>Type</th><th>Status</th><th>Opened</th><th>Closed</th></tr></thead>

@@ -45,6 +45,7 @@ import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Section from "./ui/Section.jsx";
 
+import Card from "./ui/Card.jsx";
 // The Explorer's Modelling tab is the tree with each position's life models in it
 // (explorerModels.js), like the RCM and Measurements tabs. This file has what the page
 // needs for it: the read of every attached model; each row's cells; its phone line;
@@ -675,7 +676,7 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
   const { busy, error, submit } = useSendOnce(f.save, f.ok && !f.usingExisting);
   const { ok } = f;
   return (
-    <section className="card tab-landing ml-add-life" aria-label={`Add a life model to ${position.name}`}>
+    <Card as="section" className="tab-landing ml-add-life" aria-label={`Add a life model to ${position.name}`}>
       <h3>Add a life model to {position.name}</h3>
       <p>
         How it fails over time, from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to
@@ -692,7 +693,7 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>
       {f.missing && !busy && <p className="ml-why text-muted sm">{f.missing}</p>}
-    </section>
+    </Card>
   );
 }
 

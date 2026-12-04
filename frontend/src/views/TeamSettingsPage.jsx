@@ -204,7 +204,7 @@ export default function TeamSettingsPage() {
 
       {error && <Callout tone="danger">{error}</Callout>}
 
-      <div className="card">
+      <Card>
         <CardHeader title="Members" />
         {isOwner && (
           <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end", marginBottom: "0.6rem" }}>
@@ -267,9 +267,9 @@ export default function TeamSettingsPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </Card>
 
-      <div className="card mt-4">
+      <Card className="mt-4">
         <CardHeader
           title="Time zone"
           subtitle="Where the team's workspace is. Today, due dates and overdue follow its calendar for everyone in the team; not set, they follow UTC."
@@ -279,9 +279,9 @@ export default function TeamSettingsPage() {
           readOnly={!isOwner}
           onSave={(zone) => setTeamTimeZone(team.id, zone).then(() => { refresh(); refreshTeams(); })}
         />
-      </div>
+      </Card>
 
-      <div className="card mt-4">
+      <Card className="mt-4">
         <CardHeader
           title="Currency"
           subtitle="The symbol in front of costs in the team's workspace. It's only a label: nothing is converted."
@@ -291,7 +291,7 @@ export default function TeamSettingsPage() {
           readOnly={!isOwner}
           onSave={(sym) => setTeamCurrency(team.id, sym).then(() => { refresh(); refreshTeams(); })}
         />
-      </div>
+      </Card>
 
     </div>
   );

@@ -1,0 +1,89 @@
+{
+  "note": "Boxes drawn by a class of their own (a 1px solid border, a large radius and padding) outside Card and Panel. It may only shrink (December 2026: 66).",
+  "boxes": {
+    "Plain boxes (a border on white, no tone): they become Card size=\"inner\" in this job's next stage": [
+      "components/CovariateCalculator.css: .cov-group",
+      "components/CovariateCalculator.css: .cov-out",
+      "components/Datasets.css: .cg-aside",
+      "components/IntervalCalculator.css: .ivc-result",
+      "components/RbdMeasures.css: .rbd-measure-chart",
+      "components/SignalsPanel.css: .sg-storage",
+      "index.css: .calc-answer",
+      "index.css: .fitopts-body",
+      "index.css: .api-ep",
+      "index.css: .pl-link",
+      "index.css: .api-docs-card",
+      "index.css: .rbd-asof-note",
+      "index.css: .reading-summary",
+      "index.css: .reading-change",
+      "index.css: .zero-failure",
+      "views/Maintenance.css: .maint-action"
+    ],
+    "Rules no component uses any more: they go in this job's next stage": [
+      "index.css: .detail-panel .plotwrap",
+      "index.css: .calc-covs",
+      "index.css: .home-start"
+    ],
+    "Floating layers (menus, popovers, a drag ghost, the walkthrough's callout): they sit over the page, with their own shadow and stacking, not boxes in the flow": [
+      "components/ColumnFilter.css: .cf-pop",
+      "components/Walkthrough.css: .wt-callout",
+      "index.css: .rbd-menu",
+      "index.css: .ovm-menu",
+      "index.css: .sel-menu",
+      "index.css: .rbd-ccf-list",
+      "views/AssetExplorer.css: .rcm-ghost"
+    ],
+    "Toned notes (accent, warning or a category colour on the border and fill): a Callout's job (tone info or warning), for that component's next pass": [
+      "index.css: .detail-note",
+      "index.css: .first-run",
+      "index.css: .rbd-design-life",
+      "index.css: .rbd-answer",
+      "index.css: .rbd-ccf-impact",
+      "views/LibraryPages.css: .lib-disclaimer",
+      "views/Maintenance.css: .maint-ask",
+      "index.css: .chat-confirm",
+      "index.css: .chat-approve",
+      "index.css: .agent-approve-inline"
+    ],
+    "Grey boxes (bg-subtle or bg-canvas fill): a grey panel inside a card, which Card.md rules out; each needs a look at what it is (a Callout, rows, or an inner card) before it moves": [
+      "index.css: .compare-side",
+      "index.css: .rbd-check",
+      "index.css: .rbd-band-note",
+      "index.css: .fleet-import",
+      "index.css: .alt-metric",
+      "index.css: .first-run-start"
+    ],
+    "The model frame's chart and check cards: padding sized to fit a chart in a fixed-height tab without page scroll": [
+      "components/model/ModelFrame.css: .mf-plot-card",
+      "components/model/ModelFrame.css: .mf-check",
+      "index.css: .detail-panel .life-reading, .mf-before.life-reading"
+    ],
+    "A shared component's own box, in index.css rather than its own stylesheet (ResultSummary, SectionStarter)": [
+      "index.css: .rs-answer",
+      "index.css: .sif-card"
+    ],
+    "Controls and choice tiles (text areas, buttons, a pack to pick, a pager link, a reading's chip-sized row, a bordered picker list)": [
+      "index.css: .chat-suggest button",
+      "index.css: .chat-input textarea",
+      "index.css: .chat-composer textarea",
+      "index.css: .chat-attach",
+      "index.css: .bill-pack",
+      "index.css: .api-docs-pager a",
+      "index.css: .reading-z-item",
+      "views/AssetExplorer.css: .rcm-move-tree"
+    ],
+    "The public site and sign-in pages (article and marketing layout, their own spacing)": [
+      "index.css: .login-card",
+      "index.css: .landing-hero-viz",
+      "index.css: .landing-card",
+      "index.css: .landing-card-viz",
+      "index.css: .learn-cta",
+      "index.css: .blog-card",
+      "index.css: .blog-prose pre",
+      "index.css: .price-card",
+      "index.css: .trio-card",
+      "index.css: .ref-modifiers li",
+      "index.css: .consent-redirect"
+    ]
+  }
+}

@@ -41,6 +41,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // The model families (#65): minimal repair (Poisson processes), covariates on
 // the repair rate, and imperfect repair.
 const FAMILIES = [
@@ -410,7 +411,7 @@ export default function RecurrentNewPage() {
       />
 
       {mode === null && (
-        <div className="card">
+        <Card>
           <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null} onChange={setMode}
                       options={[
                         { value: "data", title: "Fit to event data",
@@ -420,7 +421,7 @@ export default function RecurrentNewPage() {
                           body: "No data — enter a growth model's parameters (α, β) directly. A simple model for "
                             + "reliability-growth planning and repair-vs-replace decisions." },
                       ]} />
-        </div>
+        </Card>
       )}
 
       {mode === "params" && (
@@ -431,7 +432,7 @@ export default function RecurrentNewPage() {
       )}
 
       {mode === "data" && (
-      <div className="card fit-flow">
+      <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>
         {step === 1 && (
           <>
@@ -656,7 +657,7 @@ export default function RecurrentNewPage() {
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>
         </div>
-      </div>
+      </Card>
       )}
     </div>
   );

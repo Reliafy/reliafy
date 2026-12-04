@@ -12,6 +12,7 @@ import { exponentialRate } from "../explorerModels.js";
 import { paramLabel } from "../paramLabels.js";
 import { InlineError } from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 // Build a model from known parameters — no data. For handbook values, a figure
 // from a report, or a fit done elsewhere. Produces reliability functions and
 // life metrics (no probability plot). Rendered as a page panel; calls
@@ -76,7 +77,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
   };
 
   return (
-    <div className="card">
+    <Card>
       <p className="text-muted mt-0">
         For known parameters — a handbook value, a figure from a report, or a
         fit done elsewhere. You get the reliability functions and life metrics;
@@ -166,6 +167,6 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
           <button onClick={onSave} disabled={!canSave}>{busy ? "Creating…" : "Create model"}</button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import Switch from "../components/ui/Switch.jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -207,20 +207,20 @@ export function MaintenanceLocation() {
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${loc.name}: the place`}>
       {loc.design_of && (
-        <p className="card text-muted">
+        <Card as="p" className="text-muted">
           Part of the physical layout of the product{" "}
           <Link to={`${productPath(loc.design_of.id)}?arrange=locations&sel=${encodeURIComponent(loc.id)}`}>{loc.design_of.name}</Link>:
           where its positions sit. It's a design, so nothing is stored or worked on here; items built from it carry a copy.
-        </p>
+        </Card>
       )}
       {loc.carried_by && (
-        <p className="card text-muted">
+        <Card as="p" className="text-muted">
           Carried by <Link to={itemTreePath(loc.carried_by.id)}>{loc.carried_by.name}</Link> (a copy of its product's
           layout): it is wherever the item is kept, and moves with it.
-        </p>
+        </Card>
       )}
       {loc.children.length > 0 && (
-        <Panel.Section title="Inside it" headingLevel={2} className="maint-card">
+        <Panel.Section title="Inside it" headingLevel={2} page>
           <ul className="maint-list">{loc.children.map((c) => (
             <li key={c.id}><Link to={`/asset-register/locations/${c.id}`}>{c.name}</Link>
               {(c.positions > 0 || c.items > 0) && (
@@ -232,7 +232,7 @@ export function MaintenanceLocation() {
       )}
       {!loc.design_of && workOrders && <OpenWorkHere loc={loc} />}
       <LocationPositions loc={loc} onAdd={canHoldPositions ? addPosition : null} />
-      {!loc.design_of && <Panel.Section title="Items placed here" headingLevel={2} className="maint-card">
+      {!loc.design_of && <Panel.Section title="Items placed here" headingLevel={2} page>
         {loc.items.length === 0 ? (
           <EmptyState inline>No spares or items away from their positions here. (Fitted items are where their
             positions are; place an item that isn't fitted from its page.)</EmptyState>
@@ -278,7 +278,7 @@ function OpenWorkHere({ loc }) {
       .then((d) => setOpen(d.work_orders)).catch(() => setOpen([]));
   }, [loc]);
   return (
-    <Panel.Section title="Open work here" headingLevel={2} className="maint-card" aside={<>{open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="text-muted">All {open.length}</Link>}</>}>
+    <Panel.Section title="Open work here" headingLevel={2} page aside={<>{open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="text-muted">All {open.length}</Link>}</>}>
       {open === null ? <Loading /> : open.length === 0 ? (
         <EmptyState inline>No open work orders here.</EmptyState>
       ) : (
@@ -306,7 +306,7 @@ function OpenWorkHere({ loc }) {
 function LocationPositions({ loc, onAdd = null }) {
   const workOrders = useWorkManagementOn();
   return (
-    <Panel.Section title="Positions here" headingLevel={2} className="maint-card" aside={<>{onAdd && loc.systems.length > 0 && (
+    <Panel.Section title="Positions here" headingLevel={2} page aside={<>{onAdd && loc.systems.length > 0 && (
           <button type="button" className="secondary sm" onClick={onAdd}><PlusIcon /> Add a position here</button>
         )}</>}>
       {loc.systems.length === 0 ? (
@@ -448,7 +448,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
           <div className="maint-row"><button type="button" className="secondary sm" onClick={() => onOpen?.(null)}>Close {openLabel}</button></div>
           <ClassPanel name={open} label={openLabel} unit={unit} onUnit={setLifeUnit}
                       onChanged={() => getPositionClasses().then((d) => setClasses(d.classes))} />
-          <Panel.Section title={`${openLabel}: pooled life data${unit !== "days" ? ` in ${unit}` : ""}`} headingLevel={2} className="maint-card" aside={<>{data && <span className="text-muted">{data.failures} failures · {data.suspensions} suspensions
+          <Panel.Section title={`${openLabel}: pooled life data${unit !== "days" ? ` in ${unit}` : ""}`} headingLevel={2} page aside={<>{data && <span className="text-muted">{data.failures} failures · {data.suspensions} suspensions
                 {data.uncertain ? (data.unit ? ` · ${data.uncertain} failed between readings (fitted as ranges)`
                   : ` · ${data.uncertain} with dates known only roughly (fitted as ranges)`) : ""}
                 {data.excluded?.length ? ` · ${data.excluded.length} left out` : ""}</span>}</>}>
@@ -511,13 +511,13 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
     try { const d = await fitClassModel(name, distribution, unit); setMade(d.proposals.length); load(); onChanged?.(); } catch (e) { setError(e.message); }
     setBusy(null);
   };
-  if (!c) return error ? <LoadFailed what="Couldn't load the position class." error={error} onRetry={load} /> : <section className="card"><Loading /></section>;
+  if (!c) return error ? <LoadFailed what="Couldn't load the position class." error={error} onRetry={load} /> : <Card as="section"><Loading /></Card>;
   const model = c.model;
   const units = c.life_units || ["days"];
   const unitLabel = (u) => (u === "days" ? "days (calendar)" : `${u} (from counters)`);
   return (
     <>
-      <Panel.Section title={`${label}: non-repairable model and costs`} headingLevel={2} className="maint-card">
+      <Panel.Section title={`${label}: non-repairable model and costs`} headingLevel={2} page>
         {error && <Callout tone="danger">{error}</Callout>}
         <div className="rcm-form">
           <Field label="A planned replacement costs">
@@ -586,7 +586,7 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
     setBusy(false);
   };
   return (
-    <Panel.Section title={`${label}: replacement cost`} headingLevel={2} className="maint-card" aside={<><span className="text-muted">{cost ? costText(cost, fmtDate) : "not set"}</span></>}>
+    <Panel.Section title={`${label}: replacement cost`} headingLevel={2} page aside={<><span className="text-muted">{cost ? costText(cost, fmtDate) : "not set"}</span></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       <p className="text-muted">The default for items in these positions with no replacement cost of their own.</p>
       <div className="maint-row mt-0">
@@ -617,7 +617,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
   useEffect(() => { load(); }, [name]);  // eslint-disable-line react-hooks/exhaustive-deps
   const money = (v) => formatCount(v);
   return (
-    <Panel.Section title={`${label}: what the plan costs`} headingLevel={2} className="maint-card">
+    <Panel.Section title={`${label}: what the plan costs`} headingLevel={2} page>
       {error && <Callout tone="danger">{error}</Callout>}
       <div className="maint-row mt-0">
         <span className="text-muted">What if every</span>
@@ -678,7 +678,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
   const risk = data ? (allRisk ? data.at_risk : data.at_risk.slice(0, 10)) : [];
   const budget = data?.budget;
   return (
-    <Panel.Section title={`${label}: ${sparesOnly ? "spares" : "failure forecast"}`} headingLevel={2} className="maint-card">
+    <Panel.Section title={`${label}: ${sparesOnly ? "spares" : "failure forecast"}`} headingLevel={2} page>
       {note && <p className="text-muted">{note}</p>}
       <div className="maint-row mt-0">
         <span className="text-muted">Next</span>
@@ -927,7 +927,7 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
 function PartsStructure({ parts }) {
   const { roots, loose } = partsForest(parts);
   return (
-    <section className="card">
+    <Card as="section">
       {roots.length === 0 ? (
         <EmptyState inline>No part is made of other parts yet. Open a part to add what goes inside it, or import a BOM.</EmptyState>
       ) : roots.map((r) => (
@@ -936,7 +936,7 @@ function PartsStructure({ parts }) {
       {loose.length > 0 && roots.length > 0 && (
         <p className="text-muted">{loose.length} part{loose.length === 1 ? " is" : "s are"} in no structure (see List).</p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -961,7 +961,7 @@ function SparesCoverCard({ parts }) {
     </li>
   );
   return (
-    <Panel.Section title="Spares cover" headingLevel={2} className="maint-card" aside={<><Switch checked={unlisted} onChange={setUnlisted} label="Positions with no parts list" /></>}>
+    <Panel.Section title="Spares cover" headingLevel={2} page aside={<><Switch checked={unlisted} onChange={setUnlisted} label="Positions with no parts list" /></>}>
       {cover.no_spare.length > 0 && (
         <>
           <p><strong className="maint-overdue">No spare</strong> for the critical replacement part at:</p>

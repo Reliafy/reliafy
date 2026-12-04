@@ -4,6 +4,7 @@ import { listSignalChannels } from "../api.js";
 import { channelPath } from "../signals.js";
 import { useRoles } from "../RolesProvider.jsx";
 
+import Card from "./ui/Card.jsx";
 // Risk › Condition monitoring: a line for the people who use Maintenance, pointing at the signal channels
 // whose watched bands can be fitted for their time to the limit (each channel's own page).
 export default function WatchedBandsNote() {
@@ -17,7 +18,7 @@ export default function WatchedBandsNote() {
   // A channel opens its own page (spectrum, watch bands, time to the limit).
   const link = channelPath;
   return (
-    <section className="card" aria-label="Signal channels">
+    <Card as="section" aria-label="Signal channels">
       <p className="sg-meta text-muted sm">
         Signal channels: see when a watched band is expected to reach its limit, and send its trend here.{" "}
         {channels.slice(0, 5).map((c, i) => (
@@ -25,6 +26,6 @@ export default function WatchedBandsNote() {
         ))}
         {channels.length > 5 ? ` and ${channels.length - 5} more` : ""}.
       </p>
-    </section>
+    </Card>
   );
 }

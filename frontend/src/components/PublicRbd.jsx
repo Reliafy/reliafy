@@ -12,6 +12,7 @@ import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
 import { roundSig } from "../format.js";
 
+import Card from "./ui/Card.jsx";
 // Read-only rendering of a publicly linked RBD: the diagram on a non-editable
 // React Flow canvas (pan/zoom only, no drag/connect/select) using the builder's
 // own node components (RbdDiagramView.jsx), followed by the analysis the server computed — the same
@@ -76,7 +77,7 @@ export default function PublicRbd({ a, token, unlock }) {
     <RbdUnitContext.Provider value={unit}>
       <RbdRepairableContext.Provider value={repairable}>
         <RbdCcfContext.Provider value={ccfById}>
-          <div className="card p-3">
+          <Card className="p-3">
             <div ref={fullRef} className={"public-rbd-canvas-wrap" + (full ? " is-full" : "")}>
               <div className="rbd-canvas public-rbd-canvas">
                 <RbdDiagramCanvas graph={graph} full={full} />
@@ -92,36 +93,36 @@ export default function PublicRbd({ a, token, unlock }) {
               )}
               {token && <DownloadPython token={token} unlock={unlock} />}
             </div>
-          </div>
+          </Card>
 
           {a.analysis_error && (
-            <div className="card note mt-4">
+            <Card className="note mt-4">
               This diagram couldn't be analysed: {a.analysis_error}
-            </div>
+            </Card>
           )}
 
           {!analysis && a.analysis_note && (
-            <div className="card note mt-4">
+            <Card className="note mt-4">
               {a.analysis_note}
-            </div>
+            </Card>
           )}
 
           {analysis && analysis.kind === "repairable" && (
-            <div className="card mt-4">
+            <Card className="mt-4">
               <h2>System availability</h2>
               {analysis.cached && (
                 <p className="rbd-saved-note text-muted sm">{savedOn(analysis.computed_at)}</p>
               )}
               <AvailabilityView result={analysis} unit={unit} />
-            </div>
+            </Card>
           )}
 
           {analysis && analysis.kind !== "repairable" && (
-            <div className="card rbd-calc mt-4">
+            <Card className="rbd-calc mt-4">
               <h2>System reliability</h2>
               <Results result={analysis} t={evalT} tMax={null} conditionalAge={analysis.conditional_age || 0}
                        bandAsked={!!analysis.band} bandReason="shared" graphNodes={graph.nodes} />
-            </div>
+            </Card>
           )}
         </RbdCcfContext.Provider>
       </RbdRepairableContext.Provider>

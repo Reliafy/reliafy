@@ -31,6 +31,7 @@ import { formatNumber, formatPercentDecimals } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
+import Card from "./ui/Card.jsx";
 const FIELDS = [
   { key: "asset", label: "Asset", help: "The block (its label or id) each outage belongs to", req: true },
   { key: "start", label: "Down", help: "When the outage started (date-time or a number)", req: true },
@@ -148,7 +149,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
   const columnOptions = [{ value: "", label: "— none —" }, ...headers.map((h) => ({ value: h, label: h }))];
 
   return (
-    <div className="outage-import card">
+    <Card className="outage-import">
       <div className="ds-section-h">Import an outage log</div>
       <p className="text-muted">
         One row per outage: the asset, when it went down and when it came back (blank = still down), with an
@@ -287,7 +288,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
           )}
         </>
       )}
-    </div>
+    </Card>
   );
 }
 

@@ -40,6 +40,9 @@ export function offences(text, file = "") {
   const found = [];
   for (const m of text.matchAll(CLASS_STRING)) {
     const tokens = (m[1] ?? m[2] ?? m[3] ?? "").split(/[\s${}]+/).filter(Boolean);
+    // A page <Card className="…"> draws the card class itself (components/ui/Card.jsx).
+    const tag = text.slice(text.lastIndexOf("<", m.index), m.index);
+    if (/^<Card\b/.test(tag) && !/size="inner"/.test(tag)) tokens.push("card");
     const has = (t) => tokens.includes(t);
     if (has("error") && !has("card")) found.push(`error class: ${m[0]}`);
     for (const c of OLD_CLASSES) if (has(c)) found.push(`${c}: ${m[0]}`);
@@ -115,6 +118,7 @@ test("the guard catches the old copies and lets the shared ones through", () => 
   assert.equal(offences('<Callout tone="danger">{error}</Callout>').length, 0);
   assert.equal(offences('<p className="field-error" role="alert">{e}</p>').length, 0);
   assert.equal(offences('<div className="card error-boundary" />').length, 0);
+  assert.equal(offences('<Card className="load-failed" role="alert" />').length, 1);
   assert.equal(offences('<span className={`fr-msg ${message.tone}`} />').length, 0);
   assert.equal(offences('<div className={"card load-failed"} />', "components/LoadFailed.jsx").length, 0);
 });

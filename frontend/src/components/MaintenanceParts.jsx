@@ -199,7 +199,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
   };
   const ready = adding === "pdf" ? !!f.file && !fileProblem : !!f.url.trim();
   return (
-    <Panel.Section title={title} headingLevel={2} className="maint-card" aside={<>{!adding && (
+    <Panel.Section title={title} headingLevel={2} page aside={<>{!adding && (
           <div className="maint-row mt-0">
             <button className="secondary" onClick={() => setAdding("link")}>Add a link</button>
             <button onClick={() => setAdding("pdf")}>Add a PDF</button>
@@ -367,7 +367,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
     }
   };
   return (
-    <Panel.Section title="Proposed changes" headingLevel={2} className="maint-card maint-proposals">
+    <Panel.Section title="Proposed changes" headingLevel={2} page className="maint-proposals">
       {error && <Callout tone="danger">{error}</Callout>}
       {proposals.map((p) => (
         <div key={p.id} className="maint-proposal">
@@ -403,7 +403,7 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
   };
   const changes = [...history].reverse();
   return (
-    <Panel.Section title={title} headingLevel={2} className="maint-card">
+    <Panel.Section title={title} headingLevel={2} page>
       {error && <Callout tone="danger">{error}</Callout>}
       {notes ? <p className="maint-notes">{notes}</p> : <EmptyState inline>No notes yet.</EmptyState>}
       {canAppend && (

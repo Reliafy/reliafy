@@ -4,7 +4,7 @@
 // shows failures, planned replacements, parts and cost, by year, with their
 // 90% ranges, from the forecast's own simulation (backend/services/fleet_strategy.py).
 import Select from "./Select.jsx";
-import { CardHeader } from "./ui/Card.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -91,7 +91,7 @@ function CountsByYear({ forecast, st }) {
   if (years.length < 2 && !priced) return null;
   const repairable = st.kind === "repairable";
   return (
-    <div className="card mt-4" data-testid="fleet-strategy">
+    <Card className="mt-4" data-testid="fleet-strategy">
       <CardHeader
         title={priced ? "Cost and failures by year" : "Failures by year"}
         subtitle={repairable ? "Every failure, repeats after repair included." : "Each item fails at most once."}
@@ -137,7 +137,7 @@ function CountsByYear({ forecast, st }) {
           : `Exact, given the model: each item's chance of failing in that year. Ranges are ${level}.`}
         {priced ? " Cost is the failures times the cost of a failure." : ""}
       </p>
-    </div>
+    </Card>
   );
 }
 
@@ -160,7 +160,7 @@ export default function FleetStrategyCard({ forecast }) {
   const years = (st.yearly || []).filter((y) => y);
 
   return (
-    <div className="card mt-4" data-testid="fleet-strategy">
+    <Card className="mt-4" data-testid="fleet-strategy">
       <CardHeader
         title={age ? `Replace at ${formatWithUnit(st.replace_at, unit)}` : "Run to failure"}
         subtitle={age
@@ -230,6 +230,6 @@ export default function FleetStrategyCard({ forecast }) {
         )}
         {!priced && " Add the cost of a failure (and of a planned replacement) under Change settings for a budget."}
       </p>
-    </div>
+    </Card>
   );
 }

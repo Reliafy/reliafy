@@ -19,6 +19,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // A conversational chat with the Reliability Agent (Anthropic Managed Agents).
 // The agent assesses the task, builds the solution with surpyval/repyability in
 // its sandbox, proposes a plan, and — after the user approves — calls Reliafy
@@ -306,7 +307,7 @@ export default function ReliabilityAgent() {
                       body="Start a new chat — attach a CSV and tell the agent what to analyse or build."
                       actions={info?.enabled && !upgradeRequired ? [{ id: "chat-new", label: "New chat", primary: true, onSelect: newChat }] : []} />
         ) : (
-          <div className="card">
+          <Card>
             <div className="agent-sess-list">
               {sessions.map((s) => (
                 <button key={s.id} className="agent-sess-row" onClick={() => openSession(s.id)} title={s.title}>
@@ -317,7 +318,7 @@ export default function ReliabilityAgent() {
                 </button>
               ))}
             </div>
-          </div>
+          </Card>
         )
       ) : (
         <>

@@ -19,6 +19,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
+import Card from "../components/ui/Card.jsx";
 function exportCsv(study, functions) {
   const rows = worksheetCsvRows(functions);
   const csv = toCsv(rows);
@@ -227,22 +228,22 @@ export default function RcmStudyPage() {
         </Callout>
       )}
       {readOnly && study.is_sample && (
-        <div className="card note">
+        <Card className="note">
           This is a shared sample — explore how decisions link to evidence
           (including the intentionally contradicted run-to-failure call), then
           create your own study to edit.
-        </div>
+        </Card>
       )}
       {readOnly && !study.is_sample && (
-        <div className="card note">
+        <Card className="note">
           This study is read-only in your current workspace.
-        </div>
+        </Card>
       )}
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Views of the study" idPrefix="rcm" />
       <div className="rcm-body" role="tabpanel" id="rcm-panel" aria-labelledby={`rcm-tab-${tab}`}>
         {tab === "worksheet" ? (
-          <div className="card rw-card">
+          <Card className="rw-card">
             <RcmStudyWorksheet
               studyId={study.id}
               functions={functions}
@@ -253,16 +254,16 @@ export default function RcmStudyPage() {
               onUndo={onUndo}
               canUndo={history.current.length > 0}
             />
-          </div>
+          </Card>
         ) : (
-          <div className="card rcm-tree-card">
+          <Card className="rcm-tree-card">
             <RcmTree
               functions={functions}
               readOnly={readOnly}
               onChange={onTreeChange}
               onEditDecision={treeDecision}
             />
-          </div>
+          </Card>
         )}
       </div>
 

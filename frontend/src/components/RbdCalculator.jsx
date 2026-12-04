@@ -60,6 +60,7 @@ import ProPrompt, { ProLink } from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
+import Card from "./ui/Card.jsx";
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
   if (!x || !y || xq < x[0] || xq > x[x.length - 1]) return null;
@@ -1281,18 +1282,18 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       {/* The saved simulation used maintenance tasks (read from the tree) that have changed since:
           said, never rerun unasked. */}
       {tasksChanged?.length > 0 && (
-        <div className="card note rbd-tasks-changed" role="status">
+        <Card className="note rbd-tasks-changed" role="status">
           <p className="m-0">
             <b>The saved simulation is out of date.</b> It was run before {tasksChanged.length === 1 ? "this task" : "these tasks"} in
             the tree changed: {tasksChanged.join(", ")}. The exact figures above use the tasks as they are now; run the
             simulation again for its figures.
           </p>
-        </div>
+        </Card>
       )}
       {/* No exact figures over time: said once, by the answer card or the
           simulated chart, unless the exact ones are there to be asked for. */}
       {exact && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
-        <div className="card note rbd-exact-note" role="status">
+        <Card className="note rbd-exact-note" role="status">
           <p className="m-0">{exact.message}</p>
           {exact.status === "on_request" && onCompute && (
             <div className="rbd-upgrade-actions">
@@ -1301,7 +1302,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
               </button>
             </div>
           )}
-        </div>
+        </Card>
       )}
       {/* Production availability (#122), for a diagram with capacities: a
           second answer, so it sits under the first. */}

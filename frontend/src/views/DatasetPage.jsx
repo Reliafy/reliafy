@@ -32,6 +32,7 @@ import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // Where each kind of model fitted to a dataset opens.
 const MODEL_PATH = {
   alt_models: "/models/alt/",
@@ -263,13 +264,13 @@ export default function DatasetPage() {
           )}
 
           {split && (
-            <div className="card note ds-split-note" role="status">
+            <Card className="note ds-split-note" role="status">
               <p className="m-0">{splitText(split)}</p>
               <div className="ds-part-actions">
                 <button type="button" onClick={onSplit} disabled={!!busy}>{busy === "split" ? "Splitting…" : "Split it"}</button>
                 <button type="button" className="secondary" onClick={() => setKeepOne(true)} disabled={!!busy}>Keep as one table</button>
               </div>
-            </div>
+            </Card>
           )}
 
           <div className="ds-grid">

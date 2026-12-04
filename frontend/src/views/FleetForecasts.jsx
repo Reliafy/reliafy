@@ -4,7 +4,7 @@ import FormModal from "../components/ui/FormModal.jsx";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import Select from "../components/Select.jsx";
 import { listFleets, createFleet, deleteFleet, getFleet, listModels, listAltModels, listRecurrentModels } from "../api.js";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
 import { MAX_COMPARE, compareRows } from "../fleetCompare.js";
 import { workspaceCurrency } from "../money.js";
@@ -61,7 +61,7 @@ function FleetCompare({ ids, onClear }) {
   const fleets = ids.map((id) => loaded[id]).filter(Boolean);
   const { columns, rows } = compareRows(fleets, workspaceCurrency());
   return (
-    <div className="card fleet-compare" data-testid="fleet-compare">
+    <Card className="fleet-compare" data-testid="fleet-compare">
       <CardHeader
         title={`Comparing ${ids.length} forecasts`}
         subtitle="Each as saved, from its own model, items and settings. Ranges are 90%."
@@ -88,7 +88,7 @@ function FleetCompare({ ids, onClear }) {
           </table>
         </ScrollCue>
       )}
-    </div>
+    </Card>
   );
 }
 

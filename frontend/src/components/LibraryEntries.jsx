@@ -20,7 +20,7 @@ import { boundText } from "./panel.js";
 import { PARAMS, paramLabel } from "../paramLabels.js";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
-import { CardHeader } from "./ui/Card.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 
 // A library's shared pieces, in the app (views/Libraries.jsx) and on the public page
 // (views/PublicLibraryPage.jsx): what the library is (purpose, source, licence, citation) and its
@@ -41,14 +41,14 @@ export function LibraryChips({ lib }) {
 // A library's card on the lists: name, purpose, counts, visibility and licence.
 export function LibraryCard({ lib, to }) {
   return (
-    <Link to={to} className="card lib-source">
+    <Card as={Link} to={to} className="lib-source">
       <CardHeader level={3} title={lib.name} />
       {lib.description && <p className="lib-card-purpose text-muted">{lib.description}</p>}
       <p className="lib-facts">
         <Chip>{countsText(lib)}</Chip>
         <LibraryChips lib={lib} />
       </p>
-    </Link>
+    </Card>
   );
 }
 
@@ -61,14 +61,14 @@ export function LibraryAbout({ lib }) {
   ].filter(([, v]) => v);
   if (!rows.length && !lib.notes) return null;
   return (
-    <section className="card lib-about" aria-label="About this library">
+    <Card as="section" className="lib-about" aria-label="About this library">
       {rows.length > 0 && (
         <dl className="lib-dl">
           {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       )}
       {lib.notes && <p className="lib-notes">{lib.notes}</p>}
-    </section>
+    </Card>
   );
 }
 

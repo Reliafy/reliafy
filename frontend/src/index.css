@@ -1840,9 +1840,22 @@ header p {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
-  margin-top: var(--space-6);
   box-shadow: var(--shadow-sm);
 }
+/* Card size="inner" (Card.md): a box inside a card or a pane. A border, no shadow,
+   16px padding (12px with pad="sm"). */
+.card-inner {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+.card-inner.card-inner-sm { padding: var(--space-3); }
+/* A card carries no margin: the page gives the gap (Card.md). In the page's flow
+   (the page itself, or a Settings tab's section), a card sits a card gap below what's
+   above it; in a grid, a flex stack or a pane, the gap is that layout's own.
+   (:where keeps it at one class's weight, as the card's own margin was.) */
+:where(.app > *, .set-section > *) + .card { margin-top: var(--space-6); }
 
 /* A card's title: 16px semibold, not the browser's 24px h2. */
 .card h2 {
@@ -5916,7 +5929,6 @@ select:disabled {
 }
 .api-docs-main { min-width: 0; }
 .api-docs-main > header:first-child { margin-top: 0; }
-.api-docs-main > .card:first-of-type { margin-top: 0; }
 .api-docs-head { margin-top: 0; }
 .api-docs-nav { position: sticky; top: 80px; }
 .api-docs-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-0-5); }

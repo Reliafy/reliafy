@@ -28,6 +28,7 @@ import EmptyState from "./ui/EmptyState.jsx";
 import { RowActions } from "./LibRows.jsx";
 import { rowOpenProps } from "../rowLinks.js";
 
+import Card from "./ui/Card.jsx";
 // ---- pickers ---------------------------------------------------------------------------
 
 // A class from the flat list (getItemClasses().classes: each with its display path).
@@ -99,7 +100,7 @@ export function ItemKindCard({ item, kinds, onChanged }) {
   // Always shown (#1011): an item's class can be made here, with no Classes page visit first.
   const other = Object.entries(item.other_attributes || {});
   return (
-    <Panel.Section title="What it is" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+    <Panel.Section title="What it is" headingLevel={2} page aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => setModal("kind")}>Class, model and maker</button>
           {item.item_class && item.attributes.length > 0 && <button onClick={() => setModal("values")}>Fill in attributes</button>}
         </div></>}>
@@ -279,7 +280,7 @@ export function ItemClassesSection() {
   const empty = data && data.tree.length === 0;
   return (
     <>
-      <Panel.Section title="Item classes" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+      <Panel.Section title="Item classes" headingLevel={2} page aside={<><div className="maint-row mt-0">
             <button className="secondary" onClick={() => setModal("starter")}>Starter taxonomy</button>
             <button className="secondary" onClick={() => setModal("import")}>Import</button>
             {!empty && <button className="secondary" onClick={() => download("csv")}>Export CSV</button>}
@@ -333,9 +334,9 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
     setError(null);
     try { await retireItemClass(id); onRetired(); } catch (e) { setError(e.message); }
   };
-  if (!c) return error ? <LoadFailed what="Couldn't load the item class." error={error} onRetry={load} /> : <section className="card"><Loading /></section>;
+  if (!c) return error ? <LoadFailed what="Couldn't load the item class." error={error} onRetry={load} /> : <Card as="section"><Loading /></Card>;
   return (
-    <Panel.Section title={c.display} headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+    <Panel.Section title={c.display} headingLevel={2} page aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => setModal("edit")}>Edit</button>
           <button className="secondary" onClick={() => setModal("attributes")}>Attributes</button>
           <button className="secondary" onClick={() => setModal("move")}>Move</button>
@@ -527,7 +528,7 @@ export function ManufacturersCard() {
   useEffect(() => load(), [load]);
   const done = () => { setModal(null); load(); };
   return (
-    <Panel.Section title="Manufacturers" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+    <Panel.Section title="Manufacturers" headingLevel={2} page aside={<><div className="maint-row mt-0">
           {makers?.length > 0 && <button className="secondary" onClick={() => setModal("link")}>Link by name</button>}
           <button onClick={() => setModal("new")}>Add a manufacturer</button>
         </div></>}>

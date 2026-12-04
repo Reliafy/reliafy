@@ -20,6 +20,7 @@ import { inputRows, reopenLink } from "../analysisInputs.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const KIND_LABEL = {
   optimal_replacement: "Optimal replacement",
   compare_two: "Two-model comparison",
@@ -82,7 +83,7 @@ export default function StrategyAnalysisPage() {
 
       <AnalysisInputs doc={doc} currency={currency} />
 
-      <div className="card">
+      <Card>
         {doc.kind === "calendar_replacement" && <CalendarReplacementResult result={doc.results} name={doc.name} />}
         {doc.kind === "optimal_replacement" && <ReplacementResult result={doc.results} name={doc.name} />}
         {doc.kind === "overhaul_replace" && <OverhaulReplaceResult result={doc.results} name={doc.name} />}
@@ -93,7 +94,7 @@ export default function StrategyAnalysisPage() {
         {(doc.kind === "on_condition_interval" || doc.kind === "failure_finding_interval") && (
           <IntervalAnalysisResult kind={doc.kind} result={doc.results} />
         )}
-      </div>
+      </Card>
     </div>
   );
 }
@@ -105,7 +106,7 @@ function AnalysisInputs({ doc, currency }) {
   if (!rows.length) return null;
   const reopen = reopenLink(doc.kind, doc.inputs);
   return (
-    <section className="card analysis-inputs" aria-labelledby="analysis-inputs-h">
+    <Card as="section" className="analysis-inputs" aria-labelledby="analysis-inputs-h">
       <h2 id="analysis-inputs-h">Inputs</h2>
       <ResultDetails summary="What this was worked out from" rows={rows} open />
       {reopen && (
@@ -113,6 +114,6 @@ function AnalysisInputs({ doc, currency }) {
           <Link className="link quiet" to={reopen.to}>{reopen.label} →</Link>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

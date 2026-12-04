@@ -5,6 +5,7 @@ import { InlineError } from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import "./SignalsPanel.css";
 
+import Card from "./ui/Card.jsx";
 // Add a signal channel (a sensor that sends snapshots) on a position or an
 // item: `target` is { positionId } or { itemId }. Used by the Explorer's
 // Measurements tab ("Add a sensor channel…") and the channel lists.
@@ -31,7 +32,7 @@ export default function NewChannel({ target, onDone, onCancel }) {
     }
   };
   return (
-    <form className="card sg-new" onSubmit={submit}>
+    <Card as="form" className="sg-new" onSubmit={submit}>
       <h3>Add a signal channel</h3>
       <div className="sg-grid">
         <Field label="Name" size="compact"><TextInput value={f.name} onChange={set("name")} required maxLength={200} placeholder="DE bearing" /></Field>
@@ -46,6 +47,6 @@ export default function NewChannel({ target, onDone, onCancel }) {
         <button type="submit" disabled={busy || !f.name.trim() || !f.unit.trim()}>{busy ? "Adding…" : "Add the channel"}</button>
         <button type="button" className="secondary" onClick={onCancel}>Cancel</button>
       </div>
-    </form>
+    </Card>
   );
 }

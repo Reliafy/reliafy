@@ -9,6 +9,7 @@ import { Select } from "./ui/Controls.jsx";
 import { LEVEL_TEXT } from "../levels.js";
 import Loading from "./ui/Loading.jsx";
 
+import Card from "./ui/Card.jsx";
 // A copyable code block (monospace, with a copy button).
 function Code({ children }) {
   const [copied, setCopied] = useState(false);
@@ -1355,9 +1356,9 @@ export default function ApiDocs({ page = "", header, tokenNote }) {
       <ApiDocsNav page={page} />
       <div className="api-docs-main">
         {header}
-        <div className="card api-ref">
+        <Card className="api-ref">
           <PageBody page={page} base={base} tokenNote={tokenNote} />
-        </div>
+        </Card>
         <PrevNext page={page} />
       </div>
     </div>

@@ -7,6 +7,7 @@ import { itemName } from "./LibRows.jsx";
 import Chip from "./ui/Chip.jsx";
 import { SAVED_EVENT } from "./SaveAnalysisButton.jsx";
 
+import Card from "./ui/Card.jsx";
 const SHOWN = 5;
 
 // Under a Strategy tool: the saved analyses of the kind it makes, the user's
@@ -34,7 +35,7 @@ export function SavedOfKind({ kind, noun }) {
   const newest = [...rows].sort((a, b) =>
     String(b.updated_at || b.created_at || "").localeCompare(String(a.updated_at || a.created_at || "")));
   return (
-    <section className="card strategy-saved" aria-labelledby={`saved-${kind}`}>
+    <Card as="section" className="strategy-saved" aria-labelledby={`saved-${kind}`}>
       <div className="strategy-saved-head">
         <h2 id={`saved-${kind}`}>Saved {noun}</h2>
         {rows.length > 0 && <Link to={strategyListFor(kind)}>See all {rows.length} →</Link>}
@@ -53,7 +54,7 @@ export function SavedOfKind({ kind, noun }) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 

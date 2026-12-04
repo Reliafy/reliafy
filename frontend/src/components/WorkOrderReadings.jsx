@@ -64,7 +64,7 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
   };
 
   return (
-    <Panel.Section title="Readings and settings" headingLevel={2} className="maint-card" aside={<>{single && <span className="text-muted sm">{progressText(single)}</span>}</>} label="Readings and settings">
+    <Panel.Section title="Readings and settings" headingLevel={2} page aside={<>{single && <span className="text-muted sm">{progressText(single)}</span>}</>} label="Readings and settings">
       {error && <Callout tone="danger">{error}</Callout>}
       {open && (
         <>

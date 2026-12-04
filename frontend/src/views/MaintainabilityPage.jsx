@@ -15,6 +15,7 @@ import { MAINTAINABILITY_PATH } from "../maintainability.js";
 import "./Maintainability.css";
 import Loading from "../components/ui/Loading.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // A saved maintainability prediction, read-only from its stored results.
 // "Edit a copy" opens the calculator with its lines, to change and save anew.
 export default function MaintainabilityPage() {
@@ -96,9 +97,9 @@ export default function MaintainabilityPage() {
           </>
         }
       />
-      <div className="card">
+      <Card>
         <MaintainabilityResult result={doc.results} />
-      </div>
+      </Card>
     </div>
   );
 }

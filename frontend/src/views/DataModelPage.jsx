@@ -18,6 +18,7 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 import Legend from "../components/ui/Legend.jsx";
 import Swatch from "../components/ui/Swatch.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // The diagram (and cytoscape.js with it) loads only when it's first shown.
 const DataModelDiagram = lazy(() => import("../components/DataModelDiagram.jsx"));
 
@@ -200,7 +201,7 @@ function DataModel({ header, live, design }) {
           <DataModelLegend view={view} />
           <div className={"dm-main" + (display === "table" ? " dm-main-table" : "")}>
             {display === "diagram" && (
-              <div className="card dm-diagram-card">
+              <Card className="dm-diagram-card">
                 <div className="dm-diagram-tools">
                   <button type="button" className="secondary" onClick={() => diagram.current?.fit()}>Fit to screen</button>
                   <button type="button" className="secondary" onClick={() => diagram.current?.relayout()}>Re-layout</button>
@@ -215,10 +216,10 @@ function DataModel({ header, live, design }) {
                     label={`Diagram of ${model.nodes.length} kinds of thing and ${model.edges.length} connections. The Table view lists the same thing for a keyboard or screen reader.`} />
                 </Suspense>
                 <p className="text-muted xs dm-hint">Drag a circle to move it, scroll to zoom, drag the background to move around. Click a circle or an arrow for its details.</p>
-              </div>
+              </Card>
             )}
             {display === "table" && (
-              <div className="card dm-table-card">
+              <Card className="dm-table-card">
                 <div className="dm-diagram-tools">
                   <span className="grow" />
                   <button type="button" className="secondary" onClick={exportArrows}
@@ -226,7 +227,7 @@ function DataModel({ header, live, design }) {
                 </div>
                 <DataModelTable model={model} view={view} showCounts={showCounts} highlight={highlight}
                   selected={selected} onSelect={setSelected} />
-              </div>
+              </Card>
             )}
             <Details model={model} view={view} selected={selected} onSelect={setSelected} />
           </div>
