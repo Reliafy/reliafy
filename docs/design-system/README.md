@@ -32,7 +32,7 @@ This is version 2: the app's look, with every value following a few rules.
 - **A PR that touches a file with a listed duplicate moves that spot onto the shared component**, or says in the PR why not.
 - **Bounds: one helper, two layouts, never any other wording.** The level rule (`levels.js`) picks the side: a life (B-life, mean or median life, life left) and a chance of surviving (the reliability over a time, the chance of no failure or stoppage) get a 90% one-sided lower bound, a chance of failing a 90% one-sided upper bound, everything else (a plotted band included) a 90% two-sided interval, and every result says which. Take the level from `LEVEL_TEXT` / `levelPct`, never a typed "90%". `formatBound` (in `format.js`, guideline [`components/format.md`](components/format.md)) writes both layouts; `boundText` (`panel.js`) is its row form for older callers.
   - **Row form**, only where the bound has its own line or cell (a `Panel` fact row, a table cell): **low–high · 90% two-sided**, **≥ low · 90% one-sided** or **≤ high · 90% one-sided**. "7,150–9,870 h · 90% two-sided"; "≥ 1,640 h · 90% one-sided". The value sits on its own line above.
-  - **Sentence form**, everywhere else (running text, summaries, result sentences): **value (low to high, 90% two-sided)**, **value (at least low, 90% one-sided)** or **value (at most high, 90% one-sided)**. "4,570 h (3,810 to 5,330, 90% two-sided)"; "B10 life 418 h (at least 359, 90% one-sided)"; "Chance of failing 2.1% (at most 3.4%, 90% one-sided)".
+  - **Sentence form**, everywhere else (running text, notes and hints): **value (low to high, 90% two-sided)**, **value (at least low, 90% one-sided)** or **value (at most high, 90% one-sided)**. "4,570 h (3,810 to 5,330, 90% two-sided)"; "B10 life 418 h (at least 359, 90% one-sided)"; "Chance of failing 2.1% (at most 3.4%, 90% one-sided)".
   - In both, a unit goes once: after the range in the row form, after the value in the sentence form; a % goes on every number ("57%–80%", "57% to 80%"). Never "at 90%", "≥" in a sentence or "to" in a row.
 - **No fixed-preset horizons: every horizon uses `Horizon`** (Derryn, 2 Dec 2026). Any horizon or time window a user picks (how far ahead, how long, how far back) takes any value and a unit the caller offers; presets are shortcuts only, never the only choice, and never a hard-coded window. A server's limit is said in the control as a check, never a silent clamp, and every result says the horizon it used. Guideline [`components/Horizon.md`](components/Horizon.md); the places still to move are job 26 in `consolidation.md`.
 - **Numbers use one locale, through `format.js`** (comma thousands, point decimals, whatever the browser's language). Never call `toLocaleString()` bare or with a locale of your own, and never `toPrecision` for display. `formatGuard.test.js` counts what's left per file and fails if any file gains one.
@@ -125,7 +125,7 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
 | `heading` | 20/28, -0.01em | 600 | Section headings; stat values |
 | `heading-sm` | 16/24 | 600 | Card titles |
 | `heading-xs` | 14/20 | 600 | Section titles inside a card or form (`Section`, `Panel.Section`: always 14/20) |
-| `body-lg` | 16/24 | 400 | The answer sentence; ledes |
+| `body-lg` | 16/24 | 400 | Ledes |
 | `body` | 14/20 | 400 | Default text, controls |
 | `body-strong` | 14/20 | 600 | Buttons, emphasised values |
 | `small` | 13/20 | 400 | Subtitles, meta lines, dense table cells |
@@ -136,7 +136,7 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
 
 - Only the 32px and larger display sizes are for public pages. The app tops out at `heading-lg`.
 - **Muted text is one class at four sizes:** `text-muted` (`body`), `text-muted sm` (`small`), `text-muted xs` (`help`), `text-muted lg` (`body-lg`, public-page intro lines only), in `text-secondary` at regular weight (`frontend/src/text.css`, [`components/MutedText.md`](components/MutedText.md)). No other class sets muted text; a class beside it carries layout only.
-- Numbers that are compared (stats, tables, result sentences) use tabular numerals.
+- Numbers that are compared (stats, tables) use tabular numerals.
 - Controls use 16px text on a phone so iOS doesn't zoom.
 
 ## Space, shape, depth
@@ -159,10 +159,10 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
 
 ## Content fundamentals
 
-Write like an engineer briefing a manager: **the answer first, then the detail.**
+Write like an engineer briefing a manager: **the figures first, then the detail.**
 
 - Use plain words and short sentences, with no jargon the user didn't bring. Say what a thing does, not how clever it is.
-- Lead results with the decision, numbers in bold: "Replace at **9,800 hours** to cut the cost per hour by **31%**." Not "Optimal replacement interval: 9,800".
+- **Results are labelled numbers, never interpreted.** Show each figure with its label, unit and range, plus test results, method and assumptions: "Optimal replacement age: 9,800 h", "Cost rate vs run to failure: −31%", "Shape β: 1.8 (90%: 1.2–2.6)". The app never writes a sentence or a verdict that reads the outcome ("Replace at 9,800 hours to cut…", "About 7% will still fail", "β > 1 means failures come faster", "Deteriorating", "proven"): what a result means is the analyst's call, and what a quantity means belongs in the guide. Kept: factual warnings on whether the method holds (few failures, no convergence, bounds unavailable, input problems), factual states written as labels ("Minimum cost rate: Run to failure"), errors that say what to do, and a page's purpose line and form help.
 - Use sentence case everywhere: buttons, tabs, headings, chips.
 - Address the user as "you". Use British/Australian spelling: organisation, colour.
 - Always show the unit ("14,210 h", "Weibull · hours"). Write numbers in full ("12,000", never "12k") and dates day first ("12 Nov 2026").
@@ -174,7 +174,7 @@ Write like an engineer briefing a manager: **the answer first, then the detail.*
 
 - The app has a sticky top bar on `bg-surface` with a `border` bottom edge, and a collapsible sidebar. Content sits on `bg-canvas`.
 - A page is a `PageHeader` (breadcrumb, name, one meta line, one primary action), then cards.
-- A result page is a `ResultSummary` (a sentence plus at most four stat tiles), then one chart, then the details folded away.
+- A result page is a `ResultSummary` (at most four labelled `StatTile`s, no sentence), then one chart, then the details folded away.
 - Nothing scrolls the page sideways at 400px wide: wide tables scroll inside their own container.
 - **A list page** is the list-page template: `SectionHeader`, at most one `SectionStarter`, then `SectionList`, the table on the page ([`components/ListPage.md`](components/ListPage.md)). One bar, `SectionToolbar` (the count, one type filter as a drop-down, `ListFilter`, and the search); status as a `Chip`; a ⋯ at the end of each row; on a phone each row is its name, one meta line and its ⋯. A list that can't be a `SectionList` still uses `SectionToolbar` and the same rows.
 - **A page's tabs go on the page, under its header** (`PageHeader`, then the tab row, then the panel), never inside a card ([`components/Tabs.md`](components/Tabs.md), "Where tabs go"). The model and RBD pages, which still draw their tabs inside a card, move when they're next touched.
