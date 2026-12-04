@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import Modal from "../Modal.jsx";
 import { isCapRefusal } from "../../plan.js";
 import Button from "./Button.jsx";
@@ -18,7 +18,8 @@ import ProPrompt from "./ProPrompt.jsx";
 //                at once, never "Saving…"; a throw still shows in the dialog
 //   canSubmit    false greys the submit
 //   missing      why it's greyed, naming the field ("Give the product a name to
-//                create it."): the footer's note beside the buttons
+//                create it."): the footer's note beside the buttons, and the
+//                greyed submit's accessible description
 //   danger       the submit is destructive (red)
 //   onClose      Cancel, ×, Escape and the overlay
 //   onBack       a step dialog (a wizard): a Back button between Cancel and the
@@ -46,6 +47,8 @@ export default function FormModal({
   const f = formModalFooter({ busy, canSubmit, missing });
   const noteText = f.why || (!busy && canSubmit ? note : null);
   const showNote = f.showNote || note != null;
+  // The greyed submit is described by the note that says why (as Button ties its own reason).
+  const noteId = useId();
   const startAction = typeof start === "function" ? start({ busy }) : start;
   // A long form scrolls: the refusal comes into view when it shows.
   const errorRef = useRef(null);
@@ -63,7 +66,8 @@ export default function FormModal({
     <>
       <Button variant="secondary" onClick={onClose} disabled={f.cancelDisabled}>Cancel</Button>
       {onBack && <Button variant="secondary" onClick={onBack} disabled={busy}>{backLabel}</Button>}
-      <Button variant={danger ? "danger" : "primary"} onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}>{busy ? pendingLabel : submitLabel}</Button>
+      <Button variant={danger ? "danger" : "primary"} onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
+              aria-describedby={f.why && showNote ? noteId : undefined}>{busy ? pendingLabel : submitLabel}</Button>
     </>
   );
   return (
@@ -75,7 +79,7 @@ export default function FormModal({
       footer={showNote || startAction ? (
         <>
           {startAction}
-          {showNote && <span className="text-muted sm" role="status">{noteText}</span>}
+          {showNote && <span id={f.why ? noteId : undefined} className="text-muted sm" role="status">{noteText}</span>}
           <div className="row">{buttons}</div>
         </>
       ) : buttons}

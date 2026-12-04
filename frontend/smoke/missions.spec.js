@@ -387,7 +387,7 @@ test("missions: the RBD's phased mission shows one curve and what drives each ph
   await page.getByRole("tab", { name: "Calculator" }).click();
   await page.locator('[data-wt="rbd-calculate"]').click();
   const mission = page.getByRole("region", { name: "Phased mission" });
-  await expect(mission).toContainText("worked out exactly", { timeout: 30_000 });
+  await expect(mission).toContainText("Worked out exactly", { timeout: 30_000 });
   await expect(mission).toContainText("81.6%");
   await expect(mission.locator(".mission-curve .js-plotly-plot")).toBeVisible();
   await mission.scrollIntoViewIfNeeded();

@@ -173,7 +173,7 @@ test("links that name a row inside an asset land on that asset alone; anything e
   // An asset that isn't there (deleted, an old link): said so, with the way to the Assets list
   // (the 404 behind it is the browser's console line, so after the health check).
   await open(page, "/asset-register/explorer?arrange=locations&root=no-such-asset");
-  await expect(page.getByRole("heading", { name: "That asset isn't here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^That asset isn['’]t here$/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "See the assets" }).first()).toBeVisible();
 });
 

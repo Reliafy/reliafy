@@ -460,7 +460,9 @@ test("at 400 px the rows held at the top while scrolling are the first row's own
   await held();
   let deepest = 0;
   let marked = 0;
-  for (let y = 54; y <= room; y += 54) {
+  // A row at a time, at the phone table row's own height (56 px since #1398).
+  const step = await page.locator(".tp-body > .tp-row").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  for (let y = step; y <= room; y += step) {
     // The held rows are drawn in the frame after the scroll.
     await scroller.evaluate((el, top) => new Promise((done) => {
       el.scrollTop = top;

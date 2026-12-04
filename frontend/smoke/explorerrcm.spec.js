@@ -108,7 +108,8 @@ test("RCM: the tree and the RCM are one table; Summary: the tree and the page; t
   // RCM is by position: Locations waits for Summary (the greyed switch says so).
   const sw = page.getByRole("radiogroup", { name: "Arrange by" });
   await expect(sw).toHaveAttribute("aria-disabled", "true");
-  await expect(sw).toHaveAttribute("title", /RCM is by position/);
+  // Why it's locked is said on the page (#1383), on the line under the tree's title (#1398).
+  await expect(page.locator(".tp-title-row .reason")).toHaveText(/RCM is by position/);
   await expect(sw.getByRole("radio", { name: "Positions" })).toHaveAttribute("aria-checked", "true");
   await sw.getByRole("radio", { name: "Locations" }).click({ force: true }); // greyed: nothing happens
   await expect(page).toHaveURL(/arrange=positions/);

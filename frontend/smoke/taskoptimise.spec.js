@@ -55,7 +55,8 @@ test("Optimise the plug's replacement → Use every 96 h → the evidence reads 
   await expect(pane).toContainText("what a failure costs");
   await pane.getByRole("spinbutton", { name: /A failure/ }).fill("900");
   await pane.getByRole("button", { name: "Work it out again" }).click();
-  await expect(pane).toContainText("Replace every 96 hours");
+  // A labelled figure (#1392): the optimal age, then Use every 96 h.
+  await expect(pane).toContainText(/Optimal replacement age\s*96 hours/);
   await shot(page, "optimise-desktop");
   await pane.getByRole("button", { name: "Use every 96 h" }).click();
   await expect(pane.getByRole("status").filter({ hasText: "The evidence reads supported" })).toBeVisible();
@@ -77,7 +78,7 @@ test("Optimise the plug's replacement → Use every 96 h → the evidence reads 
   // At 400 px: the pane takes the screen; nothing scrolls sideways.
   await page.setViewportSize({ width: 400, height: 860 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${p.engine.id}&sel=${p.engine.id}&tab=maintenance&optimise=${p.task}&on=${p.engine.id}`);
-  await expect(page.getByRole("region", { name: "Optimise" })).toContainText("Replace every 96 hours");
+  await expect(page.getByRole("region", { name: "Optimise" })).toContainText(/Optimal replacement age\s*96 hours/);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "optimise-phone");
   await expectHealthy(page, problems);

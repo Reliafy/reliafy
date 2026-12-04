@@ -45,8 +45,11 @@ test("plain missions: a length from a starting age, with its bound; Add a missio
   await pane.getByRole("spinbutton", { name: /^Age it starts at/ }).fill("500");
   await pane.getByRole("button", { name: "Calculate" }).click();
   const answer = pane.locator(".mission-answer");
-  await expect(answer).toContainText("Starting at 500 hours, the item lasts the mission's 200 hours", { timeout: 30_000 });
-  await expect(answer).toContainText(/with probability [\d.]+% \(at least [\d.]+%, 90% one-sided\)/);
+  // Labelled figures, no sentence (#1393): the chance, its one-sided bound, the length and the start.
+  await expect(answer).toContainText(/Completes\s*[\d.]+%/, { timeout: 30_000 });
+  await expect(answer).toContainText(/Lower bound \(90% one-sided\)\s*[\d.]+%/);
+  await expect(answer).toContainText(/Mission length\s*200 hours/);
+  await expect(answer).toContainText(/Starts at\s*500 hours/);
   await pane.getByRole("button", { name: "Save", exact: true }).click();
   await shot(page, "plain-mission-1440");
 
@@ -71,7 +74,7 @@ test("plain missions: a length from a starting age, with its bound; Add a missio
   await shot(page, "plain-mission-details-400");
   await side.getByRole("button", { name: "Open in the mission editor" }).click();
   await expect(pane.getByRole("spinbutton", { name: /^Length/ })).toHaveValue("200");
-  await expect(pane.locator(".mission-answer")).toContainText("Starting at 500 hours", { timeout: 30_000 });
+  await expect(pane.locator(".mission-answer")).toContainText(/Starts at\s*500 hours/, { timeout: 30_000 });
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "plain-mission-pane-400");
   await page.setViewportSize({ width: 1440, height: 900 });

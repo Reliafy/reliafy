@@ -199,7 +199,9 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(2)).toContainText("8.8 flight hours");
   const cards = page.locator(".mission-cards");
-  await expect(cards).toContainText("(10 flight hours) finish without a system failure");
+  // Labelled figures, no interpreting sentence (#1393): its length on its clock, on both cards.
+  await expect(cards.locator(".mission-card").first()).toContainText("Mission length: 10 flight hours");
+  await expect(cards.locator(".mission-card").nth(1)).toContainText("Mission length: 10 flight hours");
   await expect(cards).toContainText("chance of completing a 10-flight-hour mission");
   await expect(page.locator(".mission-assumed")).toContainText("Operating time: 10 flight hours, no calendar needed");
   await expectHealthy(page, problems, { root: ".tx" });

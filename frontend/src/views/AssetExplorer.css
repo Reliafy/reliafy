@@ -705,9 +705,10 @@ button.rw-cklink {
    `line2`: a message, or the locked switch's reason): across the cell, one
    line cut with an ellipsis (the whole text in its tooltip), its room kept
    when empty, so the bar is 48px (32 + 16) on every tab and neither the pane
-   title beside it nor the tree's title and switch move. */
-.tt-cell > .tp-title-row.has-line2 { row-gap: 0; }
-.tt-cell > .tp-title-row > .tt-line2:not(.tp-title) {
+   title beside it nor the tree's title and switch move. A phone keeps the
+   same line over its tabs and search box, so they don't move either. */
+.tp-title-row.has-line2 { row-gap: 0; }
+.tp-title-row > .tt-line2:not(.tp-title) {
   flex: 1 1 100%;
   order: 1;
   min-width: 0;

@@ -31,6 +31,7 @@ import { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Section from "./ui/Section.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // The diagram loads only when "Show the RBD" asks for it (React Flow is large).
 const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
@@ -766,14 +767,18 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const countsBad = Object.values(countsBody).some((v) => !Number.isFinite(v) || v < 0);
   const clean = name.trim().replace(/\s+/g, " ");
   const clash = clean && taken.some((t) => String(t || "").trim().toLowerCase() === clean.toLowerCase());
-  const setupBad = full && Object.keys(setupErrors(setup, { withLength: true })).length > 0;
+  const setupErrs = full ? setupErrors(setup, { withLength: true }) : {};
+  const setupBad = Object.keys(setupErrs).length > 0;
   const nameWhy = !clean ? "Give the mission a name." : clash ? `${position.name} already has a mission named “${clean}”.` : null;
   const runsWhy = full && !runsOn.length ? `${position.name} has nothing a mission can run on: give it a model, an RBD or positions inside.` : null;
   const why = nameWhy || runsWhy;
+  // Why the greyed button is greyed, a muted line beside it (Reason.md, TablePane.md): the first thing
+  // to do. The fields' own errors turn red only once the user tries to add it, never as the pane opens.
+  const blocked = why || setupErrs.start || setupErrs.length || setupErrs.calendar || (countsBad ? "Enter each count as 0 or more." : null);
   const save = async (e) => {
     e?.preventDefault();
     setTried(true);
-    if (why || setupBad || countsBad || busy) return;
+    if (blocked || busy) return;
     setBusy(true);
     setFailed(null);
     try {
@@ -788,7 +793,9 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   return (
     <TablePane title="New mission" subject={position.name} phone={phone} busy={busy} headingRef={headingRef} onClose={onClose}
                className="mission-pane">
-      <form className="mission mission-new" onSubmit={save} noValidate>
+      <form className="mission mission-new" onSubmit={save} noValidate
+            // Enter in a one-line field with the button greyed (no submit fires): the problems turn red.
+            onKeyDown={(e) => { if (e.key === "Enter" && blocked && e.target.tagName === "INPUT") setTried(true); }}>
         <div className="mission-form">
           <Field label="Mission name" error={tried && nameWhy ? nameWhy : null}>
             <TextInput value={name} maxLength={80} autoFocus disabled={busy} placeholder="e.g. Summer peak, Survey run"
@@ -836,9 +843,10 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
           )}
           {failed && <p className="field-error" role="alert">{failed}</p>}
           <div className="actions mission-form-foot">
+            <Reason className="mission-foot-why">{busy ? null : blocked}</Reason>
             <span className="mission-foot-gap" />
             <button type="button" className="ghost" onClick={onClose} disabled={busy}>Cancel</button>
-            <button type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? "Adding…" : "Add the mission"}</button>
+            <button type="submit" disabled={busy || !!blocked} aria-busy={busy || undefined}>{busy ? "Adding…" : "Add the mission"}</button>
           </div>
         </div>
       </form>

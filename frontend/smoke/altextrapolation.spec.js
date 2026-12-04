@@ -25,7 +25,8 @@ test("Life-stress: median or B10 with its lower bound, and the MTTF at the use s
 test("Diagnostics: the common-shape test in plain words, with its statistic", async ({ page, problems }) => {
   await open(page, `${MODEL}?tab=diag`);
   const card = page.getByRole("region", { name: "Is the failure mechanism the same at every stress?" });
-  await expect(card).toContainText(/The shapes (are consistent|differ) \(p [=<] /, { timeout: 20_000 });
+  // A labelled test result, no reading of it (#1393).
+  await expect(card).toContainText(/Common-shape test \(one β at every tested stress\): p [=<] /, { timeout: 20_000 });
   await expect(card).toContainText(/Likelihood-ratio statistic [\d.]+ on \d+ degrees? of freedom/);
   await expect(card).not.toContainText(/\b(Yes|Perhaps not|No):/);
   await expectHealthy(page, problems, { label: "ALT diagnostics", chart: true });
