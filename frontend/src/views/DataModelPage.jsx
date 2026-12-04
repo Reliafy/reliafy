@@ -105,7 +105,7 @@ export default function DataModelPage() {
 function Empty({ title, children }) {
   return (
     <EmptyState level={2} title={title} body={children}
-                more={<Link to="/home">Back to Home</Link>} />
+                more={<Link className="link quiet" to="/home">Back to Home</Link>} />
   );
 }
 

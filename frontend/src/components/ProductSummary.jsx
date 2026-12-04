@@ -240,7 +240,7 @@ function Analyses({ product }) {
       ) : (
         <ul className="pp-links">
           {rbds.map((r) => (
-            <li key={r.id}><Link to={`/systems/b/${r.id}`}>{r.name}</Link>
+            <li key={r.id}><Link className="link quiet" to={`/systems/b/${r.id}`}>{r.name}</Link>
               {r.updated_at && <span className="text-muted sm"> · updated {fmtDate(r.updated_at)}</span>}</li>
           ))}
         </ul>

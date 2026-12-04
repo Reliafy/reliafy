@@ -114,8 +114,8 @@ export default function NestedList({
     <>
       {controls && total > 2 && (
         <div className="nl-controls cluster items-stretch gap-3">
-          <button type="button" className="link" onClick={() => setExpanded(openToLevel(nodes, "all", getChildren))}>Expand all</button>
-          <button type="button" className="link" onClick={() => setExpanded(openToLevel(nodes, collapsedLevel, getChildren))}>Collapse all</button>
+          <button type="button" className="link quiet" onClick={() => setExpanded(openToLevel(nodes, "all", getChildren))}>Expand all</button>
+          <button type="button" className="link quiet" onClick={() => setExpanded(openToLevel(nodes, collapsedLevel, getChildren))}>Collapse all</button>
         </div>
       )}
       <ul role="tree" aria-label={label} className={"nl-tree" + (className ? ` ${className}` : "")} onKeyDown={onKeyDown}>

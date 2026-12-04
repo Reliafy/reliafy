@@ -5,15 +5,15 @@ import { formatDate } from "../dates.js";
 import { relativeTime } from "../instrument.js";
 import { itemPath } from "../navigation.js";
 import Chip from "../components/ui/Chip.jsx";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import { SectionHeader, SectionToolbar, countText } from "../components/SectionPage.jsx";
+import { matches } from "../components/ListSearch.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
-import { PlusIcon, SampleGroups, itemName } from "../components/LibRows.jsx";
+import { PlusIcon, RowActions, RowLink, SampleGroups, itemName, rowOpen } from "../components/LibRows.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { parseAdd, reportHref } from "../reportComposer.js";
 import Loading from "../components/ui/Loading.jsx";
-import Panel from "../components/Panel.jsx";
-import "../components/HomePanel.css";
+import Section from "../components/ui/Section.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
@@ -47,57 +47,68 @@ const LINK_KIND = {
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// One list on the page: an inline Panel (its title, "All … →" at the right) with the table in a
-// section of its own.
-function ReportsPanel({ title, all, children }) {
+// A list after the page's main one (ListPage.md, "Anything else … goes after the list"): a
+// Section with its heading (and "All … →" beside it), then the list's bar and table on the page.
+function ReportsSection({ title, all, children }) {
   return (
-    <Panel mode="inline" className="home-panel reports-panel" title={title} headingLevel={2}
-           aside={all && <Link className="link quiet sm home-panel-all" to={all.to}>{all.label} →</Link>}>
-      <Panel.Section label={title}>{children}</Panel.Section>
-    </Panel>
+    <Section className="ruled section-more" headingLevel={2} title={title}
+             aside={all && <Link className="link quiet sm section-all" to={all.to}>{all.label} →</Link>}>
+      {children}
+    </Section>
   );
 }
 
 // The workspace's reports: several saved items on one page with a title and
 // notes, ready to print or share (made here, or from any item's Share dialog).
 // A team's reports are the team's: every member sees them.
-function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
+// Reports have no samples, so this is SectionList's bar and table without its "Samples hidden?"
+// empty state: the workspace's own words for an empty list instead.
+function YourReports({ rows, error, onRetry, onNew, team }) {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const pathOf = (r) => reportHref({ open: r.id });
+  if (error) return <LoadFailed what="Couldn't load your reports." error={error} onRetry={onRetry} />;
+  if (rows === null) return <Loading card />;
+  if (rows.length === 0) {
+    return (
+      <EmptyState level={2} title="No reports yet"
+                  body={`A report puts several models, diagrams, forecasts or analyses on one page, with your notes, ${team ? "for the team to read and print." : "to print or share as one link."}`}
+                  action={<button type="button" onClick={onNew}><PlusIcon /> New report</button>} help={HELP} />
+    );
+  }
+  const shown = rows.filter((r) => matches(query, r.title, r.author, r.id));
   return (
-    <ReportsPanel title={team ? `${team}'s reports` : "Your reports"}>
-      {error ? <LoadFailed what="Couldn't load your reports." error={error} onRetry={onRetry} /> : rows === null ? (
-        <Loading card />
-      ) : rows.length === 0 ? (
-        <EmptyState card={false} title="No reports yet"
-                    body={`A report puts several models, diagrams, forecasts or analyses on one page, with your notes, ${team ? "for the team to read and print." : "to print or share as one link."}`}
-                    action={<button type="button" onClick={onNew}><PlusIcon /> New report</button>} />
-      ) : (
-        <div className="lib maint-scroll">
-          <table className="table">
-            <thead>
-              <tr>
-                <th style={{ width: "44%" }}>Report</th>
-                <th>Holds</th>
-                <th className="lib-opt">Saved</th>
+    <>
+      <SectionToolbar count={countText(shown.length, rows.length, ["report", "reports"])}
+                      search={{ value: query, onChange: setQuery, placeholder: "Search the reports…" }} />
+      <div className="lib list-rows maint-scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th style={{ width: "44%" }}>Report</th>
+              <th>Holds</th>
+              <th className="lib-opt">Saved</th>
+              <th><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(r))}>
+                <td>
+                  <RowLink to={pathOf(r)}>{r.title || "Untitled report"}</RowLink>
+                  {r.author && <div className="text-muted sm">{r.author}</div>}
+                </td>
+                <td className="text-muted sm">{plural((r.sections || []).length, "item")}</td>
+                <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
+                <RowActions item={r} name={r.title || "Untitled report"} to={pathOf(r)}
+                            actions={r.read_only ? [] : [{ id: "edit", label: "Edit", onSelect: () => navigate(reportHref({ open: r.id, edit: true })) }]} />
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="is-clickable" onClick={() => onOpen(r.id)}>
-                  <td>
-                    <button type="button" className="link quiet lib-name" onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}>
-                      {r.title || "Untitled report"}
-                    </button>
-                    {r.author && <div className="text-muted sm">{r.author}</div>}
-                  </td>
-                  <td className="text-muted sm">{plural((r.sections || []).length, "item")}</td>
-                  <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </ReportsPanel>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shown.length === 0 && <EmptyState inline className="section-nomatch">Nothing matches.</EmptyState>}
+    </>
   );
 }
 
@@ -112,47 +123,51 @@ function SavedAnalyses() {
   }, [attempt]);
   const open = (id) => navigate(`/strategy/analyses/${id}`);
   return (
-    <ReportsPanel title="Saved analyses" all={{ to: "/strategy", label: "Strategy" }}>
+    <ReportsSection title="Saved analyses" all={{ to: "/strategy", label: "Strategy" }}>
       {error ? <LoadFailed what="Couldn't load your saved analyses." error={error} onRetry={() => setAttempt((n) => n + 1)} />
         : rows === null ? (
-        <Loading card />
+        <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState card={false} title="No saved analyses yet" body={<>Run a <Link to="/strategy">Strategy</Link> tool and save its result.</>} />
+        <EmptyState inline>No saved analyses yet. Run a <Link to="/strategy">Strategy</Link> tool and save its result.</EmptyState>
       ) : (
-        <div className="lib maint-scroll">
-          <table className="table">
-            <thead>
-              <tr>
-                <th style={{ width: "36%" }}>Analysis</th>
-                <th className="lib-opt" style={{ width: 180 }}>Kind</th>
-                <th>Result</th>
-                <th className="lib-opt">Saved</th>
-              </tr>
-            </thead>
-            <tbody>
-              <SampleGroups rows={rows} cols={4} render={(a) => (
-                <tr key={a.id} className="is-clickable" onClick={() => open(a.id)}>
-                  <td>
-                    <Link className="lib-name" to={`/strategy/analyses/${a.id}`} onClick={(e) => e.stopPropagation()}>
-                      {itemName(a)}
-                    </Link>
-                  </td>
-                  <td className="lib-opt">{ANALYSIS_KIND[a.kind] || a.kind}</td>
-                  <td className="text-muted sm">{a.headline}</td>
-                  <td className="text-muted sm lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
+        <>
+          <SectionToolbar count={countText(rows.length, rows.length, ["analysis", "analyses"])} />
+          <div className="lib list-rows maint-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th style={{ width: "36%" }}>Analysis</th>
+                  <th className="lib-opt" style={{ width: 180 }}>Kind</th>
+                  <th>Result</th>
+                  <th className="lib-opt">Saved</th>
+                  <th><span className="sr-only">Actions</span></th>
                 </tr>
-              )} />
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                <SampleGroups rows={rows} cols={5} render={(a) => (
+                  <tr key={a.id} className="is-clickable" onClick={() => open(a.id)}>
+                    <td>
+                      <RowLink to={`/strategy/analyses/${a.id}`}>{itemName(a)}</RowLink>
+                    </td>
+                    <td className="lib-opt">{ANALYSIS_KIND[a.kind] || a.kind}</td>
+                    <td className="text-muted sm">{a.headline}</td>
+                    <td className="text-muted sm lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
+                    <RowActions item={a} to={`/strategy/analyses/${a.id}`} />
+                  </tr>
+                )} />
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
-    </ReportsPanel>
+    </ReportsSection>
   );
 }
 
 // Every live share link the user has made to this workspace's items, with
 // what it shows. Public links are for Personal-workspace items for now.
 function SharedLinks({ reports, inTeam }) {
+  const navigate = useNavigate();
   const [links, setLinks] = useState(null);
   const [names, setNames] = useState({});
   const [error, setError] = useState(null);
@@ -170,16 +185,18 @@ function SharedLinks({ reports, inTeam }) {
     ? (reports || []).find((r) => r.id === l.artifact_id)?.title || "Untitled report"
     : names[`${l.collection}:${l.artifact_id}`] || "Untitled");
   return (
-    <ReportsPanel title="Shared links">
+    <ReportsSection title="Shared links">
       {error ? <LoadFailed what="Couldn't load your shared links." error={error} onRetry={() => setAttempt((n) => n + 1)} />
         : links === null ? (
-        <Loading card />
+        <Loading />
       ) : links.length === 0 ? (
-        <EmptyState card={false} body={inTeam
+        <EmptyState inline>{inTeam
           ? "Public links are for items in your Personal workspace for now, so this team has none. The team's reports are read here, by its members."
-          : "No shared links yet. Use the Share button on a model, diagram, forecast, analysis or report to get a link anyone can open."} />
+          : "No shared links yet. Use the Share button on a model, diagram, forecast, analysis or report to get a link anyone can open."}</EmptyState>
       ) : (
-        <div className="lib maint-scroll">
+        <>
+        <SectionToolbar count={countText(links.length, links.length, ["shared link", "shared links"])} />
+        <div className="lib list-rows maint-scroll">
           <table className="table">
             <thead>
               <tr>
@@ -187,34 +204,38 @@ function SharedLinks({ reports, inTeam }) {
                 <th className="lib-opt">Kind</th>
                 <th>Link</th>
                 <th className="lib-opt">Made</th>
+                <th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {links.map((l) => {
                 const inApp = itemPath(l.collection, l.artifact_id);
                 return (
-                  <tr key={l.token}>
+                  <tr key={l.token} className={inApp ? "is-clickable" : undefined} onClick={inApp ? rowOpen(navigate, inApp) : undefined}>
                     <td>
                       <div className="lib-name">
-                        {inApp ? <Link to={inApp}>{nameOf(l)}</Link> : nameOf(l)}
+                        {inApp ? <RowLink to={inApp}>{nameOf(l)}</RowLink> : nameOf(l)}
                         {l.protected && <Chip>Password</Chip>}
                       </div>
                       {l.label && <div className="text-muted sm">{l.label}</div>}
                     </td>
                     <td className="lib-opt">{LINK_KIND[l.collection] || l.collection}</td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <a href={l.path} target="_blank" rel="noreferrer">Open the shared page</a>
                       {l.expires_at && <div className="text-muted sm">until {formatDate(l.expires_at)}</div>}
                     </td>
                     <td className="text-muted sm lib-opt">{relativeTime(l.created_at)}</td>
+                    <RowActions name={nameOf(l)} to={inApp || undefined}
+                                actions={[{ id: "shared", label: "Open the shared page", onSelect: () => window.open(l.path, "_blank", "noreferrer") }]} />
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        </>
       )}
-    </ReportsPanel>
+    </ReportsSection>
   );
 }
 
@@ -302,7 +323,7 @@ export default function ReportsPage() {
         help={HELP}
         primary={<button onClick={() => navigate(reportHref())}><PlusIcon /> New report</button>}
       />
-      <YourReports rows={reports} error={error} onRetry={load} onOpen={(id) => navigate(reportHref({ open: id }))}
+      <YourReports rows={reports} error={error} onRetry={load}
                    onNew={() => navigate(reportHref())} team={inTeam ? activeTeam?.name || "This team" : null} />
       <SavedAnalyses />
       <SharedLinks reports={reports} inTeam={inTeam} />

@@ -120,7 +120,7 @@ export default function MaintenanceWorkOrder() {
             </label>
             <span className="text-muted">{wo.assignee ? `Assigned to ${wo.assignee}` : "Not assigned"}
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
-            <Button variant="link" size="sm" onClick={() => setModal("edit")}>Change</Button>
+            <Button variant="link" size="sm" className="quiet" onClick={() => setModal("edit")}>Change</Button>
           </div>
         </Panel.Section>
       )}

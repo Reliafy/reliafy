@@ -10,7 +10,7 @@ The one template for a section's landing page and its children's list pages (Mod
    - **The bar**, `SectionToolbar` (below): the count ("12 models", or "3 of 12 models" while filtered), tag chips that filter (`tagsOf`: a row must have every chip that's on, with Clear), then at the right the type filter (`types` with `typeOf`: an "All types" `ListFilter`, shown only when two or more types are present) and the search (`ListSearch`, matching `fields(row)` and the id).
    - **The table**: one shared `table` in a `lib list-rows` wrapper; `head` gives the `<th>` cells and `render(row)` each `<tr>`. Rows come in two groups, "Yours" then "Samples" (`SampleGroups`, with the band headers only when both are there). Each row's name is the row's link (`lib-name`), and it ends with one ⋯ (`RowActions`; see `ContextMenu.md`).
    - **States**: `Loading card` while `rows` is null; `LoadFailed` with Try again when the read failed (`loadError`, `onRetry`), never "Loading…" under it; when there are no rows at all, `SectionEmpty` (an `EmptyState`: what goes here, the main action, and the two ways in: the samples, or the guide); when a search or filter matches nothing, one quiet "Nothing matches." line under the table.
-4. Anything else the section offers (a saved-run list, a second table) goes after the list, as `Section`s.
+4. Anything else the section offers (a saved-run list, a second table) goes after the list, as a `Section` with `className="ruled section-more"` and `headingLevel={2}`: a hairline a card's gap under the first list, the heading, an "All … →" link at the head's right if it has one (`link quiet sm section-all`, in `aside`), then its own `SectionToolbar` (the count at least) and the same `lib list-rows` table with ⋯. Reports (Saved analyses, Shared links), Forecasts (Position classes) and RCM studies (On your asset tree) are built this way. Never a titled `Panel` or a `Card` round it.
 
 ## Props
 
@@ -36,7 +36,7 @@ A list filters by type, kind or status with **one drop-down**, `ListFilter` (a `
 
 ## The table
 
-- **The row's name** is the first cell: `RowLink` (it is the `lib-name`), its chips beside it, any quiet line under it (`text-muted sm`); a name that opens in place (a field report) is a button, `link quiet lib-name` (see `Link.md`).
+- **The row's name** is the first cell: `RowLink` (it is the `lib-name`), its chips beside it, any quiet line under it (`text-muted sm`); a name that opens in place (a field report, a position class's forecast) is a button, `link quiet lib-name` (see `Link.md`). Either way it is in the text colour at weight 500, the accent and an underline only on hover or focus (`table.css`): never link blue, never grey.
 - **Status in a table is a `Chip`**, never grey text ("Active", "Paused", "New", "3 supported"; see `Chip.md`). The tone means something (warning for a caveat, danger for late), neutral otherwise.
 - **The last cell is the row's ⋯** (`RowActions`).
 - Columns that can go on a phone are `lib-opt`. A row's compare box (a `Checkbox` picking rows) is the first cell, `td.lib-pick`. Group rows (`tr.lib-group`: Yours, Samples, Late, a package's tasks) head the rows under them.
@@ -48,7 +48,7 @@ At 720px and under, a `list-rows` table is a list. Each row is **the name** (the
 ## Rules
 
 - Every list page is `SectionHeader` + `SectionList`; a list that can't be one uses `SectionToolbar` and the same table. Never a hand-built `tablebar`, count, search row or "Yours / Samples" split.
-- The table sits on the page, not in a card or a titled `Panel` (Models, Data and RBDs are the reference).
+- The table sits on the page, not in a card or a titled `Panel` (Models, Data and RBDs are the reference). `sectionListGuard.test.js` fails on a `<table>` or a `SectionList` inside a `Panel` (or a page's own wrapper of one) on a page with a `SectionHeader`, or in a component it imports.
 - One type filter, the drop-down (`ListFilter`); tags are chips. Not a segmented control, not a row of type chips.
 - The row name is the link; the row's actions are its ⋯; a double-click or Enter opens the row (README, "A list row's actions"). Status is a chip.
 - On a phone each row is the name, one meta line and the ⋯ (`list-rows`), never a table to scroll sideways.

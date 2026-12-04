@@ -29,6 +29,7 @@ import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
 import usePhone from "../usePhone.js";
 import { ORDERS_LABEL } from "../navigation.js";
+import { subjectPath } from "../maintenanceSubjects.js";
 import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { plainLoadError } from "../components/loadFailed.js";
@@ -150,7 +151,7 @@ export default function MaintenanceOrders() {
             {tab === "due" && (
               <DueTab rows={due} horizon={horizon} days={days} onHorizon={setHorizon}
                       locations={locations} locationId={locationId} onLocation={(v) => setParam("location", v)}
-                      onCreated={refresh} onError={setError} />
+                      onCreated={refresh} onError={setError} navigate={navigate} />
             )}
             {tab === "closed" && <ClosedTab navigate={navigate} />}
           </div>
@@ -199,7 +200,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
         className="maint-filters"
         count={rows == null ? "Loading…" : shown.length === rows.length
           ? `${rows.length} open` : `${shown.length} of ${rows.length} open`}
-        search={{ value: query, onChange: setQuery, placeholder: "Search open work orders…" }}
+        search={{ value: query, onChange: setQuery, placeholder: "Search open orders…" }}
       >
         {locations?.length > 0 && (
           <label className="maint-row text-muted mt-0 gap-2">
@@ -333,8 +334,17 @@ function ClosedCards({ rows, actionsOf }) {
   );
 }
 
+// A due task's ⋯: Open (what it's on: its page lists its tasks), then its open work order and
+// its package, where it has them.
+function dueRowActions(t, pkg, navigate) {
+  return [
+    t.open_work_order && { id: "order", label: `Open work order #${t.open_work_order.number}`, onSelect: () => navigate(workOrderPath(t.open_work_order.id)) },
+    pkg && { id: "package", label: `Open ${pkg.name}`, onSelect: () => navigate(packagePath(pkg.id)) },
+  ].filter(Boolean);
+}
+
 // Due soon: the tasks coming due in the window, grouped by package, then those in none.
-function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError }) {
+function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate }) {
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState(null);
@@ -414,12 +424,12 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
         <EmptyState inline>{here.length === 0 ? "Nothing due there." : "Nothing due matches."}</EmptyState>
       ) : (
         <div className="lib list-rows maint-scroll"><table className="table">
-          <thead><tr><th>Task</th><th>On</th><th>Due</th><th>Work order</th></tr></thead>
+          <thead><tr><th>Task</th><th>On</th><th>Due</th><th>Work order</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
           {groupDue(shown).map((g) => (
             <Fragment key={g.key}>
               <tr className="lib-group">
-                <th colSpan={4} scope="colgroup">
+                <th colSpan={5} scope="colgroup">
                   {g.package
                     ? <><Link to={packagePath(g.package.id)}>{g.package.name}</Link>
                       {g.package.active === false && <span> · paused</span>}</>
@@ -433,16 +443,20 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
                   )}
                 </th>
               </tr>
-              {g.tasks.map((t) => (
-                <tr key={t.id}>
-                  <td>{t.name}</td>
-                  <td><SubjectCell subject={t.subject} at={t.at} /></td>
-                  <td className="maint-nowrap"><DueChip task={t} /></td>
-                  <td>{t.open_work_order
-                    ? <Link to={workOrderPath(t.open_work_order.id)}>#{t.open_work_order.number}</Link>
-                    : <span className="text-muted sm">none yet</span>}</td>
-                </tr>
-              ))}
+              {g.tasks.map((t) => {
+                const on = subjectPath(t.subject);
+                return (
+                  <tr key={t.id} className={on ? "is-clickable" : undefined} onClick={on ? rowOpen(navigate, on) : undefined}>
+                    <td>{on ? <RowLink to={on}>{t.name}</RowLink> : <span className="lib-name">{t.name}</span>}</td>
+                    <td><SubjectCell subject={t.subject} at={t.at} /></td>
+                    <td className="maint-nowrap"><DueChip task={t} /></td>
+                    <td>{t.open_work_order
+                      ? <Link to={workOrderPath(t.open_work_order.id)}>#{t.open_work_order.number}</Link>
+                      : <span className="text-muted sm">none yet</span>}</td>
+                    <RowActions name={t.name} to={on || undefined} actions={dueRowActions(t, g.package, navigate)} />
+                  </tr>
+                );
+              })}
             </Fragment>
           ))}
           </tbody>
@@ -477,7 +491,7 @@ function ClosedTab({ navigate }) {
         className="maint-filters"
         count={rows == null ? (failed ? "" : "Loading…") : found.total > rows.length
           ? `The newest ${rows.length} of ${found.total}` : `${found.total} ${found.total === 1 ? "work order" : "work orders"}`}
-        search={{ value: query, onChange: setQuery, placeholder: "Search closed work orders…" }}
+        search={{ value: query, onChange: setQuery, placeholder: "Search closed orders…" }}
       />
       {failed && <LoadFailed what="Couldn't load the closed work orders." error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
       {rows == null ? null : rows.length === 0 ? (

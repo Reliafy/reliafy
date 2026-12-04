@@ -50,8 +50,11 @@ body {
    colour is never the only signal: a bare <a> or <Link> (no class of its own),
    and `link` on an <a>, a <Link> or a <button> that runs an action. Standing
    alone (a "See all →", a card's "Start →", "Open in RCM ›") it is
-   `link quiet`: no underline until hover or focus. A link in a table cell, a
-   nav, a menu or a tab list is quiet by context. `sm` is the 13px size.
+   `link quiet`: no underline until hover or focus. A link in a table cell
+   (a form table's "+ type" too), a nav, a menu, a tab list, a tree, a Panel's
+   fact rows (`pnl-facts`, the detail's `td-kv`) or a section's or Panel's head
+   (`psec-head`, `pnl-sec-head`, `pnl-titleaside`) is quiet by context. `sm`
+   is the 13px size.
    A link with any other class (a row name, a menu entry, a breadcrumb, a tab,
    a button-like link) takes its look from that class; :where() keeps these
    rules at zero or class weight, so that class still wins, on hover too. */
@@ -64,8 +67,10 @@ body {
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
 }
-:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"]) :where(a:not([class])), .link.quiet { text-decoration: none; }
-:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"]) :where(a:not([class])):is(:hover, :focus-visible),
+:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"], .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) :where(a:not([class])),
+:where(td, th, .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) .link, .link.quiet { text-decoration: none; }
+:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"], .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) :where(a:not([class])):is(:hover, :focus-visible),
+:where(td, th, .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) .link:is(:hover, :focus-visible),
 .link.quiet:is(:hover, :focus-visible) { text-decoration: underline; }
 .link.sm { font-size: var(--fs-13); line-height: var(--lh-13); }
 
@@ -8305,7 +8310,6 @@ main.content:focus { outline: none; }
 .rim-restore .rw-fhelp { flex-basis: 100%; margin: 0; }
 /* Keeps it on its life, for one failure mode (RcmModeTasks.jsx ModeSupport). */
 .rim-support .rw-fhelp { margin: 0; }
-.rcm-on-tree { margin-bottom: var(--space-4); }
 .rcm-on-tree-list .lib-name { overflow-wrap: anywhere; }
 
 /* A workbook's sheet chosen in the fit flow's source step, not in a modal. */

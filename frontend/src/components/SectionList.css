@@ -102,3 +102,9 @@
   .list-rows > .table > tbody > tr.is-clickable:hover { background: var(--table-hover); }
   .list-rows > .table > tbody > tr.is-clickable:hover > td { background: none; }
 }
+
+/* A second list on a list page (ListPage.md): a ruled Section a card's gap under the first list,
+   its bar straight under its heading, its "All … →" link at the head's right. */
+.psec.section-more { margin-top: var(--space-6); }
+.section-more > .section-tablebar { margin-top: 0; }
+.section-all { margin-left: auto; white-space: nowrap; }

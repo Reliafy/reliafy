@@ -201,7 +201,7 @@ function DesignLife({ design, onCalc }) {
       ) : (
         <div>The curve doesn't fall to {pct(relPct)}% within its range.</div>
       )}
-      {onCalc && <button type="button" className="link deg-to-calc" onClick={onCalc}>Another reliability or confidence ›</button>}
+      {onCalc && <button type="button" className="link quiet deg-to-calc" onClick={onCalc}>Another reliability or confidence ›</button>}
     </div>
   );
 }
