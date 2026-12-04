@@ -694,13 +694,13 @@ test("the empty tree offers New position, Import from Excel and the guides, no s
 });
 
 // How far ahead Due soon looks is any number of days or weeks (the shared Horizon), not only
-// 7, 30 or 90: the title says the horizon used, the address keeps it, and a value past the
+// 7, 30 or 90: the list's count says the horizon used, the address keeps it, and a value past the
 // server's 366 days is refused with the limit in words.
 test("Due soon looks as far ahead as you type, within the limit it says", async ({ page, problems }) => {
   await open(page, "/maintenance/work-orders?tab=due");
   const ahead = page.getByRole("group", { name: "Look ahead" });
   await ahead.getByRole("radio", { name: "90 days" }).click();
-  await expect(page.getByRole("heading", { name: /Due in the next 90 days/ })).toBeVisible();
+  await expect(page.locator(".section-tablebar .count")).toHaveText(/due in the next 90 days/);
   await ahead.getByRole("radio", { name: "Custom" }).click();
   await ahead.getByRole("combobox", { name: "Look ahead unit" }).click();
   await page.getByRole("option", { name: "weeks" }).click();
@@ -709,15 +709,16 @@ test("Due soon looks as far ahead as you type, within the limit it says", async 
   await expect(page.getByText(/At most 366 days/)).toBeVisible();
   await box.fill("6");
   await box.press("Enter");
-  await expect(page.getByRole("heading", { name: /Due in the next 6 weeks/ })).toBeVisible();
+  await expect(page.locator(".section-tablebar .count")).toHaveText(/due in the next 6 weeks/);
   await expect(page).toHaveURL(/weeks=6/);
   await expectHealthy(page, problems, { label: "due soon's horizon" });
 });
 
 // Maintenance on a phone: a task named with one unbreakable code (as imported
-// ones often are) widens Orders' Due soon table, which then
-// scrolls inside its card; the page itself never scrolls sideways.
-test("Maintenance at 400 px: a wide due table scrolls in its card, not the page", async ({ page, request, problems }) => {
+// ones often are) in Orders' Due soon list. On a phone the list's rows are the
+// shared list rows (SectionList.md): the long name wraps in its row, so neither
+// the page nor the list scrolls sideways.
+test("Maintenance at 400 px: a long task name wraps in its row, nothing scrolls sideways", async ({ page, request, problems }) => {
   const tag = `${Date.now() % 1000000}`;
   const p = await postOk(request, "/api/maintenance/positions", { name: `GBX_${tag}` });
   await postOk(request, `/api/maintenance/positions/${p.id}/tasks`,
@@ -727,9 +728,8 @@ test("Maintenance at 400 px: a wide due table scrolls in its card, not the page"
   const row = page.getByRole("row", { name: new RegExp(`PM_WEEKLY_LUBRICATION_CHECK_GEARBOX_BEARINGS_${tag}`) });
   await expect(row).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  // The table is wider than the card, and it is the card's scroller that holds it.
   const box = await row.locator("xpath=ancestor::div[contains(@class, 'maint-scroll')]").evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(box).toBeGreaterThan(0);
+  expect(box).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems, { label: "maintenance on a phone" });
   await postOk(request, `/api/maintenance/positions/${p.id}/retire`, { reason: "smoke test" });
 });

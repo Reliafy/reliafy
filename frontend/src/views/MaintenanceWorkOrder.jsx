@@ -217,7 +217,8 @@ function FollowUps({ wo }) {
 
 
 
-function CancelWorkOrder({ wo, onClose, onDone }) {
+// Cancel a work order (its reason optional): the work order page's ⋯ and an order row's ⋯ on Orders.
+export function CancelWorkOrder({ wo, onClose, onDone }) {
   const [reason, setReason] = useState("");
   return (
     <FormModal title={`Cancel #${wo.number}`} submitLabel="Cancel it" onClose={onClose}

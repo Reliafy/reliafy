@@ -16,11 +16,7 @@ const SRC = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 // The one file that writes the bar's classes.
 const OWNER = "components/SectionToolbar.jsx";
 // Files still to move onto SectionToolbar. May only shrink.
-export const PENDING = [
-  "views/MaintenanceFieldReports.jsx",
-  "views/MaintenanceOrders.jsx",
-  "views/MaintenancePackages.jsx",
-];
+export const PENDING = [];
 const STYLESHEETS = ["index.css", "components/SectionList.css"];
 
 function files(dir, ext, out = []) {

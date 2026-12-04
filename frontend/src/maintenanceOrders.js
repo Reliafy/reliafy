@@ -239,6 +239,15 @@ export function packageStatusText(p) {
   return "Active";
 }
 
+// The tone of a package's status chip (status in a table is a Chip, SectionList.md): a late visit is
+// danger, paused a caveat (warning), active success, retired neutral.
+export function packageStatusTone(p) {
+  if (p?.status === "retired") return "neutral";
+  if (p?.status === "paused") return "warning";
+  if (p?.open_work_order?.late) return "danger";
+  return "success";
+}
+
 // Packages listed: top packages with their layers after them, as the server
 // sorts them; `query` matches the name, what it's on, the parent's name or the
 // cadence in words.

@@ -11,13 +11,13 @@ import {
   raisePackageVisit,
   setMaintenanceSettings,
 } from "../api.js";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import { SectionHeader, SectionToolbar, ListFilter } from "../components/SectionPage.jsx";
 import Section from "../components/ui/Section.jsx";
-import ListSearch, { matches } from "../components/ListSearch.jsx";
+import { matches } from "../components/ListSearch.jsx";
 import NewWorkOrderModal from "../components/NewWorkOrderModal.jsx";
-import Select from "../components/Select.jsx";
 import Tabs, { panelId, tabId } from "../components/ui/Tabs.jsx";
-import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
+import { PlusIcon, RowActions, RowLink, RowMore, rowOpen } from "../components/LibRows.jsx";
+import { CancelWorkOrder } from "./MaintenanceWorkOrder.jsx";
 import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../components/MaintenanceParts.jsx";
 import { ImportModal, NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
@@ -33,7 +33,6 @@ import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { plainLoadError } from "../components/loadFailed.js";
 import Loading from "../components/ui/Loading.jsx";
-import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
@@ -146,7 +145,7 @@ export default function MaintenanceOrders() {
           <div role="tabpanel" id={panelId("orders")} aria-labelledby={tabId("orders", tab)}>
             {tab === "open" && (
               <OpenTab rows={openWork} today={data.today} locations={locations} locationId={locationId}
-                       onLocation={(v) => setParam("location", v)} navigate={navigate} />
+                       onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh} />
             )}
             {tab === "due" && (
               <DueTab rows={due} horizon={horizon} days={days} onHorizon={setHorizon}
@@ -179,7 +178,7 @@ export default function MaintenanceOrders() {
 }
 
 // Open: the overdue ones first (only when something is late), then the rest by due date.
-function OpenTab({ rows, today, locations, locationId, onLocation, navigate }) {
+function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const shown = useMemo(() => (rows || []).filter((w) =>
@@ -191,23 +190,25 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate }) {
   // table's Due column fell off the side of a narrow card.
   const phone = usePhone();
   const List = phone ? OpenCards : OpenTable;
+  // A row's ⋯: Open, its package, then Cancel work order… last (the work order page's own form).
+  const [cancelling, setCancelling] = useState(null);
+  const actionsOf = (w) => orderRowActions(w, navigate, { onCancel: () => setCancelling(w) });
   return (
-    <section className="card">
-      <div className="tablebar section-tablebar maint-filters">
-        <span className="count">
-          {rows == null ? "Loading…" : shown.length === rows.length
-            ? `${rows.length} open` : `${shown.length} of ${rows.length} open`}
-        </span>
-        <span className="grow" />
+    <>
+      <SectionToolbar
+        className="maint-filters"
+        count={rows == null ? "Loading…" : shown.length === rows.length
+          ? `${rows.length} open` : `${shown.length} of ${rows.length} open`}
+        search={{ value: query, onChange: setQuery, placeholder: "Search open work orders…" }}
+      >
         {locations?.length > 0 && (
           <label className="maint-row text-muted mt-0 gap-2">
             In
             <LocationPicker locations={locations} value={locationId} emptyLabel="Every location" onChange={onLocation} />
           </label>
         )}
-        <Select className="section-type-filter" ariaLabel="Kind" value={kind} onChange={setKind} options={KINDS} />
-        <ListSearch value={query} onChange={setQuery} placeholder="Search open work orders…" />
-      </div>
+        <ListFilter label="Kind" value={kind} onChange={setKind} options={KINDS} />
+      </SectionToolbar>
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>{locationId ? "None open there." : "None open."}</EmptyState>
       ) : shown.length === 0 ? (
@@ -216,24 +217,42 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate }) {
         <>
           {overdue.length > 0 && (
             <Section className="ruled" title={<span className="maint-overdue">Late</span>} label="Late" count={overdue.length}>
-              <List rows={overdue} today={today} navigate={navigate} />
+              <List rows={overdue} today={today} navigate={navigate} actionsOf={actionsOf} />
             </Section>
           )}
           {open.length > 0 && (overdue.length > 0 ? (
             <Section className="ruled" title="Open" count={open.length}>
-              <List rows={open} today={today} navigate={navigate} />
+              <List rows={open} today={today} navigate={navigate} actionsOf={actionsOf} />
             </Section>
-          ) : <List rows={open} today={today} navigate={navigate} />)}
+          ) : <List rows={open} today={today} navigate={navigate} actionsOf={actionsOf} />)}
         </>
       )}
-    </section>
+      {cancelling && (
+        <CancelWorkOrder wo={cancelling} onClose={() => setCancelling(null)}
+                         onDone={() => { setCancelling(null); onChanged?.(); }} />
+      )}
+    </>
   );
 }
 
-function OpenTable({ rows, today, navigate }) {
+// A work order row's ⋯ (RowActions, RowMore): Open, then its package, then Cancel work order… for an
+// open one (the work order page's own form, with its reason). `onCancel` is left out for a closed one.
+function orderRowActions(w, navigate, { onCancel = null } = {}) {
+  return {
+    to: workOrderPath(w.id),
+    open: () => navigate(workOrderPath(w.id)),
+    name: `#${w.number} ${w.title}`,
+    actions: [w.package && { id: "package", label: `Open ${w.package.name}`, onSelect: () => navigate(packagePath(w.package.id)) }],
+    onDelete: onCancel && w.status === "open" ? onCancel : null,
+    deleteLabel: "Cancel work order…",
+  };
+}
+
+function OpenTable({ rows, today, navigate, actionsOf }) {
   return (
-    <div className="maint-scroll"><table className="table">
-      <thead><tr><th>#</th><th>Title</th><th>On</th><th>Location</th><th>Trade</th><th>Due</th><th>Lines</th></tr></thead>
+    <div className="lib maint-scroll"><table className="table">
+      <thead><tr><th>#</th><th>Title</th><th>On</th><th>Location</th><th>Trade</th><th>Due</th><th>Lines</th>
+        <th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>
         {rows.map((w) => {
           const late = daysLate(w, today);
@@ -241,8 +260,10 @@ function OpenTable({ rows, today, navigate }) {
             <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
               <td>{w.number}</td>
               <td>
-                <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
-                {w.under_warranty && <> <span className="maint-badge">warranty</span></>}
+                <div className="lib-name">
+                  <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
+                  {w.under_warranty && <span className="maint-badge">warranty</span>}
+                </div>
                 {w.package && <div className="text-muted sm">{w.package.name}</div>}
               </td>
               <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
@@ -255,6 +276,7 @@ function OpenTable({ rows, today, navigate }) {
                   : w.overdue && <> <span className="chip chip-danger">late</span></>}
               </td>
               <td className="text-muted sm maint-nowrap">{linesText(w) || "—"}</td>
+              <RowActions item={w} {...actionsOf(w)} />
             </tr>
           );
         })}
@@ -264,11 +286,12 @@ function OpenTable({ rows, today, navigate }) {
 }
 
 // The open work orders on a phone: one card row each, "#12 Title", then when and where.
-function OpenCards({ rows, today }) {
+function OpenCards({ rows, today, actionsOf }) {
   return (
     <ul className="maint-cards">
       {rows.map((w) => {
         const m = orderCardMeta(w, today, fmtDate);
+        const a = actionsOf(w);
         return (
           <li key={w.id}>
             <Link to={workOrderPath(w.id)} className="maint-card-row">
@@ -279,6 +302,8 @@ function OpenCards({ rows, today }) {
                 {[m.where, w.package?.name, linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
               </span>
             </Link>
+            <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]}
+                     onDelete={a.onDelete} deleteLabel={a.deleteLabel} />
           </li>
         );
       })}
@@ -287,10 +312,12 @@ function OpenCards({ rows, today }) {
 }
 
 // The closed work orders on a phone: "#12 Title", then when it closed and what was done.
-function ClosedCards({ rows }) {
+function ClosedCards({ rows, actionsOf }) {
   return (
     <ul className="maint-cards">
-      {rows.map((w) => (
+      {rows.map((w) => {
+        const a = actionsOf(w);
+        return (
         <li key={w.id}>
           <Link to={workOrderPath(w.id)} className="maint-card-row">
             <span className="maint-card-title">#{w.number} {w.title}</span>
@@ -298,8 +325,10 @@ function ClosedCards({ rows }) {
               {[`Closed ${fmtDate(w.closed)}`, doneText(w), w.subject?.name].filter(Boolean).join(" · ")}
             </span>
           </Link>
+          <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]} />
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -343,13 +372,15 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
       setCreating(false);
     }
   };
+  const within = `due in the next ${horizonText(horizon)}${where ? ` in ${where}` : ""}`;
   return (
-    <Panel.Section title={`Due in the next ${horizonText(horizon)}${where ? ` in ${where}` : ""}`} headingLevel={2} className="maint-card" aside={<>{plan.total > 0 && (
-          <div className="maint-create">
-            <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
-            <span className="text-muted">{createDetail(plan)}</span>
-          </div>
-        )}</>}>
+    <>
+      {plan.total > 0 && (
+        <div className="maint-create">
+          <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
+          <span className="text-muted">{createDetail(plan)}</span>
+        </div>
+      )}
       {raised && (
         <p className="text-muted" role="status">
           {raised.raised ? "Raised " : "Already open: "}
@@ -363,11 +394,12 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
             : `${made.n} work order${made.n === 1 ? "" : "s"} created for what's due in the next ${made.over}.`}
         </p>
       )}
-      <div className="tablebar section-tablebar maint-filters">
-        <span className="count">
-          {rows == null ? "Loading…" : shown.length !== rows.length ? `${shown.length} of ${rows.length} tasks` : `${rows.length} ${rows.length === 1 ? "task" : "tasks"}`}
-        </span>
-        <span className="grow" />
+      <SectionToolbar
+        className="maint-filters"
+        count={rows == null ? "Loading…" : shown.length !== rows.length ? `${shown.length} of ${rows.length} tasks ${within}`
+          : `${rows.length} ${rows.length === 1 ? "task" : "tasks"} ${within}`}
+        search={{ value: query, onChange: setQuery, placeholder: "Search what's due…" }}
+      >
         {locations?.length > 0 && (
           <label className="maint-row text-muted mt-0 gap-2">
             In
@@ -375,14 +407,13 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
           </label>
         )}
         <DueHorizon value={horizon} onChange={onHorizon} />
-        <ListSearch value={query} onChange={setQuery} placeholder="Search what's due…" />
-      </div>
+      </SectionToolbar>
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>Nothing due.</EmptyState>
       ) : shown.length === 0 ? (
         <EmptyState inline>{here.length === 0 ? "Nothing due there." : "Nothing due matches."}</EmptyState>
       ) : (
-        <div className="maint-scroll"><table className="table">
+        <div className="lib list-rows maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>Due</th><th>Work order</th></tr></thead>
           <tbody>
           {groupDue(shown).map((g) => (
@@ -417,12 +448,13 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
           </tbody>
         </table></div>
       )}
-    </Panel.Section>
+    </>
   );
 }
 
 // Closed: every closed and cancelled work order, newest first, searched on the server.
 function ClosedTab({ navigate }) {
+  const actionsOf = (w) => orderRowActions(w, navigate);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(null);
   const [failed, setFailed] = useState(null);
@@ -440,21 +472,20 @@ function ClosedTab({ navigate }) {
   const rows = found?.work_orders;
   const phone = usePhone();
   return (
-    <section className="card">
-      <div className="tablebar section-tablebar maint-filters">
-        <span className="count">
-          {rows == null ? (failed ? "" : "Loading…") : found.total > rows.length
-            ? `The newest ${rows.length} of ${found.total}` : `${found.total} ${found.total === 1 ? "work order" : "work orders"}`}
-        </span>
-        <span className="grow" />
-        <ListSearch value={query} onChange={setQuery} placeholder="Search closed work orders…" />
-      </div>
+    <>
+      <SectionToolbar
+        className="maint-filters"
+        count={rows == null ? (failed ? "" : "Loading…") : found.total > rows.length
+          ? `The newest ${rows.length} of ${found.total}` : `${found.total} ${found.total === 1 ? "work order" : "work orders"}`}
+        search={{ value: query, onChange: setQuery, placeholder: "Search closed work orders…" }}
+      />
       {failed && <LoadFailed what="Couldn't load the closed work orders." error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>{query ? "Nothing closed matches." : "None closed yet."}</EmptyState>
-      ) : phone ? <ClosedCards rows={rows} /> : (
-        <div className="maint-scroll"><table className="table">
-          <thead><tr><th>#</th><th>Title</th><th>On</th><th>Closed</th><th>What was done</th></tr></thead>
+      ) : phone ? <ClosedCards rows={rows} actionsOf={actionsOf} /> : (
+        <div className="lib maint-scroll"><table className="table">
+          <thead><tr><th>#</th><th>Title</th><th>On</th><th>Closed</th><th>What was done</th>
+            <th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((w) => (
               <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
@@ -466,11 +497,12 @@ function ClosedTab({ navigate }) {
                 <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
                 <td className="text-muted sm maint-nowrap">{fmtDate(w.closed)}</td>
                 <td className={w.status === "cancelled" ? "text-muted sm" : undefined}>{doneText(w)}</td>
+                <RowActions item={w} {...actionsOf(w)} />
               </tr>
             ))}
           </tbody>
         </table></div>
       )}
-    </section>
+    </>
   );
 }
