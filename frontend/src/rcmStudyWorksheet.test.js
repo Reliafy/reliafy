@@ -201,17 +201,17 @@ test("a function's text is kept to 200 characters where it's typed; one saved lo
   assert.equal(FUNCTION_MAX, 200);
 });
 
-// The "(no description yet)" placeholder (.rsw-blank) sits in a row's name cell and
+// The "(no description yet)" placeholder (.rw-blank) sits in a row's name cell and
 // in the details panel's title. The empty grid's EmptyState once shared its class,
 // so its absolute positioning pulled the placeholder out of both (the panel title
 // vanished). The placeholder only styles text; the empty grid has a class of its own.
 test("the blank-name placeholder isn't positioned like the empty grid", async () => {
   const { readFileSync } = await import("node:fs");
-  const css = readFileSync(new URL("./components/RcmStudyWorksheet.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./components/RcmWorksheet.css", import.meta.url), "utf8");
   const jsx = readFileSync(new URL("./components/RcmStudyWorksheet.jsx", import.meta.url), "utf8");
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-    .filter(([, sel]) => sel.split(",").some((s) => /\.rsw-blank\b/.test(s.replace(/\/\*[\s\S]*?\*\//g, "").trim())));
+    .filter(([, sel]) => sel.split(",").some((s) => /\.rw-blank\b/.test(s.replace(/\/\*[\s\S]*?\*\//g, "").trim())));
   assert.ok(rules.length > 0);
   for (const [, , body] of rules) assert.doesNotMatch(body, /position\s*:/);
-  assert.doesNotMatch(jsx, /<EmptyState[^>]*className="rsw-blank"/);
+  assert.doesNotMatch(jsx, /<EmptyState[^>]*className="rw-blank"/);
 });

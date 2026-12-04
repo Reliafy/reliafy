@@ -9,8 +9,6 @@
  "src/components/RbdFaultTree.css declaration-property-unit-disallowed-list": 1,
  "src/components/RbdMission.css declaration-property-unit-disallowed-list": 1,
  "src/components/RbdPane.css declaration-property-unit-disallowed-list": 1,
- "src/components/RcmStudyWorksheet.css declaration-property-unit-disallowed-list": 2,
- "src/components/RcmWorksheet.css declaration-property-unit-disallowed-list": 5,
  "src/components/RegisterList.css declaration-property-unit-disallowed-list": 2,
  "src/components/ReportComposer.css declaration-property-unit-disallowed-list": 2,
  "src/components/TreeSummary.css declaration-property-unit-disallowed-list": 2,

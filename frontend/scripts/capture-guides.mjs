@@ -865,7 +865,7 @@ async function main() {
       async act(page) {
         await page.getByRole("treegrid", { name: "RCM worksheet" }).waitFor({ timeout: 20000 }); await wait(400);
         await page.getByText("Oil breakdown at the 25 h service").first().click(); await wait(1200);
-        await page.locator(".rsw-decision").first().evaluate((el) => el.scrollIntoView({ block: "start" })); await wait(600);
+        await page.locator(".rw-decision").first().evaluate((el) => el.scrollIntoView({ block: "start" })); await wait(600);
       } },
     { file: "rcm-study-02-decision.png", url: `/maintenance/rcm/${fx.rcmStudyId}`, settle: 1500,
       async act(page) {
