@@ -22,6 +22,7 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
+import Card from "./ui/Card.jsx";
 // A regression model whose covariates change over time (#60): the
 // coefficients with a plain reading each, and a calculator that follows a
 // covariate schedule the user enters — reliability (or failure probability,
@@ -225,7 +226,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
       <div className="calc-body">
         <div className="calc-main">
           {timeMode ? (
-            <div className="calc-answer">
+            <Card size="inner" pad="sm" className="calc-answer">
               <span>
                 Age when {hasGiven ? <>the chance of surviving from <b>{ageWords(gNum)}</b></> : "reliability"} falls to{" "}
                 <b>{rOk ? `${formatDecimals(rCheck.percent, { max: 6 })}%` : "—"}</b>
@@ -236,9 +237,9 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                 {life?.further != null && <span className="calc-answer-ci text-muted"> (a further {fmtTime(life.further)})</span>}
                 {lifeWords && <span className="calc-answer-ci text-muted"> — {lifeWords}</span>}
               </span>
-            </div>
+            </Card>
           ) : (
-            <div className="calc-answer">
+            <Card size="inner" pad="sm" className="calc-answer">
               <span>
                 {hasGiven ? <>{QUESTION[active][1]} <b>{ageWords(gNum)}</b> {QUESTION[active][2]}</> : QUESTION[active][0]}{" "}
                 <b>{ageWords(tNum)}</b> on this schedule:
@@ -247,7 +248,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                 <b aria-live="polite">{fmtFn(active, value)}</b>
                 {words && <span className="calc-answer-ci text-muted"> — {words}</span>}
               </span>
-            </div>
+            </Card>
           )}
           {givenBad && <p className="text-muted tvc-msg">The age it has survived to must be 0 or more.</p>}
           {tBad && <p className="text-muted tvc-msg">Evaluate at an age after the {ageWords(gNum)} it has survived to.</p>}

@@ -20,6 +20,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import "./CalcRail.css";
 
+import Card from "./ui/Card.jsx";
 // Recurrent-event calculator: read off the repairable-system functions at a
 // chosen time — expected cumulative failures N(t), the rate of occurrence of
 // failures ROCOF(t), and the instantaneous MTBF(t) — and, over a window, the
@@ -182,7 +183,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
     <div className="calc">
       <div className="calc-body">
         <div className="calc-main">
-          <div className="calc-answer">
+          <Card size="inner" pad="sm" className="calc-answer">
             <Select
               value={active}
               onChange={setActive}
@@ -213,7 +214,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 <span className="calc-answer-ci text-muted"> · {formatBound(null, { lower: ylower }, { side: "lower", unit: ut, fmt })}</span>
               )}
             </span>
-          </div>
+          </Card>
           {covs.length > 0 && (
             <div className="row calc-profile" style={{ gap: 12, flexWrap: "wrap", margin: "0 0 8px" }}>
               {covs.map((c) => (

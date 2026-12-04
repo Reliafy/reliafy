@@ -3,7 +3,7 @@
 .cov.cov-stacked { grid-template-columns: minmax(0, 1fr); }
 .cov-stacked .cov-out { position: static; }
 .cov-inputs { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.cov-group { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3) var(--space-3); margin: 0; min-width: 0; }
+.cov-group { margin: 0; min-width: 0; }
 .cov-legend { font-weight: 600; padding: 0 var(--space-1); }
 .cov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-2) var(--space-3); }
 .cov-field { min-width: 0; }
@@ -11,7 +11,7 @@
 .cov-num input { min-width: 0; flex: 1 1 auto; }
 .cov-temp-unit { flex: 0 0 auto; width: auto; }
 .cov-warn .field-help { color: var(--warning-text); }
-.cov-out { position: sticky; top: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+.cov-out { position: sticky; top: 0.5rem; min-width: 0; overflow-wrap: anywhere; }
 .cov-big { font-size: var(--fs-16); line-height: var(--lh-16); margin: 0 0 var(--space-1); }
 .cov-sub { margin: var(--space-1) 0; }
 .cov-head { margin: var(--space-2) 0 var(--space-1); font-weight: 600; font-size: var(--fs-14); line-height: var(--lh-14); }

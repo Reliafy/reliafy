@@ -16,6 +16,7 @@ import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 
+import Card from "./ui/Card.jsx";
 // What to improve's other measures (#225, #325), one tab each beside the
 // ranked steps: RePyability's importance over time, shares of a change, joint
 // importance, availability rate with Barlow–Proschan, and uncertainty
@@ -278,10 +279,10 @@ function OverTime({ data, unit, colorOf }) {
   return (
     <>
       <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
-      <div className="rbd-measure-chart">
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {lineChart({ x: data.time, series, colorOf, yTitle: "Chance it's critical", unit,
           tickformat: ".1%", name: "Importance over time" })}
-      </div>
+      </Card>
       <ResultDetails>
         <p className="text-muted">
           Each block's Birnbaum importance at each time from new: the chance the system works only while that block
@@ -298,9 +299,9 @@ function Shares({ data }) {
   return (
     <>
       <ResultSummary sentence={boldNumbers(data.answer)} />
-      <div className="rbd-measure-chart">
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, color: CATEGORY.blue, xTitle: "Share of the gain", name: "Shares of an all-round improvement" })}
-      </div>
+      </Card>
       <ResultDetails>
         <p className="text-muted">
           Every lever (lives, repair times, intervals, coverage) improved by the same small fraction: each one's share of
@@ -334,10 +335,10 @@ function Joint({ data }) {
   return (
     <>
       <ResultSummary sentence={boldNumbers(data.answer)} />
-      <div className="rbd-measure-chart">
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, xTitle: "Joint importance (+ complements, − substitutes)", name: "Joint importance",
           tickformat: ".2f" })}
-      </div>
+      </Card>
       <ResultDetails>
         <p className="text-muted">
           How much improving one block raises the other's importance: positive, they are complements (improve them
@@ -379,9 +380,9 @@ function Rate({ data, unit, colorOf }) {
   return (
     <>
       <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
-      <div className="rbd-measure-chart">
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {lineChart({ x: data.time, series, colorOf, yTitle, unit, name: "What's moving availability" })}
-      </div>
+      </Card>
       <ResultDetails>
         <p className="text-muted">
           Each block's part in how fast the availability changes (negative pulls it down, positive lifts it as repairs
@@ -436,10 +437,10 @@ function Uncertainty({ data, unit }) {
   return (
     <>
       <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
-      <div className="rbd-measure-chart">
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, color: CATEGORY.blue, xTitle: sobol ? "First-order share of the variance" : "Share of the variance",
           name: "Uncertainty importance" })}
-      </div>
+      </Card>
       <ResultDetails>
         {data.at_times?.length > 0 && (
           <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">

@@ -5,6 +5,7 @@ import { formatCount } from "../format.js";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
+import Card from "./ui/Card.jsx";
 // What the workspace's snapshots take up, with an optional warning level.
 // It only warns: nothing is ever deleted. Shown once there is something stored.
 
@@ -31,7 +32,7 @@ export default function SignalStorage({ refresh }) {
     }
   };
   return (
-    <div className={`sg-storage text-muted sm${st.over_cap ? " sg-over" : ""}`} role={st.over_cap ? "alert" : "status"}>
+    <Card size="inner" pad="sm" className={`sg-storage text-muted sm${st.over_cap ? " sg-over" : ""}`} role={st.over_cap ? "alert" : "status"}>
       <span>
         Snapshots in this workspace: <strong>{formatCount(st.snapshots)}</strong> using <strong>{fmtMB(st.bytes)}</strong>
         {st.cap_mb ? <> of the {st.cap_mb} MB warning level</> : null}.
@@ -52,6 +53,6 @@ export default function SignalStorage({ refresh }) {
         </form>
       )}
       {err && <span className="sg-bad" role="alert"> {err}</span>}
-    </div>
+    </Card>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
 
+import Card from "./ui/Card.jsx";
 // Cox PH's own fit options (#61), folded under "Advanced", as the plain
 // distributions' are: how tied failure times are handled, a column to
 // stratify on (a baseline hazard per level, no coefficient) and a column to
@@ -27,7 +28,7 @@ export default function CoxOptions({ value, onChange, columns = [] }) {
         {open ? "▾" : "▸"} Advanced Cox options{active > 0 ? ` (${active} active)` : ""}
       </button>
       {open && (
-        <div className="fitopts-body cox-opts">
+        <Card size="inner" pad="sm" className="fitopts-body cox-opts">
           <Field label="Tied failure times">
             <Select value={v.tie_method || ""} onChange={(x) => set("tie_method", x)} options={TIES} />
           </Field>
@@ -43,7 +44,7 @@ export default function CoxOptions({ value, onChange, columns = [] }) {
             unit or group id when several rows come from one; the Validation tab then gives standard errors that
             allow for it.
           </p>
-        </div>
+        </Card>
       )}
     </div>
   );

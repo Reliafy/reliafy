@@ -3,6 +3,7 @@ import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 // A fit flow's one line for a saved dataset's reading, in place of the column
 // questions: "x = Age (hours) · c = Status · i = Tag · failure mode = Mode ·
 // Z: Load, Site", with Change (edit the dataset's reading). A reading the app
@@ -22,7 +23,7 @@ export default function ReadingSummary({
   const guessed = source !== "saved" && !once;
   const used = (key) => !use || use.includes(key) || (key === "range" && use.includes("x"));
   return (
-    <div className={"reading-summary" + (guessed ? " guessed" : "")} data-wt="reading-summary">
+    <Card size="inner" pad="sm" className={"reading-summary" + (guessed ? " guessed" : "")} data-wt="reading-summary">
       <div className="reading-summary-line">
         <span className="text-muted">{name ? <>How “{name}” is read:</> : "How the columns are read:"}</span>
         <span className="reading-summary-parts">
@@ -52,7 +53,7 @@ export default function ReadingSummary({
         </span>
       </div>
       {note && <p className="reading-summary-note text-muted sm">{note}</p>}
-    </div>
+    </Card>
   );
 }
 
@@ -68,7 +69,7 @@ export function ReadingChange({ name, rd, onDone, fit = true, need = [] }) {
     if (await rd.keep(rd.draft)) onDone?.();
   };
   return (
-    <section className="reading-change" aria-label="Change how the columns are read">
+    <Card as="section" size="inner" pad="sm" className="reading-change" aria-label="Change how the columns are read">
       <h3 className="reading-change-h">Change how “{name}” is read</h3>
       <p className="text-muted m-0">
         {rd.readOnly
@@ -92,6 +93,6 @@ export function ReadingChange({ name, rd, onDone, fit = true, need = [] }) {
           {rd.saving ? "Saving…" : rd.readOnly ? "Use this reading" : "Save the reading"}
         </button>
       </div>
-    </section>
+    </Card>
   );
 }

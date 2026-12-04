@@ -17,6 +17,7 @@ import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 
 
+import Card from "./ui/Card.jsx";
 // Collections with a public read-only renderer at /p/:token.
 const PUBLIC_LINKABLE = new Set([
   "models", "datasets", "degradation_models", "strategy_analyses", "fleets", "rbds",
@@ -80,7 +81,7 @@ function PassphraseNote({ phrase, onDismiss }) {
 function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
   const url = `${window.location.origin}${link.path}`;
   return (
-    <div className="pl-link">
+    <Card size="inner" pad="sm" className="pl-link">
       <div className="pl-link-head">
         <span className="pl-link-label">{link.label || "Public link"}</span>
         {link.protected && (
@@ -107,7 +108,7 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
         <button type="button" onClick={() => onCopy(link, url)}>{copied ? "Copied ✓" : "Copy"}</button>
       </div>
       {phrase && <PassphraseNote phrase={phrase} onDismiss={onDismissPhrase} />}
-    </div>
+    </Card>
   );
 }
 

@@ -236,7 +236,7 @@ function AsOfNote({ result, idToLabel }) {
   const failed = parts.length > 0 && result.reliability_now === 0;
   const asNew = takenAsNew(result);
   return (
-    <div className={"rbd-asof-note" + (failed ? " is-failed" : "")} role="status">
+    <Card size="inner" pad="sm" className={"rbd-asof-note" + (failed ? " is-failed" : "")} role="status">
       <b>As of now:</b> {parts.length ? `${parts.join(" · ")}.` : "every block taken as new."}{" "}
       {parts.length > 0 && asNew.length > 0 && <>Taken as new (no age given): {asNew.join(", ")}.{" "}</>}
       {!parts.length
@@ -245,7 +245,7 @@ function AsOfNote({ result, idToLabel }) {
         ? (result.kind === "first_failure" ? "The system is down now: the blocks in repair leave no working path."
           : "The system has failed: the failed blocks leave no working path.")
         : `Curves, lives and importance run from now (system reliability now ${formatChanceSig(result.reliability_now ?? 1, { sig: 4 })}).`}
-    </div>
+    </Card>
   );
 }
 

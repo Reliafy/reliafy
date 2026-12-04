@@ -56,17 +56,17 @@ function Fields({ title, rows }) {
 function Fold({ fold, head, children }) {
   if (!fold) {
     return (
-      <div className="api-ep">
+      <Card size="inner" pad="sm" className="api-ep">
         {head}
         {children}
-      </div>
+      </Card>
     );
   }
   return (
-    <details className="api-ep api-fold">
+    <Card as="details" size="inner" pad="sm" className="api-ep api-fold">
       <summary>{head}</summary>
       {children}
-    </details>
+    </Card>
   );
 }
 
@@ -736,10 +736,10 @@ reliafy models list`}</Code>
       <h2 id="pages">In these docs</h2>
       <div className="api-docs-cards">
         {API_DOCS_PAGES.filter((p) => p.slug).map((p) => (
-          <Link key={p.slug} className="api-docs-card" to={apiDocsPath(p.slug)}>
+          <Card as={Link} size="inner" pad="sm" key={p.slug} className="api-docs-card" to={apiDocsPath(p.slug)}>
             <b>{p.label}</b>
             <span className="text-muted sm">{p.slug === "tools" ? count : ""}{p.blurb}</span>
-          </Link>
+          </Card>
         ))}
       </div>
     </div>
@@ -934,11 +934,11 @@ function Examples({ base }) {
       </p>
       <Tabs tabs={EXAMPLE_LANGS} value={lang} onChange={setLang} label="Example language" />
       {EXAMPLES.map((ex) => (
-        <div className="api-ep" key={ex.id}>
+        <Card size="inner" pad="sm" className="api-ep" key={ex.id}>
           <div className="api-ep-head"><b>{ex.label}</b></div>
           <p className="text-muted api-ep-desc">{ex.note}</p>
           <Code>{lang === "curl" ? ex.curl(base) : ex.python}</Code>
-        </div>
+        </Card>
       ))}
       <p className="text-muted">
         The Python lines use <code>rf = Client()</code> from <code>reliafy-client</code> (see{" "}

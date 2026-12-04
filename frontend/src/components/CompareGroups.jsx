@@ -215,7 +215,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
           )}
         </div>
 
-        <aside className="cg-aside" aria-label="Comparison settings">
+        <Card as="aside" size="inner" className="cg-aside" aria-label="Comparison settings">
           <Field size="compact" label="Time column">
             <Select value={timeCol} onChange={setTimeCol} options={colOptions} />
           </Field>
@@ -265,7 +265,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
             {loading ? "Comparing…" : "Compare"}
           </button>
           {unread.length > 0 && <Reason under>Say what each status value means first</Reason>}
-        </aside>
+        </Card>
       </div>
     </Card>
   );

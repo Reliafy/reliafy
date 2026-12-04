@@ -5,7 +5,7 @@
 .ivc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); }
 .ivc-model { margin: 0; }
 .ivc-go { display: flex; justify-content: flex-start; }
-.ivc-result { margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.ivc-result { margin-top: var(--space-3); }
 .ivc-answer { margin: 0 0 var(--space-2); font-weight: 600; }
 .ivc-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .ivc-facts dt { color: var(--text-secondary); }
