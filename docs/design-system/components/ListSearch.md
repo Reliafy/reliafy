@@ -19,7 +19,7 @@ Inside a `Field` the field's label names it (no `aria-label` unless `label` is g
 
 ## Width
 
-It is as wide as its parent gives it (a block-level flex box). In a `.tablebar` it is 200px. A parent sets its share with `className`, e.g. `flex: 1 1 160px` in a filter row or `max-width: 24rem` above a picker list.
+It is as wide as its parent gives it (a block-level flex box). In a list's bar (`SectionToolbar`, see [`ListPage.md`](ListPage.md)) it is 200px, and the full width on a phone. A parent sets its share with `className`, e.g. `flex: 1 1 160px` in a filter row or `max-width: 24rem` above a picker list.
 
 ## Don't
 

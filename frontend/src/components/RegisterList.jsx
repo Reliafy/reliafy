@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { SectionHeader, ShowMe } from "./SectionPage.jsx";
-import ListSearch, { matches } from "./ListSearch.jsx";
+import { matches } from "./ListSearch.jsx";
+import SectionToolbar from "./SectionToolbar.jsx";
 import { RowActions } from "./LibRows.jsx";
 import MoreMenu from "./ui/MoreMenu.jsx";
 import { isEditable, panelRowMore } from "../contextMenu.js";
@@ -44,8 +45,8 @@ import EmptyState from "./ui/EmptyState.jsx";
 // `found(query, shown)`: what else the query finds, drawn under the list while
 // there's a query (Assets: the positions and items inside the assets); it then
 // says "nothing matches" itself, with `shown` the rows the list kept.
-// `filter`: a type filter beside the search (the section pages' "All types"
-// Select), with `keep(row)` the rows it keeps.
+// `filter`: a type filter beside the search (a ListFilter, the section pages'
+// "All types" drop-down), with `keep(row)` the rows it keeps.
 export default function RegisterList({
   title, purpose, help, primary, actions = null, menu, error, rows, noun, count, search, placeholder, columns, name, after = null, empty,
   className = "", onDelete = null, pane = null, rowMenu = null, loadError = null, onRetry = null, found = null,
@@ -74,13 +75,13 @@ export default function RegisterList({
                     </>} />
       ) : (
         <>
-          <div className="tablebar section-tablebar">
-            <span className="count">{query || kept.length !== all.length ? `${visible.length} of ${all.length} ${many}` : count}</span>
-            <span className="grow" />
+          <SectionToolbar
+            count={query || kept.length !== all.length ? `${visible.length} of ${all.length} ${many}` : count}
+            search={{ value: query, onChange: setQuery, placeholder: placeholder || `Search ${many}…`, label: `Search ${many}` }}
+          >
             {filter}
-            <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} label={`Search ${many}`} />
-          </div>
-          {!(found && query.trim() && !visible.length) && <div className="lib maint-scroll reg-list">
+          </SectionToolbar>
+          {!(found && query.trim() && !visible.length) && <div className="lib list-rows maint-scroll reg-list">
             <table className="table">
               <colgroup>
                 <col className="reg-col-name" />

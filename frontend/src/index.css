@@ -1715,7 +1715,6 @@ h6 {
    the row the arrow keys are on is tinted as a hovered one is. */
 .rbd-sub-picker { display: flex; flex-direction: column; gap: var(--space-3); }
 .rbd-sub-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.rbd-sub-picker-bar.tablebar { margin: 0; }
 .rbd-sub-picker-bar .search { flex: 1 1 200px; width: auto; min-width: 0; }
 .rbd-sub-picker-rows { max-height: 50vh; overflow: auto; }
 
@@ -7848,10 +7847,10 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .help-list button:hover { background: var(--accent-subtle); }
 .help-list .help-item-task { display: block; }
 /* The list's filter box: the shared list search, the drawer's full width. */
-.help-filter.tablebar { margin: 0; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); }
+.help-filter { display: flex; align-items: center; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); }
 .help-filter .search { flex: 1; width: auto; min-width: 0; }
 /* The public /guides page's filter box (GuidesIndex.jsx). */
-.guides-filter.tablebar { margin: 0 0 var(--space-6); }
+.guides-filter { display: flex; align-items: center; margin: 0 0 var(--space-6); }
 .guides-filter .search { flex: 1; width: auto; max-width: 420px; min-width: 0; }
 .help-nomatch { padding: var(--space-2) var(--space-3); }
 /* Help trigger in the top bar + inline "how do I…" links */
@@ -8774,16 +8773,9 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .joint-result > section, .joint-result > .card { min-width: 0; }
 
 /* One template for every section's pages (components/SectionPage.jsx). */
-.section-tablebar { flex-wrap: wrap; }
-.section-tablebar .section-type-filter { min-width: 170px; }
+/* A list's toolbar (.section-tablebar) and its rows on a phone: components/SectionList.css. */
 /* A list's no-match line (EmptyState inline) or its wait line (Loading inline), inset under the table. */
 :is(.empty-state-inline, .loading-inline).section-nomatch { margin: var(--space-3) var(--space-1); }
-@media (max-width: 720px) {
-  .section-tablebar .grow { display: none; }
-  .section-tablebar .count { flex-basis: 100%; }
-  /* The search takes a row of its own, so its placeholder is never cut short beside a filter. */
-  .section-tablebar .search { flex: 1 1 100%; min-width: 0; width: auto; }
-}
 /* A menu button as a page's main action ("+ New analysis ▾"). */
 .ovm-label { gap: var(--space-1-5); padding: 0 var(--space-3); white-space: nowrap; }
 a.ovm-item { display: flex; align-items: center; gap: var(--space-2); text-decoration: none; }

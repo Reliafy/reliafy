@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import ListSearch, { matches } from "./ListSearch.jsx";
+import { matches } from "./ListSearch.jsx";
+import SectionToolbar, { ListFilter, countText } from "./SectionToolbar.jsx";
 import PageHeader from "./ui/PageHeader.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import HelpLink from "./ui/HelpLink.jsx";
-import Select from "./Select.jsx";
 import { ShowMeHow } from "./Walkthrough.jsx";
 import { openGuide, usePageGuide } from "./HelpButton.jsx";
 import { getWalkthrough } from "../walkthroughs.js";
@@ -12,6 +12,8 @@ import { SampleGroups } from "./LibRows.jsx";
 import { useNavCrumbs } from "../RolesProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import EmptyState, { SamplesHidden } from "./ui/EmptyState.jsx";
+
+export { SectionToolbar, ListFilter, countText };
 
 // One template for every section's landing page and its children's pages:
 //
@@ -124,7 +126,7 @@ export function SectionList({
   if (loadError) return <LoadFailed what={`Couldn't load your ${noun[1]}.`} error={loadError} onRetry={onRetry} />;
   if (rows === null || rows === undefined) return <Loading card />;
   if (!rows.length) return <SectionEmpty {...empty} help={help} />;
-  const [one, many] = noun;
+  const many = noun[1];
   const visible = rows.filter((r) =>
     (!type || typeOf(r) === type)
     && (!on.length || on.every((t) => (tagsOf(r) || []).includes(t)))
@@ -134,13 +136,9 @@ export function SectionList({
   const present = types ? types.filter((t) => rows.some((r) => typeOf(r) === t.value)) : [];
   return (
     <>
-      <div className="tablebar section-tablebar">
-        <span className="count">
-          {visible.length === rows.length
-            ? `${rows.length} ${rows.length === 1 ? one : many}`
-            : `${visible.length} of ${rows.length} ${many}`}
-        </span>
-        {allTags.length > 0 && (
+      <SectionToolbar
+        count={countText(visible.length, rows.length, noun)}
+        start={allTags.length > 0 && (
           <div className="section-tags" role="group" aria-label="Filter by what it holds">
             {allTags.map((t) => (
               <button key={t} type="button" aria-pressed={on.includes(t)}
@@ -152,20 +150,19 @@ export function SectionList({
             {on.length > 0 && <button type="button" className="link" onClick={() => setOn([])}>Clear</button>}
           </div>
         )}
-        <span className="grow" />
+        search={{ value: query, onChange: setQuery, placeholder: placeholder || `Search ${many}…` }}
+      >
         {(present.length > 1 || type) && (
-          <Select
-            className="section-type-filter"
-            ariaLabel="Type"
+          <ListFilter
+            label="Type"
             value={type}
             onChange={setType}
             options={[{ value: "", label: "All types" }, ...(type && !present.some((t) => t.value === type)
               ? [...present, ...types.filter((t) => t.value === type)] : present)]}
           />
         )}
-        <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} />
-      </div>
-      <div className={"lib" + (className ? " " + className : "")}>
+      </SectionToolbar>
+      <div className={"lib list-rows" + (className ? " " + className : "")}>
         <table className="table">
           <thead><tr>{head}</tr></thead>
           <tbody>

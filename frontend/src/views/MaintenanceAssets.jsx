@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { listItemsOfProducts, listMaintenancePlaces } from "../api.js";
 import RegisterList, { CountCell } from "../components/RegisterList.jsx";
-import Select from "../components/Select.jsx";
+import { ListFilter } from "../components/SectionToolbar.jsx";
 import { PlusIcon } from "../components/LibRows.jsx";
 import { DeletedToast, useDeleteTree } from "../components/DeleteTree.jsx";
 import { fmtDate } from "../components/MaintenanceParts.jsx";
@@ -105,8 +105,7 @@ export default function MaintenanceAssets() {
   const [type, setType] = useState("");
   const kinds = new Set((all || []).map((r) => r.kind));
   const typeFilter = (kinds.size > 1 || type) && (
-    <Select className="section-type-filter" ariaLabel="Type" value={type} onChange={setType}
-            options={[{ value: "", label: "All types" }, ...ASSET_TYPES]} />
+    <ListFilter label="Type" value={type} onChange={setType} options={[{ value: "", label: "All types" }, ...ASSET_TYPES]} />
   );
   // The horizon the answer was read for, in words ("30 days", "6 weeks").
   const within = dueWithinText(view?.horizon_days, horizon);

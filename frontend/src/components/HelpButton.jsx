@@ -119,7 +119,7 @@ export default function HelpButton({ openSlug = null }) {
             </div>
             {/* Above the scrolling list, so it stays in reach. */}
             {listed && (
-              <div className="tablebar help-filter">
+              <div className="help-filter">
                 <ListSearch value={query} onChange={setQuery} placeholder="Filter guides…" />
               </div>
             )}
