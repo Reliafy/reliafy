@@ -611,6 +611,16 @@ tr.field-report-open {
   font-weight: 500;
 }
 
+/* A card row's ⋯ (RowMore) at the right, centred on the row; the link keeps the rest of the row. */
+.maint-cards > li { position: relative; }
+.maint-cards > li:has(> .row-more) > .maint-card-row { padding-right: calc(var(--control-lg) + var(--space-2)); }
+.maint-cards > li > .row-more {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  transform: translateY(-50%);
+}
+
 /* A record's own page (a position, an item, a part, a work order, a place): one Panel inline at page
    width (Panel.jsx), bare, drawing no frame of its own; its parts are Panel sections, each a
    bordered card with a ruled head that folds. A maintenance card on its own (the Classes tab, a

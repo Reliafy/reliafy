@@ -3,9 +3,7 @@ import { Link } from "react-router-dom";
 import {
   deleteFieldReport, getFieldReport, getFieldReportMediaBlob, keepFieldReport, listFieldReports, setFieldReportStatus,
 } from "../api.js";
-import { SectionHeader } from "../components/SectionPage.jsx";
-import ListSearch from "../components/ListSearch.jsx";
-import Select from "../components/Select.jsx";
+import { SectionHeader, SectionToolbar, ListFilter } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { today } from "../components/MaintenanceParts.jsx";
 import {
@@ -62,23 +60,21 @@ export default function MaintenanceFieldReports() {
           after it is marked done, unless you keep it.
         </p>
       )}
-      <section className="card">
-        <div className="tablebar section-tablebar maint-filters">
-          <span className="count">
-            {rows == null ? "Loading…" : shown.length === rows.length
-              ? `${rows.length} ${rows.length === 1 ? "report" : "reports"}` : `${shown.length} of ${rows.length} reports`}
-          </span>
-          <span className="grow" />
-          <Select className="section-type-filter" ariaLabel="Status" value={status} onChange={setStatus} options={STATUSES} />
-          <ListSearch value={query} onChange={setQuery} placeholder="Search reports…" />
-        </div>
+      <SectionToolbar
+        className="maint-filters"
+        count={rows == null ? "Loading…" : shown.length === rows.length
+          ? `${rows.length} ${rows.length === 1 ? "report" : "reports"}` : `${shown.length} of ${rows.length} reports`}
+        search={{ value: query, onChange: setQuery, placeholder: "Search reports…" }}
+      >
+        <ListFilter label="Status" value={status} onChange={setStatus} options={STATUSES} />
+      </SectionToolbar>
         {rows == null ? null : rows.length === 0 ? (
           <EmptyState body={status ? "No reports with that status." : "No field reports yet. They arrive from the field app, or from the API "
                 + "(reliafy capture new)."} />
         ) : shown.length === 0 ? (
           <EmptyState inline>No report matches.</EmptyState>
         ) : (
-          <div className="maint-scroll"><table className="table">
+          <div className="lib list-rows maint-scroll"><table className="table">
             <thead><tr><th>Report</th><th>Made</th><th>By</th><th>About</th><th>Holds</th><th>Status</th></tr></thead>
             <tbody>
               {shown.map((r) => (
@@ -90,7 +86,6 @@ export default function MaintenanceFieldReports() {
         )}
         {/* The open report sits under the table, not inside it, so it wraps on a phone. */}
         {opened && <ReportDetail key={opened.id} id={opened.id} row={opened} day={day} onChanged={load} />}
-      </section>
     </div>
   );
 }
@@ -101,7 +96,7 @@ function ReportRows({ report, day, open, onToggle }) {
     <>
       <tr className={`is-clickable${open ? " field-report-open" : ""}`} onClick={onToggle}>
         <td className="field-report-name">
-          <button type="button" className="link" aria-expanded={open} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+          <button type="button" className="link quiet lib-name" aria-expanded={open} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
             {report.title}
           </button>
           <div className="text-muted sm">{report.notes_preview || "No notes"}</div>

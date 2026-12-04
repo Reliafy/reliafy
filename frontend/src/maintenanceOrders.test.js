@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
-  orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packagePath, packageStatusText, packageTasksOn, splitOpen,
+  orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packagePath, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
 } from "./maintenanceOrders.js";
 
 const TODAY = "2026-11-10";
@@ -153,6 +153,10 @@ test("packageStatusText and packageMatches", () => {
   assert.equal(packageStatusText({ status: "active", open_work_order: { late: true } }), "Visit late");
   assert.equal(packageStatusText({ status: "paused", pause: { text: "paused until 1 Dec 2026" } }), "Paused until 1 Dec 2026");
   assert.equal(packageStatusText({ status: "retired" }), "Retired");
+  assert.equal(packageStatusTone({ status: "active" }), "success");
+  assert.equal(packageStatusTone({ status: "active", open_work_order: { late: true } }), "danger");
+  assert.equal(packageStatusTone({ status: "paused" }), "warning");
+  assert.equal(packageStatusTone({ status: "retired" }), "neutral");
   const p = { name: "Weekly round", subject: { name: "Pump house" }, cadence: { text: "every Saturday" } };
   assert.ok(packageMatches(p, "pump"));
   assert.ok(packageMatches(p, "SATURDAY"));
