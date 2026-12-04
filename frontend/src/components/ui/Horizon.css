@@ -1,0 +1,5 @@
+/* Horizon.jsx: the presets (a SegmentedControl) and, for Custom, the number and its unit
+   (QuantityInput) on one line that wraps on a narrow screen. The check's message sits under the box. */
+.horizon { display: inline-flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); max-width: 100%; }
+.horizon-custom { display: inline-flex; flex-direction: column; gap: var(--space-1); max-width: 100%; }
+.horizon-custom .field-error { margin: 0; }

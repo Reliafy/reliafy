@@ -319,28 +319,40 @@ WORK_ORDERS = [Depends(_work_management_on)]
 # ---- overview ----------------------------------------------------------------------
 
 @router.get("/overview")
-def overview(tree: bool = True, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+def overview(tree: bool = True, horizon_days: int = 30, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """late: the late work in the counts Home, Orders and Assets share (Maintenance.late_counts).
     tree=false leaves the asset tree out (Home shows none of it: on a large workspace it is
-    most of the answer)."""
-    return _run(overview_payload, m, tree)
+    most of the answer). horizon_days: how far ahead due looks (default 30, at most 366)."""
+    return _run(overview_payload, m, tree, horizon_days)
 
 
-def overview_payload(m: Maintenance, tree: bool = True) -> dict:
+# How far ahead "due" looks at most, in whole days (the due list, Generate work orders, the
+# overview, Home and the Assets list). The app's Horizon control says the limit; a value past it
+# here is brought within it, and every answer says the horizon_days it used.
+MAX_HORIZON_DAYS = 366
+
+
+def horizon_days_within(days: int) -> int:
+    return max(0, min(int(days), MAX_HORIZON_DAYS))
+
+
+def overview_payload(m: Maintenance, tree: bool = True, horizon_days: int = 30) -> dict:
     """The overview's answer (also Home's summary, ``backend/routers/home.py``). It
     reads the graph, the workspace's today and the latest automated readings, so it's
-    kept per process until one of those changes (read_cache.py)."""
+    kept per process until one of those changes (read_cache.py). horizon_days: how far
+    ahead ``due`` looks (0–366)."""
     from backend.maintenance.read_cache import cached
 
     on = work_management_on()
-    key = ("overview", m.org, m.actor, tree, on, m.today(), m.time_zone)
-    return cached(m.s, key, lambda: _overview(m, tree, on), series=True)
+    days = horizon_days_within(horizon_days)
+    key = ("overview", m.org, m.actor, tree, on, m.today(), m.time_zone, days)
+    return cached(m.s, key, lambda: _overview(m, tree, on, days), series=True)
 
 
-def _overview(m: Maintenance, tree: bool, on: bool) -> dict:
+def _overview(m: Maintenance, tree: bool, on: bool, days: int = 30) -> dict:
     # Work management off: no to-do list (what's due, late, open work orders).
-    due, wos = (m.due_tasks(30), m.work_orders("open")) if on else ([], [])
-    out = {"summary": summary(m), "time_zone": m.time_zone, "today": m.today()}
+    due, wos = (m.due_tasks(days), m.work_orders("open")) if on else ([], [])
+    out = {"summary": summary(m), "time_zone": m.time_zone, "today": m.today(), "horizon_days": days}
     if tree:
         out["tree"] = m.tree()
     return {**out, "due": due, "open_work_orders": wos, "late": m.late_counts(wos, due),
@@ -2506,12 +2518,12 @@ def list_locations(of: str | None = None, m: Maintenance = Depends(maintenance))
 
 
 @router.get("/places")
-def list_places(m: Maintenance = Depends(maintenance)) -> JSONResponse:
+def list_places(horizon_days: int = 30, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The assets: each top-level location with the positions, items, open work orders
-    and tasks due in 30 days anywhere inside it; not_placed: the positions with no
-    location (and their ids). today: the workspace's date, so a next date already past is
-    said as one (overdue since…), never as "next"."""
-    return _run(lambda: {**m.places(), "today": m.today()})
+    and tasks due within horizon_days (default 30, at most 366) anywhere inside it;
+    not_placed: the positions with no location (and their ids). today: the workspace's
+    date, so a next date already past is said as one (overdue since…), never as "next"."""
+    return _run(lambda: {**m.places(horizon_days_within(horizon_days)), "today": m.today()})
 
 
 @router.get("/locations/{location_id}")
@@ -2559,7 +2571,7 @@ def list_work_orders(status: str | None = None, location_id: str | None = None, 
 def due_tasks(horizon_days: int = 30, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The tasks falling due within the horizon (overdue ones too), soonest first: each with
     its due date (an open work order's own when it has one), its package and open work order."""
-    days = max(0, min(horizon_days, 366))
+    days = horizon_days_within(horizon_days)
     return _run(lambda: {"due": m.due_tasks(days), "horizon_days": days, "today": m.today(),
                          "time_zone": m.time_zone})
 
@@ -2578,7 +2590,7 @@ def open_work_order(body: dict = Body(...), m: Maintenance = Depends(maintenance
 def generate_work_orders(horizon_days: int = Body(30, embed=True), location_id: str | None = Body(None, embed=True),
                          m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Work orders for what's due in the window; location_id: only the work in that area."""
-    return _run(m.generate, max(0, min(horizon_days, 366)), location_id)
+    return _run(m.generate, horizon_days_within(horizon_days), location_id)
 
 
 @router.patch("/work-orders/{work_order_id}", dependencies=WORK_ORDERS)

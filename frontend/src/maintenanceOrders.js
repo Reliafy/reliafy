@@ -1,6 +1,8 @@
 // Maintenance › Orders and Packages: where they live, and the pure logic behind
 // their lists (no React, so the tests can hold it).
 
+import { horizonText, sameHorizon, validHorizon, wholeDays } from "./horizon.js";
+
 export const ORDERS_PATH = "/maintenance/work-orders";
 export const PACKAGES_PATH = "/maintenance/packages";
 export const packagePath = (id) => `${PACKAGES_PATH}/${encodeURIComponent(id)}`;
@@ -29,9 +31,47 @@ export function ordersPath(tab = "open", params = {}) {
   return s ? `${ORDERS_PATH}?${s}` : ORDERS_PATH;
 }
 
-// The windows Due soon offers, in days.
-export const DUE_WINDOWS = [7, 30, 90];
-export const dueWindow = (raw) => (DUE_WINDOWS.includes(Number(raw)) ? Number(raw) : 30);
+// How far ahead "due" looks (Due soon, Generate work orders, Home's "due in …" and the Assets
+// list's Due column): one Horizon choice, any number of days or weeks, presets as shortcuts.
+// The server looks at most 366 days ahead (routers/maintenance.py), and counts whole days.
+export const DUE_PRESETS = [{ value: 7, unit: "days" }, { value: 30, unit: "days" }, { value: 90, unit: "days" }];
+export const DUE_UNITS = ["days", "weeks"];
+export const DUE_MAX = { value: 366, unit: "days" };
+export const DUE_MAX_WHY = "the longest the due list looks ahead";
+export const DUE_DEFAULT = { value: 30, unit: "days" };
+// Remembered per viewer, on this device: the same choice on Orders, Home and Assets.
+export const DUE_HORIZON_KEY = "reliafy.dueHorizon";
+const DUE_CHECK = { units: DUE_UNITS, whole: true, max: DUE_MAX };
+
+// The horizon a remembered or linked value makes, or the default.
+export const dueHorizonOf = (h) => validHorizon(h, { ...DUE_CHECK, fallback: DUE_DEFAULT });
+
+// Due soon's horizon: from the address (?days=45 or ?weeks=6; any number up to the limit), else
+// the viewer's remembered choice, else 30 days.
+export function dueHorizon(params, remembered = null) {
+  for (const unit of DUE_UNITS) {
+    const raw = params?.get?.(unit);
+    if (raw != null && raw !== "") return dueHorizonOf({ value: Number(raw), unit });
+  }
+  return dueHorizonOf(remembered);
+}
+
+// The address keys for a horizon: {days: "45", weeks: ""}; the default is the page's own address.
+export function dueHorizonParams(h) {
+  const out = Object.fromEntries(DUE_UNITS.map((u) => [u, ""]));
+  if (h && !sameHorizon(h, DUE_DEFAULT)) out[h.unit] = String(h.value);
+  return out;
+}
+
+// The whole days the server is asked for.
+export const dueDays = (h) => Math.min(DUE_MAX.value, wholeDays(dueHorizonOf(h)));
+
+// The horizon an answer used, in words: the viewer's choice when the answer is for it ("6 weeks"),
+// else the server's days ("30 days"), so a result never claims a horizon it wasn't read for.
+export function dueWithinText(usedDays, chosen = null) {
+  if (chosen && Number(usedDays) === dueDays(chosen)) return horizonText(dueHorizonOf(chosen));
+  return horizonText({ value: Number.isFinite(Number(usedDays)) && usedDays != null ? Number(usedDays) : DUE_DEFAULT.value, unit: "days" });
+}
 
 const DAY = 86400000;
 
@@ -106,12 +146,12 @@ export function lateWorkText(late, { worst = 0 } = {}) {
 // The answer first, above the tabs: "38 open work orders. 27 work orders late (the
 // latest by 33 days) · 5 tasks overdue with no work order. 54 due in the next 30 days."
 // `late`: the overview's late counts (lateWorkText).
-export function ordersSummary({ open = [], due = null, horizon = 30, today = null, late = null } = {}) {
+export function ordersSummary({ open = [], due = null, horizon = DUE_DEFAULT, today = null, late = null } = {}) {
   let text = open.length ? `${plural(open.length, "open work order", "open work orders")}.` : "No open work orders.";
   const worst = Math.max(0, ...open.filter((w) => w.overdue).map((w) => daysLate(w, today) || 0));
   const lateText = lateWorkText(late, { worst });
   text += lateText ? ` ${lateText}.` : open.length ? " None late." : "";
-  if (due) text += ` ${due.length ? due.length : "Nothing"} due in the next ${horizon} days.`;
+  if (due) text += ` ${due.length ? due.length : "Nothing"} due in the next ${typeof horizon === "number" ? horizonText({ value: horizon, unit: "days" }) : horizonText(horizon)}.`;
   return text;
 }
 

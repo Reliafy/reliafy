@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getHomeSummary } from "../api.js";
+import { getHomeSummary, listDueTasks } from "../api.js";
 import { cardFailed, homeFromSummary } from "../homeSummary.js";
 import { SAMPLE_MODEL, useFirstRun } from "../firstRun.js";
 import { TYPE_LABEL } from "../modelRows.js";
@@ -21,7 +21,11 @@ import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { partsPath } from "../redirects.js";
-import { ORDERS_PATH, ordersPath } from "../maintenanceOrders.js";
+import {
+  DUE_HORIZON_KEY, ORDERS_PATH, dueDays, dueHorizonOf, dueHorizonParams, dueWithinText, ordersPath,
+} from "../maintenanceOrders.js";
+import { rememberHorizon, rememberedHorizon } from "../horizon.js";
+import DueHorizon from "../components/DueHorizon.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 const CARD_ROWS = 5;
@@ -107,7 +111,7 @@ function Figures({ items }) {
 
 // A role's card (navigation.js ROLES `home`), from what Home loaded. Cards
 // that need Reliafy Maintenance draw nothing without it.
-function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts, onRetry }) {
+function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts, onRetry, horizon, onHorizon }) {
   // Maintenance's overview (or the check for it) failed: the one error state, with Try again.
   const overviewFailed = maintenance === null ? { text: "Couldn't load your maintenance work.", onRetry } : null;
   // A list it's drawn from couldn't be read: its error card, never "No models of your own yet".
@@ -142,14 +146,22 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
     case "due": {
       if (!has.maintenance) return null;
       const due = dueRows(maintenance);
+      // The horizon this answer was read for, in words ("30 days", "6 weeks").
+      const within = dueWithinText(maintenance?.horizon_days, horizon);
+      const dueList = ordersPath("due", dueHorizonParams(horizon));
       return (
-        <HomeList id={id} title="Due and at risk" all={{ to: ordersPath("due"), label: "Maintenance" }}
+        <HomeList id={id} title="Due and at risk" all={{ to: dueList, label: "Maintenance" }}
                   rows={first(due)} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "No open work orders and nothing due in the next 30 days." : NO_OVERVIEW}>
+                  empty={maintenance ? `No open work orders and nothing due in the next ${within}.` : NO_OVERVIEW}>
+          {maintenance && (
+            <div className="home-horizon">
+              <DueHorizon value={horizon} onChange={onHorizon} />
+            </div>
+          )}
           {maintenance && (
             <Figures items={[
               ...lateFigures(maintenance),
-              { label: "due in 30 days", n: (maintenance.due || []).length, to: ordersPath("due") },
+              { label: `due in ${within}`, n: (maintenance.due || []).length, to: dueList },
               { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: partsPath(), alert: true },
               { label: "changes proposed", n: (maintenance.proposals || []).length, to: ORDERS_PATH },
             ]} />
@@ -228,16 +240,29 @@ export default function HomePage() {
   // (null when that couldn't be told: "Needs attention" then says it couldn't
   // load, with Try again). Without Maintenance its pieces stay undefined.
   const [summary, setSummary] = useState(undefined);
+  // How far ahead "Due and at risk" looks: this viewer's choice (the same one as Orders' Due
+  // soon and the Assets list), else 30 days. A new choice reads only what's due again.
+  const [horizon, setHorizon] = useState(() => dueHorizonOf(rememberedHorizon(DUE_HORIZON_KEY)));
+  const days = useRef(dueDays(horizon));
+  const [dueFor, setDueFor] = useState(null); // {days, due}: read for a choice made after Home loaded
+  const changeHorizon = (h) => {
+    setHorizon(h);
+    rememberHorizon(DUE_HORIZON_KEY, h);
+    const d = dueDays(h);
+    days.current = d;
+    listDueTasks(d).then((r) => days.current === d && setDueFor({ days: d, due: r.due || [] })).catch(() => {});
+  };
   // Try again: each press reads everything again.
   const [attempt, setAttempt] = useState(0);
   const retry = () => {
     setSummary(undefined);
+    setDueFor(null);
     setAttempt((n) => n + 1);
   };
 
   useEffect(() => {
     let live = true;
-    getHomeSummary().then((d) => live && setSummary(d)).catch(() => live && setSummary(null));
+    getHomeSummary(days.current).then((d) => live && setSummary(d)).catch(() => live && setSummary(null));
     return () => {
       live = false;
     };
@@ -247,7 +272,9 @@ export default function HomePage() {
   const lists = home ? home.lists : null;
   const changes = home ? home.changes : undefined;
   const access = home ? home.access : undefined;
-  const maintenance = home ? home.maintenance : undefined;
+  const loaded = home ? home.maintenance : undefined;
+  // What's due for a horizon chosen after Home loaded, in place of the summary's.
+  const maintenance = loaded && dueFor ? { ...loaded, due: dueFor.due, horizon_days: dueFor.days } : loaded;
   const rcm = home ? home.rcm : undefined;
   const failedParts = home ? home.failedParts : [];
 
@@ -309,6 +336,7 @@ export default function HomePage() {
           {cards.map((card) => (
             <div key={card} className="home-slot">
               <RoleCard card={card} recent={recent} attention={attention} maintenance={maintenance}
+                        horizon={horizon} onHorizon={changeHorizon}
                         rcm={rcm} has={has} failedParts={failedParts} onRetry={retry} />
             </div>
           ))}

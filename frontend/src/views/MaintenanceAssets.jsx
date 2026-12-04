@@ -16,6 +16,9 @@ import {
   placePath, strayPositions,
 } from "../maintenanceAssets.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { DUE_HORIZON_KEY, dueDays, dueHorizonOf, dueWithinText } from "../maintenanceOrders.js";
+import { rememberHorizon, rememberedHorizon } from "../horizon.js";
+import DueHorizon from "../components/DueHorizon.jsx";
 import "./Maintenance.css";
 
 const HELP = { guide: "build-your-asset-tree" };
@@ -36,11 +39,18 @@ export default function MaintenanceAssets() {
   const [view, setView] = useState(null);
   const [modal, setModal] = useState(false);
   const [error, setError] = useState(null);
+  // How far ahead the Due column looks: this viewer's choice (the same as Orders' and Home's), else 30 days.
+  const [horizon, setHorizon] = useState(() => dueHorizonOf(rememberedHorizon(DUE_HORIZON_KEY)));
+  const days = dueDays(horizon);
   const reload = useCallback(() => {
     setError(null);
-    listMaintenancePlaces().then(setView).catch((e) => setError(e));
-  }, []);
+    listMaintenancePlaces(days).then(setView).catch((e) => setError(e));
+  }, [days]);
   useEffect(() => reload(), [reload]);
+  const changeHorizon = (h) => {
+    setHorizon(h);
+    rememberHorizon(DUE_HORIZON_KEY, h);
+  };
   // The items of your products: built from one, or of a product's part (null while loading).
   const [productItems, setProductItems] = useState(null);
   const [itemsOpen, setItemsOpen] = useState(false);
@@ -98,7 +108,9 @@ export default function MaintenanceAssets() {
     <Select className="section-type-filter" ariaLabel="Type" value={type} onChange={setType}
             options={[{ value: "", label: "All types" }, ...ASSET_TYPES]} />
   );
-  const horizon = view?.horizon_days ?? 30;
+  // The horizon the answer was read for, in words ("30 days", "6 weeks").
+  const within = dueWithinText(view?.horizon_days, horizon);
+  const filters = <>{typeFilter || null}<DueHorizon label="Due within" value={horizon} onChange={changeHorizon} /></>;
   const newAsset = <button onClick={() => setModal(true)}><PlusIcon /> New asset</button>;
   const columns = [
     { key: "positions", label: "Positions", num: true, cell: (p) => p.positions },
@@ -109,7 +121,7 @@ export default function MaintenanceAssets() {
       cell: (p) => <CountCell n={p.open_work_orders} to={p.id && p.kind === "place" ? openWorkPath(p.id) : null}
                               label={`${p.open_work_orders} open work order${p.open_work_orders === 1 ? "" : "s"} at ${p.name}`} />,
     },
-    { key: "due", label: `Due in ${horizon} days`, cell: (p) => <Due row={p} today={view?.today} /> },
+    { key: "due", label: `Due in ${within}`, cell: (p) => <Due row={p} today={view?.today} /> },
   ].filter(Boolean);
   // Only with every kind shown: the row is about positions at no place.
   const notPlaced = stray > 0 && type !== "place" && (
@@ -166,7 +178,7 @@ export default function MaintenanceAssets() {
         purpose={fromExplorer != null ? "Pick an asset to open it in the Explorer. Each asset opens on its own."
           : "The places and equipment you look after, and everything in each."}
         help={HELP} primary={newAsset} menu={menu} pane={sheetPane}
-        loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={typeFilter}
+        loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={filters}
         keep={type ? (p) => p.kind === type : null}
         count={assetsSummary(view)} search={(p) => [p.name, p.tag, p.description, p.kind === "unplaced" ? "not at a place yet" : ""]}
         name={(p) => ({ to: assetOpenPath(p.id, fromExplorer || "", p.kind), ...assetNameText(p) })}

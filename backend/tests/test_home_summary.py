@@ -205,3 +205,20 @@ def test_the_data_list_reads_only_the_tables_it_has_no_tags_for(client, monkeypa
     assert warm == cold
     pumps = next(d for d in warm if d["name"] == "Pumps")
     assert pumps["tags"], pumps
+
+
+def test_home_looks_as_far_ahead_as_the_viewer_chose(client):
+    """Home's "due in …" follows the viewer's Horizon choice (horizon_days, at most 366):
+    a quarterly task is due within 120 days, not within 30, and the answer says the
+    horizon it used."""
+    gate = client.post("/api/maintenance/positions", json={"name": "Gate"}).json()
+    today = date.fromisoformat(client.get("/api/maintenance/tree").json()["today"])
+    client.post(f"/api/maintenance/positions/{gate['id']}/tasks", json={
+        "name": "Oil the hinges", "interval": 3, "unit": "months", "start": (today + timedelta(days=60)).isoformat()})
+    soon = client.get("/api/home/summary").json()["sections"]["maintenance_overview"]
+    assert soon["horizon_days"] == 30 and [t["name"] for t in soon["due"]] == []
+    later = client.get("/api/home/summary", params={"horizon_days": 120}).json()["sections"]["maintenance_overview"]
+    assert later["horizon_days"] == 120 and [t["name"] for t in later["due"]] == ["Oil the hinges"]
+    assert later == client.get("/api/maintenance/overview", params={"tree": "false", "horizon_days": 120}).json()
+    assert client.get("/api/home/summary", params={"horizon_days": 5000}).json()[
+        "sections"]["maintenance_overview"]["horizon_days"] == 366

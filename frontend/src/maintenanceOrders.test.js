@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueWindow, groupDue, lateText, linesText,
+  lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
   orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packagePath, packageStatusText, packageTasksOn, splitOpen,
 } from "./maintenanceOrders.js";
 
@@ -15,12 +15,39 @@ test("ordersPath: the Open tab is the page's own address; others and filters go 
   assert.equal(packagePath("p/1"), "/maintenance/packages/p%2F1");
 });
 
-test("orderTab and dueWindow fall back to their defaults", () => {
+test("orderTab falls back to Open", () => {
   assert.equal(orderTab("closed"), "closed");
   assert.equal(orderTab("nope"), "open");
   assert.equal(orderTab(null), "open");
-  assert.equal(dueWindow("7"), 7);
-  assert.equal(dueWindow("45"), 30);
+});
+
+test("dueHorizon takes any days or weeks from the address, else the remembered choice, else 30 days", () => {
+  const q = (s) => new URLSearchParams(s);
+  assert.deepEqual(dueHorizon(q("days=7")), { value: 7, unit: "days" });
+  // Not forced back to 7, 30 or 90 any more.
+  assert.deepEqual(dueHorizon(q("days=45")), { value: 45, unit: "days" });
+  assert.deepEqual(dueHorizon(q("weeks=6")), { value: 6, unit: "weeks" });
+  assert.deepEqual(dueHorizon(q(""), { value: 2, unit: "weeks" }), { value: 2, unit: "weeks" });
+  assert.deepEqual(dueHorizon(q("days=45"), { value: 2, unit: "weeks" }), { value: 45, unit: "days" });
+  // Past the server's 366 days, not a number, or a unit it doesn't offer: the default.
+  for (const bad of ["days=400", "days=abc", "days=0", "days=2.5", "weeks=60"]) assert.deepEqual(dueHorizon(q(bad)), { value: 30, unit: "days" });
+  assert.deepEqual(dueHorizon(q(""), { value: 3, unit: "months" }), { value: 30, unit: "days" });
+});
+
+test("dueHorizonParams and dueDays: the address keys and the whole days the server is asked for", () => {
+  assert.deepEqual(dueHorizonParams({ value: 30, unit: "days" }), { days: "", weeks: "" });
+  assert.deepEqual(dueHorizonParams({ value: 45, unit: "days" }), { days: "45", weeks: "" });
+  assert.deepEqual(dueHorizonParams({ value: 6, unit: "weeks" }), { days: "", weeks: "6" });
+  assert.equal(dueDays({ value: 6, unit: "weeks" }), 42);
+  assert.equal(dueDays({ value: 366, unit: "days" }), 366);
+  assert.equal(dueDays({ value: 52, unit: "weeks" }), 364);
+});
+
+test("dueWithinText says the horizon an answer was read for", () => {
+  assert.equal(dueWithinText(42, { value: 6, unit: "weeks" }), "6 weeks");
+  assert.equal(dueWithinText(30, { value: 6, unit: "weeks" }), "30 days");
+  assert.equal(dueWithinText(undefined, null), "30 days");
+  assert.equal(dueWithinText(1, null), "1 day");
 });
 
 test("daysLate follows the server's overdue and a package visit's own count", () => {
@@ -51,6 +78,7 @@ test("ordersSummary puts the answer first, the late work in the shared wording",
   assert.equal(ordersSummary({ open, due: new Array(12), horizon: 30, today: TODAY,
     late: { work_orders_late: 1, tasks_overdue_without_work_order: 2 } }),
   "3 open work orders. 1 work order late (the latest by 4 days) · 2 tasks overdue with no work order. 12 due in the next 30 days.");
+  assert.equal(ordersSummary({ open: [], due: [1], horizon: { value: 6, unit: "weeks" } }), "No open work orders. 1 due in the next 6 weeks.");
   const two = [{ overdue: true, due: "2026-11-09" }, { overdue: true, due: "2026-11-03" }];
   assert.equal(ordersSummary({ open: two, today: TODAY, late: { work_orders_late: 2, tasks_overdue_without_work_order: 0 } }),
     "2 open work orders. 2 work orders late (the latest by 7 days).");

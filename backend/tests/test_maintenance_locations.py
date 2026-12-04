@@ -456,3 +456,29 @@ def test_the_assets_route_says_today_so_a_past_date_is_never_shown_as_next(monke
         app.dependency_overrides.pop(router.maintenance, None)
     assert body["today"] == stub.today()
     assert body["places"] == [] and body["horizon_days"] == 30
+
+
+def test_the_assets_due_column_looks_as_far_ahead_as_asked(monkeypatch):
+    """The Assets list's Due column follows the viewer's Horizon (horizon_days on the route,
+    at most 366); the answer says the horizon it used."""
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+    from backend.routers import maintenance as router
+
+    stub = Maintenance(GraphStore(":memory:", PROJECTORS), ORG, "tester")
+    site = stub.create_location("Plant")["id"]
+    pump = stub.create_position("Pump", location_id=site)["id"]
+    start = (date.fromisoformat(stub.today()) + timedelta(days=60)).isoformat()
+    stub.create_task(pump, "Overhaul", 1, "years", start=start)
+    app.dependency_overrides[router.maintenance] = lambda: stub
+    try:
+        client = TestClient(app)
+        month = client.get("/api/maintenance/places").json()
+        quarter = client.get("/api/maintenance/places", params={"horizon_days": 90}).json()
+        most = client.get("/api/maintenance/places", params={"horizon_days": 9999}).json()
+    finally:
+        app.dependency_overrides.pop(router.maintenance, None)
+    assert month["horizon_days"] == 30 and month["places"][0]["due"] == 0
+    assert quarter["horizon_days"] == 90 and quarter["places"][0]["due"] == 1
+    assert most["horizon_days"] == 366

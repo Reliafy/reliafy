@@ -693,6 +693,27 @@ test("the empty tree offers New position, Import from Excel and the guides, no s
   await expectHealthy(page, problems, { label: "the empty tree" });
 });
 
+// How far ahead Due soon looks is any number of days or weeks (the shared Horizon), not only
+// 7, 30 or 90: the title says the horizon used, the address keeps it, and a value past the
+// server's 366 days is refused with the limit in words.
+test("Due soon looks as far ahead as you type, within the limit it says", async ({ page, problems }) => {
+  await open(page, "/maintenance/work-orders?tab=due");
+  const ahead = page.getByRole("group", { name: "Look ahead" });
+  await ahead.getByRole("radio", { name: "90 days" }).click();
+  await expect(page.getByRole("heading", { name: /Due in the next 90 days/ })).toBeVisible();
+  await ahead.getByRole("radio", { name: "Custom" }).click();
+  await ahead.getByRole("combobox", { name: "Look ahead unit" }).click();
+  await page.getByRole("option", { name: "weeks" }).click();
+  const box = ahead.getByRole("spinbutton", { name: "Look ahead" });
+  await box.fill("60");
+  await expect(page.getByText(/At most 366 days/)).toBeVisible();
+  await box.fill("6");
+  await box.press("Enter");
+  await expect(page.getByRole("heading", { name: /Due in the next 6 weeks/ })).toBeVisible();
+  await expect(page).toHaveURL(/weeks=6/);
+  await expectHealthy(page, problems, { label: "due soon's horizon" });
+});
+
 // Maintenance on a phone: a task named with one unbreakable code (as imported
 // ones often are) widens Orders' Due soon table, which then
 // scrolls inside its card; the page itself never scrolls sideways.
