@@ -19,6 +19,7 @@ import {
 import { roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 
+import Card from "./ui/Card.jsx";
 // "Calculate…" on an RCM task card (RcmModeTasks): how often to do the task, worked out
 // by the calculator its kind calls for (Derryn, 9 Nov 2026: "the RCM calculation functions
 // in the RePyability package"):
@@ -487,7 +488,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
     const partial = Number(out.detection_probability) < 1;
     const now = out.current ? withUnit(out.current.value, out.current.unit || (meter && taskUnit(task?.unit) === "hours" ? meter : task?.unit)) : yours;
     return (
-      <div className="ivc-result" role="status">
+      <Card size="inner" pad="sm" className="ivc-result" role="status">
         <p className="ivc-answer">{out.summary}</p>
         <dl className="ivc-facts">
           <dt>{out.basis === "net_pf" ? "Net P-F interval" : "Half the P-F interval"}</dt>
@@ -503,13 +504,13 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
           )}
         </dl>
         {!priced && <p className="rw-fhelp text-muted xs">{leftOut || "Costs only matter for whether the check pays for itself, not for the P-F interval."}</p>}
-      </div>
+      </Card>
     );
   }
   if (k === "ff") {
     const at = out.at_recommended;
     return (
-      <div className="ivc-result" role="status">
+      <Card size="inner" pad="sm" className="ivc-result" role="status">
         <p className="ivc-answer">{out.summary}</p>
         <dl className="ivc-facts">
           {out.current && (
@@ -530,12 +531,12 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
           )}
           {at.multiple_failures_per_year != null && <><dt>Demands on a failed device</dt><dd>{num(at.multiple_failures_per_year)} a year</dd></>}
         </dl>
-      </div>
+      </Card>
     );
   }
   const unit = taskUnit(out.unit);
   return (
-    <div className="ivc-result" role="status">
+    <Card size="inner" pad="sm" className="ivc-result" role="status">
       <p className="ivc-answer">{out.recommendation}</p>
       {out.beneficial && (
         <dl className="ivc-facts">
@@ -544,6 +545,6 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
           {yours && <><dt>Yours now</dt><dd>{yours}</dd></>}
         </dl>
       )}
-    </div>
+    </Card>
   );
 }

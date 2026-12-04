@@ -36,6 +36,7 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import Swatch from "./ui/Swatch.jsx";
 
+import Card from "./ui/Card.jsx";
 // The calculator's inputs (covariate combinations, active function, evaluation
 // time, conditional age) live in the parent (ResultView) so they survive tab
 // switches — the tab body unmounts when you leave it. This builds the initial
@@ -764,7 +765,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
         <div className="calc-main">
       {/* The answer, read off the chart; every input sits in the card on the right. */}
       {timeMode ? (
-        <div className="calc-answer">
+        <Card size="inner" pad="sm" className="calc-answer">
           <span>
             Time when reliability falls to <b>{rValid ? `${formatDecimals(rNum, { max: 6 })}%` : "—"}</b>
             {rValid && Number.isInteger(Math.round((100 - rNum) * 1e6) / 1e6) ? ` (the B${100 - rNum} life)` : ""}
@@ -785,9 +786,9 @@ export default function Calculator({ functions, unit, params, state, setState, n
               })()}
             </span>
           )}
-        </div>
+        </Card>
       ) : remainMode ? (
-        <div className="calc-answer">
+        <Card size="inner" pad="sm" className="calc-answer">
           <span>Mean remaining life of a unit that has survived <b>{timeInWords(cond, unit)}</b>:</span>
           <span className="calc-answer-value">
             <b aria-live="polite">{!lifePath ? "—" : remNow?.data ? fmtTime(remNow.data.value)
@@ -798,9 +799,9 @@ export default function Calculator({ functions, unit, params, state, setState, n
               return words ? <span className="calc-answer-ci text-muted"> — {words}</span> : null;
             })()}
           </span>
-        </div>
+        </Card>
       ) : (
-      <div className="calc-answer">
+      <Card size="inner" pad="sm" className="calc-answer">
         <span>
           {fnLabel(active, meta)} {cond > 0 ? "for a further" : "at"}{" "}
           <b>{timeInWords(tCheck.ok ? tCheck.value : null, unit)}</b>
@@ -831,7 +832,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
             })()}
           </span>
         )}
-      </div>
+      </Card>
       )}
       {spread && <p className="text-muted calc-spread-words">{spreadWords(spread)}</p>}
       {timeMode && lifePath && tar.key === tarKey && tar.error && (

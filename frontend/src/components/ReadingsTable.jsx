@@ -13,6 +13,7 @@ import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 
+import Card from "./ui/Card.jsx";
 // A measuring point's readings, newest first (the point's page and the
 // Explorer's Readings dialog share it): the date on one line, the value (its
 // unit in the column heading), the note in a column of its own that takes the
@@ -110,7 +111,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
               {edit?.id === row.id && (
                 <tr className="rt-edit-row">
                   <td colSpan={editable ? 4 : 3}>
-                    <div className="maint-action rt-edit">
+                    <Card size="inner" pad="sm" className="maint-action rt-edit">
                       <p className="rt-edit-title">
                         {edit.mode === "void" ? `Void the reading on ${row.date}` : `Correct the reading on ${row.date}`}
                       </p>
@@ -140,7 +141,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                         </button>
                         <button className="secondary" onClick={() => { setEdit(null); setError(null); }} disabled={busy}>Cancel</button>
                       </div>
-                    </div>
+                    </Card>
                   </td>
                 </tr>
               )}

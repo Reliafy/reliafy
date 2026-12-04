@@ -6,6 +6,7 @@ import CovariateInputs from "./CovariateInputs.jsx";
 import { cycleWord, fmtRate, neededInputs, perCycle, recordAnswer, resultLine, unitShort, valuesForServer } from "../covariate.js";
 import "./CovariateCalculator.css";
 
+import Card from "./ui/Card.jsx";
 // A record's covariates and its rate under them: the one calculator for every library record (an
 // NSWC-11 covariate model's modes and total; any other record's rate on its clock, or a component's
 // chance of failing over a period). The record page's and component page's "Try it", a prediction
@@ -59,7 +60,7 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
       <div className="cov-inputs">
         <CovariateInputs inputs={inputs} values={values} onChange={onChange} idPrefix={idPrefix} />
         {cyc && (
-          <fieldset className="cov-group">
+          <Card as="fieldset" size="inner" pad="sm" className="cov-group">
             <legend className="cov-legend">How often it works</legend>
             <Field id={`${idPrefix}-cycles`} label={cyclesLabel}
                    help={`Its rate is ${unitShort(unit)}: the prediction needs how many ${cycleWord(unit)} it makes an hour to give a rate per hour.`}
@@ -67,10 +68,10 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
               <QuantityInput type="text" label={cyclesLabel} unit="per hour" value={cycles ?? ""} placeholder="Needed"
                              onChange={(text) => onCycles(text)} />
             </Field>
-          </fieldset>
+          </Card>
         )}
       </div>
-      <div className="cov-out" role="status" aria-live="polite">
+      <Card size="inner" pad="sm" className="cov-out" role="status" aria-live="polite">
         {error && <p className="field-error">{error}</p>}
         {!answer && !error && <p className="text-muted sm wrap-anywhere m-0">Working it out…</p>}
         {answer && !answer.ok && (
@@ -122,7 +123,7 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
             <span className="sr-only">{resultLine(answer.result)}</span>
           </>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

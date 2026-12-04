@@ -11,6 +11,7 @@ import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { QuantityInput } from "./ui/QuantityInput.jsx";
 
+import Card from "./ui/Card.jsx";
 // No failures in the data: nothing to fit, but a lower bound on life still
 // follows once the shape of the life distribution is assumed (the zero-failure
 // bound, backend/zero_failure.py). Shown on the fit form's model step when the
@@ -57,7 +58,7 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
   return (
-    <section className="zero-failure" aria-labelledby="zf-title">
+    <Card as="section" size="inner" className="zero-failure" aria-labelledby="zf-title">
       <h3 id="zf-title" className="zero-failure-title">No failures in this data: what you can still claim</h3>
       <p className="text-muted">
         With every unit still running there's nothing to fit a distribution to, but a lower bound on life
@@ -95,6 +96,6 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
           <button type="button" className="secondary" onClick={download}>Download as Python</button>
         </>
       )}
-    </section>
+    </Card>
   );
 }

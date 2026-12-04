@@ -3,6 +3,7 @@ import ColumnMapper from "./ColumnMapper.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 const ROWS = ["i", "x", "m"];
 const WORDS = {
   i: "which item each reading belongs to",
@@ -22,7 +23,7 @@ export default function MeasurementsReadingChange({ name, columns, facts = {}, v
   const waiting = !draft.i || !draft.x || !draft.m ? "Pick i, x and m: which item, when, and the measured value."
     : new Set(picked).size < picked.length ? "i, x and m must be three different columns." : null;
   return (
-    <section className="reading-change" aria-label="Change how the measurements are read">
+    <Card as="section" size="inner" pad="sm" className="reading-change" aria-label="Change how the measurements are read">
       <h3 className="reading-change-h">Change how the measurements of “{name}” are read</h3>
       <p className="text-muted m-0">
         {readOnly
@@ -51,6 +52,6 @@ export default function MeasurementsReadingChange({ name, columns, facts = {}, v
           {saving ? "Saving…" : readOnly ? "Use this reading" : "Save the reading"}
         </button>
       </div>
-    </section>
+    </Card>
   );
 }

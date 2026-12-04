@@ -5,6 +5,7 @@ import { ROLES, TEMPERATURE_UNITS, defaultText, groupInputs, joinTemperature, li
   splitTemperature } from "../covariate.js";
 import "./CovariateCalculator.css";
 
+import Card from "./ui/Card.jsx";
 // A covariate model's inputs, grouped Design / Use / Environment: the one input component for
 // every library record's covariates (a pipe's length, the clock and running hours, the demands a
 // year, a handbook part's environment and quality, NSWC-11's conditions, a component's demands and
@@ -37,7 +38,7 @@ export default function CovariateInputs({
   return (
     <div className={"cov-inputs" + (bare ? " cov-bare" : "")}>
       {groups.map((g) => (
-        <fieldset key={g.role} className="cov-group">
+        <Card as="fieldset" size="inner" pad="sm" key={g.role} className="cov-group">
           {!bare && <legend className="cov-legend">{g.label}</legend>}
           {g.what && <p className="cov-what text-muted xs">{g.what}</p>}
           <div className="cov-grid">
@@ -101,7 +102,7 @@ export default function CovariateInputs({
               );
             })}
           </div>
-        </fieldset>
+        </Card>
       ))}
     </div>
   );

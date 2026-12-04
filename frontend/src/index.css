@@ -2793,15 +2793,6 @@ h1 .chip,
   align-items: stretch;
 }
 
-.detail-panel .plotwrap {
-  flex: 1;
-  min-width: 0;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-2) var(--space-2) var(--space-1);
-}
-
 .detail-panel .aside {
   width: 248px;
   flex: 0 0 auto;
@@ -3476,26 +3467,6 @@ h1 .chip,
   margin: var(--space-1) 0;
 }
 
-/* Calculator covariate inputs */
-.calc-covs {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-4);
-  background: var(--bg-subtle);
-}
-
-.calc-covs-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  font-weight: 600;
-  color: var(--text);
-  margin-bottom: var(--space-3);
-}
-
 .calc-evaluating {
   text-transform: none;
   letter-spacing: 0;
@@ -3597,10 +3568,6 @@ h1 .chip,
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
-  padding: var(--space-3) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
   font-size: var(--fs-16);
   line-height: var(--lh-16);
   color: var(--text);
@@ -5094,9 +5061,6 @@ select:disabled {
 .fitopts-toggle:hover:not(:disabled) { background: none; color: var(--text); }
 .fitopts-body {
   margin-top: var(--space-2);
-  padding: var(--space-3) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -5159,9 +5123,6 @@ select:disabled {
 }
 .api-copy:hover { color: var(--accent-text); border-color: var(--accent); }
 .api-ep {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3) var(--space-3);
   margin-top: var(--space-3);
 }
 .api-ep-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
@@ -5277,9 +5238,6 @@ select:disabled {
 }
 .modal.modal-sm.share-modal { max-width: 520px; }
 .pl-link {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-2) var(--space-3) var(--space-2);
   margin-top: var(--space-2);
 }
 .pl-link-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); min-width: 0; }
@@ -5740,48 +5698,6 @@ select:disabled {
   color: var(--danger-text);
 }
 
-.home-starts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-2);
-}
-
-.home-start {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.home-start:hover,
-.home-start:focus-visible {
-  background: var(--accent-subtle);
-}
-
-.home-start b {
-  display: block;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-}
-
-
-.home-start-icon {
-  flex: none;
-  display: inline-flex;
-  color: var(--accent-text);
-}
-
-.home-start-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
 /* The roles picker (ChoiceTile, several): Settings, and Home's one-time question. */
 .role-picker { margin: var(--space-1) 0 var(--space-3); }
 .role-picker button.choice-tile { min-height: var(--control-touch); }
@@ -5954,9 +5870,6 @@ select:disabled {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   text-decoration: none;
   color: var(--text);
 }
@@ -7682,8 +7595,7 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
 
 /* Non-repairable "As of now" and the design life (#173). */
 .rbd-asof-note {
-  margin-top: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--bg-surface); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text);
+  margin-top: var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text);
 }
 .rbd-asof-note.is-failed { border-color: var(--danger-border); background: var(--danger-bg); }
 .rbd-design-life {
@@ -9036,7 +8948,7 @@ main.content:focus { outline: none; }
 .reading-z-pick { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-14); line-height: var(--lh-14); min-height: 32px; overflow-wrap: anywhere; }
 .reading-z-unit { width: 8rem; max-width: 100%; }
 .reading-z-line { margin: 0; overflow-wrap: anywhere; }
-.reading-summary { display: flex; flex-direction: column; gap: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); min-width: 0; }
+.reading-summary { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .reading-summary.guessed { border-color: var(--warning-border); background: var(--warning-bg); }
 .reading-summary-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); min-width: 0; }
 .reading-summary-parts { min-width: 0; overflow-wrap: anywhere; }
@@ -9047,7 +8959,7 @@ main.content:focus { outline: none; }
 .reading-summary-actions { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .reading-summary-actions .link, .reading-summary-actions button { min-height: 32px; }
 .reading-summary-note { margin: 0; }
-.reading-change { display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-3); min-width: 0; }
+.reading-change { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .reading-change-h { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
 .reading-change-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .fit-reading { gap: var(--space-2); }
@@ -9112,10 +9024,6 @@ main.content:focus { outline: none; }
 
 /* The zero-failure bound on the fit form's model step (ZeroFailureBound.jsx). */
 .zero-failure {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  padding: var(--space-4);
   margin-bottom: var(--space-4);
 }
 .zero-failure-title { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; margin: 0 0 var(--space-2); }

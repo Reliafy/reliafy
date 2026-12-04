@@ -7,6 +7,7 @@ import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { paramLabel } from "../paramLabels.js";
 import Reason from "./ui/Reason.jsx";
+import Card from "./ui/Card.jsx";
 // Short blurbs shown under the dropdown for context (keyed by distribution id).
 const DESCRIPTIONS = {
   best: "Fits every distribution and keeps the winner on the score you choose (AIC unless changed) — let the data decide.",
@@ -255,7 +256,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
             {open ? "▾" : "▸"} Advanced fit options{activeCount > 0 ? ` (${activeCount} active)` : ""}
           </button>
           {open && (
-            <div className="fitopts-body">
+            <Card size="inner" pad="sm" className="fitopts-body">
               {isMixture && (
                 <div className="fitopts-mixture">
                   <Field label="Distribution to mix">
@@ -375,7 +376,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                   <Reason under>{fixedBlocked}</Reason>
                 </Field>
               )}
-            </div>
+            </Card>
           )}
         </div>
       )}

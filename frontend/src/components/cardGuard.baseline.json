@@ -1,29 +1,6 @@
 {
-  "note": "Boxes drawn by a class of their own (a 1px solid border, a large radius and padding) outside Card and Panel. It may only shrink (December 2026: 66).",
+  "note": "Boxes drawn by a class of their own (a 1px solid border, a large radius and padding) outside Card and Panel. It may only shrink. Down from 66 to 47 (December 2026): 16 plain boxes became Card size=\"inner\", 3 rules no component used went.",
   "boxes": {
-    "Plain boxes (a border on white, no tone): they become Card size=\"inner\" in this job's next stage": [
-      "components/CovariateCalculator.css: .cov-group",
-      "components/CovariateCalculator.css: .cov-out",
-      "components/Datasets.css: .cg-aside",
-      "components/IntervalCalculator.css: .ivc-result",
-      "components/RbdMeasures.css: .rbd-measure-chart",
-      "components/SignalsPanel.css: .sg-storage",
-      "index.css: .calc-answer",
-      "index.css: .fitopts-body",
-      "index.css: .api-ep",
-      "index.css: .pl-link",
-      "index.css: .api-docs-card",
-      "index.css: .rbd-asof-note",
-      "index.css: .reading-summary",
-      "index.css: .reading-change",
-      "index.css: .zero-failure",
-      "views/Maintenance.css: .maint-action"
-    ],
-    "Rules no component uses any more: they go in this job's next stage": [
-      "index.css: .detail-panel .plotwrap",
-      "index.css: .calc-covs",
-      "index.css: .home-start"
-    ],
     "Floating layers (menus, popovers, a drag ghost, the walkthrough's callout): they sit over the page, with their own shadow and stacking, not boxes in the flow": [
       "components/ColumnFilter.css: .cf-pop",
       "components/Walkthrough.css: .wt-callout",

@@ -35,6 +35,7 @@ import Button from "../components/ui/Button.jsx";
 import { RowActions } from "../components/LibRows.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
 };
@@ -308,7 +309,7 @@ function CostsCard({ wo, onChanged }) {
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {form && (
-        <div className="maint-action">
+        <Card size="inner" pad="sm" className="maint-action">
           <div className="rcm-form">
             {form === "labour" && <>
               <Field label="Hours"><QuantityInput label="Hours" min="0" autoFocus value={f.hours || ""} suffix="h" onChange={(v) => setF({ ...f, hours: v })} /></Field>
@@ -352,7 +353,7 @@ function CostsCard({ wo, onChanged }) {
             <button onClick={submit}>Add</button>
             <button className="secondary" onClick={() => setForm(null)}>Cancel</button>
           </div>
-        </div>
+        </Card>
       )}
       {rows.length === 0 ? <EmptyState inline>Nothing recorded yet.</EmptyState> : (
         <table className="table">

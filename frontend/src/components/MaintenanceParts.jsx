@@ -28,6 +28,7 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
 import { RowMore } from "./LibRows.jsx";
 
+import Card from "./ui/Card.jsx";
 // Shared pieces for the Reliafy Maintenance pages.
 
 export function fmtDate(iso) {
@@ -207,7 +208,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
         )}</>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {adding && (
-        <div className="maint-action">
+        <Card size="inner" pad="sm" className="maint-action">
           <div className="rcm-form">
             {adding === "pdf" ? (
               <Field label={`PDF file (at most ${MAX_DOCUMENT_MB} MB)`}>
@@ -232,7 +233,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
             <button onClick={add} disabled={!ready || busy}>{busy ? "Uploading…" : adding === "pdf" ? "Upload" : "Add"}</button>
             <button className="secondary" onClick={close} disabled={busy}>Cancel</button>
           </div>
-        </div>
+        </Card>
       )}
       {(documents || []).length === 0 ? (
         !adding && <EmptyState inline>No documents. Add the manual, datasheet or invoice: a PDF, or a link to one.</EmptyState>

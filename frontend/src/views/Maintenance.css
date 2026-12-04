@@ -49,9 +49,6 @@
 }
 
 .maint-action {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
   margin-bottom: var(--space-3);
 }
 

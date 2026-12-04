@@ -33,6 +33,7 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import Swatch from "./ui/Swatch.jsx";
 
+import Card from "./ui/Card.jsx";
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const pText = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 }));
 const band = (lo, hi) => (lo != null && hi != null ? `${pct(lo)}–${pct(hi)}` : "—");
@@ -281,13 +282,13 @@ function CrCalculator({ result, name, state, setState }) {
     shapes = tOk ? [referenceShape({ x: tNum, line: { dash: "dot" } })] : [];
     const top = rows.reduce((a, b) => ((b.cif || 0) > (a?.cif || 0) ? b : a), null);
     answer = (
-      <div className="calc-answer">
+      <Card size="inner" pad="sm" className="calc-answer">
         <span>
           Chance of failing by <b>{tOk ? at(tNum, unit) : "—"}</b>
           {top?.cif ? <>: <b>{top.name}</b> leads with <b>{pct(top.cif)}</b> of units</> : null}
           {causes.length > 1 && any?.cif != null ? <>; any mode <b>{pct(any.cif)}</b></> : null}
         </span>
-      </div>
+      </Card>
     );
     table = tOk && (
       <div className="cr-calc-scroll">
@@ -332,7 +333,7 @@ function CrCalculator({ result, name, state, setState }) {
       else if (r.lower != null) range = `we're ${ciPct(result)} sure it's after ${at(r.lower, unit)}; the data can't bound it from above`;
     }
     answer = (
-      <div className="calc-answer">
+      <Card size="inner" pad="sm" className="calc-answer">
         <span>
           Time until <b>{pOk ? `${formatNumber(pNum)}%` : "—"}</b> of units have failed from <b>{whichLabel}</b>:
         </span>
@@ -340,7 +341,7 @@ function CrCalculator({ result, name, state, setState }) {
           {r?.time != null ? <b>{at(r.time, unit)}</b> : <b>—</b>}
           {range && <span className="calc-answer-ci text-muted"> — {range}</span>}
         </span>
-      </div>
+      </Card>
     );
     if (pOk && r?.time == null) {
       table = (

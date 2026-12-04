@@ -13,6 +13,7 @@ import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Callout from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 // What was done, as a work order's close records it: each action (checked, replaced,
 // repaired, inspected, other; a replacement's failure mode, the part and the new
 // item), the day and notes: a work order's close (onSubmit closes it). Work
@@ -109,7 +110,7 @@ export default function WorkDoneForm({
         const target = closeTarget(wo, a.where);
         const listed = listedAt(a);
         return (
-        <div key={i} className="maint-action">
+        <Card size="inner" pad="sm" key={i} className="maint-action">
           <div className="rcm-form">
             {inside.length > 0 && (
               <Field label="On">
@@ -194,7 +195,7 @@ export default function WorkDoneForm({
             <p className="text-muted" role="status">{foundFailedText(target)}</p>
           )}
           {actions.length > 1 && <button className="secondary" onClick={() => removeAt(i)}>Remove this action</button>}
-        </div>
+        </Card>
         );
       })}
       <div className="maint-row">
