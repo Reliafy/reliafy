@@ -14,6 +14,7 @@ import { formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // The Design tab for a repairable diagram (#99): how many copies of each block
 // with a purchase price own the system at the lowest total cost over a
@@ -151,9 +152,8 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                     const elsewhere = ownerOf[n.id] != null && ownerOf[n.id] !== i;
                     return (
                       <Checkbox key={n.id} className={"cov-chip" + (on ? " on" : "") + (elsewhere ? " disabled" : "")}
-                                title={elsewhere ? `In ${trains[ownerOf[n.id]].name}` : undefined}
                                 checked={on} disabled={elsewhere} onChange={() => toggleBlock(i, n.id)}
-                                label={n.data?.label || n.id} />
+                                label={<>{n.data?.label || n.id}{elsewhere && <> <Reason>In {trains[ownerOf[n.id]].name}</Reason></>}</>} />
                     );
                   })}
                 </div>

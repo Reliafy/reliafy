@@ -14,6 +14,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import MissionCurve, { MissionProNote, driversText } from "./MissionCurve.jsx";
 import { placeholderWarning } from "../explorerMissions.js";
 import { InlineError } from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The Calculator tab's "Phased mission" section (#160), under the diagram's
 // own results when it has phases: the mission's reliability (exact, or
@@ -154,10 +155,10 @@ function MissionAnswer({ result, unit, name, dim }) {
                 <th>Phase</th>
                 <th>Duration{unit ? ` (${unit})` : ""}</th>
                 <th>Ends at{unit ? ` (${unit})` : ""}</th>
-                <th title="The chance the mission fails in this phase">Fails in it</th>
-                <th title="The chance the mission is still going at the phase's end">Reliability at its end</th>
-                <th title="Of the missions that reach this phase, the share that fail in it">If reached, fails in it</th>
-                <th className="lbl" title="The block whose failures end the most missions in this phase, and its share of them">Weakest block</th>
+                <th>Fails in it <ColumnTip about="Fails in it">The chance the mission fails in this phase</ColumnTip></th>
+                <th>Reliability at its end <ColumnTip about="Reliability at its end">The chance the mission is still going at the phase's end</ColumnTip></th>
+                <th>If reached, fails in it <ColumnTip about="If reached, fails in it">Of the missions that reach this phase, the share that fail in it</ColumnTip></th>
+                <th className="lbl">Weakest block <ColumnTip about="Weakest block">The block whose failures end the most missions in this phase, and its share of them</ColumnTip></th>
               </tr>
             </thead>
             <tbody>

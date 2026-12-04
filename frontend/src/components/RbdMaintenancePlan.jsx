@@ -18,6 +18,7 @@ import "../views/Maintenance.css";
 import "./RbdMaintenancePlan.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The Maintenance plan of a repairable RBD (D5: the one place its planned work is edited): a table
 // under the canvas, the diagram kept in view, one row per block with its duty, its task, how often,
@@ -152,14 +153,14 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
             <thead>
               <tr>
                 <th scope="col">Block</th>
-                <th scope="col" title="Runs X% of the time: the share of the time it runs (blank: all the time)">Runs</th>
+                <th scope="col">Runs <ColumnTip about="Runs">Runs X% of the time: the share of the time it runs (blank: all the time)</ColumnTip></th>
                 <th scope="col" className="lbl">Task</th>
-                <th scope="col" title="How often: on the calendar, or in running time through Runs">Every</th>
-                <th scope="col" title="How long it takes the block off-line (blank: no downtime)">Takes</th>
-                <th scope="col" title="Per task; a range like 300–700 is drawn afresh each time">{costLabel("Cost", workspaceCurrency())}</th>
-                <th scope="col" className="lbl" title="What the task leaves the block as">Restores</th>
-                <th scope="col" className="lbl" title="Blocks in a group share a set-up cost at each stop">Group</th>
-                {cols.includes("crew") && <th scope="col" title="Its place in the repair-crew queue: higher first">Crew priority</th>}
+                <th scope="col">Every <ColumnTip about="Every">How often: on the calendar, or in running time through Runs</ColumnTip></th>
+                <th scope="col">Takes <ColumnTip about="Takes">How long it takes the block off-line (blank: no downtime)</ColumnTip></th>
+                <th scope="col">{costLabel("Cost", workspaceCurrency())} <ColumnTip about={costLabel("Cost", workspaceCurrency())}>Per task; a range like 300–700 is drawn afresh each time</ColumnTip></th>
+                <th scope="col" className="lbl">Restores <ColumnTip about="Restores">What the task leaves the block as</ColumnTip></th>
+                <th scope="col" className="lbl">Group <ColumnTip about="Group">Blocks in a group share a set-up cost at each stop</ColumnTip></th>
+                {cols.includes("crew") && <th scope="col">Crew priority <ColumnTip about="Crew priority">Its place in the repair-crew queue: higher first</ColumnTip></th>}
                 <th scope="col" className="lbl"><span className="sr-only">More</span></th>
               </tr>
             </thead>

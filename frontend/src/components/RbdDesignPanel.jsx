@@ -21,6 +21,7 @@ import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "Design for a target" (redundancy allocation, #98): how many copies of each
 // block a non-repairable diagram needs — the most reliable design within a
@@ -351,12 +352,12 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
             <thead>
               <tr>
                 <th>Block</th>
-                <th title="Copies as drawn">Now</th>
+                <th>Now <ColumnTip about="Now">Copies as drawn</ColumnTip></th>
                 <th>Unit cost</th>
                 {useWeight && <th>Weight</th>}
                 {useVolume && <th>Volume</th>}
-                <th title="The most copies of this block">Max copies</th>
-                <th title="How many copies must work (k-out-of-n)">Must work</th>
+                <th>Max copies <ColumnTip about="Max copies">The most copies of this block</ColumnTip></th>
+                <th>Must work <ColumnTip about="Must work">How many copies must work (k-out-of-n)</ColumnTip></th>
                 <th className="lbl">Redundancy</th>
                 <th className="lbl">Types</th>
               </tr>

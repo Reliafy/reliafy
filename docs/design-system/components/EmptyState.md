@@ -16,7 +16,7 @@ A failed load is never an empty state (`LoadFailed`), and nothing shows it befor
 | `title` | The heading: says there's nothing here ("No models yet", "No missions here"). A heading at `level` (3 by default; 2 where it stands for a page's content). |
 | `body` | One line under it: what goes here, in plain words. Plain-text `children` are drawn the same way. |
 | `children` | Anything more, after the line: a short list, a small form, a note. |
-| `actions` | `[{id, label, onSelect, primary?, disabled?, reason?}]`: the ways to add the first one, as buttons. At most one primary (the usual way); a disabled one keeps its reason as the tooltip. |
+| `actions` | `[{id, label, onSelect, primary?, disabled?, reason?}]`: the ways to add the first one, as buttons. At most one primary (the usual way); a disabled one shows its reason beside it (`Button`'s `reason`). |
 | `action` | Ready-made controls for the same row (a `Link`, a section's own New button, a menu button). |
 | `none` | The words in place of the buttons when nothing can be added here, saying why ("This dataset is read-only, so none can be added here."). |
 | `guide` | A guide's slug, for **Read the guide**. `help` (`{walkthrough?, guide?}`) instead offers the tour; `guideLabel` changes the link's words ("How failure reports work"). |

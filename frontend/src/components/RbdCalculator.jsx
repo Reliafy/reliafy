@@ -57,6 +57,8 @@ import { heldSaidBeside } from "../covariateMethod.js";
 import { intervalWords } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
 import ProPrompt, { ProLink } from "./ui/ProPrompt.jsx";
+import Reason from "./ui/Reason.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -482,16 +484,16 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             <thead>
               <tr>
                 <th>Component</th>
-                <th title="Birnbaum importance — sensitivity of system reliability to this component">Birnbaum</th>
-                <th title={`Fussell-Vesely — fraction of system unreliability this component contributes to${importance.fussell_vesely_basis ? ` (from ${importance.fussell_vesely_basis}; this diagram has too many cut sets to derive them all)` : ""}`}>
+                <th>Birnbaum <ColumnTip about="Birnbaum">Birnbaum importance — sensitivity of system reliability to this component</ColumnTip></th>
+                <th>
                   Fussell-Vesely{importance.fussell_vesely_basis ? "*" : ""}
-                </th>
-                <th title="Risk achievement worth (RAW) — how much worse the system gets if this component fails">Risk achievement</th>
-                <th title="Risk reduction worth (RRW) — how much better the system gets if this component were perfect">Risk reduction</th>
-                <th title="Criticality importance (failure-oriented) — the share of system failures this component accounts for">Criticality</th>
-                <th title="Improvement potential — gain available from perfecting this component">Improvement potential</th>
+                <ColumnTip about="Fussell-Vesely">{`Fussell-Vesely — fraction of system unreliability this component contributes to${importance.fussell_vesely_basis ? ` (from ${importance.fussell_vesely_basis}; this diagram has too many cut sets to derive them all)` : ""}`}</ColumnTip></th>
+                <th>Risk achievement <ColumnTip about="Risk achievement">Risk achievement worth (RAW) — how much worse the system gets if this component fails</ColumnTip></th>
+                <th>Risk reduction <ColumnTip about="Risk reduction">Risk reduction worth (RRW) — how much better the system gets if this component were perfect</ColumnTip></th>
+                <th>Criticality <ColumnTip about="Criticality">Criticality importance (failure-oriented) — the share of system failures this component accounts for</ColumnTip></th>
+                <th>Improvement potential <ColumnTip about="Improvement potential">Improvement potential — gain available from perfecting this component</ColumnTip></th>
                 {importance.structural && (
-                  <th title="Structural importance — from the diagram's structure alone, the share of the other components' working/failed states in which this one decides whether the system works. Needs no failure data.">Structural</th>
+                  <th>Structural <ColumnTip about="Structural">Structural importance — from the diagram's structure alone, the share of the other components' working/failed states in which this one decides whether the system works. Needs no failure data.</ColumnTip></th>
                 )}
               </tr>
             </thead>
@@ -1357,7 +1359,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
                   <tr>
                     <th>Block</th>
                     {impCols.map((c) => (
-                      <th key={c.key} title={c.help}>{c.label}</th>
+                      <th key={c.key}>{c.label} <ColumnTip about={c.label}>{c.help}</ColumnTip></th>
                     ))}
                   </tr>
                 </thead>
@@ -2216,9 +2218,7 @@ export default function RbdCalculator({
         className={result && !stale && !dirty ? "secondary" : ""}
         onClick={() => calculate(false)}
         disabled={blocked || !!countedOnly || checking || phase === "calculating"}
-        title={blocked ? "Fix the diagram's problems first (below)"
-          : countedOnly ? `Some blocks count ${countedOnly}, which only the phased mission below counts: its answer is this diagram's.`
-          : "Check the diagram and calculate"}
+        title={blocked || countedOnly ? undefined : "Check the diagram and calculate"}
       >
         {checking
           ? "Checking…"
@@ -2228,6 +2228,11 @@ export default function RbdCalculator({
           ? "Recalculate"
           : "Calculate"}
       </button>
+      <Reason>
+        {blocked ? "Fix the diagram's problems first (below)"
+          : countedOnly ? `Some blocks count ${countedOnly}, which only the phased mission below counts: its answer is this diagram's.`
+          : null}
+      </Reason>
       {phase === "calculating" && busy === "simulate" && !job && (
         <button type="button" className="secondary" onClick={cancelSimulation}>
           Cancel

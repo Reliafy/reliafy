@@ -27,6 +27,8 @@ import "./ModelTable.css";
 import "./PredictionPane.css";
 import Loading from "./ui/Loading.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Reason from "./ui/Reason.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "Add a prediction (parts count)…" on the Modelling tab, in the Explorer's table area (Derryn,
 // 9 Nov 2026: reliability prediction "by the parts/component method; this is the only place that
@@ -247,8 +249,8 @@ export default function PredictionPane({ position, link = null, phone = false, h
                     <th>Part</th>
                     <th className="num">Qty</th>
                     <th>Handbook part type</th>
-                    <th className="num pred2-wrap" title="πQ: left blank, the part type's default grade (1, or the lowest grade for a parts-count type such as a commercial microcircuit). An NSWC-11 part takes its conditions instead.">Quality or conditions</th>
-                    <th className="pred2-c-ne pred2-wrap" title="Not an electronic part (an airframe, a propeller): the handbook has no rate for it, so it's left out of the total and the result says so.">Not electronic</th>
+                    <th className="num pred2-wrap">Quality or conditions <ColumnTip about="Quality or conditions">πQ: left blank, the part type's default grade (1, or the lowest grade for a parts-count type such as a commercial microcircuit). An NSWC-11 part takes its conditions instead.</ColumnTip></th>
+                    <th className="pred2-c-ne pred2-wrap">Not electronic <ColumnTip about="Not electronic">Not an electronic part (an airframe, a propeller): the handbook has no rate for it, so it's left out of the total and the result says so.</ColumnTip></th>
                     <th className="pred2-wrap">Your own rate</th>
                     <th className="num">λ per 10⁶ h</th>
                     <th className="pred2-c-more"><span className="sr-only">Actions</span></th>
@@ -397,9 +399,9 @@ export default function PredictionPane({ position, link = null, phone = false, h
           )}
           <p className="pred2-sub pred2-how text-muted xs">It updates as you change the parts. Saved, it’s an exponential model at this rate, on this position and the Reliability prediction page.</p>
           <div className="pred2-foot">
+            {!out?.rate && <Reason>Give at least one part a handbook part type</Reason>}
             <button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
-            <button type="button" onClick={save} disabled={saving || !out?.rate} aria-busy={saving || undefined}
-                    title={!out?.rate ? "Give at least one part a handbook part type" : undefined}>
+            <button type="button" onClick={save} disabled={saving || !out?.rate} aria-busy={saving || undefined}>
               {saving ? "Saving…" : "Save as this position's model"}
             </button>
           </div>

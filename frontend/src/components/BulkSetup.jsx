@@ -127,8 +127,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
           )}
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="td-fit-btns">
-            <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}
-                    title={missing || undefined}>
+            <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}>
               {busy ? "Checking…" : preview ? `Add ${formatCount(preview.count)}` : "Check"}
             </button>
             <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>
@@ -211,8 +210,7 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
           )}
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="td-fit-btns">
-            <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}
-                    title={missing || undefined}>
+            <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}>
               {busy ? "Checking…" : preview ? `Fit ${formatCount(preview.count)}` : "Check"}
             </button>
             <button type="button" className="secondary sm" onClick={onClose} disabled={busy}>Cancel</button>

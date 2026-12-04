@@ -20,6 +20,8 @@ import {
 } from "../maintainability.js";
 import "./Maintainability.css";
 import Callout from "../components/ui/Callout.jsx";
+import Reason from "../components/ui/Reason.jsx";
+import ColumnTip from "../components/ui/ColumnTip.jsx";
 
 const HELP = { guide: MAINTAINABILITY_GUIDE };
 
@@ -125,14 +127,14 @@ export default function MaintainabilityNewPage() {
   // (and lose focus) on every keystroke.
   const head = (col) => {
     const e = element(col);
-    if (e) return <th className="mp-el" title={`${e.label}: ${e.help}`}>{e.short} ({unitWord})</th>;
+    if (e) return <th className="mp-el">{e.short} ({unitWord}) <ColumnTip about={e.short}>{`${e.label}: ${e.help}`}</ColumnTip></th>;
     if (col === "ref") return <th>Ref</th>;
     if (col === "name") return <th>Name</th>;
     if (col === "assembly") return <th>Assembly</th>;
     if (col === "quantity") return <th className="mp-el">Qty</th>;
     if (col === "failure_rate") return <th className="mp-el">Failure rate<span className="th-unit">{rateUnitText(form.failure_rate_unit)}</span></th>;
-    if (col === "mttr") return <th className="mp-el" title={showSplit ? "The line's mean repair time: the sum of its elements, or typed when they're blank" : "The line's mean time to repair"}>MTTR ({unitWord})</th>;
-    if (col === "maximum") return <th className="mp-el" title="Optional: the time most (95%) of this line's repairs are done by. It gives the spread, which M_max needs.">Most done by ({unitWord})</th>;
+    if (col === "mttr") return <th className="mp-el">MTTR ({unitWord}) <ColumnTip about="MTTR">{showSplit ? "The line's mean repair time: the sum of its elements, or typed when they're blank" : "The line's mean time to repair"}</ColumnTip></th>;
+    if (col === "maximum") return <th className="mp-el">Most done by ({unitWord}) <ColumnTip about="Most done by">Optional: the time most (95%) of this line's repairs are done by. It gives the spread, which M_max needs.</ColumnTip></th>;
     return <th><span className="sr-only">Remove</span></th>;
   };
   const cell = (col, l, i) => {
@@ -213,9 +215,10 @@ export default function MaintainabilityNewPage() {
           </Field>
         </div>
 
-        <Checkbox className="mp-split" title={anyElements ? "Some lines have elements: clear them to give one time per line." : undefined}
+        <Checkbox className="mp-split"
                   checked={split || anyElements} disabled={anyElements} onChange={(e) => setSplit(e.target.checked)}
-                  label="Split repair times into elements (isolate, access, replace, restore, check out)" />
+                  label={<>Split repair times into elements (isolate, access, replace, restore, check out)
+                    {anyElements && <Reason under>Some lines have elements: clear them to give one time per line.</Reason>}</>} />
 
         <div className={"mp-lines maint-scroll" + (showSplit ? " is-split" : "")}>
           <table className="table">

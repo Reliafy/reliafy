@@ -36,6 +36,7 @@ import { offersFitAll } from "../bulkSetup.js";
 import { likeParts, likePartsText } from "../likeParts.js";
 import { ageText, countedFrom } from "../ageNow.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // The Explorer's Summary tab (#UI, the RCM details panel's patterns): one
 // column, a readable width at most. Status chips and the description first,
@@ -433,10 +434,13 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
     <Section title={workOrders ? "Work" : "Maintenance plan"} count={count || null}>
       {body}
       {logEvent && (
-        <button type="button" className="link td-more" disabled={logEvent.disabled} title={logEvent.reason || undefined}
+        <button type="button" className="link td-more" disabled={logEvent.disabled}
                 onClick={logEvent.onSelect}>
           {logEvent.label}
         </button>
+      )}
+      {logEvent?.disabled && (
+        <Reason under>{logEvent.reason}</Reason>
       )}
     </Section>
   );
@@ -783,10 +787,12 @@ function Footer({ actions }) {
     <div className="td-foot">
       {actions.map((a) => (
         <button key={a.id} type="button" className={"sm " + (a.danger ? "ghost td-danger" : "secondary")}
-                disabled={a.disabled} title={a.reason || undefined} onClick={a.onSelect}>
+                disabled={a.disabled} onClick={a.onSelect}>
           {a.label}
-          {a.disabled && a.reason && <span className="sr-only">: {a.reason}</span>}
         </button>
+      ))}
+      {actions.filter((a) => a.disabled && a.reason).map((a) => (
+        <Reason key={`${a.id}-why`} under>{a.label}: {a.reason}</Reason>
       ))}
     </div>
   );

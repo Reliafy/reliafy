@@ -90,9 +90,9 @@ export default function MaintenancePackage() {
       {pkg.status === "active" && !backFromPause && <button className="ovm-item" onClick={() => setModal("pause")}>Pause…</button>}
       {(pkg.status === "paused" || backFromPause) && <button className="ovm-item" onClick={() => run("resume", "Resumed.")}>Resume</button>}
       {live && (
-        <button className="ovm-item danger" onClick={() => setModal("retire")} disabled={!!pkg.open_work_order}
-                title={pkg.open_work_order ? `Close or cancel work order #${pkg.open_work_order.number} first` : undefined}>
+        <button className="ovm-item danger" onClick={() => setModal("retire")} disabled={!!pkg.open_work_order}>
           Retire…
+          {pkg.open_work_order && <span className="ovm-why">Close or cancel work order #{pkg.open_work_order.number} first</span>}
         </button>
       )}
       {!live && <button className="ovm-item" onClick={() => run("restore", "Restored.")}>Restore</button>}

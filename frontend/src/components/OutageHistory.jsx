@@ -29,6 +29,7 @@ import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { formatNumber, formatPercentDecimals } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 const FIELDS = [
   { key: "asset", label: "Asset", help: "The block (its label or id) each outage belongs to", req: true },
@@ -400,8 +401,8 @@ function OutageTable({ history }) {
               <th>#</th>
               <th>Down</th>
               <th>Duration ({unit || "unit"})</th>
-              <th className="lbl" title="The block whose outage took the system down (RePyability's attribution)">Caused by</th>
-              <th className="lbl" title="Other blocks already down when the system went down">Also down</th>
+              <th className="lbl">Caused by <ColumnTip about="Caused by">The block whose outage took the system down (RePyability's attribution)</ColumnTip></th>
+              <th className="lbl">Also down <ColumnTip about="Also down">Other blocks already down when the system went down</ColumnTip></th>
             </tr>
           </thead>
           <tbody>
@@ -452,10 +453,10 @@ function Ranking({ history }) {
           <thead>
             <tr>
               <th>Block</th>
-              <th title="System outages this block caused">System outages</th>
-              <th title="System downtime in the outages it caused">System downtime</th>
+              <th>System outages <ColumnTip about="System outages">System outages this block caused</ColumnTip></th>
+              <th>System downtime <ColumnTip about="System downtime">System downtime in the outages it caused</ColumnTip></th>
               <th>Share</th>
-              <th title="The block's own outages (failures + planned)">Own outages</th>
+              <th>Own outages <ColumnTip about="Own outages">The block's own outages (failures + planned)</ColumnTip></th>
               <th>Own downtime</th>
               <th>Own availability</th>
             </tr>

@@ -1,0 +1,4 @@
+/* Reason (Reason.jsx): why a greyed control can't be used, beside or under it.
+   Colour and size come from `text-muted sm`; this is layout only. */
+.reason { min-width: 0; }
+.reason-under { display: block; width: 100%; margin-top: var(--space-0-5); }

@@ -274,7 +274,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         </Button>
       )}
       <Button onClick={() => apply()} disabled={!use || busy} aria-busy={busy || undefined}
-              title={!use && !busy ? "Work it out first." : undefined}>
+              reason={!use && !busy ? "Work it out first." : undefined}>
         {use ? `Use ${withUnit(use.value, use.unit)}` : "Use"}
       </Button>
     </>

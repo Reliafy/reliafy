@@ -18,6 +18,7 @@ import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./MissionSide.css";
 import EmptyState from "./ui/EmptyState.jsx";
 import Section from "./ui/Section.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // The details beside the Missions tab's tree for the row picked (Derryn, 15 Nov 2026: "I want the
 // mission, and the phases to have their own details panel"), the Modelling tab's pattern: a mission
@@ -182,8 +183,8 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
         ) : <EmptyState inline>None yet.</EmptyState>}
         <div className="msd-actions">
           <button type="button" className="secondary sm" disabled={!!viewOnly || busy || names.length >= MAX_PHASES}
-                  title={names.length >= MAX_PHASES ? `A mission has at most ${MAX_PHASES} phases.` : undefined}
                   onClick={() => onAction(r, "mission-phase-add")}>Add a phase</button>
+          {names.length >= MAX_PHASES && <Reason>A mission has at most {MAX_PHASES} phases.</Reason>}
         </div>
       </Section>
       )}
@@ -341,8 +342,8 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
         ) : (
           <div className="msd-actions">
             <button type="button" className="secondary sm" disabled={!!viewOnly || busy || !free.length}
-                    title={!free.length ? "Every block has a rule in this phase already." : undefined}
                     onClick={() => setAdding(true)}>Add node status rule…</button>
+            {!free.length && <Reason>Every block has a rule in this phase already.</Reason>}
           </div>
         )}
       </Section>

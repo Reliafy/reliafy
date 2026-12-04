@@ -1,6 +1,6 @@
 // FormModal (docs/design-system/components/FormModal.md): Cancel then the submit,
-// primary last; a greyed submit says why (`missing`) in the footer and as the
-// button's tooltip; while a request runs the submit says `pendingLabel`, both
+// primary last; a greyed submit says why (`missing`) in the footer, never only
+// as a tooltip; while a request runs the submit says `pendingLabel`, both
 // buttons wait and the dialog is locked; a refusal shows once, as a danger
 // Callout (role="alert") under the form. Rendered with react-dom/server, the
 // Modal stubbed (it portals) to a plain box that shows its props.
@@ -71,11 +71,11 @@ test("Cancel first, the submit last (primary), the form inside, no error yet", a
   assert.match(html, /data-locked="no"/);
 });
 
-test("a greyed submit says why, beside the buttons and as its tooltip", async () => {
+test("a greyed submit says why beside the buttons, not only in a tooltip", async () => {
   const { render } = await load();
   const html = render({ ...base, canSubmit: false, missing: "Give the product a name to create it." });
   assert.match(html, /<span class="text-muted sm" role="status">Give the product a name to create it\.<\/span>/);
-  assert.match(html, /<button type="button" disabled="" title="Give the product a name to create it\.">Create<\/button>/);
+  assert.match(html, /<button type="button" disabled="">Create<\/button>/);
   // Ready: the note is empty and the button has no tooltip.
   const ready = render({ ...base, canSubmit: true, missing: "Give the product a name to create it." });
   assert.match(ready, /<span class="text-muted sm" role="status"><\/span>/);

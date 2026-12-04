@@ -29,6 +29,7 @@ import "./Predictions.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import ColumnTip from "../components/ui/ColumnTip.jsx";
 
 const HELP = { guide: PREDICTIONS_GUIDE };
 const PASTE_HINT = "One part per line: name, quantity, assembly (commas or tabs), or \"4 x Motor\". The quantity is 1 when left out.";
@@ -270,7 +271,7 @@ export default function ReliabilityPredictionNew() {
                   <th>Assembly</th>
                   <th className="num">Qty</th>
                   <th>Handbook part type</th>
-                  <th className="num" title="πQ: the handbook's factor for the part's quality grade. Left blank, the part type's default (1, or the lowest grade for a parts-count type such as a commercial microcircuit); each part type's grades show on the box.">Quality factor</th>
+                  <th className="num">Quality factor <ColumnTip about="Quality factor">πQ: the handbook's factor for the part's quality grade. Left blank, the part type's default (1, or the lowest grade for a parts-count type such as a commercial microcircuit); each part type's grades show on the box.</ColumnTip></th>
                   <th><span className="sr-only">Remove</span></th>
                 </tr>
               </thead>

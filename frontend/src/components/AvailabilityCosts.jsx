@@ -4,6 +4,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency } from "../money.js";
 import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
 import { levelPct } from "../levels.js";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
 // in a repairable diagram's availability results. Shown only when the diagram
@@ -43,8 +44,8 @@ function HorizonTable({ table, unit, disc }) {
         <thead>
           <tr>
             <th>Owned for</th>
-            {hasNew && <th title="The expected cost of owning it from new: purchases plus every repair, part, test and hour of lost production as it falls">From new</th>}
-            <th title="Purchases plus the long-run running cost over the horizon">At the long-run rate</th>
+            {hasNew && <th>From new <ColumnTip about="From new">The expected cost of owning it from new: purchases plus every repair, part, test and hour of lost production as it falls</ColumnTip></th>}
+            <th>At the long-run rate <ColumnTip about="At the long-run rate">Purchases plus the long-run running cost over the horizon</ColumnTip></th>
           </tr>
         </thead>
         <tbody>
@@ -172,8 +173,8 @@ export function PlanEffect({ result, unit }) {
             <thead>
               <tr>
                 <th>Block</th>
-                <th title="Its failures with the scheduled replacement">Failures{perTxt}</th>
-                <th title="Its failures if it ran to failure">Run to failure</th>
+                <th>Failures{perTxt} <ColumnTip about="Failures">Its failures with the scheduled replacement</ColumnTip></th>
+                <th>Run to failure <ColumnTip about="Run to failure">Its failures if it ran to failure</ColumnTip></th>
                 <th>Avoided</th>
               </tr>
             </thead>
@@ -276,9 +277,9 @@ export default function AvailabilityCosts({ result, unit }) {
             <thead>
               <tr>
                 <th>Block</th>
-                <th title="The block's own running cost: its repairs, parts, scheduled replacements, proof tests and own downtime (lost production is the system's)">Cost{per(unit)}</th>
-                <th title="Its share of the blocks' running cost">Share of cost</th>
-                <th title="Its share of the system's downtime (exact failure-oriented criticality where available, else simulated)">Share of downtime</th>
+                <th>Cost{per(unit)} <ColumnTip about="Cost">The block's own running cost: its repairs, parts, scheduled replacements, proof tests and own downtime (lost production is the system's)</ColumnTip></th>
+                <th>Share of cost <ColumnTip about="Share of cost">Its share of the blocks' running cost</ColumnTip></th>
+                <th>Share of downtime <ColumnTip about="Share of downtime">Its share of the system's downtime (exact failure-oriented criticality where available, else simulated)</ColumnTip></th>
                 {hasAcq && <th>Purchase</th>}
               </tr>
             </thead>

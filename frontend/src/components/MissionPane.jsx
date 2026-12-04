@@ -30,6 +30,7 @@ import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Section from "./ui/Section.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The diagram loads only when "Show the RBD" asks for it (React Flow is large).
 const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
@@ -398,7 +399,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             <table className="table table-compact">
               <thead>
                 <tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col" className="num">Duration</th>
-                  <th scope="col" className="num">Completes</th><th scope="col" title="The block behind most of the phase's failures, and its share of them (not its chance of failing)">Weakest block</th>{!readOnly && <th scope="col"><span className="sr-only">Move or remove</span></th>}</tr>
+                  <th scope="col" className="num">Completes</th><th scope="col">Weakest block <ColumnTip about="Weakest block">The block behind most of the phase's failures, and its share of them (not its chance of failing)</ColumnTip></th>{!readOnly && <th scope="col"><span className="sr-only">Move or remove</span></th>}</tr>
               </thead>
               <tbody>
                 {rows.map((row, i) => {

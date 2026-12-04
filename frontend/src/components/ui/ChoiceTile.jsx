@@ -1,5 +1,6 @@
 import { Fragment, useRef } from "react";
 import { choiceStep, choiceTabStop, choiceToggle } from "../../choiceChips.js";
+import Reason from "./Reason.jsx";
 
 // One of a few large choices, each a tile with a title and a line saying what
 // it means (how to start a model, how positions back each other up, which
@@ -9,7 +10,7 @@ import { choiceStep, choiceTabStop, choiceToggle } from "../../choiceChips.js";
 //
 //   options    [{ value, title, body?, badge?, disabled?, reason? }]
 //              body: the line under (or, size "sm", beside) the title; badge: a
-//              node after the title (a Chip); reason: why a disabled tile can't be chosen
+//              node after the title (a Chip); reason: why a disabled tile can't be chosen, shown in the tile
 //   groups     instead of options: [{ title, options }], a heading over each
 //   value      the chosen value (null: none); with `multiple`, an array
 //   onChange   (value) on a choice; with `multiple`, the new array (in the order picked)
@@ -64,11 +65,11 @@ export default function ChoiceTile({
               <button key={String(o.value)} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={on}
                       className={"choice-tile" + (on ? " on" : "")} disabled={off}
                       tabIndex={multiple || i === at ? 0 : -1}
-                      title={off && o.reason ? o.reason : undefined}
                       onClick={() => pick(flat[i])} onKeyDown={(e) => keys(e, i)}>
                 <span className="choice-tile-text">
                   <span className="choice-tile-title">{o.title}{o.badge}</span>
                   {o.body != null && o.body !== "" && <span className="choice-tile-body">{o.body}</span>}
+                  {off && <Reason>{o.reason}</Reason>}
                 </span>
                 <span className="choice-tile-tick" aria-hidden="true">{on ? "✓" : ""}</span>
               </button>

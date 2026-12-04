@@ -95,8 +95,7 @@ export default function OrganisationPage() {
     </button>
   );
   const addButton = (
-    <button type="button" onClick={() => setPane({ kind: "add" })} disabled={!!data?.limit}
-            title={data?.limit || undefined}>
+    <button type="button" onClick={() => setPane({ kind: "add" })} disabled={!!data?.limit}>
       Add a person
     </button>
   );

@@ -3,6 +3,7 @@ import FormModal from "./ui/FormModal.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // A repairable diagram's repair crews, maintenance groups and safety function
 // (#156, #157). Stored on the graph as
@@ -115,7 +116,7 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
             <div className="table-scroll rbd-groups mt-1 mb-2">
               <table className="table table-numbers">
                 <thead>
-                  <tr><th>Group</th><th>Set-up cost per stop</th><th title="Every outage of the whole system is also a stop of this group">Stops with the system</th></tr>
+                  <tr><th>Group</th><th>Set-up cost per stop</th><th>Stops with the system <ColumnTip about="Stops with the system">Every outage of the whole system is also a stop of this group</ColumnTip></th></tr>
                 </thead>
                 <tbody>
                   {groups.map((g, i) => (

@@ -132,6 +132,7 @@
 .tp button:is(.tp-addrow, .tp-addrow-several):disabled { opacity: 0.55; cursor: default; }
 .tp-addrow-plus { flex: none; width: 14px; text-align: center; font-size: var(--fs-14); line-height: 1; }
 .tp-addrow-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tp-addrow-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Add several… beside it (#1011): as quiet, sized to its words, a hairline between the two. */
 .tp button.tp-addrow-several { flex: none; padding: 0 var(--space-3); border-left: 1px solid var(--border-subtle); }
 

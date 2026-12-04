@@ -20,6 +20,7 @@ import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The Targets tab (#53): design to a system target. Enter a target — a
 // reliability at a mission time, or a repairable diagram's long-run
@@ -285,14 +286,14 @@ export default function RbdTargets({ graph, onBuild }) {
               <thead>
                 <tr>
                   <th>Block</th>
-                  {columns.includes("fixed") && <th title="Keeps what it has now">Fixed</th>}
-                  {columns.includes("weight") && <th title="A larger weight takes more of the change; 0 none (default 1)">Weight</th>}
-                  {columns.includes("max") && <th title={`The most this block's ${measure} can reach (default: towards 100%)`}>Best (%)</th>}
-                  {columns.includes("feasibility") && <th title="How easily it improves, 0 to 0.99 (default 0.5): higher is easier">Feasibility</th>}
-                  {columns.includes("max_mttf") && <th title="The longest mean life it can reach">Longest life{u}</th>}
-                  {columns.includes("min_mttr") && <th title="The shortest repair time it can reach">Shortest repair{u}</th>}
-                  {columns.includes("mttf_feasibility") && <th title="How easily its mean life rises, 0 to 0.99 (default 0.5)">Life feasibility</th>}
-                  {columns.includes("mttr_feasibility") && <th title="How easily its repair time falls, 0 to 0.99 (default 0.5)">Repair feasibility</th>}
+                  {columns.includes("fixed") && <th>Fixed <ColumnTip about="Fixed">Keeps what it has now</ColumnTip></th>}
+                  {columns.includes("weight") && <th>Weight <ColumnTip about="Weight">A larger weight takes more of the change; 0 none (default 1)</ColumnTip></th>}
+                  {columns.includes("max") && <th>Best (%) <ColumnTip about="Best (%)">{`The most this block's ${measure} can reach (default: towards 100%)`}</ColumnTip></th>}
+                  {columns.includes("feasibility") && <th>Feasibility <ColumnTip about="Feasibility">How easily it improves, 0 to 0.99 (default 0.5): higher is easier</ColumnTip></th>}
+                  {columns.includes("max_mttf") && <th>Longest life{u} <ColumnTip about="Longest life">The longest mean life it can reach</ColumnTip></th>}
+                  {columns.includes("min_mttr") && <th>Shortest repair{u} <ColumnTip about="Shortest repair">The shortest repair time it can reach</ColumnTip></th>}
+                  {columns.includes("mttf_feasibility") && <th>Life feasibility <ColumnTip about="Life feasibility">How easily its mean life rises, 0 to 0.99 (default 0.5)</ColumnTip></th>}
+                  {columns.includes("mttr_feasibility") && <th>Repair feasibility <ColumnTip about="Repair feasibility">How easily its repair time falls, 0 to 0.99 (default 0.5)</ColumnTip></th>}
                 </tr>
               </thead>
               <tbody>
@@ -400,8 +401,8 @@ function TargetResult({ result, stale, unit }) {
               <th>Block</th>
               <th>Now</th>
               <th>Needs</th>
-              {showLevers && <th title="The mean life that gives it, at today's repair time">Mean life</th>}
-              {showLevers && <th title="The repair time that gives it, at today's mean life">Repair time</th>}
+              {showLevers && <th>Mean life <ColumnTip about="Mean life">The mean life that gives it, at today's repair time</ColumnTip></th>}
+              {showLevers && <th>Repair time <ColumnTip about="Repair time">The repair time that gives it, at today's mean life</ColumnTip></th>}
             </tr>
           </thead>
           <tbody>

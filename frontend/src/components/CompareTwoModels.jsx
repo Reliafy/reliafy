@@ -16,6 +16,7 @@ import { parseColumn, sideUnit, statusReading } from "../compareData.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import Swatch from "./ui/Swatch.jsx";
+import Reason from "./ui/Reason.jsx";
 
 
 // Editor for one side of the comparison: a parametric non-repairable model, or a CSV of
@@ -213,10 +214,10 @@ export default function CompareTwoModels() {
         ) : (
           <Units value={typedUnit} onChange={setTypedUnit} listId="compare-units" />
         )}
-        <button onClick={run} disabled={loading || !unitSettled(unit)}
-                title={unitSettled(unit) ? undefined : "Say the unit of the times, or tick no unit."}>
+        <button onClick={run} disabled={loading || !unitSettled(unit)}>
           {loading ? "Comparing…" : "Compare"}
         </button>
+        {!unitSettled(unit) && <Reason>Say the unit of the times, or tick no unit.</Reason>}
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}

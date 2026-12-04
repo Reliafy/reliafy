@@ -21,6 +21,7 @@ import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
 import Swatch from "./ui/Swatch.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
@@ -259,10 +260,10 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
               <QuantityInput min="0" placeholder="auto" chars={5} suffix={unit.trim() || null} value={tau} onChange={setTau} />
             </Field>
           </div>
-          <button className="cg-run" onClick={() => run(null)} disabled={loading || !timeCol || !groupCol || unread.length > 0}
-                  title={unread.length ? "Say what each status value means first" : undefined}>
+          <button className="cg-run" onClick={() => run(null)} disabled={loading || !timeCol || !groupCol || unread.length > 0}>
             {loading ? "Comparing…" : "Compare"}
           </button>
+          {unread.length > 0 && <Reason under>Say what each status value means first</Reason>}
         </aside>
       </div>
     </section>

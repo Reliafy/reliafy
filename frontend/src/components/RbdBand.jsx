@@ -8,6 +8,7 @@ import { lifeBoundText, reliabilityBoundText, reliabilityIntervalText } from "..
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // Confidence band on a non-repairable RBD's reliability (#103): the spread of
 // the system reliability, MTTF and B-lives over draws of the fitted blocks'
@@ -176,7 +177,7 @@ export function BandTargets({ band, unit, onChange }) {
       {rows.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll">
           <table className="table table-numbers">
-            <thead><tr><th>Target</th><th>Best estimate</th><th title="B-lives: at least this long. Reliability: at least this likely to survive. Both one-sided.">{pct(band.level)} lower bound</th></tr></thead>
+            <thead><tr><th>Target</th><th>Best estimate</th><th>{pct(band.level)} lower bound <ColumnTip about={pct(band.level)}>B-lives: at least this long. Reliability: at least this likely to survive. Both one-sided.</ColumnTip></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key}><td>{r.label}</td><td>{r.value}</td><td>{r.iv}</td></tr>

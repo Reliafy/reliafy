@@ -36,6 +36,7 @@ import Field from "../components/ui/Field.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { roundSig } from "../format.js";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
+import Reason from "../components/ui/Reason.jsx";
 
 const DotsIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -507,10 +508,13 @@ export default function FaultTreeEditor() {
           </button>
         }
         actions={doc && (
-          <button className="secondary" onClick={onOpenRbd} disabled={!!issues.length}
-                  title={issues.length ? "Finish the tree first" : "Make an RBD from this tree (OR = series, AND = parallel)"}>
-            Open as RBD
-          </button>
+          <>
+            <button className="secondary" onClick={onOpenRbd} disabled={!!issues.length}
+                    title={issues.length ? undefined : "Make an RBD from this tree (OR = series, AND = parallel)"}>
+              Open as RBD
+            </button>
+            {issues.length > 0 && <Reason>Finish the tree first</Reason>}
+          </>
         )}
         menu={<>
           {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}

@@ -18,7 +18,7 @@ import ProPrompt from "./ProPrompt.jsx";
 //                at once, never "Saving…"; a throw still shows in the dialog
 //   canSubmit    false greys the submit
 //   missing      why it's greyed, naming the field ("Give the product a name to
-//                create it."): the footer's note and the button's tooltip
+//                create it."): the footer's note beside the buttons
 //   danger       the submit is destructive (red)
 //   onClose      Cancel, ×, Escape and the overlay
 //   onBack       a step dialog (a wizard): a Back button between Cancel and the
@@ -63,8 +63,7 @@ export default function FormModal({
     <>
       <Button variant="secondary" onClick={onClose} disabled={f.cancelDisabled}>Cancel</Button>
       {onBack && <Button variant="secondary" onClick={onBack} disabled={busy}>{backLabel}</Button>}
-      <Button variant={danger ? "danger" : "primary"} onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
-              title={f.why || undefined}>{busy ? pendingLabel : submitLabel}</Button>
+      <Button variant={danger ? "danger" : "primary"} onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}>{busy ? pendingLabel : submitLabel}</Button>
     </>
   );
   return (

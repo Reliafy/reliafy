@@ -19,6 +19,7 @@ import { badge as redundancyBadge } from "../redundancy.js";
 import "./RedundancyPane.css";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // The asset tree as a second-level menu beside the site menu: the outline
 // (indent, arrow, name, at most three markers). Over it, two lines: the title
@@ -1132,14 +1133,15 @@ export default function TreePane({
               might not match. */}
           {addRow && !filter && list.length > 0 && (
             <div className="tp-addrow-line" style={{ height: H, width: wideTable ? table.treeW : wide ? width : undefined }}>
-              <button type="button" className="plain tp-addrow" onClick={addRow.onAdd} disabled={!!addRow.disabled}
-                      title={addRow.disabled ? addRow.reason : undefined}>
+              <button type="button" className="plain tp-addrow" onClick={addRow.onAdd} disabled={!!addRow.disabled}>
                 <span className="tp-addrow-plus" aria-hidden="true">+</span>
                 <span className="tp-addrow-nm">{addRow.label}</span>
+                {/* Why it's greyed, in the row (one line: the whole sentence on hover where it's cut). */}
+                {addRow.disabled && <Reason className="tp-addrow-why"><span title={addRow.reason}>{addRow.reason}</span></Reason>}
               </button>
               {addRow.several && (
                 <button type="button" className="plain tp-addrow-several" onClick={addRow.several.onAdd}
-                        disabled={!!addRow.disabled} title={addRow.disabled ? addRow.reason : undefined}>
+                        disabled={!!addRow.disabled}>
                   <span className="tp-addrow-nm">{addRow.several.label}</span>
                 </button>
               )}

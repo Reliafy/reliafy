@@ -294,7 +294,7 @@ function BandInput({ band }) {
     <>
       <Field size="compact" label="Confidence">
         <QuantityInput inputMode="numeric" min="1" max="99" step="1" unit="%" chars={4} value={text}
-                       disabled={!band.can || band.busy} title={band.can ? undefined : SIGN_IN}
+                       disabled={!band.can || band.busy}
                        onChange={setText} onBlur={commit}
                        onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
       </Field>

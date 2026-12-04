@@ -348,7 +348,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               const n = chosen.filter((x) => x === c.id).length;
               return (
                 <Button key={c.id} variant="secondary" size="sm" disabled={!c.allowed}
-                        title={c.allowed ? undefined : c.why || "Can't be combined with the tasks chosen: one redesign at most."}
+                        reason={c.why || "Can't be combined with the tasks chosen: one redesign at most."}
                         onClick={() => addExtra(c.id)}>
                   + {labelOf(c.id)}{n ? <span className="text-muted"> ({n} added)</span> : null}
                 </Button>

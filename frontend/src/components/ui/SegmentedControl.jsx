@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { choiceStep, choiceTabStop } from "../../choiceChips.js";
+import Reason from "./Reason.jsx";
 
 // A row of mutually exclusive options (#310): sans, sentence case, the chosen
 // option tinted in the accent. Renders the shared .seg / .seg-btn markup, so a
@@ -57,13 +58,12 @@ export default function SegmentedControl({
       role="radiogroup"
       aria-label={label}
       aria-disabled={locked ? "true" : undefined}
-      title={why}
       style={style}
     >
       {options.map((o, i) => {
         const on = o.value === value;
         const bare = iconOnly && o.icon;
-        const tip = why ? `${typeof o.label === "string" ? o.label : o.ariaLabel || ""}. ${why}` : o.title ?? (bare ? o.label : undefined);
+        const tip = o.title ?? (bare ? o.label : undefined);
         return (
           <button
             key={String(o.value)}
@@ -87,11 +87,13 @@ export default function SegmentedControl({
       })}
     </div>
   );
-  if (!showLabel || !label) return group;
+  // A greyed control says why beside it, not only on hover.
+  const said = why ? <>{group}<Reason>{why}</Reason></> : group;
+  if (!showLabel || !label) return said;
   return (
     <div className="seg-field">
       <span className="seg-label">{label}</span>
-      {group}
+      {said}
     </div>
   );
 }

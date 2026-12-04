@@ -31,6 +31,8 @@ import Field from "../components/ui/Field.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Reason from "../components/ui/Reason.jsx";
+import ColumnTip from "../components/ui/ColumnTip.jsx";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -394,10 +396,12 @@ export default function FleetForecastPage() {
         actions={computed && savedNoUsage === 0 && <button className="secondary" onClick={exportCsv}>Export CSV</button>}
         // With no items yet, "Add item" is the next step, not saving.
         primary={!readOnly && (items.length > 0 || dirty) && (
-          <button onClick={onSave} disabled={saving || !dirty || noUsage > 0}
-                  title={noUsage > 0 ? `Set the usage per ${settingsWord} first` : undefined}>
-            {saving ? "Computing…" : dirty ? "Save & forecast" : "Saved"}
-          </button>
+          <>
+            {noUsage > 0 && <Reason>Set the usage per {settingsWord} first</Reason>}
+            <button onClick={onSave} disabled={saving || !dirty || noUsage > 0}>
+              {saving ? "Computing…" : dirty ? "Save & forecast" : "Saved"}
+            </button>
+          </>
         )}
         id={fleet.id}
         menu={
@@ -406,8 +410,9 @@ export default function FleetForecastPage() {
             {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
             {(!readOnly || fleet.is_sample) && (
               <button className="ovm-item" onClick={onDuplicate} disabled={dirty}
-                      title={dirty ? "Save first: the copy is of the saved forecast" : "A copy to change for another scenario"}>
+                      title={dirty ? undefined : "A copy to change for another scenario"}>
                 Duplicate
+                {dirty && <span className="ovm-why">Save first: the copy is of the saved forecast</span>}
               </button>
             )}
             <button className="ovm-item danger" onClick={onDelete}>
@@ -714,19 +719,18 @@ export default function FleetForecastPage() {
                   )}
                   <th>Item</th>
                   {hasCounts && (
-                    <th className="num" style={{ width: 90 }} title="Identical units the row stands for: each is forecast on its own">
+                    <th className="num" style={{ width: 90 }}>
                       Units
-                    </th>
+                    <ColumnTip about="Units">Identical units the row stands for: each is forecast on its own</ColumnTip></th>
                   )}
-                  <th className="num" style={{ width: 90 }}
-                      title="From the simulation, to 2 significant figures: items with the same inputs can still differ slightly.">
+                  <th className="num" style={{ width: 90 }}>
                     Expected failures
-                  </th>
+                  <ColumnTip about="Expected failures">From the simulation, to 2 significant figures: items with the same inputs can still differ slightly.</ColumnTip></th>
                   {!hideProb && <th className="num" style={{ width: 100 }}>{repairable ? "P(≥1 failure)" : "P(failure)"}</th>}
                   <th className="num" style={{ width: 130 }}>Current use{unit ? ` (${unit})` : ""}</th>
-                  <th className="num" style={{ width: 120 }} title={`Usage per ${settingsWord}; blank uses the fleet's ${asText(settings.default_rate || 0)}`}>
+                  <th className="num" style={{ width: 120 }}>
                     Own rate
-                  </th>
+                  <ColumnTip about="Own rate">{`Usage per ${settingsWord}; blank uses the fleet's ${asText(settings.default_rate || 0)}`}</ColumnTip></th>
                   {fields.map((f) => <th key={f.name} style={{ minWidth: 130 }}>{fieldLabel(f)}</th>)}
                   {showService && <th className="num" style={{ width: 130 }}>In service ({settings.period_label || "periods"})</th>}
                   {repairable && <th className="num" style={{ width: 140 }}>Next service at</th>}
