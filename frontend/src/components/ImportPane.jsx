@@ -92,8 +92,7 @@ export default function ImportPane({
         <div className="import-pane-btns">
           <Button variant="secondary" onClick={close} disabled={f.cancelDisabled}>Cancel</Button>
           {onBack && <Button variant="secondary" onClick={onBack} disabled={busy}>{backLabel}</Button>}
-          <Button variant="primary" onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
-                  title={f.why || undefined}>{busy ? pendingLabel : submitLabel}</Button>
+          <Button variant="primary" onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}>{busy ? pendingLabel : submitLabel}</Button>
         </div>
       </div>
     </TablePane>

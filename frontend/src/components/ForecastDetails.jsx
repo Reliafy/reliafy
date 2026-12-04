@@ -23,6 +23,7 @@ import { LEVEL_TEXT } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
 import Loading from "./ui/Loading.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The one forecast view (Derryn, 23 Nov 2026): a task's or a package's Forecast row opened, and a
 // level's Forecast… (that position and everything inside it), the same component. Choose the basis
@@ -196,7 +197,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
               <thead>
                 <tr>
                   <th scope="col">{d.basis === "hours" ? "Running hours" : GROUP_WORD[d.period] || "Period"}</th>
-                  {cols.map((c) => <th key={c.id} scope="col" className="num" title={c.title}>{c.label}</th>)}
+                  {cols.map((c) => <th key={c.id} scope="col" className="num">{c.label} <ColumnTip about={c.label}>{c.title}</ColumnTip></th>)}
                 </tr>
               </thead>
               <tbody>

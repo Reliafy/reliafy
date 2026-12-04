@@ -1,0 +1,41 @@
+{
+  "disabledTitles": {
+    "components/AvailabilityCompare.jsx": 2,
+    "components/ChatPanel.jsx": 1,
+    "components/DistributionStep.jsx": 4,
+    "components/FailureReportDetail.jsx": 2,
+    "components/FitLifeModel.jsx": 1,
+    "components/LifeModelModal.jsx": 1,
+    "components/PartTypeCell.jsx": 1,
+    "components/PercentField.jsx": 1,
+    "components/PublicRbd.jsx": 1,
+    "components/RbdBand.jsx": 1,
+    "components/RbdCalculator.jsx": 2,
+    "components/RbdCompareDesigns.jsx": 1,
+    "components/RbdCovariateSchedule.jsx": 1,
+    "components/RbdEditor.jsx": 2,
+    "components/RcmStudyWorksheet.jsx": 1,
+    "components/ReadingEditor.jsx": 1,
+    "components/ReadingSummary.jsx": 1,
+    "components/ReportComposer.jsx": 1,
+    "components/TestPlanShared.jsx": 1,
+    "components/model/DownloadPythonItem.jsx": 1,
+    "components/ui/ChoiceChips.jsx": 1,
+    "components/ui/Toast.jsx": 1,
+    "views/DatasetPage.jsx": 1,
+    "views/FaultTreeEditor.jsx": 1,
+    "views/FaultTreeHome.jsx": 1,
+    "views/FleetForecastPage.jsx": 1,
+    "views/OrganisationPage.jsx": 1,
+    "views/RbdHome.jsx": 1,
+    "views/RbdRunsDetail.jsx": 1
+  },
+  "headingTitles": {
+    "components/Calculator.jsx": 1,
+    "components/FmeaPanels.jsx": 3,
+    "components/ForecastDetails.jsx": 2,
+    "components/LsaPanel.jsx": 1,
+    "components/MaintainabilityResult.jsx": 1,
+    "components/MissionBlockGrid.jsx": 1
+  }
+}

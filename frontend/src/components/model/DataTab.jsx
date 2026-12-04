@@ -18,6 +18,7 @@ import { ciPct, levelPct } from "../../levels.js";
 import { unitInText } from "../unitText.js";
 import { fmtP } from "../RegressionChecks.jsx";
 import Loading from "../ui/Loading.jsx";
+import ColumnTip from "../ui/ColumnTip.jsx";
 
 const fmtCi = (ci) => (ci && ci[0] != null && ci[1] != null ? `${formatNumber(ci[0])}–${formatNumber(ci[1])}` : "—");
 const PART = { baseline: "Baseline", coefficients: "Covariate", frailty: "Groups", parameters: "Spline" };
@@ -232,7 +233,7 @@ function Parameters({ result }) {
             <tr>
               <th>Term</th><th className="mf-num">Estimate</th>
               {showRatio && <th className="mf-num">{ratio[0].toUpperCase() + ratio.slice(1)}</th>}
-              {showSe && <th className="mf-num" title="Standard error of the estimate">SE</th>}
+              {showSe && <th className="mf-num">SE <ColumnTip about="SE">Standard error of the estimate</ColumnTip></th>}
               <th className="mf-num">{ciPct(result)} interval</th>{showP && <th className="mf-num">p</th>}
             </tr>
           </thead>
@@ -278,9 +279,9 @@ function Parameters({ result }) {
         <thead>
           <tr>
             <th>Parameter</th><th className="mf-num">{lv.credible ? "Median" : "Estimate"}</th>
-            {showSe && <th className="mf-num" title="Standard error of the estimate">SE</th>}
+            {showSe && <th className="mf-num">SE <ColumnTip about="SE">Standard error of the estimate</ColumnTip></th>}
             <th className="mf-num">{lv.label} interval</th>
-            {showP && <th className="mf-num" title="Wald test that the coefficient is 0 (no effect)">p</th>}
+            {showP && <th className="mf-num">p <ColumnTip about="p">Wald test that the coefficient is 0 (no effect)</ColumnTip></th>}
           </tr>
         </thead>
         <tbody>

@@ -1,5 +1,6 @@
 import { formatPercent } from "../format.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "Where the PFDavg comes from" (#298): each element's share of a safety
 // function's PFDavg and of its dangerous failures, with each common-cause
@@ -30,14 +31,14 @@ export default function RbdSafetyShares({ shares }) {
             <tr>
               <th>Element</th>
               {hasPfd && (
-                <th title="This element's part of the PFDavg, with each common-cause group's on its own row. Redundant channels split the time they are down together. These add up to 100%.">
+                <th>
                   Share of PFDavg
-                </th>
+                <ColumnTip about="Share of PFDavg">This element's part of the PFDavg, with each common-cause group's on its own row. Redundant channels split the time they are down together. These add up to 100%.</ColumnTip></th>
               )}
               {hasFail && (
-                <th title="This element's share of the function's dangerous failures in the long run, with each common-cause group's on its own row. These add up to 100%.">
+                <th>
                   Share of dangerous failures
-                </th>
+                <ColumnTip about="Share of dangerous failures">This element's share of the function's dangerous failures in the long run, with each common-cause group's on its own row. These add up to 100%.</ColumnTip></th>
               )}
             </tr>
           </thead>

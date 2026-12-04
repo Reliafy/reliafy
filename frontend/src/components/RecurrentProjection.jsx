@@ -12,6 +12,7 @@ import Loading from "./ui/Loading.jsx";
 import { formatNumber, formatPlain } from "../format.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 const fmt = (v, d = 4) =>
   v == null || !Number.isFinite(v)
@@ -117,7 +118,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
             <th className="num">Failures</th>
             <th className="num">First{unit ? ` (${String(unit).toLowerCase()})` : ""}</th>
             <th>Fix</th>
-            <th className="num" title="Fix-effectiveness factor: the share of a BD mode's failures the fix removes">FEF</th>
+            <th className="num">FEF <ColumnTip about="FEF">Fix-effectiveness factor: the share of a BD mode's failures the fix removes</ColumnTip></th>
             {result && <th className="num">Intensity</th>}
             {result && <th className="num">After fix</th>}
           </tr>

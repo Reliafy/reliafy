@@ -1,0 +1,8 @@
+/* ColumnTip (ColumnTip.jsx): the Tip's "?" and help line inside a table heading.
+   The disc and the words' look are the Tip's (index.css, field-help); this only
+   places them in a header cell, which is one line, bold and maybe right-aligned. */
+th > button.tip-btn { margin-left: var(--space-1); vertical-align: middle; }
+th > .col-tip-text {
+  margin: var(--space-1) 0 0; min-width: 12em; max-width: 24em; font-weight: 400;
+  white-space: normal; text-align: left; text-transform: none; letter-spacing: normal;
+}

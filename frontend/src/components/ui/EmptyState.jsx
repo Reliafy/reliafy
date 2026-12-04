@@ -18,7 +18,7 @@ import "./EmptyState.css";
 //     children anything more (a short list, a small form), after the line;
 //              plain text here is drawn as the line
 //     actions  [{id, label, onSelect, primary?, disabled?, reason?}]: buttons,
-//              at most one primary; a disabled one keeps its reason as tooltip
+//              at most one primary; a disabled one shows its reason beside it
 //     action   ready-made controls for the same row (a Link, a menu button)
 //     none     the words in place of the buttons when nothing can be added here
 //     guide    a guide's slug, for "Read the guide" (or help: {walkthrough?, guide?}
@@ -67,7 +67,7 @@ export default function EmptyState({
         <div className="empty-state-actions">
           {actions.map((a) => (
             <Button key={a.id} variant={a.primary ? "primary" : "secondary"} disabled={!!a.disabled}
-                    title={a.disabled ? a.reason : undefined} onClick={a.onSelect}>{a.label}</Button>
+                    reason={a.reason} onClick={a.onSelect}>{a.label}</Button>
           ))}
           {action}
           {!actions.length && !action && none && <span className="empty-state-none">{none}</span>}

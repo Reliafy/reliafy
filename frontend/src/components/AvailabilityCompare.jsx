@@ -11,6 +11,8 @@ import ProTag from "./ProTag.jsx";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
+import Reason from "./ui/Reason.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -206,10 +208,11 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
             className="link"
             onClick={duplicate}
             disabled={!rbdId || copying}
-            title={rbdId ? "Save a copy of this diagram as it is now and open it" : "Save this diagram first"}
+            title={rbdId ? "Save a copy of this diagram as it is now and open it" : undefined}
           >
             {copying ? "Duplicating…" : "Duplicate and change one thing →"}
           </button>
+          {!rbdId && <> <Reason>Save this diagram first</Reason></>}
         </p>
       )}
       {needsPro && (
@@ -240,10 +243,10 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
                 <thead>
                   <tr>
                     <th>Design</th>
-                    {longRun && <th title="Exact long-run (steady-state) value">{q.longRun}</th>}
-                    <th title={`${diff.method === "exact" ? "Exact" : "Simulated"} mean over ${windowText} from new`}>
+                    {longRun && <th>{q.longRun} <ColumnTip about={q.longRun}>Exact long-run (steady-state) value</ColumnTip></th>}
+                    <th>
                       {q.key === "cost" ? `Owning it for ${windowText}` : `Over ${windowText}`}
-                    </th>
+                    <ColumnTip about={q.key === "cost" ? `Owning it for ${windowText}` : `Over ${windowText}`}>{`${diff.method === "exact" ? "Exact" : "Simulated"} mean over ${windowText} from new`}</ColumnTip></th>
                   </tr>
                 </thead>
                 <tbody>

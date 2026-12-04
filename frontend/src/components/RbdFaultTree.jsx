@@ -17,6 +17,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The RBD builder's "Fault tree" tab (#101): a read-only view of the diagram's
 // failure logic. The server converts the diagram with RePyability's
@@ -428,9 +429,9 @@ export function CutSetTable({ result }) {
               <tr>
                 <th>#</th>
                 <th className="lbl">Cut set (these fail together)</th>
-                <th title="Number of basic events in the cut set">Order</th>
-                <th title="Probability that every event in the cut set has occurred">Probability</th>
-                <th title="The cut set's probability on its own as a share of the top event probability. Cut sets overlap, so these shares don't add up to 100%.">Share of top event</th>
+                <th>Order <ColumnTip about="Order">Number of basic events in the cut set</ColumnTip></th>
+                <th>Probability <ColumnTip about="Probability">Probability that every event in the cut set has occurred</ColumnTip></th>
+                <th>Share of top event <ColumnTip about="Share of top event">The cut set's probability on its own as a share of the top event probability. Cut sets overlap, so these shares don't add up to 100%.</ColumnTip></th>
               </tr>
             </thead>
             <tbody>
@@ -551,11 +552,11 @@ export function ImportanceTable({ result }) {
           <thead>
             <tr>
               <th>Basic event</th>
-              <th title="Probability that the event has occurred">P(event)</th>
+              <th>P(event) <ColumnTip about="P(event)">Probability that the event has occurred</ColumnTip></th>
               {IMP_COLS.map((c) => (
-                <th key={c.key} title={c.help + (c.key === "fussell_vesely" && fvPartial ? " (from the cut sets listed above; there are too many to use them all)" : "")}>
+                <th key={c.key}>
                   {c.label}{c.key === "fussell_vesely" && fvPartial ? "*" : ""}
-                </th>
+                <ColumnTip about={c.label}>{c.help + (c.key === "fussell_vesely" && fvPartial ? " (from the cut sets listed above; there are too many to use them all)" : "")}</ColumnTip></th>
               ))}
             </tr>
           </thead>

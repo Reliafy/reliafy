@@ -58,8 +58,8 @@ function Actions({ rec, inline = false }) {
   const why = [...new Set([whyModel, whyPrior].filter(Boolean))];
   const buttons = (
     <span className="lib-actions">
-      <button type="button" className="secondary sm" disabled={!!whyModel} title={whyModel || undefined} onClick={() => setOpen("model")}>Use as a model…</button>
-      <button type="button" className="secondary sm" disabled={!!whyPrior} title={whyPrior || undefined} onClick={() => setOpen("prior")}>Use as a prior…</button>
+      <button type="button" className="secondary sm" disabled={!!whyModel} onClick={() => setOpen("model")}>Use as a model…</button>
+      <button type="button" className="secondary sm" disabled={!!whyPrior} onClick={() => setOpen("prior")}>Use as a prior…</button>
       {open === "model" && <UseAsModelDialog record={rec} onClose={() => setOpen(null)} />}
       {open === "prior" && <UseAsPriorDialog record={rec} onClose={() => setOpen(null)} />}
     </span>

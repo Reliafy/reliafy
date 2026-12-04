@@ -11,6 +11,7 @@ import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "What to improve" on a repairable diagram's availability results (#225):
 // every lever RePyability exposes (a block's mean life and repair time, its
@@ -336,27 +337,31 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                 <th className="rbd-improve-rank">#</th>
                 <th className="lbl">Lever and change</th>
                 {safety ? (
-                  <th title={`Change in the average probability of failure on demand (PFD = 1 − availability; lower is better). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}>
+                  <th>
                     <span className="rbd-improve-wide">{data.of === "window" ? "Mean PFD change" : "PFDavg change"}</span>
                     <span className="rbd-improve-narrow">PFD</span>
+                    <ColumnTip about="PFD change">{`Change in the average probability of failure on demand (PFD = 1 − availability; lower is better). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
                   </th>
                 ) : (
-                  <th title={`Change in availability, in percentage points (pp). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}>
+                  <th>
                     <span className="rbd-improve-wide">Availability (pp)</span>
                     <span className="rbd-improve-narrow">Avail. (pp)</span>
+                    <ColumnTip about="Availability change">{`Change in availability, in percentage points (pp). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
                   </th>
                 )}
                 {priced && (
-                  <th title={`Change in the running cost per unit time (${per(unit)})`}>
+                  <th>
                     <span className="rbd-improve-wide">Cost {per(unit)}</span>
                     <span className="rbd-improve-narrow">Cost</span>
+                    <ColumnTip about="Cost change">{`Change in the running cost per unit time (${per(unit)})`}</ColumnTip>
                   </th>
                 )}
-                {editCosts && <th title="What making this change would cost you">Cost to change ({workspaceCurrency()})</th>}
+                {editCosts && <th>Cost to change ({workspaceCurrency()}) <ColumnTip about="Cost to change">What making this change would cost you</ColumnTip></th>}
                 {withCosts && (
-                  <th title={rankBy === "cost" ? "Running cost saved per unit time, for every 1,000 spent"
-                    : safety ? "PFDavg removed for every 1,000 spent" : "Availability points gained for every 1,000 spent"}>
+                  <th>
                     Per {prefixCurrency("1,000")} spent
+                    <ColumnTip about="Per 1,000 spent">{rankBy === "cost" ? "Running cost saved per unit time, for every 1,000 spent"
+                      : safety ? "PFDavg removed for every 1,000 spent" : "Availability points gained for every 1,000 spent"}</ColumnTip>
                   </th>
                 )}
               </tr>

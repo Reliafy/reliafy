@@ -14,6 +14,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The Calculator tab of a network diagram (#160): an undirected network's
 // two-terminal reliability. The terminals are chosen here (Input and Output
@@ -151,7 +152,7 @@ function NetworkAnswer({ result, unit, name, dim }) {
               <thead>
                 <tr>
                   <th>Block</th>
-                  <th title="Birnbaum importance: how much the connection's reliability rises if this block never fails, against if it has failed">Importance</th>
+                  <th>Importance <ColumnTip about="Importance">Birnbaum importance: how much the connection's reliability rises if this block never fails, against if it has failed</ColumnTip></th>
                   <th>Its own reliability</th>
                 </tr>
               </thead>

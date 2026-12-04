@@ -62,6 +62,7 @@ Change a value there, never in a table's own rule. Every rule is written with `:
 - Units under the heading, not in every cell.
 - A cell with nothing to show is a dash with why in its tooltip, never a made-up value.
 - Status in a cell is a `Chip`.
+- **A column's help is a `ColumnTip`** after the heading's words (`<th>Order <ColumnTip about="Order">Number of basic events in the cut set</ColumnTip></th>`): the "?" `Tip`, its words on press. Never a `title` on the `<th>`, which a phone and a keyboard never show. A `title` on a heading is only for a heading cut short or shortened (the whole name). See `ColumnTip.md`.
 - On a phone a wide table scrolls inside its card (`table-scroll`, `maint-scroll` or `ScrollCue`); the page never scrolls sideways.
 
 ## Don't

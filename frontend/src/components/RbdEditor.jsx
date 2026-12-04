@@ -2194,9 +2194,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           <>
             {inPlace.name && <p className="rbd-menu-note text-muted xs">Next to {inPlace.name}:</p>}
             {inPlace.items.map((i) => (
-              <button key={i.key} className="ovm-item" disabled={!!i.reason} title={i.reason || i.title || undefined}
+              <button key={i.key} className="ovm-item" disabled={!!i.reason} title={i.reason ? undefined : i.title || undefined}
                       onClick={() => addInPlace(i.key)}>
                 {i.label}
+                {i.reason && <span className="ovm-why">{i.reason}</span>}
               </button>
             ))}
             <div className="rbd-menu-sep" role="separator" />
@@ -2224,10 +2225,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           </button>
         )}
         {/* On a repairable diagram these are shown greyed, with why, rather than vanishing. */}
+        {repairable && <p className="rbd-menu-note text-muted xs">{REPAIRABLE_GREYED}</p>}
         {[["loadshare", "Load-sharing"], ["series", "Series (n identical)"], ["parallel", "Parallel (n identical)"],
           ["subsystem", "Sub-system"]].filter(([kind]) => !(repairable && kind === "parallel")).map(([kind, text]) => (
           <button key={kind} className="ovm-item" disabled={repairable}
-                  title={repairable ? REPAIRABLE_GREYED : undefined}
                   onClick={() => (BLOCK_TYPES[kind]?.count ? askCount(kind)
                     : placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`))}>
             {BLOCK_TYPES[kind]?.count ? `${text}…` : text}

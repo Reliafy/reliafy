@@ -29,6 +29,7 @@ import { startChanceValue, startPctError } from "../rbdStartChance.js";
 import { CountField, countError } from "./CountModal.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
 import { singular } from "../paramLabels.js";
+import Reason from "./ui/Reason.jsx";
 
 // "Mean 13.6 h · median 12 h" under a model's inputs, so what the parameters
 // mean is visible as they're typed (#299): SurPyval's mean and median.
@@ -226,11 +227,13 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         {planLines.join(" · ")}
       </p>
       {onEditPlan ? (
-        <button type="button" className="secondary sm" onClick={editPlan} disabled={!valid}
-                title={valid ? "Save this block and edit its planned work and how much of the time it runs in the Maintenance plan, under the diagram"
-                  : "Finish the block first (it needs a failure model and a repair time)"}>
-          Edit in the plan
-        </button>
+        <div>
+          <button type="button" className="secondary sm" onClick={editPlan} disabled={!valid}
+                  title={valid ? "Save this block and edit its planned work and how much of the time it runs in the Maintenance plan, under the diagram" : undefined}>
+            Edit in the plan
+          </button>
+          {!valid && <Reason under>Finish the block first (it needs a failure model and a repair time)</Reason>}
+        </div>
       ) : (
         <p className="text-muted sm">Set in the diagram’s Maintenance plan.</p>
       )}

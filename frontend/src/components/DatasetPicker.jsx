@@ -77,7 +77,6 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
                       aria-checked={on}
                       className={"dsp-row" + (on ? " on" : "") + (reason ? " off" : "")}
                       disabled={disabled || !!reason}
-                      title={reason || undefined}
                       onClick={() => onPick(d)}
                     >
                       <span className="dsp-name">{shownName(d)}</span>

@@ -6,6 +6,7 @@ import {
   paretoBars,
 } from "../predictions.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // A reliability prediction's results (backend/services/reliability_prediction.py:
 // compute): the answer first, the Pareto, the rate per assembly, every line,
@@ -143,9 +144,9 @@ export default function PredictionResult({ results, name = "Reliability predicti
             <thead>
               <tr>
                 <th>Part</th><th>Assembly</th><th className="num">Qty</th><th>Handbook part type</th>
-                <th className="num" title="The handbook's base failure rate for the part type (λb), or its parts-count generic rate for the environment (λg, environment included), per million hours">Base rate<span className="th-unit">λb or λg, per million hours</span></th>
-                <th className="num" title="The handbook's factor for the environment">Environment<span className="th-unit">πE</span></th>
-                <th className="num" title="The quality factor: the line's, else the part type's default grade (1, or the lowest grade for a parts-count type)">Quality<span className="th-unit">πQ</span></th>
+                <th className="num">Base rate <ColumnTip about="Base rate">The handbook's base failure rate for the part type (λb), or its parts-count generic rate for the environment (λg, environment included), per million hours</ColumnTip><span className="th-unit">λb or λg, per million hours</span></th>
+                <th className="num">Environment <ColumnTip about="Environment">The handbook's factor for the environment</ColumnTip><span className="th-unit">πE</span></th>
+                <th className="num">Quality <ColumnTip about="Quality">The quality factor: the line's, else the part type's default grade (1, or the lowest grade for a parts-count type)</ColumnTip><span className="th-unit">πQ</span></th>
                 <th className="num">Failure rate<span className="th-unit">per million hours</span></th><th className="num">Share</th>
               </tr>
             </thead>

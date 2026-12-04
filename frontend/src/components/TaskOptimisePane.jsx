@@ -20,6 +20,7 @@ import Chip from "./ui/Chip.jsx";
 import "./TaskOptimisePane.css";
 import { roundSig } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // Optimise… on a maintenance task, in the Explorer's table area beside the tree (the Maintenance
 // tab's task row ⋯, and the task's panel; Derryn, 22 Nov 2026: "an 'optimise' option for a task").
@@ -235,10 +236,11 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
       {row.use && (
         <div className="to-use">
           <button type="button" className={many ? "secondary" : undefined} onClick={use} disabled={!!busy || dirty}
-                  aria-busy={busy === "use" || undefined} title={dirty ? "Work it out again first" : undefined}>
+                  aria-busy={busy === "use" || undefined}>
             {busy === "use" ? "Saving…" : useLabel(row.use)}
           </button>
-          <span className="text-muted sm">Sets the task&apos;s interval and saves this as the failure mode&apos;s evidence.</span>
+          {dirty ? <Reason>Work it out again first</Reason>
+            : <span className="text-muted sm">Sets the task&apos;s interval and saves this as the failure mode&apos;s evidence.</span>}
         </div>
       )}
       {said && <p className="to-said" role="status">✓ {said}</p>}

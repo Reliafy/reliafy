@@ -141,7 +141,7 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
              <Panel.Footer status={blocked ? "Fix the phases listed above to save them." : null}
                            danger={initial?.length ? { label: "Remove the phases", onClick: removeAll } : null}>
                <Button variant="secondary" onClick={close}>Cancel</Button>
-               <Button onClick={submit} disabled={blocked} title={blocked ? "Fix the phases listed above to save them." : undefined}>Save phases</Button>
+               <Button onClick={submit} disabled={blocked}>Save phases</Button>
              </Panel.Footer>
            )}>
       <p className="text-muted m-0">

@@ -15,6 +15,7 @@ import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { ProLink } from "../components/ui/ProPrompt.jsx";
+import Reason from "../components/ui/Reason.jsx";
 
 const MAX_COMPARE = 6;
 const PURPOSE = "Availability simulations from the app and your connectors.";
@@ -59,10 +60,12 @@ export default function RbdRuns() {
   const compare = () => navigate(`/systems/runs/compare?ids=${picked.join(",")}`);
   // Secondary: it acts on the ticked rows, so it isn't the page's next step.
   const compareButton = (
-    <button type="button" className="secondary" disabled={picked.length < 2} onClick={compare}
-            title={picked.length < 2 ? "Tick two or more finished runs" : undefined}>
-      Compare{picked.length >= 2 ? ` ${picked.length} runs` : ""}
-    </button>
+    <>
+      {picked.length < 2 && <Reason>Tick two or more finished runs</Reason>}
+      <button type="button" className="secondary" disabled={picked.length < 2} onClick={compare}>
+        Compare{picked.length >= 2 ? ` ${picked.length} runs` : ""}
+      </button>
+    </>
   );
 
   return (

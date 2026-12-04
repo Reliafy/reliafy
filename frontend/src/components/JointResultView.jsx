@@ -200,8 +200,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
                       onChange={(e) => setEntered({ ...entered, readings: e.target.value })} />
           </Field>
           <div>
-            <button type="button" onClick={onPredict} disabled={busy || !modelId}
-                    title={modelId ? undefined : SIGN_IN}>{busy ? "Working…" : "Predict"}</button>
+            <button type="button" onClick={onPredict} disabled={busy || !modelId}>{busy ? "Working…" : "Predict"}</button>
           </div>
           {!modelId && <p className="text-muted m-0">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}

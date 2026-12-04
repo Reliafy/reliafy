@@ -11,7 +11,7 @@ A row of mutually exclusive options: sans, sentence case, the chosen option tint
 - `size` — "sm" for the compact size inside cards and toolbars.
 - `stack` — one option per row, across its column: for a column too narrow to hold the options on one line (the model Calculator's rail). See "When the options don't fit".
 - `iconOnly` — show only the icons: each option's label becomes its accessible name and tooltip. Only where every option has an icon that's clear on its own and the space is truly short; words are the default (the Explorer's Positions · Locations · Classes keeps its words).
-- `disabled` — `true`, or a sentence saying why: the control stays on show, greyed, the chosen option still marked, the sentence as its tooltip, and every choice refused (the Explorer's arrangement on the RCM tab).
+- `disabled` — `true`, or a sentence saying why: the control stays on show, greyed, the chosen option still marked, the sentence beside it as a muted line (`Reason`), and every choice refused (the Explorer's arrangement on the RCM tab).
 
 ## Keyboard and screen readers
 

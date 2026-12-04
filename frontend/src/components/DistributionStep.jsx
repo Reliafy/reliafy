@@ -6,6 +6,7 @@ import { CRITERION_CHOICES, CRITERION_HELP, FRAILTY_FAMILIES, MORE_DESCRIPTIONS,
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { paramLabel } from "../paramLabels.js";
+import Reason from "./ui/Reason.jsx";
 // Short blurbs shown under the dropdown for context (keyed by distribution id).
 const DESCRIPTIONS = {
   best: "Fits every distribution and keeps the winner on the score you choose (AIC unless changed) — let the data decide.",
@@ -234,7 +235,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
       {value === "best" && (
         <Checkbox
           className="fitopts-row fitopts-mixtures"
-          title={mixturesBlocked || OPTION_HELP.include_mixtures}
+          title={OPTION_HELP.include_mixtures}
           checked={!!opts.include_mixtures}
           disabled={!!mixturesBlocked && !opts.include_mixtures}
           onChange={(e) => setOpt("include_mixtures", e.target.checked)}
@@ -337,24 +338,24 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                 )}
                 <Checkbox
                   className="fitopts-row"
-                  title={zilfpBlocked || OPTION_HELP.lfp}
+                  title={OPTION_HELP.lfp}
                   checked={!!opts.lfp}
                   disabled={isMixture || mixturesOn || Boolean(zilfpBlocked)}
                   onChange={(e) => setOpt("lfp", e.target.checked)}
-                  label={<span><b>Limited failure population</b> — a fraction p never fails</span>}
+                  label={<span><b>Limited failure population</b> — a fraction p never fails<Reason under>{zilfpBlocked}</Reason></span>}
                 />
                 <Checkbox
                   className="fitopts-row"
-                  title={ziBlocked || OPTION_HELP.zi}
+                  title={OPTION_HELP.zi}
                   checked={!!opts.zi}
                   disabled={isMixture || mixturesOn || Boolean(ziBlocked)}
                   onChange={(e) => setOpt("zi", e.target.checked)}
-                  label={<span><b>Zero-inflated</b> — a fraction f₀ failed at t = 0</span>}
+                  label={<span><b>Zero-inflated</b> — a fraction f₀ failed at t = 0<Reason under>{ziBlocked}</Reason></span>}
                 />
               </Field>
 
               {!isMixture && (selected.params || []).length > 0 && (
-                <Field as="fieldset" className="fitopts-fixed" title={fixedBlocked || undefined}
+                <Field as="fieldset" className="fitopts-fixed"
                        label="Fix parameters (optional)"
                        help="A fixed parameter is held at the given value while the rest are estimated — e.g. fix β = 2 for a known wear-out slope.">
                   <div className="fitopts-fixed-row">
@@ -366,12 +367,12 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                           placeholder="free"
                           value={opts.fixed?.[p] ?? ""}
                           disabled={!!fixedBlocked}
-                          title={fixedBlocked || undefined}
                           onChange={(e) => setFixed(p, e.target.value)}
                         />
                       </Field>
                     ))}
                   </div>
+                  <Reason under>{fixedBlocked}</Reason>
                 </Field>
               )}
             </div>

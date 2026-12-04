@@ -50,6 +50,7 @@ import { datasetReading, detailColumns, fitFromReading, pastedReading, readingIs
 
 import { formatDecimals } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
+import Reason from "./ui/Reason.jsx";
 // The steps shown (``n``: the flow's own step; 2, the old column step, is gone:
 // a dataset's reading says which column is which).
 const STEPS = [{ n: 1, label: "Source" }, { n: 3, label: "Model" }, { n: 4, label: "Result" }];
@@ -700,8 +701,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         {source === "saved" ? (
           <>
             {!picked && !loading && <InlineError as="span" warning className="ds-next-why">Pick a dataset first.</InlineError>}
-            <button data-wt="fit-source-next" onClick={useSaved} disabled={!picked?.detail || loading}
-                    title={picked ? undefined : "Pick a dataset first"}>
+            <button data-wt="fit-source-next" onClick={useSaved} disabled={!picked?.detail || loading}>
               Next
             </button>
           </>
@@ -721,12 +721,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         <button className="secondary" onClick={goBack} disabled={loading || rd.saving}>Back</button>
         {!rd.editing && fitWhy && <InlineError as="span" warning className="ds-next-why">{fitWhy}</InlineError>}
         {rd.editing ? null : bayes ? (
-          <button data-wt="fit-run" onClick={onFit} disabled={loading || !!priorWanting || !mappingValid} title={priorWanting || undefined}>
+          <button data-wt="fit-run" onClick={onFit} disabled={loading || !!priorWanting || !mappingValid}>
             {loading ? "Fitting: about 10 seconds…" : "Fit with the prior"}
           </button>
         ) : (
-          <button data-wt="fit-run" onClick={onFit} disabled={!distribution || loading || !mappingValid || !!groupProblem(selectedOpt, group)}
-                  title={groupProblem(selectedOpt, group) || undefined}>
+          <button data-wt="fit-run" onClick={onFit} disabled={!distribution || loading || !mappingValid || !!groupProblem(selectedOpt, group)}>
             {loading ? "Fitting…" : `Fit ${distName}`}
           </button>
         )}
@@ -1090,10 +1089,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 onChange={(e) => typeName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && onSave()}
               />
-              <button type="button" onClick={onSave} disabled={!name.trim() || saving}
-                      title={name.trim() ? undefined : "Name the model beside Save first"}>
+              <button type="button" onClick={onSave} disabled={!name.trim() || saving}>
                 {saving ? "Saving…" : file ? "Save this model and its data" : "Save this model"}
               </button>
+              {!name.trim() && <Reason>Name the model beside Save first</Reason>}
             </div>
           </div>
           {priorResult ? (

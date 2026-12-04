@@ -5,7 +5,8 @@ The one "?" tip, and the rule for hover text. A few words of guidance behind a s
 ## Use
 
 - `Section` and `Panel.Section` draw it for their `tip` prop; that's the usual way to get one. Write `tip="…"` on the section, not your own "?".
-- Anywhere else (a column heading's help, a control's guidance), use the parts directly:
+- **A column heading's help** is `ColumnTip` (`components/ColumnTip.md`), which is this Tip inside a `<th>`.
+- Anywhere else (a control's guidance), use the parts directly:
 
 ```jsx
 import { TipButton, TipText, useTip } from "./ui/Tip.jsx";
@@ -34,9 +35,9 @@ const tip = useTip();
 
 Hover text is invisible on a phone and to the keyboard, so it never carries something the user needs (`consolidation.md`, job 34):
 
-- **A greyed control's reason** is a muted line beside the control (like `FormModal`'s `missing`: "Choose a model first."), not a `title` on the disabled button.
-- **A column's help** is a `Tip` by its heading, not a `title` on the `<th>`.
-- **`title` is for text cut short** (an ellipsis shows the whole name on hover) and as a second copy of words already on screen (a `Tip`'s own words, a segment's longer label).
-- About 530 meaningful `title`s are still in the app (159 spans, 132 buttons, 94 column headers, 83 chips); they move to the rule as files are touched.
+- **A greyed control's reason** is a muted line beside the control: `Reason`, or `Button`'s `reason` (`components/Reason.md`), like `FormModal`'s `missing`: "Choose a model first." Not a `title` on the disabled button.
+- **A column's help** is a `ColumnTip` by its heading, not a `title` on the `<th>`.
+- **`title` is for text cut short** (an ellipsis shows the whole name on hover), on an icon-only button beside its `aria-label`, and as a second copy of words already on screen (a `Tip`'s own words, a segment's longer label).
+- `reasonGuard.test.js` counts what's left per file: greyed controls with a `title` (36 left, from 75) and headings with one (9 left, all whole names of short headings, from 95). About 400 other meaningful `title`s (on spans, chips and enabled buttons) move to the rule as files are touched.
 
 Source: `frontend/src/components/ui/Tip.jsx`; styles `button.tip-btn` in `frontend/src/index.css`. Retired: `psec-tip` (Section's own) and `pnl-sec-tip` (Panel's own, which had no border and no open state).

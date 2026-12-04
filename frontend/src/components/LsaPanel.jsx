@@ -46,6 +46,8 @@ import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import Reason from "./ui/Reason.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The LSA tab of the Explorer's panel (Assets › Explorer, ?tab=lsa; it was the
 // Packages tab, and ?tab=packages still opens it. Derryn, 8–9 Nov 2026: the
@@ -912,11 +914,12 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
                   const dir = at >= 0 ? tq.sort[at].dir : 0;
                   return (
                     <th key={c.id} scope="col" aria-sort={dir ? (dir < 0 ? "descending" : "ascending") : "none"}
-                        title={c.title ? `${c.label}: ${c.title}` : c.label}>
+                        title={c.label}>
                       <button type="button" className="rw-hs" onClick={(e) => tq.setSort(nextSort(tq.sort, c.id, e.shiftKey))}
                               aria-label={`${c.label}: sort (Shift-click to add it as a second sort)`}>
                         {c.label}{dir ? <span className="tt-sortarrow" aria-hidden="true">{dir < 0 ? " ▼" : " ▲"}{tq.sort.length > 1 ? at + 1 : ""}</span> : null}
                       </button>
+                      <ColumnTip about={c.label}>{c.title}</ColumnTip>
                     </th>
                   );
                 })}
@@ -970,10 +973,10 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
       {!plain && picked.size > 0 && (
         <div className="pk-actions" role="region" aria-label="Selected tasks">
           <span className="pk-actions-n">{plural(picked.size, "task")} selected</span>
-          <button type="button" className="link" disabled={!free.length} onClick={() => setModal("package")}
-                  title={free.length ? undefined : "They're all in a package already"}>Package selected…</button>
+          <button type="button" className="link" disabled={!free.length} onClick={() => setModal("package")}>Package selected…</button>
           <button type="button" className="link" disabled={!free.length} onClick={() => setModal("add-to")}>Add to a package…</button>
           <button type="button" className="link" onClick={() => setPicked(new Set())}>Clear</button>
+          {!free.length && <Reason>They're all in a package already</Reason>}
           <Rollup rollup={lsaRollup(chosen)} title="To bring" labourLabel="Labour per visit" />
           {inOne.length > 0 && <span className="text-muted pk-actions-note">{plural(inOne.length, "task")} already in a package stay{inOne.length === 1 ? "s" : ""} there.</span>}
         </div>

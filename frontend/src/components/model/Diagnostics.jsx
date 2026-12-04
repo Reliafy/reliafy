@@ -23,6 +23,7 @@ import { countsSummary, curveSummary, hazardShape, oddUnits, ppSummary } from ".
 import { unitInText } from "../unitText.js";
 import { levelPct } from "../../levels.js";
 import { valueAxisTitle } from "../../lifeData.js";
+import ColumnTip from "../ui/ColumnTip.jsx";
 
 const fmt5 = (v) => formatNumber(v, { sig: 5 });
 const tAxis = (unit) => ({ title: { text: valueAxisTitle(unit) }, rangemode: "tozero" });
@@ -132,8 +133,8 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                )}>
       {rows.length > 0 && (
         <table className="table table-compact table-numbers">
-          <thead><tr><th>Model</th>{showParams && <th title="Number of parameters">k</th>}<th>Δ{label}</th><th className="lbl">Verdict</th>
-            {hasAd && <th title="Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.">A-D</th>}</tr></thead>
+          <thead><tr><th>Model</th>{showParams && <th>k <ColumnTip about="k">Number of parameters</ColumnTip></th>}<th>Δ{label}</th><th className="lbl">Verdict</th>
+            {hasAd && <th>A-D <ColumnTip about="A-D">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}</tr></thead>
           <tbody>
             {rows.map((r) => {
               const pick = onPick && !r.current && r.id !== "self" && !String(r.id).includes(":");

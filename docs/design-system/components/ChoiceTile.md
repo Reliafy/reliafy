@@ -4,7 +4,7 @@ One of a few large choices, each a tile with a title and a line saying what it m
 
 ## Props
 
-- `options` — `[{value, title, body?, badge?, disabled?, reason?}]`. `body` is the line under the title (beside it at `size="sm"`); `badge` a node after the title (a `Chip`, such as "Primary" or "Suggested"); `reason` the tooltip of a disabled tile.
+- `options` — `[{value, title, body?, badge?, disabled?, reason?}]`. `body` is the line under the title (beside it at `size="sm"`); `badge` a node after the title (a `Chip`, such as "Primary" or "Suggested"); `reason` why a disabled tile can't be chosen, shown in the tile as a muted line (`Reason`).
 - `groups` — instead of `options`: `[{title, options}]`, a heading over each (where the choices come from).
 - `value`, `onChange(value)` — the chosen value, `null` for none. With `multiple`, an array and the new array, in the order picked (the first is the primary).
 - `label` — the group's accessible name; or `labelledBy`, the id of a visible heading.

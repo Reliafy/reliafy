@@ -15,7 +15,9 @@ The app's buttons: a bare `<button>` is the primary style; the other variants ar
 
 ## Props
 
-`variant` ("primary" | "secondary" | "ghost" | "danger" | "link"), `size` ("sm"), `className`, `type` (default "button"), and any `<button>` attribute.
+`variant` ("primary" | "secondary" | "ghost" | "danger" | "link"), `size` ("sm"), `className`, `type` (default "button"), `reason`, and any `<button>` attribute.
+
+- **`reason`** — why the button is greyed. While it's `disabled`, the words show beside it as a muted line (`Reason`, `components/Reason.md`), tied to it with `aria-describedby`; enabled, nothing shows. `<Button disabled={!picked} reason="Pick a dataset first">Fit</Button>`.
 
 ## Heights, as they are
 
@@ -45,5 +47,6 @@ A `<button>` that is a button for the keyboard and screen readers but draws noth
 - One primary per view; if there are two candidates, one of them is secondary.
 - Labels are verbs in sentence case ("Fit a model", "Compare fits"); "…" when it opens a step that asks for more.
 - Icons inside are `icon-md` (16px), `icon-sm` (14px) with `sm`.
+- **A greyed button says why on the page** (`reason`, or a `Reason` beside a plain `<button>`), never only in `title`: a phone and a keyboard never see a hover title. `title` stays on an icon-only button beside its `aria-label` (a shortcut, "Undo (Ctrl+Z)"). `reasonGuard.test.js` counts what's left per file.
 
 Source: `frontend/src/components/ui/Button.jsx`; styles in `frontend/src/index.css` (the `button` rules, `button:where(.plain)`).

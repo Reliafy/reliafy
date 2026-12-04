@@ -19,6 +19,7 @@ import { csvFileName } from "../csv.js";
 import { paramsCsvRows } from "../modelCsv.js";
 import { intervalLevel } from "../modelFrame.js";
 import Callout from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The side panel beside a fitted life distribution's plot (#311): its
 // parameters by their plain names with their intervals, the data, and a quiet
@@ -217,10 +218,10 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
         <table className="table table-compact table-numbers">
           <thead>
             <tr>
-              <th>{nameHeading}</th><th title="Number of parameters fitted">Parameters</th><th>{label}</th>
+              <th>{nameHeading}</th><th>Parameters <ColumnTip about="Parameters">Number of parameters fitted</ColumnTip></th><th>{label}</th>
               <th>Δ{label}</th><th className="lbl">Verdict</th>
-              {columns.map((c) => <th key={c.key} title={c.title}>{c.label}</th>)}
-              {hasAd && <th title="Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.">Anderson-Darling</th>}
+              {columns.map((c) => <th key={c.key}>{c.label} <ColumnTip about={c.label}>{c.title}</ColumnTip></th>)}
+              {hasAd && <th>Anderson-Darling <ColumnTip about="Anderson-Darling">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}
             </tr>
           </thead>
           <tbody>

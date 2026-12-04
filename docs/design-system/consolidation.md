@@ -301,9 +301,11 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 
 ### 34. Reasons that only show on hover: `in progress` (branch `ds/visible-reasons`) (review job 8)
 
-- **Rule (default), written in [`components/Tip.md`](components/Tip.md):** a greyed control's reason is a muted line beside it (like `FormModal`'s `missing`); a column's help is the "?" `Tip`; `title` is only for text cut short.
-- **Move:** about 530 meaningful `title` attributes (159 spans, 132 buttons, 94 column headers, 83 chips), about 100 of them a greyed control's reason, which a phone or a keyboard never shows.
-- **Size:** large (start with 2 PRs: the greyed controls, then the column headers).
+- **Rule (default), written in [`components/Tip.md`](components/Tip.md) and the README's Tooltips:** a greyed control's reason is a muted line beside it, [`Reason`](components/Reason.md) or `Button`'s `reason` (like `FormModal`'s `missing`); a column's help is [`ColumnTip`](components/ColumnTip.md), the "?" `Tip` in the heading; `title` is only for text cut short and icon-only buttons.
+- **Done (December 2026):** greyed controls with a reason only in `title` 75 → 36 (the rest are mostly descriptions on buttons that are sometimes busy, icon-only buttons and cells of dense tables); shared parts say why on the page (`EmptyState` actions, `ChoiceTile`, `SegmentedControl`, the tree's add row; `FormModal`, `ImportPane` and the refit pane no longer repeat their note as a title); column headings with a `title` 95 → 9 (the 9 left are whole names of shortened headings).
+- **Guard:** `frontend/src/components/reasonGuard.test.js` (`reasonGuard.baseline.json`, shrink only).
+- **Left:** about 400 meaningful `title`s on spans, chips and enabled buttons; reasons inside dense table cells (the LSA tick box, an RBD design row's "must work", a prediction line's own rate) and on icon-only buttons, which need a per-table answer.
+- **Size:** large (one PR so far).
 
 ### 35. Tabs and tool pages: where things go: `in progress` (rule written; branch `ds/docs-plain-tabs`) (review job 9)
 

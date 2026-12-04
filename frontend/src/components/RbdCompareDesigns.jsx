@@ -7,6 +7,8 @@ import { bestOf, designRow, unitClash } from "../rbdCompareDesigns.js";
 import { unitInText } from "./unitText.js";
 import { formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import Reason from "./ui/Reason.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "Compare with other designs" on a non-repairable diagram's Calculator
 // results: this diagram (as it is in the builder) beside up to four saved
@@ -97,10 +99,10 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
         <button type="button" className="secondary" onClick={add} disabled={!pick || chosen.length >= MAX_OTHERS}>
           Add
         </button>
-        <button type="button" onClick={run} disabled={!chosen.length || !hasT || busy}
-                title={hasT ? undefined : "Type a time in Evaluate at t first"}>
+        <button type="button" onClick={run} disabled={!chosen.length || !hasT || busy}>
           {busy ? "Comparing…" : "Compare"}
         </button>
+        {!hasT && <Reason>Type a time in Evaluate at t first</Reason>}
       </div>
       {chosen.length > 0 && (
         <ul className="rbd-compare-chosen">
@@ -132,11 +134,11 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
               <thead>
                 <tr>
                   <th>Design</th>
-                  <th title="System reliability over the time asked about">R({timeInWords(time, unit)})</th>
+                  <th>R({timeInWords(time, unit)}) <ColumnTip about="R">System reliability over the time asked about</ColumnTip></th>
                   <th>MTTF{u}</th>
                   <th>B10{u}</th>
                   <th>B50{u}</th>
-                  <th title="Blocks that alone take the system down (cut sets of one)">Single points of failure</th>
+                  <th>Single points of failure <ColumnTip about="Single points of failure">Blocks that alone take the system down (cut sets of one)</ColumnTip></th>
                 </tr>
               </thead>
               <tbody>

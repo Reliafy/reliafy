@@ -190,8 +190,7 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
           <Button variant="secondary" onClick={close} disabled={f.cancelDisabled}>
             {refitted && !dirty ? "Close" : "Cancel"}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
-                  title={f.why || undefined}>{busy ? "Refitting…" : "Refit & update"}</Button>
+          <Button variant="primary" onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}>{busy ? "Refitting…" : "Refit & update"}</Button>
         </Panel.Footer>
       )}
     >
