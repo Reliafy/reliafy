@@ -17,7 +17,6 @@
 .lib-notes { white-space: pre-wrap; }
 
 /* A covariate source (NSWC-11): its intro, the Navy's statement, and a record's formula and factors. */
-.lib-disclaimer { background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); }
 .lib-formula code { white-space: normal; overflow-wrap: anywhere; }
 
 /* Libraries (Libraries.jsx, PublicLibraryPage.jsx, components/LibraryEntries.jsx): the cards, a

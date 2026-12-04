@@ -255,16 +255,13 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} /></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {offer && (
-        <div className="maint-ask">
-          <p>
-            A photo has a location ({formatDecimals(offer.lat, { min: 5, max: 5 })}, {formatDecimals(offer.lon, { min: 5, max: 5 })}). Save it as where{" "}
-            {targetName || "this equipment"} is?
-          </p>
-          <div className="maint-row mt-0">
-            <button onClick={() => answer(true)}>Save location</button>
-            <button className="secondary" onClick={() => answer(false)}>No thanks</button>
-          </div>
-        </div>
+        <Callout tone="info" role={null} actions={<>
+          <button onClick={() => answer(true)}>Save location</button>
+          <button className="secondary" onClick={() => answer(false)}>No thanks</button>
+        </>}>
+          A photo has a location ({formatDecimals(offer.lat, { min: 5, max: 5 })}, {formatDecimals(offer.lon, { min: 5, max: 5 })}). Save it as where{" "}
+          {targetName || "this equipment"} is?
+        </Callout>
       )}
       {photos.length === 0 ? (
         <EmptyState inline>No photos yet. Nameplates are the most useful: make, model and serial.</EmptyState>

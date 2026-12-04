@@ -1,4 +1,4 @@
 {
- "note": "The share of characters on the main pages at 1280px drawn at a scale pair (fs-N with lh-N), when the check came in (December 2026: 98.7%; the review's own 32 pages measured 98.8%). Raise it when a change lifts the share; never lower it.",
- "floor": 98.7
+ "note": "The share of characters on the main pages and the API docs at 1280px drawn at a scale pair (fs-N with lh-N). December 2026: 98.7% on the main pages when the check came in; 99.7% once the API docs (about 120,000 characters, all on the scale since their lists lost line-height 1.5) joined the check (main pages alone 98.8%). Raise it when a change lifts the share; never lower it.",
+ "floor": 99.6
 }

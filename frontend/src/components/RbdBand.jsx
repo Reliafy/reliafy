@@ -9,6 +9,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Confidence band on a non-repairable RBD's reliability (#103): the spread of
 // the system reliability, MTTF and B-lives over draws of the fitted blocks'
@@ -108,7 +109,7 @@ export function BandNote({ band }) {
     byModel.set(key, [...(byModel.get(key) || []), b.label]);
   }
   return (
-    <div className="rbd-band-note text-muted sm" role="status">
+    <Callout tone="info" role="status" className="rbd-band-note">
       {uncertain.length === 0 ? (
         <p>
           <b>No confidence band:</b> no block uses a saved model fitted by maximum likelihood,
@@ -139,7 +140,7 @@ export function BandNote({ band }) {
           Treated as fixed: {fixed.map((b) => `${b.label} — ${b.reason}`).join(" · ")}.
         </p>
       )}
-    </div>
+    </Callout>
   );
 }
 

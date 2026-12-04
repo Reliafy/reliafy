@@ -7,6 +7,7 @@ import { PasteIcon, RbdIcon, UploadIcon, WaveIcon } from "./icons.jsx";
 import { SAMPLE_MODEL } from "../firstRun.js";
 import { withLaunch } from "../walkthroughs.js";
 import { ShowMeHow } from "./Walkthrough.jsx";
+import Card from "./ui/Card.jsx";
 
 // First-run starts (#194). Each start reports one client event (allowlisted in
 // backend/routers/telemetry.py), so first actions can be counted against
@@ -94,19 +95,19 @@ export function StartHere({ info, sampleModelId = null }) {
   const first = !!info;
   const ids = first ? info : { sampleModelId, sampleRbdId: null };
   return (
-    <section className="first-run" aria-labelledby="first-run-title">
+    <Card as="section" className="first-run" aria-labelledby="first-run-title">
       <h2 id="first-run-title">Start here</h2>
       {first && <p className="first-run-sub text-muted">Nothing saved yet. Pick one to get going.</p>}
       <div className="first-run-starts">
         {starts(ids, { upload: true }).map((s) => (
-          <Link key={s.key} className="first-run-start" to={s.to} onClick={s.onClick}>
+          <Card as={Link} size="inner" key={s.key} className="first-run-start" to={s.to} onClick={s.onClick}>
             <span className="first-run-ic">{s.icon}</span>
             <span className="first-run-start-body">
               <b>{s.title}</b>
               <span className="text-muted">{s.body}</span>
             </span>
             <span className="first-run-cta">{s.cta} →</span>
-          </Link>
+          </Card>
         ))}
       </div>
       <p className="first-run-more text-muted sm">
@@ -127,7 +128,7 @@ export function StartHere({ info, sampleModelId = null }) {
         </p>
       )}
       {first && <AgentLine />}
-    </section>
+    </Card>
   );
 }
 
@@ -135,7 +136,7 @@ export function StartHere({ info, sampleModelId = null }) {
 // starts as one row of links.
 export function StartHereCompact({ sampleModelId = null }) {
   return (
-    <section className="first-run first-run-lite start-compact" aria-label="Start something new">
+    <Card as="section" size="inner" pad="sm" className="first-run first-run-lite start-compact" aria-label="Start something new">
       <div className="cluster">
         <span className="first-run-lite-label">Start something new</span>
         {starts({ sampleModelId, sampleRbdId: null }, { upload: true }).map((s) => (
@@ -145,7 +146,7 @@ export function StartHereCompact({ sampleModelId = null }) {
           </Link>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 

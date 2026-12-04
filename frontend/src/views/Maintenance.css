@@ -120,18 +120,6 @@
   margin: 0 auto;
 }
 
-.maint-ask {
-  background: var(--accent-subtle);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.maint-ask p {
-  margin: 0 0 var(--space-2);
-}
-
 .maint-plate {
   display: grid;
   grid-template-columns: max-content 1fr;

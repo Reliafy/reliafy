@@ -565,7 +565,7 @@ export default function FaultTreeEditor() {
       </div>
 
       <section className="ft-results" aria-label="Results">
-        <h2>Results</h2>
+        <h2 className="psec-title">Results</h2>
         {issues.length > 0 ? (
           <Card className="ft-todo">
             <b>To see the results, finish the tree:</b>
