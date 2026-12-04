@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import SectionToolbar from "./SectionToolbar.jsx";
 import { Link, useNavigate } from "react-router-dom";
 import { searchAssets } from "../api.js";
 import LoadFailed from "./LoadFailed.jsx";
@@ -44,7 +45,7 @@ export default function AssetSearchResults({ query, shown }) {
   }
   return (
     <section className="reg-found" aria-live="polite">
-      <div className="tablebar section-tablebar"><span className="count">{count}</span></div>
+      <SectionToolbar count={count} />
       <div className="lib maint-scroll reg-list reg-found-list">
         <table className="table">
           {found.positions.length > 0 && (

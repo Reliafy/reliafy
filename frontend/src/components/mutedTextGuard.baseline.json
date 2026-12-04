@@ -146,6 +146,10 @@
       "n": 1,
       "why": "Validation card: the check key labels."
     },
+    "components/SectionList.css": {
+      "n": 3,
+      "why": "A list's rows on a phone: the meta line under the name, its · separators and a number's label (data-label) are the list's own parts."
+    },
     "components/SignalsPanel.css": {
       "n": 1,
       "why": "Signals panel: the × remove button."

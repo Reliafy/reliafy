@@ -26,7 +26,7 @@ export default function GuidesIndex() {
           </p>
         </header>
 
-        <div className="tablebar guides-filter">
+        <div className="guides-filter">
           <ListSearch value={query} onChange={setQuery} placeholder="Filter guides…" />
         </div>
         {groups.length === 0 && (

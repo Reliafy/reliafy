@@ -1,0 +1,104 @@
+/* A list page's list (docs/design-system/components/ListPage.md): its toolbar
+   (SectionToolbar) and, on a phone, its rows as one look everywhere.
+
+   The bar's base rules (.tablebar: a flex row, the count's caption type, the
+   search at 200px) are in index.css; these are the list's own. */
+
+.section-tablebar { flex-wrap: wrap; }
+.section-tablebar .section-type-filter { min-width: 170px; }
+
+@media (max-width: 720px) {
+  .section-tablebar .grow { display: none; }
+  .section-tablebar .count { flex-basis: 100%; }
+  /* The search takes a row of its own, so its placeholder is never cut short beside a filter. */
+  .section-tablebar .search { flex: 1 1 100%; min-width: 0; width: auto; }
+}
+
+/* ---- A list's rows on a phone ------------------------------------------------------------
+
+   On a phone a list table (.list-rows around a .table) is a list: each row is
+   its name (the first cell), one meta line under it (every other cell that
+   isn't .lib-opt, in order, joined by " · "), and its ⋯ (td.lib-actions) at
+   the right. A tap on the row opens it, as on a wide screen. A compare box
+   (td.lib-pick) sits at the left, before the name. Headings and group rows
+   (Yours, Samples, Late) stay as rows of their own. */
+@media (max-width: 720px) {
+  .list-rows > .table,
+  .list-rows > .table > tbody { display: block; }
+  .list-rows > .table > :is(thead, colgroup) { display: none; }
+
+  .list-rows > .table > tbody > tr:not(.lib-group) {
+    position: relative;
+    display: block;
+    min-height: var(--control-lg);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--table-row-line);
+  }
+  .list-rows > .table > tbody > tr.lib-group { display: block; }
+  .list-rows > .table > tbody > tr.lib-group > th { display: block; }
+
+  /* Room for the ⋯ at the right and the compare box at the left. */
+  .list-rows > .table > tbody > tr:has(> td.lib-actions) { padding-right: calc(var(--control-lg) + var(--space-2)); }
+  .list-rows > .table > tbody > tr:has(> td.lib-pick) { padding-left: calc(var(--control-lg) + var(--space-1)); }
+
+  /* The meta cells run as one line of text, wrapping like a sentence. */
+  .list-rows > .table > tbody > tr > td {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-size: var(--fs-13);
+    line-height: var(--lh-20);
+    text-align: left;
+    white-space: normal;
+  }
+  .list-rows > .table > tbody > tr > :is(td:empty, td.lib-opt) { display: none; }
+
+  /* The name: a line of its own, in the text colour. */
+  .list-rows > .table > tbody > tr > :is(td:first-child:not(.lib-pick), td.lib-pick + td) {
+    display: block;
+    margin-bottom: var(--space-0-5);
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  /* The meta line: a " · " before every meta cell after the first. */
+  .list-rows > .table > tbody > tr > td:not(:first-child, .lib-pick, .lib-pick + td, .lib-opt, .lib-actions, :empty)
+    ~ td:not(.lib-opt, .lib-actions, :empty)::before {
+    content: "\00a0·  ";
+    color: var(--text-tertiary);
+  }
+  /* A cell that is only a number says what it counts (data-label): "Positions 4 · Items 9". */
+  .list-rows > .table > tbody > tr > td[data-label]:not(.lib-opt)::before {
+    content: attr(data-label) "\00a0";
+    color: var(--text-tertiary);
+  }
+  .list-rows > .table > tbody > tr > td:not(:first-child, .lib-pick, .lib-pick + td, .lib-opt, .lib-actions, :empty)
+    ~ td[data-label]:not(.lib-opt, .lib-actions, :empty)::before {
+    content: "\00a0·  " attr(data-label) "\00a0";
+  }
+  .list-rows > .table > tbody > tr > td .chip { vertical-align: baseline; }
+
+  .list-rows > .table > tbody > tr > td.lib-actions {
+    position: absolute;
+    top: 50%;
+    right: var(--space-1);
+    transform: translateY(-50%);
+  }
+  .list-rows > .table > tbody > tr > td.lib-pick {
+    position: absolute;
+    top: 50%;
+    left: var(--space-1);
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-lg);
+    height: var(--control-lg);
+  }
+
+  /* The hover tint and the focus ring on the row itself, not on its (now unboxed) cells. */
+  .list-rows > .table > tbody > tr.is-clickable:hover { background: var(--table-hover); }
+  .list-rows > .table > tbody > tr.is-clickable:hover > td { background: none; }
+}

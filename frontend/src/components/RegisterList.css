@@ -33,15 +33,16 @@
   font-style: italic;
 }
 
-/* On a phone each row is a block: its name, then the numbers three to a row,
-   each labelled (no table to scroll sideways). */
+/* On a phone the list's rows are the shared list rows (SectionList.css: the name, one meta line
+   with each number labelled, the ⋯). What the search finds inside the assets (.reg-found-list)
+   keeps its own block per row: the name, then the numbers three to a row, each labelled. */
 @media (max-width: 640px) {
-  .reg-list colgroup,
-  .reg-list thead {
+  .reg-found-list colgroup,
+  .reg-found-list thead {
     display: none;
   }
 
-  .reg-list tr {
+  .reg-found-list tr {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--space-1-5) var(--space-3);
@@ -49,36 +50,36 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .reg-list td {
+  .reg-found-list td {
     display: block;
     padding: 0;
     border: 0;
   }
 
-  .reg-list td:first-child {
+  .reg-found-list td:first-child {
     grid-column: 1 / -1;
     min-width: 0;
   }
 
-  .reg-list .num {
+  .reg-found-list .num {
     text-align: left;
   }
 
   /* The bin sits in the card's header row, at the end of the name's line (the
      name keeps room for it), not among the numbers. */
-  .reg-list tr:has(> td.lib-actions) > td:first-child {
+  .reg-found-list tr:has(> td.lib-actions) > td:first-child {
     grid-row: 1;
     padding-right: 2.75rem;
   }
 
-  .reg-list td.lib-actions {
+  .reg-found-list td.lib-actions {
     grid-row: 1;
     grid-column: 3;
     justify-self: end;
     align-self: start;
   }
 
-  .reg-list td[data-label]::before {
+  .reg-found-list td[data-label]::before {
     content: attr(data-label);
     display: block;
     font-size: var(--fs-12);
@@ -86,11 +87,11 @@
     color: var(--text-secondary);
   }
 
-  .reg-list .maint-not-placed {
+  .reg-found-list .maint-not-placed {
     border-top: 2px solid var(--border);
   }
 
-  .reg-list .maint-not-placed td {
+  .reg-found-list .maint-not-placed td {
     border-top: 0;
   }
 }

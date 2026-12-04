@@ -14,13 +14,6 @@
   line-height: var(--lh-13);
 }
 
-.rbd-runs-filter select, .rbd-runs-filter .sel-trigger {
-  min-height: 36px;
-  max-width: 100%;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-}
-
 .rbd-runs-pick {
   width: 36px;
 }
@@ -36,15 +29,6 @@
   margin-top: var(--space-4);
 }
 
-@media (max-width: 640px) {
-  .rbd-runs-ci {
-    display: block;
-  }
-  .rbd-runs-filter select, .rbd-runs-filter .sel-trigger {
-    min-height: 44px;
-    max-width: 60vw;
-  }
-}
 
 /* How long runs are kept: one quiet line under the list. */
 .rbd-runs-kept {

@@ -175,7 +175,7 @@ Write like an engineer briefing a manager: **the answer first, then the detail.*
 - A page is a `PageHeader` (breadcrumb, name, one meta line, one primary action), then cards.
 - A result page is a `ResultSummary` (a sentence plus at most four stat tiles), then one chart, then the details folded away.
 - Nothing scrolls the page sideways at 400px wide: wide tables scroll inside their own container.
-- **A list page** is the list-page template: `SectionHeader`, at most one `SectionStarter`, then `SectionList`, the table on the page ([`components/ListPage.md`](components/ListPage.md)).
+- **A list page** is the list-page template: `SectionHeader`, at most one `SectionStarter`, then `SectionList`, the table on the page ([`components/ListPage.md`](components/ListPage.md)). One bar, `SectionToolbar` (the count, one type filter as a drop-down, `ListFilter`, and the search); status as a `Chip`; a ⋯ at the end of each row; on a phone each row is its name, one meta line and its ⋯. A list that can't be a `SectionList` still uses `SectionToolbar` and the same rows.
 - **A page's tabs go on the page, under its header** (`PageHeader`, then the tab row, then the panel), never inside a card ([`components/Tabs.md`](components/Tabs.md), "Where tabs go"). The model and RBD pages, which still draw their tabs inside a card, move when they're next touched.
 - **One phone breakpoint: 720px** (`usePhone`). The phone layout and the touch sizes start there. About 20 other widths are still in use (600, 640, 560, 480, 700, …; job 37): don't add another, and use 720px for anything new.
 

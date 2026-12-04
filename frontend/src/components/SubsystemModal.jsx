@@ -67,7 +67,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
         </p>
       ) : (
         <div className="rbd-sub-picker" onKeyDown={onKeys}>
-          <div className="tablebar rbd-sub-picker-bar">
+          <div className="rbd-sub-picker-bar">
             <ListSearch value={query} onChange={(v) => { setQuery(v); setHi(0); }} placeholder="Search diagrams…" autoFocus />
             <SegmentedControl size="sm" label="Sort by" value={sort} onChange={(v) => { setSort(v); setHi(0); }} options={SORTS} />
           </div>

@@ -52,6 +52,7 @@ import { formatBound, formatCount, formatNumber, formatPercent } from "../format
 import {
   FORECAST_PERIODS, horizonText, money, moneyRange, periodLabels, rangeText, spareCover,
 } from "../maintenanceForecast.js";
+import SectionToolbar from "../components/SectionToolbar.jsx";
 import "./Maintenance.css";
 import { nameMissing, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -406,11 +407,9 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
   const missing = open && isNotFound(classError);
   return (
     <div className="td-tab-page maint-classes">
-      <div className="tablebar section-tablebar">
-        <span className="count">{all ? "Every class in the register" : `Classes used at ${scopeName || "this row"} and inside it`}</span>
-        <span className="grow" />
+      <SectionToolbar count={all ? "Every class in the register" : `Classes used at ${scopeName || "this row"} and inside it`}>
         <Switch className="td-tab-check" checked={all} onChange={(v) => onAll?.(v)} label="Show all classes" ariaLabel="Show all classes" />
-      </div>
+      </SectionToolbar>
       <p className="text-muted">Position classes group like positions by their duty, so their items' lives can be compared and pooled
         into one model. Item classes (optional) say what kind of thing each item is; conditions (optional), what things are exposed to.</p>
       {error && <LoadFailed what="Couldn't load the position classes." error={error} />}
@@ -848,14 +847,13 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
   const where = all ? "in the catalogue" : `at ${scopeName || "this row"} and inside it`;
   return (
     <div className="td-tab-page">
-      <div className="tablebar section-tablebar">
-        <span className="count">{shown === null ? (design ? "Parts" : "Parts and stock")
-          : `${shown.length} part${shown.length === 1 ? "" : "s"} ${where}`}</span>
-        <SegmentedControl size="sm" label="Show" value={view} onChange={(v) => onShow?.(v)} style={{ flex: "none" }}
-                          options={[{ value: "list", label: "List" }, { value: "structure", label: "Structure" }]} />
-        <span className="grow" />
+      <SectionToolbar
+        count={shown === null ? (design ? "Parts" : "Parts and stock") : `${shown.length} part${shown.length === 1 ? "" : "s"} ${where}`}
+        start={<SegmentedControl size="sm" label="Show" value={view} onChange={(v) => onShow?.(v)} style={{ flex: "none" }}
+                                 options={[{ value: "list", label: "List" }, { value: "structure", label: "Structure" }]} />}
+      >
         <Switch className="td-tab-check" checked={all} onChange={(v) => onAll?.(v)} label="Show all parts" ariaLabel="Show all parts" />
-      </div>
+      </SectionToolbar>
       <div className="maint-row td-tab-actions">
         <button className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
         <button className="secondary sm" onClick={() => setModal("levels")}>Indenture levels</button>

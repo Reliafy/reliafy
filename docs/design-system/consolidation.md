@@ -286,11 +286,11 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 
 ### 32. List pages: one layout, `SectionList`: `in progress` (branches `ds/section-list-*`) (review job 3)
 
-- **Use:** the list-page template ([`components/ListPage.md`](components/ListPage.md)): `SectionHeader`, at most one `SectionStarter`, then `SectionList`.
-- **Retire:** the 13 hand-built `tablebar` copies in 9 files (MaintenanceOrders ×3, MaintenancePackages, MaintenanceFieldReports, MaintenanceLists ×2, RegisterList, RbdRuns); three layouts (table on the page, table in a card, a titled Panel card), three type filters (chips, a drop-down, a segmented control), four row-name looks and three phone layouts. Orders and Packages rows gain their ⋯.
-- **Default:** the table on the page (the Models, Data and RBDs way); on a phone, the name, one meta line and the ⋯ (the Orders way).
-- **Guard to add:** `tablebar` only inside `SectionList`.
-- **Size:** medium (3–4 PRs).
+- **Use:** the list-page template, guideline [`components/ListPage.md`](components/ListPage.md): `SectionHeader`, at most one `SectionStarter`, then `SectionList`; a list that can't be a `SectionList` uses its bar, `SectionToolbar` (`components/SectionToolbar.jsx`), and the one type filter, `ListFilter` (a drop-down whose first choice shows everything; tag chips only for what a row holds; `SegmentedControl` only to switch a view). Agreed default (Derryn, "Defaults will do", 4 Dec 2026): the table straight on the page (the Models, Data and RBDs way), never in a card or a titled Panel; on a phone each row is the name, one meta line and the ⋯ (the Orders way); one row-name look (`lib-name`); status in a table is a `Chip`.
+- **Done:** `SectionToolbar` and `ListFilter` built, and `SectionList` draws its bar with them. The shared phone rows (`list-rows`, `SectionList.css`): every `SectionList` page, the Assets and Products registers (`RegisterList`: their own labelled grid is gone; a number says what it counts with `data-label`) and Simulation runs (its compare box at the left, `lib-pick`). Hand-built bars moved onto `SectionToolbar`: `RegisterList`, Simulation runs (its diagram filter is now a `ListFilter` at the right, the count at the left), the Explorer's Classes and Parts and stock tabs, the asset search's found list; the Help drawer's, the public guides page's and the sub-system picker's search rows are plain rows of their own (no `tablebar`).
+- **Left:** Orders (Open, Due soon, Closed), Packages and Field reports: off their cards, onto `SectionToolbar` and `ListFilter`, a ⋯ on every order and package row, Packages' status as a chip, the field report's name in the one row-name look.
+- **Guard:** `frontend/src/components/sectionListGuard.test.js`: `tablebar`, `section-tablebar` and `section-type-filter` only in `SectionToolbar.jsx` (its `PENDING` list holds the three files left and may only shrink); the bar styled only in `index.css` and `SectionList.css`, with no page variants.
+- **Size:** medium.
 
 ### 33. Cards and boxes: one `Card` with sizes: `in progress` (branch `ds/card`) (review job 7)
 

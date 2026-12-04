@@ -11,7 +11,8 @@ import "../components/RbdRuns.css";
 import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { RowLink, rowOpen } from "../components/LibRows.jsx";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox, Select } from "../components/ui/Controls.jsx";
+import { Checkbox } from "../components/ui/Controls.jsx";
+import SectionToolbar, { ListFilter } from "../components/SectionToolbar.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { ProLink } from "../components/ui/ProPrompt.jsx";
@@ -85,23 +86,21 @@ export default function RbdRuns() {
 
       {error && <LoadFailed what="Couldn't load the simulation runs." error={error} onRetry={load} />}
 
-      <div className="tablebar">
-        <label className="rbd-runs-filter">
-          <span className="sr-only">Diagram</span>
-          <Select value={rbdId} onChange={(e) => {
+      <SectionToolbar count={data ? `${runs.length}${data.more ? "+" : ""} run${runs.length === 1 ? "" : "s"}` : null}>
+        <ListFilter
+          label="Diagram"
+          value={rbdId}
+          onChange={(v) => {
             setPicked([]);
-            setParams(e.target.value ? { rbd: e.target.value } : {});
-          }}>
-            <option value="">All diagrams</option>
-            {diagrams.map((d) => (
-              <option key={d.rbd_id} value={d.rbd_id}>{d.name}</option>
-            ))}
-            {rbdId && !diagram && <option value={rbdId}>This diagram</option>}
-          </Select>
-        </label>
-        <span className="grow" />
-        {data && <span className="count">{runs.length}{data.more ? "+" : ""} run{runs.length === 1 ? "" : "s"}</span>}
-      </div>
+            setParams(v ? { rbd: v } : {});
+          }}
+          options={[
+            { value: "", label: "All diagrams" },
+            ...diagrams.map((d) => ({ value: d.rbd_id, label: d.name })),
+            ...(rbdId && !diagram ? [{ value: rbdId, label: "This diagram" }] : []),
+          ]}
+        />
+      </SectionToolbar>
 
       {data === null && !error ? (
         <Loading card />
@@ -110,7 +109,7 @@ export default function RbdRuns() {
                     body="Run a simulation from a repairable diagram’s Calculator tab to see it here."
                     action={rbdId && <Link to={`/systems/b/${rbdId}`}>Open the diagram</Link>} />
       ) : (
-        <div className="lib">
+        <div className="lib list-rows">
           <table className="table">
             <thead>
               <tr>
@@ -130,7 +129,7 @@ export default function RbdRuns() {
                 const chip = statusChip(r.status);
                 return (
                   <tr key={r.run_id} className="is-clickable" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
-                    <td className="rbd-runs-pick" onClick={(e) => e.stopPropagation()}>
+                    <td className="rbd-runs-pick lib-pick" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         aria-label="Compare this run"
                         disabled={r.status !== "done"}
