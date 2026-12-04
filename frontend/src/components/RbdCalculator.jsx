@@ -38,7 +38,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent, formatPercentDecimals, formatTarget, roundSig } from "../format.js";
-import { AT_TIME_NOTE, atTimeLead } from "../rbdAtTime.js";
+import { AT_TIME_NOTE, atTimeLabel } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
@@ -652,15 +652,14 @@ export function weakestLink(result) {
   return best;
 }
 
-// The answer card (#311): rows of label and value, toned by the verdict, with
-// an optional note and action. Built on ResultSummary's classes.
-function AnswerCard({ tone = "neutral", lead, rows = [], note, action, className = "" }) {
+// The answer card (#311): rows of label and value (no interpreting sentence),
+// toned only by a method caveat or a target test, with an optional note and action. Built on ResultSummary's classes.
+function AnswerCard({ tone = "neutral", rows = [], note, action, className = "" }) {
   const shown = rows.filter(Boolean);
   return (
     <section className={`result-summary rs-${tone} rbd-answer ${className}`} aria-label="Result">
       <div className="rs-answer">
         <div className="rbd-answer-body">
-          {lead && <p className="rs-sentence">{lead}</p>}
           {shown.length > 0 && (
             <dl className="rbd-answer-rows">
               {shown.map((r) => (
@@ -1002,7 +1001,7 @@ function windowWords(window, unit, label = null) {
 function AtTimeAnswer({ at, unit, fromNow }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   if (at.status !== "ok") {
-    return <AnswerCard tone="caveat" lead={<>{at.message}</>} />;
+    return <AnswerCard tone="caveat" note={at.message} />;
   }
   return (
     <>
@@ -1010,11 +1009,11 @@ function AtTimeAnswer({ at, unit, fromNow }) {
         <AnswerCard
           key={r.t}
           className="rbd-at-time"
-          lead={<>{atTimeLead(r, unit ? unitInText(unit) : "", fromNow, pctOf)}</>}
           rows={[
+            { label: atTimeLabel(r, unit ? unitInText(unit) : "", fromNow), value: <b>{pctOf(r.availability)}</b> },
             r.no_stoppage != null && {
               label: `No stoppage by ${formatNumber(r.t, { sig: 4 })}${u}`,
-              value: <><b>{pctOf(r.no_stoppage)}</b> chance the system doesn&rsquo;t fail at all</>,
+              value: <><b>{pctOf(r.no_stoppage)}</b> chance of no system failure</>,
             },
             r.mission_availability != null && {
               label: `Average over 0 to ${formatNumber(r.t, { sig: 4 })}${u}`,
@@ -1156,12 +1155,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     <SifAnswer safety={safety} />
   ) : needsSim ? (
     <AnswerCard
-      lead={
-        <>
-          This diagram needs a simulation: there&rsquo;s no exact route for{" "}
-          <b>{(result.long_run_method?.blocks || []).join(", ") || "its availability"}</b>.
-        </>
-      }
+      tone="caveat"
+      rows={[{ label: "Exact route", value: <>None for <b>{(result.long_run_method?.blocks || []).join(", ") || "its availability"}</b>: simulation only</> }]}
       note={result.long_run_method?.reason}
       action={<SimulationActions {...simulateProps} primary />}
     />
@@ -1226,8 +1221,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           ),
         },
         top?.pending
-          ? { label: "Best improvement", value: <span className="text-muted">Working it out…</span> }
-          : best && { label: "Best improvement", value: best },
+          ? { label: "Largest single gain", value: <span className="text-muted">Working it out…</span> }
+          : best && { label: "Largest single gain", value: best },
       ]}
       note={caveats.length ? caveats.map((c) => <p key={c}>{c}</p>) : null}
     />

@@ -9,7 +9,7 @@ import Callout, { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
 // A reliability prediction's results (backend/services/reliability_prediction.py:
-// compute): the answer first, the Pareto, the rate per assembly, every line,
+// compute): the key figures first, the Pareto, the rate per assembly, every line,
 // and what the handbook method applies and leaves out. Rendered from the
 // stored results alone, so a saved prediction reads as it was computed.
 export default function PredictionResult({ results, name = "Reliability prediction" }) {
@@ -25,15 +25,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
   const assemblies = r.assemblies || [];
   const warnings = r.warnings || [];
 
-  const sentence = none ? (
-    <>No line has a handbook part type yet, so there is no failure rate to show.</>
-  ) : (
-    <>
-      The parts count predicts <b>{fmtPerMillion(rate)} failures per million hours</b> ({fmtPerHour(r.failure_rate_per_hour)} per hour):
-      an MTBF of <b>{fmtHours(r.mtbf_hours)} hours</b> and a <b>{fmtReliability(r.reliability_at_mission)}</b> chance of no failure
-      over {fmtHours(t)} hours, in the {env.name ? `${env.name.toLowerCase()} (${env.code})` : env.code} environment.
-    </>
-  );
+  const envText = env.name ? `${env.name} (${env.code})` : env.code;
 
   const chart = bars.length ? {
     data: [{
@@ -55,8 +47,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
   return (
     <div className="pred-result">
       <ResultSummary
-        tone={none || warnings.length ? "caveat" : "neutral"}
-        sentence={sentence}
+        tone={none ? "caveat" : "neutral"}
         stats={[
           { label: "Failure rate (per million hours)", value: none ? "—" : fmtPerMillion(rate),
             hint: none ? undefined : `${fmtPerHour(r.failure_rate_per_hour)} per hour` },
@@ -69,8 +60,9 @@ export default function PredictionResult({ results, name = "Reliability predicti
             ].filter(Boolean).join("; ") || "every line has a part type" },
         ]}
       >
-        Every part in series with a constant failure rate: the lines' rates add up. A handbook estimate for comparing designs, not a
-        measure of how the equipment will fail.
+        {none ? "No line has a handbook part type yet, so there is no failure rate. " : ""}
+        {envText ? `Environment: ${envText}. ` : ""}Every part in series with a constant failure rate: the lines' rates add up.
+        A handbook estimate for comparing designs, not a measure of how the equipment will fail.
       </ResultSummary>
 
       {r.left_out_note && <p className="text-muted" role="note">{r.left_out_note}</p>}

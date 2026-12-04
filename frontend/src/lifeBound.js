@@ -31,8 +31,7 @@ export function rulBoundText(pred, unit = "") {
     { side: "lower", level: oneSidedLevel(pred.alpha_ci), unit, form: "sentence" });
 }
 
-// The crossing in words: "Expected to cross the limit at 6,585 hours. With 90% confidence it
-// won't cross before 6,290 hours: plan for that." (plain text; the page bolds the numbers).
+// The crossing's one-sided lower bound: {level ("90%"), lower} (the page labels it), or null.
 export function crossingBound(pred) {
   const lo = (pred?.failure_time_interval || [])[0];
   if (lo == null) return null;

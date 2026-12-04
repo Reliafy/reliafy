@@ -43,10 +43,10 @@ top of the page. The panel on the right asks for:
 Press **Compare**. The sample *Valve seal life vs. temperature & load* grouped by
 `load` gives:
 
-> load 0.5 lasts longer: log-rank p = 0.02; on average 306 hours more over the
-> first 1,560 hours (90% CI 94.1 to 517 hours).
+> **Average life, 0.5:** 1,171 hours · **Average life, 0.9:** 865 hours ·
+> **Difference:** 306 hours (90% CI 94.1 to 517) · **Log-rank p-value:** 0.02
 
-![Compare groups: the verdict, each group's reliability curve and the average-life table](/guides/img/cmp-01-groups.png)
+![Compare groups: the tiles, each group's reliability curve and the average-life table](/guides/img/cmp-01-groups.png)
 
 Nothing is fitted here. Each group gets its own **Kaplan–Meier curve**, the
 step curve of the fraction still running at each time, worked out straight from
@@ -55,8 +55,8 @@ makes the comparison safe even when no distribution fits the data well.
 
 ### Read the answer
 
-The sentence at the top gives two answers: whether the groups really differ,
-and by how much.
+The tiles at the top give two figures: the log-rank p-value, for whether the
+groups really differ, and the difference in average life, for by how much.
 
 **Is the difference real?** That's the **log-rank test**. It asks: if both
 groups had the same life, how often would chance alone give a gap this big?

@@ -26,8 +26,8 @@ at reliability** and click **B10** (reliability 90%). Keep **Confidence bound**
 at **Lower** and **Confidence level %** at **90**, the requirement's
 confidence. The answer is the B10 life with its lower bound:
 
-> Time when reliability falls to 90% (the B10 life): **582 hours** — we're 90%
-> sure it's at least 467 hours
+> Time when reliability falls to 90% (the B10 life): **582 hours** — at least
+> 467 hours (90% one-sided)
 
 ![The calculator's B10 life and its 90% lower bound](/guides/img/blife-02-calculator.png)
 
@@ -59,7 +59,7 @@ hours at 90%**, solving for the number of units to test.
 Press **Compute** with **Failures allowed** at **0** and a **Test length per
 unit** of **1** (× the life):
 
-> Test **22 units** for **500 hours** each; pass if **none** fail.
+> **Units:** 22 · **Time each:** 500 hours · **Failures allowed:** 0
 
 That's the classic success run: if 22 units all survive 500 hours, B10 ≥ 500 is
 shown at 90% confidence. It needs no assumption about the distribution, which is
@@ -73,7 +73,7 @@ short one (the extended success run, or Weibayes). Choose **Lower bound 1.96
 (conservative)** for β, set the **Test length per unit** to **2** (× the life),
 and compute:
 
-> Test **6 units** for **1,000 hours** each; pass if none fail.
+> **Units:** 6 · **Time each:** 1,000 hours · **Failures allowed:** 0
 
 Six units instead of 22, at the price of 1,000 hours on test each. Use the lower
 bound of β rather than the estimate: if the true shape is lower than assumed,
@@ -83,8 +83,8 @@ so.
 ## Keep a good design from failing the test
 
 A zero-failure test sized only for the consumer's risk has a catch: a design
-that is genuinely good can still fail it by bad luck. The result says how
-likely that is for a design exactly at the target (it passes 8.5% of the time),
+that is genuinely good can still fail it by bad luck. The result gives the
+pass chance for a design exactly at the target (it passes 8.5% of the time),
 but not for a better one.
 
 Fill in **Design's true reliability** (the reliability you expect the design
@@ -92,10 +92,9 @@ really has at 500 hours, say **97%**) and a **Producer's risk** (the chance you
 accept of failing that good design, say **20%**). The plan now chooses the
 failures allowed as well:
 
-> Test **18 units** for **1,000 hours** each; pass if **≤ 3** fail.
+> **Units:** 18 · **Time each:** 1,000 hours · **Failures allowed:** 3
 >
-> A design at the target still passes 9.6% of the time; one with 97%
-> reliability fails 13.5%.
+> Pass chance at the target: 9.6% · Fail chance at 97% reliability: 13.5%
 
 ![The demonstration test plan: 18 units for 1,000 hours, pass if 3 or fewer fail](/guides/img/req-02-plan.png)
 
@@ -141,8 +140,8 @@ own numbers. Every plan is free.
   stop as soon as the answer is clear. Use it when test time is dear. The
   example (show an MTBF of 1,000 hours, where a good design has 2,000) decides a
   good design after about 12,800 hours of testing on average, against 20,100
-  for a fixed-length test with the same risks. The headline says the confidence
-  the test gives as run: the lines are drawn so that stopping at the longest
+  for a fixed-length test with the same risks. The line under the figures gives
+  the risks as run: the lines are drawn so that stopping at the longest
   test still keeps the confidence you asked for. The accept and reject lines tell
   you, failure by failure, whether to stop. **Save analysis** keeps the agreed
   rule under **Strategy** before the data comes in; give the failures and test
@@ -166,9 +165,10 @@ own numbers. Every plan is free.
 The precision a life or accelerated plan quotes is an approximation that holds
 for large tests. **Simulate this test** (Pro) checks it: Reliafy runs your exact
 test hundreds of times, fits each result, and shows how far the estimates
-spread. It also counts the simulated tests that ended with too few failures to
-fit at all: when more than one in ten do, it calls the plan weak, however
-tight the others look.
+spread: **Simulated tests**, **Too few failures to fit**, **Spread factor,
+simulated** (against the planned factor) and **Within the planned factor**.
+When more than one in ten simulated tests end with too few failures to fit, a
+warning says so, however tight the others look.
 
 Old links to the demonstration test page still work: they open the
 **Demonstration** tab.

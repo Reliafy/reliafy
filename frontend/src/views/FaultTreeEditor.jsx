@@ -596,7 +596,8 @@ export default function FaultTreeEditor() {
                     </button>
                   </form>
                 )}
-                <ResultSummary tone={answer.tone} sentence={answer.sentence} stats={answer.tiles}>
+                <ResultSummary tone={answer.tone} stats={answer.tiles}>
+                  {answer.note ? `${answer.note} ` : ""}
                   {timed && result.t === result.t_default
                     ? "Evaluated at the time the top event reaches about 10% (reliability about 90%); type another time above to change it. "
                     : ""}

@@ -113,16 +113,15 @@ function keepOnBlocks(result, repairs, graph) {
 function AvailabilityAnswer({ result, graph }) {
   if (result.status === "needs_repairs") {
     return (
-      <ResultSummary tone="caveat" sentence={<>{result.answer}</>}>
-        Type each one's mean time to repair below.
+      <ResultSummary tone="caveat">
+        {result.answer} Type each one&apos;s mean time to repair below.
       </ResultSummary>
     );
   }
   if (result.status === "simulation_only") {
-    return <ResultSummary tone="caveat" sentence={<>{result.answer}</>} />;
+    return <ResultSummary tone="caveat">{result.answer}</ResultSummary>;
   }
   const lead = result.achieved || result.inherent || {};
-  const top = (result.drivers || [])[0];
   const hours = lead.downtime_hours;
   const down = hours != null
     ? `${formatNumber(hours, { sig: 3 })} hours`
@@ -131,15 +130,6 @@ function AvailabilityAnswer({ result, graph }) {
   const guessed = result.placeholders || [];
   const without = result.without_placeholders;
   const withoutV = without?.period_availability ?? without?.steady_state ?? null;
-  const sentence = lead.period_availability != null ? (
-    <>
-      Available <b>{pct(lead.period_availability)}</b> of the time over {period}
-      {down ? <>: about <b>{down}</b> down</> : null}
-      {top ? <>, mostly <b>{top.label}</b> ({formatPercent(top.share, { sig: 2 })} of it)</> : null}.
-    </>
-  ) : lead.steady_state != null ? (
-    <>Available <b>{pct(lead.steady_state)}</b> of the time in the long run{top ? <>, mostly down for <b>{top.label}</b></> : null}.</>
-  ) : <>{result.answer}</>;
   const stats = [
     lead.period_availability != null ? { label: `Over ${period}`, value: pct(lead.period_availability) } : null,
     { label: "In the long run", value: pct(lead.steady_state) },
@@ -151,7 +141,7 @@ function AvailabilityAnswer({ result, graph }) {
   ];
   return (
     <>
-      <ResultSummary tone={guessed.length ? "caveat" : "neutral"} sentence={sentence} stats={stats}>
+      <ResultSummary tone={guessed.length ? "caveat" : "neutral"} stats={stats}>
         {guessed.length ? (
           <>
             Not a real figure yet: {guessed.join(", ")} {guessed.length === 1 ? "has" : "have"} no model, so a

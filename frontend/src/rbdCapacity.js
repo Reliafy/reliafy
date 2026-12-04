@@ -78,27 +78,3 @@ export function hasCapacity(graph) {
   });
 }
 
-// The Production section's answer sentence, with **…** around the numbers
-// to show in bold (see ``boldParts``). The numbers are the backend's.
-export function productionSentence(p, timeUnit = "") {
-  if (!p) return null;
-  const cu = p.capacity_unit ? ` ${p.capacity_unit}` : "";
-  if (p.production_availability == null) {
-    return `The system delivers **${formatNumber(p.mean_capacity)}${cu}** on average${
-      p.kind === "repairable" ? " in the long run" : ""
-    }. Set a demand to see the share of it delivered.`;
-  }
-  const share = pctNear1(p.production_availability);
-  const plain = pctNear1(p.availability);
-  const demand = `**${formatNumber(p.demand)}${cu}**`;
-  if (p.kind === "repairable") {
-    return `In the long run the system delivers **${share}** of the ${demand} demand, against **${plain}** plain availability.`;
-  }
-  const at = `${formatNumber(p.t)}${timeUnit ? ` ${timeUnit.toLowerCase()}` : ""}`;
-  return `At ${at} the system can deliver **${share}** of the ${demand} demand, on average.`;
-}
-
-// "a **b** c" → [["a ", false], ["b", true], [" c", false]].
-export function boldParts(text) {
-  return String(text ?? "").split("**").map((s, i) => [s, i % 2 === 1]).filter(([s]) => s);
-}

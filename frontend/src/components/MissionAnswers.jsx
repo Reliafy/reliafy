@@ -3,7 +3,7 @@ import Fold from "./ui/Fold.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
 import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
-import { boundText, calendarText, chanceOf, chanceSentence, failuresSentence, missionLength, rangeShort } from "../missionSetup.js";
+import { boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort } from "../missionSetup.js";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
 import { formatCount } from "../format.js";
@@ -92,7 +92,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
       <OutOfDate stale={answers.out_of_date} onRefresh={onRefresh} busy={refreshing} />
       <div className="mission-cards">
         <Card className="mission-card">
-          <CardHeader title="Chance of completing" level={3} subtitle={chanceSentence(chance, answers.clock) || "Waiting for the values the phases need."} />
+          <CardHeader title="Chance of completing" level={3} subtitle={chance?.value != null ? lengthLine(answers.clock, length, unit) : "Waiting for the values the phases need."} />
           {chance?.value != null && (
             <p className="mission-figure">
               <b>{pct(chance.value)}</b>
@@ -115,7 +115,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           {chance?.value != null && <CovariateMethod schedules={answers.covariate_schedules} as="p" className="mission-method" />}
         </Card>
         <Card className="mission-card">
-          <CardHeader title="Failures to expect" level={3} subtitle={failuresSentence(failures, length, unit, answers.clock)} />
+          <CardHeader title="Failures to expect" level={3} subtitle={failures?.expected != null ? lengthLine(answers.clock, length, unit) : failures?.note || ""} />
           {failures?.expected != null && (
             <p className="mission-figure">
               <b>{fmt(failures.expected)}</b>

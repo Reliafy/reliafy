@@ -155,7 +155,7 @@ than in the field.
 
 ![The probability plot: parallel straight lines mean a trustworthy fit](/guides/img/alt-03-probplot.png)
 
-**Diagnostics** puts the same questions as tests, each with a one-line answer:
+**Diagnostics** puts the same questions as tests, each with its result (the test's p-value, or the figures):
 is the failure mechanism the same at every stress, do the levels follow the life
 model, would another life model fit better, and how far is your use stress from
 the stresses you tested.
@@ -164,12 +164,12 @@ The first is what extrapolating rests on. An accelerated life model assumes one
 shape at every stress, so that stress moves only the life. The **common-shape
 test** fits each level on its own and compares that with one shape for all (a
 likelihood-ratio test, chi-squared on one degree of freedom fewer than the
-levels tested). A p-value above 0.05 reads "The shapes are consistent
-(p = 0.43)": the data show no sign of a different mechanism, and extrapolating to
-the use stress rests on that. Below 0.05 it reads "The shapes differ
-(p = 0.003)", which can mean a different failure mode at some stresses, so
-extrapolation is unreliable: look at the failures at the levels whose shape
-stands apart. The statistic, the degrees of freedom and each level's own shape
+levels tested), shown as "Common-shape test (one β at every tested stress):
+p = 0.43". A p-value above 0.05 shows no sign of a different mechanism, and
+extrapolating to the use stress rests on that. Below 0.05 (the card is marked to
+check) the shapes differ, which can mean a different failure mode at some
+stresses, so extrapolation is unreliable: look at the failures at the levels
+whose shape stands apart. The statistic, the degrees of freedom and each level's own shape
 are given under it. A level with fewer than two failures has no shape of its own,
 so it is left out of the test and named with its count. **Data** lists each tested level (its units, failures and
 fitted life), how the model was fitted and every parameter with its interval.
@@ -229,8 +229,8 @@ fail, so it needs more of them. The highest stress needs only a few, because
 they fail quickly. **Stress levels** offers 3 or 4
 levels instead of 2: a little less precise, but the middle level shows whether
 the life-stress model really holds. **Check a test of my own** works out what a
-test you have already designed would give. When the factor is past 10, the
-answer says the range is too wide to quote and what would narrow it.
+test you have already designed would give. When the factor is past 10, a
+warning says the range is too wide to quote and what would narrow it.
 
 For an Arrhenius or Eyring plan, choose **Temperature in** K or °C: temperatures
 typed in °C are worked in kelvin (the note under the model says so, "40 °C is

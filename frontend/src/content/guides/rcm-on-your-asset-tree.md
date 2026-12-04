@@ -551,10 +551,15 @@ tree kept beside it, with one section for each failure mode the task prevents:
   age with the lowest long-run cost, the planned cost being the task's own
   (its LSA's labour and parts, or the figure typed on it) and the unplanned
   cost what a failure costs (a figure saved before, its class's, or typed
-  here). The answer comes first in words, with how far the best age moves
+  here). It shows the optimal replacement age and the cost rate against
+  running to failure as labelled figures, with how far the best age moves
   across the model's 90% parameter bounds, then the cost curve. Check
-  condition: half the P-F interval. Check a hidden function: the longest test
-  interval that meets the target unavailability. Routine work, a task that
+  condition: half the P-F interval (**Check every**, the P-F figure, and the
+  current interval against the P-F limit). Check a hidden function: the
+  longest test interval that meets the target unavailability (**Test every**,
+  the share of time failed when needed, and the current interval against the
+  target). With no interval found, the figure reads *None found* and the line
+  under it says why. Routine work, a task that
   restores only part of the age, and run to failure have nothing to optimise,
   and say so.
 - Change any input and press **Work it out again**.
@@ -578,7 +583,9 @@ A supporting task with an impact (**If it isn't done: failure rate × k**) gets 
 doing costs less than the failures one interval of it holds off. For an oil
 change the engine's life assumes every 250 h, at × 2.5 if it isn't done, with
 0.688 engine failures expected in 7,300 h at $180,000 each: $180,000 × (0.688 ÷
-7,300 h) × 1.5 × 250 h = about **$6,360** a change, against its $562.50. With
+7,300 h) × 1.5 × 250 h = about **$6,360** a change (**Break-even, one
+doing**), against its $562.50 (**It costs**, shown as a share of the
+break-even): one doing costing less than the break-even pays for itself. With
 an inspection finding some problems early, a problem costs the follow-on for
 the share found and the corrective response for the share missed, so the
 break-even is lower. A failure mode with no cost of a failure is left out and

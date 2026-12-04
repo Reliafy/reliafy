@@ -3,7 +3,7 @@ import Plot from "./Plot.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { rbdProduction } from "../api.js";
 import { formatNumber } from "../format.js";
-import { boldParts, hasCapacity, pctNear1, productionSentence } from "../rbdCapacity.js";
+import { hasCapacity, pctNear1 } from "../rbdCapacity.js";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { graphSignature } from "./RbdValidation.jsx";
 import { unitAbbr } from "./rbdModelText.js";
@@ -83,12 +83,18 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
   const amount = (v) => (v == null ? "—" : `${formatNumber(v)}${cu ? ` ${cu}` : ""}`);
   const span = p?.period ? `${formatNumber(p.period.length)}${tu ? ` ${tu}` : ""}` : "";
 
+  const prod = p?.production_availability != null && {
+    label: repairable ? "Production availability, long run" : `Production availability at ${formatNumber(p.t)}${tu ? ` ${tu}` : ""}`,
+    value: pctNear1(p.production_availability), hint: `share of the ${amount(p.demand)} demand delivered`,
+  };
   const stats = !p ? [] : repairable ? [
+    prod,
     p.period?.lost != null && { label: `Output lost over ${span}`, value: energy(p.period.lost), hint: "from new" },
     p.meets_demand != null && { label: "Demand fully met", value: pctNear1(p.meets_demand), hint: "share of time" },
     { label: "Average output", value: amount(p.mean_capacity) },
     p.shortfall_rate != null && { label: "Average shortfall", value: amount(p.shortfall_rate) },
   ] : [
+    prod,
     p.meets_demand != null && { label: "Demand fully met", value: pctNear1(p.meets_demand), hint: "probability" },
     { label: "Average output", value: amount(p.mean_capacity) },
     { label: "System working", value: pctNear1(p.availability) },
@@ -113,10 +119,9 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
       {state.error && !loading && <Callout tone="danger">{state.error}</Callout>}
       {p && (
         <div className={loading ? "rbd-production-body stale" : "rbd-production-body"}>
-          <ResultSummary
-            sentence={boldParts(productionSentence(p, graph.unit)).map(([s, b], i) => (b ? <b key={i}>{s}</b> : s))}
-            stats={stats}
-          />
+          <ResultSummary stats={stats}>
+            {p.production_availability == null ? "Set a demand to see the share of it delivered." : null}
+          </ResultSummary>
           <ResultDetails summary="Capacity distribution and details">
             {levels.length > 1 && (
               <Plot
@@ -159,6 +164,7 @@ function ProductionDetails({ p, cu }) {
     ["Plain availability (any output)", pctNear1(p.availability)],
     p.period?.production_availability != null && ["Production availability over the period", pctNear1(p.period.production_availability)],
     p.period?.delivered != null && ["Delivered over the period", formatNumber(p.period.delivered)],
+    p.kind === "repairable" && p.shortfall_rate != null && ["Average shortfall", `${formatNumber(p.shortfall_rate)}${cu ? ` ${cu}` : ""}`],
   ].filter(Boolean);
   return (
     <>

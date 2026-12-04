@@ -582,14 +582,9 @@ export default function FleetForecastPage() {
         <Card className="mt-4">
           <ResultSummary
             wt="fleet-answer"
-            sentence={
-              single && !repairable ? (
-                <>≈ <b>{formatNumber(forecast.expected)}</b> items fail in the next <b>{horizon}</b>.</>
-              ) : (
-                <>≈ <b>{formatNumber(forecast.expected)}</b> failures in the next <b>{horizon}</b>{counted}.</>
-              )
-            }
             stats={[
+              { label: single && !repairable ? `Expected items failing, next ${horizon}` : `Expected failures, next ${horizon}`,
+                value: `≈ ${formatNumber(forecast.expected)}`, hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
               range && { label: `Likely range (${rangeLevelText(forecast.interval_level)} two-sided)`, value: range, hint: rangeHint },
               forecast.periods > 1 && {
                 label: `Average a ${periodWord}`,

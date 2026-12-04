@@ -17,15 +17,15 @@ test("Demonstration: an MTBF test that stops at a failure", async ({ page, probl
   await page.getByRole("radio", { name: "At the last failure allowed" }).click();
   await page.getByLabel("Failures allowed").fill("2");
   await page.getByRole("button", { name: "Compute" }).click();
-  await expect(page.getByText(/Run until failure/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Run to failure number/).first()).toBeVisible({ timeout: 20_000 });
   await expectHealthy(page, problems, { label: "failure-terminated test", chart: true });
 });
 
 const TABS = [
-  ["Sequential test", "/strategy/test-planning/sequential", /on average/],
-  ["Life test", "/strategy/test-planning/life", /within a factor of/],
-  ["Accelerated test", "/strategy/test-planning/accelerated", /each for 1,000 hours/],
-  ["Comparison", "/strategy/test-planning/comparison", /operation after it|after the change/],
+  ["Sequential test", "/strategy/test-planning/sequential", /Good design, on average/],
+  ["Life test", "/strategy/test-planning/life", /Precision/],
+  ["Accelerated test", "/strategy/test-planning/accelerated", /Lowest stress/],
+  ["Comparison", "/strategy/test-planning/comparison", /Operating time after|Failures needed/],
 ];
 
 for (const [tab, path, answer] of TABS) {
@@ -37,7 +37,7 @@ for (const [tab, path, answer] of TABS) {
     // resolve to the Demonstration tab's button just before it is hidden.
     await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "Compute" }).click();
-    await expect(page.locator(".rs-sentence")).toContainText(answer, { timeout: 30_000 });
+    await expect(page.locator(".result-summary:visible").first()).toContainText(answer, { timeout: 30_000 });
     await expectHealthy(page, problems, { label: `${tab} plan`, chart: true });
   });
 }
@@ -46,7 +46,7 @@ test("Life test: the simulation check runs (billing is off locally)", async ({ p
   await open(page, "/strategy/test-planning/life");
   await page.getByRole("button", { name: "Compute" }).click();
   await page.getByRole("button", { name: /^Simulate this test/ }).click();
-  await expect(page.locator(".tp-sim-out")).toContainText(/simulated tests/, { timeout: 60_000 });
+  await expect(page.locator(".tp-sim-out")).toContainText(/Simulated tests/, { timeout: 60_000 });
   await expectHealthy(page, problems, { label: "life test simulation", chart: true });
 });
 
@@ -78,7 +78,7 @@ test("Failure finding: 0.99 asks 'Did you mean 99%?' and computes only once answ
   await expect(field).toHaveValue("99");
   await expect(page.getByRole("button", { name: "Compute" })).toBeEnabled({ timeout: 15_000 });
   await page.getByRole("button", { name: "Compute" }).click();
-  await expect(page.locator(".rs-sentence")).toContainText("99%", { timeout: 20_000 });
+  await expect(page.locator(".result-summary .stat .k").first()).toContainText("99%", { timeout: 20_000 });
   // Keeping the small value is a choice, said with the % sign.
   await field.fill("0.99");
   await page.getByRole("button", { name: "Keep 0.99%" }).click();

@@ -1,44 +1,33 @@
 import { useState } from "react";
 import Fold from "./Fold.jsx";
+import Callout from "./Callout.jsx";
+import StatTile from "./StatTile.jsx";
 import "./ResultSummary.css";
 
-// The answer, first (#311): one plain sentence with the numbers in bold, then
-// at most four tiles, then (outside this component) one chart, then the rest
-// folded under ResultDetails.
+// A result's key figures, first: at most four labelled tiles (StatTile), then (outside this
+// component) one chart, then the rest folded under ResultDetails. Numbers only: the app never
+// writes a sentence that interprets the outcome; what a quantity means belongs in the guide.
 //
-//   tone      "good" (green: a good verdict) | "caveat" (amber: a warning or
-//             a result with a catch) | "bad" (red: a failing verdict, e.g. a
-//             requirement not met) | "neutral" (a plan or a fact)
-//   sentence  node — the answer, with <b> around its numbers
-//   stats     [{ label, value, hint? }] — at most 4, values formatted by the
-//             caller (format.js: formatNumber / formatPercent)
-//   children  an optional short muted line under the sentence
+//   stats     [{ label, value, hint?, tone? }] — at most 4, values formatted by the caller
+//             (format.js: formatNumber / formatPercent). A factual state is a tile too
+//             ("Minimum cost rate: Run to failure"), never advice.
+//   tone      "neutral" | "caveat": caveat when the note says whether the method holds (few
+//             failures, placeholder lives, bounds unavailable); it then shows as a warning Callout
+//   children  an optional short note under the tiles: method, assumptions, basis or a warning
 //   wt        a guided walkthrough's anchor (walkthroughs.js)
-const ICON = { good: "✓", caveat: "!", bad: "✕" };
-
-export default function ResultSummary({ tone = "neutral", sentence, stats = [], children, className, wt }) {
-  const t = ["good", "caveat", "bad", "neutral"].includes(tone) ? tone : "neutral";
+export default function ResultSummary({ tone = "neutral", stats = [], children, className, wt }) {
   const tiles = stats.filter(Boolean).slice(0, 4);
+  const caveat = tone === "caveat";
   return (
-    <section className={`result-summary rs-${t}` + (className ? " " + className : "")} aria-label="Result" data-wt={wt}>
-      <div className="rs-answer">
-        {ICON[t] && <span className="rs-icon" aria-hidden="true">{ICON[t]}</span>}
-        <div>
-          <p className="rs-sentence">{sentence}</p>
-          {children && <p className="text-muted sm mt-1 mb-0">{children}</p>}
-        </div>
-      </div>
+    <section className={"result-summary" + (className ? " " + className : "")} aria-label="Result" data-wt={wt}>
       {tiles.length > 0 && (
         <div className="stats rs-stats">
-          {tiles.map((s, i) => (
-            <div className="stat" key={i}>
-              <div className="k">{s.label}</div>
-              <div className="v">{s.value}</div>
-              {s.hint && <div className="rs-hint">{s.hint}</div>}
-            </div>
-          ))}
+          {tiles.map((s, i) => <StatTile key={i} {...s} />)}
         </div>
       )}
+      {children && (caveat
+        ? <Callout tone="warning" role={null} className="mt-2 mb-0">{children}</Callout>
+        : <p className="text-muted sm mt-2 mb-0">{children}</p>)}
     </section>
   );
 }

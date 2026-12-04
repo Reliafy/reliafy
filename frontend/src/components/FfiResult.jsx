@@ -7,9 +7,8 @@ import { LEVEL_TEXT } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
 
 // Presentational renderer for a failure-finding-interval result — used by the
-// live tool, saved analyses and the public link. Answer first (#311): the
-// test interval in one sentence with its cautious (90% one-sided) end, the
-// MTTF behind it, then how it was worked out under Details (#313).
+// live tool, saved analyses and the public link. The test interval as tiles
+// with its 90% one-sided lower end, the MTTF behind it, then how it was worked out under Details (#313).
 // ``actions`` (the live tool's Save) sits with the answer. Analyses saved
 // before the interval came from the model's curve keep their old reading.
 // Plain figures at any size: "2.01e-7 hours" hid an MTBF typed as a rate.
@@ -33,18 +32,9 @@ export default function FfiResult({ result, actions = null, stale = false }) {
     <>
       <ResultSummary
         tone={stale ? "neutral" : rough || (result.warnings || []).length ? "caveat" : "neutral"}
-        sentence={
-          <>
-            Test every <b>≈ {every}</b> to keep average availability at <b>{target}</b>.
-            {cautious && <> On the cautious 90% bound of the fit, every <b>{cautious}</b>.</>}
-            {otherDiffers && (result.renewed_at_test
-              ? <> That assumes each test renews the device; if a test leaves it as it was, every <b>{other}</b>.</>
-              : <> That assumes a test leaves a working device as it was; if each test renews it, every <b>{other}</b>.</>)}
-          </>
-        }
         stats={[
-          { label: "Test every", value: `≈ ${every}` },
-          cautious && { label: "Cautious end", value: cautious, hint: `${LEVEL_TEXT} one-sided` },
+          { label: `Test interval for ${target} availability`, value: `≈ ${every}` },
+          cautious && { label: "Test interval, lower bound", value: cautious, hint: `${LEVEL_TEXT} one-sided` },
           otherDiffers ? {
             label: result.renewed_at_test ? "If a test doesn't renew it" : "If each test renews it",
             value: `≈ ${other}`, hint: "the other answer",

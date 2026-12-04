@@ -48,7 +48,7 @@ for (const width of [1440, 400]) {
     await fill(page);
     await page.getByRole("button", { name: "Compute" }).click();
     const summary = page.locator(".result-summary").first();
-    await expect(summary).toContainText(/Overhaul every [\d,]+ Flight hours/);
+    await expect(summary).toContainText(/Overhaul every\s*[\d,]+ Flight hours/i);
     await expect(page.locator(".or-scroll .table").first()).toContainText("Overhaul only, never replace");
     await expect(page.getByText("Run to failure: repair, then replace at a failure")).toBeVisible();
     await shot(page, `overhaul-replace-page-${width}`, true);
@@ -130,7 +130,7 @@ test("failure finding: a rate that looks like an MTBF is asked about, and the MT
   await expect(page.getByLabel(/Mean life \(MTBF\)/)).toHaveValue("4000");
   await page.getByRole("button", { name: "Compute" }).click();
   const summary = page.locator(".result-summary").first();
-  await expect(summary).toContainText("Test every ≈ 80.5 hours");
+  await expect(summary).toContainText("≈ 80.5 hours");
   await expect(summary).toContainText("4,000 hours");
   await expect(summary).not.toContainText(/e-\d/);
   await expectHealthy(page, problems, { label: "Failure finding" });

@@ -135,9 +135,9 @@ Then switch to **Calculator**. It asks two questions, each with its own input:
   **Custom** and type a length. The answer is the average availability over that
   stretch, the failures and downtime expected in it and the uptime, with the
   long-run figure beside it.
-- **Availability at t:** type one time. The answer says, in words, how likely the
-  system is to be up at that moment (A(t)), with the average from 0 to t and the
-  failures and downtime by t under it.
+- **Availability at t:** type one time. The result shows **Availability at** that
+  time: the chance the system is up at that moment (A(t)), with the average from
+  0 to t and the failures and downtime by t under it.
 
 Times are in the diagram's unit (hours, unless you set another). Press
 **Calculate**. Both answers are exact, worked out from the failure and repair
@@ -220,7 +220,7 @@ band on the curve is two-sided 90%.
 
 ## Reading the results
 
-![Availability results: 99.384% in the long run, the weakest link and the best improvement](/guides/img/availability-07-results.png)
+![Availability results: 99.384% in the long run, the weakest link and the largest single gain](/guides/img/availability-07-results.png)
 
 The headline is the **long-run availability** — the fraction of time the system
 is up — with the downtime it means in hours a year. For the example, a
@@ -228,10 +228,10 @@ controller in series with two redundant pumps, that's **99.384%**, about
 **54 hours down a year**. The chart under it is availability over time, A(t),
 settling from 100% when everything is new to its long-run value.
 
-The next two lines are the ones most people act on. **Weakest link** names the
-block behind most of the downtime: here the **controller, with 97%**, because
-it sits alone in series while the pumps cover for each other. **Best
-improvement** names the single change that gains most: a 10% shorter mean repair
+**Weakest link** names the block behind most of the downtime: here the
+**controller, with 97%**, because it sits alone in series while the pumps cover
+for each other. **Largest single gain** names the change from **What to improve**
+with the largest effect: a 10% shorter mean repair
 time on the controller lifts availability to 99.444% and saves about 5 hours of
 downtime a year.
 

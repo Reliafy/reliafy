@@ -3,8 +3,8 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber, formatPercent, formatWithUnit } from "../format.js";
 import { ELEMENTS, availabilityText, rateUnitText, usedElements, weightsText } from "../maintainability.js";
 
-// A maintainability prediction's results: the answer first (Mct, M_max,
-// availability), then where the time goes, the Pareto of the lines, the
+// A maintainability prediction's results: the figures first (Mct, M_max,
+// availability, MTBF), then where the time goes, the Pareto of the lines, the
 // roll-up by assembly, and every line's figures folded under Details.
 //
 //   result   the server's results (analyse, or a saved prediction's)
@@ -36,22 +36,13 @@ export default function MaintainabilityResult({ result, actions }) {
           hint: result.mtbf_source === "typed" ? "As typed" : "1 ÷ the summed failure rates" }
       : null,
   ];
-  const top = result.pareto?.[0];
-  const sentence = (
-    <>
-      A repair takes <b>{formatWithUnit(result.mct, unit)}</b> on average
-      {result.m_max != null && <>, and {p} of repairs are done within <b>{formatWithUnit(result.m_max, unit)}</b></>}
-      {result.availability != null && <>; inherent availability is <b>{availabilityText(result.availability)}</b></>}.
-      {top && <> The biggest share of the maintenance time is <b>{top.name || top.ref}</b> ({formatPercent(top.share)}).</>}
-    </>
-  );
   const tone = result.weights?.source === "equal" || result.m_max == null ? "caveat" : "neutral";
   const elementCols = usedElements(result);
   const rateUnit = rateUnitText(result.failure_rate_unit);
   const rated = result.weights?.source !== "equal";
   return (
     <div className="mp-result">
-      <ResultSummary tone={tone} sentence={sentence} stats={stats} wt="mp-result">
+      <ResultSummary tone={tone} stats={stats} wt="mp-result">
         {weightsText(result)}
         {result.weights?.source === "equal" && result.weights?.note ? ` ${result.weights.note}` : ""}
         {result.m_max_note ? ` ${result.m_max_note}` : ""}

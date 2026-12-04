@@ -80,7 +80,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
         <PlotCard title="Long-run cost rate against the overhaul interval">
           {plot || (
             <EmptyState card={false} className="rec-plan-before"
-                        body={result && !opt ? result.reason : "Enter the cost of a repair and of an overhaul to see the cost rate at each interval and the cheapest one."} />
+                        body={result && !opt ? (none?.limit_cost_rate != null ? "No finite optimal overhaul interval to plot." : result.reason) : "Enter the cost of a repair and of an overhaul to see the cost rate at each interval and the cheapest one."} />
           )}
         </PlotCard>
       }
@@ -104,20 +104,26 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
 
           {error && <Callout tone="danger">{error}</Callout>}
 
+          {result && !opt && none?.limit_cost_rate != null && (
+            <ResultSummary
+              stats={[
+                { label: "Minimum cost rate", value: "No overhaul (repairs only)" },
+                { label: "Repairs-only cost rate", value: formatCost(none.limit_cost_rate, workspaceCurrency(), { sig: 4 }),
+                  hint: "the limit as the interval grows" },
+              ]}
+            />
+          )}
           {opt && (
             <>
               <ResultSummary
-                tone={beyond ? "caveat" : result.saving_pct > 0 ? "good" : "neutral"}
-                sentence={
-                  <>
-                    Overhaul about every <b>{formatWithUnit(opt.interval, ut)}</b>
-                    {result.saving_pct != null && (
-                      <>. That lowers the long-run cost rate by <b>{formatDecimals(result.saving_pct, { min: 0, max: 0 })}%</b> against
-                        repairs only over {formatWithUnit(none?.horizon, ut)}</>
-                    )}.
-                  </>
-                }
+                tone={beyond ? "caveat" : "neutral"}
                 stats={[
+                  { label: "Optimal overhaul interval", value: formatWithUnit(opt.interval, ut) },
+                  result.saving_pct != null && {
+                    label: "Cost rate vs repairs only",
+                    value: `${result.saving_pct > 0 ? "−" : result.saving_pct < 0 ? "+" : ""}${formatDecimals(Math.abs(result.saving_pct), { min: 0, max: 0 })}%`,
+                    hint: `repairs only over ${formatWithUnit(none?.horizon, ut)}`,
+                  },
                   {
                     label: `Interval, ${LEVEL_TEXT} two-sided range`,
                     value: result.interval_range?.ci

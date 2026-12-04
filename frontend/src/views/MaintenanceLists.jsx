@@ -651,7 +651,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
   );
 }
 
-// The class's failure forecast from the register (#407): the answer first, then
+// The class's failure forecast from the register (#407): the figures first, then
 // the periods, the positions most at risk, the spares and the budget. `show`
 // "spares": the spares and their stock levels alone (an item class's Spares tab
 // in the Explorer), with `note` (what the demand counts) under the heading.
@@ -692,17 +692,16 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
       {data && !sparesOnly && (
         <>
           <ResultSummary
-            sentence={data.n_forecast ? (
-              <>≈ <b>{formatNumber(data.expected)}</b> failures in the next <b>{horizon}</b>.</>
-            ) : data.headline}
+            tone={data.n_forecast ? "neutral" : "caveat"}
             stats={[
-              data.n_forecast > 0 && { label: "Likely range", value: formatBound(data.expected, { lower: data.interval?.[0], upper: data.interval?.[1] }) || rangeText(data.interval), hint: "P5–P95, counting replacements that fail again" },
+              data.n_forecast > 0 && { label: `Expected failures, next ${horizon}`, value: `≈ ${formatNumber(data.expected)}`,
+                hint: `${formatBound(data.expected, { lower: data.interval?.[0], upper: data.interval?.[1] }) || rangeText(data.interval)}; counting replacements that fail again` },
               data.n_forecast > 0 && data.periods > 1 && { label: `Average a ${shown}`, value: `≈ ${formatNumber(data.expected / data.periods, { sig: 2 })}` },
               { label: "Positions forecast", value: `${data.n_forecast} of ${data.n_positions}` },
               budget && { label: "Budget", value: `≈ ${money(budget.expected, budget.currency)}`, hint: `likely ${moneyRange(budget.interval, budget.currency)}` },
             ]}
           >
-            {data.basis}
+            {data.n_forecast ? data.basis : data.headline}
           </ResultSummary>
           {busy && (
             <>

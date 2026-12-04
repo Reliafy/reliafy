@@ -67,14 +67,14 @@ export function ClassForecastTab({ row, display, onSelect }) {
 
   const horizon = f.period ? horizonText(f.periods, f.period) : "";
   const missing = [...f.missing, ...none.map((p) => ({ position: p, reason: "no position class" }))];
-  const sentence = f.rows.length ? (
-    <>≈ <b>{formatNumber(f.expected, { sig: 3 })}</b> failures expected at the <b>{formatNumber(f.rows.length)}</b>
-      {f.rows.length < count ? <> of <b>{formatNumber(count)}</b></> : null} {name} positions here in the next <b>{horizon}</b>.</>
-  ) : `None of the ${formatNumber(count)} ${name} positions here can be forecast yet.`;
+  const stats = [
+    f.rows.length > 0 && { label: `Expected failures, next ${horizon}`, value: `≈ ${formatNumber(f.expected, { sig: 3 })}` },
+    { label: `${name} positions forecast`, value: f.rows.length < count ? `${formatNumber(f.rows.length)} of ${formatNumber(count)}` : formatNumber(count) },
+  ];
 
   return (
     <div className="cf">
-      <ResultSummary tone={missing.length ? "caveat" : "neutral"} sentence={sentence}>
+      <ResultSummary stats={stats}>
         Each position's expected failures come from its position class's life model, fitted to that class's own history,
         and are added up here. The whole position class, with its likely range and budget, is on Forecasts.
       </ResultSummary>

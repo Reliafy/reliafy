@@ -1,5 +1,5 @@
-// A saved fault tree's analysis, read-only: the answer first (one sentence
-// and three tiles), its notes, the tree drawn and the cut sets. The editor
+// A saved fault tree's analysis, read-only: the figures first (up to four
+// tiles), its notes, the tree drawn and the cut sets. The editor
 // (views/FaultTreeEditor.jsx) and a report's fault tree section (the share
 // page) both say the top event the same way.
 import { ReactFlowProvider } from "reactflow";
@@ -14,8 +14,8 @@ import Callout from "./ui/Callout.jsx";
 // A share as a percentage with one decimal where it matters: 0.1025 → "10.3%".
 const pct = (x) => `${formatNumber(x * 100, { sig: 3 })}%`;
 
-// The answer first (as the prediction pages give it): one sentence, then
-// three tiles — the top event's probability, the reliability and the cut sets.
+// The figures first: the top event's probability, the reliability, the cut sets and the
+// largest cut set's share, as tiles; ``note`` is a factual line for under them (or null).
 export function topEventAnswer(result, unitWord) {
   const p = result.top_event_probability;
   const timed = result.kind === "reliability";
@@ -24,23 +24,17 @@ export function topEventAnswer(result, unitWord) {
   const cuts = result.cut_sets || {};
   const lead = cuts.basis !== "low_order" ? cuts.listed?.[0] : null;
   const leadLabel = lead ? lead.events.map((id) => events[id]?.label || id).join(" + ") : null;
-  const sentence = p == null ? (
-    <>The top event's probability couldn't be worked out.</>
-  ) : (
-    <>
-      {timed ? <>By {when}, the top event has a <b>{pct(p)}</b> chance of having occurred (reliability <b>{pct(1 - p)}</b>).</>
-             : <>The top event has a <b>{pct(p)}</b> chance of occurring (<b>{pct(1 - p)}</b> that it doesn't). Every basic event is a fixed probability, so time doesn't enter.</>}
-      {lead && lead.share != null && <> The most likely cause is <b>{leadLabel}</b>, {formatPercent(lead.share)} of that.</>}
-    </>
-  );
   const tiles = [
     { label: timed ? `Top event probability by ${when}` : "Top event probability",
-      value: formatNumber(p, { sig: 4 }), hint: timed ? "chance it has occurred by then" : "chance it occurs" },
+      value: p == null ? "—" : formatNumber(p, { sig: 4 }), hint: timed ? "chance it has occurred by then" : "chance it occurs" },
     { label: "Reliability", value: p == null ? "—" : formatNumber(1 - p, { sig: 4 }), hint: "1 − the top event probability" },
     { label: "Minimal cut sets", value: formatNumber(cuts.count), hint: "smallest groups of failures that cause it" },
+    lead && lead.share != null && p != null && { label: "Largest cut set", value: formatPercent(lead.share), hint: leadLabel },
   ];
+  const note = p == null ? "The top event's probability couldn't be worked out."
+    : timed ? null : "Every basic event is a fixed probability, so time doesn't enter.";
   const guessed = (result.events || []).some((e) => e.placeholder);
-  return { sentence, tiles, tone: guessed || result.notes?.length ? "caveat" : "neutral" };
+  return { tiles, note, tone: p == null || guessed || result.notes?.length ? "caveat" : "neutral" };
 }
 
 // A report's section: the stored tree analysed when the page opened.
@@ -49,7 +43,8 @@ export default function FaultTreeResult({ result, name }) {
   const answer = topEventAnswer(result, plainUnit(result.unit));
   return (
     <div className="ft-public">
-      <ResultSummary tone={answer.tone} sentence={answer.sentence} stats={answer.tiles}>
+      <ResultSummary tone={answer.tone} stats={answer.tiles}>
+        {answer.note ? `${answer.note} ` : ""}
         {result.kind === "reliability" ? "Evaluated at the time the top event reaches about 10%. " : ""}
         Exact; a basic event that sits under several gates is counted once.
       </ResultSummary>

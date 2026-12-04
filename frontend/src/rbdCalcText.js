@@ -65,8 +65,8 @@ export function answerAtTime({ r, t, unit, now = false, survived = 0 }) {
   const f = 1 - Number(r);
   const n = oneIn(f);
   const failure = f < TINY
-    ? "No failures expected in that time, to the precision calculated."
-    : `Failure probability ${formatProbability(f)}${n ? `: about 1 in ${n} systems fail in that time` : ""}.`;
+    ? "Failure probability below 10⁻¹², the precision calculated."
+    : `Failure probability ${formatProbability(f)}${n ? ` (1 in ${n})` : ""}.`;
   return { over, reliability: formatReliability(r), failure };
 }
 

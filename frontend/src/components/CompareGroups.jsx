@@ -275,7 +275,8 @@ function CompareGroupsResult({ result, reference, onReference }) {
   const u = result.unit ? ` ${unitInText(result.unit)}` : "";
   const colorOf = Object.fromEntries(result.groups.map((g, i) => [g.group, COLORS[i % COLORS.length]]));
   const diffs = Object.fromEntries(result.rmst_differences.map((d) => [d.group, d]));
-  const v = result.verdict;
+  const v = result.verdict || {};
+  const d0 = result.rmst_differences[0];
 
   const traces = result.groups.map((g) => ({
     x: g.curve.x, y: g.curve.R, type: "scatter", mode: "lines", name: g.group,
@@ -303,19 +304,26 @@ function CompareGroupsResult({ result, reference, onReference }) {
 
   return (
     <div className="cg-result">
-      {/* A plain statement either way: "no clear difference" is an answer,
-          not a warning. */}
       <ResultSummary
-        tone="neutral"
-        sentence={v.text}
-        stats={
-          // Two groups: each one's average life over the window; more are in
+        tone={result.comparable === false ? "caveat" : "neutral"}
+        stats={[
+          // Two groups: each one's average life over the window and their difference; more are in
           // the table.
-          result.groups.length === 2
+          ...(result.groups.length === 2
             ? result.groups.map((g) => ({ label: `Average life, ${g.group}`, value: `${formatNumber(g.rmst)}${u}` }))
-            : []
-        }
-      />
+            : []),
+          result.groups.length === 2 && d0 && d0.difference != null && {
+            label: `Difference, ${d0.group} − ${d0.reference}`,
+            value: `${d0.difference > 0 ? "+" : ""}${formatNumber(d0.difference)}${u}`,
+            hint: d0.lower != null && d0.upper != null ? `${ciPct(result)} CI ${formatRange(d0.lower, d0.upper)}` : undefined,
+          },
+          result.logrank?.p_value != null && { label: "Log-rank p-value", value: fmtP(result.logrank.p_value) },
+        ]}
+      >
+        {result.comparable === false
+          ? "No common window: no failure happens while every group still has units under observation."
+          : null}
+      </ResultSummary>
 
       {result.read_as && (
         <p className="text-muted sm cg-read-as">
@@ -384,7 +392,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       </div>
 
       <ResultDetails summary="Tests of the difference">
-        <div className="ds-section-h cg-h">Is the difference real?</div>
+        <div className="ds-section-h cg-h">Tests</div>
         <div className="demo-table-wrap">
           <table className="table table-numbers">
             <thead>
@@ -403,9 +411,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
           </table>
         </div>
         <p className="text-muted sm mt-1 mb-0">
-          A p-value under {result.alpha} means the groups' lives differ by more than chance. Gehan–Wilcoxon
-          weights early failures more; Tarone–Ware is in between. If the curves cross, trust the plot and the
-          average-life difference over the log-rank test.
+          ★ the log-rank test. Significance level α = {result.alpha}.
         </p>
 
         {result.competing_risks && (
@@ -416,7 +422,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
                 <div className="demo-table-wrap">
                   <table className="table table-numbers">
                     <thead>
-                      <tr><th>Failure mode</th><th>Failures</th><th>χ²</th><th>p-value</th><th className="lbl">Groups</th></tr>
+                      <tr><th>Failure mode</th><th>Failures</th><th>χ²</th><th>p-value</th><th className="lbl">Test at α</th></tr>
                     </thead>
                     <tbody>
                       {result.competing_risks.results.map((r) => (
@@ -425,15 +431,14 @@ function CompareGroupsResult({ result, reference, onReference }) {
                           <td>{formatCount(r.failures)}</td>
                           <td>{r.error ? "—" : formatNumber(r.statistic)}</td>
                           <td className={r.significant ? "strategy-best" : ""}>{r.error ? "—" : fmtP(r.p_value)}</td>
-                          <td className="lbl">{r.error ? "could not test" : r.significant ? "differ" : "no clear difference"}</td>
+                          <td className="lbl">{r.error ? "could not test" : r.significant ? `p < ${result.alpha}` : `p ≥ ${result.alpha}`}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
                 <p className="text-muted sm mt-1 mb-0">
-                  Each row asks whether the groups' chance of failing by that mode differs, with the other
-                  modes competing.{result.competing_risks.note ? ` ${result.competing_risks.note}` : ""}
+                  Gray's test per failure mode, with the other modes competing.{result.competing_risks.note ? ` ${result.competing_risks.note}` : ""}
                 </p>
               </>
             ) : (

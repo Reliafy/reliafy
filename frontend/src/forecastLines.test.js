@@ -81,13 +81,18 @@ test("cells: certain counts have no range; a gap is said, never filled", () => {
   assert.equal(follow.cost.gap, "nothing recorded for when an inspection finds it");
 });
 
-test("the headline: known costs with the 90% two-sided range, and the split by kind", () => {
+test("the headline: labelled tiles, the total with its 90% two-sided range, then the split by kind", () => {
   const h = headline(OUT, "costs", money);
-  assert.equal(h.lead, "$473 known costs ($351 to $1,251, 90% two-sided) expected in the next 12 months.");
-  assert.deepEqual(h.tiles, [{ label: "Planned", value: "$351" }, { label: "Follow-on", value: "not known" },
-    { label: "Corrective", value: "$122" }, { label: "Failures expected", value: "0.135", hint: "0–1 · 90% two-sided; the ones a check doesn't catch first" }]);
-  assert.equal(headline(OUT, "hours", money).lead, "4.2 h known hours expected in the next 12 months.");
-  assert.match(headline(OUT, "spares", money).lead, /^1\.65 like items \(0 to 3, 90% two-sided\) to replace failures/);
+  assert.equal(h.lead, undefined);
+  assert.deepEqual(h.tiles, [{ label: "Cost", value: "$473", hint: "$351–$1,251 · 90% two-sided; known costs only" },
+    { label: "Failures expected", value: "0.135", hint: "0–1 · 90% two-sided; the ones a check doesn't catch first" },
+    { label: "Planned", value: "$351" }, { label: "Follow-on", value: "not known" }]);
+  assert.deepEqual(h.more, [{ label: "Corrective", value: "$122" }]);
+  assert.deepEqual(headline(OUT, "hours", money).tiles[0], { label: "Labour hours", value: "4.2 h", hint: "known labour hours only" });
+  const sp = headline(OUT, "spares", money).tiles[0];
+  assert.equal(sp.label, "Like items to replace failures");
+  assert.equal(sp.value, "1.65");
+  assert.match(sp.hint, /^0–3 · 90% two-sided$/);
   assert.equal(metaLine(OUT), "3 lives (each 900 h) · Hours from the operating plan (About 12 hours a week)");
 });
 
@@ -95,7 +100,7 @@ test("the failures figure says when it assumes running 24 h a day (#1010)", () =
   const out = { ...OUT, totals: { ...(OUT.totals || {}), assumes_24h: true } };
   const tile = headline(out, "costs", money).tiles.find((t) => t.label === "Failures expected");
   assert.match(tile.hint, /assuming it runs 24 h a day: no duty or hours counter set$/);
-  assert.doesNotMatch(headline(OUT, "costs", money).tiles.at(-1).hint, /24 h/);
+  assert.doesNotMatch(headline(OUT, "costs", money).tiles.find((t) => t.label === "Failures expected").hint, /24 h/);
 });
 
 test("counts: three figures, a very small count reads \"≈ 0.002\", never a long float", () => {
@@ -164,15 +169,18 @@ test("hours by month for a fleet with no plan of its own: one column per positio
   assert.deepEqual(hourColumns({ rows: [{ hours: null }] }), []);
 });
 
-test("the headline for a window that starts later says from when to when", () => {
+test("the headline's total tile carries its range; the window stays on the card's controls", () => {
   const out = { of: { starts_later: true, span_text: "7 Dec 2026 to 20 Dec 2026" },
     lines: { lines: [], totals: { cost: { expected: 616, interval: [0, 14000], known: true, by_kind: { planned: 0 } } } } };
-  assert.match(headline(out, "costs").lead, /\(\$0 to \$14,000, 90% two-sided\) expected from 7 Dec 2026 to 20 Dec 2026/);
+  const tile = headline(out, "costs").tiles[0];
+  assert.equal(tile.label, "Cost");
+  assert.equal(tile.value, "$616");
+  assert.match(tile.hint, /\$0–\$14,000 · 90% two-sided/);
   const now = { of: { months: 12 }, lines: { lines: [], totals: { cost: { expected: 10, known: true } } } };
-  assert.match(headline(now, "costs").lead, /expected in the next 12 months/);
+  assert.equal(headline(now, "costs").tiles[0].hint, undefined);
 });
 
-test("the chance of no failure at all: a tile while there's room, and the server's sentence", () => {
+test("the chance of no failure at all: a tile, and no sentence", () => {
   const out = { of: { months: 1 }, totals: { no_failure: { probability: 0.9046, lives: 2, independent: true,
     text: "90.5% chance of no failure at all from 1 Dec 2026 to 31 Dec 2026 across the 2 lives here (Pump set PS-1), assuming they fail independently (each life's chance of none, multiplied)." } },
   lines: { lines: [{ kind: "corrective", times: { expected: 0.0977 } }], totals: { cost: { expected: 1038, known: true, by_kind: { planned: 0, corrective: 1038 } } } } };
@@ -180,7 +188,7 @@ test("the chance of no failure at all: a tile while there's room, and the server
   const tile = h.tiles.find((t) => t.label === "No failure at all");
   assert.equal(tile.value, "90.5%");
   assert.equal(tile.hint, "2 lives, independent");
-  assert.match(h.chance, /assuming they fail independently/);
+  assert.equal(h.chance, undefined);
   assert.equal(percentText(0.03225), "3.23%");
   assert.equal(percentText(0.0004), "under 0.1%");
   assert.equal(percentText(0.99995), "over 99.9%");
@@ -198,7 +206,6 @@ test("the headline's failures carry their 90% two-sided range; one rounding for 
   assert.equal(tile("Failures expected").value, "0.803");
   assert.match(tile("Failures expected").hint, /90% two-sided/);
   assert.equal(tile("No failure at all").value, "27.3%");
-  assert.match(h.chance, /^27\.3% chance/);
   // Two lives on separate lines: the forecast's own range on all its failures, when it's the same figure.
   const two = { ...out, totals: { ...out.totals, failures: 0.07, failures_range: [0, 1] },
     lines: { ...out.lines, lines: [{ kind: "corrective", times: { expected: 0.05, interval: [0, 1] } }, { kind: "corrective", times: { expected: 0.02, interval: [0, 1] } }] } };
@@ -206,10 +213,11 @@ test("the headline's failures carry their 90% two-sided range; one rounding for 
   // Hours with none known: the failures lead, and that the hours aren't recorded is said under it (#993),
   // never "0 h known hours" nor "Hours not known" as the answer.
   const hrs = headline(out, "hours");
-  assert.match(hrs.lead, /^0\.803 failures \(0 to 2, 90% two-sided\) expected in the next 12 months\.$/);
+  assert.equal(hrs.tiles[0].label, "Failures expected");
+  assert.equal(hrs.tiles[0].value, "0.803");
   assert.match(hrs.gap, /^The labour hours aren't recorded for this work/);
-  assert.doesNotMatch(hrs.lead, /0 h|not known/);
-  assert.equal(headline({ ...out, lines: { ...out.lines, lines: [] } }, "hours").lead, "No labour hours recorded for this work in the next 12 months.");
+  assert.ok(!hrs.tiles.some((t) => /0 h|not known/.test(t.value)));
+  assert.deepEqual(headline({ ...out, lines: { ...out.lines, lines: [] } }, "hours").tiles[0], { label: "Labour hours", value: "Not recorded" });
 });
 
 test("nothing to forecast from is said, never a bare 0 h (a rig with no duty and nothing fitted)", () => {
@@ -218,8 +226,8 @@ test("nothing to forecast from is said, never a bare 0 h (a rig with no duty and
       totals: { hours: { expected: 0, interval: [0, 0], known: true }, cost: { expected: 0, interval: [0, 0], known: true } } } };
   for (const view of ["hours", "costs"]) {
     const h = headline(out, view);
-    assert.equal(h.lead, "Not enough to forecast in the next 12 months: nothing here has a task, or an item fitted with a life model.");
-    assert.doesNotMatch(h.lead, /0 h|\$0/);
+    assert.deepEqual(h.tiles, []);
+    assert.match(h.gap, /^Nothing here has a task, or an item fitted with a life model/);
     assert.match(h.gap, /See Not counted for what's missing\.$/);
   }
 });
@@ -230,11 +238,11 @@ test("hours worked out from the hour meter's readings are said on the number (no
     rows: [{ hours: 720 }, { hours: 7925 }],
     lines: { lines: [{ id: "c", kind: "corrective", times: { expected: 1.269, interval: [0, 3] } }],
       totals: { hours: { expected: 0, known: false }, cost: { expected: 11425, known: true } } } };
-  assert.equal(headline(out, "hours").lead, "1.27 failures (0 to 3, 90% two-sided) expected in the next 12 months, at about 23.7 h a day, worked out from its hour-meter readings (no duty set).");
+  assert.match(headline(out, "hours").tiles.find((t) => t.label === "Failures expected").hint, /at about 23\.7 h a day, worked out from its hour-meter readings \(no duty set\)$/);
   assert.match(headline(out, "costs").tiles.find((t) => t.label === "Failures expected").hint, /23\.7 h a day, worked out from its hour-meter readings/);
   assert.equal(hourColumns(out)[0].label, "Operating hours (about 23.7 h a day from its readings)");
   // A duty set: nothing to add.
-  assert.doesNotMatch(headline({ ...out, hours_source: "plan" }, "hours").lead, /readings/);
+  assert.doesNotMatch(headline({ ...out, hours_source: "plan" }, "hours").tiles.find((t) => t.label === "Failures expected").hint, /readings/);
 });
 
 test("how many to hold: per part at a service level, read off its count distribution", () => {
@@ -288,5 +296,5 @@ test("the window as typed: a date, a word, nothing or a part month is said; a nu
 
 test("the range note says what a count's whole-number range means (#993)", () => {
   assert.match(RANGE_NOTE, /90% two-sided/);
-  assert.match(RANGE_NOTE, /0 to 0.*under a 5% chance/);
+  assert.match(RANGE_NOTE, /whole numbers/);
 });

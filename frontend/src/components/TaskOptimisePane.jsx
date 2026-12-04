@@ -25,8 +25,8 @@ import Reason from "./ui/Reason.jsx";
 // Optimise… on a maintenance task, in the Explorer's table area beside the tree (the Maintenance
 // tab's task row ⋯, and the task's panel; Derryn, 22 Nov 2026: "an 'optimise' option for a task").
 // For each failure mode the task prevents: the life model its interval rests on (changeable), the
-// inputs it starts from with where each came from (editable, costs especially), the answer in plain
-// words with its range across the model's 90% bounds, the curve, and "Use every N", which sets the
+// inputs it starts from with where each came from (editable, costs especially), the answer as
+// labelled figures with its range across the model's 90% bounds, the curve, and "Use every N", which sets the
 // task's interval and saves the calculation as the mode's evidence (task_optimise.py).
 //
 //   task     {id, name}           position  the task's position {id, name}
@@ -73,8 +73,8 @@ export default function TaskOptimisePane({ task, position, phone = false, headin
 function SupportBreakEven({ b }) {
   return (
     <Section title="Keeps it on its life: break-even" className="to-support" aside={b.assumed ? <Chip tone="warning">Assumed</Chip> : null}>
-      <ResultSummary tone={b.break_even == null ? "caveat" : "neutral"} sentence={b.words} stats={breakEvenTiles(b)}>
-        {b.interval_needs}
+      <ResultSummary tone={b.break_even == null ? "caveat" : "neutral"} stats={breakEvenTiles(b)}>
+        {b.break_even == null ? b.words : b.interval_needs}
       </ResultSummary>
       {(b.gaps || []).length > 0 && <ul className="to-gaps text-muted sm">{b.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
     </Section>
@@ -248,19 +248,14 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
   );
 }
 
-// The answer: words first, with the range, then the curve (a replacement), or the check's numbers.
+// The answer: the replacement's figures and curve, or the check's numbers as labelled tiles.
 function Answer({ row }) {
   const r = row.result;
   if (!r) return null;
   if (row.calculator === "replacement") {
     return (
       <div className="to-answer">
-        {row.use && (
-          <p className="to-words">
-            {row.words}
-            {row.converted && <span className="text-muted sm"> ({row.converted}.)</span>}
-          </p>
-        )}
+        {row.use && row.converted && <p className="to-words text-muted sm">Converted to the task&apos;s unit: {row.converted}.</p>}
         <ReplacementResult result={r} name={row.text} />
       </div>
     );
@@ -269,16 +264,17 @@ function Answer({ row }) {
   const stats = pf ? [
     { label: "Check every", value: every(row.use?.value, row.use?.unit) },
     { label: r.basis === "net_pf" ? "Net P-F interval" : "Half the P-F interval", value: every(r.interval, r.unit) },
-    r.current && { label: "Now", value: every(r.current.value, r.current.unit), hint: r.current.within ? "within the P-F limit" : "longer than the P-F limit: warnings can be missed" },
+    r.current && { label: "Now", value: every(r.current.value, r.current.unit), hint: r.current.within ? "within the P-F limit" : "longer than the P-F limit" },
   ] : [
     { label: "Test every", value: every(row.use?.value, row.use?.unit) },
     r.at_recommended && { label: "Failed when needed", value: pct(r.at_recommended.mean_unavailability), hint: "of the time, on average" },
-    r.current && { label: "Now", value: pct(r.current.mean_unavailability), hint: r.current.meets_target === false ? "misses the target" : "meets the target" },
+    r.current && { label: "Now", value: pct(r.current.mean_unavailability), hint: r.current.meets_target === false ? "Target: not met" : "Target: met" },
   ];
   return (
     <div className="to-answer">
-      <ResultSummary tone={row.use ? "neutral" : "caveat"} sentence={row.words} stats={row.use ? stats : []}>
-        {row.range_note}
+      <ResultSummary tone={row.use ? "neutral" : "caveat"}
+                     stats={row.use ? stats : [{ label: pf ? "Check every" : "Test every", value: "None found" }]}>
+        {row.use ? row.range_note : row.none}
       </ResultSummary>
     </div>
   );

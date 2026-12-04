@@ -694,9 +694,12 @@ h6 {
   margin: var(--space-5) 0;
 }
 
-/* ResultSummary (#311; components/ui/ResultSummary.jsx): the answer
-   sentence, tinted only by its verdict, then the stat tiles. */
+/* ResultSummary (#311; components/ui/ResultSummary.jsx): the key figures as labelled
+   tiles (StatTile), then an optional note on the method. No sentence. */
 .result-summary { margin: 0 0 var(--space-4); }
+.stats.rs-stats { margin: 0; }
+.rs-hint { margin-top: var(--space-0-5); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+/* The RBD calculator's answer card (RbdCalculator.jsx AnswerCard): rows of label and value in a box. */
 .rs-answer {
   display: flex;
   align-items: flex-start;
@@ -706,35 +709,24 @@ h6 {
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
-.rs-good .rs-answer { background: var(--success-bg); border-color: var(--success-border); }
 .rs-caveat .rs-answer { background: var(--warning-bg); border-color: var(--warning-border); }
-.rs-bad .rs-answer { background: var(--danger-bg); border-color: var(--danger-border); }
-.rs-icon {
-  flex: none;
+/* StatTile's tone glyph (✓ ! ✕): a test against the user's target, or a placeholder. */
+.stat-glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-1-5);
+  vertical-align: 2px;
   border-radius: var(--radius-full);
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
-  font-weight: 600;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
   color: var(--text-on-fill);
 }
-.rs-good .rs-icon { background: var(--success); }
-.rs-caveat .rs-icon { background: var(--warning); }
-.rs-bad .rs-icon { background: var(--danger); }
-.rs-sentence {
-  margin: 0;
-  font-size: var(--fs-16);
-  line-height: var(--lh-16);
-  color: var(--text);
-}
-.rs-sentence b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.stats.rs-stats { margin: var(--space-3) 0 0; }
-.rs-hint { margin-top: var(--space-0-5); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.stat-good .stat-glyph { background: var(--success); }
+.stat-caveat .stat-glyph { background: var(--warning); }
+.stat-bad .stat-glyph { background: var(--danger); }
 
 /* ResultDetails: secondary figures folded away under "Details". */
 .rs-details {

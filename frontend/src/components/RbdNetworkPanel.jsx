@@ -103,15 +103,12 @@ function NetworkAnswer({ result, unit, name, dim }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const simulated = result.method === "simulated";
   const top = topBlocks(result.importance);
-  const sentence = (
-    <>
-      <b>{result.source.label}</b> and <b>{result.target.label}</b> stay connected
-      for <b>{formatNumber(result.t)}{u}</b> with probability <b>{pct(result.reliability)}</b>
-      {simulated ? `, simulated from ${result.simulation?.n_samples ? formatCount(result.simulation.n_samples) : "many"} networks` : ", worked out exactly"}.
-    </>
-  );
+  const how = simulated
+    ? `Simulated from ${result.simulation?.n_samples ? formatCount(result.simulation.n_samples) : "many"} networks.`
+    : "Worked out exactly.";
   const stats = [
-    { label: `Reliability at ${formatNumber(result.t)}${u}`, value: pct(result.reliability) },
+    { label: `Reliability at ${formatNumber(result.t)}${u}`, value: pct(result.reliability),
+      hint: `${result.source.label} to ${result.target.label} connected` },
     { label: "Mean time until they part", value: result.mttf == null ? "—" : `${formatNumber(result.mttf)}${u}` },
     top.length
       ? {
@@ -119,14 +116,14 @@ function NetworkAnswer({ result, unit, name, dim }) {
           value: top.length > 2 ? `${top.length} blocks tie` : top.map((r) => r.label).join(", "),
           hint: top.length > 2
             ? top.map((r) => r.label).join(", ")
-            : "the biggest gain if made more reliable",
+            : "highest Birnbaum importance",
         }
       : null,
   ];
   const c = result.curve || {};
   return (
     <div className={"rbd-mission-body" + (dim ? " is-stale" : "")}>
-      <ResultSummary tone="neutral" sentence={sentence} stats={stats} />
+      <ResultSummary stats={stats}>{how}</ResultSummary>
       {c.t?.length > 1 && (
         <Plot
           data={[

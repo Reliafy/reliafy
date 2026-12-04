@@ -403,9 +403,9 @@ Reliability answers "will it last the mission?". If you repair what fails, the
 question is usually how much of the time the system is running. **Availability
 with repairs**, under the results, answers that for the diagram as drawn (a
 mission's diagram, or one built from the asset tree, too): click **Work out
-availability** and it says, for example, "Available 98.7% of the time over a
-year: about 114 hours down, mostly CV-02", with the long-run figure beside it
-and the blocks that drive the downtime.
+availability** and it shows the availability over the period (98.7% over a
+year, say), the long-run figure and the downtime over the period (about 114
+hours), with the blocks that drive the downtime listed under them.
 
 Each block needs a **mean time to repair**. The **Repair times** table shows
 where each one came from: the block's own repair time, the outages in the

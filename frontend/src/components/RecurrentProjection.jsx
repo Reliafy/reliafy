@@ -211,11 +211,6 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
             <>
               <ResultSummary
                 tone={result.basis_note || view.basis_note ? "caveat" : "neutral"}
-                sentence={
-                  <>
-                    With these fixes in, MTBF reaches about <b>{fmt(result.projected?.mtbf)}{ut && ` ${ut}`}</b>.
-                  </>
-                }
                 stats={[
                   {
                     label: `Average over the test${u && ` (${unit})`}`,

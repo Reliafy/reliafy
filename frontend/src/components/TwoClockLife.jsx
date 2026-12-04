@@ -55,7 +55,6 @@ export default function TwoClockLife({ atRate, unit, onRate, source = null, onRe
       <div className="tc-left">
       {atRate && (
         <ResultSummary
-          sentence={<>At <b>{atRate.rate_words}</b>, its B10 life is <b>{formatBound(b10?.value, { lower: b10?.lower }, { side: "lower", unit: u, form: "sentence" })}</b>.</>}
           stats={[
             { label: "B10 life", value: `${formatNumber(b10?.value)} ${u}`,
               hint: formatBound(b10?.value, { lower: b10?.lower }, { side: "lower", unit: u }) || undefined },
@@ -65,7 +64,9 @@ export default function TwoClockLife({ atRate, unit, onRate, source = null, onRe
             { label: `Combined ${words.first_word} per ${words.first_one}`, value: formatNumber(atRate.acceleration),
               hint: `Each ${words.first_one} ages it this much, ${words.second_word} included` },
           ]}
-        />
+        >
+          Usage rate: {atRate.rate_words}.
+        </ResultSummary>
       )}
       <form className="tc-rate cluster items-end gap-3" onSubmit={apply}>
         <Field label={label} error={error} help={source?.text || rateHint(words)}>

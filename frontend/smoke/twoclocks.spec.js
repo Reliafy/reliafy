@@ -57,7 +57,9 @@ for (const width of [1440, 400]) {
     await page.locator('[data-wt="fit-run"]').click();
     await expect(page.getByText(/One landing wears it as much as [\d.]+ hours/)).toBeVisible({ timeout: 30_000 });
     const summary = page.locator(".tc-life .result-summary");
-    await expect(summary).toContainText(/At 1 landing every [\d.]+ hours, its B10 life is [\d,]+ hours \(at least [\d,]+, 90% one-sided\)/);
+    await expect(summary).toContainText("Usage rate: 1 landing every");
+    await expect(summary).toContainText(/B10 life[\d,]+ hours/);
+    await expect(summary).toContainText(/≥ [\d,]+ hours · 90% one-sided/);
     await shot(page, `two-clocks-fit-${width}`, true);
     await page.getByLabel("Landings per hour").fill("1/8");
     await page.getByRole("button", { name: "Use this rate" }).click();

@@ -47,12 +47,16 @@ Press **Compute**.
 
 ## Read the answer
 
-The answer is the plan in one sentence, with four figures beside it: how often
-to overhaul, after how many overhauls to replace, the cost per unit of time and
-the repairs expected between replacements. For a gearbox modelled as a power
-law with alpha 500 and beta 2.2 flight hours, a repair at 2,000, an overhaul at
-15,000 that takes off 60% of its age, and a replacement at 60,000, it says:
-overhaul every **805 flight hours** and replace after **19 overhauls**.
+The result is four figures for the cheapest plan searched: **Overhaul every**
+(the interval X), **Replace after** (the number of overhauls N, with the
+replacement interval), the **Cost rate** per unit of time and the **Repairs per
+replacement cycle**. For a gearbox modelled as a power law with alpha 500 and
+beta 2.2 flight hours, a repair at 2,000, an overhaul at 15,000 that takes off
+60% of its age, and a replacement at 60,000: **Overhaul every 805 flight hours**
+and **Replace after 19 overhauls**. **Overhaul every: None** means the cheapest
+plan has no overhauls (replace only). When the failures don't get more frequent
+with age, the result is **Minimum cost rate: Run to failure**, with its cost
+rate.
 
 The chart shows the cost rate against the overhaul interval for no overhauls
 (replace only) and for a few numbers of overhauls, with the best plan marked.
@@ -65,10 +69,10 @@ each at its own best:
 - **Overhaul only, never replace.**
 - **Replace only, no overhauls.**
 
-Read this table before acting. Its last column says how much more or less each
-plan costs than the best one, as a share of the best plan's cost. The cheapest
-plan of another kind can beat the best overhaul-and-replace plan, and when it
-does, the answer says so. In the gearbox example, overhauling every 737 flight
+Its last column says how much more or less each plan costs than the best one,
+as a share of the best plan's cost. The cheapest plan of another kind can beat
+the best overhaul-and-replace plan, and when it does, a note under the figures
+says so. In the gearbox example, overhauling every 737 flight
 hours and never replacing costs 5.0% less, because each overhaul takes off so much age that the unit
 never gets old enough for a replacement to pay. A best plan at the most
 overhauls searched points the same way: search more and compare.

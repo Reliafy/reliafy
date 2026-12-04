@@ -27,7 +27,6 @@
 .ft-inputs .psec { margin-top: var(--space-4); }
 .ft-inputs .add-row { margin-top: var(--space-3); }
 .ft-inputs .rs-details { margin-top: var(--space-4); }
-.ft-lead { font-weight: 600; }
 .ft-lines th[scope="row"] { font-weight: 400; text-align: left; white-space: normal; min-width: 12em; }
 .ft-owner { display: block; color: var(--text); font-weight: 500; }
 .ft-owner-meta, .ft-kind { display: block; }

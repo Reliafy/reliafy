@@ -83,9 +83,11 @@ beside its age.
 
 ## Read the answer
 
-Each view leads with one sentence, for example *12 times in the next 12
-months: 2.4 h* for work alone, or *64% chance it fails in the next 12 months:
-$124,000 expected* for one part with less than one failure expected. Then:
+Each view leads with its figures as labelled tiles: the view's total
+(**Expected cost**, **Expected hours** or **Expected spares**), then, where a
+part can fail, **Likely range**, **Failures expected** and, for one unit,
+**Chance of one or more**; for work alone, **Times done**. The window is on the
+card's header. Then:
 
 - **The lines**: one row for each owner, the work and the part's failures, with
   how many times, the view's figure and **how it's counted**: *from the
@@ -98,8 +100,8 @@ $124,000 expected* for one part with less than one failure expected. Then:
   With no duty and no hours counter, a life in hours is taken to run 24 h a
   day (since it was fitted and through the forecast), and the figure says so:
   set a duty in Operations, or record an hours reading, for a truer number.
-  When the labour hours or costs aren't recorded, the failures lead the answer
-  and the line under it says what isn't counted. A certain line has none; in a total it's added to both ends of the
+  When the labour hours or costs aren't recorded, **Failures expected** leads
+  and the line under the tiles says what isn't counted. A certain line has none; in a total it's added to both ends of the
   range. "90% chance of no failure before month 2" is **90% one-sided**, the
   lower bound on life.
 - **Not counted**: anything a figure leaves out because it wasn't given (no

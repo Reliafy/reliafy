@@ -57,7 +57,7 @@ for (const width of [1440, 400]) {
     // #993's words for how each figure is counted (not "Certain" / "Worked out").
     await expect(table).toContainText("From the schedule");
     await expect(table).toContainText("From the life model");
-    await expect(page.locator(".ft-result .rs-sentence")).toContainText(/known costs \([\d$,]+ to [\d$,]+, 90% two-sided\) expected in the next 12 months/);
+    await expect(page.locator(".ft-result .result-summary .stat", { hasText: "Cost" }).first()).toContainText(/[\d$,]+–[\d$,]+ · 90% two-sided; known costs only/);
     const gaps = page.getByRole("region", { name: "Not counted" });
     await expect(gaps).toContainText("no response if it fails");
     await expect(gaps).toContainText("no P-F interval");
@@ -68,7 +68,7 @@ for (const width of [1440, 400]) {
     // A supporting task: its worth, and a what-if (not done) in a column beside the plan as recorded.
     const whatif = page.getByRole("region", { name: "Supporting tasks: what if" });
     await expect(whatif).toContainText(`Grease deck spindles ${tag}`);
-    await expect(whatif).toContainText("Worth: avoids about");
+    await expect(whatif).toContainText("Failures avoided:");
     await choose(whatif.getByRole("combobox", { name: `What if: Grease deck spindles ${tag}` }), "drop");
     await expect(table.getByRole("columnheader", { name: "With your changes" })).toBeVisible({ timeout: 30_000 });
     await expect(whatif).toContainText("failure rate × 3 on average");
@@ -77,7 +77,7 @@ for (const width of [1440, 400]) {
     if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
     // The same lines on the Hours view.
     await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Hours" }).click();
-    await expect(page.locator(".ft-result .rs-sentence")).toContainText("known hours");
+    await expect(page.locator(".ft-result .result-summary")).toContainText("known labour hours only");
     await shot(page, `forecast-lines-hours-${width}`);
     await expectHealthy(page, problems, { label: `forecast lines ${width}` });
   });
@@ -119,8 +119,8 @@ test("Optimise… on a supporting task gives its break-even, not an interval", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${top.id}&sel=${top.id}&tab=maintenance&optimise=${top.grease}&on=${top.id}`);
   const block = page.getByRole("region", { name: "Keeps it on its life: break-even" });
-  await expect(block).toContainText("It pays for itself if one doing costs less than", { timeout: 30_000 });
-  await expect(block).toContainText("Break-even, one doing");
+  await expect(block).toContainText("Break-even, one doing", { timeout: 30_000 });
+  await expect(block).not.toContainText("pays for itself");
   await expect(block).toContainText("A best interval needs a curve");
   await shot(page, "optimise-break-even-1440");
   await expectHealthy(page, problems, { label: "optimise break-even" });

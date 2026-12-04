@@ -119,9 +119,9 @@ sum.
 Open a mission (double-click it, or **Open** in its menu) to see two cards:
 
 - **Chance of completing:** the chance the system gets through every phase
-  without a system failure, in plain words first, on the mission's clock
-  ("About 98 in 100 missions like this (10 flight hours) finish without a
-  system failure"; "97.8% chance of completing a 10-flight-hour mission"). Its bound is **90% one-sided**: at
+  without a system failure, on the mission's clock ("97.8% chance of
+  completing a 10-flight-hour mission"): 97.8% means about 98 in 100 missions
+  like this finish without a system failure. Its bound is **90% one-sided**: at
   least this chance, from the fitted models' uncertainty. A mission of several
   phases has no bound yet, and says so.
 
@@ -136,7 +136,8 @@ Open a mission (double-click it, or **Open** in its menu) to see two cards:
   model's data").
 - **Failures to expect:** the part failures during the mission when each failed
   part is replaced at once with a like new one, with a **90% two-sided range**
-  of outcomes ("in 90 of 100 missions like this, between 0 and 2"). The range
+  of outcomes ("0–2 · 90% two-sided": in 90 of 100 missions like this, between
+  0 and 2 parts fail). The range
   comes from simulated missions, which is Pro. When phases switch blocks off,
   stand them by or change a vote, each block is counted over the share of the
   mission it runs: a block not needed in a phase still runs, and a spare on

@@ -92,38 +92,7 @@ function WhenShown({ children }) {
   return <div ref={ref}>{shown && children}</div>;
 }
 
-// The plan in one sentence (#311): "Test 15 units for 100,000 cycles each;
-// pass if ≤ 3 fail."
-function planSentence(result, unit) {
-  const r = result.failures;
-  const time = (v) => <b>{formatWithUnit(v, unit)}</b>;
-  if (result.method === "mtbf" && result.failure_terminated) {
-    // Failure-terminated: run to the r-th failure; pass if it comes late enough.
-    return (
-      <>Run until failure <b>{r}</b>; pass if it comes after {time(result.total_test_time)} of total test time
-        {result.units ? <> (about {formatWithUnit(result.test_time_per_unit, unit)} on each of {formatNumber(result.units, { sig: 7 })} units)</> : null}.</>
-    );
-  }
-  if (result.method === "mtbf") {
-    const pass = r === 0 ? <>pass with <b>no</b> failures</> : <>pass with <b>≤ {r}</b> failure{r === 1 ? "" : "s"}</>;
-    return result.units ? (
-      <>Test <b>{formatNumber(result.units, { sig: 7 })} units</b> for {time(result.test_time_per_unit)} each
-        ({formatWithUnit(result.total_test_time, unit)} in total); {pass}.</>
-    ) : (
-      <>Run {time(result.total_test_time)} of total test time; {pass}.</>
-    );
-  }
-  const n = <b>{formatNumber(result.units, { sig: 7 })} unit{result.units === 1 ? "" : "s"}</b>;
-  const each = result.test_time_per_unit != null
-    ? time(result.test_time_per_unit)
-    : result.test_multiple === 1
-    ? <b>one mission</b>
-    : <b>{formatNumber(result.test_multiple)}× the mission</b>;
-  const pass = r === 0 ? <>pass if <b>none</b> fail</> : <>pass if <b>≤ {r}</b> fail</>;
-  return <>Test {n} for {each} each; {pass}.</>;
-}
-
-// What the plan demonstrates, and its two risks, as one muted line.
+// What the plan demonstrates, and its two risks, as one muted line of labelled figures.
 function planNote(result, unit) {
   const conf = pctIn(result.confidence);
   const target = result.method === "mtbf"
@@ -135,31 +104,30 @@ function planNote(result, unit) {
     : `≥ ${pctIn(result.reliability)} mission reliability`;
   let risks = "";
   if (result.consumer_risk != null) {
-    risks = ` A design at the target still passes ${pct(result.consumer_risk)} of the time`;
+    risks = ` · Pass chance at the target: ${pct(result.consumer_risk)}`;
     if (result.pass_probability != null) {
       const good = result.method === "mtbf"
-        ? `an MTBF of ${formatWithUnit(result.design_mtbf, unit)}`
+        ? `MTBF ${formatWithUnit(result.design_mtbf, unit)}`
         : `${pctIn(result.design_reliability)} reliability`;
-      risks += `; one with ${good} fails ${pct(result.producer_risk ?? 1 - result.pass_probability)}`;
+      risks += ` · Fail chance at ${good}: ${pct(result.producer_risk ?? 1 - result.pass_probability)}`;
     }
-    risks += ".";
   }
   // #295: where β came from, and which end of its interval.
   const from = result.shape_model
     ? result.shape_sensitivity?.uses === "lower"
-      ? ` (the lower bound of β from ${result.shape_model})`
+      ? ` (lower bound, from ${result.shape_model})`
       : ` (from ${result.shape_model})`
     : "";
   const shape = result.method !== "mtbf" && result.test_multiple !== 1 && result.shape != null
-    ? `, assuming a Weibull shape of ${formatNumber(result.shape)}${from}`
+    ? ` · Weibull shape β: ${formatNumber(result.shape)}${from}`
     : "";
-  return `Shows ${target} at ${conf} confidence${shape}.${risks}`;
+  return `Demonstrates: ${target} at ${conf} confidence${shape}${risks}.`;
 }
 
 // Presentational renderer for a demonstration-test plan — used by the live
 // tool, saved analyses and the public link (stored payload, no refetch).
-// Answer first (#311): the plan in a sentence with three tiles and its risks
-// in one muted line (#313: said once), the trade-off chart, then the
+// The plan as tiles, with what it demonstrates and its risks in one muted line
+// of labelled figures (#313: said once), the trade-off chart, then the
 // trade-off table, operating characteristic and assumptions under Details.
 // ``actions`` (the live tool's Save) sits with the answer.
 export default function DemoTestResult({ result, actions = null }) {
@@ -244,7 +212,9 @@ export default function DemoTestResult({ result, actions = null }) {
       ? { label: "Units", value: formatNumber(result.units, { sig: 7 }) }
       : { label: "Total test time", value: formatWithUnit(result.total_test_time, unit) },
     timeEach && { label: "Time each", value: timeEach },
-    { label: "Failures allowed", value: String(result.failures) },
+    isMtbf && result.failure_terminated
+      ? { label: "Run to failure number", value: String(result.failures) }
+      : { label: "Failures allowed", value: String(result.failures) },
   ].filter(Boolean);
 
   // The risks (and β's warning) are in the note line; the assumptions keep the rest.
@@ -261,7 +231,7 @@ export default function DemoTestResult({ result, actions = null }) {
 
   return (
     <>
-      <ResultSummary tone={shapeWarning ? "caveat" : "neutral"} sentence={planSentence(result, unit)} stats={stats}>
+      <ResultSummary tone={shapeWarning ? "caveat" : "neutral"} stats={stats}>
         {planNote(result, unit)}
         {shapeWarning && <span className="demo-shape-warn">{shapeWarning}</span>}
       </ResultSummary>

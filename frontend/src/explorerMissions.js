@@ -979,17 +979,16 @@ export function leaveOut(rows, ids) {
   return rows.map((r) => ids.reduce((p, id) => ({ ...p, ...withBlockState(p, id, "off") }), r));
 }
 
-// The answer in words, first: "The mission completes with probability 98.2%. Survey is the
-// riskiest phase." Or, waiting on values: "Worked out to the end of Take-off (99.9%); Cruise needs
-// values first."
+// A mission result's note: whether the figure holds (placeholders), or what it still needs. The
+// figures themselves are tiles; nothing here reads the outcome. "" when there's nothing to say.
+// Waiting on values: "Worked out to the end of Take-off (99.9%); Cruise needs values first."
 export function answerText(result) {
   if (!result) return "";
   if (result.reliability != null) {
-    const risky = result.riskiest && (result.phases || []).length > 1 ? ` ${result.riskiest.name} is the riskiest phase.` : "";
     const ph = placeholderWarning(result);
-    if (ph && ph.mostly) return `Not a real figure: ${ph.count}, so most of this answer rests on invented lives. With placeholders standing in, the mission completes with probability ${pct(result.reliability)}.`;
-    if (ph) return `Not a real figure yet: ${ph.count}. With a placeholder standing in for ${ph.n === 1 ? "it" : "each"}, the mission completes with probability ${pct(result.reliability)}.`;
-    return `The mission completes with probability ${pct(result.reliability)}.${risky}`;
+    if (ph && ph.mostly) return `Not a real figure: ${ph.count}, so most of this answer rests on invented lives.`;
+    if (ph) return `Not a real figure yet: ${ph.count}; a placeholder stands in for ${ph.n === 1 ? "it" : "each"}.`;
+    return "";
   }
   const waiting = (result.phases || []).filter((p) => p.waiting).map((p) => p.name);
   const first = waiting[0];

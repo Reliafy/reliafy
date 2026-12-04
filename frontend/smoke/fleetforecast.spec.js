@@ -49,7 +49,7 @@ test("forecast: every still-running unit in the model's data is forecast", async
   await page.getByLabel("Horizon").fill("6");
   await page.getByRole("button", { name: /Save & forecast/ }).first().click();
   // The hand figure: each unit's chance of failing in six months given its age, added up, about 720.
-  const answer = page.getByText(/≈ [\d,]+ failures in the next/).first();
+  const answer = page.locator('[data-wt="fleet-answer"] .stat', { hasText: /Expected failures, next/ }).first().locator(".v");
   await expect(answer).toBeVisible({ timeout: 30_000 });
   const n = Number((await answer.innerText()).match(/≈ ([\d,]+)/)[1].replace(/,/g, ""));
   expect(n).toBeGreaterThan(680);

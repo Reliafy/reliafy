@@ -145,9 +145,9 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** nine inline drag-and-drop copies (their keyboard support and drag state differ); 23 plain file inputs (December 2026 count).
 - **Size:** small to medium.
 
-### 14. Key figures: `planned` (priority 5)
+### 14. Key figures: `in progress` (priority 5)
 
-- **Use:** `StatTile` (planned, [`components/StatTile.md`](components/StatTile.md)), taken out of `ResultSummary`, which keeps using it.
+- **Use:** `StatTile` (built, December 2026, [`components/StatTile.md`](components/StatTile.md)), taken out of `ResultSummary`, which uses it. Labelled numbers only: no sentence that interprets the outcome.
 - **Retire:** `.stats` / `.stat`, `calc-answer`, `alt-metric`, `rbd-answer-*` and about 10 big-number one-offs.
 - **Size:** medium.
 

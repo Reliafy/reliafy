@@ -182,8 +182,7 @@ test("a phase's line and the answer in words", () => {
   const votes = [{ id: "k1", label: "Motors", inputs: 6 }];
   assert.equal(phaseLine({ not_needed: ["cam"], votes: { k1: 4 }, values: { a: 1 } }, { blocks, votes }),
     "Doesn't need Camera · Motors: 4 of 6 · 1 value set");
-  assert.equal(answerText({ reliability: 0.95, riskiest: { name: "Survey" }, phases: [{}, {}] }),
-    "The mission completes with probability 95%. Survey is the riskiest phase.");
+  assert.equal(answerText({ reliability: 0.95, riskiest: { name: "Survey" }, phases: [{}, {}] }), "");
   assert.equal(answerText({ reliability: null, through: { phase: "Take-off", reliability: 0.999 },
     phases: [{ name: "Take-off" }, { name: "Cruise", waiting: true }] }),
   "Worked out to the end of Take-off (99.90% still going); Cruise needs values first.");
@@ -202,9 +201,9 @@ test("a result resting on placeholders says so first, with the figure without th
   // Three of five: most of the answer rests on placeholders, so it says so first.
   assert.equal(ph.mostly, true);
   assert.equal(answerText(result),
-    "Not a real figure: 3 of 5 blocks have no model, so most of this answer rests on invented lives. With placeholders standing in, the mission completes with probability 73.7%.");
+    "Not a real figure: 3 of 5 blocks have no model, so most of this answer rests on invented lives.");
   assert.equal(answerText({ ...result, placeholders: result.placeholders.slice(0, 1) }),
-    "Not a real figure yet: 1 of 5 blocks have no model. With a placeholder standing in for it, the mission completes with probability 73.7%.");
+    "Not a real figure yet: 1 of 5 blocks have no model; a placeholder stands in for it.");
   // A list row's kept result: labels and the number.
   const kept = { reliability: 0.7366, placeholders: ["Battery"], without_placeholders: 0.99431 };
   assert.equal(placeholderWarning(kept).count, "1 block has no model");

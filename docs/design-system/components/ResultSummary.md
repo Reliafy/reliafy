@@ -1,16 +1,17 @@
 # ResultSummary
 
-The answer, first: one plain sentence with the numbers in bold, then at most four tiles, then (outside this component) one chart, then the rest folded under `ResultDetails`.
+A result's key figures, first: at most four labelled tiles (`StatTile`), then (outside this component) one chart, then the rest folded under `ResultDetails`.
+
+**Numbers, not words.** A result is labelled numbers with units and ranges, plus test results, method and assumptions. The app never writes a sentence or a verdict that interprets the outcome ("Replace at…", "About 7% will still fail", "β > 1 means…", "Deteriorating", "proven"): what the result means is the analyst's call, and what a quantity means belongs in the guide. So there is no sentence slot.
 
 `ResultDetails` is the shared `Fold` (see `Fold.md`): one quiet "› Details" line, its body shown only when open. It opens to begin with when `open` is set, and opens again whenever `open` turns true; it never closes under someone typing. It is also the one fold for "more, less often needed" in a form: the Data step's **More columns** (`ColumnMapper`'s `more` rows: late entry, item, readings, failure mode, state, second clock) uses it, opened while any of its rows is in use, so a role in use is never hidden.
 
 ## Props
 
-- `tone` — "good" (green: a good verdict) | "caveat" (amber: a warning, or a result with a catch) | "bad" (red: a failing verdict, e.g. a requirement not met) | "neutral" (a plan or a fact). Good, caveat and bad carry an icon (✓ ! ✕) so the tone isn't colour alone.
-- `sentence` — the answer, with `<b>` around its numbers (tabular, 600).
-- `stats` — `[{label, value, hint?}]`, at most 4; values formatted by the caller (`formatNumber`, `formatPercent`).
-- children — an optional short muted line under the sentence.
+- `stats` — `[{label, value, hint?, tone?}]`, at most 4, each a `StatTile` (see `StatTile.md`); values formatted by the caller (`formatNumber`, `formatPercent`, `formatBound`). Label the quantity, not the decision: "Optimal replacement age: 4,340 h", "Cost rate vs run to failure: −59%", "Shape β: 1.8 (90%: 1.2–2.6)".
+- A factual state is a tile too, written as a label, not advice: "Minimum cost rate: Run to failure", never "You shouldn't replace". A test against a target the user set may carry a tile `tone` ("Target 99%: Not met" with ✕).
+- `tone` — "neutral" (default) | "caveat". Caveat when the note says whether the method holds (few failures, the fit didn't converge, bounds unavailable, placeholder lives, an input problem): the note then shows as a warning `Callout`.
+- children — an optional short note under the tiles: the method, assumptions or basis ("Ranges are 90% two-sided"), or the caveat. Never a reading of the outcome.
+- `wt` — a guided walkthrough's anchor.
 
-Each tile is to become the shared `StatTile` (planned), so a key figure looks the same outside a summary too; don't add a new big-number class (`calc-answer`, `alt-metric`, `rbd-answer-*`). See `../consolidation.md` (role 14).
-
-Write the sentence as the decision ("Replace at 9,800 hours…"), not the statistic's name.
+Don't add a new big-number class (`calc-answer`, `alt-metric`, `rbd-answer-*`): use `StatTile`. See `../consolidation.md` (role 14).
