@@ -1,6 +1,6 @@
 // The model pages' shared frame: the header (breadcrumb, name, the answer
-// line, the actions top right), one row of tabs and the tab's body filling
-// the height left, so no tab scrolls the page on a desktop screen. Long
+// line, the actions top right), one row of tabs on the page under it, and the
+// tab's body in a card filling the height left (Tabs.md, "Where tabs go"), so no tab scrolls the page on a desktop screen. Long
 // things (tables, lists) scroll inside their own card. On a phone the page
 // scrolls as usual, with the answer and the chart on the first screen.
 //
@@ -19,9 +19,9 @@
 import { Fragment, useLayoutEffect, useRef } from "react";
 import PageHeader from "../ui/PageHeader.jsx";
 import Tabs, { panelId, tabId } from "../ui/Tabs.jsx";
+import Card from "../ui/Card.jsx";
 import "./ModelFrame.css";
 
-import Card from "../ui/Card.jsx";
 const PHONE = "(max-width: 720px)";
 
 // Size the frame to the window below its own top (the app bar, a banner,
@@ -101,28 +101,28 @@ export default function ModelFrame({
         </PageHeader>
       )}
       {notice}
-      <Card className="mf-card">{children}</Card>
+      <div className="mf-content">{children}</div>
     </div>
   );
 }
 
-// The tab row and the active tab's body. ``before`` sits between them (a
-// notice that belongs to every tab). With no tabs (a one-view model) the
-// body alone.
+// The tab row, on the page, and the active tab's body in the card under it.
+// ``before`` sits between them (a notice that belongs to every tab). With no
+// tabs (a one-view model) the body alone, in its card.
 export function ModelTabs({ tabs, value, onChange, idPrefix = "mf", label = "Model views", before, children }) {
-  if (!tabs?.length) return <div className="mf-result"><div className="mf-body mf-single">{children}</div></div>;
+  if (!tabs?.length) return <div className="mf-result"><Card className="mf-card mf-body mf-single">{children}</Card></div>;
   return (
     <div className="mf-result">
       <Tabs tabs={tabs} value={value} onChange={onChange} label={label} idPrefix={idPrefix} className="mf-tabs" />
       {before}
-      <div
-        className={`mf-body mf-body-${value}`}
+      <Card
+        className={`mf-card mf-body mf-body-${value}`}
         role="tabpanel"
         id={panelId(idPrefix)}
         aria-labelledby={tabId(idPrefix, value)}
       >
         {children}
-      </div>
+      </Card>
     </div>
   );
 }

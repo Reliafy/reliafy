@@ -31,6 +31,7 @@ import Loading from "../components/ui/Loading.jsx";
 import AdjustModelPanel from "../components/AdjustModelPanel.jsx";
 import { adjustableWhy, adjustedLine } from "../modelAdjust.js";
 import Callout from "../components/ui/Callout.jsx";
+import Card from "../components/ui/Card.jsx";
 
 const CRUMBS = [{ label: "Models", to: "/models" }, { label: "Non-repairable", to: "/models/life" }];
 
@@ -154,13 +155,13 @@ export default function ModelPage() {
       )}
     >
       {model && adjustOpen && canAdjust ? (
-        <div className="mf-body mf-single">
+        <Card className="mf-card mf-body mf-single">
           <section className="adj-page" aria-labelledby="adj-title">
             <h2 id="adj-title" className="card-title">Adjust for conditions</h2>
             <AdjustModelPanel model={model} onCancel={() => setAdjust(false)}
                               onSaved={(doc, text) => navigate(`/models/m/${doc.id}`, { state: { note: text } })} />
           </section>
-        </div>
+        </Card>
       ) : model ? (
         <div className={"mf-split" + (editPane && !phone ? " has-pane" : "")}>
           <div className="mf-split-main">

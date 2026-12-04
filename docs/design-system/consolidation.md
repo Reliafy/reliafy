@@ -281,7 +281,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 A second review (4 Dec 2026) found the parts inside a page each have one way now; what's left is the frame round them. Defaults are Derryn's "defaults will do" (4 Dec 2026). Where each of its 14 jobs is written up:
 
 - **Done:** the review's list of guards (job 39); 1 phone-width faults (job 31 below); 2 the page header (job 8, "header layout", and job 18); 3 list pages (job 32); 4 links (job 30); 5 upgrade prompts (job 27); 6 base text (job 29); 7 cards (job 33); 10 the RCM worksheets' one stylesheet (job 9); 12 colour keys (job 28); 13 one phone breakpoint (job 37).
-- **In progress:** 8 hover-only reasons (job 34), 9 tabs (job 35), 14 buttons (job 38). 11 layout utilities (job 36): stage 1 done.
+- **In progress:** 8 hover-only reasons (job 34), 14 buttons (job 38). **Done in round two:** 9 tabs (job 35). 11 layout utilities (job 36): stage 1 done.
 - **A second review (4 Dec 2026, round two)** checked these against the screens; what it found left is added to each entry's "Left".
 
 ### 31. Phone-width faults in shared parts: `done` (review job 1)
@@ -321,11 +321,13 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Left:** about 450 meaningful `title`s (second review: 301 on plain tags in 96 files, about 150 through `Chip`, `Select`, `Checkbox` and `Link`; most in `RcmWorksheet.jsx`, `TreePane.jsx`, `RcmStudyWorksheet.jsx`, `RbdEditor.jsx`, `LsaPanel.jsx`, `AvailabilityCosts.jsx`, `RbdMaintenancePlan.jsx`, `RbdNodes.jsx`) on spans, chips and enabled buttons; 26 greyed controls and 9 headings still title-only (the guard's baseline: 36 and 9); reasons inside dense table cells (the LSA tick box, an RBD design row's "must work", a prediction line's own rate) and on icon-only buttons, which need a per-table answer.
 - **Size:** large (one PR so far).
 
-### 35. Tabs and tool pages: where things go: `in progress` (rule written; branch `ds/docs-plain-tabs`) (review job 9)
+### 35. Tabs and tool pages: where things go: `done` (review job 9; round two)
 
-- **Rule (written in [`components/Tabs.md`](components/Tabs.md) and the README's layout):** a page's tabs go on the page, under its header (Settings, Orders). The model and RBD pages, whose tabs sit inside a card, move when they're next touched, not now.
-- **Calculators:** not moved (a right rail on a model, a top row on an RBD, a card above the result on a tool), only their spacing fixed. **Done:** the model Calculator's "What to calculate" no longer wraps its words in the rail (`SegmentedControl`'s new `stack`: one option per row); the model picker's source switch (Optimal replacement, Calendar replacement, the RBD block dialogs) no longer touches the "Model" label under it (the picker's parts sit a field's gap apart, its label a label's gap above the switch).
-- **Left:** the model and RBD tabs onto the page. (The RBD Calculator's "Confidence band" is a `Field` with the standard `Checkbox` since job 31's pass.)
+- **Rule (written in [`components/Tabs.md`](components/Tabs.md) and the README's layout):** a page's tabs go on the page, under its header (Settings, Orders, the model pages, the RBD page); never a `<Tabs>` inside a tab panel (views inside a tab are a `SegmentedControl`); every tab is `control-lg` (40px).
+- **Done (round two, December 2026):** the model pages' tabs (`ModelFrame`'s `ModelTabs`) and the RBD page's (`RbdEditor`) are on the page, the selected tab's body in one card under them; in the Explorer's pane the RBD's tabs stay at the pane's top with no card. A model in a shared report keeps its tabs above their card (`mf-standalone`). The RBD Calculator's "What to improve" (Ranked steps · Over time · Shares · Pairs · Right now · Uncertainty) is a `SegmentedControl size="sm"` (one per row on a phone), not a second row of tabs; its question stays as the line under it. One tab height: page tabs were 46px and the Explorer's 40; both are 40. `Tabs.md`'s "Inner views" no longer names the removed Maintenance sub-views or puts detail in hover text.
+- **Calculators:** not moved (a right rail on a model, a top row on an RBD, a card above the result on a tool), only their spacing fixed. The model Calculator's "What to calculate" no longer wraps its words in the rail (`SegmentedControl`'s `stack`); the model picker's source switch no longer touches the "Model" label under it.
+- **Guard:** `guardTabs.test.js` lists every file that renders `<Tabs>` with where its row sits (a page or a panel), and fails on a new one until it's checked against the rule.
+- **Left:** cards inside the model tabs' card (job 33's list).
 - **Size:** small.
 
 ### 36. Layout utilities (rows and stacks): `stage 1 done` (review job 11)
