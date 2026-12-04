@@ -19,8 +19,10 @@
 .pred2-c-part { min-width: 8rem; }
 .pred2-name { display: block; }
 .pred2-ref { display: block; }
-.pred2-c-type { min-width: 12rem; }
-.pred2-c-type .ptp { min-width: 11rem; max-width: 13rem; }
+/* 0.5rem narrower than before the header "?" tips (#1383), so every column still fits beside the
+   tree at 1440 px with the result under the parts. */
+.pred2-c-type { min-width: 11.5rem; }
+.pred2-c-type .ptp { min-width: 10.5rem; max-width: 13rem; }
 .pred2-c-type .ptp-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 15rem; }
 .pred2-totype { font-size: var(--fs-12); line-height: var(--lh-12); }
 .pred2-lines input.pred2-q { width: 4rem; text-align: right; }

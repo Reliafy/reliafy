@@ -939,13 +939,14 @@ export default function TreePane({
   // A tab's own chips (the RCM's, the FME(C)A's) show on that tab only.
   const chipList = chipsFor({ tab: table ? table.tab || "rcm" : null, design });
   const status = statusText ? <p className={"tp-status text-muted xs" + (wide ? " tt-line2" : "")} role="status" title={statusText}>{statusText}</p> : null;
-  // A wide screen: one line under the title, the switch and the fold button, across the cell, cut
-  // short with the whole text in its tooltip: a message (an error, the filter's matches) or else the
-  // locked switch's reason. So the bar is 48px on every tab and the pane title beside it never moves.
-  const lockWhy = wide && canArrange && typeof arrangeLocked === "string" ? arrangeLocked : null;
+  // One line under the title, the switch and the fold button, across the cell, cut short with the
+  // whole text in its tooltip: on a wide screen a message (an error, the filter's matches) or else the
+  // locked switch's reason; on a phone the reason (its messages sit under the search box). So the bar
+  // is one height on every tab and nothing under it moves when a tab locks the switch.
+  const lockWhy = canArrange && typeof arrangeLocked === "string" ? arrangeLocked : null;
   // The line's room is kept when there's nothing to say, so the title and the switch sit at the same
-  // height on every tab.
-  const line2 = wide ? (status || (lockWhy ? <Reason className="tt-line2" title={lockWhy}>{lockWhy}</Reason>
+  // height on every tab (a phone keeps it only where the switch shows).
+  const line2 = wide || canArrange ? ((wide && status) || (lockWhy ? <Reason className="tt-line2" title={lockWhy}>{lockWhy}</Reason>
     : <span className="tt-line2" aria-hidden="true" />)) : null;
   const titleRow = (
     <div className={"tp-title-row" + (line2 ? " has-line2" : "")}>

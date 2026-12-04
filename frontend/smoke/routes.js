@@ -114,7 +114,10 @@ export const DETAIL_IDS = {
   // A maintainability prediction: smoke/seed.js saves one.
   "/maintainability/:id": ["/api/maintainability/predictions", list("predictions")],
   "/risk/:fleetId": ["/api/fleet/tracked", list("fleets")],
-  "/forecasts/:id": ["/api/fleet/fleets", list("fleets")],
+  // Fleets with items (the page draws a chart only then): another spec running alongside makes a
+  // fleet with none yet, its empty state, which the chart check would call broken. Samples first.
+  "/forecasts/:id": ["/api/fleet/fleets", (body) => list("fleets")(body).filter((x) => x.n_items > 0)
+    .sort((x, y) => Number(!!y.is_sample) - Number(!!x.is_sample))],
   "/asset-register/positions/:id": ["/api/maintenance/overview", list("tree")],
   // The FME(C)A print view: the same positions.
   "/asset-register/positions/:id/fmea": ["/api/maintenance/overview", list("tree")],

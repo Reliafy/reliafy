@@ -74,8 +74,10 @@ test("Cancel first, the submit last (primary), the form inside, no error yet", a
 test("a greyed submit says why beside the buttons, not only in a tooltip", async () => {
   const { render } = await load();
   const html = render({ ...base, canSubmit: false, missing: "Give the product a name to create it." });
-  assert.match(html, /<span class="text-muted sm" role="status">Give the product a name to create it\.<\/span>/);
-  assert.match(html, /<button type="button" disabled="">Create<\/button>/);
+  // The note is the greyed button's accessible description (aria-describedby names its id).
+  const id = html.match(/<span id="([^"]+)" class="text-muted sm" role="status">Give the product a name to create it\.<\/span>/)?.[1];
+  assert.ok(id, html);
+  assert.ok(html.includes(`<button type="button" disabled="" aria-describedby="${id}">Create</button>`), html);
   // Ready: the note is empty and the button has no tooltip.
   const ready = render({ ...base, canSubmit: true, missing: "Give the product a name to create it." });
   assert.match(ready, /<span class="text-muted sm" role="status"><\/span>/);

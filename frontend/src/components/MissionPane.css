@@ -30,6 +30,8 @@
 .mission-rbd figcaption { margin-top: var(--space-1); }
 .react-flow__node.rbd-node-dim { opacity: 0.32; filter: grayscale(1); }
 .mission-foot-gap { flex: 1 1 auto; }
+/* Why Add the mission is greyed, muted, at the foot's start (Reason.md). */
+.mission-foot-why { flex: 0 1 auto; min-width: 0; }
 .mission-answer { margin: 0; }
 .mission-own-pick { align-self: flex-start; max-width: 100%; font-size: var(--fs-12); line-height: var(--lh-12); padding: var(--space-0-5) var(--space-1-5); min-height: var(--control-md); }
 /* MissionBlockGrid.jsx: each block's state in each phase. Scrolls inside its own box. */

@@ -549,7 +549,7 @@ test("Model characteristics: the mean life and its bound", async ({ page, proble
   await page.getByRole("tab", { name: "Model characteristics" }).click();
   await page.getByLabel(/Count up to/).fill("20");
   await expect(chars(page)).toContainText(/Mean to 20 months\s*[\d.]+ months\s*(≈ [\d.]+ \w+\s*)?≥ [\d.]+ months( \(≈ [\d.]+ \w+\))? · 90% one-sided/);
-  await expect(chars(page)).toContainText("counting only up to that time");
+  await expect(chars(page)).toContainText("Restricted mean: counted up to the time above");
 
   // An infinite mean: none, and why; never Infinity.
   const heavy = await page.request.post("/api/models/from-params", {

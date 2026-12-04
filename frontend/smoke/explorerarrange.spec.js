@@ -19,6 +19,8 @@ async function plant(request, tag) {
 
 const arrange = (page) => page.locator(".tp-arrange");
 const query = (page) => new URL(page.url()).searchParams;
+// A locked switch says why on the page (#1383): the line under the tree's title (#1398).
+const lockReason = (page) => page.locator(".tp-title-row .reason");
 
 // Click `want` on the switch: the address and the switch both say it, and the tree's top row is
 // that arrangement's (a place for Locations, a position for Positions).
@@ -35,7 +37,7 @@ async function expectSwitchWorks(page, p, label) {
   if (!(await arrange(page).count())) return; // not on the Explorer (Back past it)
   if ((await arrange(page).getAttribute("aria-disabled")) === "true") {
     await expect(arrange(page).locator("[data-value=positions]"), label).toHaveAttribute("aria-checked", "true");
-    await expect(arrange(page), label).toHaveAttribute("title", /positions tree$/);
+    await expect(lockReason(page), label).toHaveText(/positions tree$/);
     return;
   }
   const on = await arrange(page).locator("[aria-checked=true]").getAttribute("data-value");
@@ -51,13 +53,14 @@ test("on the Maintenance tab the switch is locked on Positions and says why; bac
   await switchTo(page, "locations", p);
   await pickTab(page, "Maintenance");
   await expect(arrange(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(arrange(page)).toHaveAttribute("title", /^Tasks hang under their positions/);
+  await expect(lockReason(page)).toHaveText(/^Tasks hang under their positions/);
   await expect(arrange(page).locator("[data-value=positions]")).toHaveAttribute("aria-checked", "true");
   // A click on Locations is refused, and the address keeps saying Positions.
   // (`force`: a button marked aria-disabled is one Playwright would otherwise wait on.)
   await arrange(page).locator("[data-value=locations]").click({ force: true });
   await expect.poll(() => query(page).get("arrange")).toBe("positions");
   await pickTab(page, "Summary");
+  await expect(lockReason(page)).toHaveCount(0);
   await switchTo(page, "locations", p);
   await switchTo(page, "positions", p);
   expect(problems).toEqual([]);
