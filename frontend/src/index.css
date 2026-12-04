@@ -1775,6 +1775,18 @@ header p {
 /* PageHeader (#310; components/ui/PageHeader.jsx): breadcrumb, the item's
    name, one muted meta line; actions on the right. */
 .page-header .ph-main { min-width: 0; flex: 1 1 22rem; }
+/* One title position (design system, PageHeader.md): a page's header always has its
+   breadcrumb's line, empty on a page with no parents (or with the crumb hidden), so the
+   title is at the same height on a list, a model, an RBD, an order or a package. The
+   actions sit on the title's line, not the breadcrumb's. Scoped to a page's own header
+   (.app > .page-header): a header inside a pane (the Explorer's) stays compact. */
+.page-header { --ph-crumb: calc(var(--lh-13) + var(--space-2)); }
+.ph-crumb-space { display: none; }
+.app > .page-header .ph-crumb-space { display: block; height: var(--ph-crumb); }
+@media (min-width: 721px) {
+  .app > .page-header { row-gap: 0; }
+  .app > .page-header > .head-actions { margin-top: var(--ph-crumb); }
+}
 .page-header .title-row h1 { overflow-wrap: anywhere; }
 .ph-meta {
   margin-top: var(--space-1-5);
@@ -5794,6 +5806,7 @@ select:disabled {
 }
 
 .blog-head {
+  display: block; /* not the app's flex header row: the kicker sits over the title */
   margin-bottom: var(--space-8);
 }
 
@@ -6715,8 +6728,11 @@ select:disabled {
   align-items: center;
   justify-content: center;
   padding: 0 var(--space-3);
-  min-width: 42px;
-  min-height: 42px;
+  min-width: var(--control-md); /* the standard control height (control-lg on a phone, the touch rule) */
+  min-height: var(--control-md);
+}
+@media (max-width: 720px) {
+  .ovm-trigger { min-width: var(--control-lg); }
 }
 .ovm-menu {
   position: absolute;
@@ -6785,7 +6801,13 @@ select:disabled {
 .row-menu-inline { display: flex; flex-direction: column; gap: var(--space-0-5); padding-left: var(--space-3); }
 
 /* ---- RCM: study tree, decision flow, evidence -------------------------- */
-.head-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); align-items: stretch; }
+.head-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+/* A page header's buttons are all control-md (control-lg on a phone, the touch rule): an
+   outlined button's own padding comes to 30px, the ⋯ trigger's used to stretch the row to 42. */
+.head-actions :is(button, a.btn):not(.ovm-item, .link) { min-height: var(--control-md); }
+@media (max-width: 720px) {
+  .head-actions :is(button, a.btn):not(.ovm-item, .link) { min-height: var(--control-lg); }
+}
 .card.note {
   font-size: var(--fs-13);
   line-height: var(--lh-13);
@@ -7138,8 +7160,8 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
   justify-content: space-between;
   gap: var(--space-2);
   font-family: inherit;
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
   font-weight: 400; /* a value is read, like a text box's (buttons are 500) */
   color: var(--text);
   background: var(--bg-surface);
@@ -7154,8 +7176,16 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
   max-width: 100%;
   box-shadow: none;
 }
-/* In a form (ui/Controls' Select): the text size of the inputs beside it. */
-.sel-trigger.ctl-sel { font-size: var(--fs-14); line-height: var(--lh-14); }
+/* One look for both Selects (this one and ui/Controls'): 14/20 text like a text
+   box, control-md tall; on a phone control-lg, with 16px text at 600px and under
+   as .ctl has. The touch rule (:where, no weight) can't beat .sel-trigger's own
+   min-height, so the phone height is set here. */
+@media (max-width: 720px) {
+  .sel-trigger { min-height: var(--control-lg); }
+}
+@media (max-width: 600px) {
+  .sel-trigger { font-size: var(--fs-16); line-height: var(--lh-16); } /* as .ctl: the same text in both */
+}
 .sel-trigger:hover:not(.sel-embedded):not(:disabled) { border-color: var(--border-control-hover); }
 .sel-trigger[aria-invalid="true"] { border-color: var(--danger); background-color: var(--danger-bg); }
 .sel-trigger.open,
@@ -8103,9 +8133,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 
 /* RBD confidence band (#103): toggle + level, intervals under the headline
    figures, and the note on which blocks carry uncertainty. */
-.rbd-band-row { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; }
-.rbd-band-toggle { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); cursor: pointer; }
-.calc-t .rbd-band-toggle input { width: auto; margin: 0; padding: 0; box-shadow: none; }
+/* The confidence band: a Field (fieldset) with the standard Checkbox and the level's Select on one line. */
+.rbd-band-row { display: flex; align-items: center; gap: var(--space-2); }
 .rbd-band-row .sel-trigger { width: 84px; }
 .rbd-band-iv {
   order: 3;
@@ -8508,7 +8537,7 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
   .rbd-app {
     height: calc(100vh - 58px);
     height: calc(100dvh - 58px);
-    padding: var(--space-4);
+    padding: var(--space-5) var(--space-4) var(--space-4); /* the top as .app's: one title position */
   }
   .card.rbd-wrap {
     --wrap-pad: 1rem;
@@ -8547,6 +8576,10 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .rbd-builder.is-tight .rbd-save-text, .rbd-builder.is-tight .rbd-valid-text:not(.is-keep) {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
+/* The common-cause chip: "⚭ 1" alone (its words still read out); a cramped toolbar's
+   "Save a copy…" is in ⋯ (as "Save as new…" once the diagram has an id). */
+.rbd-builder.is-tight .rbd-ccf-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rbd-builder.is-cramped .rbd-save-copy { display: none; }
 .rbd-builder.is-tight .rbd-valid-toggle { padding: 0 var(--space-2); gap: var(--space-1); }
 .rbd-builder.is-tight .rbd-valid-toggle .rbd-valid-text { margin-left: calc(-1 * var(--space-1)); }
 .rbd-builder.is-cramped .rbd-toolbar, .rbd-builder.is-cramped .rbd-tb-tools, .rbd-builder.is-cramped .rbd-toolbar-actions { gap: var(--space-1); }
@@ -8746,7 +8779,8 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 @media (max-width: 720px) {
   .section-tablebar .grow { display: none; }
   .section-tablebar .count { flex-basis: 100%; }
-  .section-tablebar .search { flex: 1 1 140px; min-width: 0; width: auto; }
+  /* The search takes a row of its own, so its placeholder is never cut short beside a filter. */
+  .section-tablebar .search { flex: 1 1 100%; min-width: 0; width: auto; }
 }
 /* A menu button as a page's main action ("+ New analysis ▾"). */
 .ovm-label { gap: var(--space-1-5); padding: 0 var(--space-3); white-space: nowrap; }
@@ -8793,14 +8827,13 @@ a.ovm-item svg { width: 15px; height: 15px; flex: none; }
 .page-header.section-header .ph-meta { margin-top: var(--space-0-5); font-size: var(--fs-13); line-height: var(--lh-13); }
 .page-header.section-header + * { margin-top: var(--space-3); }
 @media (min-width: 900px) {
-  .page-header.section-header .crumb { display: none; }
-  .page-header.section-header { align-items: center; }
+  .page-header.section-header .crumb { visibility: hidden; } /* its line stays: one title position */
 }
 /* The purpose and its help link (ui/HelpLink): the purpose wraps to at most
    two lines (the full text on hover), never cut mid-sentence on one line; the
    link sits after it while there's room, else on its own line, flush left. */
 .page-header.section-header .ph-meta { max-width: none; }
-.sh-purpose { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); row-gap: var(--space-1); max-width: 100%; }
+.sh-purpose { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); row-gap: var(--space-1); max-width: 100%; }
 .sh-purpose-text { min-width: 0; max-width: 72ch; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
 /* A help link: quiet until wanted. Its padding bleeds left, so the icon lines

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  curve, density, distributionWords, leftOutWords, lgamma, pickerDetail, rangeText, recordIdOf, recordPath, sig, sourcePath, unitsMeaning, asGivenWords,
+  curve, density, distributionWords, familyName, leftOutWords, lgamma, pickerDetail, rangeText, recordIdOf, recordPath, sig, sourcePath, unitsMeaning, asGivenWords,
   usableSource, whyNot, componentIdOf, componentPath, isComponentId,
 } from "./libraryModels.js";
 
@@ -75,4 +75,12 @@ test("asGivenWords converts a per-hour rate to the handbook's per million hours"
   assert.equal(asGivenWords(rec, 3.7e-9), "0.0037 failures per million hours");
   assert.equal(asGivenWords({ kind: "rate", units: { as_given: "per hour" } }, 1e-6), null);
   assert.equal(asGivenWords({ kind: "life", units: { as_given: "failures per million hours" } }, 5), null);
+});
+
+test("a distribution family's name is spelt as the app spells it, never a lower-case id", () => {
+  assert.equal(familyName("weibull"), "Weibull");
+  assert.equal(familyName("loglogistic"), "Log-logistic");
+  assert.equal(familyName("gompertz"), "Gompertz");
+  assert.equal(familyName(""), "");
+  assert.equal(familyName(null), "");
 });

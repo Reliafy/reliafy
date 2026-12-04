@@ -14,3 +14,7 @@
 /* white-space: normal undoes the button's nowrap, so the summary wraps under the title on a narrow panel. */
 .fold-sum { flex: 1 1 12rem; min-width: 0; color: var(--text); font-weight: 400; overflow-wrap: anywhere; white-space: normal; }
 .fold-body { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0 var(--space-1) var(--space-4); min-width: 0; }
+/* A phone: the head is a control-lg target (design system touch rule), its words centred in it. */
+@media (max-width: 720px) {
+  .fold-head { min-height: var(--control-lg); align-items: center; }
+}

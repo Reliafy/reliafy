@@ -29,8 +29,7 @@ const four = (n) => formatNumber(n, { sig: 4 });
 // Toggle + level, shown with the calculator's other inputs.
 export function BandControls({ value, onChange }) {
   return (
-    <div className="calc-t rbd-band-controls">
-      <span>Confidence band</span>
+    <Field as="fieldset" label="Confidence band" className="rbd-band-controls">
       <div className="rbd-band-row">
         <Checkbox
           className="rbd-band-toggle"
@@ -46,9 +45,10 @@ export function BandControls({ value, onChange }) {
           onChange={(level) => onChange({ ...value, level: Number(level) })}
           options={LEVELS.map((l) => ({ value: l, label: pct(l) }))}
           title="Confidence level"
+          ariaLabel="Confidence level"
         />
       </div>
-    </div>
+    </Field>
   );
 }
 

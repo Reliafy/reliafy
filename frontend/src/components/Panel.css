@@ -165,7 +165,10 @@ button.pnl-danger:hover:not(:disabled), .pnl-foot button.rw-del:hover:not(:disab
 /* ---- a phone: touch sizes ------------------------------------------------ */
 @media (max-width: 720px) {
   button.pnl-tool, .pnl-tool.more-btn { width: var(--control-lg); height: var(--control-lg); }
-  .pnl-sec-head { min-height: var(--control-touch); }
+  /* The section's toggle is a control-lg target; the head's padding gives way so the head stays control-touch. */
+  .pnl-sec-head { min-height: var(--control-touch); padding-block: var(--space-0-5); }
+  .pnl-sec-label { padding-block: 0; }
+  button.pnl-sec-toggle { min-height: var(--control-lg); }
   button.pnl-fact-go { min-height: var(--control-lg); display: inline-flex; align-items: center; }
   .pnl-inline > .pnl-facts { grid-template-columns: 1fr; }
   .pnl-inline:not(.pnl-compact) > .pnl-facts > .pnl-fact { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border-subtle); }

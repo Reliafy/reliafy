@@ -7,8 +7,8 @@
 .app.model-frame {
   display: flex;
   flex-direction: column;
-  /* The same side padding as every other page (.app), so titles line up. */
-  padding: var(--space-4) 38px var(--space-4);
+  /* The same top and side padding as every other page (.app), so titles line up. */
+  padding: var(--space-8) 38px var(--space-4);
   min-width: 0;
 }
 @media (min-width: 721px) {
@@ -20,7 +20,6 @@
 }
 .model-frame > .page-header { flex: none; }
 .model-frame .mf-header .title-row h1 { font-size: var(--fs-24); line-height: var(--lh-24); }
-.model-frame .mf-header .crumb { margin-bottom: var(--space-0-5); }
 .mf-answer {
   margin: var(--space-1) 0 0;
   max-width: none;
@@ -300,7 +299,7 @@
 
 /* ---- Phone ---------------------------------------------------------------- */
 @media (max-width: 720px) {
-  .app.model-frame { padding: var(--space-4) var(--space-4) 40px; }
+  .app.model-frame { padding: var(--space-5) var(--space-4) 40px; }
   .model-frame .card.mf-card { padding: var(--space-0-5) var(--space-3) var(--space-3); }
   .model-frame .mf-header .title-row h1 { font-size: var(--fs-20); line-height: var(--lh-20); }
   .plot-fill { flex: none; height: 55vh; min-height: 300px; }

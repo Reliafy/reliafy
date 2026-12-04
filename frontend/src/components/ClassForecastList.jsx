@@ -9,6 +9,7 @@ import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
 import "./HomePanel.css";
 import EmptyState from "./ui/EmptyState.jsx";
+import { familyName } from "../libraryModels.js";
 // The class's whole forecast (the class page's own card), read only when a row is opened.
 const ForecastCard = lazy(() => import("../views/MaintenanceLists.jsx").then((mod) => ({ default: mod.ForecastCard })));
 
@@ -103,7 +104,7 @@ export default function ClassForecastList() {
                     </td>
                     <td className="lib-n lib-opt">{c.positions}</td>
                     <td className="lib-n">{cell(c.class_key || c.position_class)}</td>
-                    <td className="text-muted sm lib-opt">{c.model.distribution || "—"}</td>
+                    <td className="text-muted sm lib-opt">{familyName(c.model.distribution) || "—"}</td>
                   </tr>
                 ))}
               </tbody>

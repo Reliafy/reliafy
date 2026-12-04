@@ -51,7 +51,7 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 - One primary action in the head. Everything else is secondary, or in ⋯.
 - Don't nest a grey panel in a section; divide with rows or a second section.
 - The heading holds the fold's button (`<h3><button aria-expanded>`), so a section keeps its heading for screen readers.
-- On a phone (720px and under) every tool is 40px (`control-lg`), a section head 44px (`control-touch`).
+- On a phone (720px and under) every tool is 40px (`control-lg`), a section head 44px (`control-touch`), and the section's toggle inside it a 40px target.
 - `.rw-panel` stays on the side, wide and sheet panels as the Explorer frame's layout hook (its width, the inputs' look) until `TablePane` moves over.
 
 ## What uses it

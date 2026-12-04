@@ -7,7 +7,8 @@ import CopyIdItem from "../CopyId.jsx";
 // secondary, and a ⋯ menu that also holds "Copy ID".
 //
 //   crumbs    [{ label, to | onClick }] — the parents only; the title names
-//             the page (drawn by ui/Breadcrumbs)
+//             the page (drawn by ui/Breadcrumbs). With none, its line is kept
+//             empty, so a page's title is at the same height on every page
 //   title     node — the item's name
 //   badges    node — chips after the title (Sample, Shared, Unsaved)
 //   meta      node — one muted line (kind, unit, when saved)
@@ -21,7 +22,9 @@ export default function PageHeader({ crumbs = [], title, badges, meta, primary, 
   return (
     <header className={"page-header" + (className ? " " + className : "")}>
       <div className="ph-main">
-        <Breadcrumbs items={crumbs} />
+        {/* The breadcrumb's line is always there (empty on a page with no parents), so the
+            title sits at the same height on every page. */}
+        {crumbs.some(Boolean) ? <Breadcrumbs items={crumbs} /> : <div className="ph-crumb-space" aria-hidden="true" />}
         <div className="title-row">
           <h1>{title}</h1>
           {badges}

@@ -2268,7 +2268,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
               onClick={() => setCcfListOpen((o) => !o)}
               title="Common-cause groups in this diagram"
             >
-              ⚭ {ccfGroups.length} common-cause group{ccfGroups.length === 1 ? "" : "s"}
+              ⚭ {ccfGroups.length}<span className="rbd-ccf-text"> common-cause group{ccfGroups.length === 1 ? "" : "s"}</span>
             </Chip>
             {ccfListOpen && (
               <div className="rbd-ccf-list">
@@ -2305,7 +2305,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           <button type="button" className="link rbd-save-retry" onClick={() => saverRef.current.retry()}>Retry</button>
         )}
         {saveStatus.action === "copy" && (
-          <button type="button" className="link rbd-save-retry" onClick={() => setModal("saveasnew")}>Save a copy…</button>
+          <button type="button" className="link rbd-save-retry rbd-save-copy" onClick={() => setModal("saveasnew")}>Save a copy…</button>
         )}
         <ValidationStatus
           validation={validation}
@@ -2330,6 +2330,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           )}
           <button className="ovm-item rbd-mi-cramped" onClick={undo} disabled={!canUndo(history) && !dirtySinceStep}>Undo</button>
           <button className="ovm-item rbd-mi-cramped" onClick={redo} disabled={!canRedo(history)}>Redo</button>
+          {/* A cramped toolbar has no room for the status's "Save a copy…": it is here instead. */}
+          {saveStatus.action === "copy" && !savedRbdId && (
+            <button className="ovm-item rbd-mi-cramped" onClick={() => setModal("saveasnew")}>Save a copy…</button>
+          )}
           <div className="rbd-menu-sep rbd-mi-tight" role="separator" />
           {savedRbdId && (
             <button className="ovm-item" onClick={() => setModal("saveasnew")}>Save as new…</button>

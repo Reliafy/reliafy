@@ -75,9 +75,9 @@ export const pickerDetail = (r) => (isLife(r)
   : [`${sig(r.mean)} ${r.units || ""}`.trim(), r?.p05 != null && r?.p95 != null ? `5–95%: ${rangeText(r)}` : null, r.source])
   .filter(Boolean).join(" · ");
 
-// A distribution family's name as the app spells it.
+// A distribution family's name as the app spells it; an id it doesn't list starts with a capital.
 export const familyName = (f) => ({ weibull: "Weibull", exponential: "Exponential", lognormal: "Lognormal", normal: "Normal",
-  gamma: "Gamma" }[f] || f || "");
+  gamma: "Gamma", loglogistic: "Log-logistic", gumbel: "Gumbel" }[f] || (f ? String(f).charAt(0).toUpperCase() + String(f).slice(1) : ""));
 
 // A parameter's name in words (SurPyval's names).
 const PARAM_WORDS = { alpha: "α", beta: "β", failure_rate: "λ", mu: "μ", sigma: "σ" };

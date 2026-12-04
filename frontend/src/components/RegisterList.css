@@ -118,6 +118,10 @@
   color: var(--accent-text);
 }
 
+@media (max-width: 720px) {
+  .reg-list .reg-disclose { min-height: var(--control-lg); }
+}
+
 .reg-list .reg-disclose-mark {
   display: inline-block;
   width: 1em;
