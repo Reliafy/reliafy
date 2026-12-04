@@ -26,23 +26,11 @@ test("software growth: parameters by meaning, the rate per 1,000 hours", () => {
   assert.equal(paramLabel(mo, "theta"), "Drop in the rate per failure θ");
 });
 
-test("faultsReading: the faults left first, with the range and the testing to 95%", () => {
-  const r = faultsReading(GO);
-  assert.equal(r.title, "Faults left");
-  assert.match(r.text, /^About 3\.02 faults are left \(1 to 9\.1, 90% two-sided\), of 48 expected in all\./);
-  assert.match(r.text, /45 found by 400 hours \(94% of the expected total\)\./);
-  assert.match(r.text, /Testing to 433 hours \(298 to 617, 90% two-sided\) would find 95% of all faults: 33 hours more\./);
-  assert.doesNotMatch(r.text, /NaN|undefined/);
-});
-
-test("faultsReading: per system, reached inside the test, and Musa-Okumoto's reason", () => {
-  const fleet = { ...GO, faults: { ...GO.faults, per_system: true, found: 15, to_share: { ...GO.faults.to_share, reached: true, more: 0 } } };
-  const r = faultsReading(fleet);
-  assert.match(r.text, /faults are left per system/);
-  assert.match(r.text, /15 found per system/);
-  assert.match(r.text, /inside the test\./);
+test("faultsReading: numbers only; a reason only when the model has no total (#1393)", () => {
+  assert.equal(faultsReading(GO), null); // a finite total shows as labelled figures, not a sentence
   const mo = { ...GO, model: { id: "musa_okumoto" }, faults: { finite: false, reason: "No total." } };
   assert.deepEqual(faultsReading(mo), { title: "Faults left", text: "No total." });
+  assert.deepEqual(faultsReading({ ...mo, faults: { finite: false } }), { title: "Faults left", text: "This model has no total number of faults." });
   assert.equal(faultsReading({ model: { id: "crow_amsaa" } }), null);
 });
 
