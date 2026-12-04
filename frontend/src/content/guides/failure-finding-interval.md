@@ -58,17 +58,16 @@ Then the inputs that shape the answer:
 
 Press **Compute**.
 
-![The failure-finding interval: test every 176 hours for 99% availability](/guides/img/ff-01-result.png)
+![The failure-finding interval: a test interval of 176 hours for 99% availability](/guides/img/ff-01-result.png)
 
 ## Read the answer
 
-The answer is one sentence: *Test every ≈ 176 hours to keep average
-availability at 99%.* Beside it is the device's mean life, the **MTTF**, here
-8,760 hours. For a model fitted to data, a second figure is the **cautious
-end**: the interval at the fit's 90% one-sided bound, the shorter one. Use it
-when the decision is close, for example between six-monthly and yearly tests.
-When the answer depends on whether a test renews the device, the sentence and a
-tile give the other answer too, and the MTTF moves under **Details**.
+The first tile is the **test interval** for your availability target, here
+≈ 176 hours for 99%. Beside it is the device's mean life, the **MTTF**, here
+8,760 hours. For a model fitted to data, a second tile is the interval's
+**lower bound**: the interval at the fit's 90% one-sided bound, the shorter
+one. When the answer depends on whether a test renews the device, a tile gives
+the other interval too, and the MTTF moves under **Details**.
 
 In plain words: if the device fails at a random moment between tests, it sits
 failed and unnoticed until the next test finds it. Reliafy works out, from the

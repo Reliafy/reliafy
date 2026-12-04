@@ -22,36 +22,9 @@ const METRICS = [
 
 const fmtP = (p) => (p == null ? "—" : p < 1e-4 ? p.toExponential(2) : formatDecimals(p, { min: 4, max: 4 }));
 
-// The verdict in one sentence, from its parts (the server's text also carries
-// the medians, which are tiles here).
-function verdictSentence(result, unit) {
-  const v = result.verdict;
-  const la = result.a.label;
-  const lb = result.b.label;
-  if (v.more_reliable === "a" || v.more_reliable === "b") {
-    const [win, lose] = v.more_reliable === "a" ? [la, lb] : [lb, la];
-    return <><b>{win}</b> is more reliable than {lose} across the range.</>;
-  }
-  if (v.more_reliable === "tie") return <>{la} and {lb} are effectively the same.</>;
-  if (v.more_reliable === "mixed" && v.crossover_time != null) {
-    // Which is ahead first: where they first differ by a reliability point.
-    const sa = result.a.sf || [];
-    const sb = result.b.sf || [];
-    const i = sa.findIndex((x, k) => x != null && sb[k] != null && Math.abs(x - sb[k]) >= 0.01);
-    const [before, after] = i < 0 || sa[i] > sb[i] ? [la, lb] : [lb, la];
-    return (
-      <>
-        The curves cross at <b>≈ {formatWithUnit(v.crossover_time, unit)}</b>: <b>{before}</b> is more
-        reliable before it, <b>{after}</b> after.
-      </>
-    );
-  }
-  return v.text;
-}
-
 // Presentational renderer for a two-model comparison result — used by the live
-// tool and by saved analyses. Answer first (#311): the verdict in a sentence,
-// the medians as tiles, the reliability curves, then the metric table and the
+// tool and by saved analyses. The medians, the log-rank p-value and any
+// crossing as tiles, the reliability curves, then the metric table and the
 // difference tests under Details. ``actions`` (the live tool's Save) sits
 // with the answer.
 export default function CompareResult({ result, name = null, actions = null }) {
@@ -73,27 +46,21 @@ export default function CompareResult({ result, name = null, actions = null }) {
   const tests = result.tests;
   const tested = tests?.available;
   const primary = tested ? tests.results.find((r) => r.id === tests.primary) || tests.results[0] : null;
-  const mixed = result.verdict.more_reliable === "mixed";
   const restricted = result.a.metrics.mttf_restricted || result.b.metrics.mttf_restricted;
   const stats = [
     { label: `Median, ${result.a.label}`, value: formatWithUnit(result.a.metrics.median, unit) },
     { label: `Median, ${result.b.label}`, value: formatWithUnit(result.b.metrics.median, unit) },
     primary && { label: "Log-rank p-value", value: fmtP(primary.p_value) },
+    xc != null && { label: "Curves cross at", value: `≈ ${formatWithUnit(xc, unit)}` },
   ].filter(Boolean);
 
   return (
     <>
       <ResultSummary
-        tone={mixed || (tested && (!tests.significant || tests.caveat)) ? "caveat" : "neutral"}
-        sentence={verdictSentence(result, unit)}
+        tone={tested && tests.caveat ? "caveat" : "neutral"}
         stats={stats}
       >
-        {result.b10_reading && <>{result.b10_reading} </>}
-        {tested &&
-          (tests.significant
-            ? `The difference is statistically significant (p < ${tests.alpha}): a gap this large would be unusual if the two had the same reliability.`
-            : `Not statistically significant (p ≥ ${tests.alpha}): the data don't establish a difference.`)}
-        {tested && tests.caveat && <> {tests.caveat}</>}
+        {tested && tests.caveat ? tests.caveat : null}
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}
 
@@ -154,9 +121,8 @@ export default function CompareResult({ result, name = null, actions = null }) {
               </tbody>
             </table>
             <p className="text-muted sm mt-1 mb-0">
-              H₀: the two have the same survival distribution. A small p-value
-              (&lt; {tests.alpha}) rejects it — the difference is unlikely
-              to be chance. Gehan–Wilcoxon weights early differences;
+              H₀: the two have the same survival distribution; significance level
+              α = {tests.alpha}. Gehan–Wilcoxon weights early differences;
               Tarone–Ware is in between.
             </p>
           </div>

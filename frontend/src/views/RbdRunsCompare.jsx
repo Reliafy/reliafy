@@ -114,15 +114,12 @@ export default function RbdRunsCompare() {
         <Card>
           {sum ? (
             <ResultSummary
-              sentence={
-                <>
-                  Over their windows, the <b>{sum.count} runs</b> put availability between <b>{sum.low}</b> and{" "}
-                  <b>{sum.high}</b>
-                  {sum.overlap === true && "; their intervals overlap."}
-                  {sum.overlap === false && "; their intervals don't all overlap."}
-                  {sum.overlap == null && "."}
-                </>
-              }
+              stats={[
+                { label: "Runs", value: String(sum.count) },
+                { label: "Lowest availability over the window", value: sum.low },
+                { label: "Highest availability over the window", value: sum.high },
+                sum.overlap != null && { label: "Intervals overlap", value: sum.overlap ? "All" : "Not all" },
+              ]}
             >
               {data.missing?.length ? `${data.missing.length} run${data.missing.length === 1 ? " isn't" : "s aren't"} shown: not finished, or no longer kept.` : null}
             </ResultSummary>

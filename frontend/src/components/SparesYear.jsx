@@ -26,19 +26,17 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 // Built from the design system's shared parts: ResultSummary for the answer, ResultDetails for the
 // folds; the table is the shared .table inside maint-scroll.
 
-function headline(data) {
+// The key figures as labelled tiles: parts counted, parts with an order due today, and parts
+// whose stock count is older than 12 weeks.
+function tiles(data) {
   const parts = data.parts || [];
   const order = parts.filter((r) => r.order_now > 0);
   const old = parts.filter((r) => countIsOld(r, data.today));
-  const bits = [<span key="n"><b>{parts.length}</b> part{parts.length === 1 ? "" : "s"} over the next {data.months} months</span>];
-  if (order.length) {
-    bits.push(<span key="o">; order now: {order.map((r, i) => (
-      <span key={r.part.id}>{i ? ", " : ""}<b>{formatNumber(r.order_now)}</b> {r.part.part_number}</span>))}</span>);
-  } else if (parts.length) {
-    bits.push(<span key="o">; nothing to order today</span>);
-  }
-  if (old.length) bits.push(<span key="c">; {old.length} not counted in the last 12 weeks</span>);
-  return [...bits, "."];
+  return [
+    { label: `Parts used over ${data.months} months`, value: formatNumber(parts.length) },
+    parts.length ? { label: "Parts with an order due today", value: formatNumber(order.length) } : null,
+    old.length ? { label: "Not counted in the last 12 weeks", value: formatNumber(old.length) } : null,
+  ];
 }
 
 // Where a part is used: "HLP-01 seal, HLP-02 seal and 4 more".
@@ -104,11 +102,10 @@ export default function SparesYear({ id, root = null, name = "", design = false,
       )}
       {data && !(unbuilt && !data.fleet_size) && (
         <>
-          <ResultSummary className="fc-summary" tone={(data.parts || []).some((r) => r.order_now > 0) ? "caveat" : "neutral"}
-                         sentence={headline(data)}>
+          <ResultSummary className="fc-summary" stats={tiles(data)}>
             For {data.of?.name || name}{data.fleet_size ? ` (a planned fleet of ${data.fleet_size})` : ""}, from today
             ({dayText(data.today)}) to {dayText(data.end)}. Each part&apos;s stock to hold covers its lead time at its
-            service level; quantities only, for your own budget and purchasing.
+            service level; quantities only.
           </ResultSummary>
           {(data.parts || []).length === 0 ? (
             <EmptyState title="No part is used here yet"

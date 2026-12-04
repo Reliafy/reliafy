@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  boldParts, capacityFromRows, capacityRows, capacitySummary, hasCapacity, pctNear1, productionSentence,
+  capacityFromRows, capacityRows, capacitySummary, hasCapacity, pctNear1,
 } from "./rbdCapacity.js";
 
 test("rows round-trip a number and levels", () => {
@@ -30,14 +30,6 @@ test("summary and presence", () => {
   assert.equal(hasCapacity({ nodes: [{ data: { model: { kind: "degrading", stages: [] } } }] }), true);
 });
 
-test("production sentence", () => {
-  const p = { kind: "repairable", demand: 900, capacity_unit: "kW", production_availability: 0.99598,
-              availability: 0.99868, mean_capacity: 975 };
-  assert.match(productionSentence(p), /delivers \*\*99\.60%\*\* of the \*\*900 kW\*\* demand, against \*\*99\.87%\*\* plain availability/);
-  assert.match(productionSentence({ ...p, production_availability: null }), /Set a demand/);
-  assert.match(productionSentence({ ...p, kind: "reliability", t: 1000 }, "Hours"), /^At 1,000 hours/);
-});
-
 test("percentages near 1 keep the figures that matter", () => {
   assert.equal(pctNear1(0.99598), "99.60%");
   assert.equal(pctNear1(0.9999), "99.990%");
@@ -46,6 +38,3 @@ test("percentages near 1 keep the figures that matter", () => {
   assert.equal(pctNear1(null), "—");
 });
 
-test("bold parts", () => {
-  assert.deepEqual(boldParts("a **b** c"), [["a ", false], ["b", true], [" c", false]]);
-});

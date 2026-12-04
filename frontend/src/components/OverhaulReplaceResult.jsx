@@ -7,10 +7,10 @@ import { optimumMarker } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { formatCostRate } from "../money.js";
-import { savingPctText, vsBestPct, vsBestWords } from "../overhaulReplace.js";
+import { vsBestPct, vsBestWords } from "../overhaulReplace.js";
 
 // An overhaul-and-replace answer (POST /api/strategy/overhaul-replace, or a saved analysis's
-// stored results): the plan in a sentence, the cost rate against X for a few N, the comparisons,
+// stored results): the plan as labelled figures, the cost rate against X for a few N, the comparisons,
 // the best X for every N, then how it's worked out. Used by the live tool (Strategy page, the
 // repairable model's Plan ahead tab, the Explorer's table pane) and the saved-analysis page.
 export default function OverhaulReplaceResult({ result, name = null, actions = null, compact = false }) {
@@ -24,16 +24,19 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
   if (!result?.pays || !best) {
     return (
       <>
-        <ResultSummary tone="neutral" sentence={result?.sentence || "Repair it when it fails."}>
-          {result?.reason}
-        </ResultSummary>
+        <ResultSummary
+          stats={[
+            { label: "Minimum cost rate", value: "Run to failure" },
+            (result?.comparisons || [])[0]?.cost_rate != null
+              && { label: "Run-to-failure cost rate", value: rate(result.comparisons[0].cost_rate) },
+          ]}
+        />
         {actions && <div className="rs-actions">{actions}</div>}
       </>
     );
   }
 
   const cheaper = (result.comparisons || []).find((c) => c.id === result.cheaper) || null;
-  const runner = (result.comparisons || []).find((c) => c.id === result.runner_up) || null;
   // Every other plan against this one, as a % of this plan's cost rate (from the rates, so a saved
   // analysis from before reads the same way).
   const vsBest = (c) => vsBestPct(c?.cost_rate, best.cost_rate);
@@ -54,20 +57,16 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
   return (
     <>
       <ResultSummary
-        tone={cheaper ? "caveat" : "good"}
-        sentence={<><PlanWords best={best} ut={ut} />{cheaper ? ": the cheapest overhaul-and-replace plan searched" : null}
-          {runner && !cheaper && runner.saving_pct > 0.05
-          ? <>. That costs <b>{savingPctText(runner.saving_pct)}%</b> less than the next best plan ({runner.label.toLowerCase()})</> : null}.</>}
+        tone={cheaper ? "caveat" : "neutral"}
         stats={[
-          { label: "Overhaul every", value: best.overhauls ? formatWithUnit(best.interval, ut) : "—",
-            hint: best.overhauls ? undefined : "Overhauls don't pay" },
+          { label: "Overhaul every", value: best.overhauls ? formatWithUnit(best.interval, ut) : "None" },
           { label: "Replace after", value: best.overhauls ? `${best.overhauls} overhaul${best.overhauls === 1 ? "" : "s"}` : formatWithUnit(best.interval, ut),
             hint: `every ${formatWithUnit(best.replace_every, ut)}` },
           { label: "Cost rate", value: rate(best.cost_rate) },
           { label: "Repairs per replacement cycle", value: `≈ ${formatNumber(best.repairs_per_cycle)}` },
         ]}
       >
-        {cheaper ? <>{cheaper.label} {vsBestWords(vsBest(cheaper))} than this plan: consider it, or search more overhauls.</> : null}
+        {cheaper ? <>Outside the overhaul-and-replace plans searched: {cheaper.label.toLowerCase()} {vsBestWords(vsBest(cheaper))} than this plan.</> : null}
       </ResultSummary>
       {(result.warnings || []).filter((w) => !cheaper || !w.includes(cheaper.label)).map((w) => (
         <p key={w} className="text-muted" role="note">! {w}</p>
@@ -121,17 +120,6 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
         </p>
         <ul className="text-muted sm mt-1 mb-0">{(result.assumptions || []).map((a) => <li key={a}>{a}</li>)}</ul>
       </ResultDetails>
-    </>
-  );
-}
-
-// The plan in words, numbers in bold.
-function PlanWords({ best, ut }) {
-  if (!best.overhauls) return <>Replace every <b>{formatWithUnit(best.interval, ut)}</b>; overhauls don't pay</>;
-  return (
-    <>
-      Overhaul every <b>{formatWithUnit(best.interval, ut)}</b> and replace the unit after{" "}
-      <b>{best.overhauls} overhaul{best.overhauls === 1 ? "" : "s"}</b> (every {formatWithUnit(best.replace_every, ut)})
     </>
   );
 }

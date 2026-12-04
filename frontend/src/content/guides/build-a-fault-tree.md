@@ -65,7 +65,8 @@ gate's inputs indented beneath it.
 ## Read the results
 
 The results appear under the tree as soon as every gate has inputs and every
-basic event has data: the answer in one sentence, then the figures.
+basic event has data: the figures first, as tiles (the top event probability,
+the reliability, the number of minimal cut sets and the largest cut set's share).
 
 - **Top event probability**: the chance the top event has happened by the
   time shown, with the **reliability** (the chance it hasn't) beside it.

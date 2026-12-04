@@ -846,7 +846,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   );
 }
 
-// The answer first: the chance the mission completes, in words, then the numbers.
+// The mission's figures: the chance it completes, its bound and length, as labelled tiles.
 function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, simple = false }) {
   if (error && pro) return <MissionProNote message={error} />;
   if (error) return <p className="field-error" role="alert">{error}</p>;
@@ -855,14 +855,12 @@ function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, sim
       : simple && !total ? "Give the mission its length, then Calculate." : "Calculate to work out the chance the mission completes."}</p>;
   }
   const lb = result.lower_bound;
-  const from = result.start ? (result.start.age > 0 ? `starting at ${lengthText(result.start.age, unit)}` : "starting new") : "";
   const waiting = result.reliability == null;
   const risky = result.riskiest;
   const ph = placeholderWarning(result);
   return (
     <>
-    <ResultSummary tone={ph?.mostly && !waiting ? "bad" : waiting || ph ? "caveat" : "neutral"} className="mission-answer"
-                   sentence={!waiting && result.start && !ph ? `${from ? `${from.trim().charAt(0).toUpperCase()}${from.trim().slice(1)}, the` : "The"} item lasts the mission's ${lengthText(total, unit)} with probability ${formatBound(result.reliability, { lower: lb?.lower }, { side: "lower", level: lb?.confidence, form: "sentence", fmt: pct })}.` : answerText(result)}
+    <ResultSummary tone={waiting || ph ? "caveat" : "neutral"} className="mission-answer"
                    stats={waiting ? [] : [
                      { label: ph ? "With placeholders" : "Completes", value: pct(result.reliability), hint: ph ? "not a real figure" : undefined },
                      ph ? (ph.without != null ? { label: `Without ${ph.n === 1 ? "it" : "them"}`, value: pct(ph.without), hint: "the blocks with models" } : null)
@@ -873,6 +871,7 @@ function MissionAnswer({ result, busy, error, pro, stale, total, unit, name, sim
                      result.interval ? { label: `Range (${levelPct(result.interval.confidence)})`, value: formatRange(result.interval.lower, result.interval.upper, pct), hint: "the simulation's precision" } : null,
                      risky && (result.phases || []).length > 1 ? { label: "Riskiest phase", value: risky.name } : null,
                    ]}>
+      {answerText(result) ? `${answerText(result)} ` : null}
       {waiting && result.needs?.length ? result.needs.map((n) => `${n.phase}: ${n.lines.join("; ")}`).join(" · ") : null}
       {!waiting ? `${result.method === "exact" ? "Worked out exactly." : result.method === "out_of_date" ? "Out of date: from the models it was built with, not the ones its positions use now." : (result.method_reason || "Simulated.")} ${result.bound_note ? `${result.bound_note} ` : ""}${(result.notes || []).filter((n) => n !== result.series_warning).join(" ")}` : null}
     </ResultSummary>

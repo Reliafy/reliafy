@@ -11,7 +11,7 @@ import { friendlyRange, friendlyText } from "../friendlyTime.js";
 
 // Presentational renderer for an optimal-replacement result — used by the live
 // tool and by saved analyses (which render the stored payload without refetch).
-// Answer first (#311): the replacement age and the saving, the cost-rate
+// Key figures first (#311): the optimal age and the cost-rate change, the cost-rate
 // curve, then the cost rates and MTTF under Details. ``actions`` (the live
 // tool's Save) sits with the answer.
 export default function ReplacementResult({ result, name = null, actions = null, wt }) {
@@ -22,10 +22,6 @@ export default function ReplacementResult({ result, name = null, actions = null,
   const c = result.curve;
   // The answers also in a friendlier calendar unit ("9,730 days (≈ 26.6 years)").
   const friendly = useFriendlyUnit(unit, result.optimal_time ?? result.mttf);
-  const also = (v) => {
-    const t = friendlyText(v, unit, friendly);
-    return t ? ` (${t})` : "";
-  };
   const traces = [fitLine({ x: c.t, y: c.cost_rate, name: "Age replacement", connectgaps: false })];
   if (result.run_to_failure_cost_rate != null) {
     traces.push(referenceLine({
@@ -72,30 +68,29 @@ export default function ReplacementResult({ result, name = null, actions = null,
     <>
       {pays ? (
         <ResultSummary
-          tone="good"
           wt={wt}
-          sentence={
-            <>
-              Replace preventively at about <b>{age}{also(result.optimal_time)}</b>. That lowers the long-run cost rate by{" "}
-              <b>{saving}</b> versus running to failure.
-            </>
-          }
           stats={[
-            { label: "Replace at",
-              value: <>≈ {age}{ageAlso && <span className="friendly-unit text-muted xs">{ageAlso}</span>}</>,
+            { label: "Optimal replacement age",
+              value: <>{age}{ageAlso && <span className="friendly-unit text-muted xs">{ageAlso}</span>}</>,
               hint: range ? `${range}${rangeAlso ? ` (${rangeAlso})` : ""} across the fit's 90% bounds` : undefined },
-            { label: "Saves", value: saving, hint: "of the run-to-failure cost rate" },
+            { label: "Cost rate vs run to failure", value: `−${saving}` },
             yearly?.saving_per_year != null && {
-              label: "Saves a year, per unit", value: money(yearly.saving_per_year),
+              label: "Saving a year, per unit", value: money(yearly.saving_per_year),
               hint: `at ${formatWithUnit(yearly.use_per_year, unitInText(unit))} a year`,
             },
             yearly?.fleet_saving_per_year != null && {
-              label: `Saves a year, ${formatNumber(yearly.units, { sig: 6 })} units`, value: money(yearly.fleet_saving_per_year),
+              label: `Saving a year, ${formatNumber(yearly.units, { sig: 6 })} units`, value: money(yearly.fleet_saving_per_year),
             },
           ]}
         />
       ) : (
-        <ResultSummary tone="caveat" sentence={result.recommendation} wt={wt} />
+        <ResultSummary
+          wt={wt}
+          stats={[
+            { label: "Minimum cost rate", value: "Run to failure" },
+            { label: "Run-to-failure cost rate", value: formatCostRate(result.run_to_failure_cost_rate, currency, unit, { sig: 4 }) },
+          ]}
+        />
       )}
       {actions && <div className="rs-actions">{actions}</div>}
       {pays && <FriendlyUnitSwitch unit={unit} value={friendly} />}

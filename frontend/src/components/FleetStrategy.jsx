@@ -8,7 +8,7 @@ import Card, { CardHeader } from "./ui/Card.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
-import ResultSummary from "./ui/ResultSummary.jsx";
+import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
@@ -98,8 +98,8 @@ function CountsByYear({ forecast, st }) {
       />
       {priced && (
         <ResultSummary
-          sentence={<>Failures in the next <b>{horizon}</b> cost about <b>{cost(st.total.cost)}</b>.</>}
-          stats={[{ label: `Cost (${level})`, value: costRange(st.total.cost) }]}
+          stats={[{ label: `Failure cost, next ${horizon}`, value: `≈ ${cost(st.total.cost)}`,
+                    hint: `${level}: ${costRange(st.total.cost)}` }]}
         />
       )}
       {years.length > 0 && (
@@ -168,27 +168,22 @@ export default function FleetStrategyCard({ forecast }) {
           : "Failures over the horizon and what they cost."}
       />
       <ResultSummary
-        sentence={age ? (
-          <>
-            ≈ <b>{count(st.total.planned)}</b> planned replacements and <b>{count(st.total.failures)}</b> failures in
-            the next <b>{horizon}</b>: about <b>{count(st.total.parts)}</b> parts
-            {priced && <>, costing about <b>{cost(st.total.cost)}</b></>}.
-          </>
-        ) : (
-          <>
-            ≈ <b>{count(st.total.failures)}</b> failures in the next <b>{horizon}</b>
-            {priced && <>, costing about <b>{cost(st.total.cost)}</b></>}.
-          </>
-        )}
         stats={[
-          priced && { label: `Cost (${level})`, value: costRange(st.total.cost) },
-          age && st.catch_up > 0 && { label: "Already past the age", value: `${st.catch_up}`, hint: `replaced in ${word} 1` },
+          age && { label: `Planned replacements, next ${horizon}`, value: `≈ ${count(st.total.planned)}` },
+          { label: `Failures, next ${horizon}`, value: `≈ ${count(st.total.failures)}` },
+          age && { label: "Parts", value: `≈ ${count(st.total.parts)}` },
+          priced && { label: "Cost", value: `≈ ${cost(st.total.cost)}`, hint: `${level}: ${costRange(st.total.cost)}` },
+          !age && q && { label: `Parts, first ${q.periods} ${q.periods === 1 ? word : forecast.period_label}`,
+                         value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },
+        ]}
+      />
+      {age && (st.catch_up > 0 || q) && (
+        <ResultDetails rows={[
+          st.catch_up > 0 && { label: `Already past the age (replaced in ${word} 1)`, value: `${st.catch_up}` },
           q && { label: `Parts, first ${q.periods} ${q.periods === 1 ? word : forecast.period_label}`,
                  value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },
-        ]}
-      >
-        {age && "Planned replacements are known ahead, so their parts can be ordered to arrive in time."}
-      </ResultSummary>
+        ]} />
+      )}
       {years.length > 0 && (
         <ScrollCue className="table-scroll">
           <table className="table table-compact" data-testid="fleet-strategy-years">

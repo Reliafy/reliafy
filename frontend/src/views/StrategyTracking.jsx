@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import TrackedItemsPanel, { healthBadge, rulText } from "../components/TrackedItemsPanel.jsx";
+import TrackedItemsPanel, { rulText } from "../components/TrackedItemsPanel.jsx";
 import { unitInText } from "../components/unitText.js";
 import RulChart from "../components/RulChart.jsx";
 import Select from "../components/Select.jsx";
@@ -146,11 +146,8 @@ export default function StrategyTracking() {
   // when it matches the selection, else the stored (90% lower bound) one.
   const activePred =
     preview && preview.itemId === selectedId ? preview.prediction : selected?.prediction || null;
-  const badge = selected ? healthBadge(activePred) : null;
   const bound = crossingBound(activePred);
   const ut = unit ? ` ${unitInText(unit)}` : "";
-  // The item's health colours its answer: green healthy, amber to plan or act.
-  const tone = { success: "good", warning: "caveat", danger: "caveat" }[badge?.tone] || "neutral";
 
   return (
     <div className="app">
@@ -223,24 +220,16 @@ export default function StrategyTracking() {
 
           {activePred?.method === "bayesian" ? (
             <ResultSummary
-              tone={tone}
-              sentence={
-                <>
-                  Expected to cross the limit at <b>{fmt(activePred.failure_time)}{ut}</b>.
-                  {bound && (
-                    <>
-                      {" "}With {bound.level} confidence it won't cross before <b>{fmt(bound.lower)}{ut}</b>: plan
-                      for that.
-                    </>
-                  )}
-                </>
-              }
+              stats={[
+                { label: "Expected limit crossing", value: `${fmt(activePred.failure_time)}${ut}` },
+                bound && { label: `Crossing, lower bound (${bound.level} one-sided)`, value: `${fmt(bound.lower)}${ut}` },
+              ]}
             >
               {previewBusy && "Computing…"}
             </ResultSummary>
           ) : (
             activePred && activePred.method !== "error" && (
-              <ResultSummary tone={tone} sentence={<>Remaining life: <b>{rulText(activePred, unit)}</b></>} />
+              <ResultSummary stats={[{ label: "Remaining life", value: rulText(activePred, unit) }]} />
             )
           )}
 

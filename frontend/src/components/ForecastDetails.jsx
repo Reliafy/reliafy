@@ -9,7 +9,7 @@ import {
 } from "../forecastDetails.js";
 import { costRangeText, dayText, failuresText, hoursText, moneyText, sig } from "../positionForecast.js";
 import { saveText } from "../sparesPlan.js";
-import { ASSUMES_24H } from "../forecastLines.js";
+import { ASSUMES_24H, inferredRateText } from "../forecastLines.js";
 import { tabPlace } from "../explorerTabs.js";
 import { ShowMe } from "./SectionPage.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -39,13 +39,23 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 
 const DEFAULTS = { months: "12", end: "", group: "month", hours: "1000", every: "100", reading: "" };
 
-// The answer's numbers in bold, after its date ("To 30 Nov 2027: **58** tasks, …").
-function boldNumbers(text) {
-  const s = String(text || "");
-  const at = s.indexOf(": ");
-  const head = at < 0 ? "" : s.slice(0, at + 2);
-  const parts = s.slice(head.length).split(/(\$?\d[\d,]*(?:\.\d+)?%?)/);
-  return [head, ...parts.map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))];
+// The totals as tiles: times done, labour, planned cost and expected failures (the table's
+// "In all" row, at most four), or none when there's nothing here to forecast.
+function totalTiles(d, cols) {
+  const t = d.totals || {};
+  if (!t.tasks && t.failures == null) return [];
+  const want = ["tasks", "labour_hours", "planned_cost", "failures"];
+  return want.map((id) => cols.find((c) => c.id === id)).filter(Boolean)
+    .map((c) => ({ label: c.label, value: c.cell(t) }));
+}
+
+// How the failures were counted, when it rests on an assumed or worked-out duty.
+function basisNote(d) {
+  const t = d.totals || {};
+  if (t.failures == null) return "";
+  if (t.assumes_24h) return `Failures ${ASSUMES_24H}.`;
+  const inferred = inferredRateText(d);
+  return inferred ? `Failures ${inferred}.` : "";
 }
 
 function Bars({ d }) {
@@ -174,8 +184,10 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
       {!d && !error && !waiting && <Loading card label="Working out the forecast…" />}
       {d && (
         <div className={"fcd-body" + (busy ? " is-busy" : "")}>
-          <ResultSummary className="fc-summary" tone={(d.states || []).length || left.length || d.assumed ? "caveat" : "neutral"} sentence={boldNumbers(d.answer)}>
-            For {what}, {horizonText(d)}. {d.duty ? `Duty: ${d.duty.text}${d.duty.inherited_from ? `, from ${d.duty.inherited_from.name}` : ""}.` : null}{" "}
+          <ResultSummary className="fc-summary" stats={totalTiles(d, cols)}>
+            {!d.totals?.tasks && d.totals?.failures == null
+              ? "Not enough to forecast: nothing here has a task, or an item fitted with a life model. " : null}
+            For {what}, {horizonText(d)}. {basisNote(d)} {d.duty ? `Duty: ${d.duty.text}${d.duty.inherited_from ? `, from ${d.duty.inherited_from.name}` : ""}.` : null}{" "}
             Ranges are {LEVEL_TEXT} two-sided (the 5th to 95th percentile).
           </ResultSummary>
           {d.assumed && (
@@ -219,7 +231,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           {emptyColumns(d).length > 0 && d.rows.some((r) => r.tasks) && (
             <p className="text-muted">No {emptyColumns(d).join(", ")} in this forecast: set them in each task&apos;s What it needs (labour, spares and consumables, at the trade rates) or a package&apos;s visit cost.</p>
           )}
-          {d.totals?.probability != null && <p className="text-muted">{formatChance(d.totals.probability)} chance of at least one failure in {horizonText(d)}.</p>}
+          {d.totals?.probability != null && <p className="text-muted">Chance of at least one failure, {horizonText(d)}: {formatChance(d.totals.probability)}</p>}
           <WhenNext d={d} />
           {left.length > 0 && (
             <ResultDetails summary={`Not placed (${left.length})`} open={left.length <= 4}>

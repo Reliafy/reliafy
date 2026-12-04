@@ -131,14 +131,10 @@ export function runsOnBody(value) {
 
 // ---- the two answers, in words --------------------------------------------------------------------
 
-// "About 97 in 100 missions like this finish without a system failure."
-// `clock` (the answers' clock): the mission's length on it, "(10 flight hours)".
-export function chanceSentence(chance, clock = null) {
-  const r = Number(chance?.value);
-  if (chance?.value == null || !Number.isFinite(r)) return "";
-  const inHundred = r >= 0.995 ? "Almost all" : r < 0.005 ? "Almost none" : `About ${Math.round(r * 100)} in 100`;
-  const on = clock ? ` (${missionLength(clock)})` : "";
-  return `${inHundred} missions like this${on} finish without a system failure.`;
+// The mission's length, labelled: "Mission length: 10 flight hours" (on its clock when it has one).
+export function lengthLine(clock, length, unit) {
+  const len = clock ? missionLength(clock) : lengthText(length, unit);
+  return len ? `Mission length: ${len}` : "";
 }
 
 // A mission's length on its clock: "10 flight hours"; calendar time "12 months".
@@ -180,34 +176,14 @@ export function boundText(chance) {
   return chance?.bound_note || "";
 }
 
-// "Expect about 0.6 part failures over the 30 hours (90% range: 0 to 2, two-sided)."
-export function failuresSentence(failures, length, unit, clock = null) {
-  const e = failures?.expected;
-  if (e == null) return failures?.note || "";
-  const n = Number(e);
-  const what = n === 1 ? "part failure" : "part failures";
-  const range = failures.range ? ` ${rangeSentence(failures.range)}` : "";
-  return `Expect about ${fmt(n)} ${what} over the ${clock ? missionLength(clock) : lengthText(length, unit)}.${range}`;
-}
-
-// A count's 90% two-sided range in words: "In 90 of 100 missions like this, between 1 and 4
-// (two-sided)". When it collapses to 0 to 0, plainly, from the share of missions with a failure:
-// "In more than 9 of 10 missions like this, nothing fails; about 1 in 43 has a failure."
-export function rangeSentence(range) {
-  if (!range) return "";
-  if (Number(range.upper) === 0) {
-    const p = Number(range.p_any);
-    if (!(p > 0)) return `None of the ${formatCount(range.runs || 0)} simulated missions had a failure.`;
-    return `In more than 9 of 10 missions like this, nothing fails; about 1 in ${formatCount(1 / p)} has a failure.`;
-  }
-  return `In 90 of 100 missions like this, between ${fmt(range.lower)} and ${fmt(range.upper)} (two-sided).`;
-}
-
-// The range beside the card's figure: "1–4 · 90% two-sided", or "nothing fails in more than 9 of 10".
+// The range beside the card's figure: "1–4 · 90% two-sided"; a 0 to 0 range adds the share of
+// simulated missions with a failure.
 export function rangeShort(range) {
   if (!range) return "";
-  return Number(range.upper) === 0 ? "nothing fails in more than 9 of 10 missions"
-    : formatBound(null, { lower: range.lower, upper: range.upper }, { level: range.level, fmt });
+  const r = formatBound(null, { lower: range.lower, upper: range.upper }, { level: range.level, fmt });
+  if (Number(range.upper) !== 0) return r;
+  const p = Number(range.p_any);
+  return `${r} · missions with a failure: ${p > 0 ? pct(p) : `0 of ${formatCount(range.runs || 0)}`}`;
 }
 
 // "1 Dec 2026 to about 1 Dec 2027 · at 8 h a day" (or the start alone when it can't be put on the calendar).

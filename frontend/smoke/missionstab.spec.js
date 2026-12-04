@@ -61,8 +61,7 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
   const cards = page.locator(".mission-cards");
   await expect(cards.getByRole("heading", { name: "Chance of completing" })).toBeVisible();
   await expect(cards.getByRole("heading", { name: "Failures to expect" })).toBeVisible();
-  await expect(cards).toContainText(/missions like this (\(.*\) )?finish without a system failure/);
-  await expect(cards).toContainText(/Expect about .* part failures? over the/);
+  await expect(cards).toContainText(/Mission length: /);
   await expect(page.locator(".mission-assumed")).toContainText("Planned maintenance isn't counted yet");
   await expect(page.locator(".mission-assumed")).toContainText("Calendar time: 12 months ≈ 2,087 operating hours at 8 h a day, 5 days a week");
   await expect(page.locator(".mission-cards")).toContainText("chance of completing a 12-month mission");

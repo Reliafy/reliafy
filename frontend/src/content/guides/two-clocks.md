@@ -52,10 +52,11 @@ every unit has the same rate, the fit says so and stops.
 
 ## Read the answer
 
-The **Life at a rate** tab opens with the answer in plain words: what one unit
-of the second clock costs ("One cycle wears it as much as 18.4 hours"), then the
-life at the fleet's typical rate, for example "At 1 cycle every 20 hours, its
-B10 life is 6,290 hours (at least 5,810 hours, 90% one-sided)".
+The **Life at a rate** tab opens with the figures at the fleet's typical rate,
+each labelled: **B10 life** and **B1 life** with their 90% one-sided lower
+bounds (for example 6,290 hours, at least 5,810 hours), the **Mean life**, and
+the combined wear per unit of the first clock, with the rate they're worked
+out at under them ("Usage rate: 1 cycle every 20 hours").
 
 Type any other rate in the rate box (it is named in your units, such as
 **Cycles per hour**): 0.125, or 1/8 for one every 8 hours. The B-lives, the mean

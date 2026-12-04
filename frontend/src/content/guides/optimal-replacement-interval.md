@@ -21,8 +21,7 @@ the two costs, you can find it rather than argue about it.
 ## What you need
 
 Go to **Decisions → Strategy → Optimal replacement**, or, on a saved model's page, press
-**Use this model** and choose **Find the best replacement interval** (a
-wear-out model also offers it when you click its **Failure pattern**). It opens on **Saved
+**Use this model** and choose **Find the best replacement interval**. It opens on **Saved
 model** with that model (or the one you used last) chosen and its time unit
 filled in; pick another (a class's model fitted from maintenance records is
 listed too, in days; so is a saved degradation model, used as its life to the
@@ -52,16 +51,16 @@ the minimum — the interval at which the cost per unit time is lowest — and
 compares it against the cost of simply running the component to failure.
 
 For the sample bearing model (Weibull, β = 2.5), a planned replacement at 1,000
-and a failure at 8,000 give: **replace preventively at about 563 hours**, which
-lowers the long-run cost rate by **52%** against running to failure. The chart
-shows the cost rate at every replacement age, with the run-to-failure cost as a
-line to beat.
+and a failure at 8,000 give an **Optimal replacement age** of about **563 hours**
+and a **Cost rate vs run to failure** of **−52%**: the long-run cost rate at that
+age is 52% below the cost rate of running to failure. The chart shows the cost
+rate at every replacement age, with the run-to-failure cost rate as a line.
 
 ![The answer for the bearing model: replace at about 563 hours, saving 52%](/guides/img/replacement-01-result.png)
 
 Three more things sit with the answer:
 
-- **How sure the age is.** For a model fitted to data, the **Replace at** tile
+- **How sure the age is.** For a model fitted to data, the **Optimal replacement age** tile
   shows how far the best age moves when each fitted parameter is set to the ends
   of its 90% bounds. A wide span means the data only loosely pin the age down;
   a cost curve with a flat bottom means it matters little.
@@ -71,14 +70,15 @@ Three more things sit with the answer:
   remembers your choice in this browser.
 - **The saving a year.** Fill in **Use a year, per unit** (the hours, cycles or
   days one unit runs in a year, in the model's unit) and, if you like, **Units
-  in the fleet**: the answer adds what the planned changes save a year, per unit
-  and for the fleet.
+  in the fleet**: the result adds the **Saving a year**, per unit and for the
+  fleet: the run-to-failure cost a year less the cost a year at the optimal age.
 
 A saved analysis lists its inputs (the model and the costs) above the answer,
 with **Open in Optimal replacement** to rerun it with a new price.
 
-Sometimes the honest answer is **don't replace preventively at all**, and the
-tool will tell you so. That happens whenever the component isn't wearing out. If
+Sometimes the cost rate has no minimum below running to failure: the result then
+shows **Minimum cost rate: Run to failure**, with the run-to-failure cost rate.
+That happens whenever the component isn't wearing out. If
 your Weibull β is around 1, the failure rate is constant: a new unit is exactly
 as likely to fail as an old one, so swapping a working component for a fresh one
 buys you nothing and costs you a replacement. If β is *below* 1, scheduled
@@ -121,9 +121,10 @@ A part whose life follows a Weibull distribution with **α = 365 days** and
 part at a shut costs **100**. A failure costs **400**, and a planned change
 between shuts costs **150**. Press **Compute**:
 
-> At the Shutdown: replace the part if it is older than **138 days**. Long-run
-> cost about 362 a year, 20% less than running to failure, 11% less than plain
-> age replacement.
+> **Cost a year:** 362 · **vs run to failure:** −20% · **vs age replacement:** −11%
+
+and, under **The rule**: *At the Shutdown: replace the part if it is older than
+138 days.*
 
 ![The Shutdown calendar answer: at each shut, replace the part if it is older than 138 days](/guides/img/replacement-02-calendar.png)
 

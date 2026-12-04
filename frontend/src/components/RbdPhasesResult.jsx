@@ -88,26 +88,21 @@ function MissionAnswer({ result, unit, name, dim }) {
   // Counted through every sub-system: "27 of 27 basic blocks are placeholders".
   const ph = placeholderWarning(result);
   const how = simulated
-    ? <>, simulated from {iv?.n_samples ? formatCount(iv.n_samples) : "many"} missions
-        {iv ? <> ({Math.round((iv.confidence || 0.95) * 100)}% interval {pct(iv.lower)} to {pct(iv.upper)})</> : null}</>
-    : ", worked out exactly";
-  const why = simulated && result.method_reason ? ` ${result.method_reason}` : "";
-  const sentence = (
-    <>
-      {result.current_state ? "From the blocks' ages now, the" : "The"} mission succeeds with
-      probability <b>{pct(result.reliability)}</b>{how}.
-      {risky && rows.length > 1 && (
-        <> <b>{risky.name}</b> is the riskiest phase: <b>{formatPercent(risky.failure_probability, { sig: 3 })}</b> of missions fail in it.</>
-      )}
-    </>
-  );
+    ? `Simulated from ${iv?.n_samples ? formatCount(iv.n_samples) : "many"} missions.${result.method_reason ? ` ${result.method_reason}` : ""}`
+    : "Worked out exactly.";
   const stats = [
-    { label: "Mission reliability", value: pct(result.reliability) },
+    { label: result.current_state ? "Mission reliability, from ages now" : "Mission reliability", value: pct(result.reliability),
+      hint: ph ? "not a real figure" : undefined },
+    guessed.length && without != null
+      ? { label: `Without ${guessed.length === 1 ? "that block" : "those blocks"}`, value: pct(without) } : null,
+    simulated && iv ? { label: `Range (${Math.round((iv.confidence || 0.95) * 100)}%)`, value: `${pct(iv.lower)} to ${pct(iv.upper)}`,
+      hint: "the simulation's precision" } : null,
     { label: "Mission length", value: `${formatNumber(result.duration)}${u}` },
     risky && rows.length > 1
-      ? { label: "Riskiest phase", value: risky.name, hint: `${formatPercent(risky.share, { sig: 2 })} of the mission's failures` }
+      ? { label: "Riskiest phase", value: risky.name,
+          hint: `${formatPercent(risky.failure_probability, { sig: 3 })} of missions fail in it · ${formatPercent(risky.share, { sig: 2 })} of the mission's failures` }
       : null,
-  ];
+  ].filter(Boolean);
   // Where the missions fail: one bar per phase, first phase on top.
   const names = rows.map((r) => r.name);
   const traces = [{
@@ -121,15 +116,15 @@ function MissionAnswer({ result, unit, name, dim }) {
   const chartH = Math.min(360, 70 + 34 * rows.length);
   return (
     <div className={"rbd-mission-body" + (dim ? " is-stale" : "")}>
-      <ResultSummary tone={ph?.mostly ? "bad" : ph ? "caveat" : "neutral"} sentence={sentence} stats={stats}>
+      <ResultSummary tone={ph ? "caveat" : "neutral"} stats={stats}>
         {ph && !guessed.length ? <>Not a real figure yet: {ph.count}. Give the blocks inside a model.</> : null}
         {guessed.length ? (
           <>
             Not a real figure yet: {ph?.nested ? `${ph.count}${ph.mostly ? ", so most of the answer rests on invented lives" : ""}. ` : ""}{guessed.join(", ")} {guessed.length === 1 ? "has" : "have"} no model, so a placeholder
-            stands in. {without != null ? `With ${guessed.length === 1 ? "that block" : "those blocks"} left out, the mission succeeds with probability ${pct(without)}. ` : ""}
-            Give {guessed.length === 1 ? "it a model" : "each a model"}, or mark {guessed.length === 1 ? "it" : "them"} not needed in the phases.
+            stands in. Give {guessed.length === 1 ? "it a model" : "each a model"}, or mark {guessed.length === 1 ? "it" : "them"} not needed in the phases.
           </>
         ) : null}
+        {ph ? " " : null}{how}
       </ResultSummary>
       <MissionCurve result={result} unit={unit} name={name || "Mission"} />
       {rows.length > 1 && (
@@ -199,7 +194,6 @@ function MissionAnswer({ result, unit, name, dim }) {
         <p className="text-muted">
           A block that fails in one phase stays failed in the later ones, so the mission's reliability isn't the
           product of the phases'. {(result.notes || []).join(" ")}
-          {why}
         </p>
       </ResultDetails>
       {(result.renewals || []).length > 0 && (

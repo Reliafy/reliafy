@@ -149,6 +149,7 @@ function Answer({ out, view, money }) {
   const fail = out.lines.find((l) => l.owner_kind === "failure");
   const work = out.lines.find((l) => l.owner_kind === "task");
   const notes = [];
+  if (a.note) notes.push(a.note);
   // The part's name on the line below, only when the user gave it (a saved model's name; typed: "The part").
   if (fail && fail.owner && fail.owner !== "The part") notes.push(`${fail.owner}.`);
   if (work?.number === "certain" && !fail) notes.push("From the schedule: no chance involved.");
@@ -158,8 +159,7 @@ function Answer({ out, view, money }) {
   notes.push(`Running ${out.running.text}.`);
   if (out.window?.conversion) notes.push(`The window: ${out.window.conversion}`);
   return (
-    <ResultSummary sentence={<b className="ft-lead">{a.lead}</b>}
-                   stats={a.detail}>
+    <ResultSummary stats={a.tiles}>
       {notes.join(" ")}
     </ResultSummary>
   );
@@ -175,15 +175,21 @@ function WhatIf({ out, view, money }) {
   const fails = (lines) => (lines || []).find((l) => l.owner_kind === "failure")?.times?.expected;
   return (
     <section className="ft-whatif" aria-label="What if">
-      {out.worth && <p className="ft-worth">{out.worth.words}{out.worth.costs != null ? " a year" : ""}.</p>}
+      {out.worth && (
+        <p className="ft-worth">
+          Failures avoided if done: {countText(out.worth.avoids_failures)}
+          {out.worth.avoids_cost != null ? <> · Their cost: {money(out.worth.avoids_cost)}</> : null}
+          {out.worth.costs != null ? <> · The work&apos;s cost: {money(out.worth.costs)} a year</> : null}
+        </p>
+      )}
       {alt && (
         <p className="ft-whatif-line">
           <b>{alt.plan.drop ? "Not done" : `Every ${formatDecimals(alt.plan.interval)}`}:</b>{" "}
-          {change ? <>{change.changed} against {change.planned} as planned ({change.diff}). </> : null}
+          {change ? <>{change.changed} (as planned {change.planned}, {change.diff}) · </> : null}
           {fails(alt.lines) != null && fails(out.lines) != null
-            ? <>Failures {countText(fails(alt.lines))} against {countText(fails(out.lines))}. </> : null}
-          The failure rate × {formatNumber(alt.ratio.mult)} on average
-          {alt.ratio.overdue_share > 0 && alt.ratio.overdue_share < 1 ? ` (overdue ${Math.round(alt.ratio.overdue_share * 100)}% of the time)` : ""}.
+            ? <>Failures: {countText(fails(alt.lines))} (as planned {countText(fails(out.lines))}) · </> : null}
+          Failure rate: × {formatNumber(alt.ratio.mult)} on average
+          {alt.ratio.overdue_share > 0 && alt.ratio.overdue_share < 1 ? ` (overdue ${Math.round(alt.ratio.overdue_share * 100)}% of the time)` : ""}
           {alt.approximate && <> <Chip tone="warning" title="The interval is more than a fifth of the part's mean life: the averaged ratio is a rough guide here">Approximate</Chip></>}
         </p>
       )}
@@ -328,13 +334,14 @@ function FromRecords({ view, from, root }) {
                       )} />
           <p className="ft-window-note text-muted xs" role="status">{windowNote(span, out, refused)}</p>
           {refused ? <LoadFailed what="Can't forecast this window." error={refused} /> : <>
-          <ResultSummary sentence={<b className="ft-lead">{h.lead}</b>} stats={h.tiles}>
-            {h.gap ? `${h.gap} ` : ""}{h.chance ? `${h.chance} ` : ""}{RANGE_NOTE} Each task is counted from its schedule; failures from
+          <ResultSummary stats={h.tiles}>
+            {h.gap ? `${h.gap} ` : ""}{RANGE_NOTE} Each task is counted from its schedule; failures from
             each life model, as the plan leaves them. Nothing here is written back.
             {out.of?.starts_later ? ` From ${out.of.span_text}: each item is aged to the window's start by the hours its position runs (its plan) and taken to be working then, so a chance of no failure is the chance of getting through the window given it starts working.` : ""}
           </ResultSummary>
+          {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
           {(out.lines.worth || []).length > 0 && (
-            <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} />
+            <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} money={money} />
           )}
           <div className="maint-scroll ft-scroll ft-lines">
             <table className="table">
@@ -404,9 +411,6 @@ function RecordsHold({ out }) {
       </div>
       {!rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
         <>
-          <p className="ft-lead-line">{rows.filter((r) => !r.total).map((r) => (
-            <span key={r.key}>Hold <b>{r.hold}</b> for {r.name} ({percentText(r.enough)} chance of enough{r.hold > 0 ? `; ${r.hold - 1} gives ${percentText(r.oneLess)}` : ""}). </span>
-          ))}</p>
           <div className="maint-scroll ft-scroll">
             <table className="table">
               <caption className="sr-only">How many to hold at {levelText(level)}</caption>
@@ -595,7 +599,7 @@ function whatifOf(changes) {
 
 // The supporting tasks here (forecast plan step 7): each one's worth (a comparison, on no line), and a
 // what-if: stretch it or drop it to see the forecast beside the plan as recorded. Nothing is written.
-function SupportWhatIf({ worth, changes, setChanges, alt, busy }) {
+function SupportWhatIf({ worth, changes, setChanges, alt, busy, money }) {
   const set = (id, patch) => setChanges((c) => ({ ...c, [id]: { mode: "", every: "", ...(c[id] || {}), ...patch } }));
   return (
     <section className="ft-whatif" aria-label="Supporting tasks: what if">
@@ -607,7 +611,7 @@ function SupportWhatIf({ worth, changes, setChanges, alt, busy }) {
           return (
             <li key={w.task_id}>
               <span className="ft-owner">{w.name}</span>
-              <span className="ft-owner-meta text-muted xs">Every {sig3(w.interval)} {w.unit} (its life assumes every {sig3(w.reference)} {w.unit}) · {w.words}{w.avoids_cost != null ? " in the horizon" : ""} (failure rate × {sig3(w.k)} if it isn&apos;t done).</span>
+              <span className="ft-owner-meta text-muted xs">Every {sig3(w.interval)} {w.unit} (its life assumes every {sig3(w.reference)} {w.unit}) · Failures avoided: {countText(w.avoids_failures)}{w.avoids_cost != null ? ` · Their cost: ${money(w.avoids_cost)}` : ""}{w.costs != null ? ` · Its cost: ${money(w.costs)}` : ""} · If it isn&apos;t done: failure rate × {sig3(w.k)}</span>
               <div className="ft-clause">
                 <Select ariaLabel={`What if: ${w.name}`} value={c.mode} options={WHATIFS} onChange={(v) => set(w.task_id, { mode: v })} />
                 {c.mode === "stretch" && (

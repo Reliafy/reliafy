@@ -33,7 +33,7 @@ test("the answer at the time asked about", () => {
   assert.deepEqual(answerAtTime({ r: 0.99994, t: 1, unit: "Hours" }), {
     over: "the first 1 hour",
     reliability: "0.99994",
-    failure: "Failure probability 6.0 × 10⁻⁵: about 1 in 16,700 systems fail in that time.",
+    failure: "Failure probability 6.0 × 10⁻⁵ (1 in 16,700).",
   });
   assert.equal(answerAtTime({ r: 0.9, t: 100, unit: "Hours", now: true }).over, "the next 100 hours");
   assert.equal(answerAtTime({ r: 0.9, t: 100, unit: "Hours", survived: 500 }).over,

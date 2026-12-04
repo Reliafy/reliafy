@@ -338,13 +338,12 @@ export default function RbdTargets({ graph, onBuild }) {
       {error && reach && (
         <ResultSummary
           tone="caveat"
-          sentence={
-            <>
-              A system {measure} of <b>{String(targetValue).trim()}%</b> can't be reached this way: it can go{" "}
-              {reach.low != null && <>from <b>{pctNear1(reach.low)}</b> </>}
-              {reach.high_reached ? "up to" : "towards, but not to,"} <b>{pctNear1(reach.high)}</b>.
-            </>
-          }
+          stats={[
+            { label: `Target ${measure}`, value: `${String(targetValue).trim()}%`, hint: "not reachable this way", tone: "bad" },
+            { label: `Reachable ${measure}`,
+              value: reach.low != null ? `${pctNear1(reach.low)} to ${pctNear1(reach.high)}` : pctNear1(reach.high),
+              hint: reach.high_reached ? undefined : "the upper end is approached, not reached" },
+          ]}
         >
           Lower the target, free fixed blocks or raise their limits.{" "}
           {reachable != null && reachable > 0 && (
@@ -375,20 +374,9 @@ function TargetResult({ result, stale, unit }) {
     <div className={"rbd-targets-result" + (stale ? " stale" : "")}>
       {stale && <Callout tone="warning">The diagram has changed since: allocate again to update.</Callout>}
       <ResultSummary
-        tone={met ? "good" : "neutral"}
-        sentence={
-          met ? (
-            <>
-              The system already meets <b>{pctNear1(result.target)}</b>{at}: it is at <b>{pctNear1(result.system.current)}</b>.
-            </>
-          ) : (
-            <>
-              To reach <b>{pctNear1(result.target)}</b> {measure}{at}, <b>{raise.length}</b> of {rows.length} blocks
-              need{raise.length === 1 ? "s" : ""} to improve.
-            </>
-          )
-        }
         stats={[
+          { label: `Target ${measure}${at}`, value: pctNear1(result.target), hint: met ? "met now" : "not met now",
+            tone: met ? "good" : "bad" },
           { label: "System now", value: pctNear1(result.system.current) },
           { label: "With these targets", value: pctNear1(result.system.allocated) },
           { label: "Blocks to improve", value: `${raise.length} of ${rows.length}` },

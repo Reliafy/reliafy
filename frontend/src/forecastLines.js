@@ -63,8 +63,7 @@ const KIND_LABEL = { follow_on: "Follow-on: found at an inspection", corrective:
 const NUMBER_WORDS = { certain: "From the schedule", "worked out": "From the life model", simulated: "Simulated from the life model" };
 
 // The one line under every forecast on what its ranges mean (#993: "0.0465 (0 to 0)" read as no range).
-export const RANGE_NOTE = `Ranges are ${LEVEL_TEXT} two-sided.` + " On a count of failures they're whole numbers, so \u201c0 to 0\u201d "
-  + "means even one failure is unlikely (under a 5% chance) and \u201c0 to 1\u201d that one is possible.";
+export const RANGE_NOTE = `Ranges are ${LEVEL_TEXT} two-sided; on a count of failures they're whole numbers.`;
 
 // The table's rows in order: tasks (and visits) first, then each failure mode with its two lines
 // under it. [{id, depth, owner, meta, times, hours, cost, spares, number, gaps}]
@@ -115,7 +114,6 @@ export function cells(line, given = (v) => `$${sig(v, 4)}`) {
 
 const horizon = (months) => (Number(months) > 12 && Number(months) % 12 === 0 ? `the next ${Number(months) / 12} years` : `the next ${months} months`);
 
-// The answer first, for a view: {lead, tiles [{label, value}], known, leavesOut}.
 // Said on a failures figure that rests on running all the time (the server's own words, #1010).
 export const ASSUMES_24H = "assuming it runs 24 h a day: no duty or hours counter set";
 
@@ -127,33 +125,36 @@ export function inferredRateText(out) {
   return `at about ${sig(rate, 3)} h a day, worked out from its hour-meter readings (no duty set)`;
 }
 
+// A view's figures as labelled tiles: {tiles [{label, value, hint?}] (four at most), more [{label, value}]
+// (the figures past four, for a Details fold), known, leavesOut, gap (what isn't recorded, or null), empty}.
+// The window is on the card's own controls, so it isn't repeated in the labels.
 export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
   const tot = out.lines?.totals || {};
-  // "in the next 12 months"; a window that starts later, "from 7 Dec 2026 to 20 Dec 2026".
-  const when = out.of?.starts_later ? `from ${out.of.span_text}` : `in ${out.of?.window?.text || horizon(out.of?.months || 12)}`;
   if (view === "spares") {
     const sp = tot.spares || {};
     const likes = sp.like_items;
     const certain = (sp.items || []).filter((x) => x.certain);
-    const parts = [];
-    if (likes) parts.push(`${formatBound(likes.expected, { lower: likes.interval[0], upper: likes.interval[1] }, { form: "sentence", unit: "like items", fmt: countText })} to replace failures`);
-    for (const c of certain) parts.push(`${countText(c.expected)} × ${c.name}`);
-    return withNoFailure(out, { lead: parts.length ? `${parts.join("; ")} ${when}.` : `No spares recorded for this work ${when}.`,
-      tiles: [], known: sp.known !== false, leavesOut: sp.leaves_out || [] });
+    const tiles = [];
+    if (likes) {
+      tiles.push({ label: "Like items to replace failures", value: countText(likes.expected),
+        hint: formatBound(likes.expected, { lower: likes.interval[0], upper: likes.interval[1] }, { fmt: countText }) || undefined });
+    }
+    for (const c of certain) tiles.push({ label: c.name, value: countText(c.expected), hint: "From the schedule" });
+    if (!tiles.length) tiles.push({ label: "Spares", value: "None recorded" });
+    return withNoFailure(out, { tiles, known: sp.known !== false, leavesOut: sp.leaves_out || [] });
   }
   // Nothing here to forecast from (no task, no item fitted with a life): never a bare "0 h" or "$0".
   const anything = ["hours", "cost"].some((k) => Number(tot[k]?.expected) > 0);
   if (!(out.lines?.lines || []).length && !anything) {
     const why = (out.lines?.not_counted || []).length ? " See Not counted for what's missing." : "";
-    return { lead: `Not enough to forecast ${when}: nothing here has a task, or an item fitted with a life model.`,
-      tiles: [], known: false, leavesOut: [], gap: `Add a task, or fit an item at a position with a life model.${why}`, empty: true };
+    return { tiles: [], more: [], known: false, leavesOut: [], empty: true,
+      gap: `Nothing here has a task, or an item fitted with a life model: add a task, or fit an item at a position with a life model.${why}` };
   }
   const key = view === "hours" ? "hours" : "cost";
   const t = tot[key] || {};
   const fmt = key === "hours" ? hoursText : money;
   const known = t.known !== false;
-  const word = key === "hours" ? "known hours" : "known costs";
   const ranged = t.interval && t.interval[0] !== t.interval[1];
   // The one failures figure (the run-sheet's "≈ 0.002 per plan"): the corrective lines added up.
   const failures = failuresExpected(out.lines);
@@ -163,20 +164,19 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   // No duty and no hours counter: the failures rest on running 24 h a day, said on the figure (#1010).
   const assumes24h = failures != null && !!out.totals?.assumes_24h;
   const inferred = failures != null ? inferredRateText(out) : "";
-  // Nothing known at all is never "0 h known hours", nor the headline (#993): the answer that is known
-  // leads (the failures), and that the hours or costs aren't recorded is said under it (`gap`).
+  // Nothing known at all is never "0 h known hours" (#993): that the hours or costs aren't recorded is
+  // said under the tiles (`gap`).
   const none = !known && !(Number(t.expected) > 0);
   const what = key === "hours" ? "labour hours" : "costs";
-  const lead = !none
-    ? `${formatBound(t.expected || 0, ranged ? { lower: t.interval[0], upper: t.interval[1] } : {}, { form: "sentence", fmt, unit: known ? "" : word })} expected ${when}.`
-    : failures != null ? `${formatBound(failures, fr ? { lower: fr[0], upper: fr[1] } : {}, { form: "sentence", fmt: countText, unit: Math.abs(failures - 1) < 1e-9 ? "failure" : "failures" })} expected ${when}${assumes24h ? `, ${ASSUMES_24H}` : inferred ? `, ${inferred}` : ""}.`
-      : `No ${what} recorded for this work ${when}.`;
   const gap = none ? `The ${what} aren't recorded for this work (the tasks' and the repairs'), so none are counted: see Not counted for what to add.` : null;
   const tiles = [];
-  if (key === "cost" && t.by_kind) {
-    tiles.push({ label: "Planned", value: money(t.by_kind.planned || 0) });
-    if (out.lines.lines.some((l) => l.kind === "follow_on")) tiles.push({ label: "Follow-on", value: t.by_kind.follow_on ? money(t.by_kind.follow_on) : "not known" });
-    if (out.lines.lines.some((l) => l.kind === "corrective")) tiles.push({ label: "Corrective", value: money(t.by_kind.corrective || 0) });
+  const label = key === "hours" ? "Labour hours" : "Cost";
+  if (!none) {
+    const range = ranged ? formatBound(t.expected || 0, { lower: t.interval[0], upper: t.interval[1] }, { fmt }) : "";
+    tiles.push({ label, value: fmt(t.expected || 0),
+      hint: [range || null, known ? null : `known ${what} only`].filter(Boolean).join("; ") || undefined });
+  } else if (failures == null) {
+    tiles.push({ label, value: "Not recorded" });
   }
   if (failures != null) {
     // "missed by the checks" said plainly (#993), and only where there are checks to miss them.
@@ -185,7 +185,13 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
       assumes24h ? ASSUMES_24H : inferred || null].filter(Boolean).join("; ");
     tiles.push({ label: "Failures expected", value: countText(failures), ...(hint ? { hint } : {}) });
   }
-  return withNoFailure(out, { lead, tiles, known, leavesOut: t.leaves_out || [], gap });
+  const kinds = [];
+  if (key === "cost" && t.by_kind) {
+    kinds.push({ label: "Planned", value: money(t.by_kind.planned || 0) });
+    if (out.lines.lines.some((l) => l.kind === "follow_on")) kinds.push({ label: "Follow-on", value: t.by_kind.follow_on ? money(t.by_kind.follow_on) : "not known" });
+    if (out.lines.lines.some((l) => l.kind === "corrective")) kinds.push({ label: "Corrective", value: money(t.by_kind.corrective || 0) });
+  }
+  return withNoFailure(out, { tiles, kinds, known, leavesOut: t.leaves_out || [], gap });
 }
 
 // A chance as people read it: "90.5%", "3.23%"; "under 0.1%" and "over 99.9%" at the ends.
@@ -197,16 +203,18 @@ export function percentText(p) {
   return `${formatNumber(n * 100)}%`;
 }
 
-// The chance of no failure at all across every life here (the server's sentence, which says when the
-// lives are taken to fail independently), as `chance`, and as a tile while there's room (four at most).
-// The tile uses the server's own rounding (`percent`), the same as the sentence: one figure, one text.
+// The chance of no failure at all across every life here as a tile (the server's own rounding,
+// `percent`), then the cost split by kind; the figures past four go to `more` (a Details fold).
 function withNoFailure(out, h) {
   const nf = out.totals?.no_failure;
-  if (!nf) return h;
-  const tiles = nf.probability != null && h.tiles.length < 4
-    ? [...h.tiles, { label: "No failure at all", value: nf.percent || percentText(nf.probability), hint: nf.independent ? `${nf.lives} lives, independent` : null }]
-    : h.tiles;
-  return { ...h, tiles, chance: nf.text };
+  const all = [...h.tiles];
+  if (nf && nf.probability != null) {
+    all.push({ label: "No failure at all", value: nf.percent || percentText(nf.probability),
+      hint: nf.independent ? `${nf.lives} lives, independent` : null });
+  }
+  all.push(...(h.kinds || []));
+  const { kinds: _kinds, ...rest } = h;
+  return { ...rest, tiles: all.slice(0, 4), more: all.slice(4).map(({ label, value }) => ({ label, value })) };
 }
 
 // The line under the header: "3 lives (each 900 h) · Hours from the operating plan (…) · 12 months".

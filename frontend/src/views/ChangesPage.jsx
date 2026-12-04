@@ -1,18 +1,29 @@
 import { useEffect, useState } from "react";
 import { getWorkspaceChanges } from "../api.js";
 import { PERIODS, changeRows, periodQuery } from "../changes.js";
-import { formatPercent } from "../format.js";
+import { formatCount, formatPercent } from "../format.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
-import { ChangeList, ChangesSentence } from "../components/WhatChanged.jsx";
+import { ChangeList } from "../components/WhatChanged.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 
-// What changed in the workspace over a period (#41): the server's sentence
-// (its counts in bold, so no tiles repeat them), then every change with a
-// link, most important first. What
+// What changed in the workspace over a period (#41): the counts as tiles,
+// then every change with a link, most important first. What
 // can't be compared (nothing stored to compare against) is under Details.
+// The period's counts, most important first; the ones with nothing in them are left out (at most four).
+function countTiles(counts = {}) {
+  const moved = (counts.refits_moved || 0) + (counts.forecasts_moved || 0) + (counts.runs_moved || 0);
+  return [
+    counts.alerts && { label: "Fleet alerts fired", value: formatCount(counts.alerts) },
+    moved && { label: "Answers moved", value: formatCount(moved) },
+    counts.rcm_evidence && { label: "RCM decisions with changed evidence", value: formatCount(counts.rcm_evidence) },
+    counts.new && { label: "Items added", value: formatCount(counts.new) },
+    counts.changed && { label: "Items changed", value: formatCount(counts.changed) },
+  ].filter(Boolean);
+}
+
 export default function ChangesPage() {
   const [period, setPeriod] = useState("30");
   const [data, setData] = useState(null);
@@ -42,10 +53,8 @@ export default function ChangesPage() {
       {!error && !data && <Loading card />}
       {!error && data && (
         <>
-          <ResultSummary
-            tone="neutral"
-            sentence={<ChangesSentence sentence={data.sentence} as="span" className="wc-inline" />}
-          >
+          <ResultSummary stats={countTiles(data.counts)}>
+            {countTiles(data.counts).length ? null : `Nothing changed ${data.period?.label || ""}. `}
             {data.period?.note}
           </ResultSummary>
           {rows.length > 0 && (

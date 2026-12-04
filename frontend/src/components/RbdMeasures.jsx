@@ -20,8 +20,8 @@ import Card from "./ui/Card.jsx";
 // What to improve's other measures (#225, #325), one tab each beside the
 // ranked steps: RePyability's importance over time, shares of a change, joint
 // importance, availability rate with Barlow–Proschan, and uncertainty
-// importance. Each tab asks one plain question and answers it first (the
-// backend's sentence, numbers in bold), then at most a few tiles and one chart;
+// importance. Each tab asks one plain question, then shows at most a few labelled
+// tiles and one chart (the backend's answer sentence isn't shown);
 // the rest is under Details. The heavy uncertainty runs (Sobol, the
 // availability over time over draws) are Pro and run on the calculation
 // service, polled here.
@@ -41,13 +41,6 @@ const TOP = 6; // curves and bars shown
 
 const pct = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : formatPercentDecimals(v, { decimals: d }));
 const unitWord = (unit) => (unit ? ` ${unitInText(unit)}` : "");
-
-// The backend's sentence with its numbers in bold.
-export function boldNumbers(text) {
-  if (!text) return null;
-  const parts = String(text).split(/([−+-]?\d[\d,]*(?:\.\d+)?(?:e[−+-]?\d+)?%?)/g);
-  return parts.map((p, i) => (i % 2 === 1 ? <b key={i}>{p}</b> : p));
-}
 
 // Decimals that tell two fractions apart, shown as percentages.
 function pctPair(lo, hi) {
@@ -278,7 +271,7 @@ function OverTime({ data, unit, colorOf }) {
   }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
+      <ResultSummary stats={stats} />
       <Card size="inner" pad="sm" className="rbd-measure-chart">
         {lineChart({ x: data.time, series, colorOf, yTitle: "Chance it's critical", unit,
           tickformat: ".1%", name: "Importance over time" })}
@@ -296,9 +289,11 @@ function OverTime({ data, unit, colorOf }) {
 
 function Shares({ data }) {
   const rows = (data.shares || []).map((r) => ({ label: r.group, value: r.share }));
+  const stats = (data.shares || []).slice(0, 3).map((r) => ({ label: r.group, value: pct(r.share, 0), hint: "share of the gain" }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} />
+      {/* Nothing to share out (every block pinned): the backend's factual line, alone. */}
+      <ResultSummary stats={stats}>{stats.length ? null : data.answer}</ResultSummary>
       <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, color: CATEGORY.blue, xTitle: "Share of the gain", name: "Shares of an all-round improvement" })}
       </Card>
@@ -332,17 +327,20 @@ function Joint({ data }) {
   const rows = (data.pairs || []).map((r) => ({
     label: r.label, value: r.value, color: r.value >= 0 ? CATEGORY.blue : CATEGORY.pink,
   }));
+  const stats = (data.pairs || []).slice(0, 3).map((r) => ({
+    label: r.label, value: `${r.value >= 0 ? "+" : "−"}${formatDecimals(Math.abs(r.value), { min: 3, max: 3 })}`, hint: "joint importance",
+  }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} />
+      <ResultSummary stats={stats}>{stats.length ? null : data.answer}</ResultSummary>
       <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, xTitle: "Joint importance (+ complements, − substitutes)", name: "Joint importance",
           tickformat: ".2f" })}
       </Card>
       <ResultDetails>
         <p className="text-muted">
-          How much improving one block raises the other's importance: positive, they are complements (improve them
-          together); negative, substitutes (one covers for the other). {data.window ? "Over the window" : "In the long run"},
+          How much improving one block raises the other's importance: positive, they are complements;
+          negative, substitutes (one covers for the other). {data.window ? "Over the window" : "In the long run"},
           exact.
         </p>
         <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
@@ -379,7 +377,7 @@ function Rate({ data, unit, colorOf }) {
   }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
+      <ResultSummary stats={stats} />
       <Card size="inner" pad="sm" className="rbd-measure-chart">
         {lineChart({ x: data.time, series, colorOf, yTitle, unit, name: "What's moving availability" })}
       </Card>
@@ -436,7 +434,7 @@ function Uncertainty({ data, unit }) {
   ];
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
+      <ResultSummary stats={stats} />
       <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, color: CATEGORY.blue, xTitle: sobol ? "First-order share of the variance" : "Share of the variance",
           name: "Uncertainty importance" })}

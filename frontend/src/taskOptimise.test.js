@@ -52,4 +52,6 @@ test("a supporting task's break-even: tiles, never an interval", async () => {
   assert.equal(tiles[0].value, "$6,360");
   assert.equal(tiles[1].value, "$562.50");
   assert.deepEqual(breakEvenTiles({ break_even: null }), []);
+  const withRatio = breakEvenTiles({ break_even: 1000, task_cost: 400, ratio: 0.4, k: 2, reference: 250, unit: "hours" });
+  assert.equal(withRatio[1].hint, "40% of break-even");
 });

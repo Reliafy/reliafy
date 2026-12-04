@@ -71,22 +71,23 @@ const OUT = {
 };
 const money = (v) => `$${Math.round(v).toLocaleString("en-GB")}`;
 
-test("the answer leads with the view's total; gaps make it the known total", () => {
+test("the answer is labelled tiles, the view's total first; gaps make it the known total", () => {
   const c = answerOf(OUT, "costs", money);
-  assert.equal(c.lead, "$140,513 expected in the next 12 months.");
-  assert.deepEqual(c.detail[0], { label: "Likely range", value: "$16,313–$196,313 · 90% two-sided" });
+  assert.equal(c.lead, undefined);
+  assert.deepEqual(c.tiles[0], { label: "Expected cost", value: "$140,513", hint: undefined });
+  assert.deepEqual(c.tiles[1], { label: "Likely range", value: "$16,313–$196,313 · 90% two-sided" });
   const h = answerOf(OUT, "hours", money);
-  assert.match(h.lead, /known hours/);
+  assert.equal(h.tiles[0].hint, "Known hours only");
   assert.deepEqual(h.leavesOut, ["Engine failures (no hours if it fails)"]);
-  assert.equal(answerOf(OUT, "spares", money).lead, "About 0.69 spares (0 to 1, 90% two-sided) in the next 12 months.");
+  assert.deepEqual(answerOf(OUT, "spares", money).tiles[0], { label: "Expected spares", value: "0.69", hint: "0–1 · 90% two-sided" });
   const many = { ...OUT, totals: { ...OUT.totals, spares: { ...OUT.totals.spares, items: [{ name: "replacement part (The part)", expected: 98.8, interval: [91, 107], number: "worked out" }] } } };
-  assert.equal(answerOf(many, "spares", money).lead, "About 99 spares (91 to 107, 90% two-sided) in the next 12 months.");
-  // One unit, a part only, under one failure expected: the chance leads.
+  assert.equal(answerOf(many, "spares", money).tiles[0].value, "99");
+  // One unit, a part only: the chance of one or more is a tile.
   const only = { ...OUT, lines: [OUT.lines[1]] };
-  assert.match(answerOf(only, "costs", money).lead, /^64% chance it fails in the next 12 months/);
-  // Schedule only: times first.
+  assert.deepEqual(answerOf(only, "costs", money).tiles.at(-1), { label: "Chance of one or more", value: "64%" });
+  // Schedule only: the total and the times done.
   const sched = { ...OUT, lines: [OUT.lines[0]], totals: { ...OUT.totals, hours: { expected: 43.5, interval: [43.5, 43.5], known: true, leaves_out: [] } } };
-  assert.equal(answerOf(sched, "hours").lead, "29 times in the next 12 months: 43.5 h.");
+  assert.deepEqual(answerOf(sched, "hours").tiles.map((t) => [t.label, t.value]), [["Expected hours", "43.5 h"], ["Times done", "29"]]);
   assert.equal(boundText(OUT), "90% chance of no failure before month 2 (90% one-sided).");
 });
 

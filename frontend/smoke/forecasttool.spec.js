@@ -36,9 +36,9 @@ for (const width of [1440, 400]) {
     await label(page, "Age now").fill("23");
     await expect(page.getByRole("combobox", { name: "Unit", exact: true })).toHaveAttribute("data-value", "hours");
     await calc.click();
-    const answer = page.locator(".ft-result .rs-sentence");
-    // Plain: "About 99 spares (91 to 107, 90% two-sided) in the next 12 months.", no auto-name in brackets.
-    await expect(answer).toHaveText(/^About 99 spares \(\d+ to \d+, 90% two-sided\) in the next 12 months\.$/, { timeout: 30_000 });
+    const answer = page.locator(".ft-result .result-summary").first();
+    // Labelled: "Expected spares 99 · 91–107 · 90% two-sided", no auto-name.
+    await expect(answer.locator(".stat", { hasText: "Expected spares" })).toContainText(/99\d+–\d+ · 90% two-sided/, { timeout: 30_000 });
     await expect(page.locator(".ft-lines")).toContainText("The part: failures");
     // When next is folded like By month; at about 8 a month it's said per month, not spare by spare.
     const next = page.locator(".rs-details", { hasText: "When next" });
@@ -73,8 +73,9 @@ for (const width of [1440, 400]) {
     await label(page, "Every").fill("50");
     await page.getByLabel(/^Cost each time/).first().fill("18");
     await calc.click();
-    const answer = page.locator(".ft-result .rs-sentence");
-    await expect(answer).toHaveText("12 times in the next 12 months: $216.", { timeout: 30_000 });
+    const answer = page.locator(".ft-result .result-summary").first();
+    await expect(answer.locator(".stat", { hasText: "Expected cost" })).toContainText("$216", { timeout: 30_000 });
+    await expect(answer.locator(".stat", { hasText: "Times done" })).toContainText("12");
     await shot(page, `after-schedule-${width}`);
     // Add a part that fails, from a saved model: its unit comes with it, read-only.
     await page.getByRole("button", { name: "Add a part that fails" }).click();
@@ -84,7 +85,7 @@ for (const width of [1440, 400]) {
     await label(page, "Age now").fill("500");
     await page.getByLabel(/^Cost if it fails/).first().fill("900");
     await calc.click();
-    await expect(answer).toContainText("expected in the next 12 months", { timeout: 30_000 });
+    await expect(answer).toContainText("Failures expected", { timeout: 30_000 });
     await expect(page.locator(".ft-lines")).toContainText("failures");
     await shot(page, `after-saved-${width}`);
     if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -93,7 +94,7 @@ for (const width of [1440, 400]) {
     await label(page, "If it isn't done: failure rate ×").fill("2");
     await choose(page.getByRole("combobox", { name: "What if it's" }), "drop");
     await calc.click();
-    await expect(page.locator(".ft-worth")).toContainText("Worth: avoids about", { timeout: 30_000 });
+    await expect(page.locator(".ft-worth")).toContainText("Failures avoided if done:", { timeout: 30_000 });
     await expect(page.locator(".ft-whatif-line")).toContainText("Not done:");
     await expectHealthy(page, problems, { label: `forecast tool saved ${width}` });
   });

@@ -26,8 +26,8 @@ export default function ResultSummary({ tone = "neutral", stats = [], children, 
         </div>
       )}
       {children && (caveat
-        ? <Callout tone="warning" role={null} className="rs-note">{children}</Callout>
-        : <p className="rs-note text-muted sm mb-0">{children}</p>)}
+        ? <Callout tone="warning" role={null} className="mt-2 mb-0">{children}</Callout>
+        : <p className="text-muted sm mt-2 mb-0">{children}</p>)}
     </section>
   );
 }

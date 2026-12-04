@@ -698,8 +698,6 @@ h6 {
    tiles (StatTile), then an optional note on the method. No sentence. */
 .result-summary { margin: 0 0 var(--space-4); }
 .stats.rs-stats { margin: 0; }
-.result-summary .rs-note { margin-top: var(--space-2); }
-.result-summary .rs-note:first-child { margin-top: 0; }
 .rs-hint { margin-top: var(--space-0-5); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
 /* The RBD calculator's answer card (RbdCalculator.jsx AnswerCard): rows of label and value in a box. */
 .rs-answer {

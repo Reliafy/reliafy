@@ -121,7 +121,7 @@ test("missions: a product's mission by phase, its covariates with the blocks the
   await expect(surveyCovs).toContainText("The other uses 1800 rpm (this phase)");
   await pane.getByRole("button", { name: "Calculate" }).click();
   const answer = pane.locator(".mission-answer");
-  await expect(answer).toContainText(/the mission completes with probability/i, { timeout: 30_000 });
+  await expect(answer).toContainText("Completes", { timeout: 30_000 });
   await expect(takeoff).toContainText("Completes");
   await expect(survey).toContainText("still going");
   await expect(survey).toContainText("Weakest:");
@@ -157,7 +157,7 @@ test("missions: a product's mission by phase, its covariates with the blocks the
   await open(page, `/asset-register/explorer?arrange=positions&sel=${drone.id}&tab=models&mission=${built.model_id}:${made.mission.id}&on=${drone.id}`);
   await expect(pane).toBeVisible();
   await expect(pane.getByRole("button", { name: "Back to the table" })).toBeVisible();
-  await expect(pane.locator(".mission-answer")).toContainText(/the mission completes with probability/i, { timeout: 30_000 });
+  await expect(pane.locator(".mission-answer")).toContainText("Completes", { timeout: 30_000 });
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "mission-open-400");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -220,7 +220,7 @@ test("missions: each mission builds its own RBD; blocks set working, standby or 
   await shot(page, "mission-grid-1440");
   await pane.getByRole("button", { name: "Calculate" }).click();
   const answer = pane.locator(".mission-answer");
-  await expect(answer).toContainText("The mission completes with probability", { timeout: 30_000 });
+  await expect(answer).toContainText("Completes", { timeout: 30_000 });
   await expect(answer).toContainText("Standby: the block is idle until the phase needs it");
   // The start chances it counted, said on the result: never a silent 100%.
   await expect(answer).toContainText(`Standby start chance used: Pump B ${tag} 98% in Day; Pump A ${tag} 100% in Night (none set: a perfect start).`);
@@ -353,7 +353,7 @@ test("missions: a mission with blocks on no model names them, and can leave them
   await note.getByRole("button", { name: "Leave all 3 out" }).click();
   await expectChosen(grid.getByRole("combobox", { name: `Battery ${tag} in Run` }), "off");
   await pane.getByRole("button", { name: "Calculate" }).click();
-  await expect(answer).toContainText("The mission completes with probability", { timeout: 30_000 });
+  await expect(answer).toContainText("Completes", { timeout: 30_000 });
   await expect(note).toHaveCount(0);
   await expect(pane).toContainText("left out of this mission (Not needed in every phase)");
   await expect(phases.nth(1)).toContainText("Weakest:");

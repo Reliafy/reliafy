@@ -114,10 +114,11 @@ Validate the diagram and press **Calculate** on the **Calculator** tab. The
 diagram's usual results come first. The **Phased mission** section follows
 them.
 
-![The phased mission: 98.9% overall, with landing the riskiest phase](/guides/img/phases-02-result.png)
+![The phased mission: mission reliability 98.9%, riskiest phase landing](/guides/img/phases-02-result.png)
 
-The flight succeeds with probability **98.9%**, worked out exactly. The
-riskiest phase is **landing**: 0.919% of flights fail in it, 83% of all the
+**Mission reliability** is **98.9%**, worked out exactly (the note under the
+figures says how it was worked out). **Riskiest phase** is the phase the most
+missions fail in: **landing**, where 0.919% of flights fail, 83% of all the
 failures, even though it is the shortest phase.
 
 Under the answer, **Reliability through the mission** draws the whole

@@ -52,8 +52,9 @@ total the lost output over. They are saved with the diagram.
 
 For the solar farm:
 
-- In the long run the system delivers **99.11%** of the 900 kW demand. Plain
-  availability says **99.55%**. The gap is the partial outages.
+- **Production availability, long run**: **99.11%**, the share of the 900 kW
+  demand delivered. Plain availability (any output) is **99.55%**, under
+  **Capacity distribution and details**. The gap is the partial outages.
 - **Output lost over 8,760 h**: about **69,400 kW·h** in the first year.
 - **Demand fully met**: **96.9%** of the time. The rest of the time at
   least one inverter, or the transformer, is down.

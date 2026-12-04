@@ -3,10 +3,10 @@
 import { formatNumber } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 
-// "At 50 hours from new, the system is up with a 90.98% chance." ``pct`` formats a fraction.
-export function atTimeLead(row, unitText, fromNow, pct) {
+// The point availability's label: "Availability at 50 hours from new".
+export function atTimeLabel(row, unitText, fromNow) {
   const u = unitText ? ` ${unitText}` : "";
-  return `At ${formatNumber(row.t, { sig: 4 })}${u} ${fromNow ? "from now" : "from new"}, the system is up with a ${pct(row.availability)} chance.`;
+  return `Availability at ${formatNumber(row.t, { sig: 4 })}${u} ${fromNow ? "from now" : "from new"}`;
 }
 
 // Who the answer is for: exact, so no sampling range, and where the fitted-model range lives.

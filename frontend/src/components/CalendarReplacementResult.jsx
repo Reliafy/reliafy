@@ -8,12 +8,11 @@ import { unitInText } from "./unitText.js";
 import { calendarCsv, dearer, everyUnitText, formatDate, visibleSchedule } from "../calendarReplacement.js";
 import { saveText } from "../sparesPlan.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
-import { formatCost, formatCostRate, labelCostsInText } from "../money.js";
+import { formatCost, formatCostRate } from "../money.js";
 import "./CalendarReplacement.css";
 import Callout from "./ui/Callout.jsx";
 
-// The answer of replacement over a shutdown calendar: the rule in plain words
-// and its cost a year first, then what simpler rules cost (a chart and a
+// The answer of replacement over a shutdown calendar: its cost a year first, then what simpler rules cost (a chart and a
 // table), where the cost goes, and the next months' shuts by date.
 // ``actions`` (the live tool's Save) sits with the answer; Export CSV is
 // always there.
@@ -42,7 +41,6 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
   const rtf = result.savings_vs_run_to_failure;
   const age = result.savings_vs_age_rule;
   const used = (result.rule || []).filter((r) => r.used);
-  const tone = used.length ? "good" : "caveat";
 
   const rules = [
     { label: "Best rule over the calendar", cost: result.cost_per_year, best: true },
@@ -71,10 +69,9 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
   return (
     <>
       <ResultSummary
-        tone={tone}
         wt={wt}
-        sentence={labelCostsInText(result.recommendation, currency)}
         stats={[
+          !used.length && { label: "Best rule over the calendar", value: "Run to failure" },
           // A sampled cost's ± is its 90% sampling range (1.645 standard errors).
           { label: "Cost a year", value: se ? `${year(result.cost_per_year)} ± ${year(SAMPLING_Z90 * se)}` : year(result.cost_per_year),
             hint: se ? "long-run average · ± is the 90% sampling range" : "long-run average" },

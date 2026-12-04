@@ -11,6 +11,7 @@ import UiField from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
+import { formatNumber, formatPercent } from "../format.js";
 
 // The shared Field (label above) round a TextInput; the value comes back as text.
 export function Field({ label, value, onChange, type = "number", ...props }) {
@@ -108,12 +109,13 @@ export function TestPlanPythonButton({ kind, inputs }) {
   );
 }
 
-// The answer first: the plan in plain words, then up to four figures; with
-// ``kind`` and the ``inputs`` it was worked out from, the Python download.
-export function PlanAnswer({ result, stats, tone = "neutral", note = null, kind = null, inputs = null }) {
+// The plan's figures as up to four labelled tiles, with an optional note (the method, a warning or
+// a test's outcome); with ``kind`` and the ``inputs`` it was worked out from, the Python download.
+// The server's ``summary`` sentence isn't shown: the figures speak for themselves.
+export function PlanAnswer({ stats, tone = "neutral", note = null, kind = null, inputs = null }) {
   return (
     <>
-      <ResultSummary tone={tone} sentence={result.summary} stats={stats}>
+      <ResultSummary tone={tone === "caveat" ? "caveat" : "neutral"} stats={stats}>
         {note}
       </ResultSummary>
       {kind && inputs && (
@@ -150,6 +152,35 @@ function jobText(job) {
   if (job.status === "running") return "Simulating the test…";
   const ahead = job.queue_position;
   return ahead ? `Queued for the calculation service (${ahead} ahead)…` : "Queued for the calculation service…";
+}
+
+// A simulation check's figures, labelled: how many tests were simulated, how many couldn't be
+// fitted, the spread the fitted ones showed against the plan's, and how many landed within it.
+function SimulatedFigures({ out }) {
+  const sim = out.simulated || {};
+  const n = sim.n_sim || 0;
+  const fitted = n - (sim.unusable || 0);
+  const noFit = sim.precision == null || !Number.isFinite(sim.precision);
+  return (
+    <div className="tp-sim-out" role="status">
+      <ResultSummary
+        tone={out.verdict === "weak" ? "caveat" : "neutral"}
+        stats={[
+          { label: "Simulated tests", value: formatNumber(n, { sig: 7 }) },
+          { label: "Too few failures to fit", value: formatNumber(sim.unusable || 0, { sig: 7 }),
+            hint: n ? formatPercent(out.unusable_share) : undefined },
+          { label: "Spread factor, simulated", value: noFit ? "—" : formatNumber(sim.precision, { sig: 3 }),
+            hint: `planned ${formatNumber(out.planned_precision, { sig: 3 })}` },
+          !noFit && sim.within != null && { label: "Within the planned factor", value: formatPercent(sim.within),
+            hint: `of the ${formatNumber(fitted, { sig: 7 })} fitted` },
+        ]}
+      >
+        {noFit ? `Too few of the ${formatNumber(n, { sig: 7 })} simulated tests had enough failures to fit.`
+          : out.verdict === "weak" ? `${formatPercent(out.unusable_share)} of the simulated tests had too few failures to fit, so they give no estimate.`
+          : null}
+      </ResultSummary>
+    </div>
+  );
 }
 
 // Check a life or accelerated test plan by simulating it (Pro): the
@@ -253,9 +284,7 @@ export function SimulationCheck({ kind, inputs }) {
         </ProPrompt>
       )}
       {error && <Callout tone="danger">{error}</Callout>}
-      {out && (out.verdict === "weak"
-        ? <Callout tone="warning" className="tp-sim-out">{out.summary}</Callout>
-        : <p className="tp-sim-out" role="status">{out.summary}</p>)}
+      {out && <SimulatedFigures out={out} />}
     </div>
   );
 }

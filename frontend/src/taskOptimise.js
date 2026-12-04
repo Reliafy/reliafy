@@ -92,7 +92,8 @@ export function breakEvenTiles(b) {
   const cents = (v) => `$${formatDecimals(v, exact)}`;
   return [
     { label: "Break-even, one doing", value: whole(b.break_even) },
-    b.task_cost != null && { label: "It costs", value: cents(b.task_cost) },
+    b.task_cost != null && { label: "It costs", value: cents(b.task_cost),
+      hint: b.ratio != null ? `${formatDecimals(b.ratio * 100, { max: 0 })}% of break-even` : undefined },
     { label: "If it isn't done", value: `Failure rate × ${b.k}` },
     { label: "Its life assumes", value: `Every ${every(b.reference, b.unit)}` },
   ].filter(Boolean);

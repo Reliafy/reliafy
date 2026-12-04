@@ -61,16 +61,18 @@ Open the **Calculator** tab. Choose the terminals under **From** and **To**, and
 a time under **At t**. Left blank, the time is chosen where the connection is
 about 90% reliable.
 
-![The network's result: Plant and Town stay connected for 10 years with probability 93.2%](/guides/img/network-02-result.png)
+![The network's result: reliability at 10 years 93.2%, Plant to Town connected](/guides/img/network-02-result.png)
 
-The answer is one sentence: *Plant and Town stay connected for 10 years with
-probability 93.2%, worked out exactly.* Beside it:
+The result is a row of figures, with how it was worked out (exactly, or
+simulated) under them:
 
 - **Reliability at** the time you chose: the chance the terminals are still
-  connected then.
+  connected then. For Plant and Town at 10 years, **93.2%**.
 - **Mean time until they part**: the expected time until no working path joins
   them, here **32.2 years**.
-- **Most important block(s)**: the blocks whose improvement would gain most.
+- **Most important block(s)**: the blocks with the highest Birnbaum importance:
+  the largest rise in the connection's reliability if that block never failed,
+  against if it had failed.
 
 The curve shows the chance of staying connected over time.
 
@@ -91,7 +93,7 @@ improving the tie.
 The network's reliability is worked out **exactly**, with a decision diagram
 built link by link, so a network with many paths costs no more than one with
 few. A very large network is simulated instead (20,000 networks, with a fixed
-seed so the figures repeat), and the sentence says so.
+seed so the figures repeat), and the note under the figures says so.
 
 The **Fault tree**, **Design** and **Targets** tabs are for block diagrams. On a
 network they point you back to the Calculator.

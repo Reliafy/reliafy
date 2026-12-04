@@ -79,11 +79,10 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
       {ok && (
         <>
           <ResultSummary
-            sentence={<span data-testid="fleet-spares-summary">{answer.summary}</span>}
-            tone={answer.below_reorder ? "caveat" : "neutral"}
             stats={[
               { label: answer.repairable ? "Pool" : "Hold", value: holdText(answer),
-                hint: [risingText(answer, label), answer.hold_cost != null ? prefixCurrency(money(answer.hold_cost)) : null]
+                hint: [answer.service_level != null ? `${levelText(answer.service_level)} service level` : null,
+                  risingText(answer, label), answer.hold_cost != null ? prefixCurrency(money(answer.hold_cost)) : null]
                   .filter(Boolean).join(" · ") || undefined },
               { label: "Reorder at",
                 value: answer.reorder_at == null ? "repair each"

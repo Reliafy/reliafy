@@ -184,58 +184,51 @@ export function formWindowWords(f) {
   return `the next ${Number.isFinite(v) ? formatDecimals(v) : f.horizon} ${one}`;
 }
 
-// The answer first, for a view: {lead, detail [{label, value}] (the tiles), known, leavesOut[]}. `money(v)` formats a cost.
+// A view's figures, as labelled tiles: {tiles [{label, value, hint?}] (at most 4), note (what's missing, or
+// null), known, leavesOut[]}. The window goes on the note line under them (windowWords). `money(v)` formats a cost.
 export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
-  const when = windowWords(out);
   const fail = out.lines.find((l) => l.owner_kind === "failure");
   const work = out.lines.find((l) => l.owner_kind === "task");
   const key = viewKey(view);
-  const detail = [];
+  const tiles = [];
   if (key === "spares") {
     const items = out.totals.spares.items || [];
+    const leavesOut = out.totals.spares.leaves_out || [];
     if (!items.length) {
-      return { lead: work ? `${sig(work.times.expected)} times in ${when}: no spares given for it.` : `No spares in ${when}.`,
-        detail, known: false, leavesOut: out.totals.spares.leaves_out || [] };
+      if (work) tiles.push({ label: "Times done", value: sig(work.times.expected) });
+      tiles.push({ label: "Spares", value: "None given" });
+      return { tiles, note: null, known: false, leavesOut };
     }
-    // Plain: "About 99 spares (91 to 107, 90% two-sided) in the next 12 months." The part's name, when the
-    // user gave it, goes on the line below (Answer), not in brackets here.
     const chance = items.filter((x) => x.number !== "certain");
     const certain = items.filter((x) => x.number === "certain");
     const about = (v) => (v >= 10 ? formatCount(v) : sig(v, 2));
-    const bits = [];
     if (chance.length) {
       const total = chance.reduce((t, x) => t + Number(x.expected || 0), 0);
       const iv = chance.length === 1 ? chance[0].interval : null;
-      const unit = Math.abs(total - 1) < 1e-9 ? "spare" : "spares";
-      bits.push(`About ${formatBound(total, iv ? { lower: iv[0], upper: iv[1] } : {}, { form: "sentence", unit, fmt: about })}`);
+      tiles.push({ label: "Expected spares", value: about(total),
+        hint: iv ? formatBound(total, { lower: iv[0], upper: iv[1] }, { fmt: about }) || undefined : undefined });
     }
-    for (const x of certain) bits.push(`${sig(x.expected)} × ${x.name}`);
-    return { lead: `${bits.join(" and ")} in ${when}.`, detail, known: out.totals.spares.known, leavesOut: out.totals.spares.leaves_out || [] };
+    for (const x of certain) tiles.push({ label: x.name, value: sig(x.expected), hint: "From the schedule" });
+    return { tiles: tiles.slice(0, 4), note: null, known: out.totals.spares.known, leavesOut };
   }
   const t = out.totals[key];
   const fmt = key === "hours" ? (v) => `${sig(v)} h` : money;
   if (!t || t.expected == null) {
-    return { lead: key === "hours" ? "No hours given: enter the hours each time or if it fails." : "No costs given: enter the cost each time or if it fails.",
-      detail, known: false, leavesOut: t?.leaves_out || [] };
+    return { tiles, note: key === "hours" ? "No hours given: enter the hours each time or if it fails." : "No costs given: enter the cost each time or if it fails.",
+      known: false, leavesOut: t?.leaves_out || [] };
   }
-  const one = fail && out.units === 1 && fail.times.probability != null && fail.times.expected < 1;
-  let lead;
-  if (!fail && work) {
-    lead = `${sig(work.times.expected)} times in ${when}: ${fmt(t.expected)}.`;
-  } else if (one && !work) {
-    lead = `${Math.round(fail.times.probability * 100)}% chance it fails in ${when}: ${fmt(t.expected)} expected.`;
-  } else {
-    lead = `${fmt(t.expected)} expected in ${when}${t.known ? "" : " (known " + (key === "hours" ? "hours" : "costs") + ")"}.`;
-  }
+  tiles.push({ label: key === "hours" ? "Expected hours" : "Expected cost", value: fmt(t.expected),
+    hint: t.known ? undefined : `Known ${key === "hours" ? "hours" : "costs"} only` });
+  if (!fail && work) tiles.push({ label: "Times done", value: sig(work.times.expected) });
   if (fail) {
     const r = rangeOf(t, fmt);
-    if (r) detail.push({ label: "Likely range", value: r });
-    detail.push({ label: "Failures expected", value: sig(fail.times.expected) });
+    if (r) tiles.push({ label: "Likely range", value: r });
+    tiles.push({ label: "Failures expected", value: sig(fail.times.expected) });
     if (fail.times.probability != null && out.units === 1) {
-      detail.push({ label: "Chance of one or more", value: `${Math.round(fail.times.probability * 100)}%` });
+      tiles.push({ label: "Chance of one or more", value: `${Math.round(fail.times.probability * 100)}%` });
     }
   }
-  return { lead, detail, known: t.known, leavesOut: t.leaves_out || [] };
+  return { tiles: tiles.slice(0, 4), note: null, known: t.known, leavesOut: t.leaves_out || [] };
 }
 
 // "90% chance of no failure before month 2" (90% one-sided), from the part's life bound.

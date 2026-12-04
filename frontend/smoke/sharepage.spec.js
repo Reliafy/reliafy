@@ -52,11 +52,11 @@ const bare = async (page) => {
   await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1);
 };
 
-test("a shared model opens its page, answer first", async ({ page, problems }) => {
+test("a shared model opens its page, figures first", async ({ page, problems }) => {
   await open(page, `/p/${modelToken}`);
   expect(new URL(page.url()).pathname).toBe(`/p/${modelToken}`);
   await expect(page.getByRole("heading", { name: "Smoke share — booster pump seals" })).toBeVisible();
-  await expect(page.getByTestId("plain-answer")).toHaveText(/^One in ten is expected to have failed by about [\d,]+ hours/);
+  await expect(page.getByTestId("plain-answer")).toHaveCount(0);
   await bare(page);
   await expectHealthy(page, problems, { label: "/p/<model>", root: "#root", chart: true });
 });
@@ -67,8 +67,7 @@ test("a shared report opens with every kind it holds", async ({ page, problems }
   for (const kind of ["Non-repairable model", "Accelerated life model", "Fault tree", "Reliability prediction"]) {
     await expect(page.locator(".report-section-kind", { hasText: kind })).toBeVisible();
   }
-  await expect(page.locator(".report-section .share-plain").first()).toHaveText(/^One in ten/);
-  await expect(page.getByText(/the top event has a/i)).toBeVisible();
+  await expect(page.getByText(/^Top event probability/).first()).toBeVisible();
   await expect(page.getByText("This item is no longer available.")).toHaveCount(0);
   await bare(page);
   await expectHealthy(page, problems, { label: "/p/<report>", root: "#root" });
