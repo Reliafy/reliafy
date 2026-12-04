@@ -22,7 +22,7 @@
   line-height: var(--lh-13);
   font-weight: var(--weight-regular);
   cursor: text;
-  transition: border-color 150ms;
+  transition: border-color var(--duration-base);
 }
 .gsearch-trigger:hover:not(:disabled) { background: var(--bg-surface); border-color: var(--border-control-hover); color: var(--text-secondary); }
 .gsearch-trigger > * { pointer-events: none; }

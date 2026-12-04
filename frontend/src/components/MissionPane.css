@@ -24,7 +24,6 @@
 .mission-feed-label { font-weight: 600; overflow-wrap: anywhere; }
 .mission-feeds li > .cov-inputs { flex: 1 1 100%; }
 .mission-needs, .mission-row-needs { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); }
-.mission-own-btn { font-size: var(--fs-12); line-height: var(--lh-12); }
 .cov-bare .cov-group { border: 0; padding: 0; }
 .cov-bare .cov-grid { grid-template-columns: minmax(0, 18rem); }
 .mission-rbd { margin: 0; width: 100%; }
@@ -34,7 +33,7 @@
 .mission-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .mission-foot-gap { flex: 1 1 auto; }
 .mission-answer { margin: 0; }
-.mission-own-pick { align-self: flex-start; max-width: 100%; font-size: var(--fs-12); line-height: var(--lh-12); padding: var(--space-0-5) var(--space-1-5); min-height: 32px; }
+.mission-own-pick { align-self: flex-start; max-width: 100%; font-size: var(--fs-12); line-height: var(--lh-12); padding: var(--space-0-5) var(--space-1-5); min-height: var(--control-md); }
 /* MissionBlockGrid.jsx: each block's state in each phase. Scrolls inside its own box. */
 .mission-grid { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .mission-grid-scroll { max-width: 100%; }
@@ -54,7 +53,7 @@
 /* Most of the answer rests on placeholders: said as a bad verdict, not a caveat (W2). */
 .mission-ph-most { border-color: var(--danger-border); background: var(--danger-bg); }
 .mission-ph-do { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1-5); }
-.mission-ph-do button { min-height: 32px; vertical-align: baseline; }
+.mission-ph-do button { min-height: var(--control-md); vertical-align: baseline; }
 .mission-ph-also, .mission-ph-out { margin: 0; }
 .mission-grid-scroll tbody th .chip { margin-left: var(--space-1); font-weight: 400; }
 /* A plain life model's mission: its length and the age it starts at, then the answer. */

@@ -179,7 +179,7 @@
   font-size: var(--fs-12);
   line-height: var(--lh-12);
   color: var(--accent-text);
-  animation: sg-cue 0.45s ease-out;
+  animation: sg-cue var(--duration-cue) var(--ease-enter);
 }
 
 @keyframes sg-cue {
@@ -193,7 +193,7 @@
 
 @media (max-width: 720px) {
   .sg-band input[type="number"] { width: 84px; }
-  .sg-play { min-height: 44px; }
+  .sg-play { min-height: var(--control-touch); }
   .sg-x { padding: var(--space-1-5); }
 }
 

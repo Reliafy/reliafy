@@ -9,7 +9,7 @@
      through: the page stays usable. */
   box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px color-mix(in srgb, var(--scrim) 40%, transparent);
   pointer-events: none;
-  transition: top 0.15s ease, left 0.15s ease, width 0.15s ease, height 0.15s ease;
+  transition: top var(--duration-base) var(--ease-standard), left var(--duration-base) var(--ease-standard), width var(--duration-base) var(--ease-standard), height var(--duration-base) var(--ease-standard);
 }
 
 .wt-callout {
@@ -65,7 +65,7 @@
   max-width: none;
 }
 .wt-sheet .wt-actions button {
-  min-height: 44px;
+  min-height: var(--control-touch);
   min-width: 44px;
 }
 

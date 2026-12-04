@@ -93,8 +93,9 @@ test("the row's height in the stylesheet matches the chart component's", () => {
     // In px, or as the space token of that size (space-N is N x 4px).
     assert.match(rule, new RegExp(`:\\s*(${DOWNLOAD_ROW}px|var\\(--space-${DOWNLOAD_ROW / 4}\\));`), rule);
   }
-  // The buttons over the chart are DOWNLOAD_OVER tall.
-  assert.match(css, new RegExp(`\\.plot-dl-btn \\{\\s*height: ${DOWNLOAD_OVER}px;`));
+  // The buttons over the chart are DOWNLOAD_OVER tall (control-md, 32px).
+  assert.equal(DOWNLOAD_OVER, 32);
+  assert.match(css, /\.plot-dl-btn \{\s*height: var\(--control-md\);/);
 });
 
 // A pane squeezed to 20 px for a moment (desktop -> phone width with the RBD

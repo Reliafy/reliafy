@@ -45,7 +45,7 @@
 .rbd-mission { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .rbd-mission-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 .rbd-mission-head h3 { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; color: var(--text); }
-.rbd-mission-body { transition: opacity 0.15s; }
+.rbd-mission-body { transition: opacity var(--duration-base); }
 .rbd-mission-body.is-stale { opacity: 0.6; }
 .rbd-mission-chart { margin-top: var(--space-3); }
 .rbd-mission-needs { display: block; white-space: normal; }

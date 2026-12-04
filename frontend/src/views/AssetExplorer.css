@@ -445,10 +445,6 @@
 }
 
 /* ---- the panel's tabs; the RCM tab: the tree and the RCM as one table ------------ */
-
-.td-tabs {
-  margin: 0 0 var(--space-3);
-}
 a.rw-cklink {
   text-decoration: none;
 }
@@ -679,7 +675,7 @@ button.rw-cklink {
 }
 .td-head .tt-bar-head { padding: 0; min-height: 48px; border-bottom: 1px solid var(--border-subtle); }
 .td-head .tt-h1 { font-size: var(--fs-20); line-height: var(--lh-20); }
-.td-head .tt-tabs { min-height: 40px; }
+.td-head .tt-tabs { min-height: var(--control-lg); }
 .td-head .tt-tabs .tab:first-child { padding-left: 0; }
 .td > .td-head:first-child { margin-top: calc(-1 * var(--space-5)); }
 @media (max-width: 720px) {
@@ -697,7 +693,7 @@ button.rw-cklink {
 }
 .tt-row2 {
   gap: var(--space-2);
-  min-height: 40px;
+  min-height: var(--control-lg);
   padding-right: var(--space-3);
   align-items: stretch;
 }
@@ -761,7 +757,7 @@ button.rw-cklink {
   opacity: 0;
   pointer-events: none;
   z-index: calc(var(--z-sticky-head) + 1);
-  transition: opacity 0.12s linear;
+  transition: opacity var(--duration-fast) linear;
 }
 .tt-shade-l { background: linear-gradient(to right, var(--scroll-shade), transparent); }
 .tt-shade-r { background: linear-gradient(to left, var(--scroll-shade), transparent); }
@@ -1055,8 +1051,8 @@ button.rw-cklink {
 .tm-menu .tm-done { flex: none; width: auto; margin-left: auto; justify-content: center; font-weight: 600; }
 .tm-menu button:focus-visible { outline-offset: -2px; }
 @media (max-width: 720px), (hover: none) {
-  .tm-menu .tm-item { min-height: 40px; }
-  .tx.phone .tp button.tm-trigger { min-width: 44px; height: 44px; }
+  .tm-menu .tm-item { min-height: var(--control-lg); }
+  .tx.phone .tp button.tm-trigger { min-width: 44px; height: var(--control-touch); }
 }
 /* A phone: the heading's switch and the search line's ⋯ are 44 px targets;
    the add row is as tall as the rows (44 px). */
@@ -1110,7 +1106,7 @@ button.rw-cklink {
 .tt-h-tree button.tt-pinned-x:hover { background: var(--accent-subtle); border-color: var(--accent); color: var(--accent-text); }
 /* On a touch screen, as big as the header allows. */
 @media (hover: none) {
-  .tt-h-tree button.tt-pinned-x { width: 36px; height: 28px; }
+  .tt-h-tree button.tt-pinned-x { width: 36px; height: var(--control-sm); }
 }
 .tt-pinned-note {
   min-width: 0;
@@ -1284,10 +1280,10 @@ html.rcm-dragging.rcm-nodrop, html.rcm-dragging.rcm-nodrop * { cursor: no-drop !
 .rcm-mt-name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; padding: var(--space-1-5) 0; }
 .rcm-mt-here { flex: none; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-full); padding: 0 var(--space-1-5); }
 button.rcm-mt-arrow, span.rcm-mt-arrow {
-  flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 28px; height: var(--control-sm); display: inline-flex; align-items: center; justify-content: center;
   padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; color: var(--text-secondary); border-radius: var(--radius-md);
 }
-button.rcm-mt-arrow svg { transition: transform 0.12s; }
+button.rcm-mt-arrow svg { transition: transform var(--duration-fast); }
 button.rcm-mt-arrow.open svg { transform: rotate(90deg); }
 button.rcm-mt-arrow:hover:not(:disabled) { background: var(--bg-subtle); }
 
@@ -1320,7 +1316,7 @@ button.rcm-mt-arrow:hover:not(:disabled) { background: var(--bg-subtle); }
   display: flex;
   flex-direction: column;
 }
-.ptabs > .tabs-strip.tt-tabs { flex: none; min-height: 40px; }
+.ptabs > .tabs-strip.tt-tabs { flex: none; min-height: var(--control-lg); }
 .ptabs > .tabs-strip.tp-tabs { margin: var(--space-0-5) 0 0; }
 .tabs-fit > .tabs { flex: 1 1 auto; }
 .ptabs-views { align-self: flex-start; margin: var(--space-2) 0; }

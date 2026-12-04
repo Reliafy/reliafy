@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { CheckCard, ChecksGrid } from "./model/ModelLayouts.jsx";
 import { CompareCheck, FitStatsCard } from "./model/Diagnostics.jsx";
-import { DATA_INK, dataPoints, fitLine, legendBg } from "../plotTheme.js";
+import { DATA_INK, REFERENCE, dataPoints, fitLine, legendBg } from "../plotTheme.js";
 import { formatNumber } from "../format.js";
 import { cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, systemsCheck, trendCheck } from "../recurrentResults.js";
 import { xTitle } from "./RecurrentCharts.jsx";
@@ -29,7 +29,7 @@ function TrendCheck({ r, name }) {
   const traces = [];
   if (end && last != null) {
     traces.push({ type: "scatter", mode: "lines", x: [0, end], y: [0, last],
-                  line: { color: "#9aa0a8", width: 1, dash: "dash" }, hoverinfo: "skip", name: "A constant rate" });
+                  line: { color: REFERENCE, width: 1, dash: "dash" }, hoverinfo: "skip", name: "A constant rate" });
   }
   traces.push(dataPoints({ x: obs.x, y: obs.mcf, mode: "lines+markers", line: { color: DATA_INK, width: 1.25, shape: "hv" },
                            marker: { size: 4, line: { width: 0 } }, name: "The data" }));

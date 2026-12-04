@@ -1,7 +1,7 @@
 import Plot from "./Plot.jsx";
 import Chip from "./ui/Chip.jsx";
 import Panel from "./Panel.jsx";
-import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg } from "../plotTheme.js";
+import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg, withAlpha } from "../plotTheme.js";
 import { formatNumber } from "../format.js";
 import { ciText, effectTone, familyOf } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
@@ -66,12 +66,7 @@ export function McfPlot({ r, name }) {
                csv={{ rows: () => mcfCsvRows(r), filename: csvFileName(title, "MCF") }} />;
 }
 
-// "#2f6df6" → "rgba(47,109,246,a)".
-function hexA(hex, a) {
-  const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
+const hexA = withAlpha;
 
 // Failures by cause: each cause's MCF, and the band of the one chosen (the
 // first when none is).

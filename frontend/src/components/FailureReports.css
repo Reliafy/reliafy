@@ -111,7 +111,7 @@ button.fr-step-btn:focus-visible {  }
 .fr-modal-item { margin: 0; }
 .fr-radios { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .fr-radios legend { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); margin-bottom: var(--space-1); padding: 0; }
-.fr-radio { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; min-height: 28px; }
+.fr-radio { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; min-height: var(--control-sm); }
 .fr-radio input { margin: 0; width: auto; flex: none; }
 .fr-whys { border: 0; padding: 0; margin: 0; min-width: 0; }
 .fr-whys legend { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); margin-bottom: var(--space-1); padding: 0; }

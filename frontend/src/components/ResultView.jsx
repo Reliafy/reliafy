@@ -20,7 +20,7 @@ import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import Effects from "./model/Effects.jsx";
 import Diagnostics from "./model/Diagnostics.jsx";
 import DataTab from "./model/DataTab.jsx";
-import { COLORWAY, legendBg } from "../plotTheme.js";
+import { COLORWAY, INK, legendBg, withAlpha } from "../plotTheme.js";
 import { baseLevels, intervalLevel, modelTabs, pmfFromCurves, resolveTab } from "../modelFrame.js";
 import { unitInText } from "./unitText.js";
 import { formatBound, formatChanceSig } from "../format.js";
@@ -143,7 +143,7 @@ function ChanceByCount({ result, split, modelId, onStats, name }) {
   const model = k ? k.k.map((c, i) => ({ k: c, p: k.pmf[i] })) : pmfFromCurves(result.functions?.curves);
   const u = result.unit ? unitInText(result.unit) : "count";
   const traces = [
-    ...(k ? [{ type: "bar", x: k.k, y: k.observed, name: "The data", marker: { color: "rgba(20,23,28,0.3)" },
+    ...(k ? [{ type: "bar", x: k.k, y: k.observed, name: "The data", marker: { color: withAlpha(INK, 0.3) },
                hovertemplate: "%{x}: %{y:.1%} (data)<extra></extra>" }] : []),
     { type: "scatter", mode: "lines+markers", x: model.map((m) => m.k), y: model.map((m) => m.p), name: "The model",
       line: { color: COLORWAY[0], width: 2 }, marker: { size: 6, color: COLORWAY[0] },

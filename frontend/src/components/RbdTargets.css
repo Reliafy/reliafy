@@ -22,5 +22,5 @@
 @media (max-width: 640px) {
   .rbd-targets-controls .calc-t,
   .rbd-targets-method { min-width: 0; flex: 1 1 100%; }
-  .rbd-targets-controls > button { width: 100%; min-height: 44px; }
+  .rbd-targets-controls > button { width: 100%; min-height: var(--control-touch); }
 }

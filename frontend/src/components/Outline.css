@@ -45,7 +45,7 @@
 }
 
 .tp-chev svg {
-  transition: transform 0.12s;
+  transition: transform var(--duration-fast);
 }
 
 .tp-chev.open svg {

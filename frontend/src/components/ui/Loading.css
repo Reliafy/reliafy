@@ -29,7 +29,7 @@ p.loading-inline { margin: 0; }
   height: var(--space-3);
   border-radius: var(--radius-full);
   background: var(--border);
-  animation: wait-pulse 1.6s ease-in-out infinite;
+  animation: wait-pulse var(--duration-wait) var(--ease-loop) infinite;
 }
 
 .wait-kind {

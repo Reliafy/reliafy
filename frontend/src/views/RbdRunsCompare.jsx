@@ -5,7 +5,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Plot from "../components/Plot.jsx";
-import { COLORWAY, bandPair, fitLine } from "../plotTheme.js";
+import { COLORWAY, bandPair, fitLine, withAlpha } from "../plotTheme.js";
 import { rollingMean } from "../components/RbdCalculator.jsx";
 import { unitInText } from "../components/unitText.js";
 import { formatCount, formatNumber } from "../format.js";
@@ -23,10 +23,7 @@ import Card from "../components/ui/Card.jsx";
 const when = (iso) =>
   iso ? formatDateTime(iso, { year: false }) : "—";
 
-function tint(hex, alpha) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
+const tint = withAlpha;
 
 // Several runs' A(t), each with its band, on one chart (#112): the same
 // diagram run again, over another window, or after a change.

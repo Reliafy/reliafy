@@ -1,5 +1,5 @@
 import Plot from "./Plot.jsx";
-import { DANGER, MUTED, fitLine, referenceShape } from "../plotTheme.js";
+import { DANGER, INK, MUTED, fitLine, referenceShape, withAlpha } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import { bandsIn, pfdRange, silLimit } from "../rbdOwnership.js";
 
@@ -9,7 +9,7 @@ import { bandsIn, pfdRange, silLimit } from "../rbdOwnership.js";
 // (its value is the answer card's) and the target band's limit dotted. A
 // result saved before #322 has only A(t): its PFD(t) is 1 − A(t) there.
 
-const BAND_FILLS = ["rgba(20, 23, 28, 0.035)", "rgba(20, 23, 28, 0.07)"];
+const BAND_FILLS = [withAlpha(INK, 0.035), withAlpha(INK, 0.07)];
 
 export default function RbdPfdChart({ exact, safety, unit }) {
   const c = exact?.curve || {};

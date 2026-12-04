@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { positiveAsk } from "../urlAsks.js";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
-import { fitLine, pointMarker, referenceShape } from "../plotTheme.js";
+import { ACCENT, fitLine, pointMarker, referenceShape, withAlpha } from "../plotTheme.js";
 import Select from "./Select.jsx";
 import { formatBound, formatCount, formatNumber, roundSig } from "../format.js";
 import { unitInText } from "./unitText.js";
@@ -160,7 +160,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   if (win) {
     // The window, shaded.
     shapes.push({ type: "rect", xref: "x", yref: "paper", x0: nFrom, x1: nt, y0: 0, y1: 1,
-                  fillcolor: "rgba(47,109,246,0.08)", line: { width: 0 }, layer: "below" });
+                  fillcolor: withAlpha(ACCENT, 0.08), line: { width: 0 }, layer: "below" });
   }
   const layout = {
     showlegend: false,

@@ -4,10 +4,6 @@
 /* Why there's no band (Cox PH), in the inputs card. */
 .calc-note { margin: 0; }
 
-/* The Validation tab: "How good is this model?" and "Does it hold?" side by side. */
-.validation-grid { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
-.validation-grid > .validation-card { flex: 1 1 380px; min-width: 0; max-width: 600px; }
-
 /* "Does the model hold?" (a compact inline Panel): each check's name left, its figure right. */
 .validation-card .vkey { color: var(--text-secondary); }
 .validation-card .vval { font-weight: 500; font-variant-numeric: tabular-nums; }
