@@ -42,9 +42,9 @@
 .lib-headline { font-variant-numeric: tabular-nums; }
 .lib-entry-actions, .lib-owner { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-3); align-items: center; }
 .lib-use { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-3); align-items: center; }
-.lib-tick { display: inline-flex; gap: var(--space-1-5); align-items: center; font-size: var(--fs-13); min-height: 32px; }
+.lib-tick { display: inline-flex; gap: var(--space-1-5); align-items: center; font-size: var(--fs-13); line-height: var(--lh-13); min-height: 32px; }
 .lib-made { margin: 0; flex-basis: 100%; }
-.lib-signin { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-13); }
+.lib-signin { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-13); line-height: var(--lh-13); }
 .lib-detail { padding: var(--space-1-5) 0 0 1.2em; display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .lib-share { display: flex; flex-direction: column; gap: var(--space-2); }
 .lib-share fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-1-5); }
@@ -65,5 +65,5 @@
 .lib-add .ds-menu-h { white-space: normal; }
 .lib-add .lib-add-link { display: block; padding: var(--space-2) var(--space-4); font-size: var(--fs-13); border-radius: var(--radius-md); }
 .lib-add .lib-add-link:hover, .lib-add .lib-add-link:focus { background: var(--bg-subtle); }
-.ds-added-lib { margin: 0 0 var(--space-3); font-size: var(--fs-14); }
+.ds-added-lib { margin: 0 0 var(--space-3); font-size: var(--fs-14); line-height: var(--lh-14); }
 .ds-library { display: flex; flex-direction: column; gap: var(--space-1-5); }

@@ -13,6 +13,7 @@
   background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   cursor: text;
 }
 .list-search svg { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; }

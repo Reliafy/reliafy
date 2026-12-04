@@ -13,7 +13,7 @@
 .fit2-grid .rw-sc { gap: var(--space-1-5); }
 .fit2-sum { margin: 0; }
 .fit2-hist { max-height: 220px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
-.fit2-hist .table { font-size: var(--fs-12); }
+.fit2-hist .table { font-size: var(--fs-12); line-height: var(--lh-12); }
 .fit2-hist .table th, .fit2-hist .table td { padding: var(--space-1) var(--space-1-5); white-space: nowrap; }
 .fit2-hist tr.off td { color: var(--text-secondary); text-decoration: line-through; }
 .fit2-hist tr.off td:last-child { text-decoration: none; }
@@ -23,7 +23,7 @@
 .fit2-for-list { margin-top: var(--space-1-5); padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface);
   display: flex; flex-direction: column; gap: var(--space-0-5); max-height: 240px; overflow: auto; }
 .fit2-sub { margin: 0; }
-.fit2-age { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-13); }
+.fit2-age { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .fit2-age input { width: 8rem; }
 .fit2-age-r { font-weight: 600; }
 .fit2-how { margin: 0; }
@@ -49,8 +49,8 @@
   padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
 .fit2-around { display: flex; flex-direction: column; gap: var(--space-1); }
 .fit2-around-head, .fit2-around-row { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: var(--space-1-5); align-items: center; }
-.fit2-around-head { font-size: var(--fs-12); color: var(--text-secondary); }
-.fit2-around-name { font-size: var(--fs-13); }
+.fit2-around-head { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.fit2-around-name { font-size: var(--fs-13); line-height: var(--lh-13); }
 .fit2-around .field-select, .fit2-around select, .fit2-around .sel-trigger { max-width: 10rem; }
 /* Nothing in the result column shrinks (the chart chips to nothing, the numbers table to its header
    row): the pane scrolls instead. */
@@ -58,7 +58,7 @@
 
 /* New model's Model step (FitFlow.jsx): the Method choice, and the prior asked as the Explorer asks it. */
 .fit-method { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
-.fit-method-l { font-weight: 600; font-size: var(--fs-13); }
+.fit-method-l { font-weight: 600; font-size: var(--fs-13); line-height: var(--lh-13); }
 .fit-method-note { flex: 1 1 260px; min-width: 0; }
 .fit-prior.fit2-grid.rw-sg { max-width: 760px; }
 .fit-prior-wanting { grid-column: 1 / -1; margin: var(--space-2) 0 0; }

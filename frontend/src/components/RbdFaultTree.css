@@ -172,6 +172,7 @@
 }
 .ft-symbol text {
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-weight: 600;
   fill: var(--text);
 }
@@ -199,6 +200,7 @@
   align-items: center;
   justify-content: center;
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-weight: 600;
   color: var(--warning-text);
 }
@@ -233,6 +235,7 @@
   gap: var(--space-1);
   align-items: baseline;
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   overflow-wrap: anywhere;
 }
 .ft-ccf-list .ft-cc-badge {
@@ -268,6 +271,7 @@
 }
 .ft-show-all {
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   font-weight: 500;
 }
 .ft-table-scroll {

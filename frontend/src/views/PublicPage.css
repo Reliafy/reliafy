@@ -42,6 +42,7 @@
 .report-section-head h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-20);
+  line-height: var(--lh-20);
   font-weight: 600;
 }
 
@@ -138,6 +139,7 @@ html.print-layout .public-page .card { box-shadow: none; }
   .public-page .scroll-cue-body > table th,
   .public-page .scroll-cue-body > table td {
     font-size: var(--fs-12) !important;
+    line-height: var(--lh-12) !important;
     padding-left: var(--space-1-5) !important;
     padding-right: var(--space-1-5) !important;
     white-space: normal !important;
