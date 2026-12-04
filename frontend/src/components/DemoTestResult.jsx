@@ -3,7 +3,7 @@ import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber, formatPercentDecimals, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
-import { ACCENT, COLORWAY, DANGER, INK, SUCCESS, SURFACE, fitLine, optimumMarker, sentence } from "../plotTheme.js";
+import { ACCENT, COLORWAY, DANGER, INK, SUCCESS, SURFACE, fitLine, optimumMarker, sentence, withAlpha } from "../plotTheme.js";
 import { bLabel } from "../requirement.js";
 import "./Requirement.css";
 import { CardHeader } from "./ui/Card.jsx";
@@ -211,7 +211,7 @@ export default function DemoTestResult({ result, actions = null }) {
           y: row.values,
           marker: {
             // This plan's bar is the accent; the alternatives a tint of it.
-            color: t.failures.map((f) => (f === result.failures ? ACCENT : "rgba(47, 109, 246, 0.35)")),
+            color: t.failures.map((f) => (f === result.failures ? ACCENT : withAlpha(ACCENT, 0.35))),
           },
           text: row.values.map(cell),
           textposition: "outside",

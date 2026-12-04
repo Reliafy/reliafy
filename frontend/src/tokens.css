@@ -8,6 +8,7 @@
      chart-*): what rules use. Light is the default; [data-theme="dark"]
      remaps the roles onto the same ramps.
    - fs-N always goes with lh-N; space-N is N x 4px; one control height per size.
+   - duration-* and ease-* (motion): every transition and animation names one.
    - .type-<style> (type.groups): the README's named type styles, one class each,
      built from the fs/lh/weight tokens. */
 :root, [data-theme="light"] {
@@ -274,6 +275,16 @@
   --swatch-lg: 12px;
   --swatch-line: 20px;
   --swatch-stroke: 2px;
+  --duration-instant: 0s;
+  --duration-fast: 120ms;
+  --duration-base: 150ms;
+  --duration-slow: 200ms;
+  --duration-cue: 450ms;
+  --duration-loop: 1200ms;
+  --duration-wait: 1600ms;
+  --ease-standard: ease;
+  --ease-enter: ease-out;
+  --ease-loop: ease-in-out;
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;

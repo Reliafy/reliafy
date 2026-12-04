@@ -16,7 +16,7 @@ import { getModelValidation, getResiduals } from "../../api.js";
 import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
 import { formatCount, formatDecimals, formatNumber } from "../../format.js";
 import { bestFitSentence, compareRows, criterionLabel } from "../../lifeResults.js";
-import { COLORWAY, DATA_INK, dataPoints, fitLine, referenceShape, legendBg } from "../../plotTheme.js";
+import { COLORWAY, DATA_INK, INK, REFERENCE, dataPoints, fitLine, referenceShape, legendBg, withAlpha } from "../../plotTheme.js";
 import { checkRows, checksTone, phDisagreement } from "../../modelChecks.js";
 import { termName } from "../../modelFrame.js";
 import { countsSummary, curveSummary, hazardShape, oddUnits, ppSummary } from "../../modelFrame.js";
@@ -226,7 +226,7 @@ function PPCheck({ result, name }) {
   const e = result.plot?.empirical;
   const s = ppSummary(e, result.unit);
   const traces = e ? [
-    { type: "scatter", mode: "lines", x: [0, 1], y: [0, 1], line: { color: "#9aa0a8", width: 1, dash: "dash" },
+    { type: "scatter", mode: "lines", x: [0, 1], y: [0, 1], line: { color: REFERENCE, width: 1, dash: "dash" },
       hoverinfo: "skip", name: "Where the points should lie" },
     dataPoints({ x: e.model_F, y: e.F, name: "Failures", customdata: e.x,
                  hovertemplate: "at %{customdata:,.4~g}: model %{x:.2f}, data %{y:.2f}<extra></extra>" }),
@@ -333,7 +333,7 @@ function DiscreteDiagnostics({ result, name }) {
         {k ? (
           <Plot fill download={`${name || result.distribution} — observed and expected failures`}
                 data={[
-                  { type: "bar", x: k.k, y: k.failed, name: "Failed (the data)", marker: { color: "rgba(20,23,28,0.35)" } },
+                  { type: "bar", x: k.k, y: k.failed, name: "Failed (the data)", marker: { color: withAlpha(INK, 0.35) } },
                   { type: "scatter", mode: "lines+markers", x: k.k, y: k.expected, name: "Expected (the model)",
                     line: { color: COLORWAY[0], width: 2 }, marker: { size: 6 } },
                 ]}

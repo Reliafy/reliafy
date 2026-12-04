@@ -10,28 +10,6 @@
 }
 .tvc-toggle .cov-adv-toggle { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 500; }
 
-/* Coefficients tab: the coefficients, then what they mean and the baseline. */
-.tvc-coef {
-  display: grid;
-  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-.tvc-coef-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.tvc-reading {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.tvc-reading:last-child { border-bottom: none; }
-@media (max-width: 760px) {
-  .tvc-coef { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Calculator. */
 .tvc-calc .tvc-msg { margin: 0 0 var(--space-1-5); }
 .tvc-schedule { display: flex; flex-direction: column; gap: var(--space-1-5); }
@@ -54,6 +32,5 @@
   .tvc-calc .calc-answer { margin-bottom: 0; }
 }
 @media (max-width: 560px) {
-  .tvc-table-wrap .combo-remove, .tvc-add { min-height: 44px; }
+  .tvc-table-wrap .combo-remove, .tvc-add { min-height: var(--control-touch); }
 }
-.tvc-coef .param-ci-note { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); }

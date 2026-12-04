@@ -18,6 +18,7 @@ const HEADER = `/* Reliafy design tokens (design system v2).
      chart-*): what rules use. Light is the default; [data-theme="dark"]
      remaps the roles onto the same ramps.
    - fs-N always goes with lh-N; space-N is N x 4px; one control height per size.
+   - duration-* and ease-* (motion): every transition and animation names one.
    - .type-<style> (type.groups): the README's named type styles, one class each,
      built from the fs/lh/weight tokens. */`;
 
@@ -41,7 +42,7 @@ export function tokensCss(tokens) {
     out.push("}");
   });
   out.push(":root {");
-  for (const family of ["spacing", "radius", "zIndex", "size", "fontSize", "lineHeight", "fontWeight"]) {
+  for (const family of ["spacing", "radius", "zIndex", "size", "motion", "fontSize", "lineHeight", "fontWeight"]) {
     for (const t of tokens[family]?.tokens || []) out.push(`  --${t.name}: ${t.value};`);
   }
   for (const [key, stack] of Object.entries(tokens.type.families)) out.push(`  --font-${key}: ${stack};`);

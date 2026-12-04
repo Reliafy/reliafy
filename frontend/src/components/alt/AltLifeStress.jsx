@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import Plot from "../Plot.jsx";
 import ChartPair from "../model/ChartPair.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "../model/ModelLayouts.jsx";
-import { COLORWAY, DATA_INK, INK, SURFACE, WARNING, bandPair, fitLine, legendBg, token } from "../../plotTheme.js";
+import { COLORWAY, DATA_INK, INK, SURFACE, WARNING, bandPair, fitLine, legendBg, token, withAlpha } from "../../plotTheme.js";
 import { formatNumber } from "../../format.js";
 import { evaluateAlt } from "../../api.js";
 import { CHART_LIVES, accelerationRows, activationEnergy, enteredUnit, fromKelvin, inputStressName, lifeLineFor, meanAtUse, plotInEnteredUnits, kelvinWords, levelWords, shapeParam, useForModel, useRangeWarning } from "../../altFrame.js";
@@ -91,7 +91,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     if (obs.n_ranges) {
       traces.push({
         x: obs.ranges.stress, y: times.map((t) => (t === 0 ? floor : t)), mode: "lines", type: "scatter",
-        line: { color: "rgba(20, 23, 28, 0.25)", width: 3 }, name: "Failed between inspections",
+        line: { color: withAlpha(INK, 0.25), width: 3 }, name: "Failed between inspections",
         hoverinfo: "skip",
       });
     }

@@ -146,7 +146,7 @@ a.lib-name:hover, a.lib-name:focus-visible { color: var(--accent-text); text-dec
 }
 .lib-acts .act {
   width: 28px;
-  height: 28px;
+  height: var(--control-sm);
   border-radius: var(--radius-md);
   display: grid;
   place-items: center;

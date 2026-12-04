@@ -405,7 +405,7 @@
   line-height: var(--lh-14);
   color: var(--text);
   background: var(--bg-surface);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color var(--duration-base), box-shadow var(--duration-base);
 }
 .rw-panel select, .rw-panel .sel-trigger { box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 34px; font-size: var(--fs-14); padding: var(--space-1-5) var(--space-8) var(--space-1-5) var(--space-3); line-height: var(--lh-14); }
 .rw-panel .sel-trigger { padding-right: var(--space-2); } /* its chevron is inside it */
@@ -473,7 +473,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 .rim-tinst.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .rim-tmore { align-self: flex-start; font-size: var(--fs-13); }
 .rim-tacts { display: flex; gap: var(--space-2); flex: none; }
-.rim-tacts .link { font-size: var(--fs-13); min-height: 28px; }
+.rim-tacts .link { font-size: var(--fs-13); min-height: var(--control-sm); }
 .rim-tform { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
 .rim-tform h4 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
 .rim-tform .rw-fhelp { margin: 0; }
@@ -511,7 +511,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
   justify-content: center;
   font-size: var(--fs-14);
 }
-.rw.phone .rw-l1 { display: flex; align-items: center; height: 32px; padding-right: var(--space-2); min-width: 0; }
+.rw.phone .rw-l1 { display: flex; align-items: center; height: var(--control-md); padding-right: var(--space-2); min-width: 0; }
 .rw.phone .rw-l1 .rw-name { flex: 1 1 auto; position: static; border: 0; background: none; padding-left: var(--space-1-5); min-width: 0; }
 .rw.phone .rw-row.focus .rw-name, .rw.phone .rw-row:hover .rw-name { background: none; }
 .rw.phone .rw-st { flex: none; display: flex; gap: var(--space-1); }
@@ -544,7 +544,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 .rw-pdf-mark { flex: none; font-size: var(--fs-12); font-weight: 600; letter-spacing: .03em; color: var(--text-on-fill); background: var(--danger); border-radius: var(--radius-sm); padding: var(--space-0-5) var(--space-1); }
 .rw-pdf-title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: left; flex: 0 1 auto; }
 .rw-pdf .ovm { margin-left: auto; }
-.rw-pdf .ovm-trigger { min-height: 28px; padding: 0 var(--space-1-5); }
+.rw-pdf .ovm-trigger { min-height: var(--control-sm); padding: 0 var(--space-1-5); }
 
 /* The rendered Markdown: headings kept small; tables and code scroll inside
    their own blocks, so a wide one never widens the panel. */
@@ -679,7 +679,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 /* The limit's comparator: as wide as "between (between)" needs, no wider. */
 .ctl-group > select.ctl.rw-cmp, .rfs-limit .ctl-group > select.ctl, .ctl-group > .sel-trigger.ctl.rw-cmp, .rfs-limit .ctl-group > .sel-trigger.ctl { flex: 0 0 6.5rem; width: 6.5rem; }
 /* Touch targets on a phone: the footer's buttons and the title at 40 px. */
-.rw-panel.sheet .rw-title-btn { min-height: 40px; }
+.rw-panel.sheet .rw-title-btn { min-height: var(--control-lg); }
 
 /* The new row of each list (the add row, pressed): the same row as the ones
    above it, its text a box. A standard keeps the grip's column, blank. */
@@ -696,7 +696,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 }
 /* A performance standard's limit as data, folded: one quiet line at the panel's foot. */
 .rw-checkable { margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
-.rw-checkable button.link { min-height: 32px; }
+.rw-checkable button.link { min-height: var(--control-md); }
 
 /* ---- notes and rationale ------------------------------------------------------------ */
 
@@ -828,7 +828,7 @@ span.rim-tname.rim-r1-body { display: block; }
 .rw-sc .rw-evidence { margin: 0; }
 .rim-step.rw-sg { gap: 0 var(--space-3); }
 .rim-tasks-cell { gap: var(--space-1-5); }
-.rim-tasks-cell button.rim-addrow { align-self: flex-start; min-height: 28px; padding: 0 var(--space-3); font-size: var(--fs-13); }
+.rim-tasks-cell button.rim-addrow { align-self: flex-start; min-height: var(--control-sm); padding: 0 var(--space-3); font-size: var(--fs-13); }
 .task-choice.bare { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .task-choice.bare .tc-line { margin: 0; }
 .task-choice.bare .tc-sub { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
@@ -858,7 +858,7 @@ select.rim-kindchip, .sel-trigger.rim-kindchip {
   background: var(--bg-surface); color: inherit; font: inherit; font-size: var(--fs-12); max-width: 100%;
 }
 select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-@media (max-width: 600px) { select.rim-kindchip, .sel-trigger.rim-kindchip { height: 32px; } }
+@media (max-width: 600px) { select.rim-kindchip, .sel-trigger.rim-kindchip { height: var(--control-md); } }
 /* The Tasks row's list (Derryn, 9 Nov 2026): one line per task, columns aligned across the
    tasks (kind · name · how often · chips) through a subgrid; at phone width a block per task. */
 .rim-tasklist {
@@ -933,7 +933,7 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
   .rim-tl-when { grid-area: when; white-space: normal; }
   .rim-tl-chips { grid-area: chips; justify-content: flex-start; flex-wrap: wrap; }
   .rim-tl-chips:empty { display: none; }
-  select.rim-kindchip, .rim-kindtext, .sel-trigger.rim-kindchip { height: 32px; line-height: 30px; }
+  select.rim-kindchip, .rim-kindtext, .sel-trigger.rim-kindchip { height: var(--control-md); line-height: 30px; }
 }
 /* A task's panel in the same "step | choice" grid (Derryn, 9 Nov 2026): one line per row,
    quiet words in the muted colour, the edits where the words are. */

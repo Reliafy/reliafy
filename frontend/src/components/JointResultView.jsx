@@ -4,7 +4,7 @@ import Plot from "./Plot.jsx";
 import { getJointUnit, predictJointUnit } from "../api.js";
 import { formatCount, formatNumber } from "../format.js";
 import { jointParamLabel } from "../paramLabels.js";
-import { bandPair, fitLine } from "../plotTheme.js";
+import { INK, bandPair, fitLine, withAlpha } from "../plotTheme.js";
 import { jointFitSentence, medianText, paramGroups, parseReadings, readingsText, riskBoundNote, sortRiskRows } from "../joint.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
@@ -42,7 +42,7 @@ const n3 = (v) => formatNumber(v);
 // A covariate's name as a field label, in sentence case ("load" → "Load"); a name with capitals
 // of its own ("pH", "RPM") stays as it is.
 const fieldLabel = (c) => (c && c === c.toLowerCase() ? c.charAt(0).toUpperCase() + c.slice(1) : c);
-const FAINT = "rgba(20, 23, 28, 0.18)";
+const FAINT = withAlpha(INK, 0.18);
 const SIGN_IN = "Sign in to change this: a unit's prediction needs your own copy of the model.";
 
 function Params({ params, level = "90%", unit = "" }) {

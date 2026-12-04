@@ -30,7 +30,7 @@ button.rt-more {
   display: inline-grid;
   place-items: center;
   width: 32px;
-  height: 28px;
+  height: var(--control-sm);
   padding: 0;
   border: none;
   border-radius: var(--radius-md);
@@ -66,7 +66,7 @@ button.rt-more:hover:not(:disabled), button.rt-more.open { background: var(--acc
   .rt-list td.rt-note { grid-area: note; padding-top: var(--space-0-5); }
   .rt-note .rt-none { display: none; }
   .rt-list td.rt-menu-cell { grid-area: menu; padding: 0; }
-  button.rt-more { width: 44px; height: 44px; }
+  button.rt-more { width: 44px; height: var(--control-touch); }
   .rt-list tr.rt-edit-row { display: block; }
   .rt-list tr.rt-edit-row td { display: block; }
 }

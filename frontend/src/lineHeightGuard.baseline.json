@@ -1,0 +1,18 @@
+{
+ "note": "Rules with a font-size and no line-height, per stylesheet, when the guard came in (December 2026: 94). It may only shrink.",
+ "files": {
+  "components/ColumnFilter.css": 1,
+  "components/PredictionPane.css": 2,
+  "components/RbdFaultTree.css": 3,
+  "components/RbdMaintenancePlan.css": 1,
+  "components/RcmWorksheet.css": 53,
+  "components/TaskMeasurement.css": 1,
+  "components/TreeSummary.css": 1,
+  "components/ui/EmptyState.css": 1,
+  "index.css": 26,
+  "views/AssetExplorer.css": 2,
+  "views/LibraryPages.css": 1,
+  "views/MaintenanceProducts.css": 1,
+  "views/Predictions.css": 1
+ }
+}

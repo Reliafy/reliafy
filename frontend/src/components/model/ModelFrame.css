@@ -251,10 +251,6 @@
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
 }
-.calc-cov-row .calc-cov { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
-.calc-cov-row .calc-cov > span { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
-.calc-cov-row .calc-cov input { width: 7.5em; padding: var(--space-1) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
-.calc-cov-row .calc-cov .sel-trigger { padding: var(--space-1) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); min-width: 7em; }
 .calc-cov-row .calc-cov-row-label { align-self: center; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; color: var(--text); }
 .calc-cov-row .calc-cov-combos { display: inline-flex; flex-wrap: wrap; gap: var(--space-1-5); align-items: center; }
 .calc-cov-row .calc-cov-actions { display: inline-flex; gap: var(--space-1-5); align-items: center; margin-left: auto; }
@@ -321,9 +317,8 @@
   .mf-joint-risk-words { overflow: visible; }
   .mf-joint-calc { display: flex; flex-direction: column; }
   .mf-joint-calc-form { overflow: visible; }
-  .calc-cov-row .calc-cov input { width: 6.5em; min-height: 40px; }
   .calc-cov-row .calc-cov-actions { margin-left: 0; }
-  .calc-cov-row button.secondary.sm { min-height: 40px; }
+  .calc-cov-row button.secondary.sm { min-height: var(--control-lg); }
 }
 
 /* A check's headline figure (Harrell's C, the Brier score). */

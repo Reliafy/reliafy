@@ -71,8 +71,8 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
   .td-row:not(:has(> .tp-ic)) .td-row-chips { padding-left: 0; }
   .td-row-chips .td-where { max-width: 100%; text-align: left; }
   .td-row-chips:empty { display: none; }
-  .td-foot button { min-height: 40px; }
-  .td-sort .ctl.td-sort-sel { min-height: 40px; font-size: var(--fs-16); line-height: var(--lh-16); }
+  .td-foot button { min-height: var(--control-lg); }
+  .td-sort .ctl.td-sort-sel { min-height: var(--control-lg); font-size: var(--fs-16); line-height: var(--lh-16); }
 }
 
 /* The Parts and stock and Classes tabs (TreeDetail): the pages they were, at

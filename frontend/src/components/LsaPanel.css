@@ -93,8 +93,6 @@
 .lsa-row select, .lsa-row .sel-trigger { flex: 1 1 10rem; max-width: 100%; }
 .lsa-num { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; }
 .lsa-num input:not(.qty-num) { width: 4.5rem; }
-.lsa-qty { width: 4.5rem; }
-.lsa-unit { width: 4.5rem; }
 .lsa-remove { min-width: var(--control-md); min-height: var(--control-md); }
 .lsa-add { margin-top: var(--space-1); }
 .lsa-duration { display: flex; width: fit-content; margin-top: var(--space-2); }
@@ -130,7 +128,6 @@
 .mt-kind { width: 100%; }
 /* The kind picker (Select.jsx) as a control: the same box, text and weight as the inputs. */
 .mt-form .sel-trigger { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 400; border-color: var(--border-control); padding: var(--space-1) var(--space-3); }
-.mt-due-basis { display: flex; flex-direction: column; gap: var(--space-1); }
 .mt-rests { display: flex; flex-direction: column; gap: var(--space-1); }
 .mt-rests .mt-moved { color: var(--warning-text); }
 /* Long guidance folded under a short line ("›" turns when open). */
@@ -139,7 +136,7 @@
   font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); border-radius: var(--radius-sm);
 }
 .mt-more > summary::-webkit-details-marker { display: none; }
-.mt-more > summary::before { content: "›"; display: inline-block; transition: transform 0.15s; }
+.mt-more > summary::before { content: "›"; display: inline-block; transition: transform var(--duration-base); }
 .mt-more[open] > summary::before { transform: rotate(90deg); }
 .mt-more > summary:hover { color: var(--text); }
 .mt-more > p { margin: var(--space-1) 0 0; }
@@ -153,13 +150,9 @@
 .mt-restore-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .mt-restore-row > * { min-width: 0; flex: 1 1 10rem; }
 .mt-restore-row > .mt-unit { flex: 0 1 8rem; }
-/* A level's forecast in the Explorer's table area (the Maintenance tab's Forecast…). */
-.mt-forecast-pane { padding: var(--space-3) var(--space-4) var(--space-4); overflow: auto; min-height: 0; flex: 1 1 auto; }
 
 /* What it needs, a section of the task panel (TaskNeeds.jsx): its groups sit a step apart, with no rule between them. */
 .mt-needs-sub { margin-top: var(--space-3); }
-.mt-needs .lsa-total { margin: 0; font-weight: 600; }
-.mt-needs .lsa-duration { margin-top: var(--space-2); }
 /* Keeps it on its life (MaintenanceTask.jsx SupportFields): the Assumed chip by the heading. */
 .mt-support .mt-modes { margin-top: var(--space-2); }
 /* Fit the impact from history (SupportFit): the answer in words, then Use. */

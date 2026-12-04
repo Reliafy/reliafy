@@ -12,5 +12,5 @@
 .td-ctx-edit .ctl-area { min-height: calc(4 * 1.5em + 14px); line-height: 1.5; }
 .td-ctx-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 @media (max-width: 720px), (hover: none) {
-  .td-ctx-actions button.sm { min-height: 40px; }
+  .td-ctx-actions button.sm { min-height: var(--control-lg); }
 }

@@ -8,7 +8,7 @@
 }
 .fold-head:hover { color: var(--text); }
 /* The "›" is a span, not ::before: generated content would join the button's accessible name. */
-.fold-mark { display: inline-block; flex: none; transition: transform 0.15s; }
+.fold-mark { display: inline-block; flex: none; transition: transform var(--duration-base); }
 .fold.is-open > .fold-head > .fold-mark { transform: rotate(90deg); }
 .fold-title { flex: none; }
 /* white-space: normal undoes the button's nowrap, so the summary wraps under the title on a narrow panel. */

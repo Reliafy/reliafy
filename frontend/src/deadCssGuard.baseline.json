@@ -1,0 +1,4 @@
+{
+ "note": "Classes styled in a stylesheet that nothing in src writes. Empty since December 2026, when the guard came in and the 69 it found (132 rules, among them login-field) were deleted. It may only stay empty or shrink.",
+ "files": {}
+}

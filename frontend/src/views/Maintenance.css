@@ -179,11 +179,6 @@
   margin-top: var(--space-3);
 }
 
-.maint-reading-struck {
-  color: var(--text-secondary);
-  text-decoration: line-through;
-}
-
 /* A wide table scrolls on its own on a phone. Positioned, so screen-reader-only
    labels (absolutely positioned) stay inside it instead of widening the page. */
 .maint-scroll {
@@ -237,11 +232,6 @@
   background: var(--bg-subtle);
   border-color: var(--border);
   color: var(--text-secondary);
-}
-
-.maint-chip-actions {
-  display: inline-flex;
-  gap: var(--space-2);
 }
 
 .maint-chip-small {
@@ -342,81 +332,6 @@
   }
 }
 
-/* Assets: the top-level places, with the positions at no place last. */
-.maint-assets .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.maint-assets td:first-child {
-  min-width: 11rem;
-}
-
-.maint-assets .maint-not-placed td {
-  border-top: 2px solid var(--border);
-}
-
-.maint-assets .maint-not-placed td:first-child > a {
-  font-style: italic;
-}
-
-/* On a phone each asset is a block: its name, then the counts in a row, each
-   labelled, and what's due beneath (no table to scroll sideways). */
-@media (max-width: 640px) {
-  .maint-assets thead {
-    display: none;
-  }
-
-  .maint-assets tr {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-1-5) var(--space-3);
-    padding: var(--space-3) var(--space-1);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .maint-assets td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-
-  .maint-assets td:first-child,
-  .maint-assets td:last-child {
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-
-  .maint-assets .num {
-    text-align: left;
-  }
-
-  .maint-assets td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    font-size: var(--fs-12);
-    line-height: var(--lh-12);
-    color: var(--text-secondary);
-  }
-
-  .maint-assets .maint-not-placed {
-    border-top: 2px solid var(--border);
-  }
-
-  .maint-assets .maint-not-placed td {
-    border-top: 0;
-  }
-}
-
-/* A filter that's on, above a list, with the way to clear it. */
-.maint-filter-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
-}
-
 /* A photo thumbnail is a button (keyboard-reachable), drawn as just the image. */
 .maint-photo-btn {
   display: block;
@@ -430,10 +345,6 @@
 }
 .maint-photo-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .maint-photo-btn:hover:not(:disabled) { background: none; opacity: 0.9; }
-
-/* Assets' landing: links to the register's other pages (they aren't in the menu). */
-.assets-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: calc(-1 * var(--space-1)) 0 var(--space-3); font-size: var(--fs-14); line-height: var(--lh-14); }
-.assets-links a { color: var(--accent-text); font-weight: 500; }
 
 /* A work order's Readings and settings: a label (name, then why and the last value) and a value box per point. */
 .wor-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3);
@@ -581,7 +492,7 @@ tr.field-report-open {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  min-height: 44px;
+  min-height: var(--control-touch);
   padding: var(--space-3) 0;
   color: var(--text);
   text-decoration: none;

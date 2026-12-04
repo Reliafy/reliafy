@@ -4,7 +4,7 @@ import Select from "./Select.jsx";
 import { withUnit } from "./stressName.js";
 import { unitInText } from "./unitText.js";
 import { evaluateAt } from "../api.js";
-import { COLORWAY, bandPair, pointMarker, referenceShape } from "../plotTheme.js";
+import { COLORWAY, MUTED, bandPair, pointMarker, referenceShape } from "../plotTheme.js";
 import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import { boundWords, timeAtValue } from "../lifeResults.js";
 import { AUTO_BOUND, boundOptions, effectiveBound } from "../levels.js";
@@ -217,7 +217,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
     ],
     annotations: fields.length <= 2 ? schedule.map((r) => ({
       x: r.t, xanchor: "left", y: 1, yref: "paper", yanchor: "bottom", showarrow: false,
-      text: label(r.values), font: { size: 12, color: "#5f5e57" },
+      text: label(r.values), font: { size: 12, color: MUTED },
     })) : [],
   };
 

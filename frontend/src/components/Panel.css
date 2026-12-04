@@ -121,7 +121,7 @@ button.pnl-sec-toggle {
   border-radius: var(--radius-sm);
 }
 button.pnl-sec-toggle:focus-visible { box-shadow: var(--focus-ring); }
-.pnl-chev { color: var(--text-secondary); transition: transform 0.15s; display: inline-block; width: var(--space-3); text-align: center; }
+.pnl-chev { color: var(--text-secondary); transition: transform var(--duration-base); display: inline-block; width: var(--space-3); text-align: center; }
 .pnl-sec.is-open .pnl-chev { transform: rotate(90deg); }
 .pnl-sec-title { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
 .pnl-count {

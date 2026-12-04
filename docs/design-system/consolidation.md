@@ -260,7 +260,8 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 - **Built:** `body` is 14/20; the README's named styles are `.type-<style>` classes generated from `tokens.json`; every `font-size: var(--fs-N)` rule outside the RCM worksheets and the link rules carries its `line-height: var(--lh-N)` (562 rules added). Section titles are one size, 14/20, in every heading level. Unstyled text that fell back to the browser's 16px (a package's facts, "See all N →" under a Strategy tool) is on the scale.
 - **Measured** (`ds-review` type script, 32 pages at 1280px): characters on a scale pair 86.5% → 98.8%; size/line pairs in use 21 → 15; text at a scale size with a `normal` line height 10.9% → 0%. What's left off the scale is the RBD canvas (zoomed), the tree pane's title row (`line-height: 1.25` on purpose) and the tree pane's row "+".
-- **Left:** the RCM worksheet stylesheets (their own job) and the link rules (the links job) still have sizes with no line height; then a guard that a size never comes without its line height.
+- **Guard (December 2026):** `lineHeightGuard.test.js` counts the rules with a size and no line height per stylesheet and may only shrink (94: 53 in the RCM worksheets, 31 in `index.css`, the rest one to three a file).
+- **Left:** the 94 in the guard's baseline, the RCM worksheet stylesheets first (their own job).
 
 ### 30. Links: `done` (review job 4)
 
@@ -275,7 +276,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 A second review (4 Dec 2026) found the parts inside a page each have one way now; what's left is the frame round them. Defaults are Derryn's "defaults will do" (4 Dec 2026). Where each of its 14 jobs is written up:
 
 - **Done:** 1 phone-width faults (job 31 below); 2 the page header (job 8, "header layout", and job 18); 4 links (job 30); 5 upgrade prompts (job 27); 6 base text (job 29); 10 the RCM worksheets' one stylesheet (job 9); 12 colour keys (job 28).
-- **In progress:** 3 list pages (job 32), 7 cards (job 33), 8 hover-only reasons (job 34), 9 tabs (job 35), 14 buttons (job 38).
+- **In progress:** 3 list pages (job 32), 7 cards (job 33), 8 hover-only reasons (job 34), 9 tabs (job 35), 14 buttons (job 38); the review's list of guards (job 39).
 - **Queued:** 11 layout utilities (job 36), 13 one phone breakpoint (job 37).
 
 ### 31. Phone-width faults in shared parts: `done` (review job 1)
@@ -339,3 +340,16 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Guard:** `frontend/src/components/plainButtonGuard.test.js` counts, per stylesheet, the rules that still write the reset themselves (all of background none, border none and box-shadow none, or `all: unset`; the review's 86 also counted rules that reset only one or two of them): 43, from 52; a file's count may only go down.
 - **Left:** the 43, as their files are touched (the `all: unset` ones need their own display, alignment and white-space restated when they move); the outlined variants' 30px height (`Button.md`).
 - **Size:** medium, as touched.
+
+### 39. Guards from the review: `in progress` (review "Guards worth adding")
+
+- **Built (December 2026), each with a baseline that may only shrink:**
+  - **Control heights** (stylelint, `declaration-property-value-disallowed-list`): a `height`/`min-height` typed in px between 24 and 48 fails. The 103 that were exactly 28, 32, 40 or 44px are now `control-sm`/`-md`/`-lg`/`-touch` (no change on screen); 67 are left (the 36px ones, 30, 34, 42…), mostly in `index.css`, the RCM worksheet and the Explorer.
+  - **Motion token:** `duration-*` (instant 0s, fast 120ms, base 150ms, slow 200ms, cue 450ms, loop 1.2s, wait 1.6s) and `ease-*` (standard, enter, loop) in `tokens.json`; all 69 typed times in transitions and animations (and the RCM tree's inline one) use them. The agent's running-tool dot went from 1s to the 1.2s loop beat; nothing else changed. Stylelint now fails on a transition or animation time in s or ms (baseline 0).
+  - **A size with its line height:** `lineHeightGuard.test.js` (94; see job 29).
+  - **Inline styles:** `inlineStyleGuard.test.js`, typed space, type size, radius, z-index and times in JSX `style={}` (92, most in Settings, the Calculator and the fleet pages).
+  - **Colours in JS:** `jsColourGuard.test.js`, outside `plotTheme.js`, the logo and the Google mark. The charts that typed their own colours now use `plotTheme.js`: the reference diagonals (Diagnostics, Recurrent diagnostics) are `REFERENCE`, the TVC labels `MUTED`, the faint data and bands `withAlpha(INK, …)` and `withAlpha(ACCENT, …)` (Joint, RBD PFD, Result view, ALT life–stress, Demonstration test, Recurrent calculator), and three hand-written hex-to-rgba helpers are `withAlpha`. The faint inks moved from the pre-v2 blue-black to the `text` role. Left: the data model graph's palette (13 in `dataModel.js`), which is the Explorer graph's own key colours.
+  - **Dead CSS:** `deadCssGuard.test.js`. The 69 dead classes it found (132 rules, among them `login-field`, the old recent-models list, the joint-model result, the units field, the decision rows, the covariate rail) are gone; the baseline is empty.
+- **Elsewhere:** own-box classes (job 33), upgrade prompts (job 27), the list bar (job 32), swatches, links, reasons and plain buttons each have their guard; allowed `@media` widths come with job 37.
+- **Left:** the 400px smoke check (job 31) and the rendered type share check (job 29).
+

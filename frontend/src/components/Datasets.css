@@ -125,7 +125,7 @@
   .cg-aside { flex-basis: auto; order: -1; }
 }
 @media (max-width: 640px) {
-  .cg-run { min-height: 44px; }
+  .cg-run { min-height: var(--control-touch); }
 }
 
 /* ---- New dataset ----------------------------------------------------------------- */

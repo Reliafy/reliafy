@@ -1,16 +1,12 @@
 import Plot from "./Plot.jsx";
-import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, bandPair } from "../plotTheme.js";
+import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, bandPair, withAlpha } from "../plotTheme.js";
 import { ciPct } from "../levels.js";
 import { valueAxisTitle } from "../lifeData.js";
 
 // Each failure mode's colour, in the fit's order (most failures first).
 export const causeColor = (i) => COLORWAY[i % COLORWAY.length];
 
-function tint(hex, alpha) {
-  const h = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+const tint = withAlpha;
 
 const sum = (a, b) => a.map((v, i) => (v == null || b[i] == null ? null : v + b[i]));
 
