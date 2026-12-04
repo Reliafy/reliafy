@@ -56,6 +56,7 @@ import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
 import { intervalWords } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
+import ProPrompt, { ProLink } from "./ui/ProPrompt.jsx";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -275,7 +276,7 @@ function FirstFailureMethod({ result }) {
           { level: sim.confidence || 0.9, unit: result.unit ? unitInText(result.unit) : "", form: "sentence", fmt: (n) => formatNumber(n, { sig: 4 }) })}, from the sampling.</>
       )}
       {ff.why_simulated && <> No exact route: {ff.why_simulated}</>}
-      {sim?.quick && <> <Link to="/billing">Pro runs the full simulation</Link> for a tighter estimate.</>}
+      {sim?.quick && <> <ProLink>Pro runs the full simulation</ProLink> for a tighter estimate.</>}
     </p>
   );
 }
@@ -1498,39 +1499,30 @@ function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick =
   const canQuick = !!onQuick && offer && offer.remaining_today > 0 && !capMessage;
   const seconds = quickSeconds(offer);
   return (
-    <div className="card note rbd-upgrade" role="status">
-      {canQuick ? (
-        <p>
-          <b>Run a quick {what} — free.</b> This diagram's figures need the simulation. A quick
-          one runs for about {seconds} s and reports how many replications it ran and how precise the estimate
-          is.{" "}
-          <span className="text-muted sm">
-            {offer.remaining_today} of {offer.per_day} free runs left today.
-          </span>{" "}
-          Pro runs the full simulation for a tighter estimate.
-        </p>
-      ) : capMessage ? (
-        <p>{capMessage}</p>
-      ) : (
-        <p>
-          <b>The simulation runs thousands of histories — it's part of Pro.</b>{" "}
-          Subscribe to Pro to run it here.
-        </p>
-      )}
-      <div className="rbd-upgrade-actions">
-        {canQuick && (
-          <button type="button" className="cta cta-solid" onClick={onQuick} disabled={running}>
-            {running ? "Simulating…" : `Run quick simulation (free, ~${seconds} s)`}
+    <ProPrompt
+      title={canQuick ? <>Run a quick {what} — free.</> : capMessage ? null
+        : "The simulation runs thousands of histories — it's part of Pro."}
+      actions={(
+        <>
+          {canQuick && (
+            <button type="button" onClick={onQuick} disabled={running}>
+              {running ? "Simulating…" : `Run quick simulation (free, ~${seconds} s)`}
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={exportDiagram}>
+            Download and run it yourself
           </button>
-        )}
-        <Link className={canQuick ? "linkish" : "cta cta-solid"} to="/billing">
-          {canQuick ? "Upgrade to Pro for full runs" : "Upgrade to Pro"}
-        </Link>
-        <button type="button" className="linkish" onClick={exportDiagram}>
-          Download and run it yourself
-        </button>
-      </div>
-    </div>
+        </>
+      )}
+    >
+      {canQuick ? (
+        <>
+          This diagram's figures need the simulation. A quick one runs for about {seconds} s and reports how many
+          replications it ran and how precise the estimate is. {offer.remaining_today} of {offer.per_day} free runs
+          left today. Pro runs the full simulation for a tighter estimate.
+        </>
+      ) : capMessage || "Subscribe to Pro to run it here."}
+    </ProPrompt>
   );
 }
 
@@ -2538,7 +2530,7 @@ export default function RbdCalculator({
             A quick estimate
             {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}.
           </span>
-          <Link to="/billing">Pro runs the full simulation for a tighter estimate</Link>
+          <ProLink>Pro runs the full simulation for a tighter estimate</ProLink>
         </div>
       )}
 

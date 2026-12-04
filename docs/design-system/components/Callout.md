@@ -9,6 +9,7 @@ Never write an error or warning box or line by hand: no `card error`, bare `.err
 - **Something failed or can't be done** (a save, a delete, a calculation, a refused import) and the person needs to read it: `Callout tone="danger"`.
 - **It worked, but read this first** (a caveat on a result, rows left out, a plan limit, an answer outside the data): `Callout tone="warning"`. The answer-outside-the-data warning is `ExtrapolationNote`, which is a warning Callout.
 - **A note** that isn't good or bad news: `Callout tone="info"`, or plain muted text when it needn't stand out.
+- **Something needs Pro:** `ProPrompt` (an info Callout with the Pro mark), never a warning. See [`ProPrompt.md`](ProPrompt.md).
 - **One sentence beside the button or control it's about** (a picker that couldn't list, a value that's out of range, a row's action that failed), or a list of reasons under a form: `InlineError` (`as="ul"` for the list).
 - **A read failed** (a list, a panel, a page): `LoadFailed`, with Try again when it can load again.
 
@@ -30,6 +31,6 @@ Never write an error or warning box or line by hand: no `card error`, bare `.err
 
 ## Replaces
 
-`card error` (99 uses) and bare `.error` (about 70), `calc-warn`, `detail-note warn`, `xcn-warning`, `mf-notice` as an error box (the model frame places a Callout itself; `mf-notice` is left only as the frame's slot for its muted lines), `muted-line warn`, `rbd-sched-warn`/`rbd-sched-error`, `.chat-error` (defined twice); the text-only `combo-err`, `confirm-error`, `rbd-costs-errors`, `rbd-mission-error`, `rbd-capacity-error`, `rbd-dlg-echo is-error`, `lp-error`, `td-error`, `rc-error`, `error-text`. `ErrorNotice` (StorageCap.jsx: a refused save past the Free cap becomes the upgrade card) shows anything else as a danger Callout, or an `InlineError` with `inline`.
+`card error` (99 uses) and bare `.error` (about 70), `calc-warn`, `detail-note warn`, `xcn-warning`, `mf-notice` as an error box (the model frame places a Callout itself; `mf-notice` is left only as the frame's slot for its muted lines), `muted-line warn`, `rbd-sched-warn`/`rbd-sched-error`, `.chat-error` (defined twice); the text-only `combo-err`, `confirm-error`, `rbd-costs-errors`, `rbd-mission-error`, `rbd-capacity-error`, `rbd-dlg-echo is-error`, `lp-error`, `td-error`, `rc-error`, `error-text`. `ErrorNotice` (StorageCap.jsx: a refused save past the Free cap becomes a `ProPrompt`) shows anything else as a danger Callout, or an `InlineError` with `inline`.
 
 Source: `frontend/src/components/ui/Callout.jsx`, `Callout.css`.

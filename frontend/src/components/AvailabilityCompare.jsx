@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import Select from "./Select.jsx";
 import { compareRbds, listRbds, saveRbd } from "../api.js";
 import { pctAt, pctDigits, pointsAt, pointsText } from "./availabilityPrecision.js";
@@ -10,6 +10,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -212,10 +213,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
         </p>
       )}
       {needsPro && (
-        <div className="card note" role="status">
-          Comparing designs runs the availability simulation — it's part of Pro.{" "}
-          <Link to="/billing">Upgrade to Pro</Link>
-        </div>
+        <ProPrompt>Comparing designs runs the availability simulation — it's part of Pro.</ProPrompt>
       )}
       {error && <Callout tone="danger">{error}</Callout>}
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}

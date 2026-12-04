@@ -14,6 +14,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select } from "../components/ui/Controls.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { ProLink } from "../components/ui/ProPrompt.jsx";
 
 const MAX_COMPARE = 6;
 const PURPOSE = "Availability simulations from the app and your connectors.";
@@ -163,7 +164,7 @@ export default function RbdRuns() {
       {kept && (
         <p className="rbd-runs-kept text-muted sm">
           {kept.text}
-          {kept.upgrade && <>{" "}<Link to="/billing">Upgrade to Pro</Link></>}
+          {kept.upgrade && <>{" "}<ProLink /></>}
         </p>
       )}
     </div>

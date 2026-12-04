@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import Button from "./ui/Button.jsx";
@@ -21,6 +20,7 @@ import { tvcMapping, tvcProblems } from "../tvcData.js";
 import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // Leaving with changes not refitted asks first (the shared confirm).
 export const DISCARD_EDIT_FIT = {
@@ -270,9 +270,7 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
         {loadError && <Callout tone="danger" className="mb-0">{loadError}</Callout>}
       </div>
       {error && (isCapRefusal(failure) ? (
-        <div className="card upgrade-nudge mb-0" role="alert" ref={errorRef}>
-          <p>{failure.message} <Link to="/billing">Upgrade to Pro</Link></p>
-        </div>
+        <ProPrompt role="alert" className="mb-0" ref={errorRef}>{failure.message}</ProPrompt>
       ) : <Callout tone="danger" className="mb-0" ref={errorRef}>{error}</Callout>)}
     </Panel>
   );

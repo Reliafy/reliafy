@@ -13,6 +13,7 @@ import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { RowActions } from "./LibRows.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // What a token may do. Each token carries a subset; a token created before
 // scopes existed carries all three.
@@ -107,14 +108,10 @@ export default function ApiAccessPanel() {
       </p>
 
       {!allowed && (
-        <div className="card note">
-          <p>
-            <b>The programmatic API is a Pro feature.</b> Upgrade to create
-            tokens and push meter readings, measurements, and failure data to
-            Reliafy from your own scripts and cron jobs.
-          </p>
-          {billing && <Link className="cta cta-solid" to="/billing" style={{ marginTop: "0.8rem" }}>Upgrade to Pro</Link>}
-        </div>
+        <ProPrompt role={null} link={!!billing} title="The programmatic API is a Pro feature.">
+          Upgrade to create tokens and push meter readings, measurements, and failure data to Reliafy from your
+          own scripts and cron jobs.
+        </ProPrompt>
       )}
 
       {minted && (

@@ -25,6 +25,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months", or why there isn't one.
 function expectedCell(f) {
@@ -242,12 +243,7 @@ export default function FleetForecasts() {
 
       {error && <Callout tone="danger">{error}</Callout>}
       {capHit && (
-        <div className="card upgrade-nudge">
-          <p>
-            You've reached the free-plan limit of 1 failure forecast.{" "}
-            <Link to="/billing">Upgrade to Pro</Link> for unlimited fleets.
-          </p>
-        </div>
+        <ProPrompt role={null}>You've reached the free-plan limit of 1 failure forecast. Pro has unlimited fleets.</ProPrompt>
       )}
 
       {/* With Maintenance, the fleets are one list beside Position classes: an inline Panel with

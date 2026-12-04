@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import TablePane from "./TablePane.jsx";
 import Button from "./ui/Button.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -9,6 +8,7 @@ import { useSendOnce } from "./ui/useSendOnce.js";
 import { hasOpenLayer } from "../fullScreen.js";
 import { isCapRefusal } from "../plan.js";
 import "./ImportPane.css";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // A spreadsheet import as work in the table's room (TablePane), not a dialog (Derryn, 3 Dec 2026:
 // "table pane, not modals"): the RCM worksheet or maintenance plan in the Explorer, the tree kept
@@ -84,9 +84,7 @@ export default function ImportPane({
       <div className="import-pane-body" ref={body}>
         {children}
         {error && (isCapRefusal(failure) ? (
-          <div className="card upgrade-nudge mb-0" role="alert" ref={errorRef}>
-            <p>{failure.message} <Link to="/billing">Upgrade to Pro</Link></p>
-          </div>
+          <ProPrompt role="alert" className="mb-0" ref={errorRef}>{failure.message}</ProPrompt>
         ) : <Callout tone="danger" className="mb-0" ref={errorRef}>{error}</Callout>)}
       </div>
       <div className="import-pane-foot">

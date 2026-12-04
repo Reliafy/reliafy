@@ -29,6 +29,7 @@ import { formatCount } from "../format.js";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { CardHeader } from "../components/ui/Card.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
 
 const POLL_MS = 2000;
 
@@ -474,10 +475,7 @@ export default function JointNewPage() {
             </p>
           )}
           {needsPro && (
-            <div className="card note" role="status">
-              <p className="m-0">{needsPro}</p>
-              <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-            </div>
+            <ProPrompt>{needsPro}</ProPrompt>
           )}
           {error && <Callout tone="danger">{error}</Callout>}
         </div>

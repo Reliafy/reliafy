@@ -10,6 +10,7 @@ import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import { PRO_HREF, PRO_LINK_LABEL } from "./ui/ProPrompt.jsx";
 
 // Instrument top bar: cobalt mark + wordmark on the left, the workspace
 // (Personal/team) selector on the right. Section navigation lives in the
@@ -37,11 +38,11 @@ export function CreateTeamModal({ onClose, onCreated }) {
       setNeedsPro(true);
     }
   };
-  const upgrade = async () => { onClose(); navigate("/billing"); };
+  const upgrade = async () => { onClose(); navigate(PRO_HREF); };
 
   return (
     <FormModal title="New team" className="modal-sm" onClose={onClose} submitOnEnter
-               submitLabel={needsPro ? "Upgrade to Pro" : "Create team"} pendingLabel="Creating…"
+               submitLabel={needsPro ? PRO_LINK_LABEL : "Create team"} pendingLabel="Creating…"
                canSubmit={needsPro || !!name.trim()} missing={needsPro || name.trim() ? null : "Give the team a name to create it."}
                onSubmit={needsPro ? upgrade : onCreate}>
       {needsPro ? (

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { cheapestRbdDesign } from "../api.js";
 import { availabilityPct, downPct, HIGH_AVAILABILITY } from "./availabilityPrecision.js";
 import { graphSignature } from "./RbdValidation.jsx";
@@ -14,6 +13,7 @@ import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // The Design tab for a repairable diagram (#99): how many copies of each block
 // with a purchase price own the system at the lowest total cost over a
@@ -183,10 +183,10 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
         </>
       )}
       {needsPro && (
-        <div className="card note" role="status">
+        <ProPrompt>
           The cheapest design uses the exact availability and cost figures of the availability analysis —
-          it's part of Pro. <Link to="/billing">Upgrade to Pro</Link>
-        </div>
+          it's part of Pro.
+        </ProPrompt>
       )}
       {error && <Callout tone="danger">{error}</Callout>}
 

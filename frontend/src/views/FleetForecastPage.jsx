@@ -438,13 +438,11 @@ export default function FleetForecastPage() {
       )}
 
       {forecast.status === "stale" && (
-        <div className="card upgrade-nudge">
-          <p>{forecast.reason || "The linked non-repairable model is unavailable."}</p>
-        </div>
+        <Callout tone="warning">{forecast.reason || "The linked non-repairable model is unavailable."}</Callout>
       )}
 
       {forecast.status === "ok" && (forecast.warnings || []).map((w) => (
-        <div key={w} className="card upgrade-nudge"><p>{w}</p></div>
+        <Callout key={w} tone="warning" role={null}>{w}</Callout>
       ))}
 
       {formOpen && (

@@ -19,6 +19,7 @@ import {
   familyName, isComponentId, isLife, lifeWords, rangeText, sig,
 } from "../libraryModels.js";
 import Loading from "./ui/Loading.jsx";
+import { ProLink } from "./ui/ProPrompt.jsx";
 
 // The library's shared pieces: the two actions a handbook record has on its pages (Use as a model…
 // and Use as a prior…), New library… / Edit…, and Add to library…. Picking a record inside a dialog is "Pick a library record" (LibraryRecordPicker.jsx), a modal of its own.
@@ -381,7 +382,7 @@ export function LibraryChoice({ value, onChange, disabled = false }) {
     return (
       <section className="ds-library" aria-label="Also add to a library">
         <p className="rw-fhelp text-muted xs">
-          Also add to a library <ProTag always /> {LIBRARIES_PRO_TITLE}. <Link to="/billing">See what Pro adds</Link>
+          Also add to a library <ProTag always /> {LIBRARIES_PRO_TITLE}. <ProLink />
         </p>
       </section>
     );

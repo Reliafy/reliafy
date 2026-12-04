@@ -1,0 +1,35 @@
+# ProPrompt, ProLink and ProTag
+
+The one way to tell someone without Pro what Pro adds in the place they are, and where to see it (`ProPrompt`); the bare link for the few places a box would be too much (`ProLink`); and the small "Pro" mark beside a Pro-only action before it's clicked (`ProTag`). Needing Pro isn't a fault, so none of them is ever the warning colour.
+
+`frontend/src/components/proPromptGuard.test.js` fails when app code writes "Upgrade to Pro" itself, links or navigates to `/billing` outside its short allow-list (the menu, AI credits, the Settings plan card's billing link), uses the marketing `cta` button class outside the public pages, or brings back the old `upgrade-nudge` card.
+
+## Which one
+
+- **A feature, a figure or a save needs Pro** (a simulation, bootstrap bounds, the API, a storage limit reached, a refused save past the limit): `ProPrompt`.
+- **A muted note under a result** that mentions Pro in passing ("A quick estimate · 3 of 5 free runs left today. Pro runs the full simulation for a tighter estimate"), a quiet help line, a dialog's footer, the plan card in Settings: `ProLink`.
+- **A Pro-only button or menu item**, before it's clicked: `ProTag` after its label. The server's refusal then shows a `ProPrompt`.
+
+## ProPrompt
+
+`children` (the sentence, inline content: it's wrapped in one `<p>`), `title` (optional, one bold line said first), `actions` (other buttons that belong to it, such as a free quick run or "Download and run it yourself"; they sit before the Pro button), `link` (false hides the Pro button, e.g. when the deployment has no billing), `onNavigate` (runs when the Pro button is followed, e.g. to close a dialog), `role` (default `"status"`; `"alert"` for a refused save; `null` for a note that's on the page when it opens), `className` (layout only), and any other attribute (a `ref`, `id`, `data-*`).
+
+- **Look:** an info `Callout` (`bg-subtle` box, `border`, the round "i"), then the Pro mark (`ProTag`'s violet pill, `cat-violet` on `cat-violet-bg`) at the start of the first line, the words at 13/20, and one **secondary** button, "See what Pro adds", under them. On a phone the button is `control-lg` (40px) tall.
+- **Words:** one sentence on what Pro adds here, in the site's own words ("Bootstrap bounds are part of Pro. They refit the model 200 times… Wald and likelihood-ratio bounds are free."). Say what stays free when something does. Never "Upgrade to Pro" as a link in the sentence: the button is the link. A server's refusal (`code: "cap"`) is shown as it is.
+- **Where it goes:** where the refused action or the missing figure would be, not in a modal. Placement as `Callout` (`space-3` above and below).
+- **Showing it:** each caller keeps its own condition (the server's 402 `pro_required`, `storageCapReached`, `isCapRefusal`). `ProPrompt` doesn't check the plan; it's never shown to Pro users because the server never refuses them.
+- **Refused saves:** `FormModal`, `ImportPane`, `EditFitPane` and `ErrorNotice` / `CapRefusal` show a save refused at the Free plan's storage limit as `<ProPrompt role="alert">` in their one error place, with the ref that scrolls it into view.
+
+## ProLink
+
+`look` (`"text"`, the default, an inline link; `"secondary"` or `"primary"`, the link drawn as that button), `onClick` (runs as well as the navigation), `children` (the words; default "See what Pro adds"). Always goes to `/billing` (`PRO_HREF`). `PRO_LINK_LABEL` is the default words, for a `FormModal` submit that sends someone there (New team without Pro).
+
+## ProTag
+
+`always` (show it even before the plan has loaded, when the caller already knows the user isn't entitled). Shown only to users with billing on who aren't Pro or operators (`showProTags` in `plan.js`). `ProMark` (in `ProPrompt.jsx`) is the pill itself; `ProTag` and `ProPrompt` both draw it.
+
+## Replaces
+
+Five forms of the same prompt (December 2026): the warning-coloured `card upgrade-nudge` (11 files; its CSS is gone); `card note` with the public `cta cta-solid` button (9 in-app files; `cta` is now only on public pages); a plain "Upgrade to Pro" link at the end of a sentence; an `evidence-link` inside a warning Callout (fleet alerts); a primary `Button` in the Settings plan card; the Reliability Agent's own `agent-upgrade` card and "Get Pro or credits →" button; `rbd-upgrade` and `mission-pro`.
+
+Source: `frontend/src/components/ui/ProPrompt.jsx`, `ProPrompt.css`; `frontend/src/components/ProTag.jsx`.

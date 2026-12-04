@@ -230,7 +230,7 @@ test("the fields can be drawn from the send's state (to grey them while it saves
 test("a save refused at the plan's limit says so in the one error place, with the upgrade link", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("./FormModal.jsx", import.meta.url), "utf8");
-  assert.match(src, /error && \(isCapRefusal\(failure\)[\s\S]*Upgrade to Pro[\s\S]*<Callout tone="danger"/);
+  assert.match(src, /error && \(isCapRefusal\(failure\)[\s\S]*<ProPrompt role="alert"[\s\S]*<Callout tone="danger"/);
   const once = readFileSync(new URL("./useSendOnce.js", import.meta.url), "utf8");
   assert.match(once, /return \{ busy, error, failure, submit \}/);
 });

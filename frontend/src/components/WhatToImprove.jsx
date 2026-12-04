@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { getRbdJob, rbdSensitivity } from "../api.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Tabs from "./ui/Tabs.jsx";
@@ -11,6 +10,7 @@ import { intervalWords } from "../levels.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // "What to improve" on a repairable diagram's availability results (#225):
 // every lever RePyability exposes (a block's mean life and repair time, its
@@ -310,17 +310,10 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
       {phase === "running" && !job && <p className="text-muted m-0" role="status">Working out what to improve…</p>}
 
       {data?.status === "pro_required" && (
-        <div className="card note" role="status">
-          <p className="m-0">
-            <b>This diagram's effects need the simulation.</b> {data.basis_reason}
-          </p>
-          <p style={{ margin: "6px 0 0" }}>
-            Each lever's step is simulated against the diagram as it is — that's part of Pro.
-          </p>
-          <div className="rbd-upgrade-actions">
-            <Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link>
-          </div>
-        </div>
+        <ProPrompt title="This diagram's effects need the simulation.">
+          {data.basis_reason}{data.basis_reason ? " " : ""}Each lever's step is simulated against the diagram as it
+          is — that's part of Pro.
+        </ProPrompt>
       )}
       {/* Why there's no exact route is said once, under Details: here, only
           what simulating the effects takes. */}

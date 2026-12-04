@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { bandPair, fitLine, legendBg } from "../plotTheme.js";
 import { altBounds, cancelRbdJob, evaluateAlt, getRbdJob } from "../api.js";
@@ -20,6 +19,7 @@ import { missionPlaceholder } from "./calcRail.js";
 import "./CalcRail.css";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // Four figures; very small or large values as "5.16 × 10⁻²⁶".
 const fmt = (v) => formatReadable(v, { sig: 4 });
@@ -277,13 +277,10 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
               </p>
             )}
             {needsPro && (
-              <div className="card note alt-calc-note" role="status">
-                <p className="m-0">
-                  <b>Bootstrap bounds are part of Pro.</b> They refit the model 200 times on Reliafy's calculation
-                  service. Wald and likelihood-ratio bounds are free.
-                </p>
-                <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-              </div>
+              <ProPrompt className="alt-calc-note" title="Bootstrap bounds are part of Pro.">
+                They refit the model 200 times on Reliafy's calculation service. Wald and likelihood-ratio bounds
+                are free.
+              </ProPrompt>
             )}
             {boundsError && <Callout tone="warning">{boundsError}</Callout>}
             {res.bounds_note && st.method === "wald" && !bounds && <Callout tone="warning">{res.bounds_note}</Callout>}

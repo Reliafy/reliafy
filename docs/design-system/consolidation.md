@@ -235,6 +235,13 @@ A review of the frontend (December 2026) found the same job done by several hand
   - the model calculators' times and their unit conversion (waiting on a decision).
 - **Size:** medium.
 
+### 27. Upgrade prompts: `done`
+
+- **Use:** `ProPrompt` (built, December 2026; [`components/ProPrompt.md`](components/ProPrompt.md)): an info Callout with the Pro mark, one sentence on what Pro adds here, and one secondary "See what Pro adds" button to the Billing page; `ProLink` for a muted note or a dialog footer; `ProTag` beside a Pro-only action. Never the warning colour.
+- **Done:** all five forms across 28 files: the warning-coloured `card upgrade-nudge` (and its CSS), in-app `cta cta-solid` buttons, plain "Upgrade to Pro" links, the `evidence-link` in fleet alerts, the Settings plan card's `Button`, plus the Agent page's own card. The fleet forecast page's stale-model note and warnings, which borrowed the upgrade card's amber look, are warning Callouts. `rbd-upgrade` and `mission-pro` are gone.
+- **Guard:** `frontend/src/components/proPromptGuard.test.js`: "Upgrade to Pro" only in `ProPrompt.jsx` and the Billing page's purchase button; `/billing` links only in an allow-list with reasons; `cta` only on public pages; no `upgrade-nudge`.
+- **Size:** medium.
+
 ## Already one way: `done`
 
 - **Tabs:** `Tabs` (`HeaderTabs` wraps it), guarded by `guardTabs.test.js`.
