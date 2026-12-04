@@ -250,6 +250,12 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Left on purpose:** status dots (`chat-tool-dot`, `rbd-save-dot`), SVG data points in the public illustrations (`hp-dot`, `viz-dot`), the blog's `·` separator (`blog-dot`), the stepper's numbered `.dot`, the fault tree's ⋯ button (`ft-row-dots`); `cov-legend` is a fieldset `<legend>` and `rbd-avail-legend` a list of column definitions, not colour keys. The RCM worksheets' `rw-legend` / `rsw-legend` go with role 9.
 - **Size:** small.
 
+### 29. Base text and type styles: `done` (review job 6, 4 Dec 2026)
+
+- **Built:** `body` is 14/20; the README's named styles are `.type-<style>` classes generated from `tokens.json`; every `font-size: var(--fs-N)` rule outside the RCM worksheets and the link rules carries its `line-height: var(--lh-N)` (562 rules added). Section titles are one size, 14/20, in every heading level. Unstyled text that fell back to the browser's 16px (a package's facts, "See all N →" under a Strategy tool) is on the scale.
+- **Measured** (`ds-review` type script, 32 pages at 1280px): characters on a scale pair 86.5% → 98.8%; size/line pairs in use 21 → 15; text at a scale size with a `normal` line height 10.9% → 0%. What's left off the scale is the RBD canvas (zoomed), the tree pane's title row (`line-height: 1.25` on purpose) and the tree pane's row "+".
+- **Left:** the RCM worksheet stylesheets (their own job) and the link rules (the links job) still have sizes with no line height; then a guard that a size never comes without its line height.
+
 ## Already one way: `done`
 
 - **Tabs:** `Tabs` (`HeaderTabs` wraps it), guarded by `guardTabs.test.js`.

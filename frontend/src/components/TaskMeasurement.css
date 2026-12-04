@@ -1,25 +1,25 @@
 /* What a task by use counts: the Measurement field in a task's dialogs and the
    question a move asks (TaskMeasurement.jsx). Fits 400 px: options wrap, the
    selects take the width they're given, touch targets are at least 32 px. */
-.tm-field, .tm-task, .tm-reading { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3) var(--space-2); margin: 0; min-width: 0; font-size: var(--fs-14); }
-.tm-field legend, .tm-task legend, .tm-reading legend { padding: 0 var(--space-1); font-size: var(--fs-13); font-weight: 500; color: var(--text-secondary); }
+.tm-field, .tm-task, .tm-reading { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3) var(--space-2); margin: 0; min-width: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+.tm-field legend, .tm-task legend, .tm-reading legend { padding: 0 var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary); }
 .tm-reading { border-style: dashed; margin-top: var(--space-2); }
 .tm-reading legend { font-weight: 500; }
 .tm-counts, .tm-now { margin: var(--space-0-5) 0 var(--space-1); overflow-wrap: anywhere; }
 .tm-help { margin: var(--space-0-5) 0; overflow-wrap: anywhere; }
-.tm-err { color: var(--danger-text); font-size: var(--fs-12); font-weight: 500; }
-.tm-change { margin-top: var(--space-1); min-height: 32px; font-size: var(--fs-14); }
+.tm-err { color: var(--danger-text); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; }
+.tm-change { margin-top: var(--space-1); min-height: 32px; font-size: var(--fs-14); line-height: var(--lh-14); }
 .tm-edit { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-1-5); }
 .tm-edit > .link { align-self: flex-start; min-height: 32px; }
 .tm-label { display: flex; flex-direction: column; gap: var(--space-1); }
-.tm-label > span { font-size: var(--fs-13); font-weight: 500; color: var(--text-secondary); }
+.tm-label > span { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary); }
 .tm-field select, .tm-task select, .tm-field .sel-trigger, .tm-task .sel-trigger { max-width: 100%; min-height: 32px; }
 .tm-opt { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); min-height: 32px; cursor: pointer; }
 .tm-opt > .check-label { flex: 1 1 12rem; min-width: 0; }
 .tm-enter > .check-label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); }
 .tm-sub { margin: var(--space-0-5) 0 var(--space-1-5) var(--space-6); }
 .tm-num { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); }
-.tm-move { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--fs-14); }
+.tm-move { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--fs-14); line-height: var(--lh-14); }
 .tm-edit > .link { font-size: var(--fs-14); }
 .tm-opt input:focus-visible, .tm-field select:focus-visible, .tm-task select:focus-visible,
 .tm-num input:focus-visible, .tm-change:focus-visible, .tm-edit > .link:focus-visible {
@@ -30,5 +30,5 @@
   .tm-field select, .tm-task select, .tm-field .sel-trigger, .tm-task .sel-trigger { width: 100%; }
 }
 /* Compact (the RCM task panel): one quiet line, no box; the picker under it once Change… is pressed. */
-.tm-field.tm-compact { border: 0; padding: 0; font-size: var(--fs-13); }
+.tm-field.tm-compact { border: 0; padding: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .tm-compact .tm-counts { margin: 0; }

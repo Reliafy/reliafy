@@ -11,6 +11,7 @@
 }
 .plot-option-row .seg-label {
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
 }
 
 @media (max-width: 640px) {

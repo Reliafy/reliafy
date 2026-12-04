@@ -1,6 +1,6 @@
 # Section
 
-A section of a panel or form: a 14px heading (`psec-title`), a count pill, and one small action at the right ("+ Add", "Change…"). Sections sit 16px (`space-4`) apart with a quiet `border-subtle` between them.
+A section of a panel or form: a 14/20 heading (`psec-title`, the `heading-xs` style, whatever its heading level or the page around it), a count pill, and one small action at the right ("+ Add", "Change…"). Sections sit 16px (`space-4`) apart with a quiet `border-subtle` between them.
 
 ## Props
 

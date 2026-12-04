@@ -27,6 +27,7 @@
   z-index: var(--z-raised);
   padding: var(--space-1-5) var(--space-3);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-weight: 600;
   color: var(--text-secondary);
   background: var(--bg-subtle, var(--bg-canvas));
@@ -58,7 +59,7 @@
 .dsp-row.on { background: var(--accent-subtle); box-shadow: inset 3px 0 0 var(--accent); }
 .dsp-row.off { cursor: not-allowed; opacity: 1; }
 .dsp-row.off .dsp-name, .dsp-row.off .dsp-rows, .dsp-row.off .dsp-date, .dsp-row.off .dsp-tags { opacity: 0.55; }
-.dsp-name { grid-area: name; font-size: var(--fs-14); font-weight: 600; overflow-wrap: anywhere; }
+.dsp-name { grid-area: name; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; overflow-wrap: anywhere; }
 .dsp-rows { grid-area: rows; text-align: right; white-space: nowrap; }
 .dsp-tags { grid-area: tags; display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
 .dsp-date { grid-area: date; text-align: right; white-space: nowrap; align-self: center; }
@@ -73,7 +74,7 @@
 .dsp-pane-note { padding: var(--space-6) 0; text-align: center; }
 .dsp-glance { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .dsp-glance-h { display: flex; flex-direction: column; gap: var(--space-0-5); }
-.dsp-glance-h b { font-size: var(--fs-16); overflow-wrap: anywhere; }
+.dsp-glance-h b { font-size: var(--fs-16); line-height: var(--lh-16); overflow-wrap: anywhere; }
 .dsp-preview { max-width: 100%; overflow-x: auto; }
 .dsp-use { display: flex; justify-content: flex-end; }
 /* Narrow wherever it sits (a dialog, a side pane): the pane goes under the list. */

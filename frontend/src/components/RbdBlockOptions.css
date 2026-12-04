@@ -10,7 +10,7 @@
   border-radius: var(--radius-md);
   min-width: 0;
 }
-.rbd-mix-mode > legend { padding: 0 var(--space-1); font-size: var(--fs-13); font-weight: 600; color: var(--text); }
+.rbd-mix-mode > legend { padding: 0 var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; color: var(--text); }
 /* Mode 2's share: a read-out (100% less mode 1's), not a field; laid out like the compact fields beside it. */
 .rbd-mix > .field { max-width: 280px; }
 .rbd-mix-rest { display: flex; flex-direction: column; gap: var(--space-0-5); flex: 0 1 150px; min-width: 0; }
@@ -35,7 +35,7 @@
 .rbd-rr-verdict.is-ok { color: var(--success-text); }
 .rbd-rr-verdict.is-warn { color: var(--warning-text); }
 .rbd-rr-problem { color: var(--danger-text); font-size: var(--fs-13); line-height: var(--lh-13); }
-.rbd-rr-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-13); }
+.rbd-rr-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rbd-rr .param-fields { flex-wrap: wrap; }
 
 /* Standby as plants run it (#363): the standby settings section. */

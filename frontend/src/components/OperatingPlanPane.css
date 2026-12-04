@@ -28,14 +28,14 @@
 .op-daybox.on { border-color: var(--accent-border); background: var(--accent-subtle); color: var(--accent-text); }
 .op-add { align-self: flex-start; }
 .op-runs { display: flex; flex-direction: column; gap: var(--space-1); max-width: 40rem; }
-.op-runs .op-runs-text { font-family: var(--font-mono); font-size: var(--fs-13); min-height: calc(var(--lh-13) * 4 + var(--space-3)); }
+.op-runs .op-runs-text { font-family: var(--font-mono); font-size: var(--fs-13); line-height: var(--lh-13); min-height: calc(var(--lh-13) * 4 + var(--space-3)); }
 .op-runs-foot { display: flex; gap: var(--space-3); align-items: center; }
 .op-everyday { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
 .op-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .op-actions .field-error { flex-basis: 100%; }
 .op-preview { display: flex; flex-direction: column; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); min-width: 0; }
 .op-preview > p { margin: 0; }
-.op-meta label { font-size: var(--fs-13); font-weight: 500; color: var(--text-secondary); }
+.op-meta label { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary); }
 .op-meta label + .op-name, .op-meta .dti + label { margin-left: var(--space-2); }
 
 /* A wide pane: the form on the left at its own width, what it comes to (the strip) on the right. */

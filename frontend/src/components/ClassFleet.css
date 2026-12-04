@@ -1,12 +1,12 @@
 /* A class's fleet beside the Explorer's tree (ClassFleet.jsx). */
 .cf { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.cf-answer { margin: 0; font-size: var(--fs-14); color: var(--text); }
+.cf-answer { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
 .cf-card { margin: 0; padding: var(--space-3) var(--space-3); min-width: 0; }
 .cf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-2); }
-.cf-title { margin: 0; font-size: var(--fs-16); font-weight: 600; }
-.cf-sub { color: var(--mute); font-size: var(--fs-13); }
+.cf-title { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; }
+.cf-sub { color: var(--mute); font-size: var(--fs-13); line-height: var(--lh-13); }
 /* A cell's second line: the tag under the name, the serial under the item, the date under the reading. */
-.cf-under { display: block; font-size: var(--fs-12); color: var(--mute); background: none; padding: 0; }
+.cf-under { display: block; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--mute); background: none; padding: 0; }
 .cf-note { margin: var(--space-2) 0 0; }
 .cf-pos { white-space: nowrap; text-align: left; }
 /* On a phone the risk comes first: the duty and the item are on the position, one tap away. */

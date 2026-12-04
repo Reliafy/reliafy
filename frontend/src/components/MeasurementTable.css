@@ -11,7 +11,7 @@
 /* The Record box: type, Enter. Quiet until hovered or focused. */
 .ms-rec { display: flex; flex-direction: column; gap: 1px; width: 100%; min-width: 0; }
 input.ms-rec-input {
-  width: 100%; min-width: 0; padding: var(--space-0-5) var(--space-1-5); font-size: var(--fs-13); font-variant-numeric: tabular-nums;
+  width: 100%; min-width: 0; padding: var(--space-0-5) var(--space-1-5); font-size: var(--fs-13); line-height: var(--lh-13); font-variant-numeric: tabular-nums;
   border: 1px solid transparent; background: transparent; border-radius: var(--radius-md);
 }
 .tt-meas:hover input.ms-rec-input, input.ms-rec-input:focus { border-color: var(--border); background: var(--bg-surface); }

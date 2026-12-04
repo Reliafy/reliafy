@@ -35,7 +35,7 @@
 .ctl.rbd-phase-usage { width: 7rem; font-variant-numeric: tabular-nums; }
 .rbd-phase-tools { display: flex; gap: var(--space-0-5); margin-left: auto; }
 .rbd-phase-tools button { min-width: 32px; justify-content: center; }
-.rbd-phase-needs { margin-top: var(--space-2); font-size: var(--fs-13); }
+.rbd-phase-needs { margin-top: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rbd-phase-blocks { display: flex; flex-direction: column; gap: var(--space-1-5); margin-bottom: var(--space-2); }
 .chip.rbd-need { line-height: 26px; padding: 0 var(--space-2); }
 .chip.rbd-need.is-off { text-decoration: line-through; }
@@ -44,7 +44,7 @@
 /* --- The Calculator's "Phased mission" section --------------------------- */
 .rbd-mission { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .rbd-mission-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-.rbd-mission-head h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--text); }
+.rbd-mission-head h3 { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; color: var(--text); }
 .rbd-mission-body { transition: opacity 0.15s; }
 .rbd-mission-body.is-stale { opacity: 0.6; }
 .rbd-mission-chart { margin-top: var(--space-3); }

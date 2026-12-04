@@ -22,7 +22,7 @@
 .pred2-c-type { min-width: 12rem; }
 .pred2-c-type .ptp { min-width: 11rem; max-width: 13rem; }
 .pred2-c-type .ptp-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 15rem; }
-.pred2-totype { font-size: var(--fs-12); }
+.pred2-totype { font-size: var(--fs-12); line-height: var(--lh-12); }
 .pred2-lines input.pred2-q { width: 4rem; text-align: right; }
 th.pred2-c-ne, td.pred2-c-ne { text-align: center; }
 .pred2-c-ne input { width: 18px; height: 18px; margin: 0; }
@@ -34,7 +34,7 @@ th.pred2-c-ne, td.pred2-c-ne { text-align: center; }
 /* A line left out of this prediction (still on its parts list): greyed, with Put back. */
 .pred2-lines tr.pred2-out-row td { color: var(--text-secondary); background: var(--surf2, transparent); }
 .pred2-lines tr.pred2-out-row td:first-child .pred2-name { text-decoration: none; }
-.pred2-left { font-size: var(--fs-12); white-space: nowrap; }
+.pred2-left { font-size: var(--fs-12); line-height: var(--lh-12); white-space: nowrap; }
 .pred2-left .link { font-size: var(--fs-12); }
 .pred2-lines input.pred2-qty { width: 2.75rem; text-align: right; padding-left: var(--space-1); padding-right: var(--space-1-5); }
 .pred2-c-more { width: 1%; padding-left: 0 !important; padding-right: var(--space-1) !important; text-align: right; }
@@ -44,9 +44,9 @@ th.pred2-c-ne, td.pred2-c-ne { text-align: center; }
 .pred2-add .link svg { width: 14px; height: 14px; }
 
 .pred2-status { display: flex; flex-direction: column; gap: var(--space-1-5); }
-.pred2-big { margin: 0; font-size: var(--fs-14); }
-.pred2-big b { font-size: var(--fs-24); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
-.pred2-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-2); margin: 0; font-size: var(--fs-13); }
+.pred2-big { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+.pred2-big b { font-size: var(--fs-24); line-height: var(--lh-24); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.pred2-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-2); margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .pred2-dl dt { color: var(--text-secondary); }
 .pred2-dl dd { margin: 0; }
 .pred2-sub { margin: 0; }
@@ -69,7 +69,7 @@ th.pred2-c-ne, td.pred2-c-ne { text-align: center; }
 /* An NSWC-11 line's Conditions… (a covariate model takes conditions, not a quality factor). */
 .pred2-lines .pred2-cond { white-space: nowrap; }
 .pred2-lines .pred2-cond.is-needed { border-color: var(--warning-border); color: var(--warning-text); }
-.pred2-needs { color: var(--warning-text); font-size: var(--fs-12); white-space: nowrap; }
-.pred2-disclaimer { font-size: var(--fs-12); }
+.pred2-needs { color: var(--warning-text); font-size: var(--fs-12); line-height: var(--lh-12); white-space: nowrap; }
+.pred2-disclaimer { font-size: var(--fs-12); line-height: var(--lh-12); }
 .pred-q-cell { display: inline-flex; flex-direction: column; gap: var(--space-1); align-items: flex-end; max-width: 9rem; }
 .pred-q-cell button { white-space: normal; text-align: right; }

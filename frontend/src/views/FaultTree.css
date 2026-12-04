@@ -87,6 +87,7 @@
   padding: 0 var(--space-1-5);
   border-radius: var(--radius-full);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--bg-subtle);
@@ -104,6 +105,7 @@
   align-items: center;
   justify-content: center;
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-weight: 600;
   color: var(--bg-surface);
   background: var(--warning);
@@ -113,9 +115,9 @@
 /* The node's mark in the Panel's kind line: no outline-row margin. */
 .ft-side .pnl-kind .ft-mark { margin: 0; }
 .ft-panel .text-muted { margin: 0; }
-.ft-k { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-13); }
+.ft-k { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .ft-k .ctl { width: 72px; }
-.ft-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-13); }
+.ft-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-13); line-height: var(--lh-13); }
 .ft-plain { border: none; margin: 0; padding: 0; min-width: 0; }
 
 .ft-notes ul, .ft-todo ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-5); }

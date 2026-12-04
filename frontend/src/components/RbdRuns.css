@@ -20,12 +20,14 @@
 .rbd-runs-history {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .rbd-runs-filter select, .rbd-runs-filter .sel-trigger {
   min-height: 36px;
   max-width: 100%;
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 
 .rbd-runs-pick {
