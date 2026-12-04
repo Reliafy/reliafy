@@ -204,6 +204,9 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
   await expect(cards.locator(".mission-card").nth(1)).toContainText("Mission length: 10 flight hours");
   await expect(cards).toContainText("chance of completing a 10-flight-hour mission");
   await expect(page.locator(".mission-assumed")).toContainText("Operating time: 10 flight hours, no calendar needed");
+  // Small figures read plainly: no scientific notation and no range of "0–0".
+  await expect(cards).not.toContainText(/\de-\d/);
+  await expect(cards).not.toContainText("0–0");
   await expectHealthy(page, problems, { root: ".tx" });
   await shot(page, "sortie-operating-desktop");
   await rows.nth(2).getByRole("button", { name: "Cruise", exact: true }).click();

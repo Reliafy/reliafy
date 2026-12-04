@@ -10,7 +10,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { expectedTitle, formatExpected, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { unitInText } from "./unitText.js";
 import { rangeLevelText } from "../levels.js";
@@ -84,8 +84,8 @@ function CountsByYear({ forecast, st }) {
   const word = String(forecast.period_label || "periods").replace(/s$/, "");
   const horizon = `${forecast.periods} ${Number(forecast.periods) === 1 ? word : forecast.period_label}`;
   const level = rangeLevelText(forecast.interval_level);
-  const count = (b) => formatNumber(b.expected, { sig: 3 });
-  const countRange = (b) => rangeText(b, (v) => formatNumber(v, { sig: 3 }));
+  const count = (b) => formatExpected(b?.expected);
+  const countRange = (b) => rangeText(b, formatExpected);
   const cost = (b) => (b ? formatCost(b.expected, currency, { sig: 3 }) : "—");
   const costRange = (b) => (b ? rangeText(b, (v) => formatCost(v, currency, { sig: 3 })) : null);
   if (years.length < 2 && !priced) return null;
@@ -154,7 +154,7 @@ export default function FleetStrategyCard({ forecast }) {
   const priced = !!st.total.cost;
   const cost = (b) => (b ? formatCost(b.expected, currency, { sig: 3 }) : "—");
   const costRange = (b) => (b ? rangeText(b, (v) => formatCost(v, currency, { sig: 3 })) : null);
-  const count = (b) => formatNumber(b.expected, { sig: 3 });
+  const count = (b) => formatExpected(b?.expected);
   const q = firstPeriodsParts(st, forecast.period_label);
   const level = rangeLevelText(forecast.interval_level);
   const years = (st.yearly || []).filter((y) => y);
@@ -169,9 +169,9 @@ export default function FleetStrategyCard({ forecast }) {
       />
       <ResultSummary
         stats={[
-          age && { label: `Planned replacements, next ${horizon}`, value: `≈ ${count(st.total.planned)}` },
-          { label: `Failures, next ${horizon}`, value: `≈ ${count(st.total.failures)}` },
-          age && { label: "Parts", value: `≈ ${count(st.total.parts)}` },
+          age && { label: `Planned replacements, next ${horizon}`, value: formatExpected(st.total.planned?.expected, { approx: true }), title: expectedTitle(st.total.planned?.expected) },
+          { label: `Failures, next ${horizon}`, value: formatExpected(st.total.failures?.expected, { approx: true }), title: expectedTitle(st.total.failures?.expected) },
+          age && { label: "Parts", value: formatExpected(st.total.parts?.expected, { approx: true }), title: expectedTitle(st.total.parts?.expected) },
           priced && { label: "Cost", value: `≈ ${cost(st.total.cost)}`, hint: `${level}: ${costRange(st.total.cost)}` },
           !age && q && { label: `Parts, first ${q.periods} ${q.periods === 1 ? word : forecast.period_label}`,
                          value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },

@@ -75,6 +75,9 @@ test("the answers as labelled figures: the bound and the range saying which side
   assert.match(rangeShort({ lower: 0, upper: 0, p_any: 0.0233, runs: 2000 }), /missions with a failure: 2\.33%$/);
   assert.match(rangeShort({ lower: 0, upper: 0, p_any: 0, runs: 2000 }), /missions with a failure: 0 of 2,000$/);
   assert.equal(rangeShort({ lower: 1, upper: 4 }), "1–4 · 90% two-sided");
+  // A sortie mission's range of 0 to 0 : written once, never "0–0".
+  assert.equal(rangeShort({ lower: 0, upper: 0, p_any: 0, runs: 2000 }), "0 · 90% two-sided · missions with a failure: 0 of 2,000");
+  assert.doesNotMatch(rangeShort({ lower: 0, upper: 0, p_any: 0.0005, runs: 2000 }), /0–0/);
   assert.equal(calendarText({ start: "2026-12-01", end: "2026-12-15", clock: { text: "its own duty: 8 h a day, 5 days a week" } }),
     "1 Dec 2026 to about 15 Dec 2026 · its own duty: 8 h a day, 5 days a week");
 });

@@ -257,3 +257,56 @@ test("formatPercentDecimals: a set number of decimals, never rounding a chance t
   assert.equal(formatPercentDecimals(null), "—");
   assert.equal(formatPercentDecimals(NaN), "—");
 });
+
+test("formatExpected: small expected counts in plain figures, '< 0.0001' under it, never scientific", async () => {
+  const { formatExpected, expectedTitle } = await import("./format.js");
+  assert.equal(formatExpected(8.3e-6), "< 0.0001");
+  assert.equal(formatExpected(1e-6), "< 0.0001");
+  assert.equal(formatExpected(1e-12), "< 0.0001");
+  assert.equal(formatExpected(0.0001), "0.0001");
+  assert.equal(formatExpected(0.000834), "0.000834");
+  assert.equal(formatExpected(0.0123456), "0.0123");
+  assert.equal(formatExpected(4573.2), "4,570");
+  assert.equal(formatExpected(2.5e8), "250,000,000");
+  assert.equal(formatExpected(0), "0");
+  assert.equal(formatExpected(-0.25), "-0.25");
+  assert.equal(formatExpected(-1e-6), "> −0.0001");
+  assert.equal(formatExpected(null), "—");
+  assert.equal(formatExpected(NaN), "—");
+  assert.equal(formatExpected(Infinity), "—");
+  assert.equal(formatExpected(3.21, { approx: true }), "≈ 3.21");
+  assert.equal(formatExpected(1e-6, { approx: true }), "< 0.0001");
+  assert.equal(formatExpected(0, { approx: true }), "0");
+  // The exact value for the title, only when the figure is shortened.
+  assert.equal(expectedTitle(8.3e-6), "0.0000083");
+  assert.equal(expectedTitle(1e-12), "0.000000000001");
+  assert.equal(expectedTitle(0.5), undefined);
+  assert.equal(expectedTitle(0), undefined);
+  assert.equal(expectedTitle(null), undefined);
+});
+
+test("formatRange: two different ends never read the same, and never '0–0'", async () => {
+  const { formatRange, formatExpected, formatPlain } = await import("./format.js");
+  // Widened until the ends differ (formatNumber, formatPlain, formatExpected).
+  assert.equal(formatRange(0.012341, 0.012349), "0.01234–0.01235");
+  assert.equal(formatRange(1234.4, 1234.9, formatExpected), "1,234–1,235");
+  assert.equal(formatRange(0.000101, 0.000102, formatPlain), "0.000101–0.000102");
+  // Both ends under 0.0001: "< 0.0001" once; one end under it keeps both.
+  assert.equal(formatRange(1e-12, 8e-6, formatExpected), "< 0.0001");
+  assert.equal(formatRange(1e-6, 0.002, formatExpected), "< 0.0001–0.002");
+  // Equal ends (a range of whole counts from 0 to 0) are written once.
+  assert.equal(formatRange(0, 0), "0");
+  assert.equal(formatRange(2, 2, formatExpected), "2");
+  assert.equal(formatRange(0, 3, formatExpected), "0–3");
+  // A custom formatter isn't widened (it's told nothing about figures).
+  assert.equal(formatRange(1.001, 1.002, (n) => formatNumber(n, { sig: 2 })), "1");
+});
+
+test("formatBound: a two-sided range widened and written once like formatRange", async () => {
+  const { formatBound, formatExpected } = await import("./format.js");
+  assert.equal(formatBound(8.3e-6, { lower: 0, upper: 0 }, { fmt: formatExpected }), "0 · 90% two-sided");
+  assert.equal(formatBound(8.3e-6, { lower: 1e-7, upper: 9e-6 }, { fmt: formatExpected }), "< 0.0001 · 90% two-sided");
+  assert.equal(formatBound(0.01234, { lower: 0.012341, upper: 0.012349 }), "0.01234–0.01235 · 90% two-sided");
+  assert.equal(formatBound(5e-6, { lower: 1e-7, upper: 9e-6 }, { fmt: formatExpected, form: "sentence" }), "< 0.0001 (< 0.0001, 90% two-sided)");
+  assert.equal(formatBound(1200, { lower: 980, upper: 1450 }, { unit: "h", form: "bracket" }), "(980 to 1,450 h, 90% two-sided)");
+});

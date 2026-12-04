@@ -6,7 +6,7 @@ import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
 import { boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort } from "../missionSetup.js";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
-import { formatCount } from "../format.js";
+import { expectedTitle, formatCount, formatExpected } from "../format.js";
 import { intervalWords } from "../levels.js";
 import { ProLink } from "./ui/ProPrompt.jsx";
 
@@ -118,7 +118,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           <CardHeader title="Failures to expect" level={3} subtitle={failures?.expected != null ? lengthLine(answers.clock, length, unit) : failures?.note || ""} />
           {failures?.expected != null && (
             <p className="mission-figure">
-              <b>{fmt(failures.expected)}</b>
+              <b title={expectedTitle(failures.expected)}>{formatExpected(failures.expected)}</b>
               <span className="text-muted sm">
                 {failures.range ? rangeShort(failures.range) : "part failures, each replaced like new"}
               </span>

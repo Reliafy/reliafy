@@ -66,6 +66,35 @@ export function formatPlain(v, { sig = 3 } = {}) {
   return new Intl.NumberFormat("en-US", { maximumSignificantDigits: sig, maximumFractionDigits: 20 }).format(n);
 }
 
+// The smallest expected count or chance shown as a figure; anything above 0 and under it reads
+// "< 0.0001" (the exact value goes in the element's title: expectedTitle).
+export const SMALL_FLOOR = 0.0001;
+const SMALL_TEXT = "< 0.0001";
+
+// An expected count (failures, outages, repairs over a window) or a chance written as a decimal:
+// plain figures at any size, never scientific notation, and anything above 0 under 0.0001 as
+// "< 0.0001", never "8.3e-6" or a "0" that hides a real value. 0.000834 → "0.000834";
+// 0.0123 → "0.0123"; 4573.2 → "4,570"; 8.3e-6 → "< 0.0001"; 0 → "0". A negative value
+// (a difference) is written in plain figures, mirrored: −8.3e-6 → "> −0.0001".
+// ``approx`` writes "≈ " before a figure (an expected count: "≈ 3.2"), never before
+// "< 0.0001" or an exact 0.
+export function formatExpected(v, { sig = 3, approx = false } = {}) {
+  if (v == null || v === "") return MISSING;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return MISSING;
+  if (n === 0) return "0";
+  if (Math.abs(n) < SMALL_FLOOR) return n > 0 ? SMALL_TEXT : "> −0.0001";
+  return `${approx ? "≈ " : ""}${formatPlain(n, { sig })}`;
+}
+
+// The exact value behind a figure formatExpected shortened to "< 0.0001", for its title
+// ("0.0000083"); undefined when the figure is shown as it is.
+export function expectedTitle(v, { sig = 3 } = {}) {
+  const n = Number(v);
+  if (v == null || v === "" || !Number.isFinite(n) || n === 0 || Math.abs(n) >= SMALL_FLOOR) return undefined;
+  return formatPlain(n, { sig });
+}
+
 // A number for reading, with very small or large values as "5.16 × 10⁻²⁶"
 // rather than "5.16e-26" (formatNumber's compact form).
 const SUPERSCRIPT = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
@@ -204,10 +233,27 @@ const withUnit = (s, unit) => (unit ? `${s} ${s === "1" ? singularUnit(unit) : u
 // A range between two numbers: (980, 1450) → "980–1,450". Either end negative
 // reads "−5 to 3" so the dash can't be taken for a minus. "—" if either end is
 // missing or not finite. `fmt` formats each end (formatNumber by default).
+//
+// Two different ends never read the same: with formatNumber, formatPlain or formatExpected
+// the figures go up (to 6) until they differ ((0.012341, 0.012349) → "0.01234–0.01235", not
+// "0.0123–0.0123"). Ends that still read the same are written once: two ends both under 0.0001
+// read "< 0.0001", and a range of whole counts from 0 to 0 reads "0" (never "0–0").
+const WIDENS = new Set([formatNumber, formatPlain, formatExpected]);
+function rangeEnds(lo, hi, fmt) {
+  let a = boundPart(lo, fmt);
+  let b = boundPart(hi, fmt);
+  if (a == null || b == null || a !== b || !WIDENS.has(fmt)) return [a, b];
+  if (typeof lo === "string" || typeof hi === "string" || Number(lo) === Number(hi)) return [a, b];
+  for (let sig = 4; sig <= 6 && a === b; sig += 1) {
+    a = boundPart(lo, (n) => fmt(n, { sig }));
+    b = boundPart(hi, (n) => fmt(n, { sig }));
+  }
+  return [a, b];
+}
 export function formatRange(lo, hi, fmt = formatNumber) {
-  const a = boundPart(lo, fmt);
-  const b = boundPart(hi, fmt);
+  const [a, b] = rangeEnds(lo, hi, fmt);
   if (a == null || b == null) return MISSING;
+  if (a === b) return a;
   return /^[-−]/.test(a) || /^[-−]/.test(b) ? `${a} to ${b}` : `${a}–${b}`;
 }
 
@@ -245,8 +291,8 @@ function levelText(level) {
 export function formatBound(value, { lower = null, upper = null } = {}, { side = "two", level, unit = "", form = "row", fmt = formatNumber, credible = false } = {}) {
   const pct = levelText(level);
   const kind = credible ? " credible" : "";
-  const lo = boundPart(lower, fmt);
-  const hi = boundPart(upper, fmt);
+  // Both ends of a two-sided interval together, so they're widened until they differ (formatRange).
+  const [lo, hi] = side === "two" ? rangeEnds(lower, upper, fmt) : [boundPart(lower, fmt), boundPart(upper, fmt)];
   if (form === "sentence" || form === "bracket") {
     const v = form === "sentence" ? boundPart(value, fmt) : "";
     if (v == null) return MISSING;
@@ -256,12 +302,12 @@ export function formatBound(value, { lower = null, upper = null } = {}, { side =
     let inner = null;
     if (side === "lower") inner = lo != null ? `at least ${u(lo)}, ${pct} one-sided${kind}` : null;
     else if (side === "upper") inner = hi != null ? `at most ${u(hi)}, ${pct} one-sided${kind}` : null;
-    else inner = lo != null && hi != null ? `${lo} to ${u(hi)}, ${pct} two-sided${kind}` : null;
+    else inner = lo != null && hi != null ? `${lo === hi ? u(lo) : `${lo} to ${u(hi)}`}, ${pct} two-sided${kind}` : null;
     if (form === "bracket") return inner ? `(${inner})` : "";
     return inner ? `${head} (${inner})` : head;
   }
   if (side === "lower") return lo != null ? `≥ ${withUnit(lo, unit)} · ${pct} one-sided${kind}` : "";
   if (side === "upper") return hi != null ? `≤ ${withUnit(hi, unit)} · ${pct} one-sided${kind}` : "";
   if (lo == null || hi == null) return "";
-  return `${withUnit(formatRange(lo, hi, fmt), unit)} · ${pct} two-sided${kind}`;
+  return `${withUnit(formatRange(lo, hi, (t) => t), unit)} · ${pct} two-sided${kind}`;
 }

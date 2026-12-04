@@ -2,7 +2,7 @@
 // of a failure within a time ahead and the time to its next failure, from the
 // server's answer (backend.recurrent.next_failure, the same numbers as the
 // analyse next_failure tool). Each line is { label, value, bound?, title? }.
-import { formatBound, formatNumber } from "./format.js";
+import { expectedTitle, formatBound, formatExpected, formatNumber } from "./format.js";
 
 // A chance as a percentage with enough figures to read a small one
 // ("1.16%", "98.8%", "99.96%").
@@ -35,7 +35,7 @@ export function nextFailureLines(res, unit = "") {
       bound: chanceBound("lower", up != null ? 1 - up : null),
     });
     if (w.expected_failures != null) {
-      lines.push({ label: "Expected failures in that time", value: formatNumber(w.expected_failures, { sig: 4 }) });
+      lines.push({ label: "Expected failures in that time", value: formatExpected(w.expected_failures, { sig: 4 }), title: expectedTitle(w.expected_failures, { sig: 4 }) });
     }
   }
   const med = (res.quantiles || []).find((q) => q.q === 0.5);

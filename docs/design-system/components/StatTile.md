@@ -4,7 +4,7 @@ One key figure: a short label, the value (with its unit and bound) and an option
 
 ## Props
 
-`label` ("B10 life", "Optimal replacement age"), `value` (already formatted through `format.js`, unit included), `hint` (optional, one line: a bound worded by the README's bound rule, or the basis), `tone` (optional: "good" | "caveat" | "bad", always with its ✓ ! ✕), `className`. Value in the `heading` style with tabular numerals; label in `caption`; several tiles share one hairline-divided strip (`.stats`), at most four together.
+`label` ("B10 life", "Optimal replacement age"), `value` (already formatted through `format.js`, unit included), `hint` (optional, one line: a bound worded by the README's bound rule, or the basis), `title` (optional: the exact value when the shown one is shortened, such as "< 0.0001" from `formatExpected`, given by `expectedTitle`), `tone` (optional: "good" | "caveat" | "bad", always with its ✓ ! ✕), `className`. Value in the `heading` style with tabular numerals; label in `caption`; several tiles share one hairline-divided strip (`.stats`), at most four together.
 
 - The label names the quantity; the value is a number with its unit, or a factual state ("Run to failure", "Not met"). Never a verdict ("Improving", "Deteriorating", "stands out") or advice.
 - `tone` only for a test against a target the user set (met ✓ / not met ✕) or a figure that rests on a placeholder (!). Never to say a number is good or bad on its own.

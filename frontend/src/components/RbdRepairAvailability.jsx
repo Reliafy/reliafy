@@ -5,7 +5,7 @@ import { isNetwork, reliabilityPercent } from "../rbdMission.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatExpected, formatNumber, formatPercent } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { repairSpecFromMean, typedRepairs } from "../rbdRepairAvailability.js";
 import "./RbdMission.css";
@@ -134,7 +134,7 @@ function AvailabilityAnswer({ result, graph }) {
     lead.period_availability != null ? { label: `Over ${period}`, value: pct(lead.period_availability) } : null,
     { label: "In the long run", value: pct(lead.steady_state) },
     down ? { label: "Down over the period", value: down,
-             hint: lead.expected_failures != null ? `${formatNumber(lead.expected_failures, { sig: 3 })} system failures expected` : undefined } : null,
+             hint: lead.expected_failures != null ? `${formatExpected(lead.expected_failures)} system failures expected` : undefined } : null,
     result.achieved && result.inherent
       ? { label: "Repairs alone", value: pct(result.inherent.period_availability ?? result.inherent.steady_state), hint: "Inherent: no planned work" }
       : null,
