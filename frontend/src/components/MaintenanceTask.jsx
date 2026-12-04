@@ -371,7 +371,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const sub = adding ? null : rcm ? (
     <>
       From RCM: {(task.failure_modes || []).map((m) => m.text).join(", ") || "its decision"} · {kindLabel(task.outcome)} ·{" "}
-      <Link to={rcmPath} className="mt-rcm-link">Open in RCM ›</Link>
+      <Link to={rcmPath} className="link quiet mt-rcm-link">Open in RCM ›</Link>
     </>
   ) : resp ? `Failure mode: ${respModeName}` : fromText({ ...task, modes: task.failure_modes });
   const replaceField = task && task.subject?.kind === "position" && !task.on_event && !resp ? {
@@ -576,7 +576,7 @@ function RcmBasis({ modeId, task, to }) {
   return (
     <p className="field-help mt-basis" role="note">
       <strong>Interval based on:</strong> {line.text}{" "}
-      <Link to={to} className="mt-rcm-link">{line.worked ? "Change in RCM ›" : "Work it out in RCM ›"}</Link>
+      <Link to={to} className="link quiet mt-rcm-link">{line.worked ? "Change in RCM ›" : "Work it out in RCM ›"}</Link>
     </p>
   );
 }

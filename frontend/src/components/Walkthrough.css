@@ -81,12 +81,6 @@ button.link.wt-launch {
   display: inline;
   text-align: left;
 }
-.first-run-more button.link.wt-launch {
-  text-decoration: none;
-}
-.first-run-more button.link.wt-launch:hover {
-  text-decoration: underline;
-}
 
 /* Room at the end of the page, so the last control can scroll up above the
    bottom sheet. */

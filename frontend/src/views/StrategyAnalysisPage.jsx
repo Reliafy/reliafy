@@ -110,7 +110,7 @@ function AnalysisInputs({ doc, currency }) {
       <ResultDetails summary="What this was worked out from" rows={rows} open />
       {reopen && (
         <div className="analysis-inputs-actions">
-          <Link className="evidence-link" to={reopen.to}>{reopen.label} →</Link>
+          <Link className="link quiet" to={reopen.to}>{reopen.label} →</Link>
         </div>
       )}
     </section>

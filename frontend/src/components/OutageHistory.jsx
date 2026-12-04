@@ -180,7 +180,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
             {preview ? "Check again" : "Read columns"}
           </button>
           {onCancel && (
-            <button type="button" className="linkish" onClick={onCancel}>Cancel</button>
+            <button type="button" className="link" onClick={onCancel}>Cancel</button>
           )}
         </div>
       </div>
@@ -422,7 +422,7 @@ function OutageTable({ history }) {
         </table>
       </ScrollCue>
       {history.outages.length > rows.length && (
-        <button type="button" className="linkish" onClick={() => setAll(true)}>
+        <button type="button" className="link" onClick={() => setAll(true)}>
           Show all {history.outages.length} outages
         </button>
       )}

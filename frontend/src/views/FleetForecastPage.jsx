@@ -383,7 +383,7 @@ export default function FleetForecastPage() {
         meta={
           <span data-wt="fleet-model">
             Against{" "}
-            <Link to={modelUrl} className="evidence-link">
+            <Link to={modelUrl} className="link">
               {forecast.model_name || "the linked model"}
             </Link>
             {forecast.model_kind === "alt" ? " (ALT)" : forecast.model_kind === "regression" ? " (regression)" : ""}

@@ -128,7 +128,7 @@ export default function HelpButton({ openSlug = null }) {
                 <>
                   <ReferenceEntry entry={entry} />
                   <p className="mt-4">
-                    <a className="guide-full-link"
+                    <a className="link quiet sm"
                        href={publicUrl(`/reference/${entry.family.id}#${entry.id}`)}
                        target="_blank" rel="noreferrer">
                       All {entry.family.title.toLowerCase()} ↗
@@ -139,7 +139,7 @@ export default function HelpButton({ openSlug = null }) {
                 <>
                   <GuideBody guide={guide} compact />
                   <p className="mt-4">
-                    <a className="guide-full-link" href={publicUrl(`/guides/${guide.slug}`)} target="_blank" rel="noreferrer">
+                    <a className="link quiet sm" href={publicUrl(`/guides/${guide.slug}`)} target="_blank" rel="noreferrer">
                       Open the full guide ↗
                     </a>
                   </p>

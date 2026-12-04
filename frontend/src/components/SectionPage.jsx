@@ -84,9 +84,9 @@ export function SectionStarter({ icon, title, body, terms, to, state, onClick, c
         {terms && <small className="sif-card-terms text-muted xs">{terms}</small>}
       </div>
       {to ? (
-        <Link className="sif-card-cta" to={to} state={state} onClick={onClick}>{cta} →</Link>
+        <Link className="link quiet sm sif-card-cta" to={to} state={state} onClick={onClick}>{cta} →</Link>
       ) : (
-        <button type="button" className="link sif-card-cta" onClick={onClick}>{cta} →</button>
+        <button type="button" className="link quiet sm sif-card-cta" onClick={onClick}>{cta} →</button>
       )}
     </div>
   );
@@ -149,7 +149,7 @@ export function SectionList({
                 {t}
               </button>
             ))}
-            {on.length > 0 && <button type="button" className="linkish" onClick={() => setOn([])}>Clear</button>}
+            {on.length > 0 && <button type="button" className="link" onClick={() => setOn([])}>Clear</button>}
           </div>
         )}
         <span className="grow" />

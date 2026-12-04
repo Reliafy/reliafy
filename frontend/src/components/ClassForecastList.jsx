@@ -71,7 +71,7 @@ export default function ClassForecastList() {
 
   return (
     <Panel mode="inline" className="home-panel" title="Position classes" headingLevel={2}
-           aside={linked && <Link className="home-panel-all" to={classesPath()}>All classes →</Link>}>
+           aside={linked && <Link className="link quiet sm home-panel-all" to={classesPath()}>All classes →</Link>}>
       <Panel.Section label="Position classes">
         {classes === null ? (
           <Loading card />
@@ -97,7 +97,7 @@ export default function ClassForecastList() {
                       aria-current={(c.class_key || c.position_class) === open ? "true" : undefined}
                       onClick={() => setOpen(c.class_key || c.position_class)}>
                     <td>
-                      <button type="button" className="link lib-name" aria-expanded={(c.class_key || c.position_class) === open}
+                      <button type="button" className="link quiet lib-name" aria-expanded={(c.class_key || c.position_class) === open}
                               onClick={(e) => { e.stopPropagation(); setOpen(c.class_key || c.position_class); }}>
                         {c.position_class}
                       </button>

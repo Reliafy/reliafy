@@ -72,7 +72,7 @@ export default function WhatChangedPanel({ data: given }) {
     <section className="wc-panel" aria-labelledby="wc-title">
       <div className="recent-models-head">
         <h2 id="wc-title">What changed</h2>
-        <Link to="/changes">See all changes →</Link>
+        <Link className="link quiet sm" to="/changes">See all changes →</Link>
       </div>
       <div className="wc-card">
         <ChangesSentence sentence={data.sentence} />

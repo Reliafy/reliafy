@@ -12,7 +12,7 @@ export { rowMenuItems, rowOpen };
 // here, so the row's own click handler doesn't navigate a second time.
 export function RowLink({ to, children, className = "", ...rest }) {
   return (
-    <Link {...rest} className={`lib-link ${className}`.trim()} to={to} onClick={(e) => e.stopPropagation()}>
+    <Link {...rest} className={`lib-name ${className}`.trim()} to={to} onClick={(e) => e.stopPropagation()}>
       {children}
     </Link>
   );

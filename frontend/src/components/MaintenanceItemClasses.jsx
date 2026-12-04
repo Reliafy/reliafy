@@ -257,7 +257,7 @@ export function PartKindModal({ part, kinds, onClose, onDone }) {
 // A class's line in the tree: its name (picks it), code, level and counts.
 const classRow = (onSelect) => (node, { primary }) => (
   <>
-    <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
+    <button {...primary} type="button" className="link quiet nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
     {node.code && <span className="maint-badge">{node.code}</span>}
     {node.level && <span className="text-muted">{node.level}</span>}
     <span className="text-muted">

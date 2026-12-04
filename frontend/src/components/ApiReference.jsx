@@ -124,8 +124,8 @@ function ClientDocs() {
       <p className="text-muted">
         <code>reliafy-client</code> is the Python client for the API, and it installs the{" "}
         <code>reliafy</code> command line too. Pure standard library, no dependencies; you bring{" "}
-        <a className="evidence-link" href="https://github.com/derrynknife/SurPyval" target="_blank" rel="noreferrer">SurPyval</a>{" "}
-        (<a className="evidence-link" href="https://surpyval.readthedocs.io/en/latest/" target="_blank" rel="noreferrer">docs</a>)
+        <a className="link" href="https://github.com/derrynknife/SurPyval" target="_blank" rel="noreferrer">SurPyval</a>{" "}
+        (<a className="link" href="https://surpyval.readthedocs.io/en/latest/" target="_blank" rel="noreferrer">docs</a>)
         for your own fits.
       </p>
 
@@ -350,7 +350,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
 
       <ul className="api-list text-muted sm">
         <li>Errors raise <code>reliafy.ReliafyError</code>; reads/writes are scoped to your own data.</li>
-        <li>Full request and response field tables are on <Link className="evidence-link" to={apiDocsPath("v1-routes")}>Original routes and ingest</Link>.</li>
+        <li>Full request and response field tables are on <Link className="link" to={apiDocsPath("v1-routes")}>Original routes and ingest</Link>.</li>
       </ul>
     </div>
   );
@@ -363,7 +363,7 @@ function HttpDocs({ base }) {
       <p className="text-muted">
         <b>Still supported.</b> The nine original routes below and the ingest routes keep working
         exactly as before, with the same token and scopes. For anything new, use{" "}
-        <Link className="evidence-link" to={apiDocsPath("tools")}>the tools API</Link>: it covers all of these and much more.
+        <Link className="link" to={apiDocsPath("tools")}>the tools API</Link>: it covers all of these and much more.
       </p>
       <ul className="api-list text-muted sm">
         <li>Bodies are JSON; the ingest routes also take raw CSV (<code>Content-Type: text/csv</code>).</li>
@@ -716,7 +716,7 @@ function Overview({ base }) {
       <h3>1. Create a token</h3>
       <p className="text-muted">
         Sign in, open <b>Settings → API access</b> and create a personal token (<code>rlf_…</code>).
-        Send it on every request. Scopes, limits and errors: <Link className="evidence-link" to={apiDocsPath("authentication")}>Tokens and errors</Link>.
+        Send it on every request. Scopes, limits and errors: <Link className="link" to={apiDocsPath("authentication")}>Tokens and errors</Link>.
       </p>
       <Code>{`Authorization: Bearer rlf_your_token_here`}</Code>
 
@@ -840,9 +840,9 @@ function ToolsApi({ base }) {
         desc="An OpenAPI 3.1 spec of every tool action with its full argument schema: the complete, always-current reference. Without a token it covers the core tools; with one, everything that account may call. Generate a client from it, or import it into Postman or similar."
       />
       <p className="text-muted">
-        <a className="evidence-link" href={specUrl} target="_blank" rel="noreferrer">Open the OpenAPI spec</a>
+        <a className="link" href={specUrl} target="_blank" rel="noreferrer">Open the OpenAPI spec</a>
         {" · "}
-        <Link className="evidence-link" to={apiDocsPath("examples")}>Worked examples</Link>
+        <Link className="link" to={apiDocsPath("examples")}>Worked examples</Link>
       </p>
 
       <h3 id="jobs">Long-running calculations</h3>
@@ -868,7 +868,7 @@ function LiveToolList({ specUrl }) {
   const fallback = (
     <p className="text-muted">
       The full list of tools, actions and arguments is in the{" "}
-      <a className="evidence-link" href={specUrl} target="_blank" rel="noreferrer">OpenAPI spec</a>,
+      <a className="link" href={specUrl} target="_blank" rel="noreferrer">OpenAPI spec</a>,
       and <code>GET /api/v1/tools</code> (or <code>reliafy tools</code>) lists what your token may call.
     </p>
   );
@@ -941,10 +941,10 @@ function Examples({ base }) {
       ))}
       <p className="text-muted">
         The Python lines use <code>rf = Client()</code> from <code>reliafy-client</code> (see{" "}
-        <Link className="evidence-link" to={apiDocsPath("python")}>the Python client</Link>). The same calls from{" "}
-        <Link className="evidence-link" to={apiDocsPath("cli")}>the command line</Link>:{" "}
+        <Link className="link" to={apiDocsPath("python")}>the Python client</Link>). The same calls from{" "}
+        <Link className="link" to={apiDocsPath("cli")}>the command line</Link>:{" "}
         <code>reliafy analyse fit --distribution weibull …</code>. A long job, such as a
-        simulation, is polled as in <Link className="evidence-link" to={`${apiDocsPath("tools")}#jobs`}>long-running calculations</Link>.
+        simulation, is polled as in <Link className="link" to={`${apiDocsPath("tools")}#jobs`}>long-running calculations</Link>.
       </p>
     </div>
   );
@@ -990,7 +990,7 @@ reliafy photo unlink PHOTO_ID --from LOCATION_ID`}
       <p className="text-muted">
         From Python: <code>rf.upload_dataset</code>, <code>rf.import_rbd</code>,{" "}
         <code>rf.import_excel</code>, <code>rf.add_photo</code> and <code>rf.add_document</code> (see{" "}
-        <Link className="evidence-link" to={`${apiDocsPath("python")}#files`}>the Python client</Link>).
+        <Link className="link" to={`${apiDocsPath("python")}#files`}>the Python client</Link>).
       </p>
     </div>
   );
@@ -1223,7 +1223,7 @@ function McpDocs({ tokenNote }) {
   -H "Content-Type: application/octet-stream" \\
   "${base}/api/uploads/UPLOAD_ID?t=TOKEN"`}</Code>
         <ul className="api-list text-muted sm">
-          <li>The link works once, expires after 15 minutes and takes at most 30 MB. Its answer, errors and privacy: <Link className="evidence-link" to={apiDocsPath("files")}>Files and photos</Link>.</li>
+          <li>The link works once, expires after 15 minutes and takes at most 30 MB. Its answer, errors and privacy: <Link className="link" to={apiDocsPath("files")}>Files and photos</Link>.</li>
           <li>The upload URL points straight at Reliafy’s app service, which is fastest. Some sandboxes and corporate proxies refuse that host (for example <code>CONNECT tunnel failed, response 403</code>). For those, <code>change upload_create</code> also returns <code>url_fallback</code> (with a ready <code>curl_fallback</code>): the same link on reliafy.com. Send the same PUT there once. It’s slower for large files. A PUT that a proxy refused never reached Reliafy, so the link is still unused.</li>
           <li>If Claude’s environment can’t reach either URL (no network), small text files (up to 200 KB) can be pasted instead — CSV into <code>change dataset_upload</code> or <code>change rbd_upload_outage_log</code>, Open-PSA or Galileo text into <code>change import_rbd</code>. Other files of up to a few hundred KB (an Excel workbook, a BlockSim project) can go through the MCP connection itself with <code>change upload_send_part</code>: base64 parts into the same upload, checked against the file’s SHA-256. An FMEA / RCM worksheet goes onto a position’s RCM with <code>change import_excel</code> (target <code>rcm</code> and a <code>position_id</code>). Anything larger is uploaded in the app.</li>
         </ul>

@@ -93,7 +93,7 @@ function PlanCard() {
             {plan !== "pro" && !data.admin && (
               <ProLink look="secondary" />
             )}
-            <Link className="evidence-link" to="/billing">Usage, limits and billing</Link>
+            <Link className="link quiet" to="/billing">Usage, limits and billing</Link>
           </div>
         </>
       )}

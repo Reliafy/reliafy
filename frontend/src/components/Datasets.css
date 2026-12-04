@@ -163,7 +163,7 @@
 .ds-tags .chip { font-size: var(--fs-12); line-height: var(--lh-12); padding: 1px var(--space-1-5); white-space: nowrap; }
 .section-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-left: var(--space-3); }
 .section-tags .chip { font-size: var(--fs-12); line-height: var(--lh-12); padding: 1px var(--space-2); }
-.section-tags .linkish { font-size: var(--fs-12); }
+.section-tags .link { font-size: var(--fs-12); line-height: var(--lh-12); }
 /* The breakdown after a dataset's first two facts wraps beneath them, so one
    long summary (interval data) can't stretch the column and push the page
    sideways. */

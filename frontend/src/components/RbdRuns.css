@@ -8,15 +8,6 @@
   gap: var(--space-1) var(--space-3);
   font-variant-numeric: tabular-nums;
 }
-.rbd-run-quote a,
-.rbd-runs-history a {
-  color: var(--accent-text);
-  text-decoration: none;
-}
-.rbd-run-quote a:hover,
-.rbd-runs-history a:hover {
-  text-decoration: underline;
-}
 .rbd-runs-history {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-13);
@@ -58,7 +49,4 @@
 /* How long runs are kept: one quiet line under the list. */
 .rbd-runs-kept {
   margin: var(--space-3) 0 0;
-}
-.rbd-runs-kept a {
-  color: var(--accent-text);
 }

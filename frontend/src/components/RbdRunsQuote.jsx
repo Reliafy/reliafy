@@ -31,7 +31,7 @@ export default function RbdRunsQuote({ graph, tMax = null, quick = false, curren
           {quote.text.charAt(0).toUpperCase() + quote.text.slice(1)}
         </span>
       )}
-      {rbdId && <Link to={runsPath(rbdId)}>Run history</Link>}
+      {rbdId && <Link className="link quiet" to={runsPath(rbdId)}>Run history</Link>}
     </span>
   );
 }

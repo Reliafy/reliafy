@@ -84,7 +84,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
             <tbody>
               {f.rows.map((r) => (
                 <tr key={r.position.id}>
-                  <td><button type="button" className="link cf-pos" title="Show this position in the tree"
+                  <td><button type="button" className="link quiet cf-pos" title="Show this position in the tree"
                               onClick={() => onSelect?.(r.position.id)}>{r.position.name || "(no name)"}</button></td>
                   <td className="text-muted sm">{r.label}</td>
                   <td>{r.item?.name || "—"}</td>
