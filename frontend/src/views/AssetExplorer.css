@@ -119,11 +119,8 @@
   align-items: center;
   gap: var(--space-1-5);
   padding: 0 var(--space-2) 0 var(--space-6); /* under the top-level names */
-  border: none;
   border-radius: 0;
-  background: transparent;
   color: var(--text-secondary);
-  box-shadow: none;
   font-size: var(--fs-13);
   line-height: var(--lh-13);
   font-weight: 500;

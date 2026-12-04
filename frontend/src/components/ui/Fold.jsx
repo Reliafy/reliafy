@@ -18,7 +18,7 @@ export const Fold = forwardRef(function Fold({ title, summary = "", open: contro
   const toggle = () => (onToggle ? onToggle(!open) : setOwn((o) => !o));
   return (
     <div ref={ref} id={id} className={"fold" + (open ? " is-open" : "") + (className ? ` ${className}` : "")}>
-      <button type="button" className="fold-head" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+      <button type="button" className="plain fold-head" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
         <span className="fold-mark" aria-hidden="true">›</span>
         <span className="fold-title">{title}</span>
         {!open && summary ? <span className="fold-sum">{summary}</span> : null}

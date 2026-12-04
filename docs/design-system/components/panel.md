@@ -36,7 +36,7 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 - `compact`, `className`, `bodyClassName`, `busy`.
 - `locked`: a form in the panel is saving, so × (‹ Back on a sheet) is greyed and Esc doesn't close it. `PanelHead` takes it as `closeDisabled`.
 
-`Panel.Section` takes `Section`'s props (`title`, `count`, `action`, `tip`, `aside`, `label`, `id`, `headingLevel`) plus `summary` (said while folded), `fold` (default on), `defaultOpen` (default open), and `open` / `onToggle` to control it. With no `title` it's a plain card, for a body with its own structure.
+`Panel.Section` takes `Section`'s props (`title`, `count`, `action`, `tip`, `aside`, `label`, `id`, `headingLevel`) plus `summary` (said while folded), `fold` (default on), `defaultOpen` (default open), and `open` / `onToggle` to control it. With no `title` it's a plain card, for a body with its own structure. Its `tip` is the shared `Tip` (`Tip.md`): the same "?" disc and help line as `Section`'s.
 
 `Panel.Facts` and `Panel.Fact` are the key-fact rows on their own, for a section that holds figures (an FME(C)A position's item criticality).
 

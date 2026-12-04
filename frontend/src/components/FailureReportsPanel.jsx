@@ -110,7 +110,7 @@ function Row({ r, scopeKind, onOpen }) {
   const sub = [unit, where, r.item?.name, r.failure_mode?.text].filter(Boolean).join(" · ");
   return (
     <li>
-      <button type="button" className="fr-row" onClick={() => onOpen(r.id)}>
+      <button type="button" className="plain fr-row" onClick={() => onOpen(r.id)}>
         <span className="fr-label">{r.label}</span>
         <span className="fr-title">{r.title}</span>
         <span className="fr-sub text-muted sm">{sub || "At this position"}</span>

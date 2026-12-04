@@ -57,8 +57,8 @@
 .ptp input { width: 100%; }
 .ptp-chosen { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
 .ptp-name {
-  flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: 0; padding: var(--space-1) 0;
-  color: var(--text); font: inherit; font-size: var(--fs-14); cursor: pointer; overflow-wrap: anywhere;
+  flex: 1 1 auto; min-width: 0; text-align: left; padding: var(--space-1) 0;
+  color: var(--text); font-size: var(--fs-14); cursor: pointer; overflow-wrap: anywhere;
 }
 .ptp-name:hover { color: var(--accent-text); text-decoration: underline; }
 .ptp-clear {

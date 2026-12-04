@@ -16,6 +16,8 @@ import { choiceStep, choiceTabStop } from "../../choiceChips.js";
 //   disabled  true, or a sentence saying why: the control stays on show, greyed,
 //             with the chosen option marked, and refuses every choice
 //   fill      equal-width segments across the full width (opt-in)
+//   stack     one option per row, full width: for a column too narrow for the
+//             options on one line (a side rail), so no option's words wrap
 //   size      "sm" for the compact size used inside cards and toolbars
 export default function SegmentedControl({
   options,
@@ -25,6 +27,7 @@ export default function SegmentedControl({
   showLabel = false,
   size,
   fill = false,
+  stack = false,
   iconOnly = false,
   disabled = false,
   className,
@@ -49,7 +52,7 @@ export default function SegmentedControl({
   const group = (
     <div
       ref={box}
-      className={"seg" + (size === "sm" ? " seg-sm" : "") + (fill ? " seg-fill" : "") + (iconOnly ? " seg-icons" : "")
+      className={"seg" + (size === "sm" ? " seg-sm" : "") + (fill ? " seg-fill" : "") + (stack ? " seg-stack" : "") + (iconOnly ? " seg-icons" : "")
         + (locked ? " seg-locked" : "") + (className ? " " + className : "")}
       role="radiogroup"
       aria-label={label}

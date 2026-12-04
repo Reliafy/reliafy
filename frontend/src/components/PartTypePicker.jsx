@@ -144,7 +144,7 @@ export default function PartTypePicker({ value, onChange, onUseRate = null, labe
   if (value && !open) {
     return (
       <div className="ptp ptp-chosen">
-        <button type="button" className="ptp-name" title={`${value.name} (click to change)`} onClick={() => setOpen(true)}
+        <button type="button" className="plain ptp-name" title={`${value.name} (click to change)`} onClick={() => setOpen(true)}
                 aria-label={`${label}: ${value.name}. Change it`}>
           {value.name}
         </button>

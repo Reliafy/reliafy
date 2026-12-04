@@ -102,19 +102,13 @@
   gap: var(--space-1);
   min-height: 0;
   height: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
   color: var(--text);
-  font: inherit;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 
 .reg-list .reg-disclose:hover {
-  background: none;
   color: var(--accent-text);
 }
 

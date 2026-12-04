@@ -1,5 +1,6 @@
 import { Fragment, useId, useState } from "react";
 import MoreMenu from "./ui/MoreMenu.jsx";
+import { TipButton, TipText, useTip } from "./ui/Tip.jsx";
 import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
 import { ESC_FIELDS, escapeAction, panelTools, sectionSummary, visibleFacts } from "./panel.js";
 import "./Panel.css";
@@ -149,9 +150,8 @@ export function PanelSection({
   headingLevel = 3, fold = true, defaultOpen = true, open: controlled, onToggle, className, bodyClassName, children,
 }) {
   const [own, setOwn] = useState(defaultOpen);
-  const [tipOpen, setTipOpen] = useState(false);
+  const tipState = useTip();
   const bodyId = useId();
-  const tipId = useId();
   if (title == null) {
     return <div id={id} className={cx("pnl-sec pnl-sec-bare", className)} aria-label={label}>{children}</div>;
   }
@@ -176,10 +176,7 @@ export function PanelSection({
           {count != null && <span className="pnl-count">{count}</span>}
           {said && <span className="pnl-sec-sum text-muted xs">{said}</span>}
         </div>
-        {tip && (
-          <button type="button" className="ghost sm pnl-sec-tip" aria-expanded={tipOpen} aria-controls={tipId}
-                  aria-label={`About ${String(title).toLowerCase()}`} title={tip} onClick={() => setTipOpen((o) => !o)}>?</button>
-        )}
+        {tip && <TipButton tip={tip} about={title} state={tipState} />}
         {aside}
         {action && (
           <button ref={action.ref} type="button" className="ghost sm pnl-sec-act" disabled={action.disabled}
@@ -188,7 +185,7 @@ export function PanelSection({
           </button>
         )}
       </div>
-      {tip && tipOpen && <p id={tipId} className="field-help pnl-sec-tiptext">{tip}</p>}
+      {tip && <TipText tip={tip} state={tipState} className="pnl-sec-tiptext" />}
       {open && <div id={bodyId} className={cx("pnl-sec-body", bodyClassName)}>{children}</div>}
     </section>
   );

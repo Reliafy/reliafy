@@ -14,6 +14,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 3. **Errors and empty states** (2, 4).
 4. **Fields and tables** (1, 3).
 5. **Then the rest**, in the order below.
+6. **The December 2026 review's jobs** (27–38, the frame round the pages: phone faults, the page header, list pages, links, upgrade prompts, text, cards, hover-only reasons, tabs, swatches, breakpoints, buttons), each marked with the branch building it or "queued".
 
 ## Detail panels and card sections: `done`
 
@@ -43,18 +44,18 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Not moved:** about 115 standalone `field-error` lines outside `Field` (already the one error-text look, the class InlineError renders); they can move to `<InlineError>` as files are touched.
 - **Size:** medium.
 
-### 3. Tables: `in progress` (priority 4)
+### 3. Tables: `done` (priority 4; the RCM study worksheet's treegrid moves with role 9)
 
 - **Use:** the one table look, taken from the Explorer's tree table (Derryn, 2 Dec 2026: the reference; it doesn't change): `table` (a record table) and `table table-numbers` (figures: the label left, every other column right with tabular digits), `table-compact` for a small table in a panel, `table-sticky`, the column modifiers `num` and `lbl`, the rows `is-clickable`, `is-selected` (or `aria-current`) and `is-highlighted`, `th-unit` and the `table-scroll` wrapper. All in `frontend/src/table.css`, guideline [`components/Table.md`](components/Table.md). The tree table's own rules read the same `--table-*` variables, so there is one source (its screenshots before and after are pixel-identical). A tree with columns stays `TreeTable`.
 - **Stage 1, done (December 2026):** the base styles `lib-table` (84 uses), `calc-table` (51), `mini-table` (47), `ml-params` (6) and `preview-table` (3) are on the shared classes and their CSS is gone, with the clickable row `lib-row` (now `is-clickable`), `selected-row`, `demo-selected`, `maint-plain-row`, the `calc-row-label` cell's flex rule and the dead `coef-table` and `gof-table` rules. Numbers tables put their label column left (`calc-table` right-aligned it); a `mini-table` whose cells already marked `num` became a record table, the rest numbers tables.
 - **Guard:** `frontend/src/components/tableGuard.test.js` fails on the retired classes in a component or a stylesheet, and on a new one-off table class (any `*-table` class, or a `<table>`'s own class); `tableGuard.baseline.json` counts the one-offs left, class by class, and may only shrink.
-- **Stage 2: done (December 2026).** `login-field` is gone; the guard's baseline keeps only four deliberate raw controls: the global search dialog's combobox, `ListSearch` itself, and the two chat message boxes.
+- **Stage 2: done (December 2026)**, in four groups:
   - **RBDs and systems: `done`** (32 classes, 41 uses). Every one is on the shared classes and its CSS is gone. What a table still needs of its own (a minimum width so it scrolls on a phone, inputs' widths, a column kept on one line, a changed or best row in bold) now hangs off its wrapper (`ft-scroll`, `rbd-plan-scroll`, `or-scroll`, `rbd-design-grid`, `rbd-targets-grid`…) or a cell's own class, never the `<table>`. Text columns in those numbers tables are `lbl` (the RBD design, maintenance plan, outage and as-of tables included); the forecast tool's header sub-line is `th-unit`. The last `calc-row-label` cells went with them.
   - **Models and analyses: done (December 2026).** All 30 classes are gone: each table is `table` or `table table-numbers` (with `table-compact` in panels), text columns in numbers tables are `lbl`, the row on screen is `is-selected` (the Fit-best and path rankings' `current`, the fleet items' `selected`), the risk table's rows with a risk are `is-clickable` (its View button keeps the keyboard route). What a table genuinely needs of its own moved to its wrapper: column widths and inputs (`pred-edit`, `bcm-values`, `fleet-items-scroll`, `pred2-lines`, `tvc-table-wrap`, `joint-params`), the flag and global rows (`checks-wrap`), the Gray's-test row (`tr.cr-sig`), the risk table's one-line rows (`tr.risk-row`). Wrappers named `*-table` that held no table were renamed (`mf-effects-card`, `cr-calc-scroll`, `pd-batch-scroll`).
   - **Maintenance, Explorer and assets: done** (December 2026): the 18 classes are gone. The register lists (Assets, Products, the search finds, RCM on the tree), products, data model, forecast, spares for the year, FMEA ranking and print sheet, failure report actions and ranking, packages, readings and tree-sheet problems are the shared table; what's left of their own (column widths, a phone card layout, cells read from the top) sits on the box round the table. The LSA task grid (`pk-table`, a div grid) is a real `<table>` now. A totals row (`tfoot`) is part of the shared look. `fm-matrix` stays: it's the criticality heat map, toned squares in table markup, named in the guard as not a table.
   - **Elsewhere: done** (December 2026): `api-params`, `bill-compare-table`, `org-table` (whose rows no longer pretend to be clickable).
   - **List cells: done** (December 2026): `lib-name` (now the table's 13px at the row-label weight, 500), `lib-acts`, `lib-group` (the header band) live in `table.css` and Table.md, with `lib-opt`; `calc-row-label` is off every cell.
-  - **Also in stage 2:** the RCM study worksheet's treegrid (onto `TreeTable`, with role 9).
+  - **Left, with role 9:** the RCM study worksheet's treegrid (onto `TreeTable`); it is a tree, so it moves with the tree views, not here.
 - **Size:** large.
 
 ### 4. Empty states: `done` (priority 3)
@@ -141,7 +142,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 ### 13. Drop zones: `planned` (priority 5)
 
 - **Use:** `DropZone` (planned, [`components/DropZone.md`](components/DropZone.md)).
-- **Retire:** eight inline drag-and-drop copies (their keyboard support and drag state differ); plain file inputs (about 15).
+- **Retire:** nine inline drag-and-drop copies (their keyboard support and drag state differ); 23 plain file inputs (December 2026 count).
 - **Size:** small to medium.
 
 ### 14. Key figures: `planned` (priority 5)
@@ -159,7 +160,8 @@ A review of the frontend (December 2026) found the same job done by several hand
 ### 16. Chips: `planned` (priority 5)
 
 - **Use:** `Chip` (existing), with a `status` variant (planned) for a record's state; `ProTag`.
-- **Retire:** raw `chip chip-*` markup; `maint-badge` (a pill radius); `td-pill`; about 12 one-off chip classes. `RcmStatusBadge` becomes a `Chip` status.
+- **Rule:** a record's status in a table is a `Chip` (status variant), never grey text (Packages shows its status as grey words where RCM shows chips).
+- **Retire:** raw `chip chip-*` markup (13 uses); `maint-badge` (18 uses, a pill radius); `td-pill`; about 12 one-off chip classes. `RcmStatusBadge` becomes a `Chip` status.
 - **Size:** small to medium.
 
 ### 17. Saved-record pickers: `planned` (priority 5)
@@ -188,10 +190,10 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Left, with reasons in the guard:** DatasetPicker's rows (rich list rows: the list job).
 - **Size:** small.
 
-### 21. Fold and disclosure: `planned` (priority 5)
+### 21. Fold and disclosure: `in progress` (priority 5; nearly done)
 
 - **Use:** `Fold` (existing), `ResultDetails` for "more detail" under a result, `ClampLines` for long text.
-- **Retire:** native `<details>` (about 45); RcmNotes' own copy of `ClampLines`.
+- **Retire:** native `<details>` (5 left, in 3 files: `MaintenanceTask`, `LsaPanel`, `ApiReference`; December 2026); RcmNotes' own copy of `ClampLines`.
 - **Size:** small to medium.
 
 ### 22. ⋯ menus: `planned` (priority 5)
@@ -209,15 +211,16 @@ A review of the frontend (December 2026) found the same job done by several hand
 ### 24. Toolbars and action rows: `planned` (priority 5, low)
 
 - **Use:** a `.button-row` utility for a row of buttons, and a `FilterBar` for a list's filters (both planned).
-- **Retire:** the `*-actions` / `*-foot` classes (about 119) and `*-filters` / `*-bar` classes (about 56), as their files are touched.
+- **Retire:** the `*-actions` / `*-foot` / `*-btns` classes (103 classes, 190 uses) and the toolbar and filter classes (75 classes, 110 uses), as their files are touched.
+- **Also:** the row and stack utilities: job 36 (queued).
 - **Size:** medium.
 
 ### 25. Small items: `planned` (priority 5)
 
-- **Back links:** one glyph, `‹` (the README's disclosure family), never `←`.
-- **"?" tips:** `HelpLink` for a page's guide; one reference tip (`RefLink`) for a term. Retire `psec-tip` and hand-made `ref-link`; delete the unused `.help-q`.
-- **Pagination:** one pager and one "Show more" button.
-- **Dates:** one date wrapper; a missing date shows "—".
+- **Back links:** one glyph, `‹` (the README's disclosure family), never `←` (about 22 `←` on screen against 4 `‹`, December 2026).
+- **"?" tips:** `HelpLink` for a page's guide; the shared `Tip` ([`components/Tip.md`](components/Tip.md)) for a section's guidance; one reference tip (`RefLink`) for a term. **Done (December 2026):** `Section` and `Panel.Section` drew their own "?" (`psec-tip`, `pnl-sec-tip`, with different looks); both draw `Tip` now (`tip-btn`), and the two rules are gone. Left: hand-made `ref-link` uses outside `RefLink` (`CompareGroups`, `RbdFaultTree`); `.help-q` is already gone.
+- **Pagination:** one pager and one "Show more" button (33 "Show all / more / less" buttons in 7 wordings).
+- **Dates:** one date wrapper; a missing date shows "—". `MaintenanceParts.jsx:87` still uses the browser's month input (`type="month"`), which `DateTimeInput` doesn't cover yet.
 - **Size:** small.
 
 ### 26. Horizons and time windows: `in progress`
@@ -259,13 +262,78 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Measured** (`ds-review` type script, 32 pages at 1280px): characters on a scale pair 86.5% → 98.8%; size/line pairs in use 21 → 15; text at a scale size with a `normal` line height 10.9% → 0%. What's left off the scale is the RBD canvas (zoomed), the tree pane's title row (`line-height: 1.25` on purpose) and the tree pane's row "+".
 - **Left:** the RCM worksheet stylesheets (their own job) and the link rules (the links job) still have sizes with no line height; then a guard that a size never comes without its line height.
 
-### 30. Links: `done`
+### 30. Links: `done` (review job 4)
 
 - **Use:** one link look ([`components/Link.md`](components/Link.md)): in running text accent, weight 500 and underlined, a bare `<a>`/`<Link>` or `link` (on a link or a button, or `Button variant="link"`); standing alone `link quiet` (underlined on hover or focus); quiet by context in a table cell, nav, menu, tab list or tree; `sm` for 13px. Row names, menu entries, breadcrumbs and tabs keep their own classes and are not underlined (Derryn, 4 Dec 2026: defaults).
 - **Retired (December 2026), with their CSS:** `evidence-link`, `linkish`, `lib-link` (`RowLink` now renders `lib-name`), `guide-full-link`, the link looks of `sif-card-cta`, `home-panel-all` and `mt-rcm-link` (layout only now), and the container rules `.saved-note a`, `.home-note a`, `.first-run-more a` (and its quiet tour buttons), `.first-run-agent a`, `.recent-models-head a` and the RBD run-history links. Navigating links in running text, which had no underline, now have one; action links already did.
 - **Guard:** `frontend/src/components/linkGuard.test.js` fails on a retired class or container rule, and on a stylesheet with more `text-decoration` rules than `linkGuard.baseline.json` allows (shrink only).
 - **Left:** one-off link modifiers that remove the underline from row names and quiet links (`td-go`, `ptp-name`, `tp-tabs-for-name`, the login page's buttons, the column filter's Clear, and the RCM worksheets' `rim-*`/`rw-basis-*`, which go with role 10); each is in the baseline.
 - **Size:** small.
+
+## The December 2026 review: the frame round the pages
+
+A second review (4 Dec 2026) found the parts inside a page each have one way now; what's left is the frame round them. Defaults are Derryn's "defaults will do" (4 Dec 2026). Where each of its 14 jobs is written up:
+
+- **Done:** 1 phone-width faults (job 31 below); 2 the page header (job 8, "header layout", and job 18); 4 links (job 30); 5 upgrade prompts (job 27); 6 base text (job 29); 10 the RCM worksheets' one stylesheet (job 9); 12 colour keys (job 28).
+- **In progress:** 3 list pages (job 32), 7 cards (job 33), 8 hover-only reasons (job 34), 9 tabs (job 35), 14 buttons (job 38).
+- **Queued:** 11 layout utilities (job 36), 13 one phone breakpoint (job 37).
+
+### 31. Phone-width faults in shared parts: `done` (review job 1)
+
+- **Done (December 2026):** the two Selects (`components/Select.jsx` and `ui/Controls.jsx`'s) share one look, `control-md` and `control-lg` on a phone by their own rule (the touch rule has no weight); fold heads, Panel section toggles and the Assets disclosure are 40px targets on a phone; the RBD toolbar no longer overlaps at 400px; the Data list's ⋯ column stays on screen; a list's search takes its own row. See [`components/Select.md`](components/Select.md), [`components/Fold.md`](components/Fold.md).
+- **Left:** a smoke check at 400px that every visible control is at least 40px (with an allow-list) and nothing overflows outside a scroller.
+- **Size:** small.
+
+### 32. List pages: one layout, `SectionList`: `in progress` (branches `ds/section-list-*`) (review job 3)
+
+- **Use:** the list-page template ([`components/ListPage.md`](components/ListPage.md)): `SectionHeader`, at most one `SectionStarter`, then `SectionList`.
+- **Retire:** the 13 hand-built `tablebar` copies in 9 files (MaintenanceOrders ×3, MaintenancePackages, MaintenanceFieldReports, MaintenanceLists ×2, RegisterList, RbdRuns); three layouts (table on the page, table in a card, a titled Panel card), three type filters (chips, a drop-down, a segmented control), four row-name looks and three phone layouts. Orders and Packages rows gain their ⋯.
+- **Default:** the table on the page (the Models, Data and RBDs way); on a phone, the name, one meta line and the ⋯ (the Orders way).
+- **Guard to add:** `tablebar` only inside `SectionList`.
+- **Size:** medium (3–4 PRs).
+
+### 33. Cards and boxes: one `Card` with sizes: `in progress` (branch `ds/card`) (review job 7)
+
+- **Use (default):** `Card`: a page card at `space-6` padding with the hairline shadow; an inner box at `space-3` / `space-4`, a border and no shadow; the gaps between cards come from the page, not the card's own margin.
+- **Retire:** `className="card"` (177 uses in 87 files) with its `margin-top` and 24 context overrides; `maint-card` (61 in 17); 70 other own-box classes with 11 paddings.
+- **Guard to add:** no new own-box class outside `Card` and `Panel`.
+- **Size:** medium (3 PRs).
+
+### 34. Reasons that only show on hover: `in progress` (branch `ds/visible-reasons`) (review job 8)
+
+- **Rule (default), written in [`components/Tip.md`](components/Tip.md):** a greyed control's reason is a muted line beside it (like `FormModal`'s `missing`); a column's help is the "?" `Tip`; `title` is only for text cut short.
+- **Move:** about 530 meaningful `title` attributes (159 spans, 132 buttons, 94 column headers, 83 chips), about 100 of them a greyed control's reason, which a phone or a keyboard never shows.
+- **Size:** large (start with 2 PRs: the greyed controls, then the column headers).
+
+### 35. Tabs and tool pages: where things go: `in progress` (rule written; branch `ds/docs-plain-tabs`) (review job 9)
+
+- **Rule (written in [`components/Tabs.md`](components/Tabs.md) and the README's layout):** a page's tabs go on the page, under its header (Settings, Orders). The model and RBD pages, whose tabs sit inside a card, move when they're next touched, not now.
+- **Calculators:** not moved (a right rail on a model, a top row on an RBD, a card above the result on a tool), only their spacing fixed. **Done:** the model Calculator's "What to calculate" no longer wraps its words in the rail (`SegmentedControl`'s new `stack`: one option per row); the model picker's source switch (Optimal replacement, Calendar replacement, the RBD block dialogs) no longer touches the "Model" label under it (the picker's parts sit a field's gap apart, its label a label's gap above the switch).
+- **Left:** the model and RBD tabs onto the page. (The RBD Calculator's "Confidence band" is a `Field` with the standard `Checkbox` since job 31's pass.)
+- **Size:** small.
+
+### 36. Layout utilities (rows and stacks): `planned` (queued) (review job 11)
+
+- **Extends** job 24.
+- **Fix:** 583 rules that only set flex and a gap, in 215 combinations; 632 rules that only set a margin; 103 `*-actions` / `*-foot` / `*-btns` classes (190 uses) and 75 toolbar or filter classes (110 uses).
+- **Use:** a few row and stack utilities on the spacing tokens, moved onto as files are touched.
+- **Size:** medium, as touched.
+
+### 37. One phone breakpoint (720px): `planned` (queued) (review job 13)
+
+- **Rule:** the phone layout starts at 720px (`usePhone`), and only there; a component that needs a second step says why.
+- **Move:** 20 breakpoints are in use: 720px (61), 600 (22), 640 (22), 560 (13), 480 (9), 700 (8), 760, 860, 900, …
+- **Guard to add:** only the allowed `@media` widths.
+- **Size:** small to medium (2 PRs).
+
+### 38. Buttons: share the resets, keep the default: `in progress` (branch `ds/docs-plain-tabs`) (review job 14)
+
+- **Decision (default):** a bare `<button>` stays the primary style (`index.css`); there are 1,143 raw buttons against 75 `<Button>`s, so changing the default now would restyle the app. One header button height came with job 8's header layout.
+- **Use:** `className="plain"` for a button that draws nothing of its own (a row, a title, a disclosure, a text action), instead of repeating `background: none; border: 0; box-shadow: none; padding: 0; font: inherit`. See [`components/Button.md`](components/Button.md), "Plain buttons".
+- **Done (December 2026):** the `plain` class, and 9 rules moved onto it (a tenth, `linkish`, was retired by the links job) (the failure report rows, the repairable model's cause rows, Assets' "Items of your products", `Fold`'s head, the consent page's sign-out, the RBD cost range toggle, the part type picker's name, the tree's add rows, the libraries' Add… menu), with two hover rules that only undid the primary's hover. `Button.md` now says the heights as they are.
+- **Guard:** `frontend/src/components/plainButtonGuard.test.js` counts, per stylesheet, the rules that still write the reset themselves (all of background none, border none and box-shadow none, or `all: unset`; the review's 86 also counted rules that reset only one or two of them): 43, from 52; a file's count may only go down.
+- **Left:** the 43, as their files are touched (the `all: unset` ones need their own display, alignment and white-space restated when they move); the outlined variants' 30px height (`Button.md`).
+- **Size:** medium, as touched.
 
 ## Already one way: `done`
 
@@ -275,4 +343,6 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Confirmations:** the `useConfirm` dialog API.
 - **Colours:** tokens only, guarded by `npm run lint:css` (no raw hex).
 
-The px and rem baseline in `frontend/stylelint-baseline.json` (about 3,650 counted spots, nearly half in `index.css`) comes down as these moves land; a file's count only goes down.
+The px and rem baseline in `frontend/stylelint-baseline.json` (121 counted spots in 19 files on 4 Dec 2026, 75 of them in `index.css`; it was about 3,650 when the guard came in) comes down as these moves land; a file's count only goes down.
+
+Dates on this page: "December 2026" marks work done in the consolidation that month; counts quoted with a job are from the review of 4 Dec 2026 (`origin/dev` at `f2e86feb`) unless the entry says otherwise.

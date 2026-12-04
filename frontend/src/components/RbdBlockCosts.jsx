@@ -217,7 +217,7 @@ function CostField({ label, hint, cost, onChange, title }) {
            label={(
              <span className="rbd-cost-label">
                {label}
-               <button type="button" className="rbd-range-toggle" onClick={() => onChange(toggleRange(cost))}
+               <button type="button" className="plain rbd-range-toggle" onClick={() => onChange(toggleRange(cost))}
                        title={cost.range ? "Enter a single amount" : "Enter a range (min–max): drawn uniformly at each action"}>
                  {cost.range ? "single" : "range"}
                </button>

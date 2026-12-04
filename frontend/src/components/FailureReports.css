@@ -34,12 +34,8 @@
   width: 100%;
   text-align: left;
   padding: var(--space-2) var(--space-1-5);
-  border: 0;
   border-bottom: 1px solid var(--border-subtle);
   border-radius: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   cursor: pointer;
   /* A button's text doesn't wrap by default: here the title wraps, the level
      line is cut with an ellipsis, so neither runs under the pills. */

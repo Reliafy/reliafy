@@ -954,6 +954,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 <SegmentedControl
                   label="What to calculate"
                   size="sm"
+                  stack
                   className="calc-mode"
                   value={mode}
                   onChange={setMode}

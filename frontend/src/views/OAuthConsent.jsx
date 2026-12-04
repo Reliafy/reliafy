@@ -185,7 +185,7 @@ export default function OAuthConsent() {
             <p className="consent-who text-muted sm">
               Signed in as <b>{user.email || user.displayName}</b>
               {" · "}
-              <button type="button" className="consent-link" onClick={() => signOut()}>
+              <button type="button" className="plain consent-link" onClick={() => signOut()}>
                 Not you?
               </button>
             </p>

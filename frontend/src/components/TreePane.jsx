@@ -1132,13 +1132,13 @@ export default function TreePane({
               might not match. */}
           {addRow && !filter && list.length > 0 && (
             <div className="tp-addrow-line" style={{ height: H, width: wideTable ? table.treeW : wide ? width : undefined }}>
-              <button type="button" className="tp-addrow" onClick={addRow.onAdd} disabled={!!addRow.disabled}
+              <button type="button" className="plain tp-addrow" onClick={addRow.onAdd} disabled={!!addRow.disabled}
                       title={addRow.disabled ? addRow.reason : undefined}>
                 <span className="tp-addrow-plus" aria-hidden="true">+</span>
                 <span className="tp-addrow-nm">{addRow.label}</span>
               </button>
               {addRow.several && (
-                <button type="button" className="tp-addrow-several" onClick={addRow.several.onAdd}
+                <button type="button" className="plain tp-addrow-several" onClick={addRow.several.onAdd}
                         disabled={!!addRow.disabled} title={addRow.disabled ? addRow.reason : undefined}>
                   <span className="tp-addrow-nm">{addRow.several.label}</span>
                 </button>

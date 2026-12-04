@@ -87,8 +87,8 @@
       "why": "Outline (shared tree): levels label, chevrons, count pill."
     },
     "components/Panel.css": {
-      "n": 6,
-      "why": "Panel: kind label, toolbar and ⋯ buttons, fact key, section chevron, count badge, section tip button."
+      "n": 5,
+      "why": "Panel: kind label, toolbar and ⋯ buttons, fact key, section chevron, count badge (the section tip is the shared Tip, in index.css)."
     },
     "components/PositionForecast.css": {
       "n": 1,
