@@ -298,7 +298,7 @@ const Select = forwardRef(function Select({
                 aria-selected={isChosen(o)}
                 data-value={String(o.value)}
                 className={
-                  "sel-option" +
+                  "plain sel-option" +
                   (isChosen(o) ? " selected" : "") +
                   (i === active ? " active" : "") +
                   (o.disabled ? " disabled" : "")

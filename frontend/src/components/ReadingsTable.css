@@ -31,11 +31,7 @@ button.rt-more {
   place-items: center;
   width: 32px;
   height: var(--control-sm);
-  padding: 0;
-  border: none;
   border-radius: var(--radius-md);
-  background: transparent;
-  box-shadow: none;
   color: var(--text-secondary);
 }
 button.rt-more:hover:not(:disabled), button.rt-more.open { background: var(--accent-subtle); color: var(--accent-text); }

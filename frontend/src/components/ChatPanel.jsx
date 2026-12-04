@@ -8,6 +8,7 @@ import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
 import Callout from "./ui/Callout.jsx";
+import IconButton from "./ui/IconButton.jsx";
 
 const OPEN_KEY = "reliafy_chat_open";
 const WIDTH_KEY = "reliafy_chat_width";
@@ -234,8 +235,8 @@ export default function ChatPanel() {
               {credits(balance)} cr
             </button>
           )}
-          <button className="chat-iconbtn" title="New chat" onClick={newChat}><NewIcon /></button>
-          <button className="chat-iconbtn" title="Close" onClick={() => setOpen(false)}><CloseIcon /></button>
+          <IconButton label="New chat" onClick={newChat}><NewIcon /></IconButton>
+          <IconButton label="Close" onClick={() => setOpen(false)}><CloseIcon /></IconButton>
         </div>
       </header>
 

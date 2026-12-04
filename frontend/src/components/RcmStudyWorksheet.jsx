@@ -827,7 +827,7 @@ export default function RcmStudyWorksheet({
                   <div key={col.id} role="columnheader" className={"rw-h" + (col.id === "name" ? " rw-name" : "") + (col.align === "num" ? " num" : "")}
                        style={{ width: widths[col.id] }}
                        aria-sort={sorted ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
-                    <button type="button" className="rw-hs" onClick={() => onHeaderSort(col.id)}
+                    <button type="button" className="plain rw-hs" onClick={() => onHeaderSort(col.id)}
                             title={`${col.title ? `${col.title}. ` : ""}Sort by ${col.label.toLowerCase()} within each level`}>
                       {col.label}{col.sum ? <span className="rw-sig" aria-hidden="true"> Σ</span> : null}
                       {sorted && <span aria-hidden="true">{sort.dir === 1 ? " ▲" : " ▼"}</span>}

@@ -187,7 +187,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
       {functions.map((fn) => (
         <div key={fn.id} className="tree-fn">
           <div className="tree-row fn-row" data-wt="rcm-function" {...rowProps(fn.id)}>
-            <button className="tree-chevron" onClick={() => toggle(fn.id)} aria-label="Toggle">
+            <button className="plain tree-chevron" onClick={() => toggle(fn.id)} aria-label="Toggle">
               <Chevron open={!collapsed[fn.id]} />
             </button>
             <span className="sr-only">Function:</span>
@@ -210,7 +210,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
               {fn.failures.map((fail) => (
                 <div key={fail.id} className="tree-fail">
                   <div className="tree-row fail-row" {...rowProps(fail.id)}>
-                    <button className="tree-chevron" onClick={() => toggle(fail.id)} aria-label="Toggle">
+                    <button className="plain tree-chevron" onClick={() => toggle(fail.id)} aria-label="Toggle">
                       <Chevron open={!collapsed[fail.id]} />
                     </button>
                     <span className="sr-only">Functional failure:</span>
@@ -283,7 +283,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                         );
                       })}
                       {!readOnly && (
-                        <button className="tree-add" onClick={() => addMode(fn.id, fail.id)}>
+                        <button className="plain tree-add" onClick={() => addMode(fn.id, fail.id)}>
                           <PlusIcon /> Failure mode
                         </button>
                       )}
@@ -292,7 +292,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
                 </div>
               ))}
               {!readOnly && (
-                <button className="tree-add" onClick={() => addFailure(fn.id)}>
+                <button className="plain tree-add" onClick={() => addFailure(fn.id)}>
                   <PlusIcon /> Functional failure
                 </button>
               )}
@@ -302,7 +302,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
       ))}
 
       {!readOnly && (
-        <button className="tree-add tree-add-fn" onClick={addFunction}>
+        <button className="plain tree-add tree-add-fn" onClick={addFunction}>
           <PlusIcon /> Function
         </button>
       )}

@@ -11,6 +11,8 @@ import ReferenceEntry from "./ReferenceEntry.jsx";
 import ListSearch from "./ListSearch.jsx";
 import { trapTab, useDialogFocus } from "./focusTrap.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import IconButton from "./ui/IconButton.jsx";
+import { CloseIcon } from "./icons.jsx";
 
 // Open the Help drawer at a specific guide from anywhere (contextual
 // "How do I…?" links on features). No shared store needed — a window event.
@@ -96,7 +98,7 @@ export default function HelpButton({ openSlug = null }) {
 
   return (
     <>
-      <button className="nav-help-btn" title="Guides & help" aria-label="Help"
+      <button className="plain nav-help-btn" title="Guides & help" aria-label="Help"
               onClick={() => {
                 // The guide for the page you're on ("← All guides" lists the rest); none: the list.
                 setSlug(openSlug || guideForPath(guides, pathname, search, pageGuide));
@@ -115,7 +117,7 @@ export default function HelpButton({ openSlug = null }) {
               ) : (
                 <strong>Guides</strong>
               )}
-              <button className="modal-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
+              <IconButton className="modal-close" onClick={() => setOpen(false)} label="Close"><CloseIcon /></IconButton>
             </div>
             {/* Above the scrolling list, so it stays in reach. */}
             {listed && (

@@ -154,6 +154,7 @@ import Loading from "../components/ui/Loading.jsx";
 import Toast from "../components/ui/Toast.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatCount } from "../format.js";
+import { iconButtonClass } from "../components/ui/IconButton.jsx";
 
 // A part marked as never failing (a frame, a bracket): said instead of "No model yet".
 const NEVER_FAILS = "Doesn't fail (always works)";
@@ -3019,10 +3020,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       { start: { method: "bayes", priorKind: "library", recordId: fitPrior, covariates },
         query: (q) => { q.delete("fit_prior"); q.delete("fit_prior_cov"); } });
   }, [fitPrior, data, modelsOn, posRow?.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The heading's Full screen: the tree pane's 30 × 30 icon button (its name
+  // The heading's Full screen: the tree pane's icon button (IconButton's look; its name
   // and the F key in the tooltip), on a phone too (no key there).
   const fullButton = (
-    <FullScreenButton ref={fullBtn} full={full} onClick={toggleFull} base="tp-icon-btn"
+    <FullScreenButton ref={fullBtn} full={full} onClick={toggleFull} base={iconButtonClass({ variant: "secondary" })}
                       shortcut={phone ? "" : "F"} shortcutNote={phone ? "" : "also in the tree"} />
   );
 

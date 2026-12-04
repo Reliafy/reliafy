@@ -300,12 +300,12 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
           />
         )}
         {rows.length > 0 && (
-          <button type="button" className="secondary" onClick={() => setEditCosts((v) => !v)}>
+          <button type="button" className="secondary sm" onClick={() => setEditCosts((v) => !v)}>
             {editCosts ? "Hide costs to change" : "Add costs to change…"}
           </button>
         )}
         {rows.length > 0 && (
-          <button type="button" className="secondary" onClick={() => setEditLimits((v) => !v)}
+          <button type="button" className="secondary sm" onClick={() => setEditLimits((v) => !v)}
                   title="Say how far a lever can go: a repair time that can't go below 4 hours, say">
             {editLimits ? "Hide limits" : "Set limits…"}
           </button>

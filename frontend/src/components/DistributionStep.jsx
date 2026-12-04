@@ -252,7 +252,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
 
       {isPlain && (
         <div className="fitopts">
-          <button type="button" className="fitopts-toggle" onClick={() => setOpen((o) => !o)}>
+          <button type="button" className="plain fitopts-toggle" onClick={() => setOpen((o) => !o)}>
             {open ? "▾" : "▸"} Advanced fit options{activeCount > 0 ? ` (${activeCount} active)` : ""}
           </button>
           {open && (

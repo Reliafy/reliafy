@@ -32,7 +32,7 @@ const Breadcrumbs = forwardRef(function Breadcrumbs(
       <ol className="crumb-list">
         {lead && <li className="crumb-lead">{lead}</li>}
         {steps.map((c, i) => {
-          const stepCls = "crumb-link" + (c.className ? " " + c.className : "");
+          const stepCls = "plain crumb-link" + (c.className ? " " + c.className : "");
           return (
             <li key={c.key ?? i} className="crumb-step">
               {i > 0 && <span className="crumb-sep" aria-hidden="true">/</span>}

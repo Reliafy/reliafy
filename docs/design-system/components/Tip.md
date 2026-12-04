@@ -20,7 +20,7 @@ const tip = useTip();
 
 ## Look
 
-- A 20px disc (`radius-full`), a 1px `border`, a "?" in `fs-12` at 600, `text-secondary`; open, the disc and "?" turn `accent-border` / `accent-text`. On a phone it's 28px (`button.tip-btn` in `index.css`).
+- A 20px disc (`radius-full`), a 1px `border`, a "?" in `fs-12` at 600, `text-secondary`; open, the disc and "?" turn `accent-border` / `accent-text`. On a phone it's a 40px target (`control-lg`) round a 24px disc: the disc is drawn inside a transparent border, and a negative margin keeps the heading row's height (`button.tip-btn` in `index.css`).
 - The words are `field-help` (`help` style: 12/16, `text-secondary`), under the heading, and stay until the "?" is pressed again.
 - Never a popover, never a modal, never hover-only.
 

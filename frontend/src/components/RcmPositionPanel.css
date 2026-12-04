@@ -2,7 +2,8 @@
 .rp-fns { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .rp-fns li { display: flex; align-items: flex-start; gap: var(--space-2); }
 .rp-fn {
-  all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-0-5);
+  box-sizing: border-box; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-0-5);
+  text-align: left; white-space: normal;
   padding: var(--space-1-5) var(--space-2); border-radius: var(--radius-md); cursor: pointer; min-height: var(--control-touch);
 }
 .rp-fn:hover { background: var(--accent-wash); }

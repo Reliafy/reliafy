@@ -93,13 +93,13 @@ export default function ScrollCue({
         {children}
       </div>
       {arrows && edges.start && (
-        <button type="button" className="scroll-cue-arrow start" tabIndex={-1} aria-label={`${arrowLabel} left`}
+        <button type="button" className="plain scroll-cue-arrow start" tabIndex={-1} aria-label={`${arrowLabel} left`}
                 onClick={() => step(-1)}>
           <Chevron dir={-1} />
         </button>
       )}
       {arrows && edges.end && (
-        <button type="button" className="scroll-cue-arrow end" tabIndex={-1} aria-label={`${arrowLabel} right`}
+        <button type="button" className="plain scroll-cue-arrow end" tabIndex={-1} aria-label={`${arrowLabel} right`}
                 onClick={() => step(1)}>
           <Chevron dir={1} />
         </button>

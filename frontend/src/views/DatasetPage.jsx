@@ -371,7 +371,7 @@ export default function DatasetPage() {
                     {ds.models.map((m) => (
                       <button
                         key={m.id}
-                        className="ds-model-row"
+                        className="plain ds-model-row"
                         onClick={() => navigate(modelPath(m))}
                       >
                         <span className="ds-model-name" title={itemName(m)}>{itemName(m)}</span>
@@ -389,7 +389,7 @@ export default function DatasetPage() {
                     {(ds.other_models || []).map((m) => (
                       <button
                         key={m.id}
-                        className="ds-model-row"
+                        className="plain ds-model-row"
                         onClick={() => navigate(`${MODEL_PATH[m.collection]}${m.id}`)}
                       >
                         <span className="ds-model-name" title={itemName(m)}>{itemName(m)}</span>

@@ -86,7 +86,6 @@
 
 @media (max-width: 720px) {
   .dm-search { width: 100%; }
-  .dm-toolbar .seg-btn { min-height: var(--control-touch); }
   .dm-diagram-tools button { min-height: var(--control-touch); }
   .dm-canvas { height: 56vh; min-height: 300px; }
 }

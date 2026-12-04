@@ -590,7 +590,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
                 <span className="sg-chip" tabIndex={0} onMouseEnter={() => setHot(e.id)} onFocus={() => setHot(e.id)} onBlur={() => setHot(null)}>
                   <Swatch shape="line" color={e.color} />
                   {labelOf(e.id)}{e.kind === "baseline" ? " (baseline)" : ""}
-                  <button type="button" className="sg-x" aria-label={`Remove ${labelOf(e.id)} from the chart`}
+                  <button type="button" className="plain sg-x" aria-label={`Remove ${labelOf(e.id)} from the chart`}
                           onClick={() => (e.kind === "baseline" ? setBaseline(null) : setPicked((p) => p.filter((x) => x !== e.id)))}>×</button>
                 </span>
               </li>

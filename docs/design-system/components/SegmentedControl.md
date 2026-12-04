@@ -1,6 +1,18 @@
 # SegmentedControl
 
-A row of mutually exclusive options: sans, sentence case, the chosen option tinted in the accent (`accent-subtle` fill, `accent-text` text, an `accent-border` outline; buttons `control-md` tall).
+A row of mutually exclusive options: sans, sentence case, the chosen option tinted in the accent (`accent-subtle` fill, `accent-text` text, an `accent-border` outline).
+
+## Sizes
+
+One height per size, the same as buttons and fields, its 1px outline included:
+
+| Size | Height | Text |
+| --- | --- | --- |
+| default | 32px (`control-md`) | `fs-14` |
+| `size="sm"` | 28px (`control-sm`) | `fs-13` |
+| phone (720px and under), both sizes | 40px (`control-lg`) per segment | as above |
+
+The segments are 2px shorter than the control (`control-md` − 2px, `control-sm` − 2px) so the outline makes up the height. A page doesn't set a segment's height or vertical padding; on a phone no page lifts its segments past `control-lg` (the data step's, the calculator's, the RBD window's and the data model's 44px went to 40, December 2026). Beside `sm` segments use `sm` buttons, so a row of controls sits flush.
 
 ## Props
 

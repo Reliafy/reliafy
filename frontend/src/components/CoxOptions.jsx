@@ -24,7 +24,7 @@ export default function CoxOptions({ value, onChange, columns = [] }) {
   const none = [{ value: "", label: "None" }, ...columns.map((c) => ({ value: c, label: c }))];
   return (
     <div className="fitopts">
-      <button type="button" className="fitopts-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button type="button" className="plain fitopts-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         {open ? "▾" : "▸"} Advanced Cox options{active > 0 ? ` (${active} active)` : ""}
       </button>
       {open && (

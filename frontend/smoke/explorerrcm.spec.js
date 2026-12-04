@@ -400,7 +400,7 @@ test("the RCM tab's heading is two slim rows: the way up and the name with the â
   await expect(bar.getByRole("button", { name: "Full screen", exact: true })).toBeVisible();
   for (const name of ["Columns", "Add function", "Pin this branch"]) await expect(bar.getByRole("button", { name, exact: true })).toHaveCount(0);
   await expect(bar.getByRole("link", { name: "Open the full page" })).toHaveCount(0);
-  const boxes = await bar.locator(".tt-actions button.tp-icon-btn").evaluateAll((bs) => bs.map((b) => {
+  const boxes = await bar.locator(".tt-actions button.icon-btn").evaluateAll((bs) => bs.map((b) => {
     const r = b.getBoundingClientRect();
     return { w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
   }));

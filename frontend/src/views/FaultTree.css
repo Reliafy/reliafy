@@ -44,9 +44,6 @@
   padding: var(--space-2) var(--space-2);
   min-height: var(--control-touch);
   text-align: left;
-  background: transparent;
-  border: none;
-  box-shadow: none;
   color: var(--text);
   cursor: pointer;
 }

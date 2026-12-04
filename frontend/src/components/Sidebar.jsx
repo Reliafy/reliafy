@@ -113,7 +113,7 @@ function SubList({ items, trail, pathname, open, onToggle, id, level = 2 }) {
             <div key={key}>
               <button
                 type="button"
-                className={"side-subitem side-subtoggle" + (subItemLit(c, trail, isOpen) ? " active" : "")}
+                className={"plain side-subitem side-subtoggle" + (subItemLit(c, trail, isOpen) ? " active" : "")}
                 aria-expanded={isOpen}
                 aria-controls={listId(key)}
                 onClick={() => onToggle(key)}

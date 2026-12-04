@@ -101,7 +101,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
           <button
             ref={menuButtonRef}
             type="button"
-            className="nav-menu-btn"
+            className="plain nav-menu-btn"
             onClick={onMenu}
             aria-label="Menu"
             aria-expanded={menuOpen}

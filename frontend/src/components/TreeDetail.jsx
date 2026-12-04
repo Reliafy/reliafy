@@ -21,6 +21,7 @@ import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
 import Breadcrumbs from "./ui/Breadcrumbs.jsx";
 import "./TreeDetail.css";
+import IconButton from "./ui/IconButton.jsx";
 
 // The Parts and stock and Classes tabs' bodies (the pages they were, with their
 // charts): loaded when one of the tabs is first opened.
@@ -246,11 +247,11 @@ export function HeaderMenu({ items }) {
   // renderer for every menu. With nothing for this row (a group), the button stays, greyed.
   if (!items.length) {
     return (
-      <button type="button" className="tp-icon-btn ovm-trigger" aria-label="More actions" title="Nothing more for this row" disabled>
+      <IconButton variant="secondary" className="ovm-trigger" label="More actions" title="Nothing more for this row" disabled>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
         </svg>
-      </button>
+      </IconButton>
     );
   }
   return <GroupedHeaderMenu items={items} />;
@@ -278,8 +279,8 @@ function GroupedHeaderMenu({ items }) {
   }));
   return (
     <div className="ovm">
-      <button ref={btn} type="button" className="tp-icon-btn ovm-trigger" aria-label="More actions" aria-haspopup="menu"
-              aria-expanded={!!at} title="More actions"
+      <IconButton ref={btn} variant="secondary" className="ovm-trigger" label="More actions" aria-haspopup="menu"
+              aria-expanded={!!at}
               onClick={() => {
                 if (at) { setAt(null); return; }
                 const r = btn.current.getBoundingClientRect();
@@ -288,7 +289,7 @@ function GroupedHeaderMenu({ items }) {
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
           <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
         </svg>
-      </button>
+      </IconButton>
       {at && (
         <RowMenu items={strip(items)} at={at} label="More actions"
                  onClose={() => { setAt(null); btn.current?.focus(); }}
