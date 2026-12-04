@@ -171,8 +171,7 @@
    the line under the title (From RCM … · Open in RCM ›), and the optional extras as fold-outs. */
 .mt-fixed { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
 .mt-from { overflow-wrap: anywhere; }
-.mt-rcm-link { text-decoration: none; white-space: nowrap; }
-.mt-rcm-link:hover { text-decoration: underline; }
+.mt-rcm-link { white-space: nowrap; }
 .mt-extras { display: flex; flex-direction: column; gap: var(--space-1); }
 .mt-extras > .field-help { margin: var(--space-1) 0 0; }
 .task-schedule .mt-more-sched { margin-top: var(--space-1); }

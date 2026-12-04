@@ -1,0 +1,21 @@
+{
+  "decorations": {
+    "components/ClassFleet.css": 2,
+    "components/ColumnFilter.css": 1,
+    "components/Datasets.css": 1,
+    "components/FitLifeModel.css": 1,
+    "components/PredictionPane.css": 1,
+    "components/RcmWorksheet.css": 4,
+    "components/TreeSummary.css": 6,
+    "components/WhatChanged.css": 1,
+    "components/ui/Breadcrumbs.css": 2,
+    "components/ui/ProPrompt.css": 1,
+    "index.css": 34,
+    "table.css": 2,
+    "views/AssetExplorer.css": 2,
+    "views/LibraryPages.css": 1,
+    "views/Maintenance.css": 1,
+    "views/Predictions.css": 1,
+    "views/PublicPage.css": 1
+  }
+}

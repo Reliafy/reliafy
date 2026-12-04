@@ -136,7 +136,7 @@ export default function FleetTrackingHome() {
       {fromModel && (
         <p className="text-muted">
           Showing only the fleets tracked against{" "}
-          <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}`} className="evidence-link">
+          <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}`} className="link">
             {fromModel.name || "this model"}
           </Link>
           .{" "}
@@ -154,7 +154,7 @@ export default function FleetTrackingHome() {
         empty={{
           title: "Nothing tracked yet",
           body: <>Name a fleet, pick the degradation model it runs against, and register the items you have in
-            service — or <Link to="/models/degradation" className="evidence-link">fit a model</Link> first.</>,
+            service — or <Link to="/models/degradation" className="link">fit a model</Link> first.</>,
           action: newTracked,
         }}
         head={[
@@ -228,7 +228,7 @@ export default function FleetTrackingHome() {
               Nothing is tracked against this model yet. A fleet holds the items in service now, with their
               latest readings; the units the model was fitted on, each with the time it reaches the threshold,
               are under Crossing times on{" "}
-              <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}?tab=data`} className="evidence-link"
+              <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}?tab=data`} className="link"
                     onClick={() => setModalOpen(false)}>
                 the model's Data tab
               </Link>
@@ -237,7 +237,7 @@ export default function FleetTrackingHome() {
           )}
           <p className="text-muted m-0">
             One model can back any number of fleets. Don't have a model yet?{" "}
-            <Link to="/models/degradation" className="evidence-link" onClick={() => setModalOpen(false)}>
+            <Link to="/models/degradation" className="link" onClick={() => setModalOpen(false)}>
               Fit a degradation model
             </Link>{" "}
             from your inspection history first.

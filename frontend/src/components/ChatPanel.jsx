@@ -251,7 +251,7 @@ export default function ChatPanel() {
 ].map((s) => <button key={s} onClick={() => setInput(s)}>{s}</button>)}
                 </div>
                 {showBalance && (
-                  <p className="chat-credit-note text-muted xs">AI usage draws on your credit balance ({credits(balance)} credits). <button className="linkish" onClick={() => navigate("/billing")}>Manage credits</button></p>
+                  <p className="chat-credit-note text-muted xs">AI usage draws on your credit balance ({credits(balance)} credits). <button className="link" onClick={() => navigate("/billing")}>Manage credits</button></p>
                 )}
               </>
             )}

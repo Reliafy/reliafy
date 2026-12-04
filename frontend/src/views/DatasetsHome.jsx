@@ -137,7 +137,7 @@ export default function DatasetsHome() {
               <div className="ds-name">
                 <span className="ds-ic"><FileIcon /></span>
                 {/* A real link, so the row opens from the keyboard too. */}
-                <Link className="lib-name ds-row-link lib-link" to={datasetPath(d.id)} onClick={(e) => e.stopPropagation()}>
+                <Link className="lib-name ds-row-link" to={datasetPath(d.id)} onClick={(e) => e.stopPropagation()}>
                   {itemName(d)}
                 </Link>
                 {d.shared_by && <Chip title={`Shared by ${d.shared_by}`}>Shared</Chip>}

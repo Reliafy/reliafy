@@ -45,14 +45,29 @@ body {
   line-height: var(--lh-14);
 }
 
-/* Base link style (UX audit, Nov 2026): a link with no class of its own is the
-   accent colour, underlined on hover and focus, never the browser's blue.
-   :where() keeps it at zero specificity, so any class rule (button-like links,
-   row titles, menu items) still wins, on hover too. Running text in guides and
-   reference pages keeps an underline, so colour isn't the only signal. */
+/* ---- Links: one look (docs/design-system/components/Link.md) --------------
+   A link in running text is the accent colour, weight 500 and underlined, so
+   colour is never the only signal: a bare <a> or <Link> (no class of its own),
+   and `link` on an <a>, a <Link> or a <button> that runs an action. Standing
+   alone (a "See all →", a card's "Start →", "Open in RCM ›") it is
+   `link quiet`: no underline until hover or focus. A link in a table cell, a
+   nav, a menu or a tab list is quiet by context. `sm` is the 13px size.
+   A link with any other class (a row name, a menu entry, a breadcrumb, a tab,
+   a button-like link) takes its look from that class; :where() keeps these
+   rules at zero or class weight, so that class still wins, on hover too. */
 :where(a) { color: var(--accent-text); text-decoration: none; }
 :where(a):hover, :where(a):focus-visible { text-decoration: underline; text-underline-offset: 2px; }
-.guide-prose a, .ref-prose a { text-decoration: underline; text-underline-offset: 2px; }
+:where(a:not([class])), .link {
+  color: var(--accent-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"]) :where(a:not([class])), .link.quiet { text-decoration: none; }
+:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"]) :where(a:not([class])):is(:hover, :focus-visible),
+.link.quiet:is(:hover, :focus-visible) { text-decoration: underline; }
+.link.sm { font-size: var(--fs-13); line-height: var(--lh-13); }
 
 /* One focus ring (design system › Focus): every keyboard focus stop shows the
    same 2px accent ring, 2px clear of the control. Drawn as an outline, so it
@@ -1468,8 +1483,6 @@ h6 {
   min-height: 40px;
 }
 .saved-note-tick { color: var(--success-text); font-weight: 600; }
-.saved-note a { color: var(--accent-text); font-weight: 500; text-decoration: none; }
-.saved-note a:hover { text-decoration: underline; }
 /* Free quick simulations (#147) and queued jobs (#146). */
 .rbd-quick-note a { font-size: var(--fs-13); }
 .rbd-sim-actions .rbd-job-status { margin: var(--space-2) 0 0; }
@@ -1967,7 +1980,8 @@ button.ghost.sm {
   padding-top: var(--space-1);
   padding-bottom: var(--space-1);
 }
-/* An inline text link that runs an action. */
+/* An inline text link that runs an action: the button resets only; the look
+   is `.link` (the links block at the top of this file). */
 button.link {
   background: none;
   border: none;
@@ -1976,9 +1990,6 @@ button.link {
   font: inherit;
   font-weight: 500;
   color: var(--accent-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-thickness: 1px;
   white-space: normal;
 }
 button.link:hover:not(:disabled) {
@@ -2233,8 +2244,7 @@ button.more-btn svg { width: 16px; height: 16px; }
   }
   .lib-acts .act, button.ds-more, button.plot-dl-btn { min-width: var(--control-lg); min-height: var(--control-lg); }
   /* A row's name link: the whole cell height is the target, not its line of text. */
-  a.lib-link { display: inline-flex; align-items: center; min-height: var(--control-lg); }
-  a.lib-name { min-height: var(--control-lg); }
+  a.lib-name { align-items: center; min-height: var(--control-lg); }
   .side-subitem { display: flex; align-items: center; }
   /* 16px text in anything you type into, so iOS doesn't zoom on every tap. The
      one !important here: no field on a phone may sit under 16px, whatever its
@@ -5452,30 +5462,8 @@ select:disabled {
   margin: var(--space-4) 0 0;
 }
 
-.first-run-more a {
-  color: var(--accent-text);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.first-run-more a:hover {
-  color: var(--accent-text);
-  text-decoration: underline;
-}
-
 .first-run-agent {
   margin: var(--space-2) 0 0;
-}
-
-.first-run-agent a {
-  color: var(--accent-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.first-run-agent a:hover {
-  color: var(--accent-text);
-  text-decoration: underline;
 }
 
 /* The per-type pages' compact version. */
@@ -5550,18 +5538,6 @@ select:disabled {
   font-size: var(--fs-16);
   line-height: var(--lh-16);
   font-weight: 600;
-}
-
-.recent-models-head a {
-  font-size: var(--fs-13);
-  font-weight: 500;
-  color: var(--accent-text);
-  text-decoration: none;
-}
-
-.recent-models-head a:hover {
-  color: var(--accent-text);
-  text-decoration: underline;
 }
 
 .recent-models-list {
@@ -6395,10 +6371,6 @@ select:disabled {
 }
 .chat-balance:hover { border-color: var(--accent); color: var(--accent-text); }
 .chat-credit-note { margin-top: var(--space-3); }
-.linkish {
-  background: none; border: none; padding: 0; box-shadow: none;
-  color: var(--accent-text); font: inherit; font-size: inherit; cursor: pointer; text-decoration: underline;
-}
 .chat-buybtn { margin-top: var(--space-2); padding: var(--space-1-5) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); border-radius: var(--radius-md); }
 
 /* ---- Billing page -------------------------------------------------------- */
@@ -6672,7 +6644,7 @@ select:disabled {
 }
 .set-name { font-weight: 600; font-size: var(--fs-16); line-height: var(--lh-16); }
 .set-plan-acts { gap: var(--space-2) var(--space-4); align-items: center; flex-wrap: wrap; margin-top: var(--space-3); }
-.set-plan-acts .evidence-link { font-size: var(--fs-14); }
+.set-plan-acts .link { font-size: var(--fs-14); line-height: var(--lh-14); }
 /* /team in the personal workspace: switch to a team or create one. */
 .team-pick p { margin: 0 0 var(--space-3); }
 .team-switch { gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
@@ -6896,8 +6868,6 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
   flex-wrap: wrap;
   margin: calc(-1 * var(--space-0-5)) 0 var(--space-1) var(--space-2);
 }
-.evidence-link { color: var(--accent-text); text-decoration: none; }
-.evidence-link:hover { text-decoration: underline; }
 .evidence-reason { min-width: 0; }
 
 /* Decision modal */
@@ -7878,8 +7848,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* Saved-models type tags for the newer model kinds */
 
 /* "Open the full guide" link in the Help drawer */
-.guide-full-link { font-size: var(--fs-13); color: var(--accent-text); text-decoration: none; }
-.guide-full-link:hover { text-decoration: underline; }
 
 /* ── Model reference (/reference) ─────────────────────────────────────────── */
 
@@ -8686,8 +8654,7 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .sif-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-0-5); }
 .sif-card-body b { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
 .sif-card-body button.link { font-size: var(--fs-13); }
-.sif-card-cta { font-size: var(--fs-13); font-weight: 600; color: var(--accent-text); white-space: nowrap; text-decoration: none; }
-.sif-card-cta:hover { text-decoration: underline; }
+.sif-card-cta { white-space: nowrap; }
 @media (max-width: 640px) {
   .sif-card { flex-wrap: wrap; align-items: flex-start; }
   .sif-card-body { flex-basis: calc(100% - 56px); }
@@ -8799,8 +8766,6 @@ a.ovm-item svg { width: 15px; height: 15px; flex: none; }
 .home-list .recent-models-head h2 { flex-shrink: 0; white-space: nowrap; }
 /* A line inside a Home list's card, inset like its rows (a note, or the list's EmptyState). */
 .home-note { margin: 0; padding: var(--space-3) var(--space-4); }
-.home-note a { color: var(--accent-text); font-weight: 500; text-decoration: none; }
-.home-note a:hover, .home-note a:focus-visible { text-decoration: underline; }
 /* Needs attention's count of late work, above its rows (the words Orders and Assets use). */
 .home-late { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 500; border-bottom: 1px solid var(--border-subtle); }
 /* A list that couldn't be read (LoadFailed): the error card in place of the rows. */
@@ -8854,11 +8819,6 @@ button.help-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* A dialog takes focus as it opens (so the keyboard is in it): no ring on the box itself. */
 .modal:focus { outline: none; }
 
-/* A list row's name: a real link (RowLink), styled as the row's title. */
-.lib-link { color: inherit; text-decoration: none; }
-/* Hover matches a.lib-name: the accent colour and an underline. */
-.lib-link:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
-.lib-link:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-md); }
 .lib-acts a.act:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 .ds-unit-pick { display: flex; flex-direction: column; gap: var(--space-1-5); }

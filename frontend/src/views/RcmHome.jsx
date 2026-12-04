@@ -110,7 +110,7 @@ export default function RcmHome() {
                   return (
                     <tr key={r.id} className="is-clickable" onClick={rowOpen(navigate, to)}>
                       <td>
-                        <RowLink to={to} className="lib-name">{r.name || "Unnamed position"}</RowLink>
+                        <RowLink to={to}>{r.name || "Unnamed position"}</RowLink>
                         {r.path && <div className="text-muted sm reg-sub" title={r.path}>{r.path}</div>}
                       </td>
                       <td className="num" data-label="Positions with RCM">{formatCount(r.positions)}</td>

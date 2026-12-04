@@ -427,7 +427,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
               {rows.map((c) => (
                 <tr key={keyOf(c)} className="is-clickable" onClick={() => onOpen?.(keyOf(c))}
                     aria-current={keyOf(c) === open ? "true" : undefined}>
-                  <td><button type="button" className="link lib-name" onClick={(e) => { e.stopPropagation(); onOpen?.(keyOf(c)); }}>
+                  <td><button type="button" className="link quiet lib-name" onClick={(e) => { e.stopPropagation(); onOpen?.(keyOf(c)); }}>
                     {c.position_class}</button>
                     {c.design_position_id && <div className="text-muted sm">From the product's design</div>}</td>
                   <td className="num" data-label="Here">{c.here}</td>

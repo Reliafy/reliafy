@@ -46,7 +46,7 @@ function HomeList({ id, title, note, all, rows, empty, loading = false, failed =
       <div className="recent-models-head">
         <h2 id={id}>{title}</h2>
         {note && <span className="home-note text-muted">{note}</span>}
-        {all && <Link to={all.to}>{all.label} →</Link>}
+        {all && <Link className="link quiet sm" to={all.to}>{all.label} →</Link>}
       </div>
       {failed && !loading && <LoadFailed error={failed.text} onRetry={failed.onRetry} />}
       {(loading || !failed || rows.length > 0 || children) && (

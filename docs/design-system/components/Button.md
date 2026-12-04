@@ -8,7 +8,7 @@ The app's buttons: a bare `<button>` is the primary style; the other variants ar
 - **secondary** — every other action: `bg-surface`, a `border` outline.
 - **ghost** — low-emphasis actions in toolbars and rows: no outline.
 - **danger** (`secondary danger`) — destructive actions: `danger` text and outline. Never a red fill.
-- **link** — an inline text link that runs an action. With `size="sm"` (`.link.sm`) it's the small text button in a table row or a sentence ("Edit", "remove", "Record the first addition"); never borrow a breadcrumb's `crumb-link` for it.
+- **link** — an inline text link that runs an action. With `size="sm"` (`.link.sm`) it's the small text button in a table row or a sentence ("Edit", "remove", "Record the first addition"); never borrow a breadcrumb's `crumb-link` for it. Underlined like every link in text; standing alone add `className="quiet"` (see `Link.md`).
 - `size="sm"` (`.sm`) — the compact size used in toolbars, rows and cards.
 
 ## Props

@@ -162,7 +162,7 @@ function ConditionModal({ target, view, entry, onClose, onDone }) {
 // A condition's line in the tree: its name (picks it), unit, code and where it's set.
 const conditionRow = (onSelect) => (node, { primary }) => (
   <>
-    <button {...primary} type="button" className="link nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
+    <button {...primary} type="button" className="link quiet nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
     {node.unit && <span className="maint-badge">{node.unit}</span>}
     {node.code && <span className="text-muted">{node.code}</span>}
     <span className="text-muted">

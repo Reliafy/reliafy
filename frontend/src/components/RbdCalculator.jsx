@@ -1434,7 +1434,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
               {result.horizon_shortened && " The window was shortened to keep the simulation quick; the long-run figures don't depend on it."}
             </p>
             {rbdId && (
-              <p className="rbd-runs-history"><Link to={runsPath(rbdId)}>Run history</Link></p>
+              <p className="rbd-runs-history"><Link className="link quiet" to={runsPath(rbdId)}>Run history</Link></p>
             )}
           </div>
         ) : !needsSim && onSimulate ? (

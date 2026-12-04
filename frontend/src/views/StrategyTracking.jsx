@@ -165,7 +165,7 @@ export default function StrategyTracking() {
             {model ? (
               <>
                 Against{" "}
-                <Link to={`/models/degradation/${model.id}`} className="evidence-link">
+                <Link to={`/models/degradation/${model.id}`} className="link">
                   {itemName({ name: model.name, is_sample: fleet.is_sample || String(model.id).startsWith("sample-") })}
                 </Link>
                 {" "}· limit {model.threshold}{mUnit ? ` ${mUnit}` : ""}{unit ? ` · time in ${unitInText(unit)}` : ""}
@@ -182,7 +182,7 @@ export default function StrategyTracking() {
         {fleet.is_sample && (
           <div className="ph-meta">
             A shared sample: items you register here are yours. For real assets,{" "}
-            <Link to="/risk" className="evidence-link">create your own fleet</Link>.
+            <Link to="/risk" className="link">create your own fleet</Link>.
           </div>
         )}
       </PageHeader>

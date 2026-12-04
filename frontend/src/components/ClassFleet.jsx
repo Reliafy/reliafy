@@ -89,7 +89,7 @@ export default function ClassFleet({ row, version, onSelect, within = null, belo
   ] : [
     { id: "position", label: "Position", cell: (r) => (
       <>
-        <button type="button" className="link cf-pos" title="Show this position in the tree"
+        <button type="button" className="link quiet cf-pos" title="Show this position in the tree"
                 onClick={(e) => { e.stopPropagation(); onSelect?.(r.id); }}>{r.position.name || "(no name)"}</button>
         {r.position.tag && <code className="cf-under">{r.position.tag}</code>}
       </>

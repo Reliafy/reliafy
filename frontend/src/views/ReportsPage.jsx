@@ -52,7 +52,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 function ReportsPanel({ title, all, children }) {
   return (
     <Panel mode="inline" className="home-panel reports-panel" title={title} headingLevel={2}
-           aside={all && <Link className="home-panel-all" to={all.to}>{all.label} →</Link>}>
+           aside={all && <Link className="link quiet sm home-panel-all" to={all.to}>{all.label} →</Link>}>
       <Panel.Section label={title}>{children}</Panel.Section>
     </Panel>
   );
@@ -84,7 +84,7 @@ function YourReports({ rows, error, onRetry, onOpen, onNew, team }) {
               {rows.map((r) => (
                 <tr key={r.id} className="is-clickable" onClick={() => onOpen(r.id)}>
                   <td>
-                    <button type="button" className="linkish lib-name" onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}>
+                    <button type="button" className="link quiet lib-name" onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}>
                       {r.title || "Untitled report"}
                     </button>
                     {r.author && <div className="text-muted sm">{r.author}</div>}
@@ -133,7 +133,7 @@ function SavedAnalyses() {
               <SampleGroups rows={rows} cols={4} render={(a) => (
                 <tr key={a.id} className="is-clickable" onClick={() => open(a.id)}>
                   <td>
-                    <Link className="lib-name lib-link" to={`/strategy/analyses/${a.id}`} onClick={(e) => e.stopPropagation()}>
+                    <Link className="lib-name" to={`/strategy/analyses/${a.id}`} onClick={(e) => e.stopPropagation()}>
                       {itemName(a)}
                     </Link>
                   </td>

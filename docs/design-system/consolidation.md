@@ -259,6 +259,14 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Measured** (`ds-review` type script, 32 pages at 1280px): characters on a scale pair 86.5% → 98.8%; size/line pairs in use 21 → 15; text at a scale size with a `normal` line height 10.9% → 0%. What's left off the scale is the RBD canvas (zoomed), the tree pane's title row (`line-height: 1.25` on purpose) and the tree pane's row "+".
 - **Left:** the RCM worksheet stylesheets (their own job) and the link rules (the links job) still have sizes with no line height; then a guard that a size never comes without its line height.
 
+### 30. Links: `done`
+
+- **Use:** one link look ([`components/Link.md`](components/Link.md)): in running text accent, weight 500 and underlined, a bare `<a>`/`<Link>` or `link` (on a link or a button, or `Button variant="link"`); standing alone `link quiet` (underlined on hover or focus); quiet by context in a table cell, nav, menu, tab list or tree; `sm` for 13px. Row names, menu entries, breadcrumbs and tabs keep their own classes and are not underlined (Derryn, 4 Dec 2026: defaults).
+- **Retired (December 2026), with their CSS:** `evidence-link`, `linkish`, `lib-link` (`RowLink` now renders `lib-name`), `guide-full-link`, the link looks of `sif-card-cta`, `home-panel-all` and `mt-rcm-link` (layout only now), and the container rules `.saved-note a`, `.home-note a`, `.first-run-more a` (and its quiet tour buttons), `.first-run-agent a`, `.recent-models-head a` and the RBD run-history links. Navigating links in running text, which had no underline, now have one; action links already did.
+- **Guard:** `frontend/src/components/linkGuard.test.js` fails on a retired class or container rule, and on a stylesheet with more `text-decoration` rules than `linkGuard.baseline.json` allows (shrink only).
+- **Left:** one-off link modifiers that remove the underline from row names and quiet links (`td-go`, `ptp-name`, `tp-tabs-for-name`, the login page's buttons, the column filter's Clear, and the RCM worksheets' `rim-*`/`rw-basis-*`, which go with role 10); each is in the baseline.
+- **Size:** small.
+
 ## Already one way: `done`
 
 - **Tabs:** `Tabs` (`HeaderTabs` wraps it), guarded by `guardTabs.test.js`.
