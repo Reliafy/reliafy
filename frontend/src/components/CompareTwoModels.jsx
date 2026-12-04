@@ -52,7 +52,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
 
   return (
     <div className="compare-side">
-      <div className="compare-side-head">
+      <div className="compare-side-head cluster flex-nowrap">
         <Swatch color={COLORS[tag]} />
         <TextInput
           size="compact"
@@ -99,7 +99,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
           />
           {sheetModal}
           {side.columns?.length > 0 && (
-            <div className="compare-cols">
+            <div className="compare-cols cluster items-stretch gap-4">
               <label className="calc-t">
                 <span>Time column</span>
                 <Select
@@ -204,7 +204,7 @@ export default function CompareTwoModels() {
         <SideEditor tag="b" side={sideB} onChange={setSideB} />
       </div>
 
-      <div className="strategy-actions">
+      <div className="strategy-actions actions items-end gap-4">
         {/* A saved model brings its unit: shown, not asked. Asked (required) only when neither side has one. */}
         {modelUnit ? (
           <div className="calc-t">

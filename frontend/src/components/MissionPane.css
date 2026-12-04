@@ -1,7 +1,6 @@
 /* MissionPane.jsx: a mission in the Explorer's table area (TablePane.css). The phases as rows that
    open to their covariates; everything wraps, nothing scrolls sideways at 400 px. */
 .mission { padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); overflow: auto; min-width: 0; }
-.mission-head { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .mission-on { margin: 0; }
 .mission-wait { margin: 0; }
 .mission-phases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -30,7 +29,6 @@
 .mission-rbd .rbd-diagram-view { height: 280px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .mission-rbd figcaption { margin-top: var(--space-1); }
 .react-flow__node.rbd-node-dim { opacity: 0.32; filter: grayscale(1); }
-.mission-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .mission-foot-gap { flex: 1 1 auto; }
 .mission-answer { margin: 0; }
 .mission-own-pick { align-self: flex-start; max-width: 100%; font-size: var(--fs-12); line-height: var(--lh-12); padding: var(--space-0-5) var(--space-1-5); min-height: var(--control-md); }
@@ -102,8 +100,7 @@
 .mission-phase-result-list > div { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
 .mission-phase-result-list dt { min-width: 8rem; color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .mission-phase-result-list dd { margin: 0; }
-.mission-phase-nav { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-4); }
-.mission-cov-list { display: flex; flex-direction: column; gap: var(--space-4); }
+.mission-phase-nav { margin-top: var(--space-4); }
 .mission-cov-item { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
 /* Operating time: its calendar, folded (only needed to put it on the calendar). */
 .mission-plan ul { margin: 0; }

@@ -85,7 +85,7 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
   return (
     <FormModal title="Link or move this photo" submitLabel={mode === "move" ? "Move" : "Link"} canSubmit={!!to}
                onClose={onClose} onSubmit={submit}>
-      <div className="maint-place-modes" role="radiogroup" aria-label="Link or move">
+      <div className="stack gap-1-5" role="radiogroup" aria-label="Link or move">
         <Radio name="photo-place-mode" checked={mode === "link"} onChange={() => setMode("link")}
                label={<>Also show it there <span className="text-muted">(it stays here too)</span></>} />
         <Radio name="photo-place-mode" checked={mode === "move"} onChange={() => setMode("move")}
@@ -94,7 +94,7 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
       {hints.length > 0 && (
         <div>
           <span className="text-muted">Suggested</span>
-          <div className="maint-place-hints">
+          <div className="maint-place-hints cluster items-stretch gap-1-5">
             {hints.map((h) => (
               <button key={h.id} type="button" className={to === h.id ? "" : "secondary"}
                       onClick={() => { setKind(h.kind); setTo(h.id); }}>

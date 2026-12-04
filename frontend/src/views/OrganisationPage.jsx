@@ -228,7 +228,7 @@ function AddPerson({ roles, org, onDone }) {
         <SegmentedControl options={HOW} value={how} onChange={setHow} label="How they sign in the first time" />
       </Field>
       {error && <Callout tone="danger">{error}</Callout>}
-      <div className="org-form-actions">
+      <div className="actions items-stretch justify-end">
         <button type="submit" disabled={busy}>{busy ? "Adding…" : "Add person"}</button>
       </div>
     </form>
@@ -250,7 +250,7 @@ function Issued({ user, result, fresh, onBack }) {
       <Field label={label} help={note}>
         <TextInput readOnly value={value} className="org-secret" onFocus={(e) => e.target.select()} />
       </Field>
-      <div className="org-form-actions">
+      <div className="actions items-stretch justify-end">
         <button type="button" className="secondary" onClick={copy}>{copied ? "✓ Copied" : "Copy"}</button>
         <button type="button" onClick={onBack}>Done</button>
       </div>

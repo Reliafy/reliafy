@@ -29,7 +29,7 @@ export default function DatasetAsText({ datasetId, onClose }) {
     }
   };
   return (
-    <section className="ds-astext" aria-label="The data as text">
+    <section className="ds-astext stack" aria-label="The data as text">
       <div className="ds-section-h">
         As text{out?.unit ? ` · times in ${String(out.unit).toLowerCase()}` : ""}
       </div>
@@ -45,7 +45,7 @@ export default function DatasetAsText({ datasetId, onClose }) {
           </p>
         </>
       )}
-      <div className="ds-astext-actions">
+      <div className="actions">
         {out && <button type="button" className="secondary" onClick={copy}>{copied ? "✓ Copied" : "Copy"}</button>}
         <button type="button" className="secondary" onClick={onClose}>Hide the text</button>
       </div>

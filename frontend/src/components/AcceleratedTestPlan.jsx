@@ -180,7 +180,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
       {from && <p className="text-muted">Starting from the fit of <b>{from}</b>: give the use stress.</p>}
       {fromError && <Callout tone="warning">{fromError}</Callout>}
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Plan"
             showLabel

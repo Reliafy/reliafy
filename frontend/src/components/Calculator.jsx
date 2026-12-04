@@ -160,7 +160,7 @@ function CovariateCombos({ series, covariates, onUpdate, onRemove, onAdd, canAdd
       {series.map((s, i) => (
         <div className="combo-row" key={s.id}>
           <Swatch color={COLORS[i % COLORS.length]} />
-          <div className="calc-cov-fields">
+          <div className="cluster items-stretch gap-3">
             {covariates.map((c) => (
               <Field size="compact" key={c.name}
                      label={c.stratum ? `${c.name} (stratum)` : c.type === "category" ? withUnit(c.name, c.unit) : c.name}>
@@ -1058,7 +1058,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 {(!confidencePath || credible) && functions.bands_note && (
                   <p className="calc-note text-muted xs">{functions.bands_note}</p>
                 )}
-                <div className="calc-axis">
+                <div className="cluster">
                   <button type="button" className="secondary calc-axis-btn" onClick={() => setAxisOpen(true)}
                           aria-haspopup="dialog">
                     Axes

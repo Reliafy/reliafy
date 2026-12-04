@@ -25,7 +25,7 @@
 .pk-warn { display: block; color: var(--warning-text); }
 .pk-left-out { margin-top: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 /* Package the tasks, in the panel: the heading, then the same fields the drafts need, the two buttons last. */
-.pk-packaging-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.pk-packaging-foot { margin-top: var(--space-3); }
 .pk-check { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-1) 0; }
 .pk-pick { max-height: 17.5rem; overflow-y: auto; margin-bottom: var(--space-2); }
 
@@ -108,7 +108,6 @@
 .mt-below { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; }
 .mt-add { display: inline-flex; align-items: center; gap: var(--space-1); }
 .mt-pane { max-width: 40rem; }
-.mt-rates { display: flex; flex-direction: column; gap: var(--space-2); }
 .mt-rate .ctl { width: 7rem; }
 
 /* A task's details (TaskSide → MaintenanceTask): the title, the body in Sections, the footer.
@@ -128,7 +127,6 @@
 .mt-kind { width: 100%; }
 /* The kind picker (Select.jsx) as a control: the same box, text and weight as the inputs. */
 .mt-form .sel-trigger { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 400; border-color: var(--border-control); padding: var(--space-1) var(--space-3); }
-.mt-rests { display: flex; flex-direction: column; gap: var(--space-1); }
 .mt-rests .mt-moved { color: var(--warning-text); }
 /* Long guidance folded under a short line ("›" turns when open). */
 .mt-more > summary {
@@ -140,7 +138,6 @@
 .mt-more[open] > summary::before { transform: rotate(90deg); }
 .mt-more > summary:hover { color: var(--text); }
 .mt-more > p { margin: var(--space-1) 0 0; }
-.mt-check { display: flex; flex-direction: column; gap: var(--space-1); }
 /* The footer (PanelFooter) stays in view at the panel's foot while the body scrolls. */
 @media (max-width: 720px) {
   .mt-form .ctl, .mt-form .sel-trigger, .mt-form .how-often :is(input, select, .sel-trigger), .mt-form .pnl-foot button { min-height: var(--control-lg); }

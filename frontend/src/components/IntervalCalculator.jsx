@@ -288,7 +288,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         <button type="button" className="link ivc-why" aria-expanded={why} onClick={() => setWhy((o) => !o)}>{why ? "Less" : "Why?"}</button>
       </p>
       {why && <p className={`${what} ivc-whytext`}>{WHAT[calc.key]}</p>}
-      <form className="ivc-form" onSubmit={(e) => { e.preventDefault(); work(); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); work(); }}>
         {calc.key === "pf" && (
           <>
             <Field label="P-F interval" help={from.pf_interval || "First sign to failure."} as="fieldset">
@@ -402,7 +402,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
     return (
       <div className="ivc-inline" role="group" aria-label={calc.title}>
         {content}
-        <div className="ivc-inline-acts">{acts}</div>
+        <div className="cluster items-stretch justify-end">{acts}</div>
       </div>
     );
   }

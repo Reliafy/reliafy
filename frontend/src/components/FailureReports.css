@@ -11,15 +11,10 @@
 }
 
 /* ---- The list ---------------------------------------------------------- */
-.fr-panel { display: flex; flex-direction: column; gap: var(--space-2); }
-.fr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .fr-counts { margin: 0; }
-.fr-filters { display: flex; flex-direction: column; gap: var(--space-2); }
-.fr-chips { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .fr-chips .chip { cursor: pointer; }
 .fr-chips .chip:focus-visible {  }
 .fr-chip-n { margin-left: var(--space-1); opacity: 0.75; font-weight: 400; }
-.fr-controls { display: flex; flex-wrap: wrap; gap: var(--space-1-5); align-items: center; }
 .fr-controls select, .fr-controls .sel-trigger { min-width: 0; max-width: 100%; font-size: var(--fs-13); line-height: var(--lh-13); padding: var(--space-1) var(--space-2); }
 .fr-controls .fr-search { flex: 1 1 160px; }
 .fr-date { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
@@ -100,7 +95,6 @@ button.fr-step-btn:focus-visible {  }
 .fr-signoff.td-ok,
 .fr-repeat.td-ok { color: var(--success-text); }
 .fr-form { margin-top: var(--space-2); gap: var(--space-2); }
-.fr-form-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
 /* minmax(0, 1fr): a column never grows to its widest control's own width (a select with a long
    option pushed the phone page sideways); the controls fill the column instead. */
 .fr-modal-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); }

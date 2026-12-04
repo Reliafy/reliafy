@@ -215,7 +215,7 @@ function CostField({ label, hint, cost, onChange, title }) {
   return (
     <Field as="fieldset" title={title} size="compact" help={help || null}
            label={(
-             <span className="rbd-cost-label">
+             <span className="cluster flex-nowrap items-baseline gap-1-5">
                {label}
                <button type="button" className="plain rbd-range-toggle" onClick={() => onChange(toggleRange(cost))}
                        title={cost.range ? "Enter a single amount" : "Enter a range (min–max): drawn uniformly at each action"}>
@@ -224,7 +224,7 @@ function CostField({ label, hint, cost, onChange, title }) {
              </span>
            )}>
       {cost.range ? (
-        <span className="rbd-range-inputs">
+        <span className="rbd-range-inputs cluster flex-nowrap gap-1">
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.min} placeholder="min" aria-label={`${label} minimum`}
                      onChange={(e) => onChange({ ...cost, min: e.target.value })} />
           <span className="text-muted" aria-hidden="true">–</span>

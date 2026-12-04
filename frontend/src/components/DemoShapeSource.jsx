@@ -58,7 +58,7 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
   if (source) {
     const hasCi = source.lower != null && source.upper != null;
     return (
-      <div className="demo-beta">
+      <div className="demo-beta stack items-start">
         <p className="demo-beta-line text-muted">
           β from <b>{source.name}</b>:{" "}
           {hasCi
@@ -85,14 +85,14 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
 
   if (!picking) {
     return (
-      <div className="demo-beta">
+      <div className="demo-beta stack items-start">
         <button type="button" className="link" onClick={() => setPicking(true)}>Use β from a saved model</button>
       </div>
     );
   }
   return (
-    <div className="demo-beta">
-      <div className="demo-beta-pick">
+    <div className="demo-beta stack items-start">
+      <div className="demo-beta-pick cluster gap-3">
         <Select
           value=""
           onChange={pick}

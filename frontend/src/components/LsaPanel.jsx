@@ -229,7 +229,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
       )}
       {data && rows.length > 0 && problem && <InlineError>{problem}</InlineError>}
       {send.error && <Callout tone="danger" ref={refusal}>{send.error}</Callout>}
-      <div className="pk-packaging-foot">
+      <div className="pk-packaging-foot actions items-stretch">
         <button type="button" onClick={send.submit} disabled={send.busy || !can} aria-busy={send.busy || undefined}>
           {send.busy ? "Making…" : data && rows.some((r) => r.ticked) ? `Make ${plural(rows.filter((r) => r.ticked).length, "package")}` : "Make packages"}
         </button>

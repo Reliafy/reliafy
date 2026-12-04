@@ -345,7 +345,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   };
   const missionView = answersMode && detail && !atRow ? (
     <>
-      <div className="mission-head">
+      <div className="stack gap-1-5">
         <Field label="Mission name" className="mission-name-field">
           <TextInput value={name} maxLength={80} disabled={readOnly}
                      onChange={(e) => { setName(e.target.value); setDirty(true); onDirty?.(true); }} />
@@ -486,7 +486,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             </dl>
           ) : <p className="text-muted sm wrap-anywhere m-0">{calc.busy ? "Working it out…" : "Calculate to work it out."}</p>}
       </Section>
-      <nav className="mission-phase-nav" aria-label="Phases">
+      <nav className="mission-phase-nav cluster flex-nowrap items-stretch justify-between" aria-label="Phases">
         <button type="button" className="secondary sm" disabled={ai <= 0} onClick={() => setAt(ai - 1)}>‹ Previous phase</button>
         <button type="button" className="secondary sm" disabled={ai >= rows.length - 1} onClick={() => setAt(ai + 1)}>Next phase ›</button>
       </nav>
@@ -516,7 +516,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             {phaseView}
             {tried && errors.length > 0 && <InlineError as="ul">{errors.map((e) => <li key={e}>{e}</li>)}</InlineError>}
             {saveError && <p className="field-error" role="alert">{saveError}</p>}
-            <div className="mission-foot">
+            <div className="actions">
               <span className="mission-foot-gap" />
               {!readOnly && onDelete && !atRow && (
                 <button type="button" className="secondary danger" onClick={onDelete} disabled={saving}>Delete…</button>
@@ -536,7 +536,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
         )}
         {detail && !answersMode && (
           <>
-            <div className="mission-head">
+            <div className="stack gap-1-5">
               <Field label="Mission name" className="mission-name-field">
                 <TextInput value={name} maxLength={80} disabled={readOnly}
                            onChange={(e) => { setName(e.target.value); setDirty(true); onDirty?.(true); }} />
@@ -707,7 +707,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               <InlineError as="ul">{errors.map((e) => <li key={e}>{e}</li>)}</InlineError>
             )}
             {saveError && <p className="field-error" role="alert">{saveError}</p>}
-            <div className="mission-foot">
+            <div className="actions">
               {!readOnly && !lengthOnly && (
                 <button type="button" className="secondary" disabled={rows.length >= 50} onClick={addPhase}>
                   Add a phase
@@ -835,7 +835,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
           </p>
           )}
           {failed && <p className="field-error" role="alert">{failed}</p>}
-          <div className="mission-foot mission-form-foot">
+          <div className="actions mission-form-foot">
             <span className="mission-foot-gap" />
             <button type="button" className="ghost" onClick={onClose} disabled={busy}>Cancel</button>
             <button type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? "Adding…" : "Add the mission"}</button>
@@ -1045,7 +1045,7 @@ function CovFeeds({ row, input, phase, own, setOwn, idPrefix, readOnly, onChange
 function PhaseCovariateList({ rows, phase, idPrefix, readOnly, onChange, unit }) {
   const [own, setOwn] = useState(() => new Set());
   return (
-    <div className="mission-cov-list">
+    <div className="mission-cov-list stack gap-4">
       {rows.map((r) => {
         const value = phase.values?.[r.name] ?? "";
         const sched = isSchedule(value);

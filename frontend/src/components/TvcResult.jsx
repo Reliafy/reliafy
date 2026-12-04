@@ -303,7 +303,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                 <QuantityInput min={0} placeholder="0 (a new unit)" chars={13} suffix={unit ? unitInText(unit) : null} value={given}
                                invalid={givenBad || undefined} onChange={(v) => set({ given: v })} />
               </Field>
-              <div className="tvc-schedule" role="group" aria-label="Covariate schedule">
+              <div className="stack gap-1-5" role="group" aria-label="Covariate schedule">
                 <span className="tvc-schedule-h">Covariate schedule <span className="text-muted sm">· each row holds until the next</span></span>
                 <ScrollCue className="tvc-table-wrap">
                   <table className="table table-compact">

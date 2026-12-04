@@ -2,17 +2,12 @@
    coefficients' readings and the schedule calculator. */
 
 .tvc-toggle {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
 .tvc-toggle .cov-adv-toggle { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 500; }
 
 /* Calculator. */
 .tvc-calc .tvc-msg { margin: 0 0 var(--space-1-5); }
-.tvc-schedule { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .tvc-schedule-h { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text); }
 .tvc-table-wrap { overflow-x: auto; }
 .tvc-table-wrap th { white-space: nowrap; }

@@ -181,7 +181,7 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
             </table>
           </div>
         ) : <EmptyState inline>None yet.</EmptyState>}
-        <div className="msd-actions">
+        <div className="actions items-stretch">
           <button type="button" className="secondary sm" disabled={!!viewOnly || busy || names.length >= MAX_PHASES}
                   onClick={() => onAction(r, "mission-phase-add")}>Add a phase</button>
           {names.length >= MAX_PHASES && <Reason>A mission has at most {MAX_PHASES} phases.</Reason>}
@@ -191,13 +191,13 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
 
       <Section id={`msd-rbd-${r.key}`} title="Its RBD">
         <p className="msd-line">Flies <b>{rbd.name}</b>{rbd.unit ? `, in ${String(rbd.unit).toLowerCase()}` : ""}.{plain ? " Its length and the age it starts at are set in the mission editor." : " Covariates come from the life models in it; node status rules set a block's state in a phase."}</p>
-        <div className="msd-actions">
+        <div className="actions items-stretch">
           <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-rbd")}>Open in the RBD builder</button>
           <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-open")}>Open in the mission editor</button>
         </div>
       </Section>
 
-      <form className="msd-form" onSubmit={(e) => {
+      <form className="msd-form stack" onSubmit={(e) => {
         e.preventDefault();
         if (trimmed && trimmed !== m.name) savePhases((rows) => rows, `Renamed the mission ${trimmed}.`, { name: trimmed });
       }}>
@@ -206,7 +206,7 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission:
         </Field>
         <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !trimmed || trimmed === m.name}>Rename</button>
       </form>
-      <div className="msd-actions msd-end">
+      <div className="actions items-stretch msd-end">
         <button type="button" className="secondary danger sm" disabled={!!viewOnly || busy} onClick={() => onAction(r, "mission-delete")}>Delete the mission…</button>
       </div>
     </>
@@ -272,7 +272,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
         <p className="text-muted sm wrap-anywhere m-0">{phaseSettingsText(settings)}.</p>
       </section>
 
-      <form className="msd-form" onSubmit={(e) => {
+      <form className="msd-form stack" onSubmit={(e) => {
         e.preventDefault();
         if (!changed || !name.trim() || !lenOk || !useOk || !callsOk) return;
         savePhases(atPhase(index, (p) => ({ name: name.trim(), duration: n, ...(measures.length ? { usage: { ...(p.usage || {}), ...use } } : {}),
@@ -340,7 +340,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
                       if (ok) setAdding(false);
                     }} />
         ) : (
-          <div className="msd-actions">
+          <div className="actions items-stretch">
             <button type="button" className="secondary sm" disabled={!!viewOnly || busy || !free.length}
                     onClick={() => setAdding(true)}>Add node status rule…</button>
             {!free.length && <Reason>Every block has a rule in this phase already.</Reason>}
@@ -348,7 +348,7 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
         )}
       </Section>
 
-      <div className="msd-actions msd-end">
+      <div className="actions items-stretch msd-end">
         <button type="button" className="secondary sm" disabled={!!viewOnly || busy || index === 0} onClick={() => onAction(r, "mission-phase-earlier")}>Move earlier</button>
         <button type="button" className="secondary sm" disabled={!!viewOnly || busy || index >= of - 1} onClick={() => onAction(r, "mission-phase-later")}>Move later</button>
         <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-phase-open")}>Open in the mission editor</button>
@@ -373,7 +373,7 @@ export function RuleForm({ blocks = null, initial = null, busy = false, onSave, 
   const startOk = state !== "standby" || (String(starts).trim() !== "" && Number.isFinite(p) && p >= 0 && p <= 100);
   const help = BLOCK_STATES.find((s) => s.id === state)?.title;
   return (
-    <form className="msd-form msd-rule" onSubmit={(e) => {
+    <form className="msd-form stack msd-rule" onSubmit={(e) => {
       e.preventDefault();
       if (!block || !dormOk || !startOk) return;
       const standby = state === "standby";
@@ -403,7 +403,7 @@ export function RuleForm({ blocks = null, initial = null, busy = false, onSave, 
           <QuantityInput label="Chance it starts (%)" suffix="%" chars={4} min="0" max="100" value={starts} disabled={busy} onChange={setStarts} />
         </Field>
       )}
-      <div className="msd-actions">
+      <div className="actions items-stretch">
         <button type="submit" disabled={busy || !block || !dormOk || !startOk}>{initial ? "Save" : "Add the rule"}</button>
         {onCancel && <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>}
         {onRemove && <button type="button" className="secondary danger" onClick={onRemove} disabled={busy}>Delete…</button>}
@@ -450,7 +450,7 @@ function CovDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
           : st.flag === "unset" ? <><Chip tone="neutral">Not set</Chip> <span className="text-muted sm wrap-anywhere">{st.title}{cov.used != null ? `: ${covValueText(cov.used, unit)}` : ""}.</span></>
             : <span className="msd-figure-sm">{st.text}</span>}
       </p>
-      <form className="msd-form" onSubmit={(e) => {
+      <form className="msd-form stack" onSubmit={(e) => {
         e.preventDefault();
         if (!ok || same) return;
         const v = sched ? value : String(value).trim() === "" ? "" : choice ? value : num;
@@ -471,7 +471,7 @@ function CovDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
                        disabled={!!viewOnly || busy} onChange={(e) => setValue(e.target.value)} />
           )} />
         </Field>
-        <div className="msd-actions">
+        <div className="actions items-stretch">
           <button type="submit" disabled={!!viewOnly || busy || !ok || same}>Save</button>
           <button type="button" className="secondary" disabled={!!viewOnly || busy || cov.value == null} onClick={() => onAction(r, "mission-cov-clear")}>Clear the value</button>
         </div>

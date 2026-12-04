@@ -9,7 +9,7 @@
 .tm-help { margin: var(--space-0-5) 0; overflow-wrap: anywhere; }
 .tm-err { color: var(--danger-text); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; }
 .tm-change { margin-top: var(--space-1); min-height: var(--control-md); font-size: var(--fs-14); line-height: var(--lh-14); }
-.tm-edit { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-1-5); }
+.tm-edit { margin-top: var(--space-1-5); }
 .tm-edit > .link { align-self: flex-start; min-height: var(--control-md); }
 .tm-label { display: flex; flex-direction: column; gap: var(--space-1); }
 .tm-label > span { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary); }
@@ -18,7 +18,6 @@
 .tm-opt > .check-label { flex: 1 1 12rem; min-width: 0; }
 .tm-enter > .check-label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); }
 .tm-sub { margin: var(--space-0-5) 0 var(--space-1-5) var(--space-6); }
-.tm-num { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); }
 .tm-move { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--fs-14); line-height: var(--lh-14); }
 .tm-edit > .link { font-size: var(--fs-14); }
 .tm-opt input:focus-visible, .tm-field select:focus-visible, .tm-task select:focus-visible,

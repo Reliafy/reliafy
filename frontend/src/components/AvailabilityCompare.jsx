@@ -185,7 +185,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
   return (
     <div className="rbd-compare">
       <div className="ds-section-h">Compare with…</div>
-      <div className="rbd-compare-bar">
+      <div className="rbd-compare-bar cluster">
         <Select
           value={otherId}
           onChange={(v) => { setOtherId(v); setComparison(null); }}
@@ -234,7 +234,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
         const longRun = longRunA != null || longRunB != null;
         const longRunBoth = longRunA != null && longRunB != null;
         return (
-          <div className="rbd-compare-result" key={q.key}>
+          <div className="stack" key={q.key}>
             <p className={`rbd-compare-verdict ${q.tone(diff.verdict)}`}>
               {verdict(q, diff, nameA === THIS ? "this diagram" : nameA, nameB, windowText)}
             </p>

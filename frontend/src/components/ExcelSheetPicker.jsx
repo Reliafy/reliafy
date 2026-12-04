@@ -39,7 +39,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
   const firstRow = rowOptions.length > 1 ? Number(rowOptions[0].value) : 0;
 
   return (
-    <div className="xl-picker">
+    <div className="xl-picker stack gap-3">
       <div className="xl-picker-bar">
         {sheets.length > 1 ? (
           <label className="xl-inline">

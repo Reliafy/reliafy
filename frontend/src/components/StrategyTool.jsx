@@ -36,7 +36,7 @@ export function SavedOfKind({ kind, noun }) {
     String(b.updated_at || b.created_at || "").localeCompare(String(a.updated_at || a.created_at || "")));
   return (
     <Card as="section" className="strategy-saved" aria-labelledby={`saved-${kind}`}>
-      <div className="strategy-saved-head">
+      <div className="strategy-saved-head cluster items-baseline justify-between gap-3">
         <h2 id={`saved-${kind}`}>Saved {noun}</h2>
         {rows.length > 0 && <Link to={strategyListFor(kind)}>See all {rows.length} →</Link>}
       </div>

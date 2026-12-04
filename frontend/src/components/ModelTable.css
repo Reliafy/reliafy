@@ -15,11 +15,10 @@
 .ml-dlrow { display: contents; }
 .ml-used { margin: 0; padding-left: var(--space-4); font-size: var(--fs-14); line-height: var(--lh-14); }
 .ml-note { margin: 0 0 var(--space-1); white-space: pre-wrap; }
-.ml-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .ml-row > .field { flex: 1 1 200px; }
 .ml-modes { display: flex; flex-direction: column; gap: var(--space-1); max-height: 180px; overflow: auto; }
 .ml-mode { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); }
-.ml-picker { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); }
+.ml-picker { margin-bottom: var(--space-2); }
 .ml-picker .evidence-picker { max-height: 260px; overflow: auto; }
 
 /* Add a life model… beside the Models tab's table (#1005): the parameters form in the empty state's card. */

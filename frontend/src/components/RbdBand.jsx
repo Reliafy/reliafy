@@ -31,7 +31,7 @@ const four = (n) => formatNumber(n, { sig: 4 });
 export function BandControls({ value, onChange }) {
   return (
     <Field as="fieldset" label="Confidence band" className="rbd-band-controls">
-      <div className="rbd-band-row">
+      <div className="rbd-band-row cluster flex-nowrap">
         <Checkbox
           className="rbd-band-toggle"
           title="Carry the uncertainty in blocks' fitted models through to the system"

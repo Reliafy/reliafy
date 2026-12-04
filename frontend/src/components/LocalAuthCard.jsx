@@ -9,7 +9,7 @@ export default function LocalAuthCard({ title, sub, children, foot }) {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <div className="login-brand">
+        <div className="login-brand cluster flex-nowrap gap-3">
           <Logo size={34} />
           <span className="brand-name">Reliafy</span>
         </div>

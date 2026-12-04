@@ -29,7 +29,7 @@ export default function ReferenceEntry({ entry, headingLevel = 3 }) {
             <dt>Parameters</dt>
             <dd>
               {params.map((p) => (
-                <span className="ref-param" key={p.name}>
+                <span className="ref-param cluster inline-flex flex-nowrap items-baseline gap-1" key={p.name}>
                   <code>{symbol(p.name)}</code>
                   <span className="text-muted sm">{boundsLabel(p)}</span>
                 </span>
@@ -42,7 +42,7 @@ export default function ReferenceEntry({ entry, headingLevel = 3 }) {
             <dt>Coefficients</dt>
             <dd>
               {entry.coefficients.map((c) => (
-                <span className="ref-param" key={c}><code>{c}</code></span>
+                <span className="ref-param cluster inline-flex flex-nowrap items-baseline gap-1" key={c}><code>{c}</code></span>
               ))}
             </dd>
           </div>

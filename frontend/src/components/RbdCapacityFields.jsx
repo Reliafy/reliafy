@@ -57,7 +57,7 @@ export default function RbdCapacityFold({ initial, onChange }) {
             />
           </Field>
         ) : (
-          <div className="rbd-capacity-levels">
+          <div className="stack items-start gap-1-5">
             <div className="rbd-capacity-head" aria-hidden="true">
               <span>Capacity</span>
               <span>Share of up time</span>

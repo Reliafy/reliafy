@@ -76,10 +76,10 @@ export default function UseOnSeveralPane({ position, link, places, phone = false
     <TablePane title="Use on several positions" subject={model} phone={phone} headingRef={headingRef} onClose={onClose} busy={busy}>
       <div className="uos">
         {made ? (
-          <div className="uos-done" role="status">
+          <div className="uos-done stack gap-3" role="status">
             <p>{attachedText(made.names, model)} It&apos;s the one model, kept once: change its numbers and every position takes them.</p>
             {error && <p className="field-error" role="alert">{error}</p>}
-            <div className="uos-btns">
+            <div className="actions items-stretch">
               <button type="button" onClick={() => onDone(null, attachedText(made.names, model))} disabled={busy}>Done</button>
               <button type="button" className="secondary" onClick={undo} disabled={busy}>{busy ? "Undoing…" : "Undo"}</button>
             </div>
@@ -109,7 +109,7 @@ export default function UseOnSeveralPane({ position, link, places, phone = false
               {!shown.length && <li className="uos-path text-muted xs">No position here has a name like that.</li>}
             </ul>
             {error && <p className="field-error" role="alert">{error}</p>}
-            <div className="uos-btns">
+            <div className="actions items-stretch">
               <button type="button" onClick={attach} disabled={!chosen.length || busy} aria-busy={busy || undefined}>
                 {busy ? "Attaching…" : attachLabel(chosen)}
               </button>

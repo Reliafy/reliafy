@@ -122,7 +122,7 @@ export function NewRbdPane({ position, kids = [], phone = false, headingRef = nu
           block with nothing to go on is a placeholder, marked as one.
         </p>
         <RedundancyAsk sets={sets} answers={answers} onChange={setAnswers} disabled={busy} tried={tried} />
-          <div className="rbd-new-foot">
+          <div className="actions items-stretch justify-end">
           <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
           <button type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? "Building…" : "Build the RBD"}</button>
         </div>

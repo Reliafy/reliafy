@@ -63,7 +63,7 @@ export default function VerifyEmailBanner() {
         {status === "still" && <span className="verify-banner-note"> Not verified yet — open the link in the email, then try again.</span>}
         {status === "error" && <span className="verify-banner-note"> That didn't work — please try again in a minute.</span>}
       </div>
-      <div className="verify-banner-actions">
+      <div className="verify-banner-actions actions">
         <button type="button" className="secondary" disabled={busy} onClick={onResend}>
           {status === "sending" ? "Sending…" : "Resend email"}
         </button>

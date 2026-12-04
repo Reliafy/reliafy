@@ -1175,14 +1175,14 @@ function TaskReading({ task, can, onSaid }) {
         )}
       </p>
       {open && (
-        <div className="rw-reading-edit">
+        <div className="stack">
           <Field label="Measuring point it reads">
             <Select value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
               <option value="">{(data.points || []).length ? "None: pass or fail" : "No measuring points here yet"}</option>
               {(data.points || []).map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` (${p.unit})` : ""}{p.on ? ` · ${p.on}` : ""}</option>)}
             </Select>
           </Field>
-          <div className="rim-ivacts">
+          <div className="cluster items-stretch justify-end">
             <button type="button" className="secondary sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className="sm" disabled={busy || pick === (reading?.point_id || "")} onClick={() => save(pick)}>{busy ? "Saving…" : "Save"}</button>
           </div>
@@ -1266,7 +1266,7 @@ function ModeSupport({ task, modeId, can, busy, onSave }) {
     onSave(body, next ? "Marked as keeping it on its life for this failure mode." : "No longer marked as supporting this failure mode.");
   };
   return (
-    <div className="rim-support">
+    <div className="rim-support stack items-start gap-1">
       {can ? (
         <Switch checked={on} disabled={busy} onChange={toggle} label={on ? "Supports this failure mode" : "No: it isn't servicing work for it"}
                 ariaLabel="Keeps the item on its life for this failure mode (servicing or lubrication)" />
@@ -1307,7 +1307,7 @@ function ModeRestoration({ task, modeId, can, busy, onSave }) {
     return <span className="rim-tevery">{mine ? restorationWords(mine) : `${taskWords} (as the task says)`}</span>;
   }
   return (
-    <form className="rim-restore" onSubmit={submit} aria-label="What the task leaves the item as, for this failure mode">
+    <form className="rim-restore cluster" onSubmit={submit} aria-label="What the task leaves the item as, for this failure mode">
       <Select value={f.kind} disabled={busy} aria-label="After the task, for this failure mode"
               onChange={(e) => setF((x) => ({ ...x, kind: e.target.value }))}>
         <option value="task">As the task says: {taskWords}</option>
@@ -1409,7 +1409,7 @@ function CountsField({ task, busy, onSave }) {
       <TaskMeasurementField compact taskId={task.id} unit={task.unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
       {meas.error && <p className="field-error" role="alert">{meas.error}</p>}
       {meas.body && !meas.error && (
-        <div className="rim-ivacts">
+        <div className="cluster items-stretch justify-end">
           <button type="button" className="sm" disabled={busy} onClick={() => onSave(meas.body)}>{busy ? "Saving…" : "Save what it counts"}</button>
         </div>
       )}

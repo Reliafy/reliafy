@@ -210,7 +210,7 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
     // Replace… and Remove… (or Fit an item…), each opening its form under Facts (#989).
     if (openFitting && fitting?.length) {
       rows.push(["", (
-        <span className="td-fit-acts">
+        <span className="cluster items-stretch">
           {fitting.map((a) => (
             <button key={a.kind} type="button" className="secondary sm" onClick={() => openFitting(a.kind)}>{a.label}</button>
           ))}

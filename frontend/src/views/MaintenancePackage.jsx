@@ -427,7 +427,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
         )}
         <p className="text-muted">Work orders already raised stay as they are; the change applies from the next one.</p>
         {(failed || (problem && !nothing)) && <p className="field-error" role="alert">{failed || problem}</p>}
-        <div className="pkg-edit-actions">
+        <div className="pkg-edit-actions actions items-stretch">
           <button type="submit" disabled={busy || !!problem || nothing}>{busy ? "Saving…" : "Save changes"}</button>
           <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
         </div>

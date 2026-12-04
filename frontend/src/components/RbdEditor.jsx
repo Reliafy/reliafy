@@ -464,7 +464,7 @@ function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety
           <ChoiceChips label="Diagram kind" options={KIND_OPTIONS} value={kind} onChange={(v) => v && onKind(v)} />
         </Field>
         {!network && (
-          <div className="rbd-settings-row">
+          <div className="cluster">
             <Switch
               className="rbd-safety-switch"
               checked={safety}
@@ -480,7 +480,7 @@ function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety
           </div>
         )}
         {repairable && (
-          <div className="rbd-settings-row" data-wt="rbd-plan-chip">
+          <div className="cluster" data-wt="rbd-plan-chip">
             <Switch
               checked={planOpen}
               onChange={(on) => onPlan(on)}

@@ -61,7 +61,7 @@ export function LibraryAbout({ lib }) {
   ].filter(([, v]) => v);
   if (!rows.length && !lib.notes) return null;
   return (
-    <Card as="section" className="lib-about" aria-label="About this library">
+    <Card as="section" className="stack" aria-label="About this library">
       {rows.length > 0 && (
         <dl className="lib-dl">
           {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
@@ -239,7 +239,7 @@ function EntryRow({ libraryId, entry, open, onToggle, onJump, signedIn, canEdit,
   const detailId = `${entryAnchor(entry.id)}-detail`;
   return (
     <li id={entryAnchor(entry.id)} className={"lib-entry" + (open ? " open" : "")}>
-      <div className="lib-entry-head">
+      <div className="cluster">
         <button type="button" className="link lib-entry-name" aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
           <span aria-hidden="true" className="lib-caret">{open ? "▾" : "▸"}</span> {entry.name}
         </button>
@@ -318,7 +318,7 @@ export function EntryList({
   if (!entries?.length) return <EmptyState inline>{emptyText}</EmptyState>;
   return (
     <>
-      <div className="lib-filters">
+      <div className="lib-filters cluster items-stretch">
         <ListSearch value={q} onChange={setQ} placeholder="Name, tag or column" label="Search the entries" />
         {showKind && (
           <Select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>

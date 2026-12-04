@@ -40,7 +40,7 @@ export function DesignReports({ positionId, heading = false }) {
   const reports = data.reports || [];
   const items = data.items || [];
   return (
-    <div className="fr-panel pp-rollup">
+    <div className="fr-panel stack pp-rollup">
       {heading && <h2>Failure reports across the items</h2>}
       <p className="fr-counts text-muted sm">
         {data.reports_total === 0 ? "No failure reports on the items built from this product here yet."

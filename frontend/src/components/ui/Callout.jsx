@@ -32,7 +32,7 @@ const Callout = forwardRef(function Callout(
       <div className="callout-body">
         {title && <p className="callout-title">{title}</p>}
         {children}
-        {actions && <div className="callout-actions">{actions}</div>}
+        {actions && <div className="callout-actions actions items-stretch">{actions}</div>}
       </div>
     </div>
   );

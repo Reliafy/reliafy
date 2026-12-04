@@ -109,7 +109,7 @@ export default function LifeTestPlan() {
         reach the precision you need.
       </p>
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Solve for"
             showLabel

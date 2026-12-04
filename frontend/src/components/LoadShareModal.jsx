@@ -54,7 +54,7 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
         against a load column). Fit one under Life data → New model if you don't
         have it yet.
       </p>
-      <div className="ls-fields">
+      <div className="ls-fields cluster flex-nowrap items-stretch gap-3">
         <Field label="Total shared load" size="compact">
           <TextInput type="number" inputMode="decimal" min="0" step="any" value={load}
                      onChange={(e) => setLoad(e.target.value)} placeholder="e.g. 3" />

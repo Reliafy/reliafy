@@ -90,7 +90,7 @@ export default function AltResultView({ results, modelId = null, name = null, da
       tabs={tabs}
       value={tab}
       onChange={setTab}
-      before={notices.length > 0 && <div className="mf-before alt-notices">{notices}</div>}
+      before={notices.length > 0 && <div className="mf-before alt-notices stack gap-1-5">{notices}</div>}
     >
       {body}
     </ModelTabs>

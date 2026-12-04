@@ -653,7 +653,7 @@ export default function FleetForecastPage() {
             ? `${formatCount(items.length)} item${items.length === 1 ? "" : "s"}${hasCounts ? ` · ${formatCount(units)} units` : ""}`
             : undefined}
           actions={!readOnly && items.length > 0 && (
-            <div className="fleet-items-tools">
+            <div className="fleet-items-tools cluster justify-end">
               {!importMode && runningUnits?.running > 0 && (
                 <button className="secondary sm" onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>
               )}

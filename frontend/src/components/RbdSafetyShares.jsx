@@ -17,7 +17,7 @@ export default function RbdSafetyShares({ shares }) {
     .filter((r) => r.pfd_share != null)
     .sort((a, b) => b.pfd_share - a.pfd_share)[0];
   return (
-    <div className="rbd-sif-shares">
+    <div className="rbd-sif-shares stack">
       <div className="ds-section-h">Where the PFDavg comes from</div>
       {hasPfd && top?.pfd_share != null && (
         <p className="rbd-details-p text-muted sm">

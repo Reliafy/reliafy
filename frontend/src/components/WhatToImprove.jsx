@@ -320,7 +320,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
       {/* Why there's no exact route is said once, under Details: here, only
           what simulating the effects takes. */}
       {data?.status === "needs_simulation" && (
-        <div className="rbd-improve-sim" role="status">
+        <div className="rbd-improve-sim cluster gap-3" role="status">
           <p className="text-muted">{data.message}</p>
           <button type="button" className="secondary" disabled={phase === "running"}
                   onClick={() => { setSimWanted(true); run({ simulate: true }); }}>

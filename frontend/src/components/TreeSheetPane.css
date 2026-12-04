@@ -17,7 +17,6 @@
 /* The problems found in the file: the shared table (src/table.css); a long one wraps, read from the top. */
 .ts-problems td { overflow-wrap: anywhere; vertical-align: top; }
 .ts-where { white-space: nowrap; font-weight: 600; }
-.ts-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .ts-actions button { min-height: 36px; }
 .ts-scope { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .ts-choice { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; overflow-wrap: anywhere; }

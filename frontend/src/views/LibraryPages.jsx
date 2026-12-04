@@ -139,7 +139,7 @@ export function LibrarySource({ sourceId: given = null }) {
       )}
       {view === "components" && comps?.length > 0 ? <ComponentTable comps={comps} q={q} setQ={setQ} /> : (
       <Card as="section">
-        <div className="lib-filters">
+        <div className="lib-filters cluster items-stretch">
           <ListSearch value={q} onChange={setQ} placeholder="Name, equipment, failure mode" label="Search this library" />
           <Select aria-label="Equipment type" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
             <option value="">Every equipment type</option>{equipments.map((x) => <option key={x} value={x}>{x}</option>)}
@@ -191,7 +191,7 @@ function ComponentTable({ comps, q, setQ }) {
       <p className="rw-fhelp text-muted xs">Each component brings its failure modes together: those per demand (fails to start, open or close),
         per hour of running (fails to run) and per calendar hour (leaks, spurious operation). Open one for its chance of failing
         over a period, with the demands and hours you give.</p>
-      <div className="lib-filters">
+      <div className="lib-filters cluster items-stretch">
         <ListSearch value={q} onChange={setQ} placeholder="Component or failure mode" label="Search the components" />
       </div>
       <div className="maint-scroll lib-scroll">
@@ -249,7 +249,7 @@ export function LibraryComponent() {
       {error && <LoadFailed what="Couldn't load the component." error={error} />}
       {!d && !error && <Loading card />}
       {d && (
-        <div className="lib-record">
+        <div className="lib-record stack gap-6">
           <Card as="section">
             <CardHeader title="How its modes combine" />
             <p>{d.how}</p>
@@ -347,7 +347,7 @@ function CovariateRecord({ rec, d, source }) {
   const [values, setValues] = useState({});
   const cite = rec.citation || {};
   return (
-    <div className="lib-record">
+    <div className="lib-record stack gap-6">
       <Card as="section">
         <CardHeader title="The model in words" />
         <p>{modelWords(rec)}</p>
@@ -477,7 +477,7 @@ export function LibraryRecord() {
       {!rec && !error && <Loading card />}
       {rec && isCovariate(rec) && <CovariateRecord rec={rec} d={d} source={source} />}
       {rec && !isCovariate(rec) && (
-        <div className="lib-record">
+        <div className="lib-record stack gap-6">
           <Card as="section">
             <CardHeader title="What it is" />
             <p>{rec.name}{rec.failure_mode?.name ? `: ${rec.failure_mode.name}` : ""}{rec.failure_mode?.meaning ? `. ${rec.failure_mode.meaning}` : "."}</p>

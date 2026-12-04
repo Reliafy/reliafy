@@ -519,7 +519,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         </div>
       )}
 
-      {result.structure && <div className="rbd-sets">
+      {result.structure && <div className="cluster items-stretch gap-8">
         <div className="rbd-set">
           <div className="rbd-section-head">
             Minimal path sets
@@ -709,7 +709,7 @@ function SifAnswer({ safety }) {
     {
       label: "PFDavg",
       value: (
-        <span className="rbd-answer-big">
+        <span className="rbd-answer-big cluster inline-flex items-baseline">
           <b>{formatNumber(pfd)}</b>
           <Chip tone={chipTone} title={safety.sil_optimistic ? safety.sil_note : undefined}>
             {safety.sil ? `SIL ${safety.sil}` : "No SIL"}{safety.sil && optimistic ? " (optimistic)" : ""}
@@ -931,7 +931,7 @@ function SimulationActions({ canSimulate, onSimulate, simulating, graph, quick =
   const canQuick = !canSimulate && !!onQuick && quick && quick.remaining_today > 0 && !capMessage;
   const seconds = quickSeconds(quick);
   return (
-    <div className="rbd-sim-actions">
+    <div className="rbd-sim-actions stack gap-1">
       {capMessage && !canSimulate && <p className="rbd-quick-cap">{capMessage}</p>}
       {!capMessage && !canSimulate && onQuick && quick && quick.remaining_today <= 0 && (
         <p className="rbd-quick-cap">
@@ -1172,7 +1172,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         {
           label: "Availability",
           value: (
-            <span className="rbd-answer-big">
+            <span className="rbd-answer-big cluster inline-flex items-baseline">
               <b>{pctOf(a)}</b>
               <span className="text-muted sm">
                 {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year</>}
@@ -1276,7 +1276,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     <AtTimeAnswer at={exact.at_times} unit={unit} fromNow={fromNow} />
   ) : null;
   return (
-    <div className="rbd-avail">
+    <div className="rbd-avail stack gap-4">
       {answer}
       {atAnswer}
       {/* The saved simulation used maintenance tasks (read from the tree) that have changed since:
@@ -2388,7 +2388,7 @@ export default function RbdCalculator({
       )}
 
       {relView && asOf && (
-        <div className="rbd-asof">
+        <div className="rbd-asof stack">
           <AsOfPanel
             blocks={stateBlocks}
             states={blockStates}
@@ -2409,7 +2409,7 @@ export default function RbdCalculator({
       )}
 
       {!relView && (
-        <div className="rbd-asof">
+        <div className="rbd-asof stack">
           {/* Two questions, each with its own input (as the model pages' calculators ask them):
               "Out to" a horizon (the presets, the long run, or Custom with one number) and
               "Availability at" a time. "As of now" beside them; then the action. */}

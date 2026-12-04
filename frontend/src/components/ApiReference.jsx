@@ -905,7 +905,7 @@ function LiveToolList({ specUrl }) {
                 {a.pro && <span className="api-tag">Pro</span>}
                 {" "}— {a.summary}
                 {(a.required.length > 0 || a.optional.length > 0) && (
-                  <div className="api-args">
+                  <div className="api-args cluster items-stretch">
                     {a.required.map((n) => <code key={n}><b>{n}</b></code>)}
                     {a.optional.map((n) => <code key={n}>{n}</code>)}
                   </div>
@@ -1299,7 +1299,7 @@ function ApiDocsNav({ page }) {
 function PrevNext({ page }) {
   const { prev, next } = apiDocsNeighbours(page);
   return (
-    <div className="api-docs-pager">
+    <div className="api-docs-pager cluster flex-nowrap items-stretch justify-between gap-3">
       {prev ? (
         <Link className="api-docs-prev" to={apiDocsPath(prev.slug)}>
           <span className="text-muted xs">Previous</span>

@@ -307,7 +307,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
       <Panel mode="inline" compact className="life-params" title={nonparametric ? "Estimate" : "Parameters"}
              headingLevel={3}
              aside={nonparametric ? null : (
-               <span className="life-head-actions">
+               <span className="life-head-actions actions inline-flex justify-end gap-1">
                  {/* #292: the guide to reading a fit, in the help drawer. */}
                  <button type="button" className="link life-help" aria-expanded={meanings.length ? meaningOpen : undefined}
                          onClick={() => (meanings.length ? setMeaningOpen((o) => !o) : openGuide("fit-your-first-model"))}>

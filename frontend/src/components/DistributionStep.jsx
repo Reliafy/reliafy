@@ -184,7 +184,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
       : options.map(asOpt);
 
   return (
-    <div className="dist-picker">
+    <div className="dist-picker stack">
       <Field label="Model">
         <Select value={value} onChange={onChange} options={selectOptions} />
       </Field>
@@ -256,9 +256,9 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
             {open ? "▾" : "▸"} Advanced fit options{activeCount > 0 ? ` (${activeCount} active)` : ""}
           </button>
           {open && (
-            <Card size="inner" pad="sm" className="fitopts-body">
+            <Card size="inner" pad="sm" className="fitopts-body stack">
               {isMixture && (
-                <div className="fitopts-mixture">
+                <div className="fitopts-mixture cluster items-end gap-3">
                   <Field label="Distribution to mix">
                     <Select
                       value={opts.mixture_distribution || "weibull"}
@@ -302,7 +302,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                   </p>
                   {/* A probability-plot fit: which plotting positions, and which way the line is regressed. */}
                   {how === "MPP" && value !== "best" && mppChoices?.positions?.length > 0 && (
-                    <div className="fitopts-mpp">
+                    <div className="fitopts-mpp cluster items-stretch gap-3">
                       <Field label="Plotting position">
                         <Select
                           ariaLabel="Plotting position"
@@ -359,7 +359,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                 <Field as="fieldset" className="fitopts-fixed"
                        label="Fix parameters (optional)"
                        help="A fixed parameter is held at the given value while the rest are estimated — e.g. fix β = 2 for a known wear-out slope.">
-                  <div className="fitopts-fixed-row">
+                  <div className="fitopts-fixed-row cluster items-stretch">
                     {selected.params.map((p) => (
                       <Field key={p} label={paramLabel(selected.id, p)}>
                         <TextInput

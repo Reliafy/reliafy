@@ -380,7 +380,7 @@ export function LibraryChoice({ value, onChange, disabled = false }) {
   if (locked) {
     // Without Pro: say where the choice went, quietly, instead of a control that would be refused.
     return (
-      <section className="ds-library" aria-label="Also add to a library">
+      <section className="stack gap-1-5" aria-label="Also add to a library">
         <p className="rw-fhelp text-muted xs">
           Also add to a library <ProTag always /> {LIBRARIES_PRO_TITLE}. <ProLink />
         </p>
@@ -390,7 +390,7 @@ export function LibraryChoice({ value, onChange, disabled = false }) {
   // A library chosen before the list arrives (the library page's Upload data…) is kept and named once it does.
   const known = (libs || []).some((l) => l.id === id);
   return (
-    <section className="ds-library" aria-label="Also add to a library">
+    <section className="stack gap-1-5" aria-label="Also add to a library">
       <Field label="Also add to library" optional help="The library keeps a copy of each dataset as it is now.">
         <Select aria-label="Also add to library" value={id} disabled={disabled}
                 onChange={(e) => onChange({ ...value, libraryId: e.target.value })}>

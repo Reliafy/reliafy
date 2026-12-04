@@ -233,7 +233,7 @@ function OneReport({ reports, openId, editing, add, onBack, onChanged }) {
         <Link to="/reports" onClick={(e) => { e.preventDefault(); onBack(); }}>‹ All reports</Link>
         <h2 className="rc-bar-title">{title}</h2>
         {openId && (
-          <div className="rc-bar-acts">
+          <div className="cluster">
             <SegmentedControl
               label="Read or change the report"
               value={editing ? "edit" : "view"}

@@ -90,14 +90,14 @@ export default function OperatingContextCard({ positionId, state, onSaved }) {
   else if (text == null) body = <Loading inline as="p" />;
   else if (editing) {
     body = (
-      <div className="td-ctx-edit">
+      <div className="td-ctx-edit stack">
         <Field label="Operating context" labelHidden error={error} help={error ? null : "Ctrl+Enter saves, Esc cancels."}
                count={charsLeft(draft) || null}>
           <TextArea ref={area} rows={4} value={draft} maxLength={CONTEXT_LIMIT}
                     placeholder={CONTEXT_PROMPT} readOnly={busy} aria-busy={busy || undefined}
                     onChange={(e) => setDraft(e.target.value)} onKeyDown={keys} />
         </Field>
-        <div className="td-ctx-actions">
+        <div className="td-ctx-actions actions items-stretch justify-end">
           <button type="button" className="secondary sm" onClick={stop} disabled={busy}>Cancel</button>
           <button type="button" className="sm" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save"}</button>
         </div>

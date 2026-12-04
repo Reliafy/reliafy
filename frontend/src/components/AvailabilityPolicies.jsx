@@ -54,7 +54,7 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
   const showMethod = showReason && method && (crews || result.safety || renewals || method.route !== "exact");
   if (!showMethod && !crews && !renewals) return null;
   return (
-    <div className="rbd-avail-nodes rbd-policies">
+    <div className="rbd-avail-nodes stack">
       {crews && (
         <div className="rbd-policy-card">
           <div className="ds-section-h">Repair crews</div>

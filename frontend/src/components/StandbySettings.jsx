@@ -48,7 +48,7 @@ function UnitRow({ unit, timeUnit, fallback, onChange, shared = false }) {
   const [own, setOwn] = useState(unit.own);
   return (
     <li className="standby-unit">
-      <div className="standby-unit-head">
+      <div className="cluster justify-between">
         <span className="standby-unit-name">{unit.label}</span>
         <ChoiceChips
           label={`${unit.label}: which model`}
@@ -179,7 +179,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
         <b>{words.charAt(0).toUpperCase() + words.slice(1)}.</b>
       </p>
       {!repairable && route && (
-        <div className={`standby-route${route.route === "simulated" ? " is-sim" : ""}`} role="status">
+        <div className={`standby-route stack${route.route === "simulated" ? " is-sim" : ""}`} role="status">
           {exact && route.route !== "error" && (
             <p className="text-muted sm">
               Worked out {route.route === "exact" ? "exactly" : "numerically"} — free.
@@ -223,7 +223,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
       {!validDorm && <InlineError>A warm spare's dormancy factor is between 0 and 1, e.g. 0.3.</InlineError>}
       {!validProb && <InlineError>The chance a spare starts is between 0 and 1, e.g. 0.97.</InlineError>}
       {takesStart && <p className="text-muted standby-start-hint">{COLD_START_HINT}</p>}
-      <div className="standby-kind">
+      <div className="standby-kind stack gap-1-5">
         <SegmentedControl
           label="Standby type"
           value={kind}

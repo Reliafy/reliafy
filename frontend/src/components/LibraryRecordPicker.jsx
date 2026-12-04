@@ -186,7 +186,7 @@ export function PickedRecord({ record, onPick }) {
     return <button type="button" className="secondary lib-picked-pick" onClick={onPick}>Pick a library record…</button>;
   }
   return (
-    <div className="lib-picked" role="group" aria-label="The library record">
+    <div className="stack gap-1" role="group" aria-label="The library record">
       <p className="lib-picked-line">
         {record.label ? <><strong>{record.label}</strong>{[valueText(record), record.source].filter(Boolean).map((x) => ` · ${x}`).join("")}</>
           : "Reading the record…"}

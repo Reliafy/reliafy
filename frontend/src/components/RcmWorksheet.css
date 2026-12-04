@@ -57,13 +57,6 @@
   min-width: 0;
 }
 .rw > * { flex: none; }
-
-.rw-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
 .rw-filter { flex: 1 1 260px; max-width: 380px; }
 .rw-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex-wrap: wrap; }
 .rw button.rw-btn { min-height: 30px; padding: 0 var(--space-3); font-size: var(--fs-13); }
@@ -534,7 +527,6 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 .rw-fpdfs { display: flex; flex-direction: column; gap: var(--space-1-5); margin-top: var(--space-2); min-width: 0; }
 .rw-fpdfs p { margin: 0; }
 .rw-basis-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--fs-13); }
-.rw-basis-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
 .rw-basis-attach { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); }
 .rw-basis-file { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .rw-basis-filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -575,7 +567,6 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 .rfs-form h4 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
 .rfs-form .rw-fhelp { margin: 0; }
 .rfs-fold { align-self: flex-start; font-size: var(--fs-13); }
-.rfs-limit { display: flex; flex-direction: column; gap: var(--space-2); }
 .rfs-limit input { max-width: 100%; }
 .rfs-split { margin: 0; padding: 0 0 0 var(--space-5); display: flex; flex-direction: column; gap: var(--space-1-5); }
 .rfs-split li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
@@ -804,7 +795,6 @@ span.rim-tname.rim-r1-body { display: block; }
 .rim-tasklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .rim-tasklist li { display: flex; align-items: flex-start; gap: var(--space-1-5); min-width: 0; }
 .rim-tasklist li > .rw-ic { flex: none; margin-top: var(--space-1); color: var(--text-secondary); }
-.rim-ivacts { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 @media (max-width: 720px) {
   .rim-tasklist .rim-tgo { min-height: 36px; }
 }
@@ -850,7 +840,6 @@ span.rim-tname.rim-r1-body { display: block; }
 .rw-basedon-cites { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .rw-basedon-status { margin-left: auto; flex: none; }
 .rw-basedon-wrap .rw-dwhy, .rw-basedon-wrap .rw-members { margin: 0; }
-.rw-notes-foot { display: flex; align-items: center; gap: var(--space-2); }
 .rw-notes-foot .rw-notes-act { font-size: var(--fs-13); }
 /* A task's kind in the Tasks row and its panel: a small chip that changes it. */
 select.rim-kindchip, .sel-trigger.rim-kindchip {
@@ -983,7 +972,6 @@ button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
 .rw-basis-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rw-basis-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
 .rw-basis-status { flex: none; margin-left: auto; }
-.rw-reading-edit { display: flex; flex-direction: column; gap: var(--space-2); }
 .rim-tcell :is(a, button.link), .rim-quietgo, .rw-basis-go, .rw-basis-link { text-decoration: none; }
 .rim-tcell :is(a, button.link):hover, .rim-quietgo:hover, .rw-basis-go:hover, .rw-basis-link:hover { text-decoration: underline; }
 .rw-basis-go { flex: none; font-size: var(--fs-13); }

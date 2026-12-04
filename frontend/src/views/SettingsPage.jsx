@@ -230,7 +230,7 @@ export default function SettingsPage() {
         <div className="set-section">
           <Card>
             <CardHeader title="Profile" />
-            <div className="set-profile">
+            <div className="set-profile cluster flex-nowrap gap-3">
               <span className="ava lg">{initials(user)}</span>
               <div>
                 <div className="set-name">{user?.displayName || "—"}</div>

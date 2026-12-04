@@ -36,7 +36,7 @@
 .rbd-phase-tools { display: flex; gap: var(--space-0-5); margin-left: auto; }
 .rbd-phase-tools button { min-width: 32px; justify-content: center; }
 .rbd-phase-needs { margin-top: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
-.rbd-phase-blocks { display: flex; flex-direction: column; gap: var(--space-1-5); margin-bottom: var(--space-2); }
+.rbd-phase-blocks { margin-bottom: var(--space-2); }
 .chip.rbd-need { line-height: 26px; padding: 0 var(--space-2); }
 .chip.rbd-need.is-off { text-decoration: line-through; }
 .rbd-phase-vote { margin-top: var(--space-1-5); }
@@ -95,5 +95,4 @@
 .rbd-phase-state-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
 .rbd-phase-state-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbd-phase-state.is-off .rbd-phase-state-row > span { text-decoration: line-through; color: var(--text-secondary); }
-.rbd-phase-standby { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .rbd-phase-state .rbd-phase-standby .ctl.qty-num { width: calc(var(--qty-chars, 6) * 1ch + 2 * var(--space-3)); flex: 0 1 auto; }

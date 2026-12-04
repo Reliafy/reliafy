@@ -9,5 +9,4 @@
   line-height: var(--lh-13);
   font-weight: 400;
 }
-.pct-actions { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .pct-btn { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); min-height: var(--control-md); }

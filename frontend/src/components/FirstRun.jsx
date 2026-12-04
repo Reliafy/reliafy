@@ -136,7 +136,7 @@ export function StartHere({ info, sampleModelId = null }) {
 export function StartHereCompact({ sampleModelId = null }) {
   return (
     <section className="first-run first-run-lite start-compact" aria-label="Start something new">
-      <div className="first-run-lite-row">
+      <div className="cluster">
         <span className="first-run-lite-label">Start something new</span>
         {starts({ sampleModelId, sampleRbdId: null }, { upload: true }).map((s) => (
           <Link key={s.key} className="first-run-chip" to={s.to} onClick={s.onClick}>

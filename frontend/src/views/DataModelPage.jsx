@@ -169,7 +169,7 @@ function DataModel({ header, live, design }) {
     <div className="app dm-page">
       {header}
 
-      <div className="dm-toolbar" role="toolbar" aria-label="Data model view">
+      <div className="dm-toolbar cluster gap-3" role="toolbar" aria-label="Data model view">
         <SegmentedControl size="sm" label="What to show" value={view} onChange={setView}
                           options={VIEWS.map((v) => ({ value: v.id, label: v.label, title: why(v.id), disabled: !available(v.id) }))} />
         <SegmentedControl size="sm" label="Show as" value={display} onChange={setDisplay}
@@ -202,7 +202,7 @@ function DataModel({ header, live, design }) {
           <div className={"dm-main" + (display === "table" ? " dm-main-table" : "")}>
             {display === "diagram" && (
               <Card className="dm-diagram-card">
-                <div className="dm-diagram-tools">
+                <div className="dm-diagram-tools cluster">
                   <button type="button" className="secondary" onClick={() => diagram.current?.fit()}>Fit to screen</button>
                   <button type="button" className="secondary" onClick={() => diagram.current?.relayout()}>Re-layout</button>
                   <span className="grow" />
@@ -220,7 +220,7 @@ function DataModel({ header, live, design }) {
             )}
             {display === "table" && (
               <Card className="dm-table-card">
-                <div className="dm-diagram-tools">
+                <div className="dm-diagram-tools cluster">
                   <span className="grow" />
                   <button type="button" className="secondary" onClick={exportArrows}
                     title="A JSON file you can open in arrows.app, Neo4j's drawing tool">Download for Arrows</button>
@@ -276,7 +276,7 @@ function DataModelTable({ model, view, showCounts, highlight, selected, onSelect
             const hit = highlight && (r.kind === "edge" ? highlight.edges.has(r.id) : highlight.nodes.has(r.id));
             const isSel = selected && selected.id === r.id;
             const kindCell = (label) => (
-              <button type="button" className="link dm-kind" onClick={() => onSelect({ kind: "node", id: label })}>
+              <button type="button" className="link cluster inline-flex flex-nowrap gap-1-5" onClick={() => onSelect({ kind: "node", id: label })}>
                 <Swatch color={nodeById.get(label)?.colour}>{label}</Swatch>
               </button>
             );

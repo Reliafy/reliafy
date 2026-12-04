@@ -32,7 +32,7 @@ export default function SheetColumnMapper({
   const colIndex = Object.fromEntries(columns.map((c, i) => [c, i]));
 
   return (
-    <div className="xl-mapper">
+    <div className="stack gap-3">
       {groups.map((g) => {
         const folded = collapsed.includes(g.title) && !opened.includes(g.title)
           && !g.fields.some((f) => mapping[f.id]);

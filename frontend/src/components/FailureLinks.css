@@ -31,7 +31,6 @@
 .fl-new { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-1); border-top: 1px solid var(--border-subtle); }
 .fl-new h4 { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .fl-new .lp-sub { padding: 0 0 var(--space-2); }
-.fl-new-acts { display: flex; gap: var(--space-2); justify-content: flex-end; }
 .lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
 .lp-msg { flex: 1 1 100%; justify-content: flex-end; text-align: right; }
 

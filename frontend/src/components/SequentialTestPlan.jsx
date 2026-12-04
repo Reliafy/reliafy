@@ -191,7 +191,7 @@ export default function SequentialTestPlan() {
         in advance, so plan for the longest.
       </p>
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Test type"
             showLabel

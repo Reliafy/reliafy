@@ -206,7 +206,7 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
               {(blocks.length > 0 || votes.length > 0 || covs.length > 0 || shots.length > 0) && (
                 <Fold className="rbd-phase-needs" title="In this phase" summary={summary}>
                   {blocks.length > 0 && (
-                    <div className="rbd-phase-blocks">
+                    <div className="rbd-phase-blocks stack gap-1-5">
                       <span className="text-muted xs">Each block in this phase</span>
                       <div className="rbd-phase-states">
                         {blocks.map((b) => {
@@ -233,7 +233,7 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
                                 </Select>
                               </label>
                               {state === "standby" && (
-                                <div className="rbd-phase-standby">
+                                <div className="rbd-phase-standby cluster items-stretch justify-end">
                                   <QuantityInput label={`${where}: chance it starts`} suffix="% starts" chars={4} min="0" max="100"
                                                  placeholder="100" value={asPct(row.start_probability?.[b.id], "")}
                                                  title="The chance it starts when called on (blank: it always starts)"
@@ -251,7 +251,7 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
                     </div>
                   )}
                   {covs.length > 0 && (
-                    <div className="rbd-phase-blocks">
+                    <div className="rbd-phase-blocks stack gap-1-5">
                       <span className="text-muted xs">Covariate values in this phase</span>
                       <div className="rbd-phase-states">
                         {covs.map((c) => {
@@ -279,7 +279,7 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
                     </div>
                   )}
                   {shots.length > 0 && (
-                    <div className="rbd-phase-blocks">
+                    <div className="rbd-phase-blocks stack gap-1-5">
                       <span className="text-muted xs">One-shot blocks: times called on in this phase</span>
                       <div className="rbd-phase-states">
                         {shots.map((b) => (

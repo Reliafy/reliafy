@@ -85,7 +85,7 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
 
   const hint = readingHint(payload);
   const aside = payload && !payload.error && options.length > 1 && (
-    <span className="lt-sort">
+    <span className="lt-sort cluster inline-flex flex-nowrap">
       <span className="lt-sort-label" id="lt-sort-label">Sort by</span>
       <Select options={options} value={chosen} onChange={setSort} ariaLabel="Sort the lifetimes by" />
     </span>

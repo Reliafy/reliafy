@@ -142,25 +142,9 @@
 }
 
 .rbd-design-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
   margin-top: var(--space-5);
-}
-
-.rbd-design-applied {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .rbd-design-applied p {
   margin: 0;
-}
-
-.rbd-design-applied-actions {
-  display: flex;
-  gap: var(--space-2);
 }

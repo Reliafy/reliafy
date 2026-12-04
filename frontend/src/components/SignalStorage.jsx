@@ -43,7 +43,7 @@ export default function SignalStorage({ refresh }) {
           {st.cap_mb ? "Change the warning level" : "Warn me at a size"}
         </button>
       ) : (
-        <form className="sg-inline-row" onSubmit={(e) => { e.preventDefault(); save(cap === "" ? null : Number(cap)); }}>
+        <form className="cluster items-end" onSubmit={(e) => { e.preventDefault(); save(cap === "" ? null : Number(cap)); }}>
           <Field label="Warn above (MB)" size="compact">
             <TextInput type="number" inputMode="decimal" min="1" step="any" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="no warning" />
           </Field>

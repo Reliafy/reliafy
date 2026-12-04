@@ -113,7 +113,7 @@ export default function NestedList({
   return (
     <>
       {controls && total > 2 && (
-        <div className="nl-controls">
+        <div className="nl-controls cluster items-stretch gap-3">
           <button type="button" className="link" onClick={() => setExpanded(openToLevel(nodes, "all", getChildren))}>Expand all</button>
           <button type="button" className="link" onClick={() => setExpanded(openToLevel(nodes, collapsedLevel, getChildren))}>Collapse all</button>
         </div>

@@ -224,7 +224,7 @@ export default function AvailabilityCosts({ result, unit }) {
     : `Purchase prices + running cost over ${formatNumber(c.horizon, { sig: 5 })}${u}${disc ? `, discounted at ${disc}% a year (present value; undiscounted ${fmtMoney(c.undiscounted_total_cost)})` : ""}${c.horizon_basis === "window" ? " (the simulated window — set an ownership horizon under Costs on the Builder tab)" : ""}`;
 
   return (
-    <div className="rbd-costs">
+    <div className="rbd-costs stack">
       <div className="ds-section-h">Cost of ownership</div>
       <div className="rbd-avail-metrics">
         {c.priced && (

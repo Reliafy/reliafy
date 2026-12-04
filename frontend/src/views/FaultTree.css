@@ -11,14 +11,6 @@
 @media (max-width: 900px) {
   .ft-layout { grid-template-columns: minmax(0, 1fr); }
 }
-
-.ft-outline-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
 .ft-unit .ctl { width: 120px; }
 
 .ft-rows { list-style: none; margin: var(--space-2) 0 0; padding: 0; }

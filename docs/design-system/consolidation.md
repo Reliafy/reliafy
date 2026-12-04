@@ -210,9 +210,9 @@ A review of the frontend (December 2026) found the same job done by several hand
 
 ### 24. Toolbars and action rows: `planned` (priority 5, low)
 
-- **Use:** a `.button-row` utility for a row of buttons, and a `FilterBar` for a list's filters (both planned).
+- **Use:** the `actions` class (or `Actions`) for a row of buttons (job 36, [`components/Layout.md`](components/Layout.md)); a `FilterBar` for a list's filters (planned).
 - **Retire:** the `*-actions` / `*-foot` / `*-btns` classes (103 classes, 190 uses) and the toolbar and filter classes (75 classes, 110 uses), as their files are touched.
-- **Also:** the row and stack utilities: job 36 (queued).
+- **Also:** the row and stack utilities: job 36 (stage 1 done: 39 `*-actions` / `*-foot` / `*-btns` rules moved onto `actions`).
 - **Size:** medium.
 
 ### 25. Small items: `planned` (priority 5)
@@ -278,7 +278,7 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 
 - **Done:** the review's list of guards (job 39); 1 phone-width faults (job 31 below); 2 the page header (job 8, "header layout", and job 18); 4 links (job 30); 5 upgrade prompts (job 27); 6 base text (job 29); 10 the RCM worksheets' one stylesheet (job 9); 12 colour keys (job 28).
 - **In progress:** 3 list pages (job 32), 7 cards (job 33), 8 hover-only reasons (job 34), 9 tabs (job 35), 14 buttons (job 38).
-- **Queued:** 11 layout utilities (job 36), 13 one phone breakpoint (job 37).
+- **Queued:** 13 one phone breakpoint (job 37). 11 layout utilities (job 36): stage 1 done.
 
 ### 31. Phone-width faults in shared parts: `done` (review job 1)
 
@@ -320,11 +320,13 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Left:** the model and RBD tabs onto the page. (The RBD Calculator's "Confidence band" is a `Field` with the standard `Checkbox` since job 31's pass.)
 - **Size:** small.
 
-### 36. Layout utilities (rows and stacks): `planned` (queued) (review job 11)
+### 36. Layout utilities (rows and stacks): `stage 1 done` (branch `ds/layout-utils`) (review job 11)
 
 - **Extends** job 24.
-- **Fix:** 583 rules that only set flex and a gap, in 215 combinations; 632 rules that only set a margin; 103 `*-actions` / `*-foot` / `*-btns` classes (190 uses) and 75 toolbar or filter classes (110 uses).
-- **Use:** a few row and stack utilities on the spacing tokens, moved onto as files are touched.
+- **Use:** `stack`, `cluster` and `actions` with `gap-N`, `items-*`, `justify-*`, `flex-nowrap` and `inline-flex` (`utilities.css`), or `Stack`, `Cluster` and `Actions` (`components/ui/Layout.jsx`). See [`components/Layout.md`](components/Layout.md). A row of buttons is `actions`: primary last, `justify-end` in a dialog's or pane's foot.
+- **Done, stage 1 (December 2026):** every stylesheet rule that was a lone class setting only flex and a gap (and align, wrap, justify, direction), whose class nothing else styled as the element itself, is gone: 223 rules in 55 stylesheets, their elements (331 places in 166 files) on the classes. A class that carried a margin as well kept only the margin. A class still named by another rule (`.x-actions button`), a test or a script stays on the element as a hook beside the utilities. Rules that only set flex and a gap: 303 → 129 (84 → 62 combinations); `*-actions` / `*-foot` / `*-btns` classes styled: 96 → 77, written on elements: 194 → 151. `layoutGuard.test.js` fails on a new one (baseline per file, shrink only).
+- **What changed on screen:** nothing at one line. Where a row had two gaps (row and column), the one gap is the column gap, so a wrapped row's line gap moved by 2–4px (17 rows: `maint-tz`, `xcn-inline`, `api-args`, `rbd-answer-big` 4 → 8px; `sg-inline-row`, `lib-entry-head` 6 → 8px; `fit-method`, `ma-actions`, `ts-actions`, `rw-bar`, `sg-bar`, `unsaved-fit-actions`, `rbd-improve-sim`, `rbd-measure-adv-body`, `unit-field-row`, `mp-start`, `mp-compute` 8 → 12px). Rows whose two gaps differed by more than 4px were left.
+- **Left:** the 129 rules in the baseline: classes another rule also styles (a phone rule, a `:has()`, a parent's override), two classes with flex on one element (`mapper` with `ds-mapper`, `chip-row` with `rbd-intervals-blocks`, `card-head-actions` with `pred-lines-actions`, `reading-change-foot` with `row`), bodies of `Panel.Section` and `Section` (which lay themselves out), and rows with two gaps far apart. The margin-only rules (632 in the review) and the toolbar and filter classes (75) are for later passes, as files are touched.
 - **Size:** medium, as touched.
 
 ### 37. One phone breakpoint (720px): `done` (branch `ds/breakpoint`) (review job 13)

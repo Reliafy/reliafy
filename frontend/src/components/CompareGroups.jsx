@@ -165,7 +165,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
 
   return (
     <Card as="section" className="cg-card" aria-labelledby="cg-title">
-      <div className="cg-head">
+      <div className="cg-head cluster flex-nowrap justify-between gap-4">
         <h2 id="cg-title">
           Compare groups
           <button
@@ -339,7 +339,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
               <th>Average life ({ciPct(result)} CI)</th>
               <th>
                 {result.groups.length > 2 ? (
-                  <span className="cg-ref">
+                  <span className="cg-ref cluster inline-flex flex-nowrap gap-1">
                     vs
                     <Select
                       className="cg-ref-sel"

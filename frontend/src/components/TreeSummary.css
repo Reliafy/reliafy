@@ -100,12 +100,8 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 }
 
 /* What's fitted, changed in the panel (#989): Replace… / Remove… / Fit an item…, and its form. */
-.td-fit-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.td-fit-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .td-fit-form .ctl { max-width: 100%; }
-.td-fit-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Many parts at once (#1007): what Check found, a list that scrolls inside the panel. */
-.td-bulk-preview { display: flex; flex-direction: column; gap: var(--space-2); }
 .td-bulk-preview p { margin: 0; }
 .td-bulk-list { margin: 0; padding-left: var(--space-4); max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
 
@@ -117,5 +113,4 @@ p.td-life { margin: 0; }
 .td-row.has-after { flex-wrap: wrap; }
 .td-row-act { margin-left: auto; flex: none; }
 .td-row-after { flex-basis: 100%; min-width: 0; padding-top: var(--space-3); cursor: default; }
-.td-readings { display: flex; flex-direction: column; gap: var(--space-3); }
 .td-readings-head { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; }

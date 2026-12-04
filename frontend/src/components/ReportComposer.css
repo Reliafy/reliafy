@@ -12,8 +12,6 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
-
-.rc-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .rc-title { flex: 3 1 240px; min-width: 0; }
 .rc-author { flex: 2 1 200px; min-width: 0; }
 
@@ -42,10 +40,6 @@
   background: var(--bg-surface);
 }
 .rc-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
 .rc-section-name {
@@ -65,7 +59,7 @@
 .rc-publish .pl-section { margin-top: 0; }
 .rc-hint { margin: 0 0 var(--space-2); }
 
-.rc-foot-actions { display: flex; gap: var(--space-2); margin-left: auto; }
+.rc-foot-actions { margin-left: auto; }
 
 @media (max-width: 720px) {
   .rc-section-acts button { min-width: 40px; min-height: var(--control-lg); }
@@ -74,8 +68,6 @@
 /* The item picker: search and a kind filter over one short list; each row
    says its kind and when it was saved, with Add (and Rename for your own). */
 .rc-add-label { display: block; margin-top: var(--space-2); }
-.rc-picker { display: flex; flex-direction: column; gap: var(--space-2); }
-.rc-picker-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .rc-picker-search { flex: 3 1 220px; min-width: 0; }
 .rc-picker-kind { flex: 1 1 160px; min-width: 0; }
 .rc-picker-tools select, .rc-picker-tools .sel-trigger { width: 100%; box-sizing: border-box; }
@@ -120,7 +112,6 @@
   margin-bottom: var(--space-4);
 }
 .rc-bar .rc-bar-title { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); min-width: 0; overflow-wrap: anywhere; flex: 1 1 200px; }
-.rc-bar-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .rc-view { min-width: 0; }
 .rc-view .report { max-width: 900px; }
 

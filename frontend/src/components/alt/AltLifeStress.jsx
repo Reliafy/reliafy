@@ -156,7 +156,7 @@ function lifeRange(ev) {
 
 function UseInputs({ results, use, onUse }) {
   return (
-    <div className="alt-use-inputs">
+    <div className="stack">
       {(results.stresses || []).map((s, j) => (
         <Field key={s.key || j} size="compact" label={inputStressName(s)}>
           <TextInput type="number" inputMode="decimal" step="any" value={use[j] ?? ""}

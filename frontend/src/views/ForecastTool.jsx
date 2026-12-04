@@ -309,7 +309,7 @@ function FromRecords({ view, from, root }) {
         <Card className={"ft-result" + (busy ? " is-busy" : "")} aria-busy={busy || undefined}>
           <CardHeader title={view.title} subtitle={metaLine(out)}
                       actions={(
-                        <div className="ft-window" role="group" aria-label="The forecast's window">
+                        <div className="cluster" role="group" aria-label="The forecast's window">
                           <span className="text-muted sm">From</span>
                           <DateInput aria-label="The window's first day" value={firstDay} min={today()}
                                      onChange={(e) => setFirstDay(e.target.value || today())} />
@@ -473,11 +473,11 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
         <div className="ft-plan-form op-inputs">
           <PlanKind form={form} set={set} />
           <SetRunsFirst form={form} set={set} />
-          <div className="ft-plan-from">
+          <div className="cluster items-end justify-between gap-3">
             <Field label="What-if from" help="The what-if takes over that day; before it, the plan as recorded. Not the forecast window's From.">
               <DateInput value={from} min={today()} onChange={(e) => setFrom(e.target.value || today())} />
             </Field>
-            <div className="ft-plan-actions">
+            <div className="actions flex-nowrap">
               {asked && <button type="button" className="secondary sm" onClick={() => onAsk(null)}>Clear</button>}
               <Button type="button" variant="secondary" onClick={compare}>Compare</Button>
             </div>
@@ -547,7 +547,7 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
   const open = hoursView && noLabour && all.length > 0;
   return (
     <ResultDetails summary={open ? `By ${word}: operating hours` : `By ${word}`} open={open}>
-      <div className="ft-period-actions">
+      <div className="ft-period-actions actions items-baseline justify-between">
         {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
         <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
       </div>
@@ -858,7 +858,7 @@ function SentenceTool({ view }) {
             </div>
           </ResultDetails>
 
-          <div className="ft-actions">
+          <div className="ft-actions actions justify-end gap-3">
             {stale && <span className="ft-stale" role="status">Inputs changed: Calculate again.</span>}
             <Button type="submit" disabled={run.busy}>{run.busy ? "Calculating…" : "Calculate"}</Button>
           </div>

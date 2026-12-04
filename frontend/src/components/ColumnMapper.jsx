@@ -131,7 +131,7 @@ export default function ColumnMapper({
 
   const unitBox = (value, onSet, id, aria, placeholder) => onSet && (
     <Field label="Unit" className="xcn-end">
-      <div className="xcn-inline">
+      <div className="xcn-inline cluster">
         <TextInput list={id} aria-label={aria}
                    value={isUnitless(value) ? "" : value || ""} disabled={isUnitless(value)}
                    placeholder={isUnitless(value) ? "No unit" : placeholder}

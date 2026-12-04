@@ -76,7 +76,7 @@ export default function Blog() {
             {shown.map((e) => (
               <li key={`${e.kind}-${e.slug}`}>
                 <Link className="blog-card" to={e.href}>
-                  <div className="blog-card-meta text-muted sm">
+                  <div className="cluster flex-nowrap text-muted sm">
                     {e.kind === "learn" ? (
                       <span className="blog-tag">Learn</span>
                     ) : (

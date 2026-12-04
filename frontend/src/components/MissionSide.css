@@ -10,9 +10,7 @@
 .msd-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--border-subtle); }
 .msd-list li:last-child { border-bottom: 0; }
 .msd-val { font-variant-numeric: tabular-nums; }
-.msd-form { display: flex; flex-direction: column; gap: var(--space-2); }
 .msd-form > button { align-self: flex-start; }
 .msd-rule { padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); }
-.msd-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .msd-end { padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); }
 .msd-list li > button.link { text-align: left; }

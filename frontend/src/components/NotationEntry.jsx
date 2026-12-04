@@ -39,7 +39,7 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
                   placeholder={NOTATION_PLACEHOLDER} onChange={(e) => onText(e.target.value)} />
       </Field>
       <Fold className="ds-more" title="What can I type?">
-        <div className="ds-more-body">
+        <div className="stack">
           <p className="text-muted m-0">
             Separate the lives with commas, or put each on its own line. Times are in the unit below.
           </p>

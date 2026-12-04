@@ -112,7 +112,7 @@ export default function PerDemandPanel({ onCreated, onBack }) {
       />
 
       {source === "enter" ? (
-        <div className="pd-batches">
+        <div className="stack gap-1-5">
           <div className={"pd-batch pd-batch-head" + (rows.length > 1 ? " multi" : "")} aria-hidden="true">
             {rows.length > 1 && <span>Batch</span>}
             <span>Demands</span><span>Failures</span>{rows.length > 1 && <span />}

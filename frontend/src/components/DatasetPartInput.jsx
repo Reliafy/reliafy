@@ -58,7 +58,7 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
   };
 
   return (
-    <div className="ds-part-input">
+    <div className="stack gap-3">
       <SegmentedControl size="sm" label={`How to give the ${label}`} value={mode} onChange={setMode}
                         options={[{ value: "file", label: "File", disabled }, { value: "paste", label: "Paste", disabled }]} />
       {mode === "file" ? (

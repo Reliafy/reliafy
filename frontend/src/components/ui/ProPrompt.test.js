@@ -54,7 +54,7 @@ test("a title goes first with the mark; other actions sit before the link; link=
   const { prompt } = await load();
   const html = prompt({ title: "Sampling is part of Pro.", actions: "QUICK", role: "alert" }, "The exact methods are free.");
   assert.match(html, /<p class="callout-title"><span class="pro-tag"[^>]*>Pro<\/span>Sampling is part of Pro\.<\/p><p>The exact methods are free\.<\/p>/);
-  assert.match(html, /callout-actions">QUICK<a class="pro-link-btn"/);
+  assert.match(html, /callout-actions[^"]*">QUICK<a class="pro-link-btn"/);
   assert.match(html, /role="alert"/);
   const none = prompt({ link: false, role: null }, "No billing here.");
   assert.doesNotMatch(none, /href=|callout-actions|role=/);

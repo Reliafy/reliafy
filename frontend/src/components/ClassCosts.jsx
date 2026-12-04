@@ -92,7 +92,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
     <Fold title="Failure and replacement costs" summary={cls && !cls.error ? costsSummary(cls.costs) : ""}
           open={open} onToggle={setOpen} className="class-costs">
       {!key && read?.id ? (
-        <form className="td-fit-form" onSubmit={giveClass} aria-label={`A class for ${name || read?.name || "this position"}`}>
+        <form className="td-fit-form stack gap-3" onSubmit={giveClass} aria-label={`A class for ${name || read?.name || "this position"}`}>
           <p className="text-muted sm m-0">
             Costs are kept per class, so like positions share them. Give {name || read?.name || "this position"} a class first:
             what kind of part goes in it. A failure mode's own costs go on the RCM tab.
@@ -101,7 +101,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
             <PositionClassInput value={newClass} onChange={setNewClass} disabled={busy} />
           </Field>
           {said?.error && <p className="field-error" role="alert">{said.text}</p>}
-          <div className="td-fit-btns">
+          <div className="actions items-stretch">
             <button type="submit" className="secondary sm" disabled={busy || !newClass.trim()}>{busy ? "Saving…" : "Set the class"}</button>
           </div>
         </form>
@@ -115,7 +115,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
       ) : !cls ? (
         <Loading inline as="p" label="Reading the costs…" />
       ) : (
-        <form className="td-fit-form" onSubmit={save} aria-label={`Costs of a ${label}`}>
+        <form className="td-fit-form stack gap-3" onSubmit={save} aria-label={`Costs of a ${label}`}>
           <p className="text-muted sm m-0">Kept on the class {label}: every position of it shares them. A failure mode's own costs (RCM tab) win.</p>
           {field("failure_cost", "A failure costs to put right", "Repair, parts and any damage.")}
           {field("planned_cost", "A planned replacement costs", "Changed before it fails, as planned.")}
@@ -126,7 +126,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
               {problem || said.text}
             </p>
           )}
-          <div className="td-fit-btns">
+          <div className="actions items-stretch">
             <button type="submit" className="secondary sm" disabled={busy || !!problem}>{busy ? "Saving…" : "Save costs"}</button>
           </div>
         </form>

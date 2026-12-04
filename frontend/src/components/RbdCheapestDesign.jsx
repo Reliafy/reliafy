@@ -130,7 +130,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
             </Field>
           </div>
           <div className="rbd-trains">
-            <div className="rbd-trains-head">
+            <div className="stack gap-0-5">
               <b>Trains</b>
               <span className="text-muted">
                 Optional: copy a whole chain of blocks in series — a pump with its valve and motor. A copy is another
@@ -140,14 +140,14 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
             </div>
             {trains.map((t, i) => (
               <div className="rbd-train" key={i}>
-                <div className="rbd-train-row">
+                <div className="cluster">
                   <TextInput size="compact" className="rbd-train-name" value={t.name} maxLength={80} aria-label={`Train ${i + 1} name`}
                              onChange={(e) => updateTrain(i, { name: e.target.value })} />
                   <button type="button" className="secondary" onClick={() => setTrains(trains.filter((_, j) => j !== i))}>
                     Remove
                   </button>
                 </div>
-                <div className="cov-chips" role="group" aria-label={`Blocks in ${t.name || `train ${i + 1}`}`}>
+                <div className="cluster items-stretch" role="group" aria-label={`Blocks in ${t.name || `train ${i + 1}`}`}>
                   {components.map((n) => {
                     const on = t.blocks.includes(n.id);
                     const elsewhere = ownerOf[n.id] != null && ownerOf[n.id] !== i;
@@ -160,7 +160,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 </div>
               </div>
             ))}
-            <div className="rbd-train-row">
+            <div className="cluster">
               <button type="button" className="secondary" onClick={addTrain} disabled={trains.length >= 6}>
                 + Add a train
               </button>

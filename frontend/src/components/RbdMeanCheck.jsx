@@ -30,7 +30,7 @@ export default function RbdMeanCheck({ node, unit }) {
 
   const r = state.result;
   return (
-    <div className="rbd-mean-check">
+    <div className="rbd-mean-check stack items-start gap-1-5">
       <button type="button" className="secondary sm" onClick={run} disabled={!node || state.status === "running"}>
         {state.status === "running" ? "Checking…" : "Check by simulation"}
       </button>

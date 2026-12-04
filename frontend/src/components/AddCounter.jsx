@@ -94,7 +94,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
   return (
     <div ref={shown}>
     <Section title={`Add a counter to ${position.name}`}>
-      <form className="td-fit-form" onSubmit={submit} aria-label={`Add a counter at ${position.name}`}>
+      <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`Add a counter at ${position.name}`}>
         <p className="text-muted sm m-0">
           Something that counts use: an hour meter, landings, starts. Parts here and below with a life in its unit are
           aged on it.
@@ -113,7 +113,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
         <p className="text-muted sm m-0" aria-live="polite">{aged ? agesLine(aged, unit, position.name) : "Checking what it ages…"}</p>
         {left.length > 0 && <p className="text-muted sm m-0">{notAgedLine(left)}</p>}
         {error && <p className="field-error" role="alert">{error}</p>}
-        <div className="td-fit-btns">
+        <div className="actions items-stretch">
           <button type="submit" className="sm" disabled={!ready || busy}>{busy ? "Saving…" : "Add counter"}</button>
           <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>
         </div>

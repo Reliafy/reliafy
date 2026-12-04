@@ -434,7 +434,7 @@ export default function JointNewPage() {
           </div>
           <p className="text-muted">Ages and the risk horizons are in {unitWord}, counted from new.</p>
 
-          <div className="joint-actions">
+          <div className="joint-actions actions items-stretch">
             {ready && editing && (
               <InlineError as="span" warning className="ds-next-why">First save or cancel the change to the reading.</InlineError>
             )}

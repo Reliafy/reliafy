@@ -542,7 +542,7 @@ export default function FaultTreeEditor() {
 
       <div className="ft-layout">
         <Card as="section" className="ft-outline" aria-label="The tree">
-          <div className="ft-outline-head">
+          <div className="cluster justify-between gap-3">
             <b>The tree</b>
             <Field label="Time unit" size="compact" className="ft-unit">
               <TextInput value={tree.unit || ""} maxLength={40} placeholder="e.g. Hours"

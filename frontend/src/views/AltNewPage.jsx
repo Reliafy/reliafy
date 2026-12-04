@@ -331,7 +331,7 @@ export default function AltNewPage() {
             )}
             {dataValid && !rd.editing && (
               <>
-            <div className="alt-model-pick">
+            <div className="cluster items-stretch gap-4">
               <div style={{ width: 260 }}>
                 <Field label="Life distribution">
                   <Select value={distribution} onChange={setDistribution} ariaLabel="Life distribution"

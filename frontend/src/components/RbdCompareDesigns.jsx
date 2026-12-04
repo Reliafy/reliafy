@@ -87,7 +87,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
         Put this diagram beside other saved non-repairable designs: each one&rsquo;s reliability
         {hasT ? ` over ${timeInWords(time, unit)}` : " at Evaluate at t"}, MTTF and B-lives, worked out exactly.
       </p>
-      <div className="rbd-compare-bar">
+      <div className="rbd-compare-bar cluster">
         <Select
           value={pick}
           onChange={setPick}
@@ -117,7 +117,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
       {!hasT && <p className="text-muted m-0">Type a time in Evaluate at t to compare at it.</p>}
       {error && <Callout tone="danger">{error}</Callout>}
       {rows && (
-        <div className="rbd-compare-result">
+        <div className="stack">
           {bestName && (
             <p className="rbd-compare-verdict b_higher">
               <b>{bestName}</b> is the most reliable over {timeInWords(time, unit)}

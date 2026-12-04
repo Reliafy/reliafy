@@ -24,7 +24,7 @@ export default function CompetingRisksStep({ options, value, onChange, columns, 
     ...columns.filter((c) => !taken.has(c)).map((c) => ({ value: c, label: c })),
   ];
   return (
-    <div className="dist-picker">
+    <div className="dist-picker stack">
       <Field label="Model">
         <Select value={selected?.id} onChange={onChange}
                 options={options.map((o) => ({ value: o.id, label: o.name }))} />

@@ -124,7 +124,7 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
         asides={{ c: failedTick ? [failedTick] : [], i: streamTick ? [streamTick] : [], tr: recordEndField ? [recordEndField] : [] }}
       />
       <section className="reading-z" aria-label="Covariates (Z)">
-        <div className="reading-z-head">
+        <div className="reading-z-head cluster items-baseline">
           <code>Z</code>
           <span className="text-muted sm">covariates: every column not used above. A plain life model ignores them; a regression offers them.</span>
         </div>

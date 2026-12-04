@@ -78,7 +78,7 @@ function WhenNext({ d }) {
   useEffect(() => { setPage(0); }, [key]);
   const p = pageOf(d.occurrences, page);
   return (
-    <section className="fcd-next" aria-label="When next">
+    <section className="stack" aria-label="When next">
       <h3 className="fc-enter-title">When next</h3>
       {!p.total ? <EmptyState inline>Nothing falls due in {horizonText(d)}.</EmptyState> : (
         <>
@@ -92,7 +92,7 @@ function WhenNext({ d }) {
               </li>
             ))}
           </ol>
-          <div className="fcd-pager">
+          <div className="fcd-pager cluster justify-end">
             <span className="text-muted sm" aria-live="polite">{formatCount(p.from)}–{formatCount(p.to)} of {formatCount(p.total)}{d.occurrences_cut ? " (the first 5,000)" : ""}</span>
             <button type="button" className="secondary sm" disabled={p.page === 0} onClick={() => setPage(p.page - 1)}>Previous</button>
             <button type="button" className="secondary sm" disabled={p.page >= p.pages - 1} onClick={() => setPage(p.page + 1)}>Next</button>
@@ -136,7 +136,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
 
   return (
     <section className="fc-view fcd" aria-label="Forecast" aria-busy={busy || undefined}>
-      <div className="fcd-controls">
+      <div className="cluster items-end gap-3">
         <SegmentedControl size="sm" showLabel label="Basis" value={shownBasis} onChange={(v) => setBasis(v)} options={BASES} />
         {shownBasis === "calendar" ? (
           <>
@@ -144,7 +144,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
               <ChoiceChips label="Horizon" value={ctl.months} onChange={(v) => v && set("months")(v)} options={CAL_HORIZONS} />
             </Field>
             {ctl.months === "custom" && (
-              <div className="fcd-range">
+              <div className="cluster">
                 <span className="text-muted">From today{d?.today ? `, ${dayText(d.today)}` : ""}, to</span>
                 <DateInput value={ctl.end} min={d?.today || undefined} onChange={(e) => set("end")(e.target.value)} aria-label="Last day of the forecast" />
               </div>
@@ -163,7 +163,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
             </Field>
           </>
         )}
-        <div className="fcd-actions">
+        <div className="fcd-actions actions">
           <ShowMe help={{ guide: "forecast-the-maintenance-plan" }} asHelp />
           <button type="button" className="secondary sm" disabled={!d?.rows?.length} onClick={() => saveText(detailsCsv(d), csvName)}>Export CSV</button>
           {bar}

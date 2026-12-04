@@ -1049,7 +1049,6 @@ button.rw-cklink {
 }
 .tm-tick.on { background: var(--accent); border-color: var(--accent); }
 .tm-sep { height: 1px; margin: var(--space-1) var(--space-0-5); background: var(--border); }
-.tm-foot { display: flex; gap: var(--space-1); }
 .tm-menu .tm-reset { flex: 1 1 auto; min-width: 0; color: var(--accent-text); font-weight: 600; }
 .tm-menu .tm-done { flex: none; width: auto; margin-left: auto; justify-content: center; font-weight: 600; }
 .tm-menu button:focus-visible { outline-offset: -2px; }

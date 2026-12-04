@@ -62,8 +62,8 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
   if (!items) return <Loading inline as="p" label="Loading items…" className="rc-line" />;
   if (full) return <EmptyState inline className="rc-line">A report holds up to {MAX_SECTIONS} items.</EmptyState>;
   return (
-    <div className="rc-picker">
-      <div className="rc-picker-tools">
+    <div className="stack">
+      <div className="rc-picker-tools cluster items-stretch">
         <ListSearch value={query} onChange={setQuery} placeholder="Find an item by name or kind" label="Find an item"
                     className="rc-picker-search" />
         <label className="rc-picker-kind">
@@ -297,7 +297,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
               </span>
             )}
           </div>
-          <div className="rc-foot-actions">
+          <div className="rc-foot-actions actions flex-nowrap items-stretch">
             <button type="button" className="secondary" onClick={leave} disabled={!!busy}>
               {saved || readOnly ? "Done" : "Cancel"}
             </button>
@@ -334,7 +334,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
         </Field>
       )}
 
-      <div className="rc-row">
+      <div className="cluster items-stretch gap-3">
         <Field label="Title" className="rc-title">
           <TextInput value={form.title} maxLength={160} placeholder="e.g. Pump station review, Q3"
             onChange={(e) => change({ title: e.target.value })} />
@@ -387,7 +387,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
             const known = byKey.get(`${s.collection}:${s.artifact_id}`);
             return (
               <li key={`${s.collection}:${s.artifact_id}`} className="rc-section">
-                <div className="rc-section-head">
+                <div className="rc-section-head cluster flex-nowrap justify-between">
                   <span className="rc-section-name">
                     {s.name || known?.name}
                     <span className="text-muted xs">{s.kind || known?.kind}</span>

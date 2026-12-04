@@ -42,10 +42,10 @@ function Done({ text, onUndo, onClose }) {
     }
   };
   return (
-    <div className="td-fit-form" role="status">
+    <div className="td-fit-form stack gap-3" role="status">
       <p>{said || text}</p>
       {error && <p className="field-error" role="alert">{error}</p>}
-      <div className="td-fit-btns">
+      <div className="actions items-stretch">
         {!said && <button type="button" className="secondary sm" onClick={undo} disabled={busy}>{busy ? "Undoing…" : "Undo"}</button>}
         <button type="button" className="sm" onClick={onClose} disabled={busy}>Done</button>
       </div>
@@ -98,7 +98,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
                 return undoneText(out.undone, "position");
               }} />
       ) : (
-        <form className="td-fit-form" onSubmit={submit} aria-label={`Add several positions inside ${parent.name}`}>
+        <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`Add several positions inside ${parent.name}`}>
           <p className="text-muted sm m-0">Like positions at once, numbered: eight motors, four landing legs.</p>
           <Field label="Names" help={names.length ? `Makes ${namesLine(names)}` : "{n} is the number: Motor {n} makes Motor 1, Motor 2 …"}>
             <TextInput value={pattern} maxLength={200} onChange={edit(setPattern)} disabled={busy} />
@@ -117,7 +117,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
             <PositionClassInput value={cls} onChange={(v) => { setCls(v); setPreview(null); }} disabled={busy} placeholder="" />
           </Field>
           {preview && (
-            <div className="td-bulk-preview">
+            <div className="td-bulk-preview stack">
               <p>
                 {preview.count ? `Adds ${formatCount(preview.count)} ${preview.count === 1 ? "position" : "positions"}: ${namesLine(preview.names)}.`
                   : "Nothing to add: every name is there already."}
@@ -126,7 +126,7 @@ export function AddSeveral({ parent, onChanged, onClose }) {
             </div>
           )}
           {error && <p className="field-error" role="alert">{error}</p>}
-          <div className="td-fit-btns">
+          <div className="actions items-stretch">
             <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}>
               {busy ? "Checking…" : preview ? `Add ${formatCount(preview.count)}` : "Check"}
             </button>
@@ -179,7 +179,7 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
                 return undoneText(out.undone, "fitted item");
               }} />
       ) : (
-        <form className="td-fit-form" onSubmit={submit} aria-label={`Fit every empty position inside ${root.name}`}>
+        <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`Fit every empty position inside ${root.name}`}>
           <p className="text-muted sm m-0">
             A new item in each empty position inside {root.name}, named after its position, all in on one date:
             a first fit, so each position's tasks count from then. Fit any part that went in on another date
@@ -192,7 +192,7 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
           <Checkbox label="Leave assemblies empty (positions with positions inside)" checked={leaves}
                     onChange={(e) => { setLeaves(e.target.checked); setPreview(null); }} disabled={busy} />
           {preview && (
-            <div className="td-bulk-preview">
+            <div className="td-bulk-preview stack">
               <p>
                 {preview.count ? `Fits ${formatCount(preview.count)} new ${preview.count === 1 ? "item" : "items"} on ${fmtDate(preview.on)}:`
                   : "Nothing to fit: every position here has an item."}
@@ -209,7 +209,7 @@ export function FitEveryEmpty({ root, today = "", since = null, onChanged, onClo
             </div>
           )}
           {error && <p className="field-error" role="alert">{error}</p>}
-          <div className="td-fit-btns">
+          <div className="actions items-stretch">
             <button type="submit" className="sm" disabled={!!missing || busy || (preview && !preview.count)}>
               {busy ? "Checking…" : preview ? `Fit ${formatCount(preview.count)}` : "Check"}
             </button>

@@ -107,7 +107,7 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
   const u = unitAbbr(unit);
 
   return (
-    <div className="rbd-mix">
+    <div className="rbd-mix stack">
       <Checkbox className="rbd-instant-repair" title="Some units fail early (a weak batch, say) and the rest wear out: two failure modes, each with its own life."
                 checked={on} onChange={(e) => onToggle(e.target.checked)}
                 label={<>Two failure modes <span className="text-muted">— a mixture, e.g. early failures and wear-out</span></>} />
