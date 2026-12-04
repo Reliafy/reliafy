@@ -1,0 +1,18 @@
+{
+ "note": "Controls under 40px tall at 400px wide, per page, when the check came in (December 2026). It may only shrink: fix one and take it out.",
+ "pages": {
+  "spares": [
+   "button[combobox].ctl.ctl-sel.qty-unit.sel-embedded.sel-trigger",
+   "input.ctl.qty-num"
+  ],
+  "replacement": [
+   "input.ctl.qty-num"
+  ],
+  "order": [
+   "button.dti-btn.ghost.sm",
+   "input.ctl.dti-text",
+   "input.ctl.qty-num",
+   "textarea.ctl.ctl-area"
+  ]
+ }
+}

@@ -49,6 +49,9 @@
   gap: var(--space-1-5);
 }
 .tp-title-row > :not(.tp-title):not(.tt-title) { flex: none; }
+/* A locked switch's reason wraps under it when the pane is narrow (a phone), never past the edge. */
+.tp-title-row { flex-wrap: wrap; }
+.tp-title-row > .reason:not(.tp-title):not(.tt-title) { flex: 1 1 10rem; min-width: 0; }
 
 .tp-title {
   flex: 1;
