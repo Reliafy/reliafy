@@ -1,4 +1,5 @@
 {
+  "standalone": 0,
   "decorations": {
     "components/ClassFleet.css": 2,
     "components/ColumnFilter.css": 1,

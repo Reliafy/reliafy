@@ -6,7 +6,7 @@ import { listRcmStudies, createRcmStudy, deleteRcmStudy, getWorkspaceRcm } from 
 import { rcmDecidedText, rcmTreeRoots } from "../rcmTreeRoots.js";
 import { explorerPath } from "../assetTree.js";
 import { relativeTime } from "../instrument.js";
-import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
+import { SectionHeader, SectionList, SectionToolbar, countText } from "../components/SectionPage.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
@@ -17,7 +17,7 @@ import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
 
-import Card from "../components/ui/Card.jsx";
+import Section from "../components/ui/Section.jsx";
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
 // nudge on 402.
 export default function RcmHome() {
@@ -90,41 +90,6 @@ export default function RcmHome() {
         <ProPrompt role={null}>You've reached the free-plan limit of 1 RCM study. Pro has unlimited studies.</ProPrompt>
       )}
 
-      {onTree?.length > 0 && (
-        <Card className="rcm-on-tree">
-          <h2 className="card-title">On your asset tree</h2>
-          <p className="text-muted">
-            RCM done on the asset tree sets the positions&apos; maintenance tasks directly. Open an asset to carry on there.
-          </p>
-          <div className="lib maint-scroll reg-list rcm-on-tree-list">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Position</th>
-                  <th className="num">Positions with RCM</th>
-                  <th className="num">Failure modes decided</th>
-                </tr>
-              </thead>
-              <tbody>
-                {onTree.map((r) => {
-                  const to = explorerPath("positions", { sel: r.id, tab: "rcm" });
-                  return (
-                    <tr key={r.id} className="is-clickable" onClick={rowOpen(navigate, to)}>
-                      <td>
-                        <RowLink to={to}>{r.name || "Unnamed position"}</RowLink>
-                        {r.path && <div className="text-muted sm reg-sub" title={r.path}>{r.path}</div>}
-                      </td>
-                      <td className="num" data-label="Positions with RCM">{formatCount(r.positions)}</td>
-                      <td className={"num" + (r.modes ? "" : " text-muted sm")} data-label="Failure modes decided">{rcmDecidedText(r)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
       <SectionList
         loadError={loadError}
         onRetry={refresh}
@@ -163,6 +128,45 @@ export default function RcmHome() {
           </tr>
         )}
       />
+
+      {onTree?.length > 0 && (
+        <Section className="ruled section-more" headingLevel={2} title="On your asset tree">
+          <p className="text-muted m-0">
+            RCM done on the asset tree sets the positions&apos; maintenance tasks directly. Open an asset to carry on there.
+          </p>
+          <SectionToolbar count={countText(onTree.length, onTree.length, ["position", "positions"])} />
+          <div className="lib list-rows maint-scroll rcm-on-tree-list">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Position</th>
+                  <th className="num">Positions with RCM</th>
+                  <th className="num">Failure modes decided</th>
+                  <th><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {onTree.map((r) => {
+                  const to = explorerPath("positions", { sel: r.id, tab: "rcm" });
+                  const name = r.name || "Unnamed position";
+                  return (
+                    <tr key={r.id} className="is-clickable" onClick={rowOpen(navigate, to)}>
+                      <td>
+                        <RowLink to={to}>{name}</RowLink>
+                        {r.path && <div className="text-muted sm reg-sub" title={r.path}>{r.path}</div>}
+                      </td>
+                      <td className="num" data-label="Positions with RCM">{formatCount(r.positions)}</td>
+                      <td className={"num" + (r.modes ? "" : " text-muted sm")} data-label="Failure modes decided">{rcmDecidedText(r)}</td>
+                      <RowActions name={name} to={to}
+                                  actions={[{ id: "tasks", label: "Open its maintenance tasks", onSelect: () => navigate(explorerPath("positions", { sel: r.id, tab: "maintenance" })) }]} />
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
 
       {modalOpen && (
         <FormModal

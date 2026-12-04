@@ -32,15 +32,15 @@ export { SectionToolbar, ListFilter, countText };
 // names what it does: "Take the tour" or "Read the guide", never "Show me how"
 // (design system, HelpLink). In a section header (``asHelp``) it is the quiet
 // help link (ui/HelpLink); in a sentence (an empty state) an inline text link.
-export function ShowMe({ help, children, asHelp = false }) {
+export function ShowMe({ help, children, asHelp = false, className = "" }) {
   if (!help) return null;
   if (help.walkthrough && getWalkthrough(help.walkthrough)) {
-    return <ShowMeHow id={help.walkthrough} asHelp={asHelp}>{children || "Take the tour"}</ShowMeHow>;
+    return <ShowMeHow id={help.walkthrough} asHelp={asHelp} className={className}>{children || "Take the tour"}</ShowMeHow>;
   }
   if (!help.guide) return null;
   if (asHelp) return <HelpLink kind="guide" onClick={() => openGuide(help.guide)} />;
   return (
-    <button type="button" className="link wt-launch" onClick={() => openGuide(help.guide)}>
+    <button type="button" className={"link wt-launch" + (className ? ` ${className}` : "")} onClick={() => openGuide(help.guide)}>
       {children || "Read the guide"}
     </button>
   );

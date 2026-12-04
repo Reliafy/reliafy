@@ -15,8 +15,6 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { formatNumber } from "../format.js";
 import { modelFromSearch, plainName } from "../modelNext.js";
 import ClassForecastList from "../components/ClassForecastList.jsx";
-import Panel from "../components/Panel.jsx";
-import "../components/HomePanel.css";
 import { useRoles } from "../RolesProvider.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
@@ -95,17 +93,6 @@ function FleetCompare({ ids, onClear }) {
 // Decisions › Forecasts: the failure forecasts, one row per fleet with its live
 // expected-failure headline, then (with Reliafy Maintenance) the position
 // classes' forecasts from their own pooled history.
-// The fleets' list: an inline Panel titled Fleets, its table in a section (beside Position
-// classes, with Maintenance); without Maintenance the list stands on the page alone.
-function FleetsFrame({ panel, children }) {
-  if (!panel) return children;
-  return (
-    <Panel mode="inline" className="home-panel fleets-panel" title="Fleets" headingLevel={2}>
-      <Panel.Section label="Fleets">{children}</Panel.Section>
-    </Panel>
-  );
-}
-
 export default function FleetForecasts() {
   const navigate = useNavigate();
   const { has } = useRoles();
@@ -246,9 +233,8 @@ export default function FleetForecasts() {
         <ProPrompt role={null}>You've reached the free-plan limit of 1 failure forecast. Pro has unlimited fleets.</ProPrompt>
       )}
 
-      {/* With Maintenance, the fleets are one list beside Position classes: an inline Panel with
-          the table in a section. Without it, the fleets are the page. */}
-      <FleetsFrame panel={has.maintenance}>
+      {/* The fleets are the page's list, on the page (ListPage.md); with Maintenance the position
+          classes follow as a second list, a Section of their own. */}
         {ticked.length > 0 && !comparing && (
           <div className="fleet-bulk-bar" data-testid="fleet-compare-bar">
             <b>{ticked.length} ticked</b>
@@ -285,7 +271,7 @@ export default function FleetForecasts() {
           ]}
           render={(f) => (
             <tr key={f.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(f.id))}>
-              <td className="fleet-items-sel" onClick={(e) => e.stopPropagation()}>
+              <td className="fleet-items-sel lib-pick" onClick={(e) => e.stopPropagation()}>
                 <Checkbox checked={ticked.includes(f.id)} onChange={() => { tick(f.id); setComparing(false); }}
                        aria-label={`Compare ${itemName(f)}`} title="Tick 2–4 forecasts to compare them" />
               </td>
@@ -302,7 +288,6 @@ export default function FleetForecasts() {
             </tr>
           )}
         />
-      </FleetsFrame>
 
       <ClassForecastList />
 

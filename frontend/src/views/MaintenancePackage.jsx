@@ -151,7 +151,7 @@ function Details({ pkg }) {
   return (
     <Card as="section">
       <dl className="maint-dl">
-        {pkg.subject && <><dt>On</dt><dd><Link to={subjectPath(pkg.subject)}>{pkg.subject.name}</Link></dd></>}
+        {pkg.subject && <><dt>On</dt><dd><Link className="link quiet" to={subjectPath(pkg.subject)}>{pkg.subject.name}</Link></dd></>}
         <dt>Timing</dt><dd>{pkg.cadence?.text}{pkg.cadence?.unit === "hours" ? "" : pkg.timing === "from_last_visit" ? "" : " (set dates)"}</dd>
         {pkg.cadence?.by_hours && (
           <><dt>Hour meter</dt><dd>

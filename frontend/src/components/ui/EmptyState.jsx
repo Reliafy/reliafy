@@ -72,7 +72,7 @@ export default function EmptyState({
           {action}
           {!actions.length && !action && none && <span className="empty-state-none">{none}</span>}
           {sampleNode}
-          {guideHelp && <ShowMe help={guideHelp}>{guideLabel || undefined}</ShowMe>}
+          {guideHelp && <ShowMe help={guideHelp} className="quiet">{guideLabel || undefined}</ShowMe>}
         </div>
       )}
       {more && <p className="empty-state-more">{more}</p>}

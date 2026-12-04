@@ -1,13 +1,15 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getClassForecasts, getPositionClasses } from "../api.js";
 import { useRoles } from "../RolesProvider.jsx";
 import { formatNumber } from "../format.js";
 import { EXPLORER_PARTS_CLASSES_TABS, tabPlace } from "../explorerTabs.js";
 import { classesPath } from "../redirects.js";
 import Loading from "./ui/Loading.jsx";
-import Panel from "./Panel.jsx";
-import "./HomePanel.css";
+import Section from "./ui/Section.jsx";
+import SectionToolbar, { countText } from "./SectionToolbar.jsx";
+import { RowActions } from "./LibRows.jsx";
+import "./ClassForecastList.css";
 import EmptyState from "./ui/EmptyState.jsx";
 import { familyName } from "../libraryModels.js";
 // The class's whole forecast (the class page's own card), read only when a row is opened.
@@ -24,6 +26,7 @@ const ForecastCard = lazy(() => import("../views/MaintenanceLists.jsx").then((mo
 export default function ClassForecastList() {
   const { has } = useRoles();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const open = params.get("class") || "";
   const openRef = useRef(null);
   const setOpen = (key) => {
@@ -70,18 +73,20 @@ export default function ClassForecastList() {
   };
 
   return (
-    <Panel mode="inline" className="home-panel" title="Position classes" headingLevel={2}
-           aside={linked && <Link className="link quiet sm home-panel-all" to={classesPath()}>All classes →</Link>}>
-      <Panel.Section label="Position classes">
+    <Section className="ruled section-more" headingLevel={2} title="Position classes"
+             aside={linked && <Link className="link quiet sm section-all" to={classesPath()}>All classes →</Link>}>
         {classes === null ? (
-          <Loading card />
+          <Loading />
         ) : classes.length === 0 ? (
-          <EmptyState card={false} title="No class has a fitted life model yet"
-                      body={linked
-                        ? <>Fit one from a class&apos;s pooled life data on its <Link to={classesPath()}>Classes</Link> page.</>
-                        : <>Fit one from a class&apos;s pooled life data in the Explorer&apos;s {tabPlace("models")}.</>} />
+          <EmptyState inline>
+            No class has a fitted life model yet. {linked
+              ? <>Fit one from a class&apos;s pooled life data on its <Link to={classesPath()}>Classes</Link> page.</>
+              : <>Fit one from a class&apos;s pooled life data in the Explorer&apos;s {tabPlace("models")}.</>}
+          </EmptyState>
         ) : (
-          <div className="lib">
+          <>
+          <SectionToolbar count={countText(classes.length, classes.length, ["class with a fitted model", "classes with a fitted model"])} />
+          <div className="lib list-rows">
             <table className="table">
               <thead>
                 <tr>
@@ -89,6 +94,7 @@ export default function ClassForecastList() {
                   <th className="lib-opt" style={{ width: 90 }}>Positions</th>
                   <th>Expected failures</th>
                   <th className="lib-opt">Model</th>
+                  <th><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -105,13 +111,16 @@ export default function ClassForecastList() {
                     <td className="lib-n lib-opt">{c.positions}</td>
                     <td className="lib-n">{cell(c.class_key || c.position_class)}</td>
                     <td className="text-muted sm lib-opt">{familyName(c.model.distribution) || "—"}</td>
+                    <RowActions name={c.position_class}
+                                onOpen={() => setOpen(c.class_key || c.position_class)}
+                                actions={linked ? [{ id: "class", label: "Open its class page", onSelect: () => navigate(classesPath()) }] : []} />
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          </>
         )}
-      </Panel.Section>
       {open && classes?.length > 0 && (
         <div ref={openRef} className="class-forecast-open">
           <div className="maint-row">
@@ -124,6 +133,6 @@ export default function ClassForecastList() {
           </Suspense>
         </div>
       )}
-    </Panel>
+    </Section>
   );
 }

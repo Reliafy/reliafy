@@ -130,11 +130,13 @@
   column-gap: var(--space-2);
   row-gap: var(--space-0-5);
 }
-span.lib-name, a.lib-name { display: inline-flex; }
-/* A name that is itself the row's link (RowLink, keyboard reachable): no link
-   blue, the accent and an underline on hover or focus. */
-a.lib-name { color: inherit; text-decoration: none; }
-a.lib-name:hover, a.lib-name:focus-visible { color: var(--accent-text); text-decoration: underline; }
+span.lib-name, a.lib-name, button.lib-name { display: inline-flex; }
+/* A name that is itself the row's link (RowLink, keyboard reachable), or a button
+   that opens the row in place (`link quiet lib-name`): no link blue, the accent
+   and an underline on hover or focus. */
+a.lib-name, button.link.lib-name { color: inherit; text-decoration: none; text-align: left; }
+a.lib-name:hover, a.lib-name:focus-visible,
+button.link.lib-name:is(:hover, :focus-visible):not(:disabled) { color: var(--accent-text); text-decoration: underline; }
 
 /* A row's icon actions (Open, Delete), at the right: 28px squares that fit
    the 30px row, the hover tint behind them (control-lg on a phone, index.css). */

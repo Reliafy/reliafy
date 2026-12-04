@@ -50,7 +50,7 @@ export function DesignReports({ positionId, heading = false }) {
         A report is about an item: pick one of the items built from this product to add one.
         {items.length > 0 && <>{" "}{items.map((it, i) => (
           <span key={it.top_position_id}>{i > 0 && " · "}
-            <Link to={itemTreePath(it.top_position_id, it.position?.id)}>{it.serial || "(no serial)"}</Link>
+            <Link className="link quiet" to={itemTreePath(it.top_position_id, it.position?.id)}>{it.serial || "(no serial)"}</Link>
           </span>
         ))}</>}
       </p>

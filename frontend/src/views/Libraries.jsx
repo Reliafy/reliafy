@@ -7,7 +7,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Field from "../components/ui/Field.jsx";
 import { Checkbox, Radio, Select, TextInput } from "../components/ui/Controls.jsx";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import { SectionHeader, SectionToolbar, countText } from "../components/SectionPage.jsx";
 import ProTag from "../components/ProTag.jsx";
 import { LIBRARIES_PRO_TITLE, LIBRARIES_PRO_TEXT, LibrariesProNotice } from "../components/LibrariesPro.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
@@ -25,7 +25,6 @@ import {
 } from "../libraries.js";
 import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
-import ListSearch from "../components/ListSearch.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
@@ -57,7 +56,7 @@ function WorkspaceIdLine({ id, children }) {
     }
   };
   return (
-    <p className="libs-row cluster text-muted sm m-0">
+    <p className="libs-row libs-ws-line cluster text-muted sm">
       <span>Your workspace ID: <code>{id}</code></span>
       <button type="button" className="secondary sm" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
       {children && <span>{children}</span>}
@@ -80,6 +79,7 @@ export default function LibrariesHome() {
     return () => { live = false; };
   }, [attempt]);
   const groups = useMemo(() => groupLibraries((d?.libraries || []).filter((l) => libraryMatches(l, q))), [d, q]);
+  const shownCount = groups.yours.length + groups.shared.length + groups.public.length;
   // Making a library is Pro (public libraries are free to use): without it New library… carries the
   // Pro tag and opens the upgrade prompt.
   const locked = d?.signed_in === true && d?.can_make === false;
@@ -94,14 +94,13 @@ export default function LibrariesHome() {
       {d === null && !error && <Loading card />}
       {d && (
         <>
-          <div className="lib-filters cluster items-stretch">
-            <ListSearch value={q} onChange={setQ} placeholder="Name, purpose, source or citation" label="Search the libraries" />
-          </div>
+          <SectionToolbar count={countText(shownCount, (d.libraries || []).length, ["library", "libraries"])}
+                          search={{ value: q, onChange: setQ, placeholder: "Search the libraries…", label: "Search the libraries by name, purpose, source or citation" }} />
           {SECTIONS.map(({ key, title }) => {
             const cards = groups[key];
             if (key === "yours" && !anyYours && !q) {
               return (
-                <Section key={key} id={`lib-${key}`} headingLevel={2} title={title}>
+                <Section key={key} id={`lib-${key}`} className="libs-section" headingLevel={2} title={title}>
                   <EmptyState title={locked ? LIBRARIES_PRO_TITLE : "No libraries of your own yet"}
                               body={locked ? LIBRARIES_PRO_TEXT
                                 : "A library keeps copies of your datasets and models together, to share with your team or publish."}
@@ -111,7 +110,7 @@ export default function LibrariesHome() {
             }
             if (!cards.length) return null;
             return (
-              <Section key={key} id={`lib-${key}`} headingLevel={2} title={title}>
+              <Section key={key} id={`lib-${key}`} className="libs-section" headingLevel={2} title={title}>
                 <div className="lib-sources">
                   {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} />)}
                 </div>
