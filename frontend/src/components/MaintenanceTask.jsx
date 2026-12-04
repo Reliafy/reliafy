@@ -162,6 +162,10 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const [f, setF] = useState(() => startFrom(null));
   const [rates, setRates] = useState({});
   const [attempt, setAttempt] = useState(0); // Try again after a failed load
+  // A new task's How often starts empty: its reason stays a muted line beside the greyed button
+  // (Reason.md) until the user edits it or tries to send (Enter in a field), never red at once.
+  const [tried, setTried] = useState(false);
+  const [howEdited, setHowEdited] = useState(false);
   const key = `${row.key}:${taskId || (respond ? `resp:${respond.kind}:${respond.mode || ""}` : "new")}`;
 
   useEffect(() => {
@@ -209,7 +213,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const resp = task ? responseKindOf(task) : respond?.kind || null;
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   // How often: interval and unit mirror it, for what reads them (its restoration fields).
-  const setHow = (how) => setF((x) => ({ ...x, how, interval: how.every, unit: how.unit }));
+  const setHow = (how) => { setHowEdited(true); setF((x) => ({ ...x, how, interval: how.every, unit: how.unit })); };
   const flip = (id) => setF((x) => { const m = new Set(x.modes); if (m.has(id)) m.delete(id); else m.add(id); return { ...x, modes: m }; });
   const missing = task?.cost?.lsa?.missing_rates?.filter((t) => t !== "no trade") || [];
   const restoreProblem = !resp && f.outcome === "fixed_interval" && !f.supporting ? restorationProblem(f) : null;
@@ -223,6 +227,10 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const can = ready && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
     && Object.values(rates).every(validMoney) && !restoreProblem && !supportIssue && !failProblem && !respProblem && !trigProblem;
   const subject = { kind: row.type === "loc" ? "location" : "position", id: row.key, name: row.ref?.name };
+  // Why the greyed button is greyed, beside it: the first thing to do, in the field's own words.
+  const why = !ready || can ? null : [!f.name.trim() ? "Type what's done first." : null, howProblem, trigProblem, restoreProblem,
+    supportIssue, failProblem, respProblem].find(Boolean) || (tooLong(f.name) ? "Shorten what's done first." : "Enter the costs as numbers, 0 or more.");
+  const howShown = adding && !tried && !howEdited ? null : howProblem;
 
   // The failure's own figures, when changed (on the failure mode: failure_costs.py).
   const saveFailCost = async (modeId) => {
@@ -394,7 +402,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     ? Object.entries(f.fail).filter(([, v]) => v !== "").map(([k, v]) => figureText(k, Number(v))).join(" · ") : "" : "";
   return (
     <form className="mt-form" aria-label={adding ? (resp ? addTitle : "Add a task") : `Task: ${task.name}`}
-          onSubmit={(e) => { e.preventDefault(); send.submit(); }}>
+          onSubmit={(e) => { e.preventDefault(); if (can) send.submit(); else setTried(true); }}
+          // Enter in a one-line field with the button greyed (no submit fires): the problems turn red.
+          onKeyDown={(e) => { if (e.key === "Enter" && !can && e.target.tagName === "INPUT") setTried(true); }}>
       {top(adding ? addTitle : task.name, sub)}
       <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
         {/* 1. Kind of task: the RCM's own is in the line under the title (edited in RCM only). */}
@@ -428,7 +438,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           <Section title="How often" className="ruled mt-sec"
                    action={onOptimise ? { label: "Optimise…", quiet: true, onClick: onOptimise, ariaLabel: `Optimise how often to do ${task.name}`, disabled: send.busy } : null}>
             <TaskSchedule value={f.how} onChange={setHow} units={units} shutdowns={onPosition} disabled={send.busy}
-                          problem={howProblem} preview={preview} replace={replaceField} fromToday={!!task && !task.last_done}
+                          problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !task.last_done}
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
@@ -547,7 +557,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         {send.error && <p className="field-error" role="alert">{send.error}</p>}
       </div></div>
       {/* The shared footer: Save and Cancel; Retire… last, in outline (it asks first). */}
-      <PanelFooter className="mt-acts"
+      <PanelFooter className="mt-acts" status={send.busy ? null : why}
                    danger={!adding && !rcm ? { label: "Retire…", onClick: retire, disabled: send.busy } : null}>
         <button type="submit" disabled={!can || send.busy}>{send.busy ? "Saving…" : adding ? (resp ? "Add" : "Add task") : "Save"}</button>
         <button type="button" className="secondary" onClick={onBack} disabled={send.busy}>Cancel</button>

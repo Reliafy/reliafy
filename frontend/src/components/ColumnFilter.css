@@ -127,5 +127,8 @@
 .tt-h-tree .tt-selected + .tt-filtered, .tt-h-tree .tt-focused + .tt-selected { margin-left: var(--space-1); }
 .tt-h-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* The hint over a table whose rows can be picked together: quiet, truncated, no pill. */
+/* The hint over a table whose rows can be picked together: quiet, truncated, no pill. After the
+   column's heading it is set apart by a gap and gives way first (the heading keeps its words). */
 .tt-select-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-h-tree > .tt-h-lbl { flex: 0 1 auto; white-space: nowrap; }
+.tt-h-tree > .tt-h-lbl + .tt-select-hint { flex: 0 1000 auto; margin-left: var(--space-3); font-weight: 400; }

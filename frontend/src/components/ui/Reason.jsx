@@ -11,9 +11,10 @@ import "./Reason.css";
 // Or let Button draw it: <Button disabled={!picked} reason="Pick a dataset first">.
 // `under` puts it on its own line below; the default sits beside, in the row the
 // control is in. Always a <span>, so it's allowed inside a label or a button.
-// Nothing renders for an empty reason.
-export default function Reason({ children, id, under = false, className = "" }) {
+// Nothing renders for an empty reason. `title`: only where the line is cut short
+// (the whole reason in its tooltip); it never replaces the words on the page.
+export default function Reason({ children, id, title, under = false, className = "" }) {
   if (children == null || children === false || children === "") return null;
   const cls = "text-muted sm reason" + (under ? " reason-under" : "") + (className ? ` ${className}` : "");
-  return <span id={id} className={cls}>{children}</span>;
+  return <span id={id} className={cls} title={title || undefined}>{children}</span>;
 }

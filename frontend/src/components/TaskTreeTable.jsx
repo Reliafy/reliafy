@@ -83,7 +83,7 @@ export function TaskCell({ r, col, onPackage = null }) {
     return kind && sup ? <span className="mt-kind-cell">{kind}{sup}</span> : kind || sup;
   }
   if (!c.text) return c.blank ? <span className="rw-blank" title={c.title || undefined}>{c.blank}</span> : null;
-  return <span className={col.num ? "ml-num" : "ml-src"} title={c.title || c.text}>{c.text}</span>;
+  return <span className={col.num ? "ml-num" : "ml-src mt-cell-text"} title={c.title || c.text}>{c.text}</span>;
 }
 
 // A package's row (at the meeting point of its tasks): how often, its next visit, what a visit
@@ -91,7 +91,7 @@ export function TaskCell({ r, col, onPackage = null }) {
 // where it is in the Packaged column (it's under its own position too).
 export function PackageCell({ r, col }) {
   if (r.type === PKG_REF_TYPE) {
-    if (col.id === "package") return <span className="ml-src" title={`${r.ref.name} is on ${r.ref.on}: it shows there too`}>On {r.ref.on}</span>;
+    if (col.id === "package") return <span className="ml-src mt-cell-text" title={`${r.ref.name} is on ${r.ref.on}: it shows there too`}>On {r.ref.on}</span>;
     if (col.id === "trade" || col.id === "from" || col.id === "kind") return null;
     return <TaskCell r={r} col={col} />;
   }
@@ -99,7 +99,7 @@ export function PackageCell({ r, col }) {
   if (col.id === "due") return <DueCell c={c} />;
   if (col.id === "kind") return c.text ? <Chip tone="warning" className="pk-kind">{c.text}</Chip> : <Chip tone="neutral" className="pk-kind" title="Tasks done together on one visit">Package</Chip>;
   if (!c.text) return c.blank ? <span className="rw-blank" title={c.title || undefined}>{c.blank}</span> : null;
-  return <span className={col.num ? "ml-num" : "ml-src"} title={c.title || c.text}>{c.text}</span>;
+  return <span className={col.num ? "ml-num" : "ml-src mt-cell-text"} title={c.title || c.text}>{c.text}</span>;
 }
 
 // A row's second line on a phone: a task's interval, next due and cost; a level's roll-up.
