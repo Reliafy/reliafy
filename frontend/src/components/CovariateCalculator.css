@@ -19,7 +19,7 @@
 .cov-warnings { color: var(--warning-text); }
 .cov-modes { list-style: none; margin: var(--space-2) 0; padding: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .cov-modes li { display: flex; justify-content: space-between; gap: var(--space-2); border-bottom: 1px solid var(--border-subtle); padding: var(--space-0-5) 0; }
-@media (max-width: 760px) {
+@media (max-width: 720px) {
   .cov { grid-template-columns: minmax(0, 1fr); }
   .cov-out { position: static; }
   .cov-grid { grid-template-columns: minmax(0, 1fr); }

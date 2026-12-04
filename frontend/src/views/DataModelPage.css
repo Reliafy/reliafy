@@ -42,7 +42,7 @@
   gap: var(--space-4);
   align-items: start;
 }
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   .dm-main { grid-template-columns: minmax(0, 1fr); }
 }
 

@@ -10,7 +10,7 @@
 .cf-note { margin: var(--space-2) 0 0; }
 .cf-pos { white-space: nowrap; text-align: left; }
 /* On a phone the risk comes first: the duty and the item are on the position, one tap away. */
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .cf :is(th, td):is(.col-duty, .col-item) { display: none; }
 }
 /* On a node's own table (below): where each position lives, two lines in the cell. */

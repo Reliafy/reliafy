@@ -64,7 +64,7 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 .td-foot button.td-danger { color: var(--danger-text); margin-left: auto; }
 .td-foot button.td-danger:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger-text); }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .td-kv > div { grid-template-columns: 6.5rem minmax(0, 1fr); }
   .td-row { flex-wrap: wrap; }
   .td-row-chips { flex-basis: 100%; justify-content: flex-start; padding-left: var(--space-5); }

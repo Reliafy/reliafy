@@ -58,7 +58,7 @@
 }
 .pk-actions-n { font-weight: 600; }
 .pk-actions-note { flex-basis: 100%; }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .pk-grid { max-height: 60vh; }
 }
 

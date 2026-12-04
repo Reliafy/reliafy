@@ -5,7 +5,7 @@
 
 /* S, O and D side by side (they're read together); one under another on a phone. */
 .fm-scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-@media (max-width: 480px) { .fm-scores { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .fm-scores { grid-template-columns: 1fr; } }
 .fm-preview {
   display: flex;
   flex-wrap: wrap;

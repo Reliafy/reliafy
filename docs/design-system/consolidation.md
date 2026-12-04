@@ -327,12 +327,12 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Use:** a few row and stack utilities on the spacing tokens, moved onto as files are touched.
 - **Size:** medium, as touched.
 
-### 37. One phone breakpoint (720px): `planned` (queued) (review job 13)
+### 37. One phone breakpoint (720px): `done` (branch `ds/breakpoint`) (review job 13)
 
-- **Rule:** the phone layout starts at 720px (`usePhone`), and only there; a component that needs a second step says why.
-- **Move:** 20 breakpoints are in use: 720px (61), 600 (22), 640 (22), 560 (13), 480 (9), 700 (8), 760, 860, 900, …
-- **Guard to add:** only the allowed `@media` widths.
-- **Size:** small to medium (2 PRs).
+- **Rule:** the phone layout starts at 720px (`usePhone`), and only there. Two wider steps are allowed for layouts that run out of room first: 900px (two columns become one) and 1100px (side panels, more columns); opposites 721, 901 and 1101px. Listed in `tokens.json` (`breakpoint`) and the README's Layout section.
+- **Done (December 2026):** 105 widths moved, in 36 files: every phone-ish `max-width` (480, 520, 560, 600, 620, 640, 700, 760px) is 720px; 820, 860 and 960px are 900px; 1180px is 1100px; `min-width` 701/720px is 721px, 900/960px is 901px, 1100px is 1101px (so no width gets both layouts). The `matchMedia` strings in `Plot`, `CompareGroups` and the data model page moved with their CSS. Fields' 16px text (so iOS doesn't zoom) was at 600px for `.ctl`; it's at 720px now, as the touch block already forced it there for every field.
+- **Not moved:** container queries (`@container`), which measure a pane, not the window.
+- **Guard:** `frontend/src/breakpointGuard.test.js` reads the widths from `tokens.json` and fails on any other width in an `@media` query or a `matchMedia` string.
 
 ### 38. Buttons: share the resets, keep the default: `in progress` (branch `ds/docs-plain-tabs`) (review job 14)
 

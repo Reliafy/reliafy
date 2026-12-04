@@ -322,7 +322,7 @@
 }
 
 /* Phones rarely show a PDF in a frame: the buttons open their own viewer. */
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .maint-pdf-frame {
     display: none;
   }

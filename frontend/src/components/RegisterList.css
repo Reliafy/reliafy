@@ -36,7 +36,7 @@
 /* On a phone the list's rows are the shared list rows (SectionList.css: the name, one meta line
    with each number labelled, the ⋯). What the search finds inside the assets (.reg-found-list)
    keeps its own block per row: the name, then the numbers three to a row, each labelled. */
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .reg-found-list colgroup,
   .reg-found-list thead {
     display: none;
@@ -133,7 +133,7 @@
   margin-top: var(--space-4);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .reg-list .reg-child {
     display: block;
   }

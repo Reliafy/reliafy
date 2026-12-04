@@ -955,7 +955,7 @@ button.rw-cklink {
 .tp-row:hover .tt-more, .tp-row:focus-visible .tt-more, .tp-row.focus .tt-more,
 .tp-row.menu-open .tt-more { opacity: 1; }
 .tx.phone .tt-more { opacity: 1; width: var(--control-lg); height: var(--control-lg); }
-@media (hover: none), (max-width: 700px) {
+@media (hover: none), (max-width: 720px) {
   .tt-more { opacity: 1; }
 }
 /* The row of the position picked, on the RCM tab, when it has no functions
@@ -1323,7 +1323,7 @@ button.rcm-mt-arrow:hover:not(:disabled) { background: var(--bg-subtle); }
 .ptabs > .tabs-strip.tp-tabs { margin: var(--space-0-5) 0 0; }
 .tabs-fit > .tabs { flex: 1 1 auto; }
 .ptabs-views { align-self: flex-start; margin: var(--space-2) 0; }
-@media (max-width: 560px) {
+@media (max-width: 720px) {
   /* A phone: the inner views share the width in equal parts, one line each. */
   .ptabs-views { align-self: stretch; display: flex; width: auto; }
   /* Five views (Maintenance: Tasks · What it needs · Packages · Forecast · Spares) don't fit 400 px: each
