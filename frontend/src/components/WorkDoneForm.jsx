@@ -96,7 +96,7 @@ export default function WorkDoneForm({
   };
 
   return (
-    <Panel.Section title={heading} headingLevel={2} className="maint-card">
+    <Panel.Section title={heading} headingLevel={2} page>
       {error && <Callout tone="danger">{error}</Callout>}
       {atPosition && !lines && (
         <p className="text-muted">

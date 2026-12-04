@@ -19,6 +19,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const when = (iso) =>
   iso ? formatDateTime(iso, { year: false }) : "—";
 
@@ -113,7 +114,7 @@ export default function RbdRunsCompare() {
       {error && <LoadFailed what="Couldn't compare the runs." error={error} />}
       {!data && !error && !tooFew && <Loading card />}
       {data && (
-        <div className="card">
+        <Card>
           {sum ? (
             <ResultSummary
               sentence={
@@ -168,7 +169,7 @@ export default function RbdRunsCompare() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

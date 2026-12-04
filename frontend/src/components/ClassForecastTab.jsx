@@ -6,6 +6,7 @@ import { classForecastGroups, horizonText, scopedForecast } from "../maintenance
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Loading from "./ui/Loading.jsx";
 
+import Card from "./ui/Card.jsx";
 // An item class's Forecast and Spares tabs, beside the Explorer's tree arranged by Classes.
 // A forecast is a position class's (its fitted life model, from its own history: the
 // class forecast, GET /api/maintenance/classes/forecast), so both tabs work through the
@@ -78,7 +79,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
         and are added up here. The whole position class, with its likely range and budget, is on Forecasts.
       </ResultSummary>
       {f.rows.length > 0 && (
-        <section className="card cf-card" aria-label="Positions forecast">
+        <Card as="section" className="cf-card" aria-label="Positions forecast">
           <div className="maint-scroll"><table className="table">
             <thead><tr><th>Position</th><th>Position class</th><th>Item</th><th className="num">Chance it fails next {f.period}</th><th className="num">Failures in {horizon}</th></tr></thead>
             <tbody>
@@ -94,7 +95,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
               ))}
             </tbody>
           </table></div>
-        </section>
+        </Card>
       )}
       {missing.length > 0 && (
         <div className="text-muted">

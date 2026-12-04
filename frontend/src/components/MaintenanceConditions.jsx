@@ -28,6 +28,7 @@ import Button from "./ui/Button.jsx";
 import { RowMore } from "./LibRows.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 
+import Card from "./ui/Card.jsx";
 // ---- on a location, position or item ----------------------------------------------------------
 
 function SourceLink({ entry }) {
@@ -52,7 +53,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
     act({ conditionId: e.condition.id, action: "remove" });
   };
   return (
-    <Panel.Section title="Conditions" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
+    <Panel.Section title="Conditions" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {applied.length + excluded.length === 0 ? (
         <EmptyState inline>{emptyText || `Nothing recorded. Say what ${target.name} is exposed to (outdoors, seawater, a hazardous area, heat): what's inside it takes it too.`}</EmptyState>
@@ -184,7 +185,7 @@ export function ConditionsSection() {
   const empty = data && data.tree.length === 0;
   return (
     <>
-      <Panel.Section title="Conditions" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+      <Panel.Section title="Conditions" headingLevel={2} page aside={<><div className="maint-row mt-0">
             <button className="secondary" onClick={() => setModal("import")}>Import</button>
             {!empty && <button className="secondary" onClick={() => download("csv")}>Export CSV</button>}
             {!empty && <button className="secondary" onClick={() => download("json")}>Export JSON</button>}
@@ -247,9 +248,9 @@ function ConditionPanel({ id, data, onChanged, onRetired, onAddChild }) {
     setError(null);
     try { await retireCondition(id); onRetired(); } catch (e) { setError(e.message); }
   };
-  if (!c) return error ? <LoadFailed what="Couldn't load the condition." error={error} onRetry={load} /> : <section className="card"><Loading /></section>;
+  if (!c) return error ? <LoadFailed what="Couldn't load the condition." error={error} onRetry={load} /> : <Card as="section"><Loading /></Card>;
   return (
-    <Panel.Section title={c.display} headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+    <Panel.Section title={c.display} headingLevel={2} page aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => setModal("edit")}>Edit</button>
           <button className="secondary" onClick={() => setModal("move")}>Move</button>
           <button className="secondary" onClick={onAddChild}>Add a condition inside</button>

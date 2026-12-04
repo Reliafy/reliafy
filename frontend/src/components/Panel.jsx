@@ -147,7 +147,7 @@ export function PanelFacts({ facts = [], label = "Key facts", className, childre
 // The props are Section's (ui/Section.jsx), plus summary, fold, defaultOpen, open / onToggle.
 export function PanelSection({
   title = null, count = null, action = null, tip = null, aside = null, summary = "", label, id,
-  headingLevel = 3, fold = true, defaultOpen = true, open: controlled, onToggle, className, bodyClassName, children,
+  headingLevel = 3, fold = true, defaultOpen = true, open: controlled, onToggle, page = false, className, bodyClassName, children,
 }) {
   const [own, setOwn] = useState(defaultOpen);
   const tipState = useTip();
@@ -161,7 +161,7 @@ export function PanelSection({
   const H = `h${headingLevel}`;
   const said = folds ? sectionSummary({ open, summary }) : null;
   return (
-    <section id={id} className={cx("pnl-sec", open ? "is-open" : "is-folded", className)} aria-label={label || (typeof title === "string" ? title : undefined)}>
+    <section id={id} className={cx("pnl-sec", page && "pnl-sec-page", open ? "is-open" : "is-folded", className)} aria-label={label || (typeof title === "string" ? title : undefined)}>
       <div className="pnl-sec-head">
         {/* The heading holds the button (a button's content isn't read as a heading), so the
             section keeps its heading for screen readers and the fold its expanded state. */}

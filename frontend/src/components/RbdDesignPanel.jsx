@@ -23,6 +23,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
+import Card from "./ui/Card.jsx";
 // "Design for a target" (redundancy allocation, #98): how many copies of each
 // block a non-repairable diagram needs — the most reliable design within a
 // budget, or the cheapest that reaches a target reliability at a mission time
@@ -488,7 +489,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       {error && <Callout tone="danger">{error}</Callout>}
 
       {appliedCurrent && (
-        <div className="card note rbd-design-applied" role="status">
+        <Card className="note rbd-design-applied" role="status">
           <p>
             <b>Drawn on the diagram — not saved.</b> Its reliability at t = {formatNumber(result.t, { sig: 6 })}
             {unit && ` ${unitInText(unit)}`} is {fmtR(applied.reliability)}. Review it on the Builder tab, then Save RBD to keep it.
@@ -498,7 +499,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
             <button type="button" onClick={onView}>View the diagram</button>
             <button type="button" className="secondary" onClick={undo}>Undo</button>
           </div>
-        </div>
+        </Card>
       )}
 
       {result && !stale && (

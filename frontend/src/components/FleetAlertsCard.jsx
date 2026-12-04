@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFleetAlert, deleteFleetAlert, listFleetAlerts, updateFleetAlert } from "../api.js";
 import { formatDateTime } from "../dates.js";
-import { CardHeader } from "./ui/Card.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 import Switch from "./ui/Switch.jsx";
 import { PlusIcon, RowMore } from "./LibRows.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -115,7 +115,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   };
 
   return (
-    <div className="card fleet-alerts mt-4" id="alerts">
+    <Card className="fleet-alerts mt-4" id="alerts">
       <CardHeader
         title="Alerts"
         subtitle={
@@ -202,6 +202,6 @@ export default function FleetAlertsCard({ fleetId, version }) {
       )}
       {full && <p className="text-muted">This fleet has the maximum of {data.max_alerts} alerts.</p>}
       {error && <Callout tone="danger" className="mt-2 mb-0">{error}</Callout>}
-    </div>
+    </Card>
   );
 }

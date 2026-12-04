@@ -9,6 +9,7 @@ import { unitSettled } from "../lifeData.js";
 import { whyCantCreate } from "../newModelWhy.js";
 import { InlineError } from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 // Build a simple recurrent (repairable-system) model from known parameters —
 // no data. For reliability-growth planning and repair-vs-replace decisions
 // (e.g. the optimal number of repairs before replacement). Only the models that
@@ -56,7 +57,7 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
   };
 
   return (
-    <div className="card">
+    <Card>
       <p className="text-muted mt-0">
         Build a simple repairable-system model from known parameters — no data. Use it for
         reliability-growth planning and repair-vs-replace decisions, like the optimal number of
@@ -106,6 +107,6 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
           <button onClick={onSave} disabled={!valid}>{busy ? "Saving…" : "Save model"}</button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

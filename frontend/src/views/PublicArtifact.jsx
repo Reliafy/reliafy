@@ -40,6 +40,7 @@ import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // Public, read-only view of a shared artifact (/p/:token) — no account
 // needed. Renders the same payloads as the in-app detail pages through the
 // same presentational components. This route is its own lazy chunk so the
@@ -86,7 +87,7 @@ function FleetView({ a }) {
   return (
     <>
       {f.status === "stale" && (
-        <div className="card note">{f.reason || "The linked non-repairable model is unavailable."}</div>
+        <Card className="note">{f.reason || "The linked non-repairable model is unavailable."}</Card>
       )}
       {f.status === "ok" && (
         <div className="stats">
@@ -97,7 +98,7 @@ function FleetView({ a }) {
         </div>
       )}
       {(a.items || []).length > 0 && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <h2>Items</h2>
           <table className="table">
             <thead>
@@ -122,10 +123,10 @@ function FleetView({ a }) {
               })}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <h2>Expected failures per {String(f.period_label || "period").replace(/s$/, "")}</h2>
           <Plot
             data={[{
@@ -144,7 +145,7 @@ function FleetView({ a }) {
               yaxis: { title: { text: "Expected failures" }, rangemode: "tozero" },
             }}
           />
-        </div>
+        </Card>
       )}
     </>
   );
@@ -165,36 +166,36 @@ export function Body({ collection, a, token, unlock, framed = false }) {
       return (
         <>
           {sentence && <p className="share-plain">{sentence}</p>}
-          <div className="card mf-card mf-standalone">{view}</div>
+          <Card className="mf-card mf-standalone">{view}</Card>
         </>
       );
     }
     case "alt_models":
       // In a report only: the model's tabs (no Calculator: it asks the server).
-      return <div className="card mf-card mf-standalone"><AltResultView results={a.results} name={a.name} /></div>;
+      return <Card className="mf-card mf-standalone"><AltResultView results={a.results} name={a.name} /></Card>;
     case "fault_trees":
       return (
-        <div className="card">
+        <Card>
           {a.analysis ? <FaultTreeResult result={a.analysis} name={a.name} />
             : <p className="text-muted">{a.analysis_error || "This fault tree couldn't be analysed."}</p>}
-        </div>
+        </Card>
       );
     case "reliability_predictions":
-      return <div className="card"><PredictionResult results={a.results} name={a.name} /></div>;
+      return <Card><PredictionResult results={a.results} name={a.name} /></Card>;
     case "degradation_models": {
       const view = <DegradationResultView results={a.results} name={a.name} />;
       // A shared page: the model frame's tabs; a model in a report: the same
       // tabs, in a card of their own height.
-      return framed ? view : <div className="card mf-card mf-standalone">{view}</div>;
+      return framed ? view : <Card className="mf-card mf-standalone">{view}</Card>;
     }
     case "recurrent_models": {
       const view = <RecurrentResultView results={a.results} name={a.name} />;
       // Framed on its own share page; in a report, the same tabs in a card of their own height.
-      return framed ? view : <div className="card mf-card mf-standalone">{view}</div>;
+      return framed ? view : <Card className="mf-card mf-standalone">{view}</Card>;
     }
     case "strategy_analyses":
       return (
-        <div className="card">
+        <Card>
           {a.kind === "optimal_replacement" && <ReplacementResult result={a.results} name={a.name} />}
           {a.kind === "compare_two" && <CompareResult result={a.results} name={a.name} />}
           {a.kind === "failure_finding" && <FfiResult result={a.results} />}
@@ -204,11 +205,11 @@ export function Body({ collection, a, token, unlock, framed = false }) {
           {(a.kind === "on_condition_interval" || a.kind === "failure_finding_interval") && (
             <IntervalAnalysisResult kind={a.kind} result={a.results} />
           )}
-        </div>
+        </Card>
       );
     case "datasets":
       return (
-        <div className="card">
+        <Card>
           {a.preview?.length ? (
             <>
               <div className="ds-section-h">{a.measurements ? "Life data · " : "Preview · "}first {a.preview.length} rows</div>
@@ -223,7 +224,7 @@ export function Body({ collection, a, token, unlock, framed = false }) {
               <PreviewTable columns={a.measurements.preview_columns} rows={a.measurements.preview} />
             </>
           )}
-        </div>
+        </Card>
       );
     case "fleets":
       return <FleetView a={a} />;
@@ -283,7 +284,7 @@ function PasswordGate({ token, onUnlocked }) {
   };
 
   return (
-    <form className="card share-gate" onSubmit={onSubmit}>
+    <Card as="form" className="share-gate" onSubmit={onSubmit}>
       <div className="share-gate-icon"><LockIcon /></div>
       <h2>This share is password-protected</h2>
       <p className="text-muted">Enter the password you were sent with the link.</p>
@@ -298,7 +299,7 @@ function PasswordGate({ token, onUnlocked }) {
       </Field>
       {error && <Callout tone="danger">{error}</Callout>}
       <button type="submit" disabled={busy || !password}>{busy ? "Checking…" : "Unlock"}</button>
-    </form>
+    </Card>
   );
 }
 

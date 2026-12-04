@@ -21,6 +21,7 @@ import PageHeader from "../ui/PageHeader.jsx";
 import Tabs, { panelId, tabId } from "../ui/Tabs.jsx";
 import "./ModelFrame.css";
 
+import Card from "../ui/Card.jsx";
 const PHONE = "(max-width: 720px)";
 
 // Size the frame to the window below its own top (the app bar, a banner,
@@ -100,7 +101,7 @@ export default function ModelFrame({
         </PageHeader>
       )}
       {notice}
-      <div className="card mf-card">{children}</div>
+      <Card className="mf-card">{children}</Card>
     </div>
   );
 }

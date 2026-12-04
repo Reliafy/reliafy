@@ -10,6 +10,7 @@ import { clearDraft, draftKey, readDraft, writeDraft } from "../rbdDraft.js";
 import { RBDS_LABEL, RBDS_PATH } from "../navigation.js";
 import { plainLoadError } from "../components/loadFailed.js";
 
+import Card from "../components/ui/Card.jsx";
 // Design › Systems › an RBD (/systems/b/:id, /systems/b for a new one): the page around the RBD
 // editor. The editor itself (components/RbdEditor.jsx) is the one the Explorer's table area shows
 // for a position's RBD, so a change to the builder is a change to both. This page adds what only
@@ -71,7 +72,7 @@ export default function RbdBuilder() {
         <PageTitle name={loadError.missing ? "Diagram not found" : "Couldn't open this diagram"} />
         <PageHeader crumbs={[{ label: RBDS_LABEL, to: RBDS_PATH }]}
                     title={loadError.missing ? "Diagram not found" : "Couldn't open this diagram"} />
-        <div className="card load-failed" role="alert">
+        <Card className="load-failed" role="alert">
           <p className="mt-0">
             {loadError.missing
               ? "There's no diagram at this address. It may have been deleted, or the link may be mistyped."
@@ -83,7 +84,7 @@ export default function RbdBuilder() {
           {!loadError.missing && (
             <button type="button" className="secondary load-failed-retry" onClick={() => setLoadError(null)}>Try again</button>
           )}
-        </div>
+        </Card>
       </div>
     );
   }
@@ -107,7 +108,7 @@ export default function RbdBuilder() {
         )}
       />
       {imported && !notesHidden && (
-        <div className="card note rbd-import-note">
+        <Card className="note rbd-import-note">
           {imported.starter ? (
             <p>
               <b>A starter safety function</b> — not saved yet.{" "}
@@ -128,19 +129,19 @@ export default function RbdBuilder() {
               {imported.warnings.map((w, i) => <li key={i}>{w}</li>)}
             </ul>
           )}
-        </div>
+        </Card>
       )}
       {fromTree && !fromTreeHidden && (
-        <div className="card note rbd-import-note">
+        <Card className="note rbd-import-note">
           <p>
             <b>Made from the fault tree “{fromTree.tree}”</b> and saved. It doesn't follow later edits to the tree.
             {" "}<button className="link" onClick={() => setFromTreeHidden(true)}>Dismiss</button>
           </p>
           {fromTree.notes?.length > 0 && <ul>{fromTree.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
-        </div>
+        </Card>
       )}
       {added && (
-        <div className="card note rbd-import-note">
+        <Card className="note rbd-import-note">
           <p>
             <b>“{added.name}” added as a block</b> — not saved yet.{" "}
             {added.wired
@@ -148,7 +149,7 @@ export default function RbdBuilder() {
               : "It sits below the others: wire it in where it belongs, then Save."}
             {" "}<button className="link" onClick={() => setAdded(null)}>Dismiss</button>
           </p>
-        </div>
+        </Card>
       )}
       <RbdEditor
         key={`builder-${keys.gen}`}

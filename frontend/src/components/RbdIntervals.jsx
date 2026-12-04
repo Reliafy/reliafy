@@ -16,6 +16,7 @@ import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 
+import Card from "./ui/Card.jsx";
 // Maintenance and proof-test intervals chosen together (#172, #228), on the
 // Design tab of a repairable diagram: RePyability's
 // optimal_replacement_intervals / optimal_inspection_intervals, scored by the
@@ -518,7 +519,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
           )}
 
           {waits && (
-            <div className="card note" role="status">
+            <Card className="note" role="status">
               <p className="m-0">
                 {crews.note} These intervals are chosen as if every repair started at once.
               </p>
@@ -547,7 +548,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 </div>
               )}
               {crewSim?.state === "error" && <p className="text-muted" style={{ margin: "6px 0 0" }}>{crewSim.message}</p>}
-            </div>
+            </Card>
           )}
           {result.common_cause?.note && <p className="text-muted m-0">{result.common_cause.note}</p>}
           {(result.notes || []).map((n) => <p key={n} className="text-muted m-0">{n}</p>)}

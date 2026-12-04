@@ -16,6 +16,8 @@
 }
 /* Inside a card or pane that already draws one: no frame, a little air. */
 .empty-state:not(.card) { padding: var(--space-4) 0; }
+/* Drawn as a card after something (a list's toolbar, a section's head): a card gap above it. */
+:where(.empty-state.card:not(:first-child)) { margin-top: var(--space-6); }
 .empty-state .empty-state-title { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; color: var(--text); }
 .empty-state p { margin: 0; }
 .empty-state-body { color: var(--text-secondary); }

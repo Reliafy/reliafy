@@ -28,7 +28,7 @@ import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
 
 const POLL_MS = 2000;
@@ -254,7 +254,7 @@ export default function JointNewPage() {
         meta="Fits how a reading drifts on each unit and how the risk of failing rises with it, together."
       />
 
-      <div className="card">
+      <Card>
         <h2>1. Your dataset</h2>
         <p className="text-muted">
           One dataset holding both: the <strong>life data</strong> (one row per unit: its id, its age at failure or now,
@@ -298,10 +298,10 @@ export default function JointNewPage() {
           </div>
         )}
         </DatasetPicker>
-      </div>
+      </Card>
 
       {ready && (
-        <div className="card">
+        <Card>
           <h2>2. How the data is read</h2>
           <CardHeader level={3} spaced title="Life data" />
           {!editing && (
@@ -378,11 +378,11 @@ export default function JointNewPage() {
             A covariate in the risk changes the failure rate at the same reading (a harsher site, say); one in the
             path changes how the reading itself moves (a heavier load wearing faster). Numbers only (0/1 for yes/no).
           </p>
-        </div>
+        </Card>
       )}
 
       {ready && (
-        <div className="card">
+        <Card>
           <h2>3. Model</h2>
           <div className="joint-fields">
             <Field label="Reading's path">
@@ -459,13 +459,13 @@ export default function JointNewPage() {
           {cancelNote && !busy && <p className="text-muted" role="status">{cancelNote}</p>}
 
           {check && (
-            <div className="card note joint-check-out" role="status">
+            <Card className="note joint-check-out" role="status">
               <p className="m-0">
                 {check.n_units} units: {check.n_failed} failed, {check.n_running} still running.{" "}
                 {check.n_readings} readings on {check.n_with_readings} units.
               </p>
               {(check.notes || []).map((n) => <p key={n} className="text-muted sm" style={{ margin: "4px 0 0" }}>{n}</p>)}
-            </div>
+            </Card>
           )}
           {job && busy === "fit" && (
             <p className="text-muted" role="status">
@@ -478,7 +478,7 @@ export default function JointNewPage() {
             <ProPrompt>{needsPro}</ProPrompt>
           )}
           {error && <Callout tone="danger">{error}</Callout>}
-        </div>
+        </Card>
       )}
       {!ready && error && <Callout tone="danger">{error}</Callout>}
       {addReadings && dataset && (

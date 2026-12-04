@@ -23,7 +23,7 @@ import { formatCount } from "../format.js";
 import ListSearch from "../components/ListSearch.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import Section from "../components/ui/Section.jsx";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
@@ -138,7 +138,7 @@ export function LibrarySource({ sourceId: given = null }) {
                           options={[{ value: "records", label: "Records" }, { value: "components", label: "By component" }]} />
       )}
       {view === "components" && comps?.length > 0 ? <ComponentTable comps={comps} q={q} setQ={setQ} /> : (
-      <section className="card">
+      <Card as="section">
         <div className="lib-filters">
           <ListSearch value={q} onChange={setQ} placeholder="Name, equipment, failure mode" label="Search this library" />
           <Select aria-label="Equipment type" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
@@ -175,7 +175,7 @@ export function LibrarySource({ sourceId: given = null }) {
             <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {rows.length} records.</p>
           </div>
         )}
-      </section>
+      </Card>
       )}
     </div>
   );
@@ -187,7 +187,7 @@ function ComponentTable({ comps, q, setQ }) {
   const t = q.trim().toLowerCase();
   const shown = comps.filter((c) => !t || `${c.label} ${c.mode_names.join(" ")} ${c.equipment_type}`.toLowerCase().includes(t));
   return (
-    <section className="card" aria-label="Components">
+    <Card as="section" aria-label="Components">
       <p className="rw-fhelp text-muted xs">Each component brings its failure modes together: those per demand (fails to start, open or close),
         per hour of running (fails to run) and per calendar hour (leaks, spurious operation). Open one for its chance of failing
         over a period, with the demands and hours you give.</p>
@@ -209,7 +209,7 @@ function ComponentTable({ comps, q, setQ }) {
         </table>
         <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {comps.length} components.</p>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -235,7 +235,7 @@ export function LibraryComponent() {
     return (
       <div className="app">
         <PageHeader crumbs={crumbsFor(source || { id: sourceId })} title="Component not found" />
-        <div className="card" role="alert"><p>We couldn't find this component. <Link to={sourcePath(sourceId)}>See the library</Link>.</p></div>
+        <Card role="alert"><p>We couldn't find this component. <Link to={sourcePath(sourceId)}>See the library</Link>.</p></Card>
       </div>
     );
   }
@@ -250,17 +250,17 @@ export function LibraryComponent() {
       {!d && !error && <Loading card />}
       {d && (
         <div className="lib-record">
-          <section className="card">
+          <Card as="section">
             <CardHeader title="How its modes combine" />
             <p>{d.how}</p>
             <p className="text-muted sm wrap-anywhere m-0">From {d.citation}. Industry averages, not this equipment’s own data.</p>
-          </section>
-          <section className="card">
+          </Card>
+          <Card as="section">
             <CardHeader title="Try it" />
             <p className="rw-fhelp text-muted xs">The demands, running hours and calendar hours over the period you have in mind (a year is 8,760 hours; a 24-hour mission with one start is 1 demand and 24 running hours).</p>
             <CovariateCalculator recordId={id} inputs={d.inputs} values={values} onChange={setValues} idPrefix="comp" />
-          </section>
-          <section className="card">
+          </Card>
+          <Card as="section">
             <CardHeader title="Its failure modes" />
             <div className="maint-scroll lib-scroll">
               <table className="table">
@@ -281,8 +281,8 @@ export function LibraryComponent() {
                 <ul>{alts.map((m) => <li key={m.record_id}><Link to={recordPath(m.record_id)}>{m.mode}</Link> ({m.code}): {m.not_added}.</li>)}</ul>
               </Section>
             )}
-          </section>
-          {(d.caveats || []).length > 0 && <section className="card"><CardHeader title="Caveats" /><ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul></section>}
+          </Card>
+          {(d.caveats || []).length > 0 && <Card as="section"><CardHeader title="Caveats" /><ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul></Card>}
         </div>
       )}
       {using && d && <UseAsModelDialog record={{ id, label: d.label, source: source?.short_name || sourceId, kind: "component" }} onClose={() => setUsing(false)} />}
@@ -293,14 +293,14 @@ export function LibraryComponent() {
 // A covariate source's page intro (NSWC-11): what its models are, in words, and the Navy's statement.
 function CovariateSourceIntro({ source }) {
   return (
-    <section className="card lib-cov-intro" aria-label="About these models">
+    <Card as="section" className="lib-cov-intro" aria-label="About these models">
       <CardHeader title="Covariate models: base rate × condition factors" />
       <p>Each component’s failure rate starts at a base rate and is scaled by factors for the conditions it works in:
         load, speed, temperature, pressure, contamination, material and more. Open a component to see its model in words,
         its factors and the handbook’s limits on every input, and try it with your own conditions. In a reliability
         prediction, a mechanical part can take one of these with its conditions.</p>
       <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {source.disclaimer}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -330,11 +330,11 @@ function CovariateTable({ rows, total, shown }) {
 function RecordTry({ rec, inputs }) {
   const [values, setValues] = useState({});
   return (
-    <section className="card">
+    <Card as="section">
       <CardHeader title="Try it" />
       <p className="rw-fhelp text-muted xs">What it needs before it gives a rate (its covariates). The same inputs appear wherever it’s used: Use as a model…, a prior in a fit, a position, an RBD block.</p>
       <CovariateCalculator recordId={rec.id} inputs={inputs} values={values} onChange={setValues} idPrefix="try" />
-    </section>
+    </Card>
   );
 }
 
@@ -348,7 +348,7 @@ function CovariateRecord({ rec, d, source }) {
   const cite = rec.citation || {};
   return (
     <div className="lib-record">
-      <section className="card">
+      <Card as="section">
         <CardHeader title="The model in words" />
         <p>{modelWords(rec)}</p>
         <dl className="ml-dl">
@@ -356,8 +356,8 @@ function CovariateRecord({ rec, d, source }) {
           <dt>Shape</dt><dd>{modelShape(cov)}</dd>
           {rec.notes && <><dt>Notes</dt><dd className="lib-notes">{rec.notes}</dd></>}
         </dl>
-      </section>
-      <section className="card">
+      </Card>
+      <Card as="section">
         <CardHeader title="The formula" />
         <p className="lib-formula"><code>{m.formula}</code> <span className="text-muted sm wrap-anywhere">(Eq. {m.equation}, p. {m.page})</span></p>
         {(m.modes || []).map((mode) => (
@@ -381,25 +381,25 @@ function CovariateRecord({ rec, d, source }) {
             {mode.note && !mode.uses && <p className="text-muted sm wrap-anywhere m-0">{mode.note}</p>}
           </Section>
         ))}
-      </section>
-      <section className="card" aria-labelledby="cov-try">
+      </Card>
+      <Card as="section" aria-labelledby="cov-try">
         <CardHeader id="cov-try" title="Try it" />
         <p className="text-muted sm wrap-anywhere m-0">Change the conditions to see the rate. Blank inputs take the default shown; the handbook’s limits are under each one.</p>
         <CovariateCalculator recordId={rec.id} inputs={cov.inputs || []} unit={m.rate_unit} values={values} onChange={setValues} idPrefix="try" />
-      </section>
+      </Card>
       {(rec.failure_modes || []).length > 0 && (
-        <section className="card">
+        <Card as="section">
           <CardHeader title="Failure modes it covers" />
           <ul>{rec.failure_modes.map((f) => <li key={f}>{f}</li>)}</ul>
-        </section>
+        </Card>
       )}
-      <section className="card">
+      <Card as="section">
         <CardHeader title="Source and licence" />
         <p>{cite.title}{cite.report ? ` (${cite.report})` : ""}, {cite.table}, p. {cite.page}, {cite.year}.</p>
         {d.disclaimer && <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {d.disclaimer}</p>}
         {source?.licence && <p className="text-muted sm wrap-anywhere m-0">{source.licence.name}.</p>}
         {(d.caveats || []).length > 0 && <ul>{d.caveats.filter((c) => c !== d.disclaimer).map((c) => <li key={c}>{c}</li>)}</ul>}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -453,13 +453,13 @@ export function LibraryRecord() {
     return (
       <div className="app">
         <PageHeader crumbs={crumbsFor(source || { id: sourceId })} title="Record not found" />
-        <div className="card" role="alert">
+        <Card role="alert">
           <p className="mt-0">We couldn't find this record. It may have been removed, or the link may be mistyped.</p>
           <p className="mb-0">
             {source && <><Link to={sourcePath(source.id)}>See {source.short_name || source.name}</Link> · </>}
             <Link to={LIBRARY_PATH}>The library</Link> · <Link to="/models">All models</Link>
           </p>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -478,7 +478,7 @@ export function LibraryRecord() {
       {rec && isCovariate(rec) && <CovariateRecord rec={rec} d={d} source={source} />}
       {rec && !isCovariate(rec) && (
         <div className="lib-record">
-          <section className="card">
+          <Card as="section">
             <CardHeader title="What it is" />
             <p>{rec.name}{rec.failure_mode?.name ? `: ${rec.failure_mode.name}` : ""}{rec.failure_mode?.meaning ? `. ${rec.failure_mode.meaning}` : "."}</p>
             <dl className="ml-dl">
@@ -513,9 +513,9 @@ export function LibraryRecord() {
                 rec.evidence.components && `${rec.evidence.components} components`, rec.evidence.period, rec.evidence.method].filter(Boolean).join(" · ")}</dd></>}
               {rec.notes && <><dt>Notes</dt><dd className="lib-notes">{rec.notes}</dd></>}
             </dl>
-          </section>
+          </Card>
           {pts && (
-            <section className="card">
+            <Card as="section">
               <CardHeader title="The distribution" />
               <Plot data={[{ x: pts.x, y: pts.y, mode: "lines", line: { color: ACCENT, width: 2 }, name: "Density" }]}
                     layout={{ height: 260,
@@ -525,17 +525,17 @@ export function LibraryRecord() {
                           title: { text: rec.kind === "per_demand" ? "Probability per demand" : "Failure rate (per hour)" } },
                       yaxis: { title: { text: "Density" }, rangemode: "tozero", exponentformat: "SI", showexponent: "all" } }}
                     download={`${rec.label} — distribution`} />
-            </section>
+            </Card>
           )}
           {(d.covariates || []).length > 0 && <RecordTry rec={rec} inputs={d.covariates} />}
           {(d.components || []).length > 0 && (
-            <section className="card">
+            <Card as="section">
               <CardHeader title={<>Part of {d.components.length === 1 ? "a component" : "these components"}</>} />
               <p className="rw-fhelp text-muted xs">With the component’s other failure modes, for its chance of failing over a period.</p>
               <ul>{d.components.map((c) => <li key={c.id}><Link to={componentPath(c.id)}>{c.label}</Link> ({c.modes} failure modes)</li>)}</ul>
-            </section>
+            </Card>
           )}
-          <section className="card">
+          <Card as="section">
             <CardHeader title="Source and licence" />
             {lib ? (
               <>
@@ -556,7 +556,7 @@ export function LibraryRecord() {
               </>
             )}
             {(d.caveats || []).length > 0 && <ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul>}
-          </section>
+          </Card>
         </div>
       )}
     </div>

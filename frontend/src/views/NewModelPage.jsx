@@ -9,6 +9,7 @@ import ChoiceTile from "../components/ui/ChoiceTile.jsx";
 import { formatCount } from "../format.js";
 import Loading from "../components/ui/Loading.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // Built-in sample datasets worth putting in front of a first-time visitor,
 // in display order, with a one-line hook each. Anything else flagged
 // ``is_sample`` fills in if one of these is missing.
@@ -98,7 +99,7 @@ export default function NewModelPage() {
       {/* First question: choose how to build the model. Three equal entry
           points — none of them needs a file. */}
       {mode === null && (
-        <div className="card">
+        <Card>
           <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null}
                       onChange={(v) => start(v)}
                       options={[
@@ -141,7 +142,7 @@ export default function NewModelPage() {
               )}
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {fitting && (

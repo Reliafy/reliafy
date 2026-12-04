@@ -118,7 +118,7 @@ export default function MaintenanceItem() {
         </Panel.Section>
       )}
 
-      <Panel.Section title="Details" headingLevel={2} className="maint-card">
+      <Panel.Section title="Details" headingLevel={2} page>
         <dl className="maint-plate">
           <dt>Fitted to</dt>
           <dd>{item.fitted_to ? <Link to={`/asset-register/positions/${item.fitted_to.id}`}>{item.fitted_to.name}</Link> : "Not fitted"}</dd>
@@ -184,7 +184,7 @@ export default function MaintenanceItem() {
       <WorkOrdersCard workOrders={item.work_orders || []} />
       <MeasurementsCard measurements={item.measurements || []} target={{ kind: "item", id: item.id }} onChanged={refresh} />
 
-      <Panel.Section title="Where it has been" headingLevel={2} className="maint-card">
+      <Panel.Section title="Where it has been" headingLevel={2} page>
         {item.history.length === 0 ? <EmptyState inline>Never fitted.</EmptyState> : (
           <table className="table">
             <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Why it came out</th></tr></thead>
@@ -203,7 +203,7 @@ export default function MaintenanceItem() {
         )}
       </Panel.Section>
 
-      <Panel.Section title="Positions inside it" headingLevel={2} className="maint-card" aside={<><button className="secondary" onClick={() => setModal("child")}>Add a position inside it</button></>}>
+      <Panel.Section title="Positions inside it" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal("child")}>Add a position inside it</button></>}>
         {item.positions.length === 0 ? (
           <EmptyState inline>None. For parts that travel with this item (an engine's turbos), add positions here.</EmptyState>
         ) : (

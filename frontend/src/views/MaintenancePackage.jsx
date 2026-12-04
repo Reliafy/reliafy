@@ -35,6 +35,7 @@ import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
+import Card, { cardClass } from "../components/ui/Card.jsx";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") : unit);
 
@@ -118,7 +119,7 @@ export default function MaintenancePackage() {
       <div className={"pkg-page" + (editing && !phone ? " is-editing" : "")}>
         <div className="pkg-main">
           <Details pkg={pkg} />
-          {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageParts packageId={pkg.id} className="card" />}
+          {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageParts packageId={pkg.id} className={cardClass()} />}
           <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} onRaise={async () => {
             try {
               const out = await raisePackageVisit(pkg.id);
@@ -148,7 +149,7 @@ function Details({ pkg }) {
   // What a visit needs (its tasks' LSA added up), in the same rows as the details.
   const needs = rollupLines(pkg.rollup);
   return (
-    <section className="card">
+    <Card as="section">
       <dl className="maint-dl">
         {pkg.subject && <><dt>On</dt><dd><Link to={subjectPath(pkg.subject)}>{pkg.subject.name}</Link></dd></>}
         <dt>Timing</dt><dd>{pkg.cadence?.text}{pkg.cadence?.unit === "hours" ? "" : pkg.timing === "from_last_visit" ? "" : " (set dates)"}</dd>
@@ -201,7 +202,7 @@ function Details({ pkg }) {
           Layers on its visits: {pkg.layers.map((l, i) => <span key={l.id}>{i > 0 && ", "}<Link to={packagePath(l.id)}>{l.name}</Link></span>)}.
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -211,7 +212,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
   // Raise the next visit's work order now, on its own (nothing else that's due).
   const canRaise = canRaiseAny && pkg.status === "active" && !pkg.parent && visits.length > 0 && !visits[0].open_work_order && !!visits[0].on;
   return (
-    <Panel.Section title={!canRaiseAny ? "Planned visits" : visits[0]?.open_work_order ? "Open and next visits" : "Next visits"} headingLevel={2} className="maint-card" aside={<>{canRaise && (
+    <Panel.Section title={!canRaiseAny ? "Planned visits" : visits[0]?.open_work_order ? "Open and next visits" : "Next visits"} headingLevel={2} page aside={<>{canRaise && (
           <button type="button" className="secondary sm" disabled={busy}
                   onClick={async () => { setBusy(true); await onRaise(); setBusy(false); }}>
             {busy ? "Raising…" : `Raise the ${fmtDate(visits[0].on)} visit now`}
@@ -255,7 +256,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
 function Tasks({ pkg, workOrders = true }) {
   const tasks = pkg.tasks || [];
   return (
-    <Panel.Section title="Tasks" count={tasks.length} headingLevel={2} className="maint-card">
+    <Panel.Section title="Tasks" count={tasks.length} headingLevel={2} page>
       {tasks.length === 0 ? <EmptyState inline>No tasks in it yet. Add them from the Explorer&apos;s {tabPlace("maintenance")} tab.</EmptyState> : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>On which visits</th><th>Interval</th><th>{planWords(workOrders).next}</th><th>Last done</th></tr></thead>
@@ -285,7 +286,7 @@ function Tasks({ pkg, workOrders = true }) {
 function WorkOrders({ pkg, navigate }) {
   const rows = pkg.work_orders || [];
   return (
-    <Panel.Section title="Recent work orders" headingLevel={2} className="maint-card">
+    <Panel.Section title="Recent work orders" headingLevel={2} page>
       {rows.length === 0 ? <EmptyState inline>None raised yet.</EmptyState> : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Visit</th><th>Outcome</th><th>Lines</th></tr></thead>

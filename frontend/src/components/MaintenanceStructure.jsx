@@ -79,7 +79,7 @@ export function RollupCard({ structure, design = false }) {
   const rows = (structure.rollup || []).filter((r) => every || r.lowest);
   const installed = !design && structure.items > 0;
   return (
-    <Panel.Section title="Quantities rolled up" headingLevel={2} className="maint-card" aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" /></>}>
+    <Panel.Section title="Quantities rolled up" headingLevel={2} page aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" /></>}>
       <p className="text-muted">
         How many of each part go into one {structure.part.part_number}, multiplied down the tree (an SRU inside an LRU
         counts by both quantities). {every ? "Every part below it." : "The lowest level only: tick Every level for assemblies and replaceable units too."}
@@ -110,7 +110,7 @@ export function RollupCard({ structure, design = false }) {
 export function WhereUsedCard({ used }) {
   const nothing = !used.parents.length && !used.positions.length && !used.items.length;
   return (
-    <Panel.Section title="Where used" headingLevel={2} className="maint-card">
+    <Panel.Section title="Where used" headingLevel={2} page>
       {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, or fitted anywhere.</EmptyState> : (
         <>
           {used.parents.length > 0 && (
@@ -405,7 +405,7 @@ export function ItemPartStructureCard({ part }) {
   }, [part?.id]);
   if (!structure || !(structure.tree.children || []).length) return null;
   return (
-    <Panel.Section title="What it's made of" headingLevel={2} className="maint-card" aside={<><Link to={partLink(part.id)}>{part.part_number}'s structure</Link></>}>
+    <Panel.Section title="What it's made of" headingLevel={2} page aside={<><Link to={partLink(part.id)}>{part.part_number}'s structure</Link></>}>
       <p className="text-muted">As designed: the structure of its part, {part.part_number}. Change it on the part's page.</p>
       <StructureTree tree={structure.tree} showTop={false} />
     </Panel.Section>

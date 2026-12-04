@@ -124,7 +124,7 @@ export default function MaintenanceWorkOrder() {
         </Panel.Section>
       )}
       {wo.package ? <PackageLines wo={wo} onChanged={setWo} /> : (wo.instructions || wo.checklist.length > 0) && (
-        <Panel.Section title="Instructions" headingLevel={2} className="maint-card">
+        <Panel.Section title="Instructions" headingLevel={2} page>
           {wo.instructions && <p style={{ whiteSpace: "pre-wrap" }}>{wo.instructions}</p>}
           {wo.checklist.map((c, i) => (
             <Checkbox key={i} className="maint-row" checked={c.done} disabled={["closed", "cancelled"].includes(wo.status)}
@@ -153,7 +153,7 @@ export default function MaintenanceWorkOrder() {
       {wo.status === "cancelled" ? (
         <Panel.Section label="Cancelled"><p>Cancelled {fmtDate(wo.closed)}{wo.cancel_reason ? `: ${wo.cancel_reason}` : ""}.</p></Panel.Section>
       ) : wo.status === "closed" ? (
-        <Panel.Section title="What was done" headingLevel={2} className="maint-card">
+        <Panel.Section title="What was done" headingLevel={2} page>
           {wo.actions.length === 0 ? <EmptyState inline>Closed with no actions recorded.</EmptyState> : (
             <ul className="maint-list">
               {wo.actions.map((a) => (
@@ -301,7 +301,7 @@ function CostsCard({ wo, onChanged }) {
     ...wo.other_costs.map((e) => ({ id: e.id, what: e.description, detail: "", cost: e.amount })),
   ];
   return (
-    <Panel.Section title="Labour, parts and costs" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+    <Panel.Section title="Labour, parts and costs" headingLevel={2} page aside={<><div className="maint-row mt-0">
           <button className="secondary" onClick={() => { setForm("labour"); setF({}); }}>Log labour</button>
           <button className="secondary" onClick={openPart}>Part used</button>
           <button className="secondary" onClick={() => { setForm("cost"); setF({}); }}>Other cost</button>

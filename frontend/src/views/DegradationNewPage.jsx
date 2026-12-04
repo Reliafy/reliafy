@@ -28,6 +28,7 @@ import { formatCount } from "../format.js";
 import { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // New degradation model (/models/degradation/new) — a two-step page: (1) pick
 // a saved dataset, or upload a file (saved first as a dataset, with how its
 // columns are read, through the Data library's own dialog); (2) the model: the
@@ -247,7 +248,7 @@ export default function DegradationNewPage() {
         meta="Pick readings taken over time, say the level that counts as a failure, then fit and save."
       />
 
-      <div className="card fit-flow">
+      <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>
         {step === 1 && (
           <>
@@ -398,7 +399,7 @@ export default function DegradationNewPage() {
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>
         </div>
-      </div>
+      </Card>
       {pending && (
         <NewDatasetModal
           initialFile={pending}

@@ -5,7 +5,7 @@ import { ENTERPRISE_CONTACT, PRO_PRICE } from "../pricing.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import McpOnRequest from "../components/McpOnRequest.jsx";
 import Chip from "../components/ui/Chip.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
 import { CAPPED_KINDS } from "../plan.js";
@@ -126,12 +126,12 @@ export default function BillingPage() {
     <div className="app">
       <PageHeader title={title} />
 
-      {status === "success" && <div className="card notice-ok">Payment received — your account will update momentarily.</div>}
-      {status === "cancel" && <div className="card">Checkout cancelled.</div>}
+      {status === "success" && <Card className="notice-ok">Payment received — your account will update momentarily.</Card>}
+      {status === "cancel" && <Card>Checkout cancelled.</Card>}
       {error && <Callout tone="danger">{error}</Callout>}
 
       {showCompare && (
-        <div className="card bill-card bill-compare">
+        <Card className="bill-card bill-compare">
           <CardHeader
             title="Free vs Pro"
             actions={
@@ -179,12 +179,12 @@ export default function BillingPage() {
             proactive monitoring, full graph access and hosting in your region.{" "}
             <a href={ENTERPRISE_CONTACT}>Talk to us</a>.
           </p>
-        </div>
+        </Card>
       )}
 
       <div className="bill-grid">
         {/* Plan */}
-        <div className="card bill-card">
+        <Card className="bill-card">
           <CardHeader
             title="Plan"
             actions={
@@ -241,13 +241,13 @@ export default function BillingPage() {
               {ai && proCredits && ` — and includes ${proCredits} AI credits every month`}.
             </p>
           )}
-        </div>
+        </Card>
 
         {/* MCP use against a quota: Free's monthly allowance or the
             grandfathered Agent plan's daily quota. Pro and operators have
             none. */}
         {data.billing_enabled && !isAdmin && plan === "free" && mcp.period === "month" && (
-          <div className="card bill-card">
+          <Card className="bill-card">
             <CardHeader title="Your AI agent (MCP)" />
             {mcpOn ? (
               <>
@@ -266,10 +266,10 @@ export default function BillingPage() {
             ) : (
               <McpOnRequest />
             )}
-          </div>
+          </Card>
         )}
         {data.billing_enabled && isAgent && !isAdmin && mcp.daily_quota != null && (
-          <div className="card bill-card">
+          <Card className="bill-card">
             <CardHeader title="Your AI agent (MCP)" />
             <ul className="bill-usage">
               <li>
@@ -291,12 +291,12 @@ export default function BillingPage() {
               Pro removes the daily limit and fits in Reliafy.
             </p>
             {!mcpOn && <McpOnRequest />}
-          </div>
+          </Card>
         )}
 
         {/* Credits: only where there's AI to spend them on. */}
         {hasCredits && (
-          <div className="card bill-card">
+          <Card className="bill-card">
             <CardHeader title="AI credits" actions={<span className="bill-balance">{credits(data.credit_cents)}<span className="bill-balance-unit">credits</span></span>} />
             <p className="text-muted">The assistant draws on your credit balance as you use it. Credits never expire.</p>
             <div className="bill-packs">
@@ -312,7 +312,7 @@ export default function BillingPage() {
                 </button>
               ))}
             </div>
-          </div>
+          </Card>
         )}
       </div>
     </div>

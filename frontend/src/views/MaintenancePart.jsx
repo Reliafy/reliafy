@@ -69,7 +69,7 @@ export default function MaintenancePart() {
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${part.part_number}: the part`}>
 
-      <Panel.Section title="Details" headingLevel={2} className="maint-card">
+      <Panel.Section title="Details" headingLevel={2} page>
         <dl className="maint-plate">
           <dt>Indenture level</dt><dd>{part.level || <span className="text-muted">none</span>}</dd>
           {(part.manufacturer_entry?.name || part.manufacturer) && <><dt>Manufacturer</dt><dd>{part.manufacturer_entry?.name || part.manufacturer}</dd></>}
@@ -86,7 +86,7 @@ export default function MaintenancePart() {
         </dl>
       </Panel.Section>
 
-      <Panel.Section title="Structure" headingLevel={2} className="maint-card" aside={<><div className="maint-row mt-0">
+      <Panel.Section title="Structure" headingLevel={2} page aside={<><div className="maint-row mt-0">
             {lines.length > 0 && <button className="secondary" onClick={() => setModal("positions")}>Create positions from it</button>}
             <button className="secondary" onClick={() => setModal({ line: null })}>Add a part</button>
           </div></>}>

@@ -11,7 +11,7 @@ import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 
 // A public library as anyone sees it, signed out (and the owner's "Preview as public", ?as=public):
 // like a share page (/p/:token), a slim logo bar, "Create free account" when signed out, then the
@@ -52,9 +52,9 @@ export default function PublicLibraryPage({ id, preview = false }) {
       <main className="public-artifact">
         <div className="public-app app">
           {preview && user && (
-            <p className="card note lib-preview-note" role="status">
+            <Card as="p" className="note lib-preview-note" role="status">
               This is how the library looks to anyone signed out. <Link to={libraryPath(id)}>Back to the library</Link>
-            </p>
+            </Card>
           )}
           {error && (
             <EmptyState level={2} title="Library unavailable" body={error} style={{ margin: "3rem auto", maxWidth: 520 }} />
@@ -68,7 +68,7 @@ export default function PublicLibraryPage({ id, preview = false }) {
                 meta={[lib.description, countsText(lib)].filter(Boolean).join(" · ")}
               />
               <LibraryAbout lib={lib} />
-              <section className="card" aria-labelledby="lib-entries-h">
+              <Card as="section" aria-labelledby="lib-entries-h">
                 <CardHeader id="lib-entries-h" title="Entries" />
                 {lib.builtin ? (
                   <p className="text-muted sm m-0">
@@ -76,7 +76,7 @@ export default function PublicLibraryPage({ id, preview = false }) {
                     browse them and use one as a model.
                   </p>
                 ) : <EntryList libraryId={lib.id} entries={lib.entries || []} signedIn={false} />}
-              </section>
+              </Card>
             </>
           )}
         </div>

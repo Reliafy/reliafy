@@ -31,6 +31,7 @@ import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const HELP = { guide: PREDICTIONS_GUIDE };
 const PASTE_HINT = "One part per line: name, quantity, assembly (commas or tabs), or \"4 x Motor\". The quantity is 1 when left out.";
 
@@ -211,7 +212,7 @@ export default function ReliabilityPredictionNew() {
       />
 
       <div className="pred-grid">
-        <section className="card pred-setup">
+        <Card as="section" className="pred-setup">
           <h2>Conditions</h2>
           <Field label="Name">
             <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Controller box, rev B" />
@@ -235,9 +236,9 @@ export default function ReliabilityPredictionNew() {
               {product.id && maintenance ? <> · <Link to={productPath(product.id, "parts")}>its parts list</Link></> : null}.
             </p>
           )}
-        </section>
+        </Card>
 
-        <section className="card pred-lines">
+        <Card as="section" className="pred-lines">
           <div className="card-head">
             <h2>Parts list</h2>
             <div className="card-head-actions pred-lines-actions">
@@ -325,7 +326,7 @@ export default function ReliabilityPredictionNew() {
             {" "}The handbook covers electronic parts only: tick “Not electronic” for mechanical parts (airframe, propellers) to leave them out,
             and give a part it doesn’t have (a battery) a rate of your own. Lines with neither stay in the list and are left out of the total.
           </p>
-        </section>
+        </Card>
       </div>
 
       <div className="pred-actions">
@@ -338,9 +339,9 @@ export default function ReliabilityPredictionNew() {
       <CapRefusal error={capError} />
 
       {results && (
-        <section className={"card pred-result-card" + (stale ? " is-stale" : "")} aria-live="polite">
+        <Card as="section" className={"pred-result-card" + (stale ? " is-stale" : "")} aria-live="polite">
           <PredictionResult results={results} name={name || "Reliability prediction"} />
-        </section>
+        </Card>
       )}
       {conditionsOf != null && lines[conditionsOf] && (
         <ConditionsModal line={{ ...lines[conditionsOf], name: lines[conditionsOf].name || `part ${conditionsOf + 1}` }} environment={environment}

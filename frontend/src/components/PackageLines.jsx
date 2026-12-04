@@ -14,7 +14,7 @@ export default function PackageLines({ wo, onChanged }) {
   const open = !["closed", "cancelled"].includes(wo.status);
   const lines = wo.lines || [];
   return (
-    <Panel.Section title="Lines" headingLevel={2} className="maint-card" aside={<><span className="text-muted sm">{lines.filter(lineChoice).length} of {lines.length} answered</span></>}>
+    <Panel.Section title="Lines" headingLevel={2} page aside={<><span className="text-muted sm">{lines.filter(lineChoice).length} of {lines.length} answered</span></>}>
       {groupLines(lines).map((g) => (
         <div key={g.key} className="maint-group">
           <h3>{g.subject ? <Link to={subjectPath(g.subject)}>{g.subject.name}</Link> : "Elsewhere"}</h3>

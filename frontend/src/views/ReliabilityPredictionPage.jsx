@@ -17,6 +17,7 @@ import "./Predictions.css";
 import Loading from "../components/ui/Loading.jsx";
 import { InlineError } from "../components/ui/Callout.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // A saved reliability prediction, read from its stored results (computed
 // when it was saved; Edit computes them again).
 export default function ReliabilityPredictionPage() {
@@ -112,7 +113,7 @@ export default function ReliabilityPredictionPage() {
         {doc.inputs?.notes && <p className="text-muted pred-notes">{doc.inputs.notes}</p>}
       </PageHeader>
 
-      <div className="card">
+      <Card>
         <PredictionResult results={doc.results} name={itemName(doc)} />
         {predictionAsModel(doc) && (
           <div className="row" style={{ gap: "0.8rem", alignItems: "center", flexWrap: "wrap" }} data-testid="prediction-spares">
@@ -126,7 +127,7 @@ export default function ReliabilityPredictionPage() {
           </div>
         )}
         {sizeError && <InlineError>{sizeError}</InlineError>}
-      </div>
+      </Card>
     </div>
   );
 }

@@ -6,6 +6,7 @@
 
 import { formatDate } from "../dates.js";
 
+import Card from "../components/ui/Card.jsx";
 const fmtDate = (iso) => (iso && formatDate(iso, { long: true })) || null;
 
 export function Paragraphs({ text, className }) {
@@ -41,7 +42,7 @@ export default function ReportView({ report, sharedBy, Item }) {
           {s.artifact ? (
             <Item collection={s.collection} a={s.artifact} />
           ) : (
-            <div className="card note"><p>{s.unavailable}</p></div>
+            <Card className="note"><p>{s.unavailable}</p></Card>
           )}
         </section>
       ))}

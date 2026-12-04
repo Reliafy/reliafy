@@ -12,7 +12,7 @@ import {
   getItemPrediction,
 } from "../api.js";
 import Chip from "../components/ui/Chip.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
@@ -202,7 +202,7 @@ export default function StrategyTracking() {
       )}
 
       {selected && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <CardHeader
             title={selected.name}
             actions={activePred?.method === "bayesian" && (
@@ -267,7 +267,7 @@ export default function StrategyTracking() {
             <p className="text-muted">{selected.is_sample ? "Sample items are read-only — register your own item to add measurements." : "This item is read-only in your workspace."}</p>
           )}
           {measureError && <Callout tone="danger">{measureError}</Callout>}
-        </div>
+        </Card>
       )}
     </div>
   );

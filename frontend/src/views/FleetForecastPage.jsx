@@ -12,7 +12,7 @@ import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } fro
 import { fleetForecastCsv } from "../fleetCsv.js";
 import { rangeLevelText } from "../levels.js";
 import Chip from "../components/ui/Chip.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import { formatCount, formatNumber, formatPercent } from "../format.js";
@@ -451,7 +451,7 @@ export default function FleetForecastPage() {
       ))}
 
       {formOpen && (
-        <div className="card">
+        <Card>
           <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
             <Field label={`Usage per ${settingsWord}`}>
               <QuantityInput label={`Usage per ${settingsWord}${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0" chars={8}
@@ -568,7 +568,7 @@ export default function FleetForecastPage() {
               </Callout>
             )}
           </ResultDetails>
-        </div>
+        </Card>
       )}
 
       {/* The answer and its months come first; the items behind it follow. */}
@@ -579,7 +579,7 @@ export default function FleetForecastPage() {
       )}
 
       {showAnswer && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <ResultSummary
             wt="fleet-answer"
             sentence={
@@ -634,7 +634,7 @@ export default function FleetForecastPage() {
               )}
             </>
           )}
-        </div>
+        </Card>
       )}
 
       {/* The strategy's failures, planned replacements, parts and cost, by year. */}
@@ -646,7 +646,7 @@ export default function FleetForecastPage() {
                          onChange={(v) => setSetting("spares", v)} />
       )}
 
-      <div className="card mt-4">
+      <Card className="mt-4">
         <CardHeader
           title="Items"
           subtitle={items.length > 0
@@ -864,10 +864,10 @@ export default function FleetForecastPage() {
         {hideProb && (
           <p className="text-muted sm mt-1 mb-0">Every item is more than 95% likely to fail within the horizon.</p>
         )}
-      </div>
+      </Card>
 
       {atRisk.length > 0 && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <CardHeader
             title="Most at risk"
             subtitle={`The items most likely to fail within ${forecast.periods} ${forecast.period_label}${byConditions ? ", each at its own conditions" : ""}.`}
@@ -885,7 +885,7 @@ export default function FleetForecastPage() {
               </li>
             ))}
           </ol>
-        </div>
+        </Card>
       )}
 
       {!readOnly && computed && <FleetAlertsCard fleetId={fleet.id} version={fleet.updated_at} />}

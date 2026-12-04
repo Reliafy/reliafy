@@ -4,7 +4,7 @@ import { createTrackedItem, addTrackedMeasurement } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { rulBoundText } from "../lifeBound.js";
 import Chip from "./ui/Chip.jsx";
-import { CardHeader } from "./ui/Card.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 import { PlusIcon, RowActions } from "./LibRows.jsx";
 import { rowOpenProps } from "../rowLinks.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -39,7 +39,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
   const unit = model?.results?.unit || model?.unit || "";
 
   return (
-    <div className="card mt-4">
+    <Card className="mt-4">
       <CardHeader
         title="Tracked items"
         subtitle="Your monitored assets. Add measurements as inspections happen — the prediction updates each time."
@@ -113,7 +113,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
           onAdded={(item) => { setMeasuring(null); onSelect(item.id); onChanged(item); }}
         />
       )}
-    </div>
+    </Card>
   );
 }
 

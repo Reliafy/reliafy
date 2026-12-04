@@ -11,6 +11,7 @@ import Field from "./ui/Field.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import { formatCount } from "../format.js";
 
+import Card from "./ui/Card.jsx";
 // "Add a snapshot" on a channel (Signals tab): choose a JSON, CSV or WAV file,
 // see what it holds, fill in what the file doesn't say (when it was taken, the
 // sample rate, the axis names), and add it. The numbers are read in the browser
@@ -125,7 +126,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
     && (parsed.kind === "json" ? parsed.list.every((i) => i.time || time) : (time && Number(rate) > 0));
 
   return (
-    <form className="card sg-new" onSubmit={submit} aria-label="Add a snapshot">
+    <Card as="form" className="sg-new" onSubmit={submit} aria-label="Add a snapshot">
       <h3>Add a snapshot to {ch.name}</h3>
       <p className="sg-hint text-muted xs">
         Choose a file from the sensor or logger: JSON (the format in the guide), CSV or text with one column of numbers per axis,
@@ -223,6 +224,6 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
         <button type="submit" disabled={!canAdd}>{busy ? "Adding…" : "Add the snapshot"}</button>
         <button type="button" className="secondary" onClick={onCancel}>{results ? "Close" : "Cancel"}</button>
       </div>
-    </form>
+    </Card>
   );
 }

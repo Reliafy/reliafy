@@ -18,6 +18,7 @@ import { statusOf, ROLE_HELP, credentialText } from "../organisation.js";
 import "./OrganisationPage.css";
 import Callout from "../components/ui/Callout.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const HOW = [
   { value: "link", label: "Sign-in link" },
   { value: "password", label: "Temporary password" },
@@ -108,7 +109,7 @@ export default function OrganisationPage() {
         actions={diagnostics}
         primary={addButton}
       />
-      {data?.limit && <div className="card org-limit" role="status">{data.limit}</div>}
+      {data?.limit && <Card className="org-limit" role="status">{data.limit}</Card>}
       {error && <LoadFailed error={error} onRetry={load} what="Couldn't load the people in this organisation." />}
 
       {pane ? (

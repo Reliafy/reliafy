@@ -146,7 +146,7 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
   - Between related things: `space-2`.
   - Between fields: `space-3`.
   - Between sections: `space-4`.
-  - Card padding and the gap between cards: `space-6`.
+  - Card padding and the gap between cards: `space-6` (the page or the layout gives the gap; a card has no margin). An inner box (`Card size="inner"`): `space-4`, or `space-3` when small.
   - Between page regions: `space-8`.
   - **Two fine steps, for dense things only:** `space-0-5` (2px) and `space-1-5` (6px). Use them inside chips, badges, compact controls and table cells, where 4px or 8px would visibly change a row's height or a chip's shape. Never use them between blocks, fields or sections. Any other off-grid value (1, 3, 5, 7, 10, 14px…) snaps to the nearest step.
 - **No px for space, type size, radius or layer.** Write `var(--space-N)`, `var(--fs-N)`, `var(--radius-*)` and `var(--z-*)`; 0 stays 0.

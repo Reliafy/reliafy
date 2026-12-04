@@ -6,6 +6,7 @@ import { getWorkspace, saveModel } from "../api.js";
 import { relativeTime } from "../instrument.js";
 import { canSaveAgain, forgetUnsavedFit, loadUnsavedFit } from "../unsavedFit.js";
 
+import Card from "./ui/Card.jsx";
 // Where an unsaved fit is kept: this user's active workspace.
 export function useUnsavedFitScope() {
   const { user } = useAuth();
@@ -44,7 +45,7 @@ export default function UnsavedFitReminder() {
   };
 
   return (
-    <section className="card unsaved-fit" aria-label="Unsaved fit">
+    <Card as="section" className="unsaved-fit" aria-label="Unsaved fit">
       <div className="unsaved-fit-text">
         <b>You left a fit without saving it</b>
         <span className="text-muted sm">{fit.name} · {relativeTime(fit.at)}</span>
@@ -62,6 +63,6 @@ export default function UnsavedFitReminder() {
         <button type="button" className="link" onClick={dismiss} disabled={saving}>Dismiss</button>
       </div>
       <ErrorNotice error={error} style={{ flexBasis: "100%", margin: 0 }} />
-    </section>
+    </Card>
   );
 }

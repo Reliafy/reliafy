@@ -95,6 +95,7 @@ import { getRbdTreePlan } from "../api.js";
 import { useRoles } from "../RolesProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import { choiceAsk } from "../urlAsks.js";
+import { cardClass } from "./ui/Card.jsx";
 
 // The "Outage history" tab (an observed-history import and charts) loads on
 // first open, so the builder's own bundle doesn't carry it.
@@ -2870,7 +2871,7 @@ const unwiredText = (n) => `${n} block${n === 1 ? " isn't" : "s aren't"} connect
 
 export default function RbdEditor({ embedded = false, ...props }) {
   return (
-    <div className={embedded ? "rbd-wrap rbd-wrap-embedded" : "card rbd-wrap"}>
+    <div className={embedded ? "rbd-wrap rbd-wrap-embedded" : cardClass({ className: "rbd-wrap" })}>
       <ReactFlowProvider>
         <Builder embedded={embedded} {...props} />
       </ReactFlowProvider>

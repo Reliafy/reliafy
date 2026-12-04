@@ -11,6 +11,7 @@ import { FAULT_TREES_PATH, FAULT_TREES_TITLE } from "../navigation.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const HELP = { guide: "build-a-fault-tree" };
 
 const ImportIcon = () => (
@@ -104,7 +105,7 @@ export default function FaultTreeHome() {
       <StorageCapNotice kind="fault_trees" one="saved fault tree" many="saved fault trees" refreshKey={trees} />
 
       {imported && (
-        <div className="card">
+        <Card>
           <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem", flexWrap: "wrap" }}>
             <h2 className="m-0">Fault trees in {imported.file}</h2>
             <span style={{ flex: 1 }} />
@@ -124,7 +125,7 @@ export default function FaultTreeHome() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
       <SectionList

@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { formatNumber } from "../format.js";
 import { money } from "../maintenanceForecast.js";
 import { costLabel, prefixCurrency, workspaceCurrency } from "../money.js";
-import { CardHeader } from "./ui/Card.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
 import { SERVICE_LEVELS, fleetSparesCsv, holdText, leadTimeHint, levelText, overText, riskText, risingText, saveText, useText, yearText } from "../sparesPlan.js";
@@ -42,7 +42,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
   const ok = answer?.status === "ok";
   const over = overText(answer?.repairable, answer?.review);
   return (
-    <div className="card mt-4" data-testid="fleet-spares">
+    <Card className="mt-4" data-testid="fleet-spares">
       <CardHeader title="Spares: how many to hold"
                   subtitle="For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution." />
       <p className="text-muted" data-testid="fleet-spares-when-to-use" style={{ margin: "0 0 0.6rem" }}>
@@ -116,7 +116,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
           <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.repairable ? "One site: every unit sent for repair comes back." : ""}</p>
         </>
       )}
-    </div>
+    </Card>
   );
 }
 

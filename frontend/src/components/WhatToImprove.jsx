@@ -13,6 +13,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
+import Card from "./ui/Card.jsx";
 // "What to improve" on a repairable diagram's availability results (#225):
 // every lever RePyability exposes (a block's mean life and repair time, its
 // other model parameters, maintenance intervals and coverage, one more crew)
@@ -327,7 +328,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
           </button>
         </div>
       )}
-      {data?.status === "too_large" && <div className="card note" role="status">{data.message}</div>}
+      {data?.status === "too_large" && <Card className="note" role="status">{data.message}</Card>}
 
       {visible.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll rbd-improve-scroll">
