@@ -51,7 +51,7 @@ export default function LocalLogin() {
     return (
       <LocalAuthCard title="Choose your password"
         sub="You signed in with a temporary password. Choose your own to carry on.">
-        <form className="login-form" onSubmit={run(async () => {
+        <form className="login-form stack gap-3" onSubmit={run(async () => {
           const p = passwordProblem(password, confirm, user.email);
           if (p) throw new Error(p);
           await adoptSession(await localChangePassword(current, password));
@@ -76,7 +76,7 @@ export default function LocalLogin() {
     return (
       <LocalAuthCard title="Set up Reliafy"
         sub={`Create the first administrator for ${status.organisation || "your organisation"}. You'll add everyone else from the Organisation page.`}>
-        <form className="login-form" onSubmit={run(async () => {
+        <form className="login-form stack gap-3" onSubmit={run(async () => {
           const p = passwordProblem(password, confirm, email);
           if (p) throw new Error(p);
           await setUp(email, name, password);
@@ -101,7 +101,7 @@ export default function LocalLogin() {
   return (
     <LocalAuthCard title="Sign in" sub={status.organisation ? `${status.organisation} on Reliafy` : undefined}
       foot="Forgotten your password, or need an account? Ask your administrator.">
-      <form className="login-form" onSubmit={run(async () => {
+      <form className="login-form stack gap-3" onSubmit={run(async () => {
         const u = await signIn(email, password);
         if (!u?.mustChangePassword) navigate(destination);
       })}>

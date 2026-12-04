@@ -26,10 +26,8 @@
 
 /* The forecast details (ForecastDetails.jsx): the controls wrap; the bars are chart-1 with radius-sm
    corners on a chart-grid baseline (design system, Charts); the table scrolls inside its card. */
-.fcd-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
-.fcd-range { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .fcd-reading .ctl { width: 8em; }
-.fcd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+.fcd-actions { margin-left: auto; }
 .fcd-body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; transition: opacity var(--duration-base); }
 .fcd-body.is-busy { opacity: 0.6; }
 .fcd-chart { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
@@ -45,9 +43,7 @@
   flex: 1 1 0; min-width: 0; height: var(--fcd-h, 0%); min-height: 0;
   background: var(--chart-1); border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
-.fcd-next { display: flex; flex-direction: column; gap: var(--space-2); }
 .fcd-next-list { list-style: none; padding: 0; }
 .fcd-when { font-weight: 500; font-variant-numeric: tabular-nums; }
-.fcd-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .fcd-pager .text-muted { margin-right: auto; }
 .fcd-assumed { margin: 0; }

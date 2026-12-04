@@ -264,9 +264,9 @@ export default function DatasetPage() {
           )}
 
           {split && (
-            <Card className="note ds-split-note" role="status">
+            <Card className="note stack gap-3" role="status">
               <p className="m-0">{splitText(split)}</p>
-              <div className="ds-part-actions">
+              <div className="actions items-stretch">
                 <button type="button" onClick={onSplit} disabled={!!busy}>{busy === "split" ? "Splitting…" : "Split it"}</button>
                 <button type="button" className="secondary" onClick={() => setKeepOne(true)} disabled={!!busy}>Keep as one table</button>
               </div>

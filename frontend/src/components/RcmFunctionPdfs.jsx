@@ -112,7 +112,7 @@ export default function RcmFunctionPdfs({ r, files, readOnly = false }) {
                        onChange={(e) => setAttach({ ...attach, title: e.target.value })} />
           </Field>
           {problem && <p className="rw-ferr" role="alert">{problem}</p>}
-          <div className="rw-basis-acts">
+          <div className="cluster gap-1-5">
             <button type="button" className="sm" disabled={!attach.file || !!problem || busy} onClick={upload}>{busy ? "Uploading…" : attach.replacing ? "Replace" : "Upload"}</button>
             <button type="button" className="secondary sm" disabled={busy} onClick={() => setAttach(null)}>Cancel</button>
           </div>

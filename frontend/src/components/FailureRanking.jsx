@@ -76,7 +76,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
 
   const heading = groupHeading(opts.group_by, data?.scope?.kind);
   const controls = (
-    <div className="fr-controls fr-rank-controls">
+    <div className="fr-controls cluster gap-1-5 fr-rank-controls">
       <label className="fr-date"><span>Rank by</span>
         <Select value={opts.rank_by} aria-label="Rank by" onChange={(e) => set("rank_by", e.target.value)}>
           {RANK_BY.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -182,7 +182,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
     );
   }
   return (
-    <div className="fr-panel fr-rank">
+    <div className="fr-panel stack fr-rank">
       {controls}
       {body}
     </div>

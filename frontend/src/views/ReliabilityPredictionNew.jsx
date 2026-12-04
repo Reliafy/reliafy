@@ -212,7 +212,7 @@ export default function ReliabilityPredictionNew() {
       />
 
       <div className="pred-grid">
-        <Card as="section" className="pred-setup">
+        <Card as="section" className="pred-setup stack gap-3">
           <h2>Conditions</h2>
           <Field label="Name">
             <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Controller box, rev B" />
@@ -243,7 +243,7 @@ export default function ReliabilityPredictionNew() {
             <h2>Parts list</h2>
             <div className="card-head-actions pred-lines-actions">
               {maintenance && products && products.length > 0 && (
-                <div className="pred-from-product">
+                <div className="cluster">
                   <Select ariaLabel="Product" placeholder="From a product…" value={chosenProduct} onChange={setChosenProduct}
                           options={products.map((p) => ({ value: p.id, label: p.name }))} />
                   <button type="button" className="secondary sm" disabled={!chosenProduct} onClick={() => loadProduct(chosenProduct)}>Load parts list</button>

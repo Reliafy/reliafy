@@ -196,7 +196,7 @@ function StandardForm({ st, busy, failed, onCancel, onSubmit }) {
             {open ? "Limit (hide)" : "Limit…"}
           </button>
           {open && (
-            <div className="rfs-limit">
+            <div className="rfs-limit stack">
               <UiField label="Parameter"><TextInput value={parameter} readOnly={busy} onChange={(e) => setParameter(e.target.value)} /></UiField>
               <UiField label="Limit" as="fieldset" help={comparator === "between" ? "A range as “80-120”; one limit as a number." : null}>
                 <InputGroup label="Limit">

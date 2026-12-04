@@ -334,7 +334,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             <QuantityInput value={st.mission} min="0" placeholder={missionPlaceholder(unit)} suffix={unit || null} chars={12}
                            onChange={(v) => set({ mission: v })} />
           </Field>
-          <div className="alt-bounds-pick">
+          <div className="alt-bounds-pick stack items-start gap-1-5">
             <span className="alt-bounds-k">Confidence bounds</span>
             <SegmentedControl
               label="Confidence level"

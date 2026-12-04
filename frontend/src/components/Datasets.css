@@ -14,10 +14,7 @@
 /* ---- Dataset page ------------------------------------------------------------ */
 /* The two parts (life data, measurements) as tabs above the preview. */
 .ds-main .tabs-strip.ds-tabs { margin-bottom: var(--space-3); }
-.ds-split-note { display: flex; flex-direction: column; gap: var(--space-3); }
-.ds-part-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* A part's input (a file or a paste) in the dialogs. */
-.ds-part-input { display: flex; flex-direction: column; gap: var(--space-3); }
 .dropzone.ds-part-drop { padding: var(--space-5) var(--space-4); }
 .ds-meas { margin-top: var(--space-2); }
 /* Every preview row shows: the page has room, so no inner scroller. */
@@ -86,10 +83,6 @@
 /* ---- Compare groups: the answer and plot left, the inputs on the right ------- */
 .cg-card { margin-top: var(--space-6); }
 .cg-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-4);
   margin-bottom: var(--space-3);
 }
 .cg-card h2 { display: flex; align-items: center; margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
@@ -116,7 +109,6 @@
 .cg-before { margin-top: 0; }
 .cg-result > .result-summary:first-child { margin-top: 0; }
 /* "vs [group ▾] (95% CI)": the reference group is chosen in the column head. */
-.cg-ref { display: inline-flex; align-items: center; gap: var(--space-1); }
 .cg-ref .sel-trigger { padding: var(--space-0-5) var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; }
 
 @media (max-width: 900px) {
@@ -152,7 +144,6 @@
 .ds-fieldwrap .ds-listinput { font-variant-numeric: tabular-nums; }
 .ds-pair > .ds-fieldwrap { flex: 1; min-width: 0; }
 .ds-more { font-size: var(--fs-14); line-height: var(--lh-14); }
-.ds-more-body { display: flex; flex-direction: column; gap: var(--space-2); }
 
 /* What a dataset holds (#261): small tags on one line, the units count, and Fit. */
 .ds-tags { display: flex; flex-wrap: nowrap; gap: var(--space-1); overflow: hidden; }
@@ -208,9 +199,8 @@
 }
 
 /* The dataset page's "Show as text". */
-.ds-astext { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+.ds-astext { margin-top: var(--space-3); }
 .ds-astext textarea { font-family: var(--font-mono); min-height: calc(3 * var(--control-md)); }
-.ds-astext-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .ds-preview-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .ds-preview-actions:empty { display: none; }
 .ds-preview-actions .ds-allrows-open { margin-top: 0; }

@@ -38,7 +38,7 @@ export default function BoundBlockFields({ node, conditions = [], onChange, idPr
   // What each value is when not typed here: the diagram's, or a default (typed ones are this block's).
   const sources = Object.fromEntries(Object.entries(got?.sources || {}).filter(([k, s]) => s.from !== "block" && k));
   return (
-    <div className="bound-block">
+    <div className="stack">
       {error && <p className="field-error" role="alert">{error}</p>}
       {fixed.length > 0 && (
         <p className="text-muted sm wrap-anywhere m-0">Fixed at its position: {fixed.map(([k, v]) => `${k} ${typeof v === "number" ? fmtRate(v) : v}`).join(", ")}.</p>

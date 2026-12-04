@@ -241,7 +241,7 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
                              onChange={setMapping} rows={table.rows} />
 
           {!plan && unmapped.length > 0 && (
-            <div className="xl-extras">
+            <div className="stack">
               <Checkbox className="ds-check" checked={extrasOn} onChange={(e) => setExtrasOn(e.target.checked)}
                         label={<span>
                           Keep other columns in each failure mode's notes (e.g. “Severity 8 · Occurrence 4 · RPN 96”)

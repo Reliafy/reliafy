@@ -2,12 +2,6 @@
    RCM worksheet. The level buttons (the filter box is ListSearch), the open/close arrow,
    the count on a closed row and the filter's words marked. */
 
-.tp-levels {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
 .tp-levels-label {
   font-size: var(--fs-12);
   line-height: var(--lh-12);

@@ -63,7 +63,7 @@ export default function Unsubscribe() {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <Link className="login-brand" to="/" style={{ textDecoration: "none", color: "inherit" }}>
+        <Link className="login-brand cluster flex-nowrap gap-3" to="/" style={{ textDecoration: "none", color: "inherit" }}>
           <Logo size={34} />
           <span className="brand-name">Reliafy</span>
         </Link>

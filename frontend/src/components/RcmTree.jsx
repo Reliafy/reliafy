@@ -177,7 +177,7 @@ export default function RcmTree({ functions, readOnly, onChange, onEditDecision 
   const rename = (id) => ({ id: "rename", label: "Rename", onSelect: () => setEditingId(id) });
 
   return (
-    <div className="rcm-tree">
+    <div className="rcm-tree stack gap-0-5">
       {functions.length === 0 && (
         <p className="text-muted">
           Start with a function — what the system must do, ideally with a performance standard.

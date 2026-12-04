@@ -156,7 +156,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
         optional reason and planned flag. Dates (ISO or day/month/year) are converted to the diagram's unit
         {unit ? ` (${unitInText(unit)})` : ""}; plain numbers are read as times in it.
       </p>
-      <div className="outage-import-src">
+      <div className="cluster items-stretch gap-3">
         <Field label="Paste the outage log" labelHidden className="outage-paste-field">
           <TextArea
             className="outage-paste"
@@ -593,7 +593,7 @@ function HistoryView({ history, labels }) {
   const unit = history.unit || "";
   const u = unit ? ` ${unitInText(unit)}` : "";
   return (
-    <div className="rbd-avail">
+    <div className="rbd-avail stack gap-4">
       <div className="rbd-avail-hero">
         <div className="rbd-avail-big">{pct(k.availability, 3)}</div>
         <div className="text-muted sm">

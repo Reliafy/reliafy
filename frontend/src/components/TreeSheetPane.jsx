@@ -143,7 +143,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
         </Fold>
       )}
       {report && (
-        <div className="ts-actions">
+        <div className="ts-actions actions gap-3">
           <button type="button" onClick={run} disabled={!!blocked || importing}>
             {importing ? "Importing…" : "Import"}
           </button>
@@ -172,7 +172,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
           ))}
         </fieldset>
       )}
-      <div className="ts-actions">
+      <div className="ts-actions actions gap-3">
         <button type="button" onClick={() => download("xlsx")} disabled={!!downloading}>
           {downloading === "xlsx" ? "Preparing…" : "Download Excel"}
         </button>

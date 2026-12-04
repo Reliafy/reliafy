@@ -586,7 +586,7 @@ function ParamsFields({ f, busy = false, failed = null }) {
   const { link, distribution, values, unit, expAs, names } = f;
   return (
     <>
-      <div className="ml-row">
+      <div className="ml-row cluster items-stretch gap-3">
         <Field label="Distribution">
           <Select value={distribution} onChange={(e) => { f.setDistribution(e.target.value); f.setValues({}); }}>
             <option value="weibull">Weibull</option><option value="exponential">Exponential</option>
@@ -610,7 +610,7 @@ function ParamsFields({ f, busy = false, failed = null }) {
         <ExponentialLifeField value={values.failure_rate || ""} as={expAs} unit={unit}
                               onChange={({ value, as }) => { f.setExpAs(as); f.setValues({ failure_rate: value }); }} />
       ) : (
-        <div className="ml-row">
+        <div className="ml-row cluster items-stretch gap-3">
           {names.map(([k, label]) => (
             // With its unit once one is picked ("Scale η (running hours)"), as the fit pages give it.
             <Field key={k} label={unit ? paramLabel(distribution, k, unitWordsOf(unit)) : label}>
@@ -797,7 +797,7 @@ function ModelPicker({ kind, onKind, value, onChange, positionId }) {
   const shown = useMemo(() => (list || []).filter((m) => !q.trim() || m.name.toLowerCase().includes(q.trim().toLowerCase())), [list, q]);
   const groups = assignGroups(shown, { ...where, type: assignType(kind) });
   return (
-    <div className="ml-picker">
+    <div className="ml-picker stack">
       <SegmentedControl size="sm" label="Kind of model" value={kind} onChange={(v) => { onKind(v); onChange(null); }}
                         options={ASSIGN_KINDS.map((k) => ({ value: k.value, label: k.label }))} />
       <ListSearch value={q} onChange={setQ} placeholder="Search models" />

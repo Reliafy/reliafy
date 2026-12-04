@@ -184,7 +184,7 @@ export default function MaintainabilityNewPage() {
       />
 
       <Card>
-        <div className="mp-start">
+        <div className="mp-start cluster gap-3">
           {maintenance && products && products.length > 0 && (
             <Select ariaLabel="Start from a product" value={form.product?.id || ""} onChange={pickProduct} options={productOptions} />
           )}
@@ -232,7 +232,7 @@ export default function MaintainabilityNewPage() {
             </tbody>
           </table>
         </div>
-        <div className="mp-add">
+        <div className="mp-add cluster gap-3">
           <button type="button" className="secondary sm" onClick={() => setForm((f) => ({ ...f, lines: [...f.lines, emptyLine()] }))}><PlusIcon /> Add line</button>
           <span className="text-muted">
             {split || anyElements
@@ -242,7 +242,7 @@ export default function MaintainabilityNewPage() {
           </span>
         </div>
 
-        <div className="mp-compute">
+        <div className="mp-compute cluster gap-3">
           <button onClick={run} disabled={!!problem || busy} aria-describedby={problem ? "mp-why" : undefined}>
             {busy ? "Computing…" : "Compute"}
           </button>

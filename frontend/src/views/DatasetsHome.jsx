@@ -134,7 +134,7 @@ export default function DatasetsHome() {
         render={(d) => (
           <tr key={d.id} className="is-clickable" onClick={rowOpen(navigate, datasetPath(d.id))}>
             <td>
-              <div className="ds-name">
+              <div className="cluster flex-nowrap gap-3">
                 <span className="ds-ic"><FileIcon /></span>
                 {/* A real link, so the row opens from the keyboard too. */}
                 <Link className="lib-name ds-row-link" to={datasetPath(d.id)} onClick={(e) => e.stopPropagation()}>

@@ -50,7 +50,7 @@ export default function UnsavedFitReminder() {
         <b>You left a fit without saving it</b>
         <span className="text-muted sm">{fit.name} · {relativeTime(fit.at)}</span>
       </div>
-      <div className="unsaved-fit-actions">
+      <div className="unsaved-fit-actions actions gap-3">
         {canSaveAgain(fit) ? (
           <button type="button" onClick={save} disabled={saving}>
             {saving ? "Saving…" : fit.datasetId ? "Save it" : "Save it and its data"}

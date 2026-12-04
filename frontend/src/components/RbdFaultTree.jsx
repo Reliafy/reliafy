@@ -356,7 +356,7 @@ export function TreeCanvas({ result, name, active }) {
 
   return (
     <div className="ft-canvas-wrap">
-      <div className="ft-canvas-tools">
+      <div className="ft-canvas-tools cluster gap-1">
         <button
           className="ghost sm"
           onClick={() => {
@@ -450,7 +450,7 @@ export function CutSetTable({ result }) {
                   <td>{c.order}</td>
                   <td>{fmtP(c.probability)}</td>
                   <td>
-                    <span className="ft-share">
+                    <span className="cluster inline-flex flex-nowrap justify-end">
                       <span className="ft-share-bar">
                         <span style={{ width: `${Math.min(100, (c.share || 0) * 100)}%` }} />
                       </span>

@@ -36,8 +36,6 @@
 .cov-inputs > .cov-inputs { gap: var(--space-3); }
 .bind { padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .bind-sum { margin: 0; font-weight: 600; }
-.bind-foot { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .bcm-values input, .bcm-values select, .bcm-values .sel-trigger { width: 100%; min-width: 5rem; }
-.bound-block { display: flex; flex-direction: column; gap: var(--space-2); }
 .cov-mode-words { display: block; }
 .cov-modes .num { white-space: nowrap; padding-left: var(--space-2); }

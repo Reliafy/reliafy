@@ -116,7 +116,7 @@ export function DatasetGlance({ summary, detail, error, rows = 5, part = null, c
   const cols = table.preview_columns || [];
   return (
     <div className="dsp-glance">
-      <div className="dsp-glance-h">
+      <div className="dsp-glance-h stack gap-0-5">
         <b>{shownName(detail)}</b>
         <span className="text-muted sm">
           {table !== detail ? `${formatCount(table.n_rows ?? 0)} readings` : rowsWords(detail.n_rows)} · {cols.length} column{cols.length === 1 ? "" : "s"}

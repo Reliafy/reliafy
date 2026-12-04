@@ -131,7 +131,7 @@ export default function BillingPage() {
       {error && <Callout tone="danger">{error}</Callout>}
 
       {showCompare && (
-        <Card className="bill-card bill-compare">
+        <Card className="stack gap-3 bill-compare">
           <CardHeader
             title="Free vs Pro"
             actions={
@@ -161,7 +161,7 @@ export default function BillingPage() {
             </table>
           </ScrollCue>
           {data.pro_available ? (
-            <div className="bill-compare-cta">
+            <div className="bill-compare-cta cluster gap-3">
               <button disabled={working === "pro"} onClick={() => go("pro", subscribePro)}>
                 {working === "pro" ? "Redirecting…" : `${isAgent ? "Upgrade" : "Subscribe"} to Pro — ${PRO_PRICE.amount}/month`}
               </button>
@@ -184,7 +184,7 @@ export default function BillingPage() {
 
       <div className="bill-grid">
         {/* Plan */}
-        <Card className="bill-card">
+        <Card className="stack gap-3">
           <CardHeader
             title="Plan"
             actions={
@@ -247,7 +247,7 @@ export default function BillingPage() {
             grandfathered Agent plan's daily quota. Pro and operators have
             none. */}
         {data.billing_enabled && !isAdmin && plan === "free" && mcp.period === "month" && (
-          <Card className="bill-card">
+          <Card className="stack gap-3">
             <CardHeader title="Your AI agent (MCP)" />
             {mcpOn ? (
               <>
@@ -269,7 +269,7 @@ export default function BillingPage() {
           </Card>
         )}
         {data.billing_enabled && isAgent && !isAdmin && mcp.daily_quota != null && (
-          <Card className="bill-card">
+          <Card className="stack gap-3">
             <CardHeader title="Your AI agent (MCP)" />
             <ul className="bill-usage">
               <li>
@@ -296,10 +296,10 @@ export default function BillingPage() {
 
         {/* Credits: only where there's AI to spend them on. */}
         {hasCredits && (
-          <Card className="bill-card">
+          <Card className="stack gap-3">
             <CardHeader title="AI credits" actions={<span className="bill-balance">{credits(data.credit_cents)}<span className="bill-balance-unit">credits</span></span>} />
             <p className="text-muted">The assistant draws on your credit balance as you use it. Credits never expire.</p>
-            <div className="bill-packs">
+            <div className="cluster items-stretch">
               {(data.packs || []).map((p) => (
                 <button
                   key={p.id}

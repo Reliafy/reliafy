@@ -108,7 +108,7 @@ export default function CovariatesModal({
             const mode = modes[node.id]?.[c.name] || "constant";
             return (
               <div className="rbd-cov-row" key={c.name}>
-                <div className="rbd-cov-row-head">
+                <div className="cluster justify-between gap-3">
                   <span className="text-muted sm">{withUnit(c.name, c.unit)}</span>
                   <SegmentedControl
                     size="sm"

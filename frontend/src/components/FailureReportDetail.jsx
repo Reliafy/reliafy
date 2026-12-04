@@ -146,7 +146,7 @@ function Investigation({ report, editable, onSave, busy }) {
           <button type="button" className="secondary sm" onClick={() => setWhys((x) => [...x, ""])}>Add a why</button>
         )}
       </fieldset>
-      <div className="fr-form-foot">
+      <div className="actions flex-nowrap items-stretch justify-end">
         <button type="button" onClick={save} disabled={busy || tooLong(rootCause)}>{busy ? "Saving…" : "Save investigation"}</button>
       </div>
     </div>
@@ -266,7 +266,7 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
           <Field label={workOrders ? "Or a reference kept elsewhere (optional)" : "A reference kept elsewhere (optional)"} text={ref} max={SHORT_TEXT}>
             <TextInput value={ref} placeholder="A number or link in another system" onChange={(e) => setRef(e.target.value)} />
           </Field>
-          <div className="fr-form-foot">
+          <div className="actions flex-nowrap items-stretch justify-end">
             <button type="button" onClick={add} disabled={busy || !what.trim() || tooLong(what) || tooLong(owner) || tooLong(ref)}>
               {busy ? "Adding…" : "Add action"}
             </button>
@@ -308,7 +308,7 @@ function Verification({ report, editable, today, onSave, busy }) {
               <TextInput value={notes} placeholder="What was checked, and how" onChange={(e) => setNotes(e.target.value)} />
             </Field>
           </div>
-          <div className="fr-form-foot">
+          <div className="actions flex-nowrap items-stretch justify-end">
             <button type="button" disabled={busy || !result || !on}
                     onClick={() => onSave({ result, notes: notes.trim(), verified_on: on })}>{busy ? "Saving…" : "Save verification"}</button>
           </div>
@@ -335,7 +335,7 @@ function Close({ report, user, today, onClose, busy }) {
         <TextInput value={note} placeholder="e.g. Coupling replaced and aligned; no leak in 60 days" onChange={(e) => setNote(e.target.value)} />
       </Field>
       {block && <p className="fr-block" role="note">{block}</p>}
-      <div className="fr-form-foot">
+      <div className="actions flex-nowrap items-stretch justify-end">
         <button type="button" disabled={busy || !!block} onClick={() => onClose(note.trim())}>{busy ? "Closing…" : "Close report"}</button>
       </div>
     </div>
@@ -364,7 +364,7 @@ function Reject({ report, onReject, busy }) {
           {(others || []).map((r) => <option key={r.id} value={r.id}>{r.label} · {r.title}</option>)}
         </Select>
       </Field>
-      <div className="fr-form-foot">
+      <div className="actions flex-nowrap items-stretch justify-end">
         <button type="button" className="secondary danger" disabled={busy || !reason.trim()}
                 onClick={() => onReject(reason.trim(), duplicateOf || null)}>{busy ? "Rejecting…" : "Reject report"}</button>
       </div>
@@ -386,7 +386,7 @@ function NoFaultFound({ onSave, busy }) {
       <Field label="How it was tested (optional)" text={tested} max={SHORT_TEXT}>
         <TextInput value={tested} placeholder="e.g. Depot test set TS-2, with thermal soak" onChange={(e) => setTested(e.target.value)} />
       </Field>
-      <div className="fr-form-foot">
+      <div className="actions flex-nowrap items-stretch justify-end">
         <button type="button" className="secondary" disabled={busy || !finding.trim() || tooLong(tested)}
                 onClick={() => onSave(finding.trim(), tested.trim())}>{busy ? "Saving…" : "Record no fault found"}</button>
       </div>

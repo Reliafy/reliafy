@@ -154,7 +154,7 @@ export default function DemonstrationTest({ initial = null }) {
   return (
     <div className="strategy-tool">
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Test type"
             showLabel

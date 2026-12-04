@@ -138,7 +138,7 @@ export default function FleetItemsImport({
 
   return (
     <section className="fleet-import" aria-label="Add items in bulk" data-testid="fleet-import">
-      <div className="fleet-import-head">
+      <div className="fleet-import-head cluster justify-between">
         <SegmentedControl size="sm" label="Add items from" value={mode} onChange={(m) => { reset(); onMode(m); }}
                           options={[
                             { value: "paste", label: "Paste" },
@@ -157,7 +157,7 @@ export default function FleetItemsImport({
         </Field>
       )}
       {mode === "file" && (
-        <div className="fleet-import-file">
+        <div className="stack">
           <div className="dropzone fleet-import-drop" role="button" tabIndex={0}
                onClick={() => fileRef.current?.click()}
                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fileRef.current?.click())}
@@ -257,7 +257,7 @@ export default function FleetItemsImport({
             </ScrollCue>
           )}
           {n > PREVIEW_ROWS && <p className="text-muted">and {n - PREVIEW_ROWS} more.</p>}
-          <div className="fleet-import-acts">
+          <div className="fleet-import-acts cluster">
             <button onClick={() => apply(existing.length === 0)} disabled={n === 0 || room <= 0}>
               Add {Math.min(n, Math.max(room, 0))} item{Math.min(n, room) === 1 ? "" : "s"}
             </button>

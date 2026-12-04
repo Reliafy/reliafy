@@ -10,7 +10,7 @@ import { Checkbox } from "./ui/Controls.jsx";
 // ``layout``: null (covariates fixed), "intervals" or "timeline".
 export function TvcToggle({ layout, onChange }) {
   return (
-    <div className="tvc-toggle">
+    <div className="tvc-toggle stack items-start">
       <Checkbox
         className="cov-adv-toggle"
         checked={!!layout}

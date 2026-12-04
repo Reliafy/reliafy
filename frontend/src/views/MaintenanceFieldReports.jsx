@@ -233,13 +233,13 @@ function ReportDetail({ id, row, day, onChanged }) {
             </div>
           )}
           {sounds.map((m, i) => (
-            <div key={m.id} className="field-report-sound">
+            <div key={m.id} className="field-report-sound cluster">
               <span className="text-muted">Recording {i + 1}{m.duration_s ? ` (${clockLength(m.duration_s)})` : ""}</span>
               <Media reportId={id} media={m} />
             </div>
           ))}
           {files.map((m) => (
-            <div key={m.id} className="field-report-sound">
+            <div key={m.id} className="field-report-sound cluster">
               <span className="text-muted">{m.name}</span>
               <Media reportId={id} media={m} />
             </div>

@@ -3,7 +3,7 @@
 .lib-source { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .lib-source:hover { border-color: var(--accent); }
 .lib-facts { display: flex; flex-wrap: wrap; gap: var(--space-1-5); margin: 0; }
-.lib-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.lib-filters { margin-bottom: var(--space-2); }
 .lib-filters > * { flex: 1 1 160px; }
 /* The records table scrolls inside its card on a phone. Maintenance.css (.maint-scroll) is loaded
    only with the maintenance pages, so this page carries its own rule. */
@@ -13,7 +13,7 @@
 .lib-why { margin: 0; }
 .lib-actions-col .lib-why { text-align: right; }
 @media (max-width: 720px) { .lib-actions-col { align-items: flex-start; } .lib-actions-col .lib-why { text-align: left; } }
-.lib-record { display: flex; flex-direction: column; gap: var(--space-6); margin-top: var(--space-6); }
+.lib-record { margin-top: var(--space-6); }
 .lib-notes { white-space: pre-wrap; }
 
 /* A covariate source (NSWC-11): its intro, the Navy's statement, and a record's formula and factors. */
@@ -26,7 +26,6 @@
 /* A library card's name: CardHeader, flush in the card's own gap. */
 .lib-source .card-head { margin-bottom: 0; }
 .lib-source .card-title { overflow-wrap: anywhere; }
-.lib-about { display: flex; flex-direction: column; gap: var(--space-2); }
 .lib-dl { display: grid; gap: var(--space-1-5); margin: 0; }
 .lib-dl > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-2); }
 .lib-dl dt { color: var(--text-secondary); }
@@ -35,7 +34,6 @@
 .lib-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lib-entry { border-top: 1px solid var(--border-subtle); padding: var(--space-2) 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; scroll-margin-top: 72px; }
 .lib-entry:first-child { border-top: 0; }
-.lib-entry-head { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); align-items: center; }
 .lib-entry-name { font-weight: 600; text-align: left; min-height: var(--control-md); overflow-wrap: anywhere; }
 .lib-caret { display: inline-block; width: 1em; }
 .lib-entry-line { margin: 0; overflow-wrap: anywhere; }
@@ -46,14 +44,12 @@
 .lib-made { margin: 0; flex-basis: 100%; }
 .lib-signin { display: inline-flex; align-items: center; min-height: var(--control-md); font-size: var(--fs-13); line-height: var(--lh-13); }
 .lib-detail { padding: var(--space-1-5) 0 0 1.2em; display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
-.lib-share { display: flex; flex-direction: column; gap: var(--space-2); }
 .lib-share fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .lib-share legend { font-weight: 600; margin-bottom: var(--space-1); }
 .lib-share-choice { display: flex; gap: var(--space-2); align-items: flex-start; min-height: var(--control-md); }
 .lib-ws { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .lib-ws li { display: inline-flex; align-items: center; gap: var(--space-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--space-0-5) var(--space-1) var(--space-0-5) var(--space-2); max-width: 100%; }
 .lib-ws code { overflow-wrap: anywhere; }
-.libs-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .libs-row > input { flex: 1 1 200px; min-width: 0; }
 .lib-builtin-links { margin: 0 0 var(--space-2); }
 .lib-preview-note { margin: 0; }
@@ -66,4 +62,3 @@
 .lib-add .lib-add-link { display: block; padding: var(--space-2) var(--space-4); font-size: var(--fs-13); border-radius: var(--radius-md); }
 .lib-add .lib-add-link:hover, .lib-add .lib-add-link:focus { background: var(--bg-subtle); }
 .ds-added-lib { margin: 0 0 var(--space-3); font-size: var(--fs-14); line-height: var(--lh-14); }
-.ds-library { display: flex; flex-direction: column; gap: var(--space-1-5); }

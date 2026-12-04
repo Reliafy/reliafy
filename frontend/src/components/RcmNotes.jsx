@@ -120,7 +120,7 @@ export default function RcmNotes({ r, readOnly = false, onSave, openToken = null
   let body;
   if (editing) {
     body = (
-      <div className="td-ctx-edit">
+      <div className="td-ctx-edit stack">
         {fn && <p className="rw-fhelp text-muted xs rw-notes-hint">{FUNCTION_NOTES_HINT}</p>}
         <Field label="Notes and rationale" labelHidden error={error || (count.over ? count.message : null)}
                help={error || count.over ? null : fn ? "Markdown is fine: headings, lists, tables, links. Ctrl+Enter saves, Esc cancels."
@@ -131,7 +131,7 @@ export default function RcmNotes({ r, readOnly = false, onSave, openToken = null
                     aria-description={`${count.n} of ${count.max} characters.`}
                     onChange={(e) => setDraft(e.target.value)} onKeyDown={keys} />
         </Field>
-        <div className="td-ctx-actions">
+        <div className="td-ctx-actions actions items-stretch justify-end">
           <button type="button" className="secondary sm" onClick={stop} disabled={busy}>Cancel</button>
           <button type="button" className="sm" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save"}</button>
         </div>
@@ -156,7 +156,7 @@ export default function RcmNotes({ r, readOnly = false, onSave, openToken = null
         {lead}
         {body}
         {(act || note) && (
-          <div className="rw-notes-foot">
+          <div className="rw-notes-foot actions flex-nowrap">
             {act}
             {note && <span className="field-saved td-ctx-note" role="status">{note}</span>}
           </div>

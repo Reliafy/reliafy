@@ -40,7 +40,7 @@ export default function GuidesIndex() {
               {group.items.map((g) => (
                 <li key={g.slug}>
                   <Link className="blog-card" to={`/guides/${g.slug}`}>
-                    <div className="blog-card-meta text-muted sm">
+                    <div className="cluster flex-nowrap text-muted sm">
                       <span>{g.minutes} min read</span>
                     </div>
                     <h3>{g.title}</h3>

@@ -53,7 +53,7 @@ export default function PercentField({
       {confirm && (
         <span id={msgId} className="pct-msg" role="status" aria-live="polite">
           {c.message}
-          <span className="pct-actions">
+          <span className="actions items-stretch gap-1-5">
             {c.suggestion && (
               <button type="button" className="secondary pct-btn" onClick={() => onChange(c.suggestion)}>
                 Use {c.suggestion}%

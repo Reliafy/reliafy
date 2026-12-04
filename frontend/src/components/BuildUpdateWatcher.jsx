@@ -19,7 +19,7 @@ export default function BuildUpdateWatcher() {
       <div className="verify-banner-text">
         <b>Reliafy has been updated.</b> Reload when you're ready. Your unsaved changes stay until you do.
       </div>
-      <div className="verify-banner-actions">
+      <div className="verify-banner-actions actions">
         <button type="button" className="secondary" onClick={reloadForBuild}>Reload</button>
       </div>
     </div>

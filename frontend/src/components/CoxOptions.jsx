@@ -28,7 +28,7 @@ export default function CoxOptions({ value, onChange, columns = [] }) {
         {open ? "▾" : "▸"} Advanced Cox options{active > 0 ? ` (${active} active)` : ""}
       </button>
       {open && (
-        <Card size="inner" pad="sm" className="fitopts-body cox-opts">
+        <Card size="inner" pad="sm" className="fitopts-body stack cox-opts">
           <Field label="Tied failure times">
             <Select value={v.tie_method || ""} onChange={(x) => set("tie_method", x)} options={TIES} />
           </Field>

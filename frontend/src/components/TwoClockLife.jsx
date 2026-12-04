@@ -67,7 +67,7 @@ export default function TwoClockLife({ atRate, unit, onRate, source = null, onRe
           ]}
         />
       )}
-      <form className="tc-rate" onSubmit={apply}>
+      <form className="tc-rate cluster items-end gap-3" onSubmit={apply}>
         <Field label={label} error={error} help={source?.text || rateHint(words)}>
           <TextInput value={text} inputMode="decimal" onChange={(e) => setText(e.target.value)}
                      aria-label={label} />

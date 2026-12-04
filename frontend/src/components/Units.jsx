@@ -27,7 +27,7 @@ function UnitControls({ value, onChange, label, listId, autoFocus }) {
   const field = useField();
   const none = isUnitless(value);
   return (
-    <span className="unit-field-row">
+    <span className="unit-field-row cluster gap-3">
       <TextInput
         list={listId}
         aria-label={label}

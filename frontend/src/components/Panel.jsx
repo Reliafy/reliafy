@@ -92,9 +92,9 @@ export function PanelHead({
         </div>
       )}
       {sub && <p className="pnl-sub text-muted sm">{sub}</p>}
-      {status && <div className="pnl-status">{status}</div>}
+      {status && <div className="pnl-status cluster gap-1-5">{status}</div>}
       {answer && <p className="pnl-answer text-muted sm">{answer}</p>}
-      {actions && <div className="pnl-actions">{actions}</div>}
+      {actions && <div className="pnl-actions actions items-stretch">{actions}</div>}
     </header>
   );
 }

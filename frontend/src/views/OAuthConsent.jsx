@@ -69,7 +69,7 @@ export default function OAuthConsent() {
 
   const next = encodeURIComponent(pathname + search);
   const brand = (
-    <div className="login-brand">
+    <div className="login-brand cluster flex-nowrap gap-3">
       <Logo size={34} />
       <span className="brand-name">Reliafy</span>
     </div>
@@ -193,7 +193,7 @@ export default function OAuthConsent() {
             <p className="consent-who text-muted sm">
               Approving sends you to <b className="consent-host-inline">{info.loopback ? info.redirect_host : hostLabel}</b>.
             </p>
-            <div className="consent-actions">
+            <div className="consent-actions actions items-stretch">
               <button type="button" className="secondary" disabled={busy} onClick={() => decide(false)}>
                 Deny
               </button>
@@ -205,7 +205,7 @@ export default function OAuthConsent() {
         ) : (
           <>
             <p className="consent-who text-muted sm">Sign in to Reliafy to continue.</p>
-            <div className="consent-actions">
+            <div className="consent-actions actions items-stretch">
               <Link className="cta cta-solid" to={`/login?next=${next}`}>Sign in</Link>
               <Link className="cta cta-ghost" to={`/login?signup&next=${next}`}>Create an account</Link>
             </div>

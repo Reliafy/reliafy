@@ -778,7 +778,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           )}
 
           {source === "paste" && (
-            <div className="paste-source">
+            <div className="paste-source stack gap-3">
               <Field label="Data">
                 <TextArea
                   className="paste-area"
@@ -963,7 +963,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           {summary && summary.failed === 0 && summary.running > 0 && summary.left === 0 && summary.interval === 0 && (
             <ZeroFailureBound file={file} datasetId={datasetId} mapping={fitMapping} unit={unit} />
           )}
-          <div className="fit-method" role="group" aria-label="Method">
+          <div className="fit-method cluster gap-3" role="group" aria-label="Method">
             <span className="fit-method-l">Method</span>
             <ChoiceChips
               label="Method"

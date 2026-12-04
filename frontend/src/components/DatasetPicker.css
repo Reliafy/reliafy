@@ -73,7 +73,6 @@
 }
 .dsp-pane-note { padding: var(--space-6) 0; text-align: center; }
 .dsp-glance { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.dsp-glance-h { display: flex; flex-direction: column; gap: var(--space-0-5); }
 .dsp-glance-h b { font-size: var(--fs-16); line-height: var(--lh-16); overflow-wrap: anywhere; }
 .dsp-preview { max-width: 100%; overflow-x: auto; }
 .dsp-use { display: flex; justify-content: flex-end; }

@@ -124,7 +124,7 @@ export default function ComparisonPlan() {
         judging.
       </p>
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Comparison"
             showLabel

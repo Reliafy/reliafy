@@ -230,7 +230,7 @@ export default function TreeControlsMenu({
         </>
       )}
       <div className="tm-sep" role="separator" />
-      <div className="tm-foot">
+      <div className="actions flex-nowrap items-stretch gap-1">
         {changed.length > 0 && (
           <button type="button" role="menuitem" tabIndex={-1} data-id="reset" data-row="foot" className="ovm-item tm-item tm-reset"
                   title={`Back to the whole tree, level 2 and no filters (now: ${changed.map((c) => c.label).join(", ")})`} onClick={onReset}>

@@ -21,7 +21,7 @@ export default function RedundancyAsk({ sets, answers, onChange, disabled = fals
         const a = answers[setKey(s)] || {};
         const n = s.position_ids.length;
         return (
-          <div className="rask-set" key={setKey(s)}>
+          <div className="rask-set cluster items-end gap-3" key={setKey(s)}>
             <Field label={setNames(s)} error={tried && !a.how ? "Choose one." : null}>
               <ChoiceChips label={setNames(s)} options={HOW} value={a.how || ""} disabled={disabled}
                            onChange={(how) => set(s, { how })} />

@@ -489,13 +489,13 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       {error && <Callout tone="danger">{error}</Callout>}
 
       {appliedCurrent && (
-        <Card className="note rbd-design-applied" role="status">
+        <Card className="note rbd-design-applied cluster justify-between gap-3" role="status">
           <p>
             <b>Drawn on the diagram — not saved.</b> Its reliability at t = {formatNumber(result.t, { sig: 6 })}
             {unit && ` ${unitInText(unit)}`} is {fmtR(applied.reliability)}. Review it on the Builder tab, then Save RBD to keep it.
           </p>
           {applied.notes.map((note) => <p key={note}>{note}</p>)}
-          <div className="rbd-design-applied-actions">
+          <div className="actions flex-nowrap items-stretch">
             <button type="button" onClick={onView}>View the diagram</button>
             <button type="button" className="secondary" onClick={undo}>Undo</button>
           </div>
@@ -615,7 +615,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         </p>
       )}
 
-      <div className="rbd-design-head">
+      <div className="rbd-design-head cluster flex-nowrap items-baseline gap-4">
         <div className="rbd-section-head">
           {picked == null
             ? result.mode === "target"

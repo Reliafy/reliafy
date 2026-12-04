@@ -760,12 +760,12 @@ export default function RcmStudyWorksheet({
   const levelList = Array.from({ length: Math.min(depth, LEVELS.length) }, (_, i) => i + 1);
   return (
     <div className={"rw" + (phone ? " phone" : "") + (prefs.density === "compact" ? " compact" : "")}>
-      <div className="rw-bar">
+      <div className="cluster gap-3">
         <ListSearch value={query} onChange={setQuery} className="rw-filter"
                     placeholder="Filter: description, effects, task, notes" label="Filter the worksheet" />
         <LevelButtons levels={levelList} value={openLevel(display, shownOpen, levelList, filter?.keep)}
                       names={LEVELS.map((l) => l.plural)} onLevel={setLevel} onCloseAll={() => setOpen(new Set())}
-                      className="tp-levels rw-levels" />
+                      className="tp-levels cluster flex-nowrap gap-1-5 rw-levels" />
         <div className="rw-tools">
           {!readOnly && (
             <button type="button" className="secondary rw-btn" onClick={() => { onUndo(); say("Undid the last change."); }} disabled={!canUndo}

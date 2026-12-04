@@ -131,7 +131,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
           {advanced ? "▾" : "▸"} Advanced (offset / LFP / zero-inflation)
         </button>
         {advanced && (
-          <Card size="inner" pad="sm" className="fitopts-body">
+          <Card size="inner" pad="sm" className="fitopts-body stack">
             <div className="row" style={{ gap: "0.6rem", flexWrap: "wrap" }}>
               {selected?.offsetable && (
                 <div style={{ width: 150 }}>

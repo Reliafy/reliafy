@@ -96,7 +96,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
       {preview && (
-        <div className="adj-result" role="status">
+        <div className="adj-result stack" role="status">
           <p className="adj-answer">{ratioWords(preview.hazard_ratio)}</p>
           <div className="maint-scroll">
             <table className="table table-numbers" aria-label="Now and adjusted">
@@ -119,7 +119,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
       </Field>
       {children}
       {failed && <p className="field-error" role="alert">{failed}</p>}
-      <div className="adj-foot">
+      <div className="actions items-stretch justify-end">
         <button type="button" className="secondary" onClick={onCancel} disabled={saving}>Cancel</button>
         <button type="button" onClick={save} disabled={saving || !asked || !preview} aria-busy={saving || undefined}>
           {saving ? "Saving…" : saveLabel}

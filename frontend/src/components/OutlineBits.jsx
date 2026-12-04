@@ -31,7 +31,7 @@ export function Highlight({ text, query }) {
 // (optional) says what each level is, for the buttons' titles; `value` is the
 // level the outline is open to (openLevel in outlineTree.js), null once a row
 // is opened or closed by hand.
-export function LevelButtons({ levels, value = null, onLevel, onCloseAll, names, className = "tp-levels" }) {
+export function LevelButtons({ levels, value = null, onLevel, onCloseAll, names, className = "tp-levels cluster flex-nowrap gap-1-5" }) {
   const options = [
     ...levels.map((n) => ({
       value: n, label: String(n), ariaLabel: `Open to level ${n}`,

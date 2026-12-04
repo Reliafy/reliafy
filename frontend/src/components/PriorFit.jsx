@@ -85,7 +85,7 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
         </>
       )}
       {kind === "around" && (
-        <div className="fit2-around" role="group" aria-label="Around a value, between two bounds">
+        <div className="fit2-around stack gap-1" role="group" aria-label="Around a value, between two bounds">
           <div className="fit2-around-head" aria-hidden="true"><span /><span>about</span><span>between</span><span>and</span></div>
           {AROUND_PARAMS[dist].map(([k, label]) => (
             <div key={k} className="fit2-around-row">

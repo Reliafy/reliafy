@@ -94,7 +94,7 @@ export default function CovariateBindPane({ position, binding, name = "", link =
         )}
         {out.missing.length > 0 && <p className="field-error">Give a value for {out.missing.join(", ")}, or untick it.</p>}
         {failed && <p className="field-error" role="alert">{failed}</p>}
-        <div className="bind-foot">
+        <div className="actions items-stretch justify-end">
           <button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
           <button type="button" onClick={save} disabled={saving || !inputs || out.missing.length > 0 || !!hrAsk.error} aria-busy={saving || undefined}>
             {saving ? "Saving…" : "Save at this position"}

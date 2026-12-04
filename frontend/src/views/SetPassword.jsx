@@ -52,7 +52,7 @@ export default function SetPassword() {
 
   return (
     <LocalAuthCard title="Choose your password" sub={`For ${info.email}. You'll be signed in straight after.`}>
-      <form className="login-form" onSubmit={onSubmit}>
+      <form className="login-form stack gap-3" onSubmit={onSubmit}>
         <AuthField label="Password" type="password" value={password} required autoComplete="new-password"
           help="At least 10 characters." onChange={(e) => setPassword(e.target.value)} />
         <AuthField label="Password again" type="password" value={confirm} required autoComplete="new-password"

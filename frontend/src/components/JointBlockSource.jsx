@@ -82,7 +82,7 @@ export default function JointBlockSource({ value, onChange, repairable = false }
   const unit = detail?.results?.unit || "";
   const running = detail?.running_units || [];
   return (
-    <div className="joint-block-src">
+    <div className="joint-block-src stack">
       <Field label="Model" size="compact">
         <Select
           value={modelId}

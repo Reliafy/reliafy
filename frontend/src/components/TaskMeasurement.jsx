@@ -28,7 +28,7 @@ function LastDoneReading({ name, lastDone, unit, estimate, mode, value, disabled
              label={<>
                <span>Enter it</span>
                {mode === "enter" && (
-                 <span className="tm-num">
+                 <span className="tm-num cluster inline-flex gap-1-5">
                    <QuantityInput label={`Reading when it was last done, in ${unit}`} suffix={unit || null} chars={8} value={value}
                                   disabled={disabled} autoFocus onChange={onValue} />
                  </span>
@@ -108,7 +108,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
           Change the measurement…
         </button>
       )) : (
-        <div className="tm-edit">
+        <div className="tm-edit stack">
           <label className="tm-label">
             <span>Count</span>
             <Select value={pick} disabled={disabled} onChange={(e) => setPick(e.target.value)} aria-label="Measurement to count">
@@ -173,7 +173,7 @@ function MoveChoice({ view, there, state, many, disabled, onState }) {
       <Radio className="tm-opt" name={id} checked={state.mode === "calendar"} disabled={disabled} onChange={() => set("mode")("calendar")}
              label="Go by calendar time instead" />
       {state.mode === "calendar" && (
-        <div className="tm-sub tm-num">
+        <div className="tm-sub tm-num cluster inline-flex gap-1-5">
           <span>Every</span>
           <QuantityInput label={`How often ${view.name} falls due`} unitLabel="Calendar unit" min="0" value={state.interval}
                          disabled={disabled} autoFocus onChange={set("interval")}

@@ -60,10 +60,9 @@ button.pnl-back {
 .pnl-sheet .pnl-title { -webkit-line-clamp: 3; line-clamp: 3; }
 .pnl-titleaside { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .pnl-sub { margin: 0; }
-.pnl-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
 .pnl-answer { margin: 0; }
 .pnl-answer b, .pnl-answer strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.pnl-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.pnl-actions { margin-top: var(--space-1); }
 
 /* ---- key facts: one ruled box of rows ----------------------------------- */
 .pnl-facts {

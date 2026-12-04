@@ -221,7 +221,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
             each mechanical part’s NSWC-11 model under its conditions, added up as if every part were needed. It compares
             designs early; it doesn’t say how it will fail in service.
           </p>
-          <div className="ml-row pred2-set">
+          <div className="ml-row cluster items-stretch gap-3 pred2-set">
             <Field label="Environment" help="Where it works: one for the whole position.">
               <Select value={environment} onChange={(e) => setEnvironment(e.target.value)}>
                 {envs.map((e) => <option key={e.code} value={e.code}>{e.name} ({e.code})</option>)}

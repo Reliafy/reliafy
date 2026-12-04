@@ -105,7 +105,7 @@ export function DateTimeInput({ value, onChange, disabled, required, "aria-label
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (d, t) => { setDay(d); setTime(t); onChange?.(event(d && t ? `${d}T${t}` : "")); };
   return (
-    <span className="dti-pair" role="group" aria-label={label}>
+    <span className="cluster inline-flex" role="group" aria-label={label}>
       <DateInput {...props} value={day} disabled={disabled} required={required} aria-label={`${label}: day`}
                  onChange={(e) => put(e.target.value, time)} />
       <TimeInput value={time} disabled={disabled} required={required} aria-label={`${label}: time`}

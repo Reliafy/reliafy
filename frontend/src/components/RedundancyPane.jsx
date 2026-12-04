@@ -113,7 +113,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
                     {s.outside?.length ? ` (and ${s.outside.map((m) => m.name).join(", ")}, elsewhere)` : ""}</span>
                 </div>
                 {!readOnly && (
-                  <div className="redundancy-set-tools">
+                  <div className="redundancy-set-tools cluster inline-flex items-stretch gap-1-5">
                     <RowMore name={s.name} deleteLabel="Remove…" deleteReason={saving ? "Saving…" : undefined} onDelete={() => remove(s)}
                              actions={[{ id: "edit", label: "Edit…", disabled: saving, reason: saving ? "Saving…" : undefined, onSelect: () => edit(draftFrom(s)) }]} />
                   </div>
@@ -123,7 +123,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
           </ul>
         )}
         {data && !draft && !readOnly && kids.length >= 2 && (
-          <div className="redundancy-actions">
+          <div className="actions items-stretch">
             <button type="button" className="secondary" onClick={() => edit(blankDraft())}>New set</button>
             {onRebuild && data.sets.length > 0 && (
               <button type="button" className="ghost" onClick={onRebuild}>Rebuild the RBD with these sets…</button>
@@ -190,7 +190,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
             </div>
             {problems.length > 0 && draft.members.length > 0 && <p className="text-muted sm wrap-anywhere m-0" role="status">{problems[0]}</p>}
             {failed && <p className="field-error" role="alert">{failed}</p>}
-            <div className="redundancy-actions">
+            <div className="actions items-stretch">
               <button type="button" className="primary" onClick={save} disabled={saving || problems.length > 0}>
                 {saving ? "Saving…" : was ? "Save the set" : "Mark the set"}
               </button>

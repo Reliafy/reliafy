@@ -287,8 +287,8 @@ export default function FailureReportsPanel({ row, display, today, version, repo
 
   if (canRank && view === "ranking") {
     return (
-      <div className="fr-panel">
-        <div className="fr-head">{switcher}</div>
+      <div className="fr-panel stack">
+        <div className="cluster justify-between">{switcher}</div>
         <FailureRanking positionId={row.key} version={version} onOpenReports={openReports} onSelect={onSelect}
                         onAdd={canAdd ? addHere : null} />
       </div>
@@ -298,7 +298,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   // A design with nothing built from it: one line, and how to build an item.
   if (design && built && !built.length && !error && (!data || total === 0)) {
     return (
-      <div className="fr-panel">
+      <div className="fr-panel stack">
         <EmptyState card={false} help={BUILD_HELP} guideLabel="How to build an item"
                     body="No items have been built from this product yet, so there are no failure reports to show or file." />
       </div>
@@ -316,15 +316,15 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   }
 
   return (
-    <div className="fr-panel">
-      {switcher && <div className="fr-head">{switcher}</div>}
-      <div className="fr-head">
+    <div className="fr-panel stack">
+      {switcher && <div className="cluster justify-between">{switcher}</div>}
+      <div className="cluster justify-between">
         <p className="fr-counts text-muted sm">{data ? countsSentence(counts, data.scope, { kind: row.type }) : " "}</p>
         {designAdd}
       </div>
       {!none && (
-      <div className="fr-filters">
-        <div className="fr-chips" role="group" aria-label="Stage">
+      <div className="stack">
+        <div className="fr-chips cluster items-stretch gap-1-5" role="group" aria-label="Stage">
           {STATUS_CHIPS.map((c) => {
             const on = filters.status === c.id;
             return (
@@ -335,7 +335,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
             );
           })}
         </div>
-        <div className="fr-controls">
+        <div className="fr-controls cluster gap-1-5">
           <ListSearch value={q} onChange={setQ} placeholder="Search reports" label="Search failure reports" className="fr-search" />
           <Select value={filters.consequence} aria-label="Consequence" onChange={(e) => set("consequence", e.target.value)}>
             <option value="">Any consequence</option>

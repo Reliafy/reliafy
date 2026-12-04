@@ -103,16 +103,7 @@
   margin-left: auto;
 }
 
-.maint-place-modes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-}
-
 .maint-place-hints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
   margin-top: var(--space-1);
 }
 
@@ -356,15 +347,6 @@
 .wor-taken-head { font-size: var(--fs-16); line-height: var(--lh-16); margin: var(--space-3) 0 var(--space-1); }
 .maint-line-readings { margin-left: var(--space-2); }
 
-/* The Maintenance page's time-zone line: the sentence, then "Use <zone>" and the
-   link to choose another, wrapping on a phone. */
-.maint-tz {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
 /* A work package's work order: a line per task, answered Done, a problem or Not done. */
 .pkg-lines { list-style: none; margin: 0; padding: 0; }
 .pkg-line { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) 0; min-width: 0; }
@@ -392,12 +374,6 @@
   .maint-filters label select, .maint-filters label .sel-trigger { flex: 1 1 auto; width: 0; }
 }
 .maint-nowrap { white-space: nowrap; }
-.maint-create {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 .maint-dl {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -429,7 +405,7 @@
 .pkg-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); padding: var(--space-1-5) 0; }
 .pkg-rule + .pkg-rule { border-top: 1px solid var(--border-subtle); }
 .pkg-rule-name { flex: 1 1 100%; font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
-.pkg-edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.pkg-edit-actions { margin-top: var(--space-2); }
 .pkg-notes { white-space: pre-wrap; }
 @media (max-width: 1100px) {
   .pkg-page.is-editing { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
@@ -453,12 +429,6 @@ tr.field-report-open {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.field-report-sound {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
 }
 .field-report-sound audio {
   max-width: 100%;

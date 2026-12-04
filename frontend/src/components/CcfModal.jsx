@@ -144,7 +144,7 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
       )}
       {!useAlpha && !useShocks && (
       <Field label="β-factor" size="compact">
-        <div className="ccf-slider-row">
+        <div className="ccf-slider-row cluster flex-nowrap gap-3">
           <input type="range" min="1" max="50" step="1" value={validBeta ? Math.min(50, Math.max(1, b * 100)) : 10}
                  onChange={(e) => setPctText(e.target.value)} aria-label="β-factor, percent" />
           <QuantityInput label="β-factor in percent" unit="%" chars={4} inputMode="decimal" min="0.1" max="99.9" step="0.5"

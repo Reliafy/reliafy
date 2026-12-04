@@ -101,7 +101,7 @@ function PhaseTable({ field, draft, onDraft, unit, inPhase = false }) {
           ))}
         </tbody>
       </table>
-      <div className="rbd-sched-table-foot">
+      <div className="rbd-sched-table-foot actions justify-between gap-3">
         <button type="button" className="link" onClick={add}>
           Add phase
         </button>

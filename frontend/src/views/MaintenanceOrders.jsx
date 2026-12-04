@@ -376,7 +376,7 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
   return (
     <>
       {plan.total > 0 && (
-        <div className="maint-create">
+        <div className="cluster">
           <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
           <span className="text-muted">{createDetail(plan)}</span>
         </div>

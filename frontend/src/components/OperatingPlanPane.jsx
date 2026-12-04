@@ -75,7 +75,7 @@ function RunsBox({ label, hint, value, onChange, disabled }) {
       <TextArea id="op-runs-text" rows={4} value={value} disabled={disabled} spellCheck={false} className="op-runs-text"
                 placeholder={"For example:\n2026-11-14 12:31, 2026-11-15 03:27\n2026-11-15 12:30, 2026-11-16 03:30"}
                 onChange={(e) => onChange(e.target.value)} />
-      <div className="op-runs-foot">
+      <div className="actions flex-nowrap gap-3">
         <button type="button" className="link" onClick={() => file.current?.click()} disabled={disabled}>Import a CSV…</button>
         <input ref={file} type="file" accept=".csv,.txt,text/csv,text/plain" hidden onChange={read} />
         <span className="text-muted sm">{parsed.runs.length ? `${parsed.runs.length} run${parsed.runs.length === 1 ? "" : "s"}` : ""}</span>
@@ -135,7 +135,7 @@ function KindForm({ form, set, disabled }) {
       {shifts.map((s, i) => (
         <fieldset key={i} className="op-shift">
           <legend className="sr-only">Shift {i + 1}</legend>
-          <div className="op-days" role="group" aria-label={`Shift ${i + 1}: days`}>
+          <div className="cluster items-stretch gap-1" role="group" aria-label={`Shift ${i + 1}: days`}>
             {WEEKDAYS.map((d) => (
               <Checkbox key={d} className={"op-daybox" + (s.days.includes(d) ? " on" : "")} checked={s.days.includes(d)} disabled={disabled}
                         onChange={(e) => put(i, { days: e.target.checked ? [...s.days, d] : s.days.filter((x) => x !== d) })}
@@ -206,7 +206,7 @@ function EveryDay({ onAdd, disabled }) {
   const ready = !!got.lines;
   const started = Object.values(v).some(Boolean);
   return (
-    <div className="op-everyday" role="group" aria-label="The same run every day">
+    <div className="op-everyday stack gap-1" role="group" aria-label="The same run every day">
       <div className="op-row">
         <span>Every day from</span>
         <DateInput value={v.from} onChange={put("from")} disabled={disabled} aria-label="First day" />

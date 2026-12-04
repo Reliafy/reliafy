@@ -79,7 +79,7 @@ export default function Login() {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <div className="login-brand">
+        <div className="login-brand cluster flex-nowrap gap-3">
           <Logo size={34} />
           <span className="brand-name">Reliafy</span>
         </div>
@@ -106,7 +106,7 @@ export default function Login() {
 
         {mode !== "reset" && <div className="login-or"><span>or</span></div>}
 
-        <form onSubmit={onSubmit} className="login-form">
+        <form onSubmit={onSubmit} className="login-form stack gap-3">
           <Field label="Email">
             <TextInput type="email" value={email} autoComplete="email" required
               onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />

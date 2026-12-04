@@ -87,7 +87,7 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
 
   return (
     <Section title={`${TITLES[kind]}${old && kind !== "fit" ? ` ${old.name}` : ""} ${kind === "remove" ? "from" : kind === "fit" ? "in" : "at"} ${position?.name || "this position"}`}>
-      <form className="td-fit-form" onSubmit={submit} aria-label={`${TITLES[kind]} at ${position?.name || "this position"}`}>
+      <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`${TITLES[kind]} at ${position?.name || "this position"}`}>
         <p className="text-muted sm m-0">
           {kind === "replace" ? "A renewal: the old item comes out with how it ended and the new one goes in the same day, so this position's tasks and its life data start again from then."
             : kind === "remove" ? "Taken out and nothing put in its place (a correction, or an item moved elsewhere). To put a new one in at once, use Replace."
@@ -130,7 +130,7 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
           </>
         )}
         {error && <p className="field-error" role="alert">{error}</p>}
-        <div className="td-fit-btns">
+        <div className="actions items-stretch">
           <button type="submit" className="sm" disabled={!ready || busy}>{busy ? "Saving…" : TITLES[kind]}</button>
           <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>
         </div>

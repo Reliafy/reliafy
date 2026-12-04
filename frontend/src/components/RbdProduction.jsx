@@ -97,7 +97,7 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
   const levels = (p?.levels || []).filter((l) => l.capacity != null);
   return (
     <section className="rbd-production" aria-label="Production">
-      <div className="rbd-production-head">
+      <div className="rbd-production-head cluster items-end justify-between gap-3">
         <h3>Production</h3>
         <div className="rbd-production-fields">
           <DraftField label="Demand" value={settings.demand} unit={settings.unit} onCommit={(v) => update("demand", v)} placeholder="none" />

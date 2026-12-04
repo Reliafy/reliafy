@@ -192,7 +192,7 @@ function MenuEntry({ entry, collapsed, pathname, trail, open, onToggle }) {
 // The entries, in one flat list (no section headings).
 function MenuGroups({ entries, collapsed, pathname, trail, open, onToggle }) {
   return (
-    <div className="side-group">
+    <div className="side-group stack gap-1">
       {entries.map((e) => (
         <MenuEntry key={e.id} entry={e} collapsed={collapsed} pathname={pathname} trail={trail} open={open} onToggle={onToggle} />
       ))}
@@ -336,7 +336,7 @@ export default function Sidebar({ collapsed, onToggle, phone = false, open = fal
           </button>
         )}
       </div>
-      <nav className="sidebar-nav" aria-label="Main">
+      <nav className="sidebar-nav stack gap-1" aria-label="Main">
         <MenuGroups entries={menu.main} collapsed={collapsed} pathname={pathname} trail={trail} open={openKeys} onToggle={onToggleKey} />
         {menu.more.length > 0 && (
           <>

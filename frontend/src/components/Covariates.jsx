@@ -59,7 +59,7 @@ export default function Covariates({
           />
         </Field>
       ) : (
-        <div className="cov-chips">
+        <div className="cluster items-stretch">
           {/* The time, status and count columns are never covariates (#291). */}
           {columns.filter((col) => !isMapped(col)).map((col) => (
             <Checkbox

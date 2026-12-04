@@ -75,3 +75,26 @@
 
 /* Lets a long word or path break anywhere rather than widen its box (narrow panes, phone width). */
 .wrap-anywhere { overflow-wrap: anywhere; }
+
+/* ---- Layout: rows and stacks (docs/design-system/components/Layout.md) ----------------
+   One small set for the flex rows and columns that were each a rule of their own
+   (`.x-actions { display: flex; flex-wrap: wrap; gap: … }`). The gap is `space-2` unless a
+   `gap-N` utility above says otherwise. Not !important: a component's own rule, or a
+   phone rule, may still change one. `layoutGuard.test.js` fails on a new stylesheet rule
+   that only sets flex and a gap: write these classes (or Stack, Cluster, Actions) instead. */
+.stack { display: flex; flex-direction: column; gap: var(--space-2); }
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* A row of buttons: the foot of a form, a card or a pane. Primary last; `justify-end` in a
+   dialog's or pane's foot, at the start under an in-page form. */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* Modifiers, for the three above. */
+.inline-flex { display: inline-flex; }
+.flex-nowrap { flex-wrap: nowrap; }
+.items-start { align-items: flex-start; }
+.items-center { align-items: center; }
+.items-end { align-items: flex-end; }
+.items-baseline { align-items: baseline; }
+.items-stretch { align-items: stretch; }
+.justify-end { justify-content: flex-end; }
+.justify-between { justify-content: space-between; }
+.justify-center { justify-content: center; }

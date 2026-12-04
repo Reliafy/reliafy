@@ -343,7 +343,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
       {choices.length > 0 && (
         <div className="decision-step decision-combine">
           <label className="field-label" id={`${id}-combine`}>Add another task (optional)</label>
-          <div className="option-grid" role="group" aria-labelledby={`${id}-combine`}>
+          <div className="cluster items-stretch gap-1-5" role="group" aria-labelledby={`${id}-combine`}>
             {choices.map((c) => {
               const n = chosen.filter((x) => x === c.id).length;
               return (

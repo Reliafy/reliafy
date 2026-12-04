@@ -190,7 +190,7 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
           { value: "sobol", label: <>Sobol<ProTag /></>, title: "Sobol indices from draws, counting interactions (Pro)" },
         ]} />
       <Fold className="rbd-measure-adv" title="Advanced" summary={sentTimes?.length ? `Also at ${sentTimes.join(", ")} ${unit || "time"}` : ""}>
-        <div className="rbd-measure-adv-body">
+        <div className="cluster items-end gap-3">
           <Field label="Also at times" help={<>{unit || "time"} · up to 6<ProTag /></>} size="compact">
             <TextInput type="text" value={timesText} placeholder="e.g. 730, 8760" onChange={(e) => setTimesText(e.target.value)} />
           </Field>

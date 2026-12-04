@@ -143,7 +143,7 @@ export default function MergeAssetPane({ source, data, onDone, readOnly = null, 
           {sentence || (target ? "Pick where it goes." : "Pick the asset it joins.")}
         </p>
         {failed && <p className="field-error" role="alert">{failed}</p>}
-        <div className="ma-actions">
+        <div className="actions items-stretch gap-3">
           <button type="button" onClick={merge} disabled={!change || busy || !!readOnly} aria-busy={busy || undefined}>
             {busy ? "Merging…" : "Merge"}
           </button>

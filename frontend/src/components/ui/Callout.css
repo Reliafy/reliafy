@@ -38,7 +38,7 @@
 .callout-body ul { padding-left: var(--space-4); }
 .callout-body a, .callout-body .link { color: inherit; font-weight: 600; }
 .callout-title { font-weight: 600; }
-.callout-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.callout-actions { margin-top: var(--space-2); }
 
 .callout-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
 .callout-danger .callout-glyph { background: var(--danger); }

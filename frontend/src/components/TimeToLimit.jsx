@@ -132,7 +132,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
       <CardHeader level={3} title="Time to the limit" actions={<>
         <Link className="sg-help" to={GUIDE}>How this works</Link>
       </>} />
-      <div className="sg-bar">
+      <div className="sg-bar cluster items-end gap-3">
         <Field label="Band" size="compact">
           <Select value={band.point_id} onChange={(e) => setPointId(e.target.value)}>
             {live.map((b) => <option key={b.point_id} value={b.point_id}>{b.name}</option>)}

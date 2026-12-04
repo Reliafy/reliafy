@@ -1,10 +1,6 @@
 /* The Data model page (DataModelPage.jsx). */
 
 .dm-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
   margin-top: var(--space-4);
 }
 .dm-toolbar .seg { flex-wrap: wrap; max-width: 100%; }
@@ -48,10 +44,6 @@
 
 .dm-diagram-card, .dm-table-card { padding: var(--space-3); min-width: 0; }
 .dm-diagram-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
 .dm-diagram-tools .grow { flex: 1; }
@@ -82,7 +74,6 @@
 /* The table view: the shared table (src/table.css); a search hit is
    is-highlighted, the picked row is-selected. Its cells stay on one line. */
 .dm-table-card td { white-space: nowrap; }
-.dm-kind { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .dm-type, .dm-mono { font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }
 
 /* The details: the shared Panel (Panel.jsx) beside the diagram or table. */

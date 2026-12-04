@@ -62,15 +62,12 @@
 .ft-inputs .ft-sec { margin-top: var(--space-6); }
 .ft-quiet { margin: var(--space-2) 0 0; }
 .ft-fixed { display: flex; align-items: center; min-height: var(--control-md); color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
-.ft-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
+.ft-actions { margin-top: var(--space-6); }
 .ft-stale { color: var(--warning-text); font-size: var(--fs-13); line-height: var(--lh-13); }
 .ft-next-rate { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
-.ft-period-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
-.ft-window { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ft-period-actions { margin-bottom: var(--space-2); }
 .ft-window-note { margin: 0 0 var(--space-3); }
 .ft-plan-form { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-3) 0; }
-.ft-plan-from { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
-.ft-plan-actions { display: flex; gap: var(--space-2); align-items: center; }
 .ft-plan-compare { margin-top: var(--space-3); }
 .ft-plan-dates { white-space: normal; min-width: 12em; }
 /* Spares: how many to hold (a forecast opened from the Explorer): the service level, then the stock per part. */

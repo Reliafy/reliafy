@@ -413,7 +413,7 @@ export default function NewDatasetModal({
     <Fold className="ds-more ds-meas" title="Add measurements for these units (optional)"
           summary={partHasData(measurements) ? "Readings added" : ""}
           open={measOpen ?? partHasData(measurements)} onToggle={setMeasOpen}>
-      <div className="ds-more-body">
+      <div className="stack">
         <p className="text-muted m-0">{PART_WORDS.measurements.hint}</p>
         <DatasetPartInput value={measurements} onChange={setMeasurements} label="readings"
                           placeholder={PART_WORDS.measurements.placeholder} disabled={busy} />
@@ -563,7 +563,7 @@ export default function NewDatasetModal({
               {measurementsBox(busy)}
             </>
           ) : (
-            <div className="ds-form">
+            <div className="stack">
               <p className="text-muted m-0">
                 One value per unit, separated by commas.
               </p>
@@ -573,15 +573,15 @@ export default function NewDatasetModal({
                          bad={mismatched("c")} />
               <Fold className="ds-more" title="More fields" summary={moreSummary}
                     open={moreOpen ?? moreUsed} onToggle={setMoreOpen}>
-                <div className="ds-more-body">
+                <div className="stack">
                   <ListField f="n" v={vals.n} onChange={setVal} placeholder="blank: one each" bad={mismatched("n")} />
-                  <div className="ds-pair">
+                  <div className="ds-pair cluster flex-nowrap items-stretch">
                     <ListField f="xl" v={vals.xl} onChange={setVal} disabled={fieldDisabled("xl")} placeholder="100, 200"
                                bad={mismatched("xl")} />
                     <ListField f="xr" v={vals.xr} onChange={setVal} disabled={fieldDisabled("xr")} placeholder="150, 250"
                                bad={mismatched("xr")} />
                   </div>
-                  <div className="ds-pair">
+                  <div className="ds-pair cluster flex-nowrap items-stretch">
                     <ListField f="tl" v={vals.tl} onChange={setVal} placeholder="one value, or one per unit" broadcast
                                bad={mismatched("tl")} />
                     <ListField f="tr" v={vals.tr} onChange={setVal} placeholder="optional" broadcast bad={mismatched("tr")} />

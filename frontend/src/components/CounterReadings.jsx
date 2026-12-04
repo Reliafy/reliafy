@@ -55,8 +55,8 @@ export default function CounterReadings({ point: brief, onChanged }) {
     setBusy(false);
   };
   return (
-    <div ref={shown} className="td-readings">
-      <form className="td-fit-form" onSubmit={submit} aria-label={`Add a reading to ${brief.name}`}>
+    <div ref={shown} className="stack gap-3">
+      <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`Add a reading to ${brief.name}`}>
         <Field label="Reading" help="Its value on that day, from the meter or the logbook. 2,900 and 2900 both work."
                error={bad ? "Type a number, 0 or more: 2,900 or 2900 (a decimal takes a point)." : null}>
           <QuantityInput type="text" label="Reading" value={value} onChange={setValue} chars={8} suffix={unit || null}
@@ -67,7 +67,7 @@ export default function CounterReadings({ point: brief, onChanged }) {
         </Field>
         {error && <p className="field-error" role="alert">{error}</p>}
         {said && <p className="text-muted sm m-0" role="status">{said}</p>}
-        <div className="td-fit-btns">
+        <div className="actions items-stretch">
           <button type="submit" className="sm" disabled={!ready}>{busy ? "Saving…" : "Add reading"}</button>
         </div>
       </form>

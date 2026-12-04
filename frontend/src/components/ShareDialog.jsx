@@ -57,7 +57,7 @@ function PassphraseNote({ phrase, onDismiss }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="pl-phrase" role="status">
-      <div className="pl-phrase-row">
+      <div className="pl-phrase-row cluster">
         <code>{phrase}</code>
         <button
           type="button"
@@ -208,7 +208,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
         />
       ))}
 
-      <div className="pl-new">
+      <div className="pl-new stack items-start">
         <div className="pl-new-row">
           <Field label={links?.length ? "New link · label" : "Label (optional)"} className="pl-new-label">
             <TextInput

@@ -127,7 +127,7 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
   return (
     <>
       {list.length === 0 && !adding && (quiet ? (
-        <div className="sg-bar">
+        <div className="sg-bar cluster items-end gap-3">
           <span className="sg-meta text-muted sm">No sensor channels on this {what} yet.</span>
           <button type="button" className="secondary sm" onClick={() => setAdding(true)}>Add a channel</button>
           <Link className="sg-help" to={GUIDE}>Guide</Link>
@@ -149,7 +149,7 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
                     onDone={(c) => { setAdding(false); setPicked(c.id); load(); }} />
       )}
       {list.length > 0 && !adding && (
-        <div className="sg-bar">
+        <div className="sg-bar cluster items-end gap-3">
           {list.length > 1 ? (
             <Field label="Channel" size="compact">
               <Select value={channel.id} onChange={(e) => setPicked(e.target.value)}>
@@ -519,7 +519,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
   const more = ch.snapshots.count > ch.snapshots.shown;
   return (
     <>
-      <div className="sg-bar">
+      <div className="sg-bar cluster items-end gap-3">
         <button type="button" className="secondary sm" onClick={() => setAddingSnap(true)} disabled={addingSnap}>Add a snapshot from a file</button>
         {hasFlags && (
           <Switch className="sg-check" checked={runOnly} onChange={toggleRunOnly} label="Running only" />

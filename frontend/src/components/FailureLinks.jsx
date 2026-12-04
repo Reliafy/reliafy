@@ -290,7 +290,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
               <TextInput value={form.text} disabled={busy} onChange={(e) => setForm({ ...form, text: e.target.value })}
                          autoFocus={!newFunction} />
             </Field>
-            <div className="fl-new-acts">
+            <div className="cluster flex-nowrap items-stretch justify-end">
               <button type="button" className="secondary" onClick={() => setForm(null)} disabled={busy}>Cancel</button>
               <button type="button" onClick={addNew} disabled={!formOk || busy}>Add to the list</button>
             </div>

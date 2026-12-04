@@ -114,7 +114,7 @@ function onReplaceOptions(task) {
 function RateBoxes({ trades, rates, onRates, disabled }) {
   if (!trades.length) return null;
   return (
-    <div className="mt-rates" role="group" aria-label="Trade rates">
+    <div className="mt-rates stack" role="group" aria-label="Trade rates">
       <p className="field-help">No rate yet for {trades.join(", ")}: an hourly rate prices that trade on every task.</p>
       {trades.map((t) => (
         <Field key={t} label={`${t} (${workspaceCurrency()} an hour)`} className="mt-rate">
@@ -592,7 +592,7 @@ function RestsOn({ taskId, onOptimise }) {
   }, [taskId]);
   if (!rows.length) return null;
   return (
-    <div className="mt-rests" role="note">
+    <div className="mt-rests stack gap-1" role="note">
       {rows.map((r) => (
         <p key={r.failure_mode_id} className="field-help">
           {r.use ? `Every ${every(r.use.value, r.use.unit)}` : "Its interval"} rests on{" "}
@@ -673,7 +673,7 @@ function RestorationFields({ f, setF, task, problem }) {
         </p>
       )}
       {calendar && (
-        <div className="mt-check">
+        <div className="stack gap-1">
           <Checkbox checked={f.runningHours} onChange={(e) => setF((x) => ({ ...x, runningHours: e.target.checked }))}
                     label="Counted in running hours" />
           <More summary="What this changes">

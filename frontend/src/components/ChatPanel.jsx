@@ -227,7 +227,7 @@ export default function ChatPanel() {
       />
       <header className="chat-head">
         <div className="chat-title"><ChatIcon /><span>Assistant</span></div>
-        <div className="chat-head-actions">
+        <div className="actions flex-nowrap items-stretch gap-0-5">
           {showBalance && (
             <button className="chat-balance" title="AI credits — click to top up" onClick={() => navigate("/billing")}>
               {credits(balance)} cr
@@ -245,7 +245,7 @@ export default function ChatPanel() {
             : "I can help with reliability engineering and act in Reliafy — fit models, build RBDs, run replacement and failure-finding calculations, track degradation, forecast fleet failures, and save the analyses your RCM decisions cite as evidence."}>
             {!(info && !info.enabled) && (
               <>
-                <div className="chat-suggest">
+                <div className="chat-suggest stack">
                   {[
   "What can you do?",
 ].map((s) => <button key={s} onClick={() => setInput(s)}>{s}</button>)}
@@ -282,7 +282,7 @@ export default function ChatPanel() {
           <div className="chat-confirm" role="alertdialog" aria-label={pending.title}>
             <div className="chat-confirm-title">{pending.title}</div>
             <p>{pending.body}</p>
-            <div className="chat-confirm-actions">
+            <div className="actions items-stretch justify-end">
               <Button variant="secondary" size="sm" onClick={() => answer(false)}>Cancel</Button>
               <Button size="sm" onClick={() => answer(true)}>{pending.confirmLabel || "Continue"}</Button>
             </div>

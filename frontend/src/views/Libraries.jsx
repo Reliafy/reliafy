@@ -57,7 +57,7 @@ function WorkspaceIdLine({ id, children }) {
     }
   };
   return (
-    <p className="libs-row text-muted sm m-0">
+    <p className="libs-row cluster text-muted sm m-0">
       <span>Your workspace ID: <code>{id}</code></span>
       <button type="button" className="secondary sm" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
       {children && <span>{children}</span>}
@@ -94,7 +94,7 @@ export default function LibrariesHome() {
       {d === null && !error && <Loading card />}
       {d && (
         <>
-          <div className="lib-filters">
+          <div className="lib-filters cluster items-stretch">
             <ListSearch value={q} onChange={setQ} placeholder="Name, purpose, source or citation" label="Search the libraries" />
           </div>
           {SECTIONS.map(({ key, title }) => {
@@ -215,7 +215,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
            label={<><strong>{label}</strong><br /><span className="text-muted sm">{words}</span></>} />
   );
   return (
-    <Card as="section" className="lib-share" aria-labelledby="lib-share-h">
+    <Card as="section" className="lib-share stack" aria-labelledby="lib-share-h">
       <CardHeader id="lib-share-h" title="Sharing" />
       <fieldset>
         <legend className="sr-only">Who can see this library</legend>
@@ -225,9 +225,9 @@ function SharingPanel({ lib, onSaved, onClose }) {
       </fieldset>
       {visibility === "workspaces" && <WorkspaceIdLine id={meta?.workspace_id}>Others find theirs on their All libraries page.</WorkspaceIdLine>}
       {visibility === "workspaces" && (
-        <div className="lib-share">
+        <div className="lib-share stack">
           <p className="lib-preview-note">Ask each workspace for its ID: it shows on their All libraries page.</p>
-          <div className="libs-row">
+          <div className="libs-row cluster">
             <TextInput value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="A workspace ID" aria-label="Workspace ID to add"
                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
             <button type="button" className="secondary" onClick={add} disabled={!adding.trim()}>Add</button>
@@ -245,7 +245,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
         </div>
       )}
       {visibility === "public" && (
-        <div className="lib-share">
+        <div className="lib-share stack">
           <p className="lib-preview-note">Only public-domain, open or CC BY data may be published, each cited.</p>
           <Field label="Licence">
             <Select value={licence} onChange={(e) => setLicence(e.target.value)}>
@@ -265,7 +265,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
       )}
       {tried && problems.length > 0 && <ul className="field-error" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
-      <div className="libs-row">
+      <div className="libs-row cluster">
         <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save"}</button>
         <button type="button" className="secondary" onClick={onClose} disabled={busy}>Close</button>
       </div>

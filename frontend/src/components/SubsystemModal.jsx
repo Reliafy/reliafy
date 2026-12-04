@@ -66,8 +66,8 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
           No saved RBDs yet. Build one and save it first.
         </p>
       ) : (
-        <div className="rbd-sub-picker" onKeyDown={onKeys}>
-          <div className="rbd-sub-picker-bar">
+        <div className="stack gap-3" onKeyDown={onKeys}>
+          <div className="rbd-sub-picker-bar cluster">
             <ListSearch value={query} onChange={(v) => { setQuery(v); setHi(0); }} placeholder="Search diagrams…" autoFocus />
             <SegmentedControl size="sm" label="Sort by" value={sort} onChange={(v) => { setSort(v); setHi(0); }} options={SORTS} />
           </div>
