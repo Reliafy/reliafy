@@ -6913,6 +6913,8 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
 .rbd-avail-imp-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 .rbd-avail-imp-scroll .table { min-width: 560px; }
 .rbd-avail-imp-scroll .table th { white-space: nowrap; cursor: help; }
+/* The importance table: block names get room (they wrapped a word a line); the table scrolls sideways when the window is narrow. */
+.rbd-avail-imp-scroll.rbd-imp-names .table :is(th, td):first-child { min-width: 12rem; }
 .rbd-avail-pin { margin-left: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 var(--space-1); }
 .rbd-avail-legend { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-0-5); }
 .rbd-avail-legend b { color: var(--text); font-weight: 600; }
@@ -7315,6 +7317,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .field.fleet-fld-num { width: 170px; }
 .field.fleet-fld-cost { width: 190px; }
 .field.fleet-fld-spares { min-width: 150px; }
+/* "When to use" under the card's sub-line: the same measure, so the two read as one block. */
+.fleet-spares-use { max-width: 68ch; }
 .fleet-items-scroll { overflow-x: auto; max-width: 100%; }
 .fleet-items-scroll .sel-trigger { min-width: 0; }
 /* Items table (#311): editable cells that look editable; the item column takes

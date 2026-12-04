@@ -37,10 +37,12 @@ export function MissionRollup({ text, onAdd = null, label = "Add a mission" }) {
   const tail = " · Add a mission";
   if (!String(text || "").endsWith(tail)) return text || "";
   if (!onAdd) return text.slice(0, -tail.length);
-  // One inline span, so a flex parent (the heading's roll-up) keeps the space before the button.
+  // One span, so a flex parent (the heading's roll-up) keeps the space before the button; in the
+  // heading's one-line roll-up the words give way first, then the link, each cut with an ellipsis
+  // (AssetExplorer.css), never the link clipped away whole.
   return (
-    <span>
-      {text.slice(0, -tail.length)}{" · "}
+    <span className="mt-rollup-in">
+      <span className="mt-rollup-text">{text.slice(0, -tail.length)}{" · "}</span>
       <button type="button" className="link mt-add-mission" onClick={(e) => { e.stopPropagation(); onAdd(); }}>{label}</button>
     </span>
   );

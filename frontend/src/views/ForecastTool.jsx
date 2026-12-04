@@ -236,9 +236,8 @@ function ToolHeader({ view }) {
   const navigate = useNavigate();
   return (
     <>
-      <SectionHeader section="forecasts" title={view.title} purpose={view.purpose} help={HELP}>
-        <Chip tone="neutral" className="ft-scratch" title="Nothing here is saved: change anything and the answer follows">Scratch pad: not saved</Chip>
-      </SectionHeader>
+      {/* The purpose line says it's a quick forecast, not saved: no chip repeating it. */}
+      <SectionHeader section="forecasts" title={view.title} purpose={view.purpose} help={HELP} />
       <SegmentedControl label="Show" className="ft-views" value={view.value}
                         onChange={(v) => navigate(`${VIEWS.find((x) => x.value === v).path}${location.search}`, { replace: true })}
                         options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} />

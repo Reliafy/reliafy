@@ -49,9 +49,10 @@
   gap: var(--space-1-5);
 }
 .tp-title-row > :not(.tp-title):not(.tt-title) { flex: none; }
-/* A locked switch's reason wraps under it when the pane is narrow (a phone), never past the edge. */
+/* A locked switch's reason (a phone; a wide screen puts it under the title, TreePane) takes its
+   own line under the title and the switch, so it never squeezes the title to a letter. */
 .tp-title-row { flex-wrap: wrap; }
-.tp-title-row > .reason:not(.tp-title):not(.tt-title) { flex: 1 1 10rem; min-width: 0; }
+.tp-title-row > .reason:not(.tp-title):not(.tt-title) { flex: 1 1 100%; min-width: 0; }
 
 .tp-title {
   flex: 1;
@@ -629,6 +630,11 @@ button.rw-cklink {
    with the whole line in its tooltip. */
 .tt-name-row > .tt-h1 { flex: 0 0 auto; max-width: 75%; }
 .tt-name-row > .tt-rollup.mt-rollup { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; }
+/* A roll-up ending in New mission…: its words, then the link, side by side, each cut with an
+   ellipsis (a button can't be cut inside a line of text, so it was clipped away whole). */
+.tt-rollup .mt-rollup-in { display: inline-flex; max-width: 100%; min-width: 0; vertical-align: top; }
+.tt-rollup .mt-rollup-text { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.tt-rollup button.mt-add-mission { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The heading's two controls, the same on every tab: the "…" menu and Full
    screen (IconButton, above), 8 px apart. The column chooser the menu opens
    hangs from their right edge. */
@@ -695,9 +701,24 @@ button.rw-cklink {
   justify-content: center;
 }
 .tt-title .tp-title { line-height: 1.25; }
-.tt-title .tp-status {
+/* The line under the tree's title, the switch and the fold button (TreePane
+   `line2`: a message, or the locked switch's reason): across the cell, one
+   line cut with an ellipsis (the whole text in its tooltip), its room kept
+   when empty, so the bar is 48px (32 + 16) on every tab and neither the pane
+   title beside it nor the tree's title and switch move. */
+.tt-cell > .tp-title-row.has-line2 { row-gap: 0; }
+.tt-cell > .tp-title-row > .tt-line2:not(.tp-title) {
+  flex: 1 1 100%;
+  order: 1;
+  min-width: 0;
+  min-height: var(--lh-12); /* kept when empty */
+  margin: 0;
   padding: 0;
-  line-height: 1.3;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tp-table .tp-body { min-width: 100%; }
 .tt-msg {
@@ -878,7 +899,7 @@ button.rw-cklink {
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    padding-top: var(--space-1);
+    padding-top: var(--space-0-5); /* the first line at the Summary tab's (its 40px in a 44px row) */
     right: 0;
   }
   .tt-l1 {
@@ -893,9 +914,10 @@ button.rw-cklink {
   /* Markers and the status side by side at the row's end (the status's own
      auto margin would split the room and leave the markers mid-row). */
   .tt-l1 .tp-mk ~ .tt-st { margin-left: var(--space-1); }
-  /* Room for a whole line of 12 px text under the 36 px first line (its
+  /* Room for a whole line of 12 px text under the 40 px first line (its
      touch targets' height, the text centred higher), so descenders
-     ("analysed yet") aren't cut: it starts 2 px into the first line's box. */
+     ("analysed yet") aren't cut: it starts 2 px into the first line's box
+     and ends on the row's edge (TreePane's 56 px phone table row). */
   .tt-l2 {
     flex: none;
     margin-top: calc(-1 * var(--space-0-5));

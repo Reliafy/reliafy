@@ -646,7 +646,9 @@ export default function TreePane({
   chipCounts = null, floor = null,
 }) {
   const TitleTag = titleLevel === 1 ? "h1" : "h2";
-  const H = phone ? (tableIn ? 54 : 44) : 30;
+  // A phone's table row: 2px, the 40px first line (its touch targets), then a 16px meta line
+  // (2px into the first line's box), so the meta line's descenders aren't cut by the row's edge.
+  const H = phone ? (tableIn ? 56 : 44) : 30;
   const wide = !phone;
   const wideTable = !!tableIn && wide;
   // The details panel filling the table's room (table.expanded, a wide
@@ -936,13 +938,21 @@ export default function TreePane({
   const dim = (key) => filter && !filter.match.has(key);
   // A tab's own chips (the RCM's, the FME(C)A's) show on that tab only.
   const chipList = chipsFor({ tab: table ? table.tab || "rcm" : null, design });
-  const status = statusText ? <p className="tp-status text-muted xs" role="status" title={statusText}>{statusText}</p> : null;
+  const status = statusText ? <p className={"tp-status text-muted xs" + (wide ? " tt-line2" : "")} role="status" title={statusText}>{statusText}</p> : null;
+  // A wide screen: one line under the title, the switch and the fold button, across the cell, cut
+  // short with the whole text in its tooltip: a message (an error, the filter's matches) or else the
+  // locked switch's reason. So the bar is 48px on every tab and the pane title beside it never moves.
+  const lockWhy = wide && canArrange && typeof arrangeLocked === "string" ? arrangeLocked : null;
+  // The line's room is kept when there's nothing to say, so the title and the switch sit at the same
+  // height on every tab.
+  const line2 = wide ? (status || (lockWhy ? <Reason className="tt-line2" title={lockWhy}>{lockWhy}</Reason>
+    : <span className="tt-line2" aria-hidden="true" />)) : null;
   const titleRow = (
-    <div className="tp-title-row">
+    <div className={"tp-title-row" + (line2 ? " has-line2" : "")}>
       {/* Cut short where the pane is narrow (the switch keeps its words): the whole title in its tooltip. */}
-      {wide ? <div className="tt-title"><TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>{status}</div>
+      {wide ? <div className="tt-title"><TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
         : <TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
-      {canArrange && <ArrangeSwitch value={mode} options={arrangements || ARRANGEMENTS} onChange={onMode} locked={arrangeLocked} />}
+      {canArrange && <ArrangeSwitch value={mode} options={arrangements || ARRANGEMENTS} onChange={onMode} locked={lockWhy ? true : arrangeLocked} />}
       {/* Folding is for the Summary tab; on the RCM and FME(C)A tabs the tree
           is the table's first column, so the button stays, greyed, and says
           why: the pane's header looks the same on every tab. */}
@@ -951,13 +961,14 @@ export default function TreePane({
                     disabled={!!table} label="Fold the tree away" aria-expanded="true"
                     title={table ? `The tree is the first column of the ${table.what || "RCM"} table here, so it stays open` : "Fold the tree away (Ctrl+\\)"}>«</IconButton>
       )}
+      {line2}
     </div>
   );
-  // The search line: the filter box, then the ⋯ menu (the levels and the
+  // The search line: the filter box (one size on every tab, so it doesn't move), then the ⋯ menu (the levels and the
   // Show only filters; its badge counts what isn't as usual).
   const search = (
     <div className="tp-search-row">
-      <ListSearch value={query} onChange={onQuery} className="tp-search" size={table ? "sm" : "md"}
+      <ListSearch value={query} onChange={onQuery} className="tp-search" size="sm"
                   placeholder={table ? (table.tab === "measurements" ? "Filter: name, tag, kind, state" : table.tab === "models" ? "Filter: model, kind, source" : "Filter: name, tag, failures, tasks") : "Filter: name, tag, item, serial"}
                   label={table ? `Filter the tree and its ${table.what || "RCM"}` : "Filter the tree"} />
       <TreeControlsMenu
@@ -1060,7 +1071,8 @@ export default function TreePane({
       <div className="tt-h tt-h-tree" role={wideTable ? "columnheader" : undefined} style={{ width: wideTable ? table.treeW : width }}
            aria-label={wideTable && (pinHead || focusHead || selHead) ? table.treeHead || TREE_HEAD : undefined}
            title={wideTable && !selHead && table.multi?.hint && (pinHead || focusHead || filterHead) ? table.multi.hint : wideTable && !pinHead && !focusHead && !selHead && !table.treeHead ? TREE_HEAD_TIP : undefined}>
-        {pinHead || ((wideTable && filterHead) || focusHead || selHead ? null : wideTable ? table.treeHead || TREE_HEAD : treeLabel || title)}
+        {pinHead || ((wideTable && filterHead) || focusHead || selHead ? null
+          : <span className="tt-h-lbl">{wideTable ? table.treeHead || TREE_HEAD : treeLabel || title}</span>)}
         {focusHead}
         {selHead}
         {selHint && wideTable && !filterHead && !pinHead ? selHint : null}
@@ -1083,7 +1095,7 @@ export default function TreePane({
                         : `${c.label}: sort${sorted === -1 ? " lowest first" : sorted === 1 ? ": back to the worksheet's order" : " highest first"}`}>
                 {c.label}{sorted ? <span className="tt-sortarrow" aria-hidden="true">{sorted === -1 ? "▼" : "▲"}</span> : null}
               </button>
-            ) : tfilter && tfilter.facetsFor(c.id).length ? <span className="tt-h-lbl">{c.label}</span> : c.label}
+            ) : <span className="tt-h-lbl">{c.label}</span>}
             {tfilter && tfilter.facetsFor(c.id).length > 0 && (
               <ColumnFilter label={c.label} facets={tfilter.facetsFor(c.id)} chosen={tfilter.chosen} onChange={tfilter.onChange}
                             onClear={() => tfilter.onClearCol(c.id)} />

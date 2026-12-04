@@ -527,7 +527,7 @@ test("Model characteristics: the mean life and its bound", async ({ page, proble
   await page.getByRole("tab", { name: "Model characteristics" }).click();
   await expect(chars(page)).toContainText("Mean life (MTTF)");
   await expect(chars(page)).toContainText(/1,270 hours\s*(≈ [\d.]+ months\s*)?≥ 1,150 hours( \(≈ [\d.]+ months\))? · 90% one-sided/);
-  await expect(chars(page)).toContainText("Here the median is 1,240 hours");
+  await expect(chars(page)).toContainText(/Median \(B50\):\s*1,240 hours/);
   // A level chosen here is the Calculator's too, and the link opens Time at reliability.
   await page.getByRole("combobox", { name: "Confidence of the lower bound" }).click();
   await page.getByRole("option", { name: "95% lower bound" }).click();
