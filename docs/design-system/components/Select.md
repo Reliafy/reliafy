@@ -17,7 +17,7 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
 
 ## In a form: `ui/Controls`' Select
 
-`Select` from `components/ui/Controls.jsx` is this same component, written like a form control: `<option>` children, and `onChange` gets `{ target: { value, name } }`, so a form's handlers read the same as for `TextInput`. Its text is `fs-14` like the inputs beside it, and it joins an `InputGroup`. Use it in forms; use this one directly where `onChange(value)` and an `options` array read better. Never a native `<select>`: lint fails on one outside these two files.
+`Select` from `components/ui/Controls.jsx` is this same component, written like a form control: `<option>` children, and `onChange` gets `{ target: { value, name } }`, so a form's handlers read the same as for `TextInput`. It looks exactly the same as this one (one trigger, one size, one text size) and joins an `InputGroup`. The two differ only in how they're written: use `ui/Controls`' Select in a form whose other fields are `ui/Controls`' (`<option>` children, an event-like `onChange`); use this one directly where `onChange(value)` and an `options` array read better. Never a native `<select>`: lint fails on one outside these two files.
 
 ## Keyboard
 
@@ -37,4 +37,4 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
 
 ## Look
 
-The trigger is a control (`control-md`, `control-lg` on a phone) with `border-control`, `border-control-hover` on hover and the focus ring when open or focused; `fs-13` text at weight 400, like a text box (`fs-14` in a form). On a phone each row is `control-lg` tall and the search box takes 16px text, so iOS doesn't zoom. The open list is `bg-surface` with `radius-lg` and `shadow-lg`, at most 280px tall, and never wider than the screen less 32px. A hint is `fs-12` in `text-secondary`.
+The trigger is a control (`control-md`, `control-lg` on a phone) with `border-control`, `border-control-hover` on hover and the focus ring when open or focused; `fs-14` text at weight 400, like a text box, in both Selects. On a phone (720px and under) the trigger is `control-lg` from its own rule (`.sel-trigger`), because the README's touch rule has no weight and can't beat it; at 600px and under its text is 16px, as `.ctl`'s, so iOS doesn't zoom. On a phone each row is `control-lg` tall and the search box takes 16px text, so iOS doesn't zoom. The open list is `bg-surface` with `radius-lg` and `shadow-lg`, at most 280px tall, and never wider than the screen less 32px. A hint is `fs-12` in `text-secondary`.

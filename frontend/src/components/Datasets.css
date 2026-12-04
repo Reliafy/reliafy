@@ -180,6 +180,8 @@
 .ds-units-h { width: 200px; }
 @media (max-width: 640px) {
   .ds-units-h { width: 34%; }
+  /* The name gives up its 220px floor, so the ⋯ column stays on screen at 400px. */
+  .ds-lib .table td:first-child, .ds-lib .table th:first-child { min-width: 0; }
   .section-tags { margin-left: 0; }
   .ds-units { font-size: var(--fs-12); }
 }

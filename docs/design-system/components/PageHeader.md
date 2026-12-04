@@ -16,6 +16,13 @@ A page's header: breadcrumb, the item's own name, one muted meta line, and actio
 
 Always show the unit in the meta line.
 
+## Layout
+
+- **One title position.** A page's own header (`.app > .page-header`) always keeps its breadcrumb's line: empty (`.ph-crumb-space`) on a page with no parents, and hidden but kept (`visibility: hidden`) on a section's landing page at 900px and wider. So the title's top is in the same place on a list, a model, an RBD, an order and a package. The model page and the RBD page use `.app`'s top padding (`space-8`, `space-5` on a phone), not their own. A header inside a pane (the Explorer's) stays compact, with no empty line.
+- **Actions on the title's line**, not the breadcrumb's (at 721px and wider), centred on each other.
+- **One button height.** Every button in the header is `control-md` (`control-lg` on a phone, the touch rule), the ⋯ trigger (`.ovm-trigger`) included: it is `control-md` square, not 42px, so it never stretches the row.
+- **"Read the guide"** (`HelpLink`, in a `SectionHeader`) sits on the purpose's first line (baseline-aligned), not halfway down a purpose that wraps; with no room beside it, it takes its own line, flush left.
+
 Every page uses it: no hand-built `<header>` with its own `<h1>`, and no hand-built breadcrumb. A section's landing page uses `SectionHeader` (`SectionPage.jsx`), which is PageHeader with the purpose and its "Read the guide" link in the meta line. A pane inside a page that needs the way up uses `Breadcrumbs` alone.
 
 The only pages with their own `<h1>` are the public site's articles and marketing pages, the sign-in pages and the FMEA print layout (`H1_EXEMPT` in `frontend/src/components/headingsGuard.test.js`, each with its reason). The guard fails on any other `<h1>` outside PageHeader. See `../consolidation.md` (role 8).

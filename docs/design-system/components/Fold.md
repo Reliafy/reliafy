@@ -15,6 +15,7 @@ A fold-out part of a form or panel: one quiet line, "› Title", that opens what
 - Use it for optional extras and advanced settings that most people leave alone: a task's Cost, Labour and Parts, its More scheduling options. Not for required fields, and not for long guidance (that's a `help` line or a `HelpLink`).
 - The summary is the answer, not a description: "1.5 h mechanic", not "Labour is set".
 - The line is `label` type (13/20 at 500) in `text-secondary`; the summary is `text` at 400 beside it, wrapping under the title on a narrow panel. The "›" turns when open. The body is indented `space-4` and its fields sit `space-3` apart.
+- On a phone (720px and under) the head is a `control-lg` (40px) target, its words centred in it.
 - It's a button with `aria-expanded`: Enter and Space open it, and the focus ring is the global one. Open, its body is a region named by the title.
 - Use it, not a native `<details>`, for any fold-out in the app (the native ones are to move onto it; see `../consolidation.md`, role 21).
 - Several folds in a row sit `space-1` apart, under one `Section` or ruled block; don't put a fold inside a fold.
