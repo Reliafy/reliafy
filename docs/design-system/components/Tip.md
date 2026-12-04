@@ -32,7 +32,7 @@ const tip = useTip();
 
 ## Hover text (`title`)
 
-Hover text is invisible on a phone and to the keyboard, so it never carries something the user needs (`consolidation.md`, job 33):
+Hover text is invisible on a phone and to the keyboard, so it never carries something the user needs (`consolidation.md`, job 35):
 
 - **A greyed control's reason** is a muted line beside the control (like `FormModal`'s `missing`: "Choose a model first."), not a `title` on the disabled button.
 - **A column's help** is a `Tip` by its heading, not a `title` on the `<th>`.

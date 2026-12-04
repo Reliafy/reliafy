@@ -1,6 +1,6 @@
 # List page
 
-The one template for a section's landing page and its children's list pages (Models › Non-repairable, Data, RBDs, RCM studies…): a header, at most one starter, then the list. All of it is in `frontend/src/components/SectionPage.jsx`. This guideline says what's there today; the pages not on it yet are job 28 in `consolidation.md`.
+The one template for a section's landing page and its children's list pages (Models › Non-repairable, Data, RBDs, RCM studies…): a header, at most one starter, then the list. All of it is in `frontend/src/components/SectionPage.jsx`. This guideline says what's there today; the pages not on it yet are job 31 in `consolidation.md`.
 
 ## The parts, top to bottom
 
@@ -21,10 +21,10 @@ The one template for a section's landing page and its children's list pages (Mod
 
 ## Rules
 
-- Every list page is `SectionHeader` + `SectionList`. Never a hand-built `tablebar`, count, search row or "Yours / Samples" split (13 copies are left in 9 files, job 28).
+- Every list page is `SectionHeader` + `SectionList`. Never a hand-built `tablebar`, count, search row or "Yours / Samples" split (13 copies are left in 9 files, job 31).
 - The table sits on the page, not in a card or a titled `Panel` (Models, Data and RBDs are the reference).
 - One type filter, the drop-down; tags are chips. Not a segmented control, not a row of type chips.
 - The row name is the link; the row's actions are its ⋯; a double-click or Enter opens the row (README, "A list row's actions").
-- On a phone the table scrolls inside its wrapper. The planned phone row (job 28's default) is the name, one meta line and the ⋯, as Orders does.
+- On a phone the table scrolls inside its wrapper. The planned phone row (job 31's default) is the name, one meta line and the ⋯, as Orders does.
 
 Source: `frontend/src/components/SectionPage.jsx` (`SectionHeader`, `SectionStarter`, `SectionList`, `SectionEmpty`, `ShowMe`), `frontend/src/components/LibRows.jsx` (`SampleGroups`, `RowActions`). 34 pages use `SectionHeader` and 15 `SectionList` (December 2026).

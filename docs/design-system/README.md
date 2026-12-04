@@ -135,7 +135,7 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
 | `mono` | 13/20 | 400 | IDs, code, numeric readouts |
 
 - Only the 32px and larger display sizes are for public pages. The app tops out at `heading-lg`.
-- **As it is (December 2026):** `body` sets no size or line height, and the named styles above have no classes yet, so every rule writes its own `fs-N` (and too often no `lh-N`: 681 of 929 such rules). Until job 31 (`consolidation.md`) adds the base and the classes, write `fs-N` with its `lh-N` every time.
+- **As it is (December 2026):** `body` sets no size or line height, and the named styles above have no classes yet, so every rule writes its own `fs-N` (and too often no `lh-N`: 681 of 929 such rules). Until job 33 (`consolidation.md`) adds the base and the classes, write `fs-N` with its `lh-N` every time.
 - **Muted text is one class at four sizes:** `text-muted` (`body`), `text-muted sm` (`small`), `text-muted xs` (`help`), `text-muted lg` (`body-lg`, public-page intro lines only), in `text-secondary` at regular weight (`frontend/src/text.css`, [`components/MutedText.md`](components/MutedText.md)). No other class sets muted text; a class beside it carries layout only.
 - Numbers that are compared (stats, tables, result sentences) use tabular numerals.
 - Controls use 16px text on a phone so iOS doesn't zoom.
@@ -178,7 +178,7 @@ Write like an engineer briefing a manager: **the answer first, then the detail.*
 - Nothing scrolls the page sideways at 400px wide: wide tables scroll inside their own container.
 - **A list page** is the list-page template: `SectionHeader`, at most one `SectionStarter`, then `SectionList`, the table on the page ([`components/ListPage.md`](components/ListPage.md)).
 - **A page's tabs go on the page, under its header** (`PageHeader`, then the tab row, then the panel), never inside a card ([`components/Tabs.md`](components/Tabs.md), "Where tabs go"). The model and RBD pages, which still draw their tabs inside a card, move when they're next touched.
-- **One phone breakpoint: 720px** (`usePhone`). The phone layout and the touch sizes start there. About 20 other widths are still in use (600, 640, 560, 480, 700, …; job 36): don't add another, and use 720px for anything new.
+- **One phone breakpoint: 720px** (`usePhone`). The phone layout and the touch sizes start there. About 20 other widths are still in use (600, 640, 560, 480, 700, …; job 39): don't add another, and use 720px for anything new.
 
 ## Components
 

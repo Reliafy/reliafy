@@ -1,6 +1,6 @@
 # Checkbox
 
-A checkbox with its label beside it, and its sibling `Radio`. Both are in `frontend/src/components/ui/Controls.jsx` (the same file as `TextInput`) and render the `.check` row. About 100 uses; there is no raw `<input type="checkbox">` left in the app.
+A checkbox with its label beside it, and its sibling `Radio`. Both are in `frontend/src/components/ui/Controls.jsx` (the same file as `TextInput`) and render the `.check` row. About 100 uses; there is no raw `<input type="checkbox">` left in the app, and one raw radio (`TaskTreeTable`'s package picker), to move when touched.
 
 ## When
 
