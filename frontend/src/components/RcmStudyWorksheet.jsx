@@ -13,7 +13,7 @@ import {
   intervalText, loadPrefs, nameOf, rememberedOpen, removeNode, savePrefs, setCell, shownStatus, siblingOrder, withOpen,
 } from "../rcmStudyWorksheet.js";
 import { charCount } from "../maintenanceText.js";
-import "./RcmStudyWorksheet.css";
+import "./RcmWorksheet.css";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -52,7 +52,7 @@ const ICONS = {
   task: <path d="M10.6 2.3a3.2 3.2 0 0 0-3.9 4.1L2.4 10.7a1.4 1.4 0 0 0 2 2l4.3-4.3a3.2 3.2 0 0 0 4.1-3.9l-1.9 1.9-1.8-.4-.4-1.8z" strokeWidth="1.3" strokeLinejoin="round" />,
 };
 
-export function LevelIcon({ type, className = "rsw-ic" }) {
+export function LevelIcon({ type, className = "rw-ic" }) {
   return (
     <svg className={className} viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true">
       {ICONS[type]}
@@ -87,24 +87,24 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
     case "decision":
       if (mode) {
         if (!d) {
-          return readOnly ? <span className="rsw-todo">To decide</span> : (
-            <button type="button" className="rsw-todo rsw-todo-btn" onClick={(e) => { e.stopPropagation(); if (e.detail < 2) onDecision(r); }}
+          return readOnly ? <span className="rw-todo">To decide</span> : (
+            <button type="button" className="rw-todo rw-todo-btn" onClick={(e) => { e.stopPropagation(); if (e.detail < 2) onDecision(r); }}
                     title="Choose the decision for this failure mode">To decide</button>
           );
         }
-        return <span className="rsw-txt" title={[decisionText(d), d.notes].filter(Boolean).join(": ")}>{decisionText(d)}</span>;
+        return <span className="rw-txt" title={[decisionText(d), d.notes].filter(Boolean).join(": ")}>{decisionText(d)}</span>;
       }
       {
         const own = r.sum.modes ? (r.sum.undecided
-          ? <span className="rsw-sum text-muted xs rsw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
-          : <span className="rsw-sum text-muted xs rsw-done">All decided</span>) : null;
+          ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
+          : <span className="rw-sum text-muted xs rw-done">All decided</span>) : null;
         // A functional failure caused by lower ones (the Explorer): what's decided
         // below, beside its own, never added into it. Short beside its own (the
         // column is narrow); the whole words are in its tooltip.
         const bp = belowOf(r) ? belowPending(r) : false;
         const bb = belowOf(r);
         const below = bb ? (
-          <span className={"rsw-sum text-muted xs rsw-below" + (bp ? " rsw-todo" : "")} title={cellTip(col, r, false)}>
+          <span className={"rw-sum text-muted xs rw-below" + (bp ? " rw-todo" : "")} title={cellTip(col, r, false)}>
             {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowDecisionText(r)}
           </span>
         ) : null;
@@ -120,12 +120,12 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
       // One kind inside: in words ("4 to check"); more: a mark and a count each.
       if (checkCounts(r).length === 1) {
         const [c] = checkCounts(r);
-        return <span className={`rsw-ck ${c.kind}`} title={`${c.n} ${c.label} inside`}>{CHECK_MARK[c.kind]} {c.n} {c.label}</span>;
+        return <span className={`rw-ck ${c.kind}`} title={`${c.n} ${c.label} inside`}>{CHECK_MARK[c.kind]} {c.n} {c.label}</span>;
       }
       return (
-        <span className="rsw-checks">
+        <span className="rw-checks">
           {checkCounts(r).map((c) => (
-            <span key={c.kind} className={`rsw-ck ${c.kind}`} title={`${c.n} ${c.label} inside`}>
+            <span key={c.kind} className={`rw-ck ${c.kind}`} title={`${c.n} ${c.label} inside`}>
               <span aria-hidden="true">{CHECK_MARK[c.kind]}{c.n}</span>
               <span className="sr-only">{c.n} {c.label}</span>
             </span>
@@ -135,23 +135,23 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
     case "evidence":
       return mode && d?.artifact_name ? (
         d.artifact_link_path
-          ? <Link to={d.artifact_link_path} className="rsw-txt" onClick={(e) => e.stopPropagation()}>{d.artifact_name}</Link>
-          : <span className="rsw-txt">{d.artifact_name}</span>
+          ? <Link to={d.artifact_link_path} className="rw-txt" onClick={(e) => e.stopPropagation()}>{d.artifact_name}</Link>
+          : <span className="rw-txt">{d.artifact_name}</span>
       ) : null;
     case "task": {
       const text = col.text(r);
       if (!text) return null;
       return mode
-        ? <span className="rsw-txt rsw-task" title={text}><LevelIcon type="task" className="rsw-ic rsw-ic-task" /><span className="rsw-task-t"><Highlight text={text} query={query} /></span></span>
-        : <span className="rsw-sum text-muted xs">{text}</span>;
+        ? <span className="rw-txt rw-task" title={text}><LevelIcon type="task" className="rw-ic rw-ic-task" /><span className="rw-task-t"><Highlight text={text} query={query} /></span></span>
+        : <span className="rw-sum text-muted xs">{text}</span>;
     }
     case "standard": {
       const text = col.text(r);
       const info = null;
       if (!text) return info;
       return (
-        <span className="rsw-withinfo">
-          <span className="rsw-txt" title={text}><Highlight text={text} query={query} /></span>
+        <span className="rw-withinfo">
+          <span className="rw-txt" title={text}><Highlight text={text} query={query} /></span>
           {info}
         </span>
       );
@@ -161,7 +161,7 @@ export function Cell({ col, r, query, onDecision, readOnly }) {
       if (!text) return null;
       const sum = !mode && (col.id === "consequence" || col.id === "evident");
       const title = sum && col.id === "consequence" ? consequenceWords(r) : text;
-      return <span className={sum ? "rsw-sum text-muted xs" : "rsw-txt"} title={title}>
+      return <span className={sum ? "rw-sum text-muted xs" : "rw-txt"} title={title}>
         {col.edit === "text" ? <Highlight text={text} query={query} /> : text}
       </span>;
     }
@@ -208,7 +208,7 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
   const label = `${col.label} of ${nameOf(r) || LEVEL_OF[r.type].label.toLowerCase()}`;
   if (col.id === "consequence") {
     return (
-      <Select className="rsw-edit" autoFocus ref={field} value={value} aria-label={label} onKeyDown={keys} disabled={busy}
+      <Select className="rw-edit" autoFocus ref={field} value={value} aria-label={label} onKeyDown={keys} disabled={busy}
               onChange={(e) => { setValue(e.target.value); commit(e.target.value); }} onBlur={() => commit()}>
         <option value="">Not set</option>
         {Object.entries(CONSEQUENCE_LABEL).map(([id, l]) => <option key={id} value={id}>{l}</option>)}
@@ -218,7 +218,7 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
   // The interval: a number in its unit, as one control.
   if (col.id === "interval") {
     return (
-      <span className="rsw-edit-wrap">
+      <span className="rw-edit-wrap">
         <QuantityInput size="compact" autoFocus ref={field} label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
                        min="0" suffix={d.interval_unit || "hours"} onChange={setValue} onBlur={() => commit()} />
       </span>
@@ -227,13 +227,13 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
   // A function's text: kept to 200 characters, with a counter at its end.
   const count = col.id === "name" && r.type === "fn" ? functionCount(value, r.ref.text || "") : null;
   return (
-    <span className="rsw-edit-wrap">
-      <TextInput className="rsw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
+    <span className="rw-edit-wrap">
+      <TextInput className="rw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
              maxLength={count ? FUNCTION_MAX : undefined} title={count ? FUNCTION_NUDGE : undefined}
              aria-description={count ? `${count.n} of ${count.max} characters. ${FUNCTION_NUDGE}` : undefined}
              aria-invalid={count?.over ? "true" : undefined}
              onChange={(e) => setValue(e.target.value)} onBlur={() => commit()} />
-      {count && <span className={"char-count rsw-count" + (count.tone ? ` ${count.tone}` : "")} aria-hidden="true">{count.text}</span>}
+      {count && <span className={"char-count rw-count" + (count.tone ? ` ${count.tone}` : "")} aria-hidden="true">{count.text}</span>}
     </span>
   );
 }
@@ -243,18 +243,18 @@ function NameCell({ r, v, open, query, phone, editing, onToggle, onCommit, onCan
   const indent = Math.min(v.depth, 6) * (phone ? 14 : 18);
   const text = nameOf(r);
   return (
-    <div className="rsw-c rsw-name" role="rowheader" style={phone ? undefined : { width }}>
-      <span className="rsw-indent" style={{ width: indent }} />
+    <div className="rw-c rw-name" role="rowheader" style={phone ? undefined : { width }}>
+      <span className="rw-indent" style={{ width: indent }} />
       {has ? (
-        <span className={"tp-chev rsw-chev" + (open ? " open" : "")} aria-hidden="true"
+        <span className={"tp-chev rw-chev" + (open ? " open" : "")} aria-hidden="true"
               onClick={(e) => { e.stopPropagation(); onToggle(r.key); }}><Chevron /></span>
-      ) : <span className="tp-chev-sp rsw-chev-sp" />}
+      ) : <span className="tp-chev-sp rw-chev-sp" />}
       <LevelIcon type={r.type} />
       <span className="sr-only">{LEVEL_OF[r.type].label}: </span>
       {editing ? (
         <CellEditor col={NAME_COLUMN} r={r} onCommit={onCommit} onCancel={onCancel} />
       ) : (
-        <span className={"rsw-nm" + (text ? "" : " rsw-blank")} title={text.length > 24 ? text : undefined}>
+        <span className={"rw-nm" + (text ? "" : " rw-blank")} title={text.length > 24 ? text : undefined}>
           {text ? <Highlight text={text} query={query} /> : "(no description yet)"}
         </span>
       )}
@@ -270,8 +270,8 @@ export function PhoneStatus({ r }) {
     const s = shownStatus(r.ref.decision?.status);
     return s ? <RcmStatusBadge status={s} /> : null;
   }
-  if (r.sum.contradicted) return <span className="rsw-ck contradicted">✗{r.sum.contradicted}<span className="sr-only"> contradicted</span></span>;
-  if (r.sum.undecided) return <span className="rsw-sum text-muted xs rsw-todo">{r.sum.undecided} to decide</span>;
+  if (r.sum.contradicted) return <span className="rw-ck contradicted">✗{r.sum.contradicted}<span className="sr-only"> contradicted</span></span>;
+  if (r.sum.undecided) return <span className="rw-sum text-muted xs rw-todo">{r.sum.undecided} to decide</span>;
   return null;
 }
 
@@ -281,7 +281,7 @@ function Row({
 }) {
   const has = r.kids.length > 0;
   const editCol = editing?.key === r.key ? editing.col : null;
-  const cls = "rsw-row rsw-" + r.type + (focused ? " focus" : "") + (dim ? " dim" : "") + (pinned ? " pin" : "");
+  const cls = "rw-row rw-" + r.type + (focused ? " focus" : "") + (dim ? " dim" : "") + (pinned ? " pin" : "");
   const common = {
     className: cls,
     role: pinned ? undefined : "row",
@@ -298,7 +298,7 @@ function Row({
     tabIndex: pinned ? undefined : focused || tabbable ? 0 : -1,
     style: pinned ? { height, width: phone ? undefined : total } : { top, height, width: phone ? undefined : total },
     onClick: (e) => {
-      if (e.target.closest("input, select, .sel-trigger, .sel-menu, a, button.rsw-todo-btn")) return;
+      if (e.target.closest("input, select, .sel-trigger, .sel-menu, a, button.rw-todo-btn")) return;
       onPick(r.key, { open: true });
     },
   };
@@ -306,12 +306,12 @@ function Row({
   if (phone) {
     return (
       <div {...common}>
-        <div className="rsw-l1">
+        <div className="rw-l1">
           <NameCell r={r} v={v} open={open} query={query} phone onToggle={onToggle}
                     editing={false} onCommit={commitCell("name")} onCancel={onCancel} />
-          <span className="rsw-st"><PhoneStatus r={r} /></span>
+          <span className="rw-st"><PhoneStatus r={r} /></span>
         </div>
-        <div className="rsw-l2 text-muted xs" role="gridcell" style={{ paddingLeft: Math.min(v.depth, 6) * 14 + 46 }}>{phoneLine(r)}</div>
+        <div className="rw-l2 text-muted xs" role="gridcell" style={{ paddingLeft: Math.min(v.depth, 6) * 14 + 46 }}>{phoneLine(r)}</div>
       </div>
     );
   }
@@ -323,7 +323,7 @@ function Row({
         const can = !readOnly && c.edit && c.can(r);
         return (
           <div key={c.id} role="gridcell"
-               className={"rsw-c" + (c.align === "num" ? " num" : "") + (can ? " can" : "")}
+               className={"rw-c" + (c.align === "num" ? " num" : "") + (can ? " can" : "")}
                style={{ width: widths[c.id] }}
                data-wt={c.id === "check" ? wt?.check : undefined}
                onDoubleClick={can ? (e) => { e.stopPropagation(); onEdit(r.key, c.id); } : undefined}
@@ -334,7 +334,7 @@ function Row({
           </div>
         );
       })}
-      <div className="rsw-c rsw-fill" aria-hidden="true" />
+      <div className="rw-c rw-fill" aria-hidden="true" />
     </div>
   );
 }
@@ -380,13 +380,13 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
   ) : null;
   const hasFields = EDITABLE.has(r.type) || r.type === "fn" || r.type === "mode";
   return (
-    <Panel mode={phone ? "sheet" : "side"} className="rsw-pnl" legacyClass="" ariaLabel="Details" escIgnore=""
+    <Panel mode={phone ? "sheet" : "side"} className="rw-pnl" legacyClass="" ariaLabel="Details" escIgnore=""
            kind={level.label} kindIcon={<LevelIcon type={r.type} />} onClose={onClose} path={crumbs || null}
-           title={nameOf(r) || <span className="rsw-blank">(no description yet)</span>} headingRef={headingRef}
+           title={nameOf(r) || <span className="rw-blank">(no description yet)</span>} headingRef={headingRef}
            titleTip={nameOf(r).length > 80 ? nameOf(r) : undefined}
            answer={r.type !== "mode" ? insideWords(r) : null} footer={footer}>
       {hasFields && (
-        <Panel.Section title={level.label} fold={false} bodyClassName="rsw-fields">
+        <Panel.Section title={level.label} fold={false} bodyClassName="rw-fields">
           {EDITABLE.has(r.type) && field("Description", "name", {
             area: true,
             help: r.type === "fn" ? "What the system must do" : r.type === "fail" ? "How it fails to do it" : "What causes the failure",
@@ -397,8 +397,8 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
           {r.type === "mode" && (
             readOnly ? (
               <div>
-                <div className="rsw-flabel">Consequence</div>
-                <div className="rsw-fval">{CONSEQUENCE_LABEL[r.ref.consequence] || "Not set"}</div>
+                <div className="rw-flabel">Consequence</div>
+                <div className="rw-fval">{CONSEQUENCE_LABEL[r.ref.consequence] || "Not set"}</div>
               </div>
             ) : (
               <Field label="Consequence" size="compact">
@@ -414,16 +414,16 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
       )}
 
       {r.type === "mode" && (
-        <Panel.Section title="Decision" label="Decision" fold={false} bodyClassName="rsw-decision">
+        <Panel.Section title="Decision" label="Decision" fold={false} bodyClassName="rw-decision">
           {d ? (
             <>
-              <p className="rsw-dline"><b>{decisionText(d)}</b>{d.interval ? ` · every ${intervalText(d)}` : ""}</p>
+              <p className="rw-dline"><b>{decisionText(d)}</b>{d.interval ? ` · every ${intervalText(d)}` : ""}</p>
               {COLUMN.task.can(r) && field("Task", "task", { area: true })}
               {COLUMN.interval.can(r) && field("Interval", "interval")}
               {field("Decision notes", "dnotes", { area: true })}
               {d.status === "unevidenced" ? (
                 // Nothing linked: a gentle way to link it, not a warning.
-                <p className="rsw-evidence rsw-unlinked text-muted sm">
+                <p className="rw-evidence rw-unlinked text-muted sm">
                   No evidence linked yet{readOnly ? "." : ": "}
                   {!readOnly && (
                     <button type="button" className="link" onClick={() => onDecision(r)}
@@ -431,7 +431,7 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
                   )}
                 </p>
               ) : (
-              <div className="rsw-evidence">
+              <div className="rw-evidence">
                 {d.status && <RcmStatusBadge status={d.status} />}
                 {d.artifact_name && (d.artifact_link_path
                   ? <Link to={d.artifact_link_path}>{d.artifact_name}</Link> : <span>{d.artifact_name}</span>)}
@@ -439,7 +439,7 @@ export function Details({ r, display, readOnly, onCommit, onAdd, onDelete, onDec
               </div>
               )}
             </>
-          ) : <p className="rsw-dline">No decision yet.</p>}
+          ) : <p className="rw-dline">No decision yet.</p>}
           {!readOnly && (
             <button type="button" className={d ? "secondary" : ""} onClick={(e) => { if (e.detail < 2) onDecision(r); }}>
               {d ? "Change the decision…" : "Decide…"}
@@ -467,8 +467,8 @@ function PanelField({ label, help, value, area, readOnly, type, suffix, onCommit
   if (readOnly) {
     return (
       <div>
-        <div className="rsw-flabel">{label}</div>
-        <div className="rsw-fval">{value === "" || value == null ? "—" : `${value}${suffix ? ` ${suffix}` : ""}`}</div>
+        <div className="rw-flabel">{label}</div>
+        <div className="rw-fval">{value === "" || value == null ? "—" : `${value}${suffix ? ` ${suffix}` : ""}`}</div>
       </div>
     );
   }
@@ -535,19 +535,19 @@ export function ColumnChooser({ cols, onCols, usual = DEFAULT_COLUMNS }) {
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
   return (
-    <div className="rsw-cols" ref={box}>
-      <button type="button" className="secondary rsw-btn" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}
+    <div className="rw-cols" ref={box}>
+      <button type="button" className="secondary rw-btn" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}
               aria-label="Columns" title="Choose which columns to show">
         Columns
       </button>
       {open && (
-        <div className="rsw-pop" role="group" aria-label="Columns to show">
+        <div className="rw-pop" role="group" aria-label="Columns to show">
           {COLUMNS.map((c) => (
-            <Checkbox key={c.id} className="rsw-pop-item" title={c.title} checked={cols.includes(c.id)}
+            <Checkbox key={c.id} className="rw-pop-item" title={c.title} checked={cols.includes(c.id)}
                       onChange={(e) => onCols(e.target.checked ? COLUMNS.map((x) => x.id).filter((id) => id === c.id || cols.includes(id)) : cols.filter((x) => x !== c.id))}
-                      label={<>{c.label}{c.sum ? <span className="rsw-sig" title="A parent row counts what's inside it"> Σ</span> : null}</>} />
+                      label={<>{c.label}{c.sum ? <span className="rw-sig" title="A parent row counts what's inside it"> Σ</span> : null}</>} />
           ))}
-          <button type="button" className="link rsw-pop-reset" onClick={() => onCols(usual, { reset: true })}>Show the usual columns</button>
+          <button type="button" className="link rw-pop-reset" onClick={() => onCols(usual, { reset: true })}>Show the usual columns</button>
         </div>
       )}
     </div>
@@ -759,16 +759,16 @@ export default function RcmStudyWorksheet({
 
   const levelList = Array.from({ length: Math.min(depth, LEVELS.length) }, (_, i) => i + 1);
   return (
-    <div className={"rsw" + (phone ? " phone" : "") + (prefs.density === "compact" ? " compact" : "")}>
-      <div className="rsw-bar">
-        <ListSearch value={query} onChange={setQuery} className="rsw-filter"
+    <div className={"rw" + (phone ? " phone" : "") + (prefs.density === "compact" ? " compact" : "")}>
+      <div className="rw-bar">
+        <ListSearch value={query} onChange={setQuery} className="rw-filter"
                     placeholder="Filter: description, effects, task, notes" label="Filter the worksheet" />
         <LevelButtons levels={levelList} value={openLevel(display, shownOpen, levelList, filter?.keep)}
                       names={LEVELS.map((l) => l.plural)} onLevel={setLevel} onCloseAll={() => setOpen(new Set())}
-                      className="tp-levels rsw-levels" />
-        <div className="rsw-tools">
+                      className="tp-levels rw-levels" />
+        <div className="rw-tools">
           {!readOnly && (
-            <button type="button" className="secondary rsw-btn" onClick={() => { onUndo(); say("Undid the last change."); }} disabled={!canUndo}
+            <button type="button" className="secondary rw-btn" onClick={() => { onUndo(); say("Undid the last change."); }} disabled={!canUndo}
                     title="Undo the last change (Ctrl+Z)">Undo</button>
           )}
           {!phone && (
@@ -784,35 +784,35 @@ export default function RcmStudyWorksheet({
                               options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]}
                               onChange={(v) => setPrefs((p) => ({ ...p, density: v }))} />
           )}
-          {!readOnly && <button type="button" className="rsw-btn" onClick={() => add(null)}>Add function</button>}
+          {!readOnly && <button type="button" className="rw-btn" onClick={() => add(null)}>Add function</button>}
         </div>
       </div>
-      <div className="tp-chips rsw-chips" role="group" aria-label="Show only">
+      <div className="tp-chips rw-chips" role="group" aria-label="Show only">
         {CHIPS.map((ch) => {
           const on = chips.includes(ch.id);
           return (
-            <button key={ch.id} type="button" className={"tp-chip rsw-chip" + (on ? " on" : "")} aria-pressed={on} title={ch.title}
+            <button key={ch.id} type="button" className={"tp-chip rw-chip" + (on ? " on" : "")} aria-pressed={on} title={ch.title}
                     onClick={() => setChips(on ? chips.filter((x) => x !== ch.id) : [...chips, ch.id])}>
-              {ch.label} <span className="rsw-chip-n">{formatCount(counts[ch.id])}</span>
+              {ch.label} <span className="rw-chip-n">{formatCount(counts[ch.id])}</span>
             </button>
           );
         })}
       </div>
-      <div className="rsw-sub">
-        <p className="rsw-legend text-muted xs" aria-label="What the icons mean">
+      <div className="rw-sub">
+        <p className="rw-legend text-muted xs" aria-label="What the icons mean">
           {LEVELS.map((l) => <span key={l.type}><LevelIcon type={l.type} /> {l.label}</span>)}
           <span><LevelIcon type="task" /> Task</span>
-          {!phone && <span className="rsw-legend-note">A row with things inside it counts them; double-click a cell to edit it.</span>}
+          {!phone && <span className="rw-legend-note">A row with things inside it counts them; double-click a cell to edit it.</span>}
         </p>
-        <p className="rsw-status text-muted xs" role="status">
+        <p className="rw-status text-muted xs" role="status">
           {statusText}
-          {message && <span className={"rsw-msg " + message.tone}> · {message.text}</span>}
+          {message && <span className={"rw-msg " + message.tone}> · {message.text}</span>}
         </p>
       </div>
       {notice}
 
-      <div className={"rsw-main" + (panel && row ? " with-panel" : "")}>
-        <div className="rsw-grid" ref={nav.scroller} onScroll={nav.onScroll} onKeyDown={(e) => {
+      <div className={"rw-main" + (panel && row ? " with-panel" : "")}>
+        <div className="rw-grid" ref={nav.scroller} onScroll={nav.onScroll} onKeyDown={(e) => {
           if (e.key === "F2" && cur && !readOnly && !editing) { e.preventDefault(); setEditing({ key: cur, col: "name" }); return; }
           if (e.key === "Escape" && panel && !editing) { e.preventDefault(); setPanel(false); return; }
           nav.onKey(e);
@@ -820,19 +820,19 @@ export default function RcmStudyWorksheet({
              role="treegrid" aria-label="RCM worksheet" aria-rowcount={list.length + 1} aria-colcount={cols.length + 1}
              aria-multiselectable="false">
           {!phone && (
-            <div className="rsw-head" role="row" aria-rowindex={1} style={{ width: total, height: HEAD_H }}>
+            <div className="rw-head" role="row" aria-rowindex={1} style={{ width: total, height: HEAD_H }}>
               {[NAME_COLUMN, ...cols].map((col) => {
                 const sorted = sort?.col === col.id;
                 return (
-                  <div key={col.id} role="columnheader" className={"rsw-h" + (col.id === "name" ? " rsw-name" : "") + (col.align === "num" ? " num" : "")}
+                  <div key={col.id} role="columnheader" className={"rw-h" + (col.id === "name" ? " rw-name" : "") + (col.align === "num" ? " num" : "")}
                        style={{ width: widths[col.id] }}
                        aria-sort={sorted ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
-                    <button type="button" className="rsw-hs" onClick={() => onHeaderSort(col.id)}
+                    <button type="button" className="rw-hs" onClick={() => onHeaderSort(col.id)}
                             title={`${col.title ? `${col.title}. ` : ""}Sort by ${col.label.toLowerCase()} within each level`}>
-                      {col.label}{col.sum ? <span className="rsw-sig" aria-hidden="true"> Σ</span> : null}
+                      {col.label}{col.sum ? <span className="rw-sig" aria-hidden="true"> Σ</span> : null}
                       {sorted && <span aria-hidden="true">{sort.dir === 1 ? " ▲" : " ▼"}</span>}
                     </button>
-                    <span className="rsw-rz" role="separator" aria-orientation="vertical" tabIndex={0}
+                    <span className="rw-rz" role="separator" aria-orientation="vertical" tabIndex={0}
                           aria-label={`Resize ${col.label}`} aria-valuenow={widths[col.id]} aria-valuemin={60} aria-valuemax={640}
                           onPointerDown={startResize(col.id)} onDoubleClick={() => resetWidth(col.id)}
                           onKeyDown={(e) => {
@@ -845,12 +845,12 @@ export default function RcmStudyWorksheet({
                   </div>
                 );
               })}
-              <div className="rsw-h rsw-fill" aria-hidden="true" />
+              <div className="rw-h rw-fill" aria-hidden="true" />
             </div>
           )}
           {nav.pins.length > 0 && (
-            <div className="rsw-pins" style={{ top: phone ? 0 : HEAD_H }}>
-              <div className="rsw-pins-in">
+            <div className="rw-pins" style={{ top: phone ? 0 : HEAD_H }}>
+              <div className="rw-pins-in">
                 {nav.pins.map((k) => (
                   <Row key={k} {...rowProps(k)} v={list[index.get(k)]} i={index.get(k)} height={H}
                        open={shownOpen.has(k)} focused={k === cur} pinned editing={null}
@@ -859,7 +859,7 @@ export default function RcmStudyWorksheet({
               </div>
             </div>
           )}
-          <div className="rsw-body" style={{ height: list.length * H, width: phone ? undefined : total }}>
+          <div className="rw-body" style={{ height: list.length * H, width: phone ? undefined : total }}>
             {nav.drawn.map((i) => {
               const v = list[i];
               return (
@@ -871,11 +871,11 @@ export default function RcmStudyWorksheet({
           </div>
           {!list.length && (
             filter ? (
-              <EmptyState inline as="div" className="rsw-norows">
+              <EmptyState inline as="div" className="rw-norows">
                 Nothing matches. <button type="button" className="link" onClick={() => { setQuery(""); setChips([]); }}>Clear filters</button>
               </EmptyState>
             ) : (
-              <EmptyState card={false} className="rsw-norows" title="No functions yet"
+              <EmptyState card={false} className="rw-norows" title="No functions yet"
                           body="Start with a function: what the system must do, ideally with a performance standard."
                           actions={readOnly ? [] : [{ id: "add-function", label: "Add function", primary: true, onSelect: () => add(null) }]} />
             )

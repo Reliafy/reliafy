@@ -122,13 +122,9 @@
       "n": 1,
       "why": "RBD production: the capacity grid's column-header row."
     },
-    "components/RcmStudyWorksheet.css": {
-      "n": 9,
-      "why": "RCM study worksheet grid: toolbar icon button, chip count, column header, dimmed rows, row icons, blank-name placeholder, stale check, details field label, Markdown blockquote."
-    },
     "components/RcmWorksheet.css": {
-      "n": 23,
-      "why": "RCM worksheet grid: toolbar icon button, chip count, column header, dimmed rows, row/task/list icons and the notes mark, close button, stale check, +N tasks, blank and empty placeholders, input placeholder, evidence label, Markdown blockquote, dropped input, chip-row sublabel. The rim-before headings and rw-sl are left for role 8 (the way up is ui/Breadcrumbs now)."
+      "n": 20,
+      "why": "Both RCM worksheets (the Explorer's RCM tab and the RCM study page): toolbar icon button, chip count, column header, dimmed rows, row/task/list icons and the notes mark, close button, stale check, +N tasks, blank and empty placeholders, input placeholder, evidence label, the study panel's field label, Markdown blockquote, dropped input, chip-row sublabel. rw-sl is left for role 8 (the way up is ui/Breadcrumbs now)."
     },
     "components/ReadingsTable.css": {
       "n": 3,
