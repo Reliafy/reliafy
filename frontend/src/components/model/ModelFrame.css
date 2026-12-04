@@ -68,6 +68,9 @@
   position: relative;
 }
 .mf-body.mf-single { overflow: auto; }
+/* A result with no tabs (a per-demand model): its card is as tall as what's in it, up to the frame
+   (then it scrolls inside), never stretched into a large empty card. */
+.card.mf-card.mf-single { flex: 0 1 auto; }
 .mf-body > * { min-height: 0; }
 
 /* The fit wizard's result: a frame inside a page, with a height of its own. */
@@ -178,6 +181,10 @@
    to nothing on a laptop screen. */
 .mf-l3-side > .mf-check { flex: none; }
 .mf-l3-side > .mf-check > .mf-check-body { flex: none; }
+/* Except the ranking of other distributions (a long table): it gives way to share the column, its
+   table scrolling inside the card, so the card's edge is never cut by the column's bottom. */
+.mf-l3-side > .mf-check.mf-check-compare { flex: 0 1 auto; min-height: 240px; }
+.mf-l3-side > .mf-check.mf-check-compare > .mf-check-body { flex: 1 1 auto; min-height: 0; }
 .mf-check-foot { flex: none; padding-top: var(--space-1-5); }
 .mf-check-foot .text-muted { margin: 0; }
 

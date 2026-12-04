@@ -19,7 +19,11 @@ Why a greyed control can't be used, said on the page: a short muted line beside 
 
 - `under` puts it on its own line below the control (full width in a row that wraps, or inside a checkbox's label); the default sits beside it, in the row the control is in.
 - It's always a `<span>` (`text-muted sm`), so it can sit inside a label or a button. An empty reason renders nothing.
-- `id` and `className` (layout only) as usual.
+- `id` and `className` (layout only) as usual. `title` only where the line is cut short (the whole reason in its tooltip, the Explorer's locked switch); it never replaces the words on the page.
+
+## A missing field stays muted until the user tries to submit
+
+A form that opens with a required field empty (Add task's How often, What's done) says so as this muted reason beside the greyed submit (`Panel.Footer`'s `status`, `FormModal`'s `missing`), never as a red field error at once. The field's own error turns red only once the user tries to submit (Enter in a field: a greyed submit fires nothing, so the form listens for it) or edits that field and leaves it wrong. A field the user broke while editing a saved record is red at once: they made the change.
 
 ## Where else a reason goes
 
