@@ -9,7 +9,7 @@ import { relativeTime } from "../instrument.js";
 import { availabilityText, byText, keptLine, runtimeText, statusChip, viaText } from "../rbdRuns.js";
 import "../components/RbdRuns.css";
 import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
-import { RowLink, rowOpen } from "../components/LibRows.jsx";
+import { RowActions, RowLink, rowOpen } from "../components/LibRows.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox } from "../components/ui/Controls.jsx";
 import SectionToolbar, { ListFilter } from "../components/SectionToolbar.jsx";
@@ -121,6 +121,7 @@ export default function RbdRuns() {
                 <th className="lib-opt">Runtime</th>
                 <th className="lib-opt">Ran by</th>
                 <th><span className="sr-only">Status</span></th>
+                <th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -137,7 +138,7 @@ export default function RbdRuns() {
                         onChange={() => toggle(r.run_id)}
                       />
                     </td>
-                    <td className="text-muted sm" title={r.created_at ? formatDateTime(r.created_at) : ""}>
+                    <td title={r.created_at ? formatDateTime(r.created_at) : ""}>
                       <RowLink to={`/systems/runs/${r.run_id}`} aria-label={`Open the run from ${relativeTime(r.created_at)}`}>{relativeTime(r.created_at)}</RowLink>
                     </td>
                     {!rbdId && <td className="rbd-runs-name">{r.rbd_name || "Unsaved diagram"}</td>}
@@ -151,9 +152,11 @@ export default function RbdRuns() {
                       {byText(r)}
                       <span className="text-muted sm"> · {viaText(r)}</span>
                     </td>
-                    <td className="lib-actions">
+                    <td className="rbd-runs-status">
                       {r.status !== "done" && <Chip tone={chip.tone}>{chip.label}</Chip>}
                     </td>
+                    <RowActions name={`the run from ${relativeTime(r.created_at)}`} to={`/systems/runs/${r.run_id}`}
+                                actions={[r.rbd_id && { id: "diagram", label: "Open the diagram", onSelect: () => navigate(`/systems/b/${r.rbd_id}`) }]} />
                   </tr>
                 );
               })}

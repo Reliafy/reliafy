@@ -7,6 +7,7 @@ import { renderAgentMarkdown } from "../agentMarkdown.js";
 import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import Callout from "./ui/Callout.jsx";
 
 const OPEN_KEY = "reliafy_chat_open";
 const WIDTH_KEY = "reliafy_chat_width";
@@ -279,14 +280,12 @@ export default function ChatPanel() {
           );
         })}
         {pending && (
-          <div className="chat-confirm" role="alertdialog" aria-label={pending.title}>
-            <div className="chat-confirm-title">{pending.title}</div>
-            <p>{pending.body}</p>
-            <div className="actions items-stretch justify-end">
-              <Button variant="secondary" size="sm" onClick={() => answer(false)}>Cancel</Button>
-              <Button size="sm" onClick={() => answer(true)}>{pending.confirmLabel || "Continue"}</Button>
-            </div>
-          </div>
+          <Callout tone="info" role="alertdialog" aria-label={pending.title} title={pending.title} actions={<>
+            <Button variant="secondary" size="sm" onClick={() => answer(false)}>Cancel</Button>
+            <Button size="sm" onClick={() => answer(true)}>{pending.confirmLabel || "Continue"}</Button>
+          </>}>
+            <p className="m-0 wrap-anywhere">{pending.body}</p>
+          </Callout>
         )}
         {busy && !pending && <div className="chat-typing"><span /><span /><span /></div>}
       </div>

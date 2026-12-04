@@ -101,13 +101,13 @@ export default function MaintenanceWorkOrder() {
         </p>
       ))}
       {wo.warranty && (
-        <div className="maint-ask">
-          <p><strong>Under warranty.</strong>{" "}
+        <Callout tone="info" role={null}>
+          <p className="m-0"><strong>Under warranty.</strong>{" "}
             {wo.warranty.item && <Link to={`/asset-register/items/${wo.warranty.item.id}`}>{wo.warranty.item.name}</Link>}
             {" "}was in warranty when this was raised (until {fmtDate(wo.warranty.ends_on)}). Check the warranty before paying for the work.</p>
-          {wo.warranty.coverage && <p className="text-muted">Covers: {wo.warranty.coverage}</p>}
-          {wo.warranty.terms && <p className="text-muted" style={{ whiteSpace: "pre-wrap" }}>{wo.warranty.terms}</p>}
-        </div>
+          {wo.warranty.coverage && <p className="m-0">Covers: {wo.warranty.coverage}</p>}
+          {wo.warranty.terms && <p className="m-0" style={{ whiteSpace: "pre-wrap" }}>{wo.warranty.terms}</p>}
+        </Callout>
       )}
       {!["closed", "cancelled"].includes(wo.status) && (
         <Panel.Section label="Status">
@@ -120,7 +120,7 @@ export default function MaintenanceWorkOrder() {
             </label>
             <span className="text-muted">{wo.assignee ? `Assigned to ${wo.assignee}` : "Not assigned"}
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
-            <Button variant="link" size="sm" onClick={() => setModal("edit")}>Change</Button>
+            <Button variant="link" size="sm" className="quiet" onClick={() => setModal("edit")}>Change</Button>
           </div>
         </Panel.Section>
       )}

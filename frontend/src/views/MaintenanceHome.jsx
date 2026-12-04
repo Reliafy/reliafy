@@ -49,7 +49,7 @@ export function TimeZoneNudge({ zone, onSet }) {
       <button type="button" className="secondary sm" onClick={use} disabled={busy}>
         {busy ? "Saving…" : `Use ${place}`}
       </button>{" "}
-      <Link to={team ? "/team" : "/settings"}>Choose another time zone</Link>
+      <Link className="link quiet" to={team ? "/team" : "/settings"}>Choose another time zone</Link>
       {failed && <span className="field-error" role="alert"> {failed}</span>}
     </div>
   );

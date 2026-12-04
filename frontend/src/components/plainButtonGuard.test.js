@@ -21,7 +21,6 @@ const BASELINE = {
   "components/DatasetPicker.css": 1,
   "components/FmeaPanels.css": 1,
   "components/GlobalSearch.css": 1,
-  "components/HomePanel.css": 1,
   "components/ListSearch.css": 1,
   "components/Panel.css": 2,
   "components/RcmPositionPanel.css": 1,

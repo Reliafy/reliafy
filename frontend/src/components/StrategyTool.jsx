@@ -38,7 +38,7 @@ export function SavedOfKind({ kind, noun }) {
     <Card as="section" className="strategy-saved" aria-labelledby={`saved-${kind}`}>
       <div className="strategy-saved-head cluster items-baseline justify-between gap-3">
         <h2 id={`saved-${kind}`}>Saved {noun}</h2>
-        {rows.length > 0 && <Link to={strategyListFor(kind)}>See all {rows.length} →</Link>}
+        {rows.length > 0 && <Link className="link quiet" to={strategyListFor(kind)}>See all {rows.length} →</Link>}
       </div>
       {rows.length === 0 ? (
         <p className="text-muted">None yet. Compute a result and press Save to keep it here and link it as evidence for an RCM decision.</p>
@@ -46,7 +46,7 @@ export function SavedOfKind({ kind, noun }) {
         <ul className="strategy-saved-list">
           {newest.slice(0, SHOWN).map((a) => (
             <li key={a.id}>
-              <Link to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{itemName(a)}</Link>
+              <Link className="link quiet" to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{itemName(a)}</Link>
               {a.is_sample && <Chip>Sample</Chip>}
               {a.headline && <span className="strategy-saved-result text-muted">{a.headline}</span>}
               {!a.is_sample && <span className="text-muted sm">{relativeTime(a.updated_at || a.created_at)}</span>}

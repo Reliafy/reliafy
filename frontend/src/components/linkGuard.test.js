@@ -9,7 +9,10 @@
 //     used to carry its own link look (RETIRED_CONTEXTS);
 //   - when a stylesheet sets `text-decoration` (underline or none) more often than
 //     linkGuard.baseline.json allows for it. That count may only shrink: a new link look
-//     is a new underline rule, so use `link` / `link quiet` instead.
+//     is a new underline rule, so use `link` / `link quiet` instead;
+//   - when the rendered count of underlined stand-alone links allowed by
+//     smoke/links.allow.json (measured by smoke/standalonelinks.spec.js at 1280 px)
+//     rises above the baseline's `standalone`. It may only fall: fix a link, lower both.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -81,6 +84,15 @@ test("underline rules only shrink (linkGuard.baseline.json)", () => {
     if (!files(SRC, ".css").some((f) => rel(f) === name)) over.push(`${name}: gone; remove it from linkGuard.baseline.json`);
   }
   assert.deepEqual(over, []);
+});
+
+test("underlined stand-alone links: the allowed count only falls (smoke/links.allow.json)", () => {
+  const allow = JSON.parse(readFileSync(new URL("../../smoke/links.allow.json", import.meta.url), "utf8")).pages;
+  const total = Object.values(allow).reduce((a, n) => a + n, 0);
+  for (const [page, n] of Object.entries(allow)) assert.ok(Number.isInteger(n) && n > 0, `${page}: a count above 0, or take it out`);
+  assert.ok(Number.isInteger(BASELINE.standalone), "linkGuard.baseline.json: standalone");
+  assert.ok(total <= BASELINE.standalone, `links.allow.json allows ${total} underlined stand-alone links, over the baseline's ${BASELINE.standalone}: mark the link \`link quiet\``);
+  assert.equal(total, BASELINE.standalone, `links.allow.json is down to ${total}: lower linkGuard.baseline.json's standalone to match`);
 });
 
 test("the guard counts underline and none, not line-through", () => {

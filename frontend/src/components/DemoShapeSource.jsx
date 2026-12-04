@@ -86,7 +86,7 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
   if (!picking) {
     return (
       <div className="demo-beta stack items-start">
-        <button type="button" className="link" onClick={() => setPicking(true)}>Use β from a saved model</button>
+        <button type="button" className="link quiet" onClick={() => setPicking(true)}>Use β from a saved model</button>
       </div>
     );
   }

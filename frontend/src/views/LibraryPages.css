@@ -1,5 +1,5 @@
 /* Libraries: the built-in handbooks' pages (LibraryPages.jsx) and the user's own (Libraries.jsx). */
-.lib-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); margin-top: var(--space-6); }
+.lib-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); }
 .lib-source { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .lib-source:hover { border-color: var(--accent); }
 .lib-facts { display: flex; flex-wrap: wrap; gap: var(--space-1-5); margin: 0; }
@@ -17,7 +17,6 @@
 .lib-notes { white-space: pre-wrap; }
 
 /* A covariate source (NSWC-11): its intro, the Navy's statement, and a record's formula and factors. */
-.lib-disclaimer { background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); }
 .lib-formula code { white-space: normal; overflow-wrap: anywhere; }
 
 /* Libraries (Libraries.jsx, PublicLibraryPage.jsx, components/LibraryEntries.jsx): the cards, a
@@ -51,6 +50,11 @@
 .lib-ws li { display: inline-flex; align-items: center; gap: var(--space-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--space-0-5) var(--space-1) var(--space-0-5) var(--space-2); max-width: 100%; }
 .lib-ws code { overflow-wrap: anywhere; }
 .libs-row > input { flex: 1 1 200px; min-width: 0; }
+/* All libraries: each section's cards (or its empty state) sit the section's own gap under its
+   heading, and the workspace ID line a section's gap under the last one. */
+.libs-section > .empty-state.card { margin-top: 0; }
+.libs-section + .libs-section { margin-top: var(--space-4); }
+.libs-ws-line { margin: var(--space-4) 0 0; }
 .lib-builtin-links { margin: 0 0 var(--space-2); }
 .lib-preview-note { margin: 0; }
 

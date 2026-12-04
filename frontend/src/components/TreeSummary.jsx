@@ -434,7 +434,7 @@ function Work({ r, state, today, fullPage, logEvent = null }) {
     <Section title={workOrders ? "Work" : "Maintenance plan"} count={count || null}>
       {body}
       {logEvent && (
-        <button type="button" className="link td-more" disabled={logEvent.disabled}
+        <button type="button" className="link quiet td-more" disabled={logEvent.disabled}
                 onClick={logEvent.onSelect}>
           {logEvent.label}
         </button>
@@ -584,9 +584,9 @@ function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
         <p className="td-life">
           <strong>{name}</strong>{" · "}{inUseWords(link)}{numbers ? ` · ${numbers}` : ""}
           {links.length > 1 ? ` (${formatCount(links.length)} attached, this one in use)` : ""}
-          {open && <> · <button type="button" className="link" onClick={open}>Open in Models</button></>}
-          {add && !add.disabled && <> · <button type="button" className="link" onClick={add.onSelect}>Add another…</button></>}
-          {add && !add.disabled && <> · <button type="button" className="link" onClick={unlink}>Unlink…</button></>}
+          {open && <> · <button type="button" className="link quiet" onClick={open}>Open in Models</button></>}
+          {add && !add.disabled && <> · <button type="button" className="link quiet" onClick={add.onSelect}>Add another…</button></>}
+          {add && !add.disabled && <> · <button type="button" className="link quiet" onClick={unlink}>Unlink…</button></>}
         </p>
       ) : null}
       {link && age ? <p className="text-muted sm m-0">Age now: {age}</p> : null}

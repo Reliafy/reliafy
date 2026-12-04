@@ -1,5 +1,5 @@
 {
-  "note": "Boxes drawn by a class of their own (a 1px solid border, a large radius and padding) outside Card and Panel. It may only shrink. Down from 66 to 47 (December 2026): 16 plain boxes became Card size=\"inner\", 3 rules no component used went.",
+  "note": "Boxes drawn by a class of their own (a 1px solid border, a large radius and padding) outside Card and Panel. It may only shrink. Down from 66 to 47 (December 2026): 16 plain boxes became Card size=\"inner\", 3 rules no component used went. Down to 35 (round two): six toned notes and the RBD band's grey note became Callouts (info or warning), one rule no component used went (chat-approve), the Home start card and its tiles are Cards, Compare's two sides lost their box, the fleet import pane is an inner Card.",
   "boxes": {
     "Floating layers (menus, popovers, a drag ghost, the walkthrough's callout): they sit over the page, with their own shadow and stacking, not boxes in the flow": [
       "components/ColumnFilter.css: .cf-pop",
@@ -10,25 +10,13 @@
       "index.css: .rbd-ccf-list",
       "views/AssetExplorer.css: .rcm-ghost"
     ],
-    "Toned notes (accent, warning or a category colour on the border and fill): a Callout's job (tone info or warning), for that component's next pass": [
-      "index.css: .detail-note",
-      "index.css: .first-run",
+    "Key figures (a label over a big value, in a box of their own): they move onto StatTile with the key-figures job (review round two, job 3), which waits on the tile-width answer; boxing them as inner cards first would be redone there": [
       "index.css: .rbd-design-life",
       "index.css: .rbd-answer",
-      "index.css: .rbd-ccf-impact",
-      "views/LibraryPages.css: .lib-disclaimer",
-      "views/Maintenance.css: .maint-ask",
-      "index.css: .chat-confirm",
-      "index.css: .chat-approve",
-      "index.css: .agent-approve-inline"
+      "index.css: .alt-metric"
     ],
-    "Grey boxes (bg-subtle or bg-canvas fill): a grey panel inside a card, which Card.md rules out; each needs a look at what it is (a Callout, rows, or an inner card) before it moves": [
-      "index.css: .compare-side",
-      "index.css: .rbd-check",
-      "index.css: .rbd-band-note",
-      "index.css: .fleet-import",
-      "index.css: .alt-metric",
-      "index.css: .first-run-start"
+    "A validation result's status box (RbdValidation.jsx): a pass is green, a tone Callout doesn't have (danger, warning, info); it moves when Callout gains a success tone or the check becomes the RBD toolbar's own status line": [
+      "index.css: .rbd-check"
     ],
     "The model frame's chart and check cards: padding sized to fit a chart in a fixed-height tab without page scroll": [
       "components/model/ModelFrame.css: .mf-plot-card",

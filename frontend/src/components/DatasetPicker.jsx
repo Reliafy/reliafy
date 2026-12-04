@@ -10,6 +10,7 @@ import { formatCount } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
+import Card from "./ui/Card.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
@@ -94,13 +95,13 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
           </div>
         )}
       </div>
-      <div className="dsp-pane" aria-live="polite" ref={pane}>
+      <Card size="inner" pad="sm" className="dsp-pane" aria-live="polite" ref={pane}>
         {children || (
           <EmptyState inline className="dsp-pane-note">
             {out.usable > 0 ? empty || "Pick a dataset to see its first rows and how its columns will be read." : null}
           </EmptyState>
         )}
-      </div>
+      </Card>
     </div>
     </div>
   );

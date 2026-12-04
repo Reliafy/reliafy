@@ -14,7 +14,7 @@ export default function PlannedPage({ id }) {
     return (
       <div className="app">
         <SectionHeader title="Not available yet" purpose="This page isn't available." />
-        <p><Link to="/home">Back to Home</Link></p>
+        <p><Link className="link quiet" to="/home">Back to Home</Link></p>
       </div>
     );
   }

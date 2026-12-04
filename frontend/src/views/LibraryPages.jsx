@@ -299,7 +299,7 @@ function CovariateSourceIntro({ source }) {
         load, speed, temperature, pressure, contamination, material and more. Open a component to see its model in words,
         its factors and the handbook’s limits on every input, and try it with your own conditions. In a reliability
         prediction, a mechanical part can take one of these with its conditions.</p>
-      <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {source.disclaimer}</p>
+      <Callout tone="warning" role={null} className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {source.disclaimer}</Callout>
     </Card>
   );
 }
@@ -396,7 +396,7 @@ function CovariateRecord({ rec, d, source }) {
       <Card as="section">
         <CardHeader title="Source and licence" />
         <p>{cite.title}{cite.report ? ` (${cite.report})` : ""}, {cite.table}, p. {cite.page}, {cite.year}.</p>
-        {d.disclaimer && <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {d.disclaimer}</p>}
+        {d.disclaimer && <Callout tone="warning" role={null} className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {d.disclaimer}</Callout>}
         {source?.licence && <p className="text-muted sm wrap-anywhere m-0">{source.licence.name}.</p>}
         {(d.caveats || []).length > 0 && <ul>{d.caveats.filter((c) => c !== d.disclaimer).map((c) => <li key={c}>{c}</li>)}</ul>}
       </Card>
