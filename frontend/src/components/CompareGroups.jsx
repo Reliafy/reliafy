@@ -32,7 +32,7 @@ import Card from "./ui/Card.jsx";
 
 // Groups take the theme's series colours in order.
 const COLORS = COLORWAY;
-const NARROW = "(max-width: 640px)";
+const NARROW = "(max-width: 720px)";
 
 const fmtP = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatDecimals(p, { min: p < 0.01 ? 3 : 2, max: p < 0.01 ? 3 : 2 }));
 

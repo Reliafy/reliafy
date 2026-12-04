@@ -61,7 +61,7 @@
 .rbd-builder.is-full.has-plan { display: flex; flex-direction: column; }
 .rbd-builder.is-full.has-plan .rbd-plan { max-height: 45vh; overflow: auto; flex: none; }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rbd-plan { padding: var(--space-2) var(--space-3) var(--space-1); }
   .rbd-plan-btns { margin-left: 0; }
   .rbd-plan-scroll input, .rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { font-size: var(--fs-16); line-height: var(--lh-16); min-height: var(--control-lg); }

@@ -28,7 +28,7 @@
 .rbd-capacity-row { display: grid; grid-template-columns: 8rem 9rem 2.25rem; gap: var(--space-2); align-items: center; }
 .rbd-capacity-head { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
 .rbd-capacity-row > .ctl { width: 100%; }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .rbd-production-fields { width: 100%; }
   .rbd-production-fields > .field { flex: 1 1 6rem; }
   .rbd-capacity-head,

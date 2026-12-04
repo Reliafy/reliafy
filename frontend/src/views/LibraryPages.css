@@ -31,7 +31,7 @@
 .lib-dl > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-2); }
 .lib-dl dt { color: var(--text-secondary); }
 .lib-dl dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) { .lib-dl > div { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 720px) { .lib-dl > div { grid-template-columns: 1fr; gap: 0; } }
 .lib-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lib-entry { border-top: 1px solid var(--border-subtle); padding: var(--space-2) 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; scroll-margin-top: 72px; }
 .lib-entry:first-child { border-top: 0; }

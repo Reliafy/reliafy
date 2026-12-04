@@ -24,7 +24,7 @@ const DataModelDiagram = lazy(() => import("../components/DataModelDiagram.jsx")
 
 const INTRO = "These are the kinds of things your maintenance graph holds and how they connect. "
   + "The numbers are how many of each you have.";
-const NARROW = "(max-width: 600px)";
+const NARROW = "(max-width: 720px)";
 
 function download(name, href) {
   const a = document.createElement("a");
@@ -128,7 +128,7 @@ function DataModel({ header, live, design }) {
   const highlight = useMemo(() => searchModel(model, query), [model, query]);
   // On a narrow screen the details sit below the diagram or table: bring them into view.
   useEffect(() => {
-    if (!selected || !window.matchMedia?.("(max-width: 960px)").matches) return;
+    if (!selected || !window.matchMedia?.("(max-width: 900px)").matches) return;
     document.querySelector(".dm-details")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   }, [selected]);
   const empty = model.nodes.length === 0;

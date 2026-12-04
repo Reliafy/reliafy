@@ -21,7 +21,7 @@
 .lib-pick-name { font-weight: 600; }
 .lib-pick-detail { display: none; }
 .lib-pick-nomatch { padding: var(--space-6) var(--space-4); }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .overlay.lib-pick-overlay { padding: 0; }
   .modal.lib-pick { max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
   .lib-pick-head { display: none; }

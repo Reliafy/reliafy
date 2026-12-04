@@ -3,6 +3,6 @@
 .rbd-intervals-blocks-label { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
 .rbd-intervals-blocks .chip-btn { min-height: var(--control-md); }
 .rbd-intervals tr.is-fixed td { color: var(--text-secondary); }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .rbd-intervals-blocks .chip-btn { min-height: var(--control-touch); }
 }

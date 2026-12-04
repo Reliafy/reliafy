@@ -25,7 +25,7 @@
 .tm-num input:focus-visible, .tm-change:focus-visible, .tm-edit > .link:focus-visible {
   
 }
-@media (max-width: 480px) {
+@media (max-width: 720px) {
   .tm-sub { margin-left: 0; }
   .tm-field select, .tm-task select, .tm-field .sel-trigger, .tm-task .sel-trigger { width: 100%; }
 }

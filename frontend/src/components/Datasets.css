@@ -119,12 +119,12 @@
 .cg-ref { display: inline-flex; align-items: center; gap: var(--space-1); }
 .cg-ref .sel-trigger { padding: var(--space-0-5) var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   /* Settings, then the answer, on a narrow screen. */
   .cg-panel { flex-direction: column; align-items: stretch; }
   .cg-aside { flex-basis: auto; order: -1; }
 }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .cg-run { min-height: var(--control-touch); }
 }
 
@@ -177,7 +177,7 @@
 .ds-menu-sep { height: 1px; background: var(--border); margin: var(--space-1) var(--space-1-5); }
 .ds-menu .ds-menu-del { color: var(--danger); }
 .ds-units-h { width: 200px; }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .ds-units-h { width: 34%; }
   /* The name gives up its 220px floor, so the ⋯ column stays on screen at 400px. */
   .ds-lib .table td:first-child, .ds-lib .table th:first-child { min-width: 0; }
@@ -203,7 +203,7 @@
 .ds-notation-rule dt, .ds-notation-rule dd { margin: 0; }
 .ds-notation-read { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .ds-notation-summary { font-size: var(--fs-16); line-height: var(--lh-16); }
-@media (max-width: 480px) {
+@media (max-width: 720px) {
   .ds-notation-rule { grid-template-columns: 1fr; gap: 0; }
 }
 

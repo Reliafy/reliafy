@@ -55,7 +55,7 @@
 .rbd-network-controls .sel-trigger { min-width: 150px; }
 .rbd-network .result-summary { margin-bottom: var(--space-3); }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .rbd-network-controls > .field { flex: 1 1 140px; }
   .rbd-network-controls .sel-trigger { min-width: 0; width: 100%; }
 }
@@ -87,7 +87,7 @@
 .rbd-repair-times .table input { width: 7rem; font-variant-numeric: tabular-nums; }
 .rbd-repair-times tr.is-missing > td:first-child { color: var(--warning-text); }
 .rbd-repair-missing { color: var(--warning-text); }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .rbd-repair-avail .rbd-mission-head { flex-wrap: wrap; }
 }
 /* A block's state in a phase, and under a standby block its start chance and dormancy (#990). */

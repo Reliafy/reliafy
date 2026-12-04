@@ -20,7 +20,7 @@
 .cal-now-answer { margin: var(--space-3) 0; }
 .cal-best td { font-weight: 600; }
 
-@media (max-width: 520px) {
+@media (max-width: 720px) {
   .cal-shut > .field, .cal-form .strategy-costs > .field { flex: 1 1 100%; width: 100%; }
   .cal-shut > .field > input.ctl, .cal-form .strategy-costs > .field > input.ctl { width: 100%; }
 }

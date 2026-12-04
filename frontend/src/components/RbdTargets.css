@@ -19,7 +19,7 @@
 .rbd-targets-result .text-muted { margin: 0; }
 .rbd-targets-notes { margin: 0; padding-left: var(--space-4); }
 .rbd-targets .result-summary { margin-top: var(--space-1); }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .rbd-targets-controls .calc-t,
   .rbd-targets-method { min-width: 0; flex: 1 1 100%; }
   .rbd-targets-controls > button { width: 100%; min-height: var(--control-touch); }

@@ -26,9 +26,9 @@ import {
 
 const PlotlyPlot = createPlotlyComponent(Plotly);
 
-const NARROW = "(max-width: 640px)";
+const NARROW = "(max-width: 720px)";
 // Where the download buttons always have a row of their own (index.css, .plot-dl).
-const ROW_ALWAYS = "(max-width: 640px), (hover: none)";
+const ROW_ALWAYS = "(max-width: 720px), (hover: none)";
 // Clear space kept between legend text and the buttons.
 const CORNER_GAP = 6;
 

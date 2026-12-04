@@ -68,7 +68,7 @@
 .op-hist-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); }
 .op-actual { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0; }
 .op-actual p { margin: 0; }
-@media (max-width: 480px) {
+@media (max-width: 720px) {
   .op-pane .op-body { padding: var(--space-3) var(--space-3) var(--space-5); }
   .op-day { grid-template-columns: 5.6em 1fr 3em; }
   .op-name { width: 100%; }

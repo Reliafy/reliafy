@@ -483,7 +483,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 .rim-trigger .rim-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-14); }
 .rim-trow input[type="number"] { width: 6.5rem; flex: 1 1 5rem; }
 .rim-tform-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rim-tacts .link { min-height: 36px; }
 }
 
@@ -583,7 +583,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 .rfs-split li.dropped input { text-decoration: line-through; color: var(--text-secondary); }
 .rfs .rim-tform-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 .rfs .rim-trow { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rfs-list li { flex-wrap: wrap; }
 }
 
@@ -690,7 +690,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
    it and the card takes the focus ring), the icon in line with the text, and
    on a wide panel "name ........ every [ 6 ] [hours]" on one line. */
 .rim-every { display: flex; flex: none; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   /* Two tidy lines: the name, then every + number + unit. */
   .rim-every { flex: 1 1 100%; }
 }
@@ -737,7 +737,7 @@ button.rim-addrow {
 }
 button.rim-addrow:hover:not(:disabled) { border-color: var(--accent); background: transparent; color: var(--accent-text); }
 .decision-modal .task-choice { display: flex; flex-direction: column; gap: var(--space-2); }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rim-cards .rim-tacts .link { min-height: 36px; }
   .rim-line .rim-tevery { white-space: normal; }
 }
@@ -773,7 +773,7 @@ span.rim-tname.rim-r1-body { display: block; }
 .rim-card.rim-one .rim-own { padding-left: 0; }
 .rim-top { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-3); align-items: center; }
 .rim-seg .choice-chip { font-size: var(--fs-13); }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rim-r1 .rim-tacts { flex-basis: 100%; justify-content: flex-end; }
   .rim-every { flex-basis: 100%; }
   .rim-every .ctl-group { flex: 1 1 auto; }
@@ -782,7 +782,7 @@ span.rim-tname.rim-r1-body { display: block; }
 /* "Calculate…" beside a task's "every N unit" (IntervalCalculator.jsx has the dialog's styles). */
 .rim-calc { font-size: var(--fs-13); white-space: nowrap; }
 .rim-tcalc { flex: none; margin-left: var(--space-2); }
-@media (max-width: 480px) { .rim-calc { min-height: 36px; } }
+@media (max-width: 720px) { .rim-calc { min-height: 36px; } }
 
 /* Tasks as the RCM tree's fifth level (Derryn, 9 Nov 2026). A task row's Task cell: how
    often, then its chips; the mode's step 3 lists its tasks as links. How often is shown
@@ -805,7 +805,7 @@ span.rim-tname.rim-r1-body { display: block; }
 .rim-tasklist li { display: flex; align-items: flex-start; gap: var(--space-1-5); min-width: 0; }
 .rim-tasklist li > .rw-ic { flex: none; margin-top: var(--space-1); color: var(--text-secondary); }
 .rim-ivacts { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rim-tasklist .rim-tgo { min-height: 36px; }
 }
 /* A failure mode's steps as one grid, "step | choice" (Derryn, 9 Nov 2026): a fixed left
@@ -835,7 +835,7 @@ span.rim-tname.rim-r1-body { display: block; }
 .task-choice.bare .tc-sublabel { font-size: var(--fs-12); color: var(--text-secondary); }
 .choice-chips.sm { gap: var(--space-1); }
 .choice-chips.sm .choice-chip { min-height: 26px; padding: var(--space-0-5) var(--space-2); font-size: var(--fs-13); }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rw-sg, .rw-sgwrap > .rw-sg { grid-template-columns: minmax(0, 1fr); }
   .rw-sg > .rw-sc { border-top: 0; padding-top: var(--space-0-5); }
   .rw-sg > .rw-sl { padding-bottom: 0; }
@@ -858,7 +858,7 @@ select.rim-kindchip, .sel-trigger.rim-kindchip {
   background: var(--bg-surface); color: inherit; font: inherit; font-size: var(--fs-12); max-width: 100%;
 }
 select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-@media (max-width: 600px) { select.rim-kindchip, .sel-trigger.rim-kindchip { height: var(--control-md); } }
+@media (max-width: 720px) { select.rim-kindchip, .sel-trigger.rim-kindchip { height: var(--control-md); } }
 /* The Tasks row's list (Derryn, 9 Nov 2026): one line per task, columns aligned across the
    tasks (kind · name · how often · chips) through a subgrid; at phone width a block per task. */
 .rim-tasklist {
@@ -922,7 +922,7 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
   .rim-tl-chips { grid-area: chips; justify-content: flex-start; flex-wrap: wrap; }
   .rim-tl-chips:empty { display: none; }
 }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rim-tasklist { display: flex; flex-direction: column; align-items: stretch; }
   .rim-tasklist li {
     display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "name name" "kind when" "chips chips";
@@ -953,7 +953,7 @@ button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
 .rw-servelist li:last-child { border-bottom: 0; }
 .rw-servelist .rw-kgo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .rw-servelist .row-more { margin-left: auto; flex: none; }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rw-servelist li { min-height: 36px; }
 }
 

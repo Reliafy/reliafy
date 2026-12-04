@@ -64,6 +64,6 @@
 .fit-prior-wanting { grid-column: 1 / -1; margin: var(--space-2) 0 0; }
 .fit-prior-out { overflow: visible; padding: 0; }
 .fit2-unit-fixed { align-self: center; }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .fit-prior.fit2-grid.rw-sg { grid-template-columns: minmax(0, 1fr); }
 }
