@@ -21,9 +21,12 @@ import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
 import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../components/MaintenanceParts.jsx";
 import { ImportModal, NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
-  DUE_WINDOWS, ORDER_TABS, createDetail, createLabel, createPlan, daysLate, doneText, dueSearchText, dueWindow, groupDue,
+  DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams,
+  dueSearchText, groupDue,
   inArea, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersSummary, packagePath, splitOpen, workOrderPath,
 } from "../maintenanceOrders.js";
+import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
+import DueHorizon from "../components/DueHorizon.jsx";
 import usePhone from "../usePhone.js";
 import { ORDERS_LABEL } from "../navigation.js";
 import "./Maintenance.css";
@@ -52,7 +55,10 @@ export default function MaintenanceOrders() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = orderTab(params.get("tab"));
-  const horizon = dueWindow(params.get("days"));
+  // How far ahead Due soon looks: the address's, else this viewer's last choice, else 30 days.
+  const [remembered] = useState(() => rememberedHorizon(DUE_HORIZON_KEY));
+  const horizon = dueHorizon(params, remembered);
+  const days = dueDays(horizon);
   const locationId = params.get("location") || "";
 
   const [data, setData] = useState(null);
@@ -71,8 +77,8 @@ export default function MaintenanceOrders() {
   useEffect(() => refresh(), [refresh]);
   useEffect(() => {
     setDue(null);
-    listDueTasks(horizon).then((d) => setDue(d.due || [])).catch((e) => setError(e.message));
-  }, [horizon, data]);
+    listDueTasks(days).then((d) => setDue(d.due || [])).catch((e) => setError(e.message));
+  }, [days, data]);
   useEffect(() => {
     listMaintenanceLocations().then((d) => setLocations(d.locations || [])).catch(() => setLocations([]));
     getMaintenanceSettings().then((s) => setDigest(s.digest)).catch(() => {});
@@ -89,6 +95,16 @@ export default function MaintenanceOrders() {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  // A new horizon: in the address (?days= or ?weeks=) and remembered for Home and Assets.
+  const setHorizon = (h) => {
+    rememberHorizon(DUE_HORIZON_KEY, h);
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(dueHorizonParams(h))) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
     setParams(next, { replace: true });
   };
   const toggleDigest = async (on) => {
@@ -133,7 +149,7 @@ export default function MaintenanceOrders() {
                        onLocation={(v) => setParam("location", v)} navigate={navigate} />
             )}
             {tab === "due" && (
-              <DueTab rows={due} horizon={horizon} onHorizon={(d) => setParam("days", d === 30 ? "" : String(d))}
+              <DueTab rows={due} horizon={horizon} days={days} onHorizon={setHorizon}
                       locations={locations} locationId={locationId} onLocation={(v) => setParam("location", v)}
                       onCreated={refresh} onError={setError} />
             )}
@@ -289,7 +305,7 @@ function ClosedCards({ rows }) {
 }
 
 // Due soon: the tasks coming due in the window, grouped by package, then those in none.
-function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, onCreated, onError }) {
+function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError }) {
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState(null);
@@ -318,8 +334,8 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
     setCreating(true);
     setMade(null);
     try {
-      const out = await generateWorkOrders(horizon, locationId || null);
-      setMade((out.work_orders || []).length);
+      const out = await generateWorkOrders(days, locationId || null);
+      setMade({ n: (out.work_orders || []).length, over: horizonText(horizon) });
       onCreated?.();
     } catch (e) {
       onError?.(e.message);
@@ -328,7 +344,7 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
     }
   };
   return (
-    <Panel.Section title={`Due in the next ${horizon} days${where ? ` in ${where}` : ""}`} headingLevel={2} className="maint-card" aside={<>{plan.total > 0 && (
+    <Panel.Section title={`Due in the next ${horizonText(horizon)}${where ? ` in ${where}` : ""}`} headingLevel={2} className="maint-card" aside={<>{plan.total > 0 && (
           <div className="maint-create">
             <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
             <span className="text-muted">{createDetail(plan)}</span>
@@ -343,7 +359,8 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
       )}
       {made != null && (
         <p className="text-muted" role="status">
-          {made === 0 ? "No new work orders: everything due has one." : `${made} work order${made === 1 ? "" : "s"} created.`}
+          {made.n === 0 ? `No new work orders: everything due in the next ${made.over} has one.`
+            : `${made.n} work order${made.n === 1 ? "" : "s"} created for what's due in the next ${made.over}.`}
         </p>
       )}
       <div className="tablebar section-tablebar maint-filters">
@@ -357,9 +374,7 @@ function DueTab({ rows, horizon, onHorizon, locations, locationId, onLocation, o
             <LocationPicker locations={locations} value={locationId} emptyLabel="Every location" onChange={onLocation} />
           </label>
         )}
-        <Select className="section-type-filter" ariaLabel="Window" value={String(horizon)}
-                onChange={(v) => onHorizon(Number(v))}
-                options={DUE_WINDOWS.map((d) => ({ value: String(d), label: `Next ${d} days` }))} />
+        <DueHorizon value={horizon} onChange={onHorizon} />
         <ListSearch value={query} onChange={setQuery} placeholder="Search what's due…" />
       </div>
       {rows == null ? null : rows.length === 0 ? (

@@ -29,8 +29,11 @@ in the search box to find one by its number, title or what it's on.
 
 ## What's due
 
-**Due soon** lists every scheduled task coming due in the next 7, 30 or 90
-days: the task, what it's on (a position, an item or a location), when it's
+**Due soon** lists every scheduled task coming due within the horizon you
+pick in **Look ahead**: 7, 30 or 90 days in one click, or **Custom** for any
+number of days or weeks up to 366 days. Your choice is remembered on this
+device and used by Home's "Due and at risk" and the Assets list's Due column
+too, and each says the horizon it's showing. Each task shows the task, what it's on (a position, an item or a location), when it's
 due, and its work order if it has one. Tasks in a package are grouped under it;
 the rest come last, under "Not in a package". A task on a position inside
 another says what it sits in ("Pump 3 › Drive motor"), so like tasks can be

@@ -2716,8 +2716,9 @@ export function claimWalkthroughAutoStart(id) {
 // Everything Home shows, in one request: { maintenance, sections, errors }. Each
 // section is what its own list endpoint answers; `errors` names the parts that
 // failed (homeSummary.js turns it into Home's pieces).
-export function getHomeSummary() {
-  return request("/api/home/summary");
+// horizonDays: how far ahead the maintenance overview's "due" looks (the viewer's Horizon choice).
+export function getHomeSummary(horizonDays = 30) {
+  return request(horizonDays === 30 ? "/api/home/summary" : `/api/home/summary?horizon_days=${encodeURIComponent(horizonDays)}`);
 }
 
 export function getWorkspaceChanges({ days = null, since = null } = {}) {
@@ -2901,8 +2902,9 @@ export function undeleteMaintenanceItem(id) {
 }
 
 // The assets: the top-level places with what each holds, and the positions at none.
-export function listMaintenancePlaces() {
-  return request("/api/maintenance/places");
+// horizonDays: how far ahead the Due column looks (the viewer's Horizon choice; 30 by default).
+export function listMaintenancePlaces(horizonDays = 30) {
+  return request(horizonDays === 30 ? "/api/maintenance/places" : `/api/maintenance/places?horizon_days=${encodeURIComponent(horizonDays)}`);
 }
 
 export function createMaintenanceLocation(body) {

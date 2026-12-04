@@ -49,7 +49,7 @@ FAILED = {
 }
 
 
-def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None) -> dict:
+def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days: int = 30) -> dict:
     """Each part's name and how to read it: the endpoint's own handler or payload
     function. ``rcm``: a future of the workspace's RCM (Maintenance.rcm_all), read
     once for the RCM rollup and What changed, which both need all of it."""
@@ -71,7 +71,7 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None) -> dict:
     if maintenance_on:
         # A Maintenance of its own for each part, as two requests would have.
         parts["maintenance_overview"] = lambda: maintenance_router.overview_payload(
-            maintenance_router.maintenance(ctx), tree=False)
+            maintenance_router.maintenance(ctx), tree=False, horizon_days=horizon_days)
         parts["rcm_rollup"] = lambda: maintenance_router.rcm_rollup(
             session, ctx, maintenance_router.maintenance(ctx), rcm=rcm_read())
     return parts
@@ -98,8 +98,10 @@ def _timed(fn, took: dict, name: str):
     return run
 
 
-def build_summary(session, ctx: AccessCtx, took: dict | None = None) -> dict:
-    """``took`` (optional): filled with each part's seconds, for the Server-Timing header."""
+def build_summary(session, ctx: AccessCtx, took: dict | None = None, horizon_days: int = 30) -> dict:
+    """``took`` (optional): filled with each part's seconds, for the Server-Timing header.
+    ``horizon_days``: how far ahead the maintenance overview's ``due`` looks (0–366; the
+    viewer's Horizon choice on Home)."""
     maintenance_on = allowed(ctx.user)
     sections: dict = {}
     errors: dict = {}
@@ -108,7 +110,7 @@ def build_summary(session, ctx: AccessCtx, took: dict | None = None) -> dict:
         # The RCM first, so the parts waiting on it never wait on a free thread.
         rcm = pool.submit(contextvars.copy_context().run, _timed(
             lambda: maintenance_router.maintenance(ctx).rcm_all(shared=True), took, "rcm")) if maintenance_on else None
-        parts = _parts(session, ctx, maintenance_on, rcm)
+        parts = _parts(session, ctx, maintenance_on, rcm, horizon_days)
         # Each part runs in a copy of this request's context, as it would in its own request.
         futures = {name: pool.submit(contextvars.copy_context().run, _timed(fn, took, name))
                    for name, fn in parts.items()}
@@ -122,9 +124,10 @@ def build_summary(session, ctx: AccessCtx, took: dict | None = None) -> dict:
 
 
 @router.get("/summary")
-def home_summary(response: Response, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
+def home_summary(response: Response, horizon_days: int = 30, session=Depends(get_session),
+                 ctx: AccessCtx = Depends(get_access)) -> dict:
     took: dict = {}
-    out = build_summary(session, ctx, took)
+    out = build_summary(session, ctx, took, horizon_days)
     # What each part took (the browser's network panel shows it), for finding the slow one.
     response.headers["Server-Timing"] = ", ".join(
         f"{name.replace('_', '-')};dur={1000 * sec:.0f}" for name, sec in sorted(took.items()))

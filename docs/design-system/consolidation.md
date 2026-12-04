@@ -217,6 +217,24 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Dates:** one date wrapper; a missing date shows "—".
 - **Size:** small.
 
+### 26. Horizons and time windows: `in progress`
+
+- **Use:** `Horizon` (built, December 2026; [`components/Horizon.md`](components/Horizon.md)): any value and a unit the caller offers, presets as shortcuts only, a server's limit said in the control, `{value, unit}` with calendar conversions in `horizon.js`. Rule from Derryn, 2 Dec 2026: every horizon or time window a user picks takes any value and a unit.
+- **Done:** Orders › Due soon and its Create work orders (was a Select of 7, 30 or 90 days, and `?days=` was forced back to them), Home's "Due and at risk" (was fixed at 30 days) and the Assets list's Due column (was fixed at 30 days): one remembered choice through `DueHorizon`, any number of days or weeks up to the server's 366.
+- **Already editable, to move onto `Horizon` for one look:** the Forecasts tool's "Next" (`ForecastTool.jsx`, `quickForecast.js`, a `QuantityInput` with units), a mission's length (`MissionSetup`), the fleet forecast page's horizon.
+- **Still to move:**
+  - the RBD calculator's "Out to" (`RbdCalculator.jsx`: inline presets plus Custom, a bare number box with the unit as loose text) and what depends on it; kept out of the first PR because other work was touching the file;
+  - the RBD cost horizons (5, 10 or 20 years) and the ownership horizon;
+  - the risk horizons (30, 90 or 365 days: `joint.py`, `class_fleet.py`, `PositionRisk.jsx`, `RiskTable.jsx`, `assetTree.js`);
+  - the time-to-limit horizons;
+  - calendar replacement's 12 months (the backend takes `horizon_months` 1–60; the app never sends it);
+  - the Explorer forecast (no years unit) and the class `ForecastCard` (`MaintenanceLists.jsx`: months, quarters or years only, no days or weeks);
+  - the lookbacks of What changed and Failure ranking;
+  - class economics (years only);
+  - the daily digest's 14 days (waiting on a decision);
+  - the model calculators' times and their unit conversion (waiting on a decision).
+- **Size:** medium.
+
 ## Already one way: `done`
 
 - **Tabs:** `Tabs` (`HeaderTabs` wraps it), guarded by `guardTabs.test.js`.

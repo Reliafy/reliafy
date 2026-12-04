@@ -5583,6 +5583,15 @@ select:disabled {
   padding-top: 0;
 }
 
+/* "Due and at risk": how far ahead it looks (DueHorizon), above its figures. */
+.wc-card > .home-horizon {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.wc-card > .home-horizon + .home-figures {
+  padding-top: var(--space-2);
+}
+
 .home-figure-n {
   color: var(--text);
   font-size: var(--fs-16);
