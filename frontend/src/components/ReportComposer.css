@@ -78,7 +78,7 @@
   max-height: 260px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 .rc-pick {
   display: flex;

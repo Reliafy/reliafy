@@ -49,16 +49,13 @@ function Part({ p, onApprove, approvable }) {
   // thread. Actionable only on the latest turn; otherwise it shows as resolved.
   if (p.type === "approval")
     return (
-      <div className="agent-approve-inline">
-        <div className="agent-approve-msg">
-          Ready to build{p.summary ? <> — <strong>{p.summary}</strong></> : ""}. Approve to proceed?
-        </div>
-        {approvable ? (
-          <button className="chat-approve-btn" onClick={onApprove}>✓ Approve &amp; build</button>
-        ) : (
-          <span className="agent-approve-done text-muted sm">Approval requested</span>
-        )}
-      </div>
+      <Callout tone="info" role={null} actions={approvable ? (
+        <button className="chat-approve-btn" onClick={onApprove}>✓ Approve &amp; build</button>
+      ) : (
+        <span className="agent-approve-done text-muted sm">Approval requested</span>
+      )}>
+        Ready to build{p.summary ? <> — <strong>{p.summary}</strong></> : ""}. Approve to proceed?
+      </Callout>
     );
   if (p.type === "text")
     return p.text ? (

@@ -376,17 +376,17 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   return (
     <div className="calc">
       {result.ccf && result.ccf.groups?.length > 0 && (
-        <div className="rbd-ccf-impact">
-          <span>Common cause cuts system reliability at the design point from</span>
-          <span className="drop">{formatPercentDecimals(result.ccf.reliability_without, { decimals: 1 })}</span>
-          <span>to</span>
-          <span className="drop">{formatPercentDecimals(result.ccf.reliability_with, { decimals: 1 })}</span>
-          <span className="text-muted m-0">
+        <Callout tone="warning" role={null} className="rbd-ccf-impact">
+          <span>Common cause cuts system reliability at the design point from</span>{" "}
+          <span className="drop">{formatPercentDecimals(result.ccf.reliability_without, { decimals: 1 })}</span>{" "}
+          <span>to</span>{" "}
+          <span className="drop">{formatPercentDecimals(result.ccf.reliability_with, { decimals: 1 })}</span>{" "}
+          <span>
             ({result.ccf.groups.map((g) => (g.shocks
               ? `${g.members.join(" & ")} shocks once every ${formatNumber(1 / g.shocks.rate, { sig: 4 })}${unit ? ` ${unitInText(unit)}` : ""}`
               : `${g.members.join(" & ")} ${g.alpha?.length ? `α ${g.alpha.map((a) => formatNumber(a, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`)).join("; ")}, at t={formatNumber(result.ccf.time, { sig: 4 })}{unit ? ` ${unitInText(unit)}` : ""})
           </span>
-        </div>
+        </Callout>
       )}
       {(result.warnings || []).filter((w) => t == null || t === "" || !heldBesideAnswer(w, result)).map((w) => (
         <p className="text-muted" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>

@@ -1,4 +1,4 @@
-// The type scale as the main pages render it (docs/design-system/README.md, Type): of the
+// The type scale as the main pages (and the API docs) render it (docs/design-system/README.md, Type): of the
 // characters on screen at 1280 px, the share drawn at a scale pair (a size from tokens.json's
 // fontSize with its own line height, fs-N/lh-N) may only rise. The floor is in
 // typescale.floor.json; raise it when a change lifts the share (the test notes the new
@@ -6,6 +6,9 @@
 import { readFileSync } from "node:fs";
 import { test, expect, open } from "./health.js";
 import { mainPages } from "./mainPages.js";
+
+// The API docs pages too (public, long reference text), which the phone check doesn't open.
+const API_DOCS = ["", "/authentication", "/cli", "/examples", "/files", "/mcp", "/python", "/tools", "/v1-routes"];
 
 const FLOOR = JSON.parse(readFileSync(new URL("./typescale.floor.json", import.meta.url), "utf8")).floor;
 const TOKENS = JSON.parse(readFileSync(new URL("../../docs/design-system/tokens.json", import.meta.url), "utf8"));
@@ -35,6 +38,7 @@ function count() {
 test("type scale: the share of text on a scale pair may only rise", async ({ page, request }) => {
   test.setTimeout(600_000);
   const pages = await mainPages(request);
+  for (const p of API_DOCS) pages[`apiDocs${p.replace("/", "-")}`] = `/api-docs${p}`;
   const scale = new Set(SCALE);
   let total = 0;
   let on = 0;

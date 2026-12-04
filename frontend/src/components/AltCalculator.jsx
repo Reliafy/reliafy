@@ -307,7 +307,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             </PlotCard>
           </>
         ) : (
-          <EmptyState className="alt-calc-before" body={<>Enter your use stress on the right and press{" "}
+          <EmptyState card={false} className="alt-calc-before" body={<>Enter your use stress on the right and press{" "}
               <button type="button" className="link" onClick={run} disabled={busy}>Compute at use level</button>:
               the life, the B-lives and the reliability there, with their bounds.</>} />
         )}

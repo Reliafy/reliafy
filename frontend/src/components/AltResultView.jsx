@@ -77,10 +77,10 @@ export default function AltResultView({ results, modelId = null, name = null, da
   const ranked = (r.selection?.candidates?.length || 0) > 1;
   const notices = [
     ranked && tab !== "diag" && (
-      <div className="detail-note" key="best">
+      <Callout tone="info" role={null} className="m-0" key="best">
         Chosen by Best fit: <b>{r.life_model} · {r.distribution}</b> scored lowest of {r.selection.candidates.length}.{" "}
         <button type="button" className="link" onClick={() => setTab("diag")}>See the ranking</button>
-      </div>
+      </Callout>
     ),
     ...[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <Callout tone="warning" role={null} className="m-0" key={w}>{w}</Callout>),
     r.no_finite_maximum && <NoMaximumNotice key="nfm" notice={r.no_finite_maximum} style={{ margin: 0 }} />,

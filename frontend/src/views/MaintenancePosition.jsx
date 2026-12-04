@@ -625,17 +625,16 @@ function ConnectionsCard({ p, onChanged }) {
         </ul>
       )}
       {p.groups.map((g) => (
-        <div key={g.id} className="maint-ask mt-3">
-          <p><strong>{g.name}</strong>: {g.k} of {g.n} needed{g.mode === "standby" ? ` (${g.standby} standby)` : ""}.
-            {" "}Members: {g.members.map((mm) => mm.name).join(", ")}.
-            {g.mode === "standby" && <> On duty: {g.members.find((mm) => mm.id === g.duty)?.name || "not set"}.</>}</p>
-          <div className="maint-row mt-0">
-            {g.mode === "standby" && g.duty !== p.id && (
-              <button className="secondary" onClick={() => act(() => setGroupDuty(g.id, p.id))}>Put {p.name} on duty</button>
-            )}
-            <button className="secondary" onClick={() => act(() => retireRedundancyGroup(g.id))}>Remove the group</button>
-          </div>
-        </div>
+        <Callout key={g.id} tone="info" role={null} actions={<>
+          {g.mode === "standby" && g.duty !== p.id && (
+            <button className="secondary" onClick={() => act(() => setGroupDuty(g.id, p.id))}>Put {p.name} on duty</button>
+          )}
+          <button className="secondary" onClick={() => act(() => retireRedundancyGroup(g.id))}>Remove the group</button>
+        </>}>
+          <strong>{g.name}</strong>: {g.k} of {g.n} needed{g.mode === "standby" ? ` (${g.standby} standby)` : ""}.
+          {" "}Members: {g.members.map((mm) => mm.name).join(", ")}.
+          {g.mode === "standby" && <> On duty: {g.members.find((mm) => mm.id === g.duty)?.name || "not set"}.</>}
+        </Callout>
       ))}
       {impact && <p className="text-muted mt-3">{impact.summary}
         {impact.downstream.length > 0 && <> ({impact.downstream.map((d) => d.name).join(", ")})</>}</p>}
