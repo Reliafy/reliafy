@@ -9,7 +9,7 @@
 
 import { parseAges } from "./sparesForecast.js";
 import { typedNumber } from "./typedNumber.js";
-import { formatBound, formatCount, formatDecimals, formatNumber } from "./format.js";
+import { expectedTitle, formatBound, formatCount, formatDecimals, formatExpected, formatNumber } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 
 export const RUNNING = [
@@ -223,7 +223,7 @@ export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
   if (fail) {
     const r = rangeOf(t, fmt);
     if (r) tiles.push({ label: "Likely range", value: r });
-    tiles.push({ label: "Failures expected", value: sig(fail.times.expected) });
+    tiles.push({ label: "Failures expected", value: formatExpected(fail.times.expected), title: expectedTitle(fail.times.expected) });
     if (fail.times.probability != null && out.units === 1) {
       tiles.push({ label: "Chance of one or more", value: `${Math.round(fail.times.probability * 100)}%` });
     }

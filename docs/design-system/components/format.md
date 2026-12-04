@@ -12,6 +12,7 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | A count (rows, units, failures) | `formatCount(v)` | 12345 → "12,345" (never rounded) |
 | A value as entered or read (a typed interval, a meter reading, money) | `formatDecimals(v, { max = 3, min = 0 })` | 12345.6 → "12,345.6"; (1234.56, { max: 1 }) → "1,234.6"; (12.5, { min: 2, max: 2 }) → "12.50" |
 | A value someone acts on, never scientific | `formatPlain(v, { sig })` | 2.01e-7 → "0.000000201" |
+| An expected count (failures, outages, repairs over a window) or a chance as a decimal | `formatExpected(v, { sig = 3, approx })`, with `expectedTitle(v)` as the element's `title` | 0.000834 → "0.000834"; 8.3e-6 → "< 0.0001" (title "0.0000083"); 0 → "0"; (3.21, { approx: true }) → "≈ 3.21" |
 | A very small or large constant, for reading | `formatReadable(v)` | "5.16 × 10⁻²⁶" |
 | A fraction as a percentage | `formatPercent(f, { sig = 2 })` | 0.5714 → "57%"; 0.0532 → "5.3%" |
 | A chance near 0 or 100% | `formatChanceSig(f, { sig = 3 })` | 0.99973 → "99.973%" (never rounds up to 100%) |
@@ -19,10 +20,12 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | A chance as a whole percentage | `formatChance(f)` | ">99%", "<1%" |
 | A target as typed | `formatTarget(f)` | 0.995 → "99.5%" |
 | A data cell in a preview table | `formatCell(cell)` | long fractions at four figures; ids untouched |
-| **A range** | `formatRange(lo, hi, fmt)` | (980, 1450) → "980–1,450"; (−5, 3) → "-5 to 3" |
+| **A range** | `formatRange(lo, hi, fmt)` | (980, 1450) → "980–1,450"; (−5, 3) → "-5 to 3"; (0.012341, 0.012349) → "0.01234–0.01235"; (0, 0) → "0"; (1e-12, 8e-6, formatExpected) → "< 0.0001" |
 | **A value with its bound** | `formatBound(value, { lower, upper }, { side, level, unit, form, fmt, credible })` | below |
 
 Missing, `NaN` and infinite values never show raw: the helpers give "—" (or leave the bound out).
+
+**Small figures and ranges.** An expected count is never written in scientific notation or as a "0" that hides a real value: `formatExpected` writes "< 0.0001" under 0.0001, with the exact figure in the title. Two different ends of a range never read the same: with `formatNumber`, `formatPlain` or `formatExpected` as the formatter, `formatRange` and `formatBound`'s two-sided forms add figures (up to 6) until the ends differ, and ends that still read the same are written once ("< 0.0001", or "0" for a range of whole counts from 0 to 0), never "0–0". A formatter of your own (a lambda) isn't widened.
 
 ## Bounds: `formatBound`
 

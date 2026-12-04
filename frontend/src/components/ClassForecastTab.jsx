@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getClassForecast } from "../api.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../format.js";
 import { classForecastGroups, horizonText, scopedForecast } from "../maintenanceForecast.js";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -68,7 +68,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
   const horizon = f.period ? horizonText(f.periods, f.period) : "";
   const missing = [...f.missing, ...none.map((p) => ({ position: p, reason: "no position class" }))];
   const stats = [
-    f.rows.length > 0 && { label: `Expected failures, next ${horizon}`, value: `≈ ${formatNumber(f.expected, { sig: 3 })}` },
+    f.rows.length > 0 && { label: `Expected failures, next ${horizon}`, value: formatExpected(f.expected, { approx: true }), title: expectedTitle(f.expected) },
     { label: `${name} positions forecast`, value: f.rows.length < count ? `${formatNumber(f.rows.length)} of ${formatNumber(count)}` : formatNumber(count) },
   ];
 
@@ -90,7 +90,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
                   <td className="text-muted sm">{r.label}</td>
                   <td>{r.item?.name || "—"}</td>
                   <td className="num">{formatPercent(r.prob_next_period)}</td>
-                  <td className="num">≈ {formatNumber(r.expected_failures, { sig: 2 })}</td>
+                  <td className="num" title={expectedTitle(r.expected_failures)}>{formatExpected(r.expected_failures, { sig: 2, approx: true })}</td>
                 </tr>
               ))}
             </tbody>

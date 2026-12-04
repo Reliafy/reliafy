@@ -5,7 +5,7 @@
 
 import { fmt, lengthText, pct } from "./explorerMissions.js";
 import { formatDate } from "./dates.js";
-import { formatBound, formatCount, roundSig } from "./format.js";
+import { formatBound, formatCount, formatExpected, roundSig } from "./format.js";
 
 // A mission's clock (Derryn, 23 Nov 2026: "allow a mission to be in operational time as well as
 // calendar time"): operating time (a 10-flight-hour sortie: its length and phases in operating units,
@@ -176,11 +176,12 @@ export function boundText(chance) {
   return chance?.bound_note || "";
 }
 
-// The range beside the card's figure: "1–4 · 90% two-sided"; a 0 to 0 range adds the share of
-// simulated missions with a failure.
+// The range beside the card's figure: "1–4 · 90% two-sided"; a range of 0 (both ends 0: most
+// simulated missions have no failure) is written once and adds the share of simulated missions
+// with a failure, so the range never reads "0–0" beside a figure above 0.
 export function rangeShort(range) {
   if (!range) return "";
-  const r = formatBound(null, { lower: range.lower, upper: range.upper }, { level: range.level, fmt });
+  const r = formatBound(null, { lower: range.lower, upper: range.upper }, { level: range.level, fmt: formatExpected });
   if (Number(range.upper) !== 0) return r;
   const p = Number(range.p_any);
   return `${r} · missions with a failure: ${p > 0 ? pct(p) : `0 of ${formatCount(range.runs || 0)}`}`;

@@ -37,7 +37,7 @@ import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent, formatPercentDecimals, formatTarget, roundSig } from "../format.js";
+import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpected, formatNumber, formatPercent, formatPercentDecimals, formatTarget, roundSig } from "../format.js";
 import { AT_TIME_NOTE, atTimeLabel } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
@@ -1021,7 +1021,7 @@ function AtTimeAnswer({ at, unit, fromNow }) {
             },
             r.expected_failures != null && {
               label: `Failures by ${formatNumber(r.t, { sig: 4 })}${u}`,
-              value: <><b>{formatNumber(r.expected_failures, { sig: 3 })}</b> expected</>,
+              value: <><b title={expectedTitle(r.expected_failures)}>{formatExpected(r.expected_failures)}</b> expected</>,
             },
             r.downtime != null && {
               label: `Downtime by ${formatNumber(r.t, { sig: 4 })}${u}`,
@@ -1179,7 +1179,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         // Out to the horizon: what the window holds besides its average (exact, so no range).
         horizonOn && exact.expected_failures != null && {
           label: `Failures ${over}`,
-          value: <><b>{formatNumber(exact.expected_failures, { sig: 3 })}</b> expected</>,
+          value: <><b title={expectedTitle(exact.expected_failures)}>{formatExpected(exact.expected_failures)}</b> expected</>,
         },
         // The chance of no stoppage at all (#936): exact where the structure allows, else why only the simulation gives it.
         horizonOn && noStop?.status === "ok" && {
@@ -1259,8 +1259,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     },
     fromNow && { label: "Lowest A(t)", value: pctOf(exact.availability_min) },
     noStop?.status === "ok" && { label: `Chance of no stoppage (${fromNow ? "next" : "first"} ${span})`, value: pctOf(noStop.value) },
-    { label: "Expected failures", value: formatNumber(exact.expected_failures) },
-    { label: "Expected outages", value: formatNumber(exact.expected_outages) },
+    { label: "Expected failures", value: formatExpected(exact.expected_failures), title: expectedTitle(exact.expected_failures) },
+    { label: "Expected outages", value: formatExpected(exact.expected_outages), title: expectedTitle(exact.expected_outages) },
     { label: "Expected downtime", value: `${formatNumber(exact.downtime)}${u}` },
     exact.cost && { label: "Expected cost", value: formatNumber(exact.cost.mean) },
   ].filter(Boolean) : [];

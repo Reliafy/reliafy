@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getClassForecasts, getPositionClasses } from "../api.js";
 import { useRoles } from "../RolesProvider.jsx";
-import { formatNumber } from "../format.js";
+import { formatExpected } from "../format.js";
 import { EXPLORER_PARTS_CLASSES_TABS, tabPlace } from "../explorerTabs.js";
 import { classesPath } from "../redirects.js";
 import Loading from "./ui/Loading.jsx";
@@ -69,7 +69,7 @@ export default function ClassForecastList() {
     if (!f) return <Loading inline label="Working it out…" />;
     if (f.error) return <span className="text-muted sm">Couldn't work it out: open it to see why</span>;
     if (!f.n_forecast) return <span className="text-muted sm">{f.headline}</span>;
-    return `≈ ${formatNumber(f.expected)} in 12 months`;
+    return `${formatExpected(f.expected, { approx: true })} in 12 months`;
   };
 
   return (

@@ -8,7 +8,7 @@ A result's key figures, first: at most four labelled tiles (`StatTile`), then (o
 
 ## Props
 
-- `stats` — `[{label, value, hint?, tone?}]`, at most 4, each a `StatTile` (see `StatTile.md`); values formatted by the caller (`formatNumber`, `formatPercent`, `formatBound`). Label the quantity, not the decision: "Optimal replacement age: 4,340 h", "Cost rate vs run to failure: −59%", "Shape β: 1.8 (90%: 1.2–2.6)".
+- `stats` — `[{label, value, hint?, tone?, title?}]`, at most 4, each a `StatTile` (see `StatTile.md`); values formatted by the caller (`formatNumber`, `formatPercent`, `formatBound`; an expected count or a chance as a decimal through `formatExpected`, with `title: expectedTitle(v)`). Label the quantity, not the decision: "Optimal replacement age: 4,340 h", "Cost rate vs run to failure: −59%", "Shape β: 1.8 (90%: 1.2–2.6)".
 - A factual state is a tile too, written as a label, not advice: "Minimum cost rate: Run to failure", never "You shouldn't replace". A test against a target the user set may carry a tile `tone` ("Target 99%: Not met" with ✕).
 - `tone` — "neutral" (default) | "caveat". Caveat when the note says whether the method holds (few failures, the fit didn't converge, bounds unavailable, placeholder lives, an input problem): the note then shows as a warning `Callout`.
 - children — an optional short note under the tiles: the method, assumptions or basis ("Ranges are 90% two-sided"), or the caveat. Never a reading of the outcome.
