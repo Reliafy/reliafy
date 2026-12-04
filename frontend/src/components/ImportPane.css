@@ -25,7 +25,7 @@
 
 /* A phone: the pane scrolls as one (TablePane.css), the footer at its foot, buttons full width. */
 .table-pane-phone.import-pane .import-pane-body { overflow: visible; flex: 1 0 auto; }
-.table-pane-phone .import-pane-foot { padding: var(--space-2) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+.table-pane-phone .import-pane-foot { padding: var(--space-2) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); }
 .table-pane-phone .import-pane-btns { flex: 1 1 100%; }
 .table-pane-phone .import-pane-btns > button { flex: 1 1 auto; min-height: 44px; }
 .table-pane-phone .import-pane-btns > button:last-child { flex: 1 1 100%; }
