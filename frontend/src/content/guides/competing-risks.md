@@ -86,11 +86,10 @@ mode, the same share on every tab), the share of units that failed from it
 | Seal leak | 21% | 13%–29% |
 | Impeller damage | 8.7% | 4.1%–15% |
 
-The reading under it says it in words: *Bearing wear causes 58% of failures by
-5,000 hours … Seal leak leads early; bearing wear overtakes it at about 2,810
-hours.* That's the practical point. Early in life, seal leaks are the problem
-to fix. Later, bearing wear takes over, and that's what a replacement interval
-should target.
+When the mode with the highest chance changes over time, **Highest chance by
+mode** under it says where: *Seal leak to 2,810 hours, then bearing wear*. In
+this sample, early in life seal leaks are the larger share; later, bearing wear
+takes over, which is the mode a replacement interval would target.
 
 ### Ask the model a question
 
@@ -98,8 +97,8 @@ The **Calculator** tab reads the same curves at any time you choose. **Chance
 by a time** gives each mode's chance of failing by then, with its 90% band, and
 the chance from any mode. **Time to a chance** turns it round: pick a mode (or
 **Any mode**) and a share of units, and it gives the time by which that share
-has failed, with the time we're 90% sure it's at least (a life, so the bound
-is one-sided, as for a B-life). If the curve never gets that high within the
+has failed, with its 90% one-sided lower bound (a life, so the bound is
+one-sided, as for a B-life). If the curve never gets that high within the
 data, it says how far it gets by the last time in the data instead.
 
 ### Life if a mode were eliminated
@@ -156,7 +155,7 @@ two regressions by mode:
   take.
 
 The result gains an **Effects** tab: each mode's ratio on a chart with its 90%
-interval, and each effect in words. The **Data** tab lists every coefficient with
+interval, and each effect listed with its interval and p-value. The **Data** tab lists every coefficient with
 its p-value. With `duty_pct` as the covariate, the sample gives:
 
 > Each +1 in duty_pct multiplies the bearing wear failure rate by 1.14.

@@ -205,7 +205,7 @@ test("each chance of failing carries its 90% upper bound, or the table says why 
   assert.equal(riskUpperText(0.99995), "≤ 100%");
   assert.equal(medianLowerText({ median_remaining: 10.9, median_lower: 6.6 }, "Days"), "≥ 6.6 days");
   assert.equal(medianLowerText({ median_remaining: null, median_reached: false, median_lower: 6.6 }), "");
-  assert.match(riskBoundNote([{ risk: [0.2, 0.6], risk_upper: [0.3, 0.8] }]), /90% upper bound.*at most/);
+  assert.match(riskBoundNote([{ risk: [0.2, 0.6], risk_upper: [0.3, 0.8] }]), /90% one-sided upper bound/);
   assert.match(riskBoundNote([{ risk: [0.2, 0.6] }]), /^No 90% bounds.*saved before.*Fit a new model/);
   assert.equal(riskBoundNote([]), "");
 });

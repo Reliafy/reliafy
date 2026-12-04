@@ -185,8 +185,8 @@ observation — the honest MTBF for a repairable system, which is a *current*
 rate rather than a lifetime average. For a growth test it also gives the
 **demonstrated MTBF** as a 90% lower bound ("MTBF ≥ X at 90%"), using Crow's
 exact bounds from MIL-HDBK-189C when the test design allows (a constant-rate HPP
-uses exact chi-square bounds). Below them, the
-evidence in words, with what β means.
+uses exact chi-square bounds). Below them, the growth shape β with its 90%
+range.
 
 When the data names each failure's cause, the switch under the chart changes
 **All failures** to **By cause**: the MCF of each cause, with the 90% band of the
@@ -197,8 +197,7 @@ coming faster while the rest are steady.
 faults **left** after the test and the number **expected in all**, each with
 its 90% two-sided range, how many were **found**, and the testing that would
 find **95% of all faults** (its 90% two-sided range from the fit's
-uncertainty). The words under it say the same, the answer first: "About 3.02
-faults are left (1 to 9.1, 90% two-sided), of 48 expected in all". The
+uncertainty). The
 **Now** card gives the failure rate at the end of the test; the
 **Calculator**'s window gives the failures to expect over more testing (for
 example from 400 to 600 hours). The range on the faults left is a Wald
@@ -206,17 +205,17 @@ range: with few faults found, or little of the levelling off seen yet, its
 upper end is too low. Musa-Okumoto shows no Faults card, and says why.
 
 **Effects** (covariate models only) gives each covariate's effect as a rate
-ratio, charted with its 90% interval and in words: "at site Inland, failures
-come about 2.2× as often as at Coastal". A text covariate is compared with the
+ratio, charted with its 90% interval and listed: *site Inland: failure rate
+ratio 2.2 (1.37 to 3.4, 90% two-sided)* means failures come about 2.2× as often
+as at the reference level. A text covariate is compared with the
 level most systems have; an interval that includes 1 means the data can't rule
 out no effect.
 
-**Imperfect repair** leads with the repair effectiveness in words — "each repair
-restores about 79% of the age gained since the last repair", with 100% as good
-as new and 0% as bad as old — and its 90% range. The wording follows that range:
-"as bad as old" or "as good as new" only when the range reaches it, "partial
-repair" when it rules both out, and "can't rule out as bad as old" when the range
-reaches it but the estimate is well inside. The restoration factor q is shown too
+**Imperfect repair** shows the repair effectiveness in its **Each repair** card —
+the share of the age gained since the last repair that a repair restores, about
+79% in the sample — with 100% as good as new and 0% as bad as old, and its 90%
+range; where the range reaches either end, the card names it. A range that rules
+out both ends points to partial repair; reading it is your call. The restoration factor q is shown too
 (restores 52% means q = 0.48), the number a repairable block's repair quality
 takes.
 
@@ -234,11 +233,14 @@ The **Diagnostics** tab holds the checks, each titled with its question:
 - **Do the failure times follow the model?** A **Cramér-von Mises** test of the
   fitted model against the event times.
 - **Does any system fail more than the model expects?** Each system's failures
-  against what the model expects over its own window: the counts and the
-  chance of that many or more. It doesn't say whether any system stands out;
+  against what the model expects over its own window: the counts, the
+  chance of that many or more (a p-value for one system), and the 5% level
+  divided by the number of systems (Bonferroni), since the largest excess is
+  picked from all of them. It doesn't say whether any system stands out;
   that's your call.
 - **Is repair as good as new, or as bad as old?** (imperfect repair) The repair
-  test.
+  test: a likelihood-ratio test of the fit against each, with its p-value and
+  whether it is ruled out at the 10% level.
 
 Beside them are the **fit statistics** (AIC, BIC, log-likelihood), to compare
 with another model fitted to the same data. **Data** lists what the model was

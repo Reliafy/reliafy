@@ -317,7 +317,11 @@ function UnitNow({ body, unit }) {
       {error && <Callout tone="danger">{error}</Callout>}
       {out && (
         <>
-          <p className="cal-now-answer"><b>{out.recommendation}</b></p>
+          {/* Labelled figures, not the server's recommendation sentence: the lowest-cost row is marked below. */}
+          <p className="cal-now-answer">
+            Lowest net cost: <b>{out.best?.label || "—"}</b>
+            {out.replace_from_age != null && <> · replace now once older than <b>{formatNumber(out.replace_from_age)}{u ? ` ${u}` : ""}</b></>}
+          </p>
           {/* Said before the table: a net cost below the price reads as an error otherwise. */}
           <p className="text-muted" data-testid="cal-now-net-note">
             Net cost = the price (or the failure cost, if it fails first, weighted by that chance), less the value of

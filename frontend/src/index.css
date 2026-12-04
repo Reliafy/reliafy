@@ -2703,18 +2703,11 @@ h1 .chip,
 /* A Bayesian update's words in the parameters panel: four lines, the rest on hover (in full on Model characteristics). */
 .life-bayes { font-size: var(--fs-13); line-height: var(--lh-13); margin: 0 0 var(--space-1-5); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .detail-panel .life-help { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; }
-/* "What do these mean?": the parameters in plain words, folded open under the heading. */
-.life-meanings { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle);
-  font-size: var(--fs-13); line-height: var(--lh-13); }
-.life-meanings dl { margin: 0 0 var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
-.life-meanings dt { font-weight: 600; }
-.life-meanings dd { margin: 0; }
 .detail-panel.life-panel .aside { gap: var(--space-3); }
 /* A repairable model's tabs (RecurrentResultView.jsx, in the model frame):
    cause rows that pick a band, effects in words, the next-failure and
    per-system tables, the window in the calculator, and Plan ahead's tools. */
 .mf-effects-words li.rec-effect-line { display: flex; align-items: flex-start; gap: var(--space-2); }
-.mf-effects-words li.rec-effect-line .chip { flex: none; }
 .rec-stats-dl { margin: 0; display: grid; gap: var(--space-1-5); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rec-stats-dl > div { display: flex; justify-content: space-between; gap: var(--space-4); }
 .rec-stats-dl dt { color: var(--text-secondary); }
@@ -8084,11 +8077,8 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 /* What the fit says, opened from its row in the parameters card. */
 .reading-modal .reading-text { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
 .reading-modal .reading-text b { font-weight: 600; }
-.reading-modal .life-reading-action { display: inline-block; margin-top: var(--space-3); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 500; text-align: left; }
-.reading-modal .life-reading-error { display: block; margin-top: var(--space-1); font-size: var(--fs-12); line-height: var(--lh-12); }
 @media (max-width: 720px) {
   .detail-panel .use-model-btn { min-height: var(--control-touch); }
-  .reading-modal .life-reading-action { min-height: var(--control-touch); }
 }
 
 /* Condition and life (joint models of readings and failures). */
@@ -8435,7 +8425,6 @@ main.content:focus { outline: none; }
 }
 .zero-failure-title { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; margin: 0 0 var(--space-2); }
 .zero-failure-fields { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
-.zero-failure-answer { font-size: var(--fs-16); line-height: var(--lh-16); margin: var(--space-3) 0; }
 
 /* Forecast › Cost · Spares · Hours (ForecastLinks.jsx): a position's visible way to the left
    menu's forecast tool, on the Explorer's Summary and Operations tabs. Wraps on a phone. */

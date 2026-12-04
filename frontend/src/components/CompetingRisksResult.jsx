@@ -22,7 +22,7 @@ import { DATA_INK, referenceShape } from "../plotTheme.js";
 import { modelTabs, resolveTab } from "../modelFrame.js";
 import {
   ANY_MODE, anyAt, bLives, causesAt, effectsByMode, incidenceCsv, incidenceRows, leadSentence, modeSupport, pct,
-  readingAt, timeToChance, widestBand,
+  timeToChance, widestBand,
 } from "../competingRisks.js";
 import { ciPct, levelPct } from "../levels.js";
 import { csvFileName } from "../csv.js";
@@ -62,9 +62,15 @@ function b10Text(life, unit, twoSided = "90%") {
   return `B10 ${at(life.time, unit)}${bound}`;
 }
 
+// Gray's test as a label for the panel row: the smallest p-value over the modes.
+function grayMinP(gray) {
+  const ps = (gray.results || []).map((r) => r.p_value).filter((p) => p != null && Number.isFinite(p));
+  return ps.length ? `Gray's test, smallest p ${Math.min(...ps) < 0.001 ? "" : "= "}${pText(Math.min(...ps))}` : "Gray's test";
+}
+
 // The panel beside the chart: each mode's share of the failures by the
 // horizon, its count and the chance of failing from it by then, the data,
-// the group comparison (in Diagnostics) and the reading.
+// the group comparison (in Diagnostics) and when the highest mode changes.
 function ModesAside({ result, onGroups }) {
   const unit = unitOf(result);
   const when = at(result.horizon, unit);
@@ -72,7 +78,6 @@ function ModesAside({ result, onGroups }) {
   const gray = result.gray;
   const running = result.running || 0;
   const lead = leadSentence(result.leads, unit);
-  const top = causes.reduce((a, b) => ((b.at?.cif || 0) > (a?.at?.cif || 0) ? b : a), null);
   const lives = bLives(result);
   const any = anyAt(result, result.horizon);
   return (
@@ -109,16 +114,18 @@ function ModesAside({ result, onGroups }) {
                { key: "data", label: "Data", value: `${formatNumber(result.failed)} failed${running ? `, ${formatNumber(running)} running` : ""}` },
                gray?.available && {
                  key: "groups", label: `By ${gray.group_column}`, onClick: onGroups,
-                 value: gray.results.some((r) => r.significant) ? "Differs" : "No clear difference",
-                 ariaLabel: `By ${gray.group_column}: ${gray.results.some((r) => r.significant) ? "differs" : "no clear difference"}. Open Diagnostics`,
+                 value: grayMinP(gray),
+                 ariaLabel: `By ${gray.group_column}: ${grayMinP(gray)}. Open Diagnostics`,
                },
              ]}>
         {gray && !gray.available && <p className="text-muted xs cr-note mf-pad">{gray.reason}</p>}
       </Panel>
-      <div className="life-reading">
-        <div className="life-reading-title">{causes.length > 1 && top ? `${cap(top.name)} leads` : "Reading"}</div>
-        <div>{readingAt(result, result.horizon, unit)}{lead ? ` ${lead}` : ""}</div>
-      </div>
+      {lead && (
+        <div className="life-reading">
+          <div className="life-reading-title">Highest chance by mode</div>
+          <div>{lead}</div>
+        </div>
+      )}
       <EliminatedCard result={result} />
     </>
   );
@@ -226,22 +233,21 @@ function EffectsTab({ result, name }) {
       )}
       side={(
         <>
-          <ScrollCard title="In words" sub={reg.model === "Cox" ? "cause-specific Cox" : "Fine-Gray"}>
+          <ScrollCard title="Each effect" sub={reg.model === "Cox" ? "cause-specific Cox" : "Fine-Gray"}>
             <ul className="mf-effects-words">
               {words.flatMap((m) => m.lines.map((l) => (
                 <li key={`${m.mode}|${l.covariate}`}>
                   {l.text}
-                  {l.p != null && <span className="text-muted sm"> p {l.p < 0.001 ? "" : "= "}{pText(l.p)}.</span>}
+                  {l.p != null && <span className="text-muted sm"> · p {l.p < 0.001 ? "" : "= "}{pText(l.p)}</span>}
                 </li>
               )))}
             </ul>
           </ScrollCard>
-          <Panel mode="inline" compact className="mf-flex-none" title="Reading the ratios">
+          <Panel mode="inline" compact className="mf-flex-none" title="The ratios">
             <p className="text-muted sm mf-pad">
               {reg.model === "Cox"
-                ? "A ratio multiplies the failure rate from that mode, among units still running."
-                : "A ratio multiplies the chance of failing from that mode, with the other modes acting."}{" "}
-              Above 1 the mode comes sooner; below 1, later.
+                ? "Cause-specific hazard ratios: on the failure rate from that mode, among units still running."
+                : "Subdistribution hazard ratios: on the chance of failing from that mode, with the other modes acting."}
             </p>
             {failed && <InlineError role={null} className="mf-pad">The fit has no finite maximum: these ratios aren&apos;t estimates.</InlineError>}
           </Panel>
@@ -328,9 +334,9 @@ function CrCalculator({ result, name, state, setState }) {
     if (r?.time != null) {
       if (r.bound === "lower") {
         // A life: 90% one-sided lower bound (the B-life rule).
-        range = r.lower != null ? `we're ${levelPct(r.level)} sure it's at least ${at(r.lower, unit)} (one-sided)` : null;
-      } else if (r.lower != null && r.upper != null) range = `we're ${ciPct(result)} sure it's between ${at(r.lower, unit)} and ${at(r.upper, unit)}`;
-      else if (r.lower != null) range = `we're ${ciPct(result)} sure it's after ${at(r.lower, unit)}; the data can't bound it from above`;
+        range = r.lower != null ? `at least ${at(r.lower, unit)} (${levelPct(r.level)} one-sided)` : null;
+      } else if (r.lower != null && r.upper != null) range = `${at(r.lower, unit)} to ${at(r.upper, unit)} (${ciPct(result)} two-sided)`;
+      else if (r.lower != null) range = `at least ${at(r.lower, unit)} (${ciPct(result)}; no upper bound from these data)`;
     }
     answer = (
       <Card size="inner" pad="sm" className="calc-answer">
@@ -466,12 +472,10 @@ function GrayCheck({ gray, unit }) {
   if (!gray.available) {
     return <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test" verdict={gray.reason} />;
   }
-  const hit = gray.results.some((r) => r.significant);
   return (
     <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test"
-               tone={hit ? undefined : "good"} verdict={gray.sentence}
                footer={`The share of each group's units failing from each mode by ${at(gray.horizon, unit)}; `
-                 + "under 0.05, a mode clearly differs."}>
+                 + "p-values under 0.05 are marked."}>
       <table className="table table-compact table-numbers">
         <thead>
           <tr>
@@ -483,7 +487,7 @@ function GrayCheck({ gray, unit }) {
         <tbody>
           {gray.results.map((r) => (
             <tr key={r.cause} className={r.significant ? "cr-sig" : undefined}>
-              <td>{cap(r.cause)}{r.significant && <span className="sr-only"> (differs)</span>}</td>
+              <td>{cap(r.cause)}{r.significant && <span className="sr-only"> (p under 0.05)</span>}</td>
               {r.by_group.map((b) => <td key={b.group}>{pct(b.cif)}</td>)}
               <td title={r.error || undefined}>{r.error ? "—" : pText(r.p_value)}</td>
             </tr>

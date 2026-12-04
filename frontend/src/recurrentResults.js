@@ -1,6 +1,6 @@
 // Plain-words helpers for a fitted recurrent-event model (#65): parameter
-// names in full, the growth verdict and why, a rate in words, and the
-// model's family. Pure functions, so `node --test` covers them.
+// names in full, the growth shape with its range, a rate with its unit, and
+// the model's family. Labelled numbers only: no reading of the outcome. Pure functions, so `node --test` covers them.
 import { formatBound, formatCount, formatNumber, formatRange } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 
@@ -132,20 +132,13 @@ export const ciText = (ci, sig = 3) => (ci && Number.isFinite(ci[0]) && Number.i
 const withCi = (text, ci, level, fmt = (n) => formatNumber(n, { sig: 3 })) =>
   formatBound(text, { lower: ci?.[0], upper: ci?.[1] }, { level, form: "sentence", fmt });
 
-// What a growth parameter means, without a judgement: which way the failure
-// rate moves as time goes on on either side of its no-trend value.
-const growthMeaning = (r, sym, nul) => (r?.growth_basis?.parameter === "beta" && nul === 0
-  ? `${sym} above 0 means failures come faster as time goes on; below 0, slower.`
-  : `${sym} above ${nul} means failures come faster as time goes on; below ${nul}, slower.`);
-
 // The growth parameter's symbol, as the parameter table names it (Duane's
 // shape is its α).
 const growthSymbol = (r) => (r?.model?.id === "duane" || (familyOf(r) === "regression" && r?.baseline?.id === "duane")
   ? "α" : r?.growth_basis?.symbol || "β");
 
-// The growth shape's evidence and what it means, no verdict (the analyst
-// decides): "β 1.35 (1.02 to 1.8, 90% two-sided). β above 1 means ...". Null when the
-// model has no growth parameter.
+// The growth shape with its range, no reading (what it means is in the guide):
+// "β 1.35 (1.02 to 1.8, 90% two-sided)". Null when the model has no growth parameter.
 export function growthReading(r) {
   const b = r?.growth_basis;
   if (!b || b.estimate == null) return null;
@@ -154,7 +147,7 @@ export function growthReading(r) {
   let what;
   if (b.ci && ciText(b.ci)) what = withCi(`${sym} ${est}`, b.ci, ciLevelOf(r));
   else what = `${sym} ${est}${r.from_params ? " (built from parameters, no range)" : " (this fit gives no range)"}`;
-  return { title: "Shape of the failure rate", text: `${what}. ${growthMeaning(r, sym, b.no_trend)}` };
+  return { title: "Shape of the failure rate", text: what };
 }
 
 // A rate ratio as words for a chip: "×2.2", "×0.85".
@@ -163,26 +156,6 @@ const ratioSig = (v) => (Math.abs(v - 1) < 0.1 ? 3 : 2);
 export const ratioText = (v) => (v == null ? "—" : `×${formatNumber(v, { sig: ratioSig(v) })}`);
 export const ratioCiText = (ci) =>
   ci ? `${formatNumber(ci[0], { sig: ratioSig(ci[0]) })}–${formatNumber(ci[1], { sig: ratioSig(ci[1]) })}` : null;
-
-// A covariate effect carries no good/bad colour: more or fewer failures is for the analyst to judge.
-export const effectTone = () => "neutral";
-
-// The repair-test verdict as a short title.
-// The verdict follows the restoration interval (an end is named only when the
-// interval includes it): "maybe_minimal" is an estimate well inside with the
-// interval reaching as bad as old.
-const REPAIR = {
-  partial: "Partial repair",
-  perfect: "As good as new",
-  minimal: "As bad as old",
-  maybe_minimal: "Partial repair, can't rule out as bad as old",
-  maybe_perfect: "Partial repair, can't rule out as good as new",
-  maximal: "Strongest repair ARI allows",
-  unclear: "Repair quality unclear",
-  renewal: "As good as new",
-  not_renewal: "Not as good as new",
-};
-export const repairTitle = (verdict) => REPAIR[verdict] || "Repair quality";
 
 // A percentage of a fraction, whole numbers: 0.793 → "79%".
 export const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${Math.round(v * 100)}%`);
@@ -426,7 +399,7 @@ export function recurrentAnswer(r, { saved = null } = {}) {
   const add = (p) => p && parts.push(p);
   const fam = familyOf(r);
   if (fam === "renewal") {
-    add(r.repair_test ? repairTitle(r.repair_test.verdict) : r.model?.name);
+    add(r.model?.name);
     const rest = r.restoration;
     if (rest?.effectiveness != null) {
       const verb = r.model?.id === "ari" ? "remove" : "restore";
@@ -465,8 +438,8 @@ export function recurrentAnswer(r, { saved = null } = {}) {
 const pText = (p) => (p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 })}`);
 
 // "Is the failure rate changing?" from the Laplace and MIL-HDBK-189C trend
-// tests (null hypothesis: a constant rate): each test's statistic and p-value,
-// and what a p-value is. No verdict, no tone. { words } or null.
+// tests (null hypothesis: a constant rate): each test's statistic and p-value.
+// No verdict, no tone. { words } or null.
 const TREND_STAT = { laplace: "U", mil_hdbk_189c: "χ²" };
 export function trendCheck(r) {
   const tests = (r?.trend_tests || []).filter((t) => t.p_value != null);
@@ -476,7 +449,7 @@ export function trendCheck(r) {
     return `${t.test} trend test: ${stat}${pText(t.p_value)}`;
   });
   return {
-    words: `${rows.join("; ")}. The p-value is how often a pattern this strong arises by chance when the failure rate is constant.`,
+    words: `${rows.join("; ")}. Null hypothesis: a constant failure rate.`,
   };
 }
 
@@ -521,9 +494,9 @@ export function growingCheck(r) {
   const slope = logSlope(duanePoints(r).observed);
   const minus = (v) => formatNumber(v, { sig: 2 }).replace(/^-/, "−");
   const slopeWords = slope == null ? ""
-    : `The cumulative MTBF ${slope > 0.05 ? "rises" : slope < -0.05 ? "falls" : "is about level"} as time goes on (Duane slope ${minus(slope)}).`;
-  const shape = growthReading(r)?.text || "";
-  const words = [shape, slopeWords].filter(Boolean).join(" ");
+    : `Duane slope: ${minus(slope)}.`;
+  const shape = growthReading(r)?.text;
+  const words = [shape && `${shape}.`, slopeWords].filter(Boolean).join(" ");
   return words ? { words } : null;
 }
 
@@ -532,9 +505,9 @@ export function cvmCheck(r) {
   const c = r?.gof_test;
   if (!c) return null;
   if (c.p_value == null) return { tone: null, words: c.reason || "Not computed for this fit." };
-  return c.adequate
-    ? { tone: "good", words: `Yes: no evidence against the model (${pText(c.p_value)}, ${c.n_boot} bootstrap samples).` }
-    : { tone: "bad", words: `No: the failure times don't follow the model (${pText(c.p_value)}). Try another model.` };
+  // The test's result at its level carries the tone; the words are the numbers only.
+  const boot = c.n_boot ? `, ${c.n_boot} bootstrap samples` : "";
+  return { tone: c.adequate ? "good" : "bad", words: `Cramér-von Mises ${pText(c.p_value)}${boot}.` };
 }
 
 // The chance of ``k`` or more events from a Poisson count with mean ``mu``.
@@ -564,8 +537,8 @@ export function systemsCheck(r) {
   const pw = p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 })}`;
   return {
     rows,
-    words: `Largest excess: ${top.system}, ${what} (${pw}: how often that many or more arise by chance for one system; `
-      + `with ${n} systems to pick from, compare it with ${formatNumber(0.05 / n, { sig: 2 })}).`,
+    words: `Largest excess: ${top.system}, ${what} (${pw}; Bonferroni 5% level for ${n} systems: `
+      + `${formatNumber(0.05 / n, { sig: 2 })}).`,
   };
 }
 
@@ -580,32 +553,13 @@ function withRange(v, ci, level, unit = "") {
   return formatBound(v, { lower: ci?.[0], upper: ci?.[1] }, { level, unit, form: "sentence", fmt: (n) => formatNumber(n, { sig: 3 }) });
 }
 
-// A software growth model's faults in words, the answer first: how many are
-// left of how many in all, how many were found by the end of the test, and
-// the testing that would find 95% of them. { title, text }, or null for a
-// result without ``faults``.
+// A software growth model's faults, when the model has no total number of
+// faults: that factual state (the figures themselves are in the Faults card).
+// { title, text }, or null.
 export function faultsReading(r) {
   const f = r?.faults;
-  if (!f) return null;
-  if (!f.finite) return { title: "Faults left", text: f.reason || "This model has no total number of faults." };
-  const unit = String(r?.unit || "").trim().toLowerCase();
-  const level = f.level ?? r?.ci_level;
-  const each = f.per_system ? " per system" : "";
-  const found = f.per_system ? formatNumber(f.found, { sig: 3 }) : formatNumber(f.found, { sig: 4 });
-  const at = `${formatNumber(f.at, { sig: 4 })}${unit ? ` ${unit}` : ""}`;
-  const parts = [
-    `About ${withCi(`${formatNumber(f.remaining, { sig: 3 })} faults are left${each}`, ciText(f.remaining_ci) ? f.remaining_ci : null, level)}`
-      + `, of ${formatNumber(f.total, { sig: 3 })} expected in all.`,
-    `${found} found${each} by ${at}${f.share_found != null ? ` (${pct(f.share_found)} of the expected total)` : ""}.`,
-  ];
-  const to = f.to_share;
-  if (to?.at != null) {
-    const share = pct(to.share ?? f.share);
-    parts.push(to.reached
-      ? `${share} of all faults were expected to be found by ${withRange(to.at, to.ci, level, unit)}, inside the test.`
-      : `Testing to ${withRange(to.at, to.ci, level, unit)} would find ${share} of all faults: ${formatNumber(to.more, { sig: 3 })}${unit ? ` ${unit}` : ""} more.`);
-  }
-  return { title: "Faults left", text: parts.join(" ") };
+  if (!f || f.finite) return null;
+  return { title: "Faults left", text: f.reason || "This model has no total number of faults." };
 }
 
 // A software growth model's expected failures N(t) and failure rate λ(t) in

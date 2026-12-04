@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   SHARED_SHAPE_NOTE, answerParts, baseLevels, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
-  groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, plainAnswer, ppSummary, ratioSign, resolveTab, termName,
+  groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, termName,
 } from "./modelFrame.js";
 
 const labels = (tabs) => tabs.map((t) => t.label);
@@ -81,9 +81,9 @@ test("the arrow keys move between tabs and wrap round", () => {
   assert.equal(nextTabIndex("Enter", 0, 5), null);
 });
 
-test("the answer line gives the pattern, the shape, B10 with its bound, the mean and the data", () => {
+test("the answer line gives the distribution, the shape, B10 with its bound, the mean and the data", () => {
   assert.deepEqual(answerParts(weibull, { saved: "saved 3 min ago" }), [
-    "Wear-out", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours", "30 failed",
+    "Weibull", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours", "30 failed",
     "saved 3 min ago",
   ]);
 });
@@ -143,43 +143,44 @@ test("the data in words", () => {
   assert.equal(dataWords({}), null);
 });
 
-test("effects read as ratios with their intervals, and in words", () => {
+test("effects read as labelled ratios with their intervals", () => {
   const rows = forestRows({ kind: "regression", ratio_label: "hazard ratio",
     coefficients: [{ name: "temp_C", value: Math.log(1.0478), ci: [Math.log(1.0154), Math.log(1.0811)], covariate_unit: "°C" }] });
   assert.equal(rows[0].unit, "°C");
   assert.ok(Math.abs(rows[0].ratio - 1.0478) < 1e-9);
   assert.equal(effectText(rows[0]),
-    "Each +1 °C in temp_C multiplies the failure rate by 1.05 (95% 1.02 to 1.08); +10 °C multiplies it by 1.6.");
-  // An interval through 1 says so.
-  assert.match(effectText({ name: "load", ratio: 1.6, lo: 0.4, hi: 7 }), /can't rule out no effect\.$/);
-  // A life (AFT) model's ratio is on the life.
-  assert.match(effectText({ name: "load", ratio: 0.5, lo: 0.4, hi: 0.6 }, "time ratio"), /multiplies the life by 0.5/);
+    "temp_C, per +1 °C: hazard ratio 1.05 (1.02 to 1.08, 95% two-sided); per +10 °C: 1.6");
+  // No reading of the interval: an interval through 1 is just the numbers.
+  assert.doesNotMatch(effectText({ name: "load", ratio: 1.6, lo: 0.4, hi: 7 }), /rule out|means/);
+  // A life (AFT) model's ratio is labelled as a time ratio.
+  assert.match(effectText({ name: "load", ratio: 0.5, lo: 0.4, hi: 0.6 }, "time ratio"), /^load, per \+1: time ratio 0\.5 /);
   // A category against its base level.
-  assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3 }), /^site = B \(against the base level\)/);
-  assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3, base: "A" }), /^site = B \(against A, the base level\)/);
+  assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3 }), /^site = B vs the base level: hazard ratio 2/);
+  assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3, base: "A" }), /^site = B vs A: /);
   // An additive model has no ratio.
   const add = forestRows({ kind: "regression", coefficients: [{ name: "x", value: 0.002, ci: [0.001, 0.003] }] });
   assert.equal(add[0].additive, true);
-  assert.equal(effectText(add[0]), "Each +1 in x adds 0.002 to the failure rate (95% 0.001 to 0.003).");
-  // The condition and life model's ratios come with their words.
+  assert.equal(effectText(add[0]), "x, per +1: added failure rate 0.002 (0.001 to 0.003, 95% two-sided)");
+  // The condition and life model's ratios are labelled the same way (not the server's sentence).
   const joint = forestRows({ kind: "joint", marker: "vibration", marker_unit: "mm/s",
     hazard_ratios: [{ name: "link", kind: "marker", hr: 3, lower: 2, upper: 4, text: "Each 1 unit higher vibration…" }] });
-  assert.deepEqual([joint[0].name, joint[0].unit, effectText(joint[0])], ["vibration", "mm/s", "Each 1 unit higher vibration…"]);
+  assert.deepEqual([joint[0].name, joint[0].unit], ["vibration", "mm/s"]);
+  assert.match(effectText(joint[0], "hazard ratio"), /^vibration, per \+1 mm\/s: hazard ratio 3 /);
 });
 
 test("the P-P check gives the largest gap in words", () => {
   const e = { x: [100, 200, 300], F: [0.1, 0.4, 0.7], model_F: [0.12, 0.3, 0.69] };
   const s = ppSummary(e, "Hours");
   assert.ok(Math.abs(s.gap - 0.1) < 1e-9);
-  assert.equal(s.words, "The largest gap is 10 percentage points, at 200 hours: more had failed by then than the model says.");
-  assert.match(curveSummary(e, "Hours").words, /within 10 percentage points/);
-  assert.match(ppSummary({ x: [1], F: [0.5], model_F: [0.5] }).words, /sit on the diagonal/);
+  assert.equal(s.words, "Largest gap: 10 percentage points, at 200 hours (data 40%, model 30% failed).");
+  assert.equal(curveSummary(e, "Hours").words, s.words);
+  assert.match(ppSummary({ x: [1], F: [0.5], model_F: [0.5] }).words, /^Largest gap: 0 percentage points/);
   assert.equal(ppSummary(null), null);
 });
 
 test("a discrete fit's counts name the biggest difference", () => {
   const s = countsSummary({ k: [1, 2, 3], failed: [2, 5, 1], expected: [2.1, 2.5, 1.2] }, "Cycles");
-  assert.equal(s.words, "The biggest difference is at 2 cycles: 5 failed where the model expects 2.5.");
+  assert.equal(s.words, "Largest difference: at 2 cycles, 5 failed, model 2.5.");
 });
 
 test("a hazard rate's shape in words", () => {
@@ -196,7 +197,7 @@ test("units beyond ±2.5 on the deviance residuals are counted", () => {
   const some = oddUnits({ y: [3, -0.2, 0.5, 1, 0.1, 0, 0.2, 0.1, 0.3, 0.2, 0.1, 0.4, 0.2, 0.1, 0.3, 0.2, 0.1, 0.4, 0.3, 0.1, 0.2] });
   assert.equal(some.odd, 1);
   assert.equal(some.tone, "neutral");
-  assert.match(oddUnits({ y: [3, -3] }).words, /^2 units are beyond/);
+  assert.equal(oddUnits({ y: [3, -3] }).words, "Units beyond ±2.5: 2 of 2");
 });
 
 test("a discrete model's chance at each count, read off its curve", async () => {
@@ -256,11 +257,9 @@ test("an AFT time ratio is what the life is multiplied by: dust shortens it", ()
   assert.ok(Math.abs(dusty.ratio - Math.exp(-0.4388)) < 1e-12);
   assert.ok(dusty.ratio < 1 && dusty.lo < dusty.hi && dusty.hi < 1);
   assert.ok(Math.abs(dusty.lo - Math.exp(-0.58)) < 1e-12);
-  assert.equal(effectText(dusty, "time ratio"),
-    "Each +1 in dusty multiplies the life by 0.645 (90% 0.56 to 0.741): it ages 1.55× as fast.");
+  assert.equal(effectText(dusty, "time ratio"), "dusty, per +1: time ratio 0.645 (0.56 to 0.741, 90% two-sided)");
   assert.ok(north.ratio > 1);
-  assert.match(effectText(north, "time ratio"),
-    /^site = North \(against East, the base level\) multiplies the life by 1\.32 .*: it ages 1\.32× more slowly\.$/);
+  assert.match(effectText(north, "time ratio"), /^site = North vs East: time ratio 1\.32 \(/);
   assert.equal(north.label, "site = North vs East");
 });
 
@@ -268,7 +267,7 @@ test("a PO odds ratio is on the odds of having failed; a hazard ratio keeps its 
   const po = forestRows({ kind: "regression", effect: "odds", ratio_label: "odds ratio",
     coefficients: [{ name: "dusty", value: -1.26, ci: [-1.6, -0.9] }] });
   assert.ok(po[0].ratio > 1);
-  assert.match(effectText(po[0], "odds ratio"), /multiplies the odds of having failed by 3\.53/);
+  assert.match(effectText(po[0], "odds ratio"), /: odds ratio 3\.53 /);
   assert.equal(ratioSign({ effect: "hazard", ratio_label: "hazard ratio" }), 1);
   // A result saved with only its label.
   assert.equal(ratioSign({ ratio_label: "time ratio" }), -1);
@@ -279,28 +278,6 @@ test("a category's base level is named, from the payload or the calculator's lev
   assert.deepEqual(baseLevels({ base_levels: { site: "Mine" } }), { site: "Mine" });
   assert.deepEqual(termName("C(site)[T.B]"), { label: "site = B", categorical: true, variable: "site", level: "B" });
   assert.equal(termName("`belt site`[T.B]").variable, "belt site");
-});
-
-test("a share page's plain answer: one in ten, its bound in words, then the pattern", () => {
-  assert.equal(plainAnswer(weibull),
-    "One in ten is expected to have failed by about 582 hours (at least 467, 90% one-sided); "
-    + "failures become more likely with age.");
-  // No bound with this fit: no bound said.
-  const noBound = { ...weibull, life: { ...weibull.life, b_lives: [{ label: "B10", value: 582.37 }] } };
-  assert.equal(plainAnswer(noBound), "One in ten is expected to have failed by about 582 hours; failures become more likely with age.");
-  // Inspection data: the interval, never one end.
-  const between = { ...weibull, randomness: { verdict: "random" },
-    life: { confidence: 0.9, b_lives: [{ label: "B10", between: [400, 600] }] } };
-  assert.equal(plainAnswer(between),
-    "One in ten is expected to have failed between 400 and 600 hours; failures are about as likely at any age.");
-  // A Bayesian update's bound is credible, not confidence.
-  const bayes = { ...weibull, method: "bayesian_update", credible_level: 0.9 };
-  assert.match(plainAnswer(bayes), /, 90% one-sided credible\)/);
-  // Per demand: the share of demands, and "one in N".
-  assert.equal(plainAnswer({ kind: "per_demand", per_demand: { p: 0.015 } }), "About 1.5% of demands fail (about one in 67).");
-  // Kinds whose answer isn't one B-life say nothing here.
-  for (const kind of ["regression", "competing_risks", "joint"]) assert.equal(plainAnswer({ ...weibull, kind }), null);
-  assert.equal(plainAnswer({}), null);
 });
 
 test("effects over the data's range when +1 misleads (load spans 0.5 to 0.9)", () => {
@@ -315,9 +292,9 @@ test("effects over the data's range when +1 misleads (load spans 0.5 to 0.9)", (
   assert.deepEqual(load.range, [0.5, 0.9]);
   assert.equal(dusty.range, null);
   const text = effectText(load, "hazard ratio");
-  assert.match(text, /^Each \+1 in load multiplies the failure rate by 205/);
+  assert.match(text, /^load, per \+1: hazard ratio 205/);
   // 205 ** 0.4 = 8.41: across the data's range, not per +1.
-  assert.match(text, /across the data's range, 0\.5 to 0\.9, it multiplies it by 8\.41 \(\d+% 3\.31 to 20\.9\)/);
+  assert.match(text, /; across 0\.5 to 0\.9: 8\.41 \(3\.31 to 20\.9, \d+% two-sided\)/);
   assert.doesNotMatch(effectText(dusty, "hazard ratio"), /across/);
 });
 
@@ -333,11 +310,11 @@ test("a joint model's rate-of-change effect keeps its own label and unit", () =>
 
 test("a regression on one grouping column names the log-rank test in its answer line", () => {
   const g = { p_value: 0.01808, significant: true };
-  assert.equal(groupTestWords(g), "groups differ: log-rank p = 0.018");
-  assert.equal(groupTestWords({ p_value: 0.31, significant: false }), "no clear difference between groups: log-rank p = 0.31");
+  assert.equal(groupTestWords(g), "log-rank test p = 0.018");
+  assert.equal(groupTestWords({ p_value: 0.31, significant: false }), "log-rank test p = 0.31");
   assert.equal(groupTestWords(null), null);
   const r = { kind: "regression", distribution: "Weibull PH", ratio_label: "hazard ratio", coefficients: [], group_test: g };
-  assert.ok(answerParts(r).includes("groups differ: log-rank p = 0.018"));
+  assert.ok(answerParts(r).includes("log-rank test p = 0.018"));
 });
 
 test("a parametric regression's coefficient p-value reaches the effects", () => {

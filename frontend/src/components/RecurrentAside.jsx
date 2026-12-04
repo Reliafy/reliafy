@@ -9,7 +9,7 @@ import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
 import {
   endNumber,
-  ciText, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, repairTitle, restoresRange,
+  ciText, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, restoresRange,
   scaledParam,
 } from "../recurrentResults.js";
 
@@ -33,15 +33,13 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
   const b = r.growth_basis;
   const shape = b && (r.params || []).find((p) => p.name === b.parameter);
 
+  // Labelled figures only: a repair's restored share is in its card, a renewal's method is said,
+  // and the server's sentences reading the result aren't shown.
   let reading = null;
-  if (fam === "renewal" && r.repair_test) {
-    // "Partial repair" is the title, so the verdict's own lead-in goes.
-    const verdict = r.repair_test.sentence.replace(/^Repairs are partial: b/, "B");
-    reading = { title: repairTitle(r.repair_test.verdict), text: <>{rest?.short || rest?.sentence} {verdict}</> };
-  } else if (fam === "renewal" && rest) {
-    reading = { title: "Repair effectiveness", text: rest.sentence };
+  if (fam === "renewal") {
+    reading = null;
   } else if (r.renewal) {
-    reading = { title: "As good as new", text: <>{r.renewal.sentence} {r.renewal.method}</> };
+    reading = r.renewal.method ? { title: "Method", text: r.renewal.method } : null;
   } else if (r.faults) {
     reading = faultsReading(r);
   } else {
@@ -162,7 +160,7 @@ function RepairCard({ rest, level }) {
                ? <>Restores <span className="text-muted xs">1 − q, q = {formatNumber(rest.value, { sig: 3 })}</span></> : "Restores",
              value: rest.ratio != null ? ratioText(rest.ratio) : pct(shownEffectiveness(rest)),
              bound: shown ? `${shown} · ${level} two-sided` : null,
-             title: `${rest.sentence} ${rest.scale || ""}`,
+             title: rest.scale || undefined,
            }]}>
       {rest.ratio == null && (rest.parameter === "q" || range?.reach) && (
         <p className="text-muted sm mf-pad">

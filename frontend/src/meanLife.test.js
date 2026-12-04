@@ -32,10 +32,10 @@ test("a whole mean with its bound", () => {
   assert.equal(meanLifeAnswer({ kind: "distribution" }, { value: 10, lower: null }).lower, null);
 });
 
-test("a Weibull shape below 1 says the mean is far out", () => {
+test("a Weibull shape below 1 gets no reading of the mean", () => {
   const a = meanLifeAnswer({ kind: "distribution", distribution_id: "weibull", params: [{ name: "beta", value: 0.6 }] },
                            { value: 3000, lower: 2000 });
-  assert.match(a.caveat, /below 1/);
+  assert.equal(a.caveat, null);
 });
 
 test("no finite mean: none, and why — never Infinity", () => {

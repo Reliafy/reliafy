@@ -119,20 +119,6 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
   );
 }
 
-// The replacement-interval action under the wear-out reading.
-export function ReplacementLink({ result, modelId = null, onUse = null }) {
-  const { open, busy, error } = useNextStep({ result, modelId, onUse });
-  if ((!modelId && !onUse) || !nextStepsFor(result).replacement) return null;
-  return (
-    <>
-      <button type="button" className="link life-reading-action" onClick={() => open("replacement")} disabled={!!busy}>
-        {busy ? "Opening…" : `${STEP_LABELS.replacement} ›`}
-      </button>
-      {error && <InlineError as="span" className="life-reading-error">{error}</InlineError>}
-    </>
-  );
-}
-
 // Which diagram to add the block to: a new one, or one of the user's own.
 function AddToRbdModal({ onClose, onAdd }) {
   const [rbds, setRbds] = useState(null);

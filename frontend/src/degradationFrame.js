@@ -256,7 +256,8 @@ export const POPULATION_METHODS = {
 // Do the two routes to a life agree? The median the path model itself
 // implies (its paths drawn from the fitted population, each run to the
 // threshold) against the median of the life model fitted to the items'
-// crossing times. Within 10%: they agree.
+// crossing times: both medians and the gap between them, labelled. Over 10%
+// apart the card takes the caveat tone (a check on whether the method holds).
 export const ROUTES_AGREE = 0.1;
 export function routesVerdict(induced, unit = "") {
   const a = Number(induced?.median);
@@ -264,22 +265,18 @@ export function routesVerdict(induced, unit = "") {
   if (!induced?.available || !Number.isFinite(a) || !Number.isFinite(b) || b <= 0) return null;
   const gap = Math.abs(a - b) / b;
   const pct = formatPercent(gap, { sig: 2 });
-  const both = `median ${withUnit(a, unit)} by the path model, ${withUnit(b, unit)} by the crossing times`;
-  return gap <= ROUTES_AGREE
-    ? { tone: "good", gap, words: `Yes: the ${both} (${pct} apart).` }
-    : { tone: "caveat", gap, words: `Not closely: the ${both} (${pct} apart). Check the path shape and the items that never reach the threshold.` };
+  const words = `Median by the path model: ${withUnit(a, unit)} · by the crossing times: ${withUnit(b, unit)} · gap: ${pct}`;
+  return { tone: gap <= ROUTES_AGREE ? null : "caveat", gap, words };
 }
 
 // Which path shape fits the readings best? The comparison by AICc, as the
-// shared comparison rows (lowest first) with a verdict for the one used.
+// shared comparison rows (lowest first) and the lowest one named.
 export function pathRanking(r) {
   if (!hasPathRanking(r)) return null;
   const candidates = r.path_selection.map((c) => ({ id: c.id, name: c.name, aic_c: c.aicc }));
   const rows = compareRows(candidates, "aic_c", r.path_model?.id);
   if (!rows.length) return null;
-  const used = rows.find((row) => row.current);
-  const good = !used || used.verdict === "best" || used.verdict === "about";
-  return { rows, tone: good ? "good" : "caveat", words: bestFitSentence(rows) };
+  return { rows, tone: null, words: bestFitSentence(rows, "AICc") };
 }
 
 // Do the readings scatter evenly about each path? Each reading's residual
@@ -295,15 +292,13 @@ export function scatterCheck(r) {
   const mu = r.measurement_unit ? ` ${r.measurement_unit}` : "";
   if (!sigma) {
     return { sigma: null, odd: 0, n: all.length, tone: null,
-             words: "The paths run through every reading exactly: there's no scatter to check." };
+             words: "Measurement scatter σ: 0 (the paths run through every reading)." };
   }
   const odd = all.filter((e) => Math.abs(e) > SCATTER_LIMIT * sigma).length;
   const s = `σ = ${formatNumber(sigma)}${mu}`;
   return {
     sigma, odd, n: all.length,
-    tone: odd === 0 ? "good" : odd / all.length > 0.05 ? "caveat" : null,
-    words: odd === 0
-      ? `Yes: every reading is within ${SCATTER_LIMIT} σ of its item's path (${s}).`
-      : `${odd} of ${all.length} readings sit more than ${SCATTER_LIMIT} σ from their item's path (${s}): worth checking in the data.`,
+    tone: odd / all.length > 0.05 ? "caveat" : null,
+    words: `Readings beyond ${SCATTER_LIMIT} σ of their item's path: ${odd} of ${all.length} (${s}).`,
   };
 }

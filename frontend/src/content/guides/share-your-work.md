@@ -48,9 +48,8 @@ then **Add**. **Rename** gives an item of yours a clearer name on the spot.
 A report can hold models of every kind (accelerated life included), block
 diagrams, fault trees, reliability predictions, forecasts, analyses and
 datasets. Give each an optional note, reorder them with the arrows, then
-**Save report**. On the shared page a model leads with its answer in one plain
-sentence ("One in ten is expected to have failed by about…") before its
-figures.
+**Save report**. On the shared page a model leads with its answer line: its
+figures and bounds, labelled.
 
 Nothing is public until you create a link: once the report is saved, the same
 **Create public link** controls appear under it, and the page is laid out ready

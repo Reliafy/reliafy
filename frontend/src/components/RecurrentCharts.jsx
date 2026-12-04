@@ -1,12 +1,11 @@
 import Plot from "./Plot.jsx";
-import Chip from "./ui/Chip.jsx";
 import Panel from "./Panel.jsx";
 import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg, withAlpha } from "../plotTheme.js";
-import { formatNumber } from "../format.js";
-import { ciText, effectTone, familyOf } from "../recurrentResults.js";
+import { formatBound, formatNumber } from "../format.js";
+import { ciText, familyOf, ratioText } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
-import { ciPct } from "../levels.js";
+import { ciLevelOf, ciPct } from "../levels.js";
 import { csvFileName } from "../csv.js";
 import { causesCsvRows, mcfCsvRows, nextFailureCsvRows } from "../recurrentCsv.js";
 
@@ -95,7 +94,7 @@ export function CausesPlot({ r, name, chosen }) {
 }
 
 // The Effects tab (covariate models): each covariate's rate ratio with its 90%
-// interval (1 is no effect), each one in words, and the baseline beside them.
+// interval (a reference line at 1), each one as a labelled figure, and the baseline beside them.
 export function RecurrentEffects({ r, name }) {
   const coefs = r.coefficients || [];
   const rows = coefs.filter((c) => c.ratio != null).map((c) => ({
@@ -113,16 +112,17 @@ export function RecurrentEffects({ r, name }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-card">
+        <ScrollCard title="Each effect" className="mf-effects-card">
           <ul className="mf-effects-words">
             {coefs.map((c) => (
               <li key={c.name} className="rec-effect-line">
-                {c.effect && (
-                  <Chip tone={effectTone(c.effect)}>
-                    {c.effect === "higher" ? "More failures" : c.effect === "lower" ? "Fewer failures" : "Unclear"}
-                  </Chip>
-                )}
-                <span>{c.reading}</span>
+                <span>
+                  {c.name.replace(": ", " ")}: failure rate ratio{" "}
+                  {c.ratio != null
+                    ? formatBound(ratioText(c.ratio).replace(/^×/, ""), { lower: c.ratio_ci?.[0], upper: c.ratio_ci?.[1] },
+                      { level: ciLevelOf(r), form: "sentence", fmt: (v) => formatNumber(v, { sig: 3 }) })
+                    : "not estimable from these data"}
+                </span>
               </li>
             ))}
           </ul>
@@ -141,8 +141,7 @@ export function RecurrentEffects({ r, name }) {
                    ...cats.map((m) => ({ key: `cat-${m.column}`, label: `${m.column} compared with`, value: m.reference })),
                  ]} />
           <p className="life-method text-muted xs">
-            A ratio of 2 means failures come twice as often; 0.5, half as often. A text covariate is compared with the
-            level most systems have. Every coefficient is in the Data tab.
+            A text covariate is compared with the level most systems have. Every coefficient is in the Data tab.
           </p>
         </>
       }

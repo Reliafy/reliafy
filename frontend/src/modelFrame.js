@@ -165,11 +165,6 @@ export function dataWords(result, split = null) {
   return null;
 }
 
-const PATTERNS = {
-  wear_out: "Wear-out",
-  infant_mortality: "Early-life failures",
-};
-
 // The usual B-life of a fit, with its stored lower bound: "B10 582 hours (at least 467, 90% one-sided)".
 // Every B-life says its bound is one-sided (the house rule: life bounds are 90% one-sided).
 function bLifeWords(result, label = "B10") {
@@ -196,8 +191,8 @@ function meanWords(result) {
   return `mean ${withUnit(answer.value, result.unit)}`;
 }
 
-// A Weibull shape keeps three figures ("2.50", not "2.5"): the verdict turns
-// on which side of 1 it falls.
+// A Weibull shape keeps three figures ("2.50", not "2.5"): which side of 1 it
+// falls matters to the analyst.
 const shape3 = (v) => formatNumber(v, { sig: 3, keepZeros: true });
 
 function shapeWords(result) {
@@ -218,11 +213,11 @@ function strongestEffect(result) {
 }
 
 // A regression on one grouping column also carries the log-rank test of
-// whether the groups differ: "groups differ: log-rank p = 0.018".
+// whether the groups differ, as the test result only: "log-rank test p = 0.018".
 export function groupTestWords(g) {
   if (!g || g.p_value == null) return null;
   const p = g.p_value < 0.001 ? "p < 0.001" : `p = ${formatNumber(g.p_value, { sig: 2 })}`;
-  return `${g.significant ? "groups differ" : "no clear difference between groups"}: log-rank ${p}`;
+  return `log-rank test ${p}`;
 }
 
 // The three or four numbers that answer "what does this model say?", as
@@ -295,11 +290,10 @@ export function answerParts(result, { split = null, saved = null } = {}) {
     }
     default: {
       // A distribution, mixture, flexible spline, discrete fit or estimate.
-      const pattern = PATTERNS[r.randomness?.verdict];
       if (r.mixture > 1) add(`${r.mixture} sub-populations`);
       else if (r.kind === "nonparametric") add(r.distribution);
       else if (r.kind === "flexible") add(`flexible spline, ${r.spline?.n_terms ?? 3} terms`);
-      else add(pattern || r.distribution);
+      else add(r.distribution);
       add(shapeWords(r));
       add(bLifeWords(r) || (r.metrics?.b10 != null && `B10 ${withUnit(r.metrics.b10, r.unit)}`));
       add(meanWords(r));
@@ -310,50 +304,7 @@ export function answerParts(result, { split = null, saved = null } = {}) {
   return parts.filter(Boolean);
 }
 
-// ---- The answer in one sentence (share pages) ---------------------------------
-
-// What the failure pattern means, in words a manager reads.
-const PATTERN_WORDS = {
-  wear_out: "failures become more likely with age",
-  infant_mortality: "failures are most likely early in life",
-  random: "failures are about as likely at any age",
-};
-
-// A share page leads with this, before any parameter: the usual B-life as
-// "one in ten", its bound in words, and the failure pattern. Null when the
-// model has no such answer (a regression, competing risks, condition and
-// life): the answer line above the tabs then stands alone.
-export function plainAnswer(result) {
-  const r = result || {};
-  if (r.kind === "per_demand") {
-    const p = r.per_demand?.p;
-    if (!Number.isFinite(Number(p)) || p <= 0) return null;
-    const oneIn = Math.round(1 / p);
-    return `About ${formatPercent(p, { sig: 2 })} of demands fail${oneIn >= 2 ? ` (about one in ${formatCount(oneIn)})` : ""}.`;
-  }
-  if (["regression", "competing_risks", "joint"].includes(r.kind)) return null;
-  const b = (r.life?.b_lives || []).find((x) => x.label === "B10");
-  const pattern = PATTERN_WORDS[r.randomness?.verdict];
-  let lead = null;
-  if (b?.between) {
-    lead = `One in ten is expected to have failed between ${formatNumber(b.between[0])} and ${withUnit(b.between[1], r.unit)}`;
-  } else if (b && Number.isFinite(Number(b.value))) {
-    const life = r.life?.confidence
-      ? formatBound(b.value, { lower: b.lower }, { side: "lower", level: r.life.confidence, unit: unitInText(r.unit), form: "sentence", credible: intervalLevel(r).credible })
-      : withUnit(b.value, r.unit);
-    lead = `One in ten is expected to have failed by about ${life}`;
-  }
-  if (!lead) return pattern ? `${pattern.charAt(0).toUpperCase()}${pattern.slice(1)}.` : null;
-  return `${lead}${pattern ? `; ${pattern}` : ""}.`;
-}
-
 // ---- Effects ---------------------------------------------------------------
-
-const RATIO_VERB = {
-  "hazard ratio": "the failure rate",
-  "time ratio": "the life",
-  "odds ratio": "the odds of having failed",
-};
 
 // SurPyval's coefficient β accelerates the clock in an AFT model (the item
 // ages exp(β) times as fast, so its life is multiplied by exp(-β)) and
@@ -459,45 +410,31 @@ export function chartRow(row) {
   };
 }
 
-// One effect in words: "Each +1 °C in temp_C multiplies the failure rate by
-// 1.15 (90% 1.10 to 1.20)." For a small effect per unit it also gives a step
-// of 10 ("+10: ×4.0"), so it reads at a size people think in. A time ratio
-// also says how much faster the item ages; a category names its base level.
+// One effect as a labelled figure: "temp_C, per +1 °C: hazard ratio 1.15 (1.10 to 1.20, 90% two-sided)".
+// For a small effect per unit it also gives the ratio per +10 (a size people think in); where
+// per +1 misleads (the data spans 0.5 to 0.9, or 0 to 5,000), the ratio across the data's range.
+// A category names its base level. Numbers only: what a ratio means is in the guide.
 export function effectText(row, ratioLabel = "hazard ratio") {
-  if (row.text) return row.text;
   const name = termName(row.name);
   const unit = row.unit ? ` ${row.unit}` : "";
-  const against = row.base != null ? `against ${row.base}, the base level` : "against the base level";
-  const subject = name.categorical ? `${name.label} (${against})` : `Each +1${unit} in ${name.label}`;
-  const lv = row.level || LEVEL_TEXT;
-  if (row.additive) {
-    const ci = row.lo != null ? ` (${lv} ${formatNumber(row.lo)} to ${formatNumber(row.hi)})` : "";
-    return `${subject} adds ${formatNumber(row.value)} to the failure rate${ci}.`;
-  }
-  const verb = RATIO_VERB[ratioLabel] || "the rate";
+  const subject = name.categorical
+    ? `${name.label} vs ${row.base != null ? row.base : "the base level"}`
+    : `${row.label && row.label !== row.name && !row.range ? row.label : name.label}, per +1${unit}`;
+  // The row's level is text ("95%"): formatBound takes the fraction.
+  const level = parseFloat(row.level || LEVEL_TEXT) / 100;
+  const bound = (v, lo, hi) => formatBound(v, { lower: lo, upper: hi }, { level, form: "sentence" });
+  if (row.additive) return `${subject}: added failure rate ${bound(row.value, row.lo, row.hi)}`;
   const r = row.ratio;
-  let text = `${subject} multiplies ${verb} by ${formatNumber(r)}`;
-  if (row.lo != null && row.hi != null) {
-    text += ` (${lv} ${formatNumber(row.lo)} to ${formatNumber(row.hi)})`;
-  }
-  if (ratioLabel === "time ratio" && r > 0 && r !== 1) {
-    text += r < 1 ? `: it ages ${formatNumber(1 / r)}× as fast` : `: it ages ${formatNumber(r)}× more slowly`;
-  }
+  let text = `${subject}: ${ratioLabel || "ratio"} ${bound(r, row.lo, row.hi)}`;
   const span = !name.categorical && row.range ? row.range[1] - row.range[0] : null;
   if (span != null && (span < 1 || span > 20) && r > 0) {
-    // Per +1 misleads when the data spans 0.5 to 0.9 (or 0 to 5,000):
-    // say what the whole range of the data does.
-    const ends = row.lo != null && row.hi != null && row.lo > 0
-      ? ` (${lv} ${formatNumber(row.lo ** span)} to ${formatNumber(row.hi ** span)})` : "";
-    text += `; across the data's range, ${formatNumber(row.range[0])} to ${formatNumber(row.range[1])}${unit}, `
-      + `it multiplies it by ${formatNumber(r ** span)}${ends}`;
+    const ok = row.lo != null && row.hi != null && row.lo > 0;
+    text += `; across ${formatNumber(row.range[0])} to ${formatNumber(row.range[1])}${unit}: `
+      + bound(r ** span, ok ? row.lo ** span : null, ok ? row.hi ** span : null);
   } else if (!name.categorical && r > 0.95 && r < 1.05 && r !== 1) {
-    text += `; +10${unit} multiplies it by ${formatNumber(r ** 10)}`;
+    text += `; per +10${unit}: ${formatNumber(r ** 10)}`;
   }
-  if (row.lo != null && row.hi != null && row.lo <= 1 && row.hi >= 1) {
-    text += ". The interval includes 1, so the data can't rule out no effect";
-  }
-  return `${text}.`;
+  return text;
 }
 
 // ---- Diagnostics -----------------------------------------------------------
@@ -510,9 +447,8 @@ export const VERDICT = {
   bad: { label: "Problem", icon: "✕" },
 };
 
-// The P-P plot's reading: the largest gap between the data's fraction failed
-// and the model's, in percentage points, and where. A check to look at, not a
-// test: no verdict, just the words.
+// The P-P plot's largest gap between the data's fraction failed and the
+// model's, in percentage points, and where: a labelled figure, no reading.
 export function ppSummary(empirical, unit = "") {
   const e = empirical;
   if (!e?.x?.length) return null;
@@ -524,26 +460,15 @@ export function ppSummary(empirical, unit = "") {
   });
   const pts = gap * 100;
   const when = withUnit(e.x[at], unit);
-  const side = e.F[at] > e.model_F[at] ? "more" : "fewer";
   return {
     gap,
-    words: pts < 0.5
-      ? "The points sit on the diagonal: the model puts the failures where they happened."
-      : `The largest gap is ${formatNumber(pts, { sig: 2 })} percentage points, at ${when}: ${side} had failed by then than the model says.`,
+    words: `Largest gap: ${formatNumber(pts, { sig: 2 })} percentage points, at ${when} (data ${formatPercent(e.F[at])}, model ${formatPercent(e.model_F[at])} failed).`,
   };
 }
 
-// The fitted curve against the data's own estimate: the same largest gap,
-// read as reliability.
+// The fitted curve against the data's own estimate: the same largest gap.
 export function curveSummary(empirical, unit = "") {
-  const s = ppSummary(empirical, unit);
-  if (!s) return null;
-  return {
-    ...s,
-    words: s.gap * 100 < 0.5
-      ? "The fitted curve runs through the data's own steps."
-      : `The fitted curve stays within ${formatNumber(Math.ceil(s.gap * 1000) / 10, { sig: 2 })} percentage points of the data's own estimate.`,
-  };
+  return ppSummary(empirical, unit);
 }
 
 // A discrete fit's counts: the largest difference between the failures seen
@@ -559,13 +484,13 @@ export function countsSummary(counts, unit = "") {
   if (!worst) return null;
   const u = unit ? ` ${unitInText(unit)}` : "";
   return {
-    words: `The biggest difference is at ${worst.k}${u}: ${formatNumber(c.failed[worst.i])} failed where the model `
-      + `expects ${formatNumber(c.expected[worst.i], { sig: 2 })}.`,
+    words: `Largest difference: at ${worst.k}${u}, ${formatNumber(c.failed[worst.i])} failed, model `
+      + `${formatNumber(c.expected[worst.i], { sig: 2 })}.`,
   };
 }
 
-// The shape of a fitted hazard rate in words: rising, falling, a bathtub
-// (falls then rises), a hump, or about level.
+// The shape of a fitted hazard rate, as a label: rising, falling, falls then
+// rises, rises then falls, or about level (within 20%). No reading of it.
 export function hazardShape(x, h) {
   const pts = (x || []).map((v, i) => [v, h?.[i]]).filter(([, y]) => y != null && Number.isFinite(y) && y > 0);
   if (pts.length < 5) return null;
@@ -574,16 +499,16 @@ export function hazardShape(x, h) {
   const last = ys[ys.length - 1];
   const lo = Math.min(...ys);
   const hi = Math.max(...ys);
-  if (hi / lo < 1.2) return { shape: "level", words: "About level: failures come at a steady rate, whatever the age." };
+  if (hi / lo < 1.2) return { shape: "level", words: "Hazard rate: about level (within 20%)" };
   const iLo = ys.indexOf(lo);
   const iHi = ys.indexOf(hi);
   if (iLo > 0 && iLo < ys.length - 1 && first > lo * 1.2 && last > lo * 1.2)
-    return { shape: "bathtub", words: "Falls then rises (a bathtub): early failures, a steady stretch, then wear-out." };
+    return { shape: "bathtub", words: "Hazard rate: falls then rises" };
   if (iHi > 0 && iHi < ys.length - 1 && first < hi / 1.2 && last < hi / 1.2)
-    return { shape: "hump", words: "Rises then falls: the risk peaks at middle age. Check there's data at both ends." };
+    return { shape: "hump", words: "Hazard rate: rises then falls" };
   return last > first
-    ? { shape: "rising", words: "Rising: the older a unit, the likelier it is to fail next (wear-out)." }
-    : { shape: "falling", words: "Falling: units that survive early on fail less often later (early-life failures)." };
+    ? { shape: "rising", words: "Hazard rate: rising" }
+    : { shape: "falling", words: "Hazard rate: falling" };
 }
 
 // How many units' deviance residuals are beyond ±2.5 (poorly predicted).
@@ -593,9 +518,7 @@ export function oddUnits(deviance, limit = 2.5) {
   return {
     odd,
     tone: odd === 0 ? "good" : odd / Math.max(ys.length, 1) > 0.05 ? "caveat" : "neutral",
-    words: odd === 0
-      ? `No unit is beyond ±${limit}: the model predicts every unit reasonably well.`
-      : `${odd} unit${odd === 1 ? " is" : "s are"} beyond ±${limit}: worth checking in the data.`,
+    words: `Units beyond ±${limit}: ${odd} of ${ys.length}`,
   };
 }
 

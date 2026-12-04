@@ -344,8 +344,8 @@ test("replacement over a shutdown calendar: the rule, the next months and one un
   const now = page.getByTestId("calendar-unit-now");
   await now.getByLabel(/Its age today/).fill("200");
   await now.getByRole("button", { name: "Check this unit" }).click();
-  await expect(now).toContainText("Keep it: replace it at the Annual shutdown", { timeout: 30_000 });
-  await expect(now).toContainText("Replacing it now would be best only once it is older than");
+  await expect(now).toContainText("Lowest net cost: At the Annual shutdown", { timeout: 30_000 });
+  await expect(now).toContainText("replace now once older than");
 });
 
 // A photo added to a work order (a nameplate, say) moved to the work order's
@@ -459,19 +459,12 @@ test("rename a diagram, and the delete dialog, in the app's own dialogs", async 
   expect(problems).toEqual([]);
 });
 
-// A non-repairable model's panel stays short: the failure pattern and "Use this
-// model" open in dialogs, and a B-life is the Calculator's "Time at
-// reliability" (R = 90% is the B10 life), with its bound.
-test("a model's failure pattern, Use this model and B-lives", async ({ page, problems }) => {
+// A non-repairable model's panel stays short: labelled numbers only (no
+// failure-pattern verdict), "Use this model" opens in a dialog, and a B-life is
+// the Calculator's "Time at reliability" (R = 90% is the B10 life), with its bound.
+test("a model's parameters, Use this model and B-lives", async ({ page, problems }) => {
   await open(page, "/models/m/sample-model-bearings-weibull");
-  const pattern = page.getByRole("button", { name: /^Failure pattern: Wear-out/ });
-  await pattern.click();
-  const reading = page.getByRole("dialog", { name: "Wear-out" });
-  await expect(reading).toContainText("β is above 1 at 90% confidence"); // one level everywhere (#818)
-  await expect(reading.getByRole("button", { name: /Find the best replacement interval/ })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(reading).toBeHidden();
-  await expect(pattern).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Failure pattern/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: /^Use this model/ }).click();
   const use = page.getByRole("dialog", { name: "Use this model" });
@@ -488,8 +481,8 @@ test("a model's failure pattern, Use this model and B-lives", async ({ page, pro
   await page.getByRole("radio", { name: "Time at reliability" }).click();
   const answer = page.locator(".calc-answer");
   await expect(answer).toContainText("(the B10 life)");
-  // The model's own quantile with its one-sided lower bound, in words.
-  await expect(answer).toContainText(/we're 90% sure it's at least [\d,]+ hours/);
+  // The model's own quantile with its one-sided lower bound, as a label.
+  await expect(answer).toContainText(/at least [\d,]+ hours \(90% one-sided\)/);
   await page.getByRole("group", { name: "B-lives" }).getByRole("button", { name: "B50" }).click();
   await expect(answer).toContainText("(the B50 life)");
   // The field is labelled "Reliability"; the % is a visible suffix beside the box.

@@ -183,9 +183,9 @@ vibration has climbed fastest, has a 92% chance of failing in the next 30 days.
 That's the one to look at first.
 
 The **Effects** tab charts each hazard ratio with its interval and puts the
-fitted effects in words: *each 1 mm/s higher vibration multiplies the failure
-rate by 2.79*. A hazard ratio of 2 doubles the failure rate at any moment; 0.5
-halves it. When the interval includes 1, it says the data can't rule out no
+fitted effects as labelled figures: *vibration, per +1 mm/s: hazard ratio
+2.79*, with its interval. A hazard ratio of 2 doubles the failure rate at any
+moment; 0.5 halves it. When the interval includes 1, the data can't rule out no
 effect. The **Data** tab has every fitted value with its 90% interval and a
 line on what it means. **Diagnostics** draws the units' readings against the
 fitted path, says whether the fit settled, and gives its fit statistics.

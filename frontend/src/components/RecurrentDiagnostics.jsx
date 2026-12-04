@@ -110,8 +110,8 @@ function RepairCheck({ rt }) {
   if (!rt) return null;
   const rows = [rt.perfect, rt.minimal].filter(Boolean);
   return (
-    <CheckCard question="Is repair as good as new, or as bad as old?" term="repair test" verdict={rt.sentence}
-               footer={<p className="text-muted">Likelihood-ratio tests at the {Math.round((rt.level ?? 0.1) * 100)}% level (ruled out when p is below {rt.level ?? 0.1}): a kind of repair that can&rsquo;t be ruled out may fit as well.</p>}>
+    <CheckCard question="Is repair as good as new, or as bad as old?" term="repair test"
+               footer={<p className="text-muted">Likelihood-ratio tests at the {Math.round((rt.level ?? 0.1) * 100)}% level (ruled out when p is below {rt.level ?? 0.1}).</p>}>
       <dl className="rec-stats-dl">
         {rows.map((h) => (
           <div key={h.hypothesis}>

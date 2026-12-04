@@ -603,7 +603,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         <p className="text-muted" key={g.id}>
           Common-cause group {g.members.join(" · ")} (β = {formatPercent(g.beta)}{g.basis === "probability" ? ", probability basis" : ""}) is included
           {g.designed.length
-            ? ": extra copies share the group, so redundancy pays off less than with independent failures."
+            ? ": extra copies are in the group, and the reliabilities count its common-cause failures."
             : " in every design's reliability."}
         </p>
       ))}

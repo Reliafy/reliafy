@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_RANKING, GROUP_BY, tickLabels, RANK_BY, VIEWS, groupHeading, paretoSeries, rangeText, rankingCsv, rankingParams, reportsFilter,
-  totalsLine, rankingAsked, viewAsked,
+  totalsLine, rankingAsked, viewAsked, rankTest,
 } from "./failureRanking.js";
 import { queryParams } from "./failureReports.js";
 
@@ -54,6 +54,16 @@ test("the Pareto series and the CSV", () => {
   assert.equal(csv[0][0], "Position");
   assert.deepEqual(csv[1].slice(0, 6), ["A", 1, 6, 1, 2400, 2.5]);
   assert.equal(csv.length, 4);
+  assert.equal(csv[0].at(-1), "Test");
+});
+
+test("a row's test against the pooled rate is a label, never a verdict", () => {
+  assert.equal(rankTest({ expected: 3.5, p_value: 0.142, direction: "more" }),
+    "Poisson test against the pooled rate (this many or more): p = 0.14");
+  assert.equal(rankTest({ expected: 9, p_value: 0.0004, direction: "fewer" }),
+    "Poisson test against the pooled rate (this few or fewer): p < 0.001");
+  assert.match(rankTest({ expected: 1, p_value: 0.5, direction: "more", too_few: true }), /fewer than 3 failures/);
+  assert.equal(rankTest({ expected: null }), "No operating hours: no rate or expected count");
 });
 
 test("chart labels drop the words every name starts with, then fit", () => {

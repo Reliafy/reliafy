@@ -353,8 +353,8 @@ long without failing, so how reliable are they at least?*
 Give it the **assumed shape β** (1, the default, is a constant failure rate,
 the exponential), the **confidence** (90% by default) and, if you like, a
 **mission time** (the longest run otherwise). It gives the reliability over the
-mission, the B10 life and the mean life, each as the value we can be 90% sure
-it is at least, plus the most the failure rate can be for a shape of 1. The
+mission, the B10 life and the mean life, each as its 90% one-sided lower bound,
+plus the most the failure rate can be for a shape of 1. The
 shape is an assumption, not something the data can tell you, so it is stated
 with the answer: a different shape gives a different bound. When every unit
 ran the same time, the reliability over that time is the success run,
@@ -363,8 +363,8 @@ the same numbers from SurPyval.
 
 ## Reading the fit
 
-The answer comes first, in one line under the model's name: the failure
-pattern, the shape β with its interval, the B10 life with its lower bound, the
+The figures come first, in one line under the model's name: the distribution,
+the shape β with its interval, the B10 life with its lower bound, the
 mean life and the data. Under it are five tabs, each fitting on the screen:
 **Probability plot**, **Calculator**, **Model characteristics**,
 **Diagnostics** and **Data**. **Use this model**, top right, opens a list of the
@@ -377,10 +377,11 @@ The panel beside the probability plot has:
 - **Parameters** — each fitted parameter with its 90% interval, the number of
   observations, and **Fit statistics** (the AIC, which opens the Diagnostics
   tab).
-- **Failure pattern** — what the fit means in a word: for a Weibull, wear-out,
-  early-life failures or random failures, judged on β's interval. Click it for
-  the reading in a sentence. (For a distribution with no shape to read, such as
-  the lognormal, the row gives the **Median life** instead.)
+- **Median life (B50)** — for a distribution whose parameters don't show the
+  life directly, such as the lognormal (an exponential shows its **Mean life
+  (1/λ)** instead). A Weibull shows only its parameters: β with its interval is
+  the figure to read, as below. The app doesn't put a word on it; reading β is
+  your call.
 
 The **Model characteristics** tab has the mean life (MTTF) and the B-lives (B1,
 B5, B10 and B50), each with its lower bound at one confidence you choose.
@@ -448,13 +449,13 @@ number worth understanding**:
 **α, the scale**, says how long lives are: it is the *characteristic life*, the
 age by which about 63% of units have failed, whatever β is. Double α and every
 life doubles; the shape stays the same. For the bearings, about 63% have failed
-by 1,440 hours. **What do these mean?** beside the parameters says the same for
-your own fit, in words, with your numbers.
+by 1,440 hours. **What do these mean?** beside the parameters opens this guide.
 
 That single parameter, β, often changes the maintenance decision more than anything
-else on the page, which is why the panel spells it out. The bearings' whole
-interval sits above 1, so the **Failure pattern** row reads *Wear-out*, and
-clicking it says *β is above 1 at 90% confidence*.
+else on the page. Read it with its interval: the bearings' whole 90% interval
+(1.96–3.17) sits above 1, so the data support a failure rate that rises with
+age. An interval that includes 1 means a constant failure rate fits the data
+too.
 
 The **Calculator** tab lets you ask the model direct questions: reliability (or
 any other function) at a given time, or, with **Time at reliability**, the time
@@ -462,18 +463,18 @@ by which a given fraction will have failed — the B-lives, with **B1**, **B5**,
 **B10** and **B50** one click each. **At a time** starts at the middle failure
 time in the data. A time can carry its unit: *1 year* on a model in hours is
 8,766 hours (a year is 365.25 days, running all the time). Every answer comes
-with a confidence bound, stated in words.
+with its confidence bound.
 
 For a unit that is still running, type its age in **Age now**: the box below
 it becomes **Further time**, and the answer is the chance it survives that much
 longer, with its bound. The ages it covers sit beside the answer, so a bearing
 that has run 1,000 hours, asked about another 500, shows *ages 1,000 → 1,500
 hours*; if you typed the end age as the further time by mistake, the window
-shows it straight away. The answer reads like *we're 90% sure it's at least …*: a 90% one-sided lower bound,
+shows it straight away. The answer reads like *at least … (90% one-sided)*: a 90% one-sided lower bound,
 as every reliability gets. The chance of failing, the hazard and the cumulative
 hazard get their bounds the same way. **Remaining life** answers the other
 question about that unit: how much longer, on average, it will last (its mean
-remaining life), with the time we can be 90% sure it is at least. Where the
+remaining life), with its 90% one-sided lower bound. Where the
 answer is infinite (a fit with a limited failure population, where some units
 never fail) or unknown (a non-parametric estimate stops at the last
 observation), the Calculator says so rather than show a number.
@@ -498,10 +499,9 @@ model is the load, switch **This model is the** to **Stress** and pick the
 strength. **Loads in a row** asks about a part that must survive many loads
 (its strength stays the same; each load is drawn afresh).
 
-The answer comes first in words: *A part survives one load with a chance of
-99.9725% (at least 99.89%, 90% one-sided). It fails at about 1 in 3,640
-loads.* That is the whole-distribution answer, not a safety factor of the
-means. The bound is a 90% one-sided lower bound on the chance of surviving (an
+The answer is two figures: **Survives one load** 99.9725% (at least 99.89%, 90%
+one-sided) and **Fails within one load** 0.0275%, about 1 in 3,640 loads. That
+is the whole-distribution answer, not a safety factor of the means. The bound is a 90% one-sided lower bound on the chance of surviving (an
 upper bound on failing), from both fits' parameter uncertainty; a model typed
 in has none, and the card says so. Both models must be in the **same unit**:
 the card shows each model's unit and refuses two different ones. **Download as

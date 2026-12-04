@@ -537,7 +537,8 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
   const unit = taskUnit(out.unit);
   return (
     <Card size="inner" pad="sm" className="ivc-result" role="status">
-      <p className="ivc-answer">{out.recommendation}</p>
+      {/* Labelled figures, not the server's recommendation sentence. */}
+      {!out.beneficial && <p className="ivc-answer">Minimum cost rate: run to failure</p>}
       {out.beneficial && (
         <dl className="ivc-facts">
           <dt>Best age</dt><dd>{withUnit(out.optimal_time, unit)} (rounded down to {withUnit(use.value, use.unit)})</dd>

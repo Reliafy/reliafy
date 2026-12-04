@@ -145,8 +145,7 @@ export function riskBoundNote(rows, level = 0.9) {
   if (!scored.length) return "";
   const pct = `${Math.round(level * 100)}%`;
   if (scored.some((r) => r.risk_upper)) {
-    return `Under each chance, its ${pct} upper bound (we're ${pct} sure the chance is at most that); `
-      + `under each median life left, its ${pct} lower bound.`;
+    return `Under each chance, its ${pct} one-sided upper bound; under each median life left, its ${pct} one-sided lower bound.`;
   }
   return `No ${pct} bounds on these chances: this model was saved before they were worked out. `
     + "Fit a new model from the same data to see them.";

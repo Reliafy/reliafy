@@ -42,42 +42,18 @@ export const pct = (p) => formatPercent(p);
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-// The answer in words at ``t``: "Bearing wear causes 58% of failures by
-// 5,000 hours: 40% of units fail from it by then (we're 90% sure it's
-// between 28% and 52%)." ``unit`` is the unit as running text.
-export function readingAt(result, t, unit = "") {
-  const rows = causesAt(result, t);
-  if (!rows.length) return "";
-  const when = `${formatNumber(t)}${unit ? ` ${unit}` : ""}`;
-  const top = rows.reduce((a, b) => ((b.cif || 0) > (a.cif || 0) ? b : a));
-  if (!top.cif) return `No unit has failed by ${when}.`;
-  if (rows.length === 1)
-    return `Every failure is ${top.name}: ${pct(top.cif)} of units have failed from it by ${when}. `
-      + "With one mode there are no competing risks.";
-  let text = `${cap(top.name)} causes ${pct(top.share)} of failures by ${when}: ${pct(top.cif)} of units fail `
-    + "from it by then";
-  if (top.lower != null && top.upper != null)
-    text += ` (we're ${ciPct(result)} sure it's between ${pct(top.lower)} and ${pct(top.upper)})`;
-  return `${text}.`;
-}
-
-// When the lead changes, in words, from the fit's ``leads``: "Seal leak
-// leads early; bearing wear overtakes it at about 2,810 hours." Empty when
-// one mode leads throughout.
+// When the mode with the highest chance changes, as a label, from the fit's ``leads``:
+// "Seal leak to 2,810 hours, then bearing wear". Empty when one mode is highest throughout.
 export function leadSentence(leads, unit = "") {
   if (!leads || leads.length < 2) return "";
   const [first, then] = leads;
-  return `${cap(first.cause)} leads early; ${then.cause} overtakes it at about `
-    + `${formatNumber(then.from)}${unit ? ` ${unit}` : ""}.`;
+  return `${cap(first.cause)} to ${formatNumber(then.from)}${unit ? ` ${unit}` : ""}, then ${then.cause}`;
 }
 
-// A regression coefficient in words (#177's advanced choice): "Each +1 in
-// duty_pct multiplies the bearing wear failure rate by 1.13".
+// A regression coefficient as a label (#177's advanced choice): "duty_pct, per +1: hazard ratio 1.13".
 export function effectSentence(coef, ratioLabel) {
   if (!coef || coef.ratio == null) return "";
-  const what = ratioLabel === "subdistribution hazard ratio"
-    ? `the chance of failing from ${coef.cause}` : `the ${coef.cause} failure rate`;
-  return `Each +1 in ${coef.covariate} multiplies ${what} by ${formatNumber(coef.ratio, { sig: 3 })}`;
+  return `${coef.covariate}, per +1: ${ratioLabel || "ratio"} ${formatNumber(coef.ratio, { sig: 3 })}`;
 }
 
 // The all-cause curve's key: "any mode" in the calculator and the tables.
@@ -149,9 +125,8 @@ export function timeToChance(result, mode, p) {
 }
 
 // How much data stands behind each mode's curve, for Diagnostics: each
-// mode's failures and the width of its band at the horizon, with a
-// verdict. A mode resting on fewer than ``few`` failures is flagged: its
-// curve is a handful of steps and its band is wide.
+// mode's failures and the width of its band at the horizon. A mode resting
+// on fewer than ``few`` failures is flagged (a warning on the method).
 export const FEW_FAILURES = 5;
 export function modeSupport(result, few = FEW_FAILURES) {
   const rows = (result?.causes || []).map((k) => {
@@ -161,22 +136,22 @@ export function modeSupport(result, few = FEW_FAILURES) {
              upper: at.upper ?? null, width, few: Number(k.failures) < few };
   });
   const thin = rows.filter((r) => r.few);
+  const fewest = rows.reduce((m, r) => Math.min(m, Number(r.failures) || 0), Infinity);
   const words = !rows.length ? ""
     : thin.length
-      ? `${thin.map((r) => cap(r.name)).join(", ")} ${thin.length === 1 ? "rests" : "rest"} on fewer than ${few} `
-        + "failures: read those curves as rough."
-      : `Every mode has at least ${few} failures behind its curve.`;
-  return { rows, tone: !rows.length ? undefined : thin.length ? "caveat" : "good", words };
+      ? `Fewer than ${few} failures: ${thin.map((r) => cap(r.name)).join(", ")}.`
+      : `Fewest failures in a mode: ${formatNumber(fewest)}.`;
+  return { rows, tone: thin.length ? "caveat" : undefined, words };
 }
 
-// The widest band (90%) at the horizon, in words: "Bearing wear is the least
-// certain: 28% to 52% by 5,000 hours." Empty without bands.
+// The widest band (90%) at the horizon, as a label: "Widest band by 5,000 hours: bearing wear,
+// 28% to 52%." Empty without bands.
 export function widestBand(result, unit = "") {
   const rows = modeSupport(result).rows.filter((r) => r.width != null);
   if (!rows.length) return "";
   const w = rows.reduce((a, b) => (b.width > a.width ? b : a));
   const when = `${formatNumber(result.horizon)}${unit ? ` ${unit}` : ""}`;
-  return `${cap(w.name)} is the least certain: between ${pct(w.lower)} and ${pct(w.upper)} of units by ${when}.`;
+  return `Widest band by ${when}: ${w.name}, ${pct(w.lower)} to ${pct(w.upper)} of units.`;
 }
 
 // The incidence table for the Data tab: one row per stored time where any
@@ -209,12 +184,10 @@ export function effectsByMode(regression, level = LEVEL_TEXT) {
     mode,
     lines: rows.map((c) => {
       const base = effectSentence(c, regression.ratio_label);
-      if (!base) return { covariate: c.covariate, text: `${c.covariate}: no estimate.` };
+      if (!base) return { covariate: c.covariate, text: `${cap(mode)}: ${c.covariate}, no estimate` };
       const ci = c.ratio_ci?.[0] != null && c.ratio_ci?.[1] != null
-        ? ` (${level} ${formatNumber(c.ratio_ci[0])} to ${formatNumber(c.ratio_ci[1])})` : "";
-      const none = c.ratio_ci?.[0] != null && c.ratio_ci[0] <= 1 && c.ratio_ci[1] >= 1
-        ? ". The interval includes 1, so the data can't rule out no effect" : "";
-      return { covariate: c.covariate, text: `${base}${ci}${none}.`, p: c.p_value ?? null };
+        ? ` (${formatNumber(c.ratio_ci[0])} to ${formatNumber(c.ratio_ci[1])}, ${level} two-sided)` : "";
+      return { covariate: c.covariate, text: `${cap(mode)}: ${base}${ci}`, p: c.p_value ?? null };
     }),
   }));
 }

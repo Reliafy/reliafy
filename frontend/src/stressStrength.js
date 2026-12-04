@@ -1,6 +1,6 @@
 // Stress-strength on a non-repairable model's Calculator: what the section sends and how it says the
-// answer. The server works it out (RePyability's stress_strength); this only words it.
-import { formatBound, formatChanceSig, formatNumber } from "./format.js";
+// answer. The server works it out (RePyability's stress_strength); this only labels its figures.
+import { formatChanceSig, formatNumber } from "./format.js";
 import { boundText } from "./components/panel.js";
 
 export const MAX_LOADS = 1_000_000;
@@ -26,24 +26,6 @@ export function requestBody({ role = "strength", other = null, loads = "1" } = {
     return { role, other: { distribution_id: other.distribution_id, params: other.params }, n_loads: n.value };
   }
   return null;
-}
-
-const loadsWords = (n) => (n === 1 ? "one load" : `${formatNumber(n, { sig: 7 })} loads in a row`);
-
-// The answer in plain words first: the chance a part survives, its bound in the sentence form, then
-// the chance it fails ("about 1 in 3,640 loads" for one load).
-export function answerSentence(r) {
-  if (!r) return "";
-  const bracket = r.bound ? formatBound(r.reliability, { lower: r.bound.reliability_lower }, { side: "lower", level: r.bound.level, form: "bracket", fmt: (n) => formatChanceSig(n) }) : "";
-  const bound = bracket ? ` ${bracket}` : "";
-  const lead = `A part survives ${loadsWords(r.n_loads)} with a chance of ${formatChanceSig(r.reliability)}${bound}.`;
-  const f = r.failure_probability;
-  if (r.n_loads === 1) {
-    return f > 0 && f < 0.5
-      ? `${lead} It fails at about 1 in ${formatNumber(1 / f)} loads.`
-      : `${lead} It fails at a load with a chance of ${formatChanceSig(f)}.`;
-  }
-  return `${lead} ${formatChanceSig(f)} of parts fail by then.`;
 }
 
 // The figures as the Panel's ruled rows: survive and fail with their one-sided bounds, then which

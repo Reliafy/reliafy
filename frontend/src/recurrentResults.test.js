@@ -4,7 +4,7 @@ import {
   rateWords,
   cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
   resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
-  beyondDataWords, boundsWords, restoresRange, dataText, effectTone, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, repairTitle, terminationText,
+  beyondDataWords, boundsWords, restoresRange, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
 } from "./recurrentResults.js";
 
 test("paramLabel: plain names with the unit, per model", () => {
@@ -30,14 +30,14 @@ test("orderedParams: shape before scale, restoration first", () => {
   assert.deepEqual(orderedParams(grp).map((p) => p.name), ["q", "beta", "alpha"]);
 });
 
-test("growthReading: the evidence and what it means, no verdict", () => {
+test("growthReading: the shape with its range, no verdict or reading", () => {
   const r = {
     growth: "deteriorating",
     growth_basis: { symbol: "β", no_trend: 1, ci: [1.44, 2.95], estimate: 2.06 },
   };
   assert.deepEqual(growthReading(r), {
     title: "Shape of the failure rate",
-    text: "β 2.06 (1.44 to 2.95, 95% two-sided). β above 1 means failures come faster as time goes on; below 1, slower.",
+    text: "β 2.06 (1.44 to 2.95, 95% two-sided)",
   });
   const flat = { growth: "stable", growth_basis: { symbol: "β", no_trend: 1, ci: [0.8, 1.3] } };
   assert.doesNotMatch(growthReading({ ...flat, growth_basis: { ...flat.growth_basis, estimate: 1.0 } }).text, /improv|deteriorat|no clear trend/i);
@@ -56,10 +56,6 @@ test("small words", () => {
   assert.equal(ratioText(1.0334), "×1.03");
   assert.equal(ratioCiText([1.012, 1.056]), "1.01–1.06");
   // No good/bad colour on a covariate's effect.
-  assert.equal(effectTone("lower"), "neutral");
-  assert.equal(effectTone("higher"), "neutral");
-  assert.equal(effectTone("unclear"), "neutral");
-  assert.equal(repairTitle("partial"), "Partial repair");
   assert.equal(pct(0.793), "79%");
   assert.equal(pct(null), "—");
   assert.equal(dataText({ n_systems: 4, n_events: 30 }), "4 systems, 30 failures");
@@ -139,19 +135,18 @@ test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
     next_failure: { units: [{ system: "CMP-4", median: 91.3 }] },
   };
   assert.deepEqual(recurrentAnswer(grp), [
-    "Partial repair", "repairs restore 79% of the age gained (78% to 81%, 95% two-sided)",
+    "repairs restore 79% of the age gained (78% to 81%, 95% two-sided)",
     "next failure: CMP-4 in about 91.3 hours (median)", "4 systems, 30 failures",
   ]);
-  // The headline follows the interval: never "As bad as old" for an estimate
-  // well inside it.
+  // No verdict on the repair: the restored share and its range only.
   const maybe = { ...grp, ci_level: 0.9, repair_test: { verdict: "maybe_minimal" },
     restoration: { effectiveness: 0.52, effectiveness_ci: [-0.14, 0.7] } };
   const words = recurrentAnswer(maybe);
-  assert.equal(words[0], "Partial repair, can't rule out as bad as old");
+  assert.ok(!words.some((w) => /Partial repair|can't rule out/.test(w)));
   // A share can't be below 0% (as bad as old): the range stops there and says it reaches it.
-  assert.equal(words[1], "repairs restore 52% of the age gained (0% to 70%, 90% two-sided), reaching as bad as old");
+  assert.equal(words[0], "repairs restore 52% of the age gained (0% to 70%, 90% two-sided), reaching as bad as old");
   const both = recurrentAnswer({ ...maybe, restoration: { effectiveness: 0.6, effectiveness_ci: [-0.2, 1.3] } });
-  assert.equal(both[1], "repairs restore 60% of the age gained (0% to 100%, 90% two-sided), from as bad as old to as good as new");
+  assert.equal(both[0], "repairs restore 60% of the age gained (0% to 100%, 90% two-sided), from as bad as old to as good as new");
   const hpp = { model: { id: "hpp" }, from_params: true, mtbf: 500, unit: "hours" };
   assert.deepEqual(recurrentAnswer(hpp), ["Constant failure rate", "MTBF at the horizon 500 hours", "made from parameters"]);
 });
@@ -160,7 +155,7 @@ test("trendCheck: each test's statistic and p-value, no verdict or tone", () => 
   const c = trendCheck(crow);
   assert.equal(c.tone, undefined);
   assert.match(c.words, /^Laplace trend test: U = 3\.31, p < 0\.001/);
-  assert.match(c.words, /how often a pattern this strong arises by chance/);
+  assert.match(c.words, /Null hypothesis: a constant failure rate\.$/);
   assert.doesNotMatch(c.words, /accelerat|slowing|rising|No clear change|constant-rate model/);
   const hpp = trendCheck({ ...crow, model: { id: "hpp" } });
   assert.equal(hpp.tone, undefined);
@@ -175,21 +170,23 @@ test("the Duane plot: cumulative MTBF over the data's span, and its slope", () =
   assert.deepEqual(d.fitted.x, [100, 400]);
   assert.ok(logSlope(d.observed) > 0);
   assert.equal(logSlope({ x: [1, 2], y: [1, 2] }), null);
-  assert.match(growingCheck(crow).words, /^β 2\.06 \(1\.44 to 2\.95, 95% two-sided\)\. β above 1 means .* The cumulative MTBF rises as time goes on \(Duane slope/);
+  assert.match(growingCheck(crow).words, /^β 2\.06 \(1\.44 to 2\.95, 95% two-sided\)\. Duane slope: /);
+  assert.doesNotMatch(growingCheck(crow).words, /means|rises|falls/);
   assert.doesNotMatch(growingCheck(crow).words, /getting worse|Yes|No,/);
-  assert.match(growingCheck({ mcf: crow.mcf }).words, /^The cumulative MTBF rises as time goes on/);
+  assert.match(growingCheck({ mcf: crow.mcf }).words, /^Duane slope: /);
 });
 
 test("cvmCheck and systemsCheck", () => {
   assert.equal(cvmCheck({ gof_test: { p_value: 0.9, adequate: true, n_boot: 40 } }).tone, "good");
   assert.equal(cvmCheck({ gof_test: { p_value: 0.01, adequate: false } }).tone, "bad");
+  assert.equal(cvmCheck({ gof_test: { p_value: 0.9, adequate: true, n_boot: 40 } }).words, "Cramér-von Mises p = 0.9, 40 bootstrap samples.");
   assert.equal(cvmCheck({ gof_test: { p_value: null, reason: "Skipped" } }).words, "Skipped");
   assert.equal(cvmCheck({}), null);
   const rows = [{ system: "P-06", failures: 13, expected: 8.84, excess: 4.16 }, { system: "P-01", failures: 4, expected: 3.5, excess: 0.5 }];
   // The counts against expectation and the p-value; never whether anything stands out.
-  assert.match(systemsCheck({ system_residuals: rows }).words, /^Largest excess: P-06, 13 failures where the model expects 8\.8 \(p = 0\.11: /);
+  assert.match(systemsCheck({ system_residuals: rows }).words, /^Largest excess: P-06, 13 failures where the model expects 8\.8 \(p = 0\.11; /);
   const bad = [{ system: "HT-11", failures: 30, expected: 12, excess: 18 }, rows[1]];
-  assert.match(systemsCheck({ system_residuals: bad, n_systems: 12 }).words, /^Largest excess: HT-11, 30 failures where the model expects 12 \(p < 0\.001: .*compare it with 0\.0042\)/);
+  assert.match(systemsCheck({ system_residuals: bad, n_systems: 12 }).words, /^Largest excess: HT-11, 30 failures where the model expects 12 \(p < 0\.001; Bonferroni 5% level for 12 systems: 0\.0042\)/);
   for (const t of [rows, bad, [{ ...rows[1] }, rows[1]]]) {
     assert.doesNotMatch(systemsCheck({ system_residuals: t }).words, /bad actor|stands? out|Worth a look/);
   }

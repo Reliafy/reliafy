@@ -13,14 +13,12 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { levelPct } from "../levels.js";
 
 // "Does the model hold?" (#61), beside "How good is this model?" in a
-// regression model's Validation tab: a plain verdict on each check first —
-// the proportional-hazards test, robust standard errors, ties and strata —
+// regression model's Validation tab: each check's result as numbers (no
+// reading of it) — the proportional-hazards test, robust standard errors, ties and strata —
 // with the test table, the residual plots and the robust intervals in a
 // dialog. Every number is SurPyval's (diagnose(), summary(robust=True),
 // compute_residuals); ``diagnostics`` is stored with the fit, or fetched for
 // a model saved before it (``modelId``).
-
-const TONE = { good: "success", caveat: "warning" };
 
 export const fmtP = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 }));
 
@@ -43,13 +41,17 @@ function useDiagnostics(diagnostics, modelId) {
   return { d: diagnostics || fetched, loading: needsFetch && !fetched && !error, error };
 }
 
-function Verdict({ check }) {
+// The proportional-hazards test's result at its level: which covariates have p below it.
+function PhResult({ ph }) {
+  const flagged = ph.flagged || [];
+  const below = ph.global?.p != null && ph.global.p < ph.alpha;
   return (
     <div className="checks-verdict">
       <span className="checks-title">
-        <Chip tone={TONE[check.tone] || "neutral"}>{check.title}</Chip>
+        <Chip tone={below || flagged.length ? "warning" : "neutral"}>
+          {flagged.length ? `p < ${ph.alpha}: ${flagged.join(", ")}` : `No covariate with p < ${ph.alpha}`}
+        </Chip>
       </span>
-      <p className="vread text-muted sm">{check.reading}</p>
     </div>
   );
 }
@@ -82,7 +84,7 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
           </div>
           {ph.available ? (
             <>
-              <Verdict check={ph} />
+              <PhResult ph={ph} />
               {ph.source_note && <div className="vsub text-muted xs">{ph.source_note}</div>}
             </>
           ) : (
@@ -101,7 +103,7 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
                 <span className="vval">{Math.abs(rob.max_change) < 0.005 ? "same" : `up to ${Math.round(Math.abs(rob.max_change) * 100)}% apart`}</span>
               )}
             </div>
-            {rob.available ? <Verdict check={rob} /> : <p className="vread text-muted sm">{rob.reason}</p>}
+            {!rob.available && <p className="vread text-muted sm">{rob.reason}</p>}
           </div>
         )}
         {d.strata && (
@@ -119,7 +121,7 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
               <span className="vkey">Tied failure times</span>
               <span className="vval">{d.ties.label}</span>
             </div>
-            <p className="vread text-muted sm">{d.ties.reading}</p>
+            <p className="vread text-muted sm">Shared failure times: {formatCount(Number(d.ties.shared_times ?? 0))}</p>
           </div>
         )}
         {(ph.available || rob?.available) && (
@@ -299,12 +301,12 @@ function ChecksModal({ d, residualsPath, unit, onClose }) {
       {ph.available && (
         <section className="checks-section">
           <h3>Proportional-hazards test</h3>
-          <Verdict check={ph} />
+          <PhResult ph={ph} />
           <PhTable ph={ph} />
           <p className="text-muted">
-            Grambsch-Therneau test on the scaled Schoenfeld residuals, against the Kaplan-Meier time scale. A p
-            below {ph.alpha} says that covariate's effect changes over time; the GLOBAL row tests them all
-            together. {ph.source_note || ""}
+            Grambsch-Therneau test on the scaled Schoenfeld residuals, against the Kaplan-Meier time scale. Null
+            hypothesis: the covariate's effect is constant over time; p below {ph.alpha} is marked; the GLOBAL row
+            tests them all together. {ph.source_note || ""}
           </p>
         </section>
       )}
@@ -317,7 +319,6 @@ function ChecksModal({ d, residualsPath, unit, onClose }) {
       {rob?.available && (
         <section className="checks-section">
           <h3>Robust standard errors</h3>
-          <Verdict check={rob} />
           <RobustTable rob={rob} />
           <p className="text-muted">
             Sandwich (Lin-Wei) standard errors{rob.cluster ? `, clustered by ${rob.cluster} (${rob.n_clusters} groups)` : ""}:

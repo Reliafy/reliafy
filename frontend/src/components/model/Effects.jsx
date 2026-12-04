@@ -1,7 +1,7 @@
 // The Effects tab (regressions, covariates that change over time, condition
 // and life): what changes the life. A chart of each covariate's ratio with
-// its 90% interval (a "forest" chart: 1 means no effect), each effect in
-// words, and a panel with the baseline the ratios multiply.
+// its 90% interval (a "forest" chart, with a reference line at 1), each effect
+// as a labelled figure, and a panel with the baseline the ratios multiply.
 import Plot from "../Plot.jsx";
 import CiNote from "../CiNote.jsx";
 import { paramView } from "../LifeSummary.jsx";
@@ -73,25 +73,23 @@ export function ForestChart({ rows, ratioLabel, name, download }) {
       {across && (
         <p className="text-muted sm mf-pad">
           Each number is drawn across its data's range, lowest to highest value, so the effects share one scale.
-          The effect per +1 is in words below.
+          The ratio per +1 is listed below.
         </p>
       )}
     </>
   );
 }
 
-// The effects in words, with the p-value where the fit gives one.
-function EffectWords({ rows, ratioLabel, readings }) {
-  const items = readings?.length
-    ? readings.map((r) => ({ key: r.name, text: r.text }))
-    : rows.map((r) => ({ key: r.name, text: effectText(r, ratioLabel), p: r.p }));
+// Each effect as a labelled figure, with the p-value where the fit gives one.
+function EffectWords({ rows, ratioLabel }) {
+  const items = rows.map((r) => ({ key: r.name, text: effectText(r, ratioLabel), p: r.p }));
   if (!items.length) return <p className="text-muted sm mf-pad">This model has no covariates.</p>;
   return (
     <ul className="mf-effects-words">
       {items.map((it) => (
         <li key={it.key}>
           {it.text}
-          {it.p != null && <span className="text-muted sm"> p {it.p < 0.001 ? "" : "= "}{fmtP(it.p)}.</span>}
+          {it.p != null && <span className="text-muted sm"> · p {it.p < 0.001 ? "" : "= "}{fmtP(it.p)}</span>}
         </li>
       ))}
     </ul>
@@ -108,7 +106,7 @@ export function GroupTest({ test, unit }) {
   if (!test) return null;
   const u = unitInText(unit);
   return (
-    <Panel mode="inline" compact className="mf-flex-none" title="Do the groups really differ?" answer={test.text}
+    <Panel mode="inline" compact className="mf-flex-none" title="Log-rank test by group"
            facts={[
              { key: "logrank", label: "Log-rank test",
                value: <>χ² {formatNumber(test.statistic, { sig: 3 })}, {test.dof} d.f., p {test.p_value < 0.001 ? "" : "= "}{fmtP(test.p_value)}</> },
@@ -156,19 +154,11 @@ function EffectsPanel({ result, split }) {
                  { key: "theta", label: <span title="How much the groups' hidden multipliers vary">Spread θ</span>, value: formatNumber(f.theta),
                    bound: f.theta_ci ? formatBound(null, { lower: f.theta_ci[0], upper: f.theta_ci[1] }, { level: f.theta_ci_level ?? 0.95 }) || null : null },
                ]}>
-          {f.reading && <p className="text-muted sm mf-pad">{f.reading}</p>}
         </Panel>
       )}
       <CiNote params={params} note={result.ci_note} level={ciPct(result)} />
       <p className="life-method text-muted xs">
-        {result.effect === "aft" || result.ratio_label === "time ratio"
-          ? "A time ratio of 2 doubles the life; 0.5 halves it (the item ages twice as fast)."
-          : result.ratio_label === "odds ratio"
-          ? "An odds ratio of 2 doubles the odds of having failed by any age; 0.5 halves them."
-          : result.ratio_label
-          ? "A hazard ratio of 2 doubles the failure rate at any moment; 0.5 halves it."
-          : "Additive effects: each coefficient adds to the failure rate."}
-        {" "}{hasStandardErrors(result)
+        {hasStandardErrors(result)
           ? "Every coefficient, with its standard error and p-value, is in the Data tab."
           : "Every coefficient, with its interval, is in the Data tab."}
       </p>
@@ -187,8 +177,8 @@ export default function Effects({ result, name, split }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-card">
-          <EffectWords rows={rows} ratioLabel={result.ratio_label} readings={result.tvc?.readings} />
+        <ScrollCard title="Each effect" className="mf-effects-card">
+          <EffectWords rows={rows} ratioLabel={result.ratio_label} />
         </ScrollCard>
       }
       side={<EffectsPanel result={result} split={split} />}
@@ -208,9 +198,9 @@ export function JointEffects({ results, name }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-card">
+        <ScrollCard title="Each effect" className="mf-effects-card">
           {rows.length ? (
-            <ul className="mf-effects-words">{rows.map((r) => <li key={r.name}>{r.text}</li>)}</ul>
+            <ul className="mf-effects-words">{rows.map((r) => <li key={r.name}>{effectText(r, "hazard ratio")}</li>)}</ul>
           ) : <p className="text-muted sm mf-pad">No risk coefficients.</p>}
         </ScrollCard>
       }
@@ -223,8 +213,8 @@ export function JointEffects({ results, name }) {
                    { key: "baseline", label: "Baseline", value: "Weibull" },
                  ]} />
           <p className="life-method text-muted xs">
-            A hazard ratio of 2 doubles the failure rate at any moment; 0.5 halves it. The reading's ratio is per
-            unit of the reading; a covariate's is at the same reading. Every parameter is in the Data tab.
+            The reading's ratio is per unit of the reading; a covariate's is at the same reading. Every parameter is
+            in the Data tab.
           </p>
         </>
       }

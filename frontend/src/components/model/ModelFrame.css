@@ -351,7 +351,6 @@ html.print-layout .app.model-frame { height: auto !important; overflow: visible 
 .mf-tabs .tab:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); border-radius: var(--radius-md) var(--radius-md) 0 0; }
 
 /* The model's own assumption checks: what to try, under the table. */
-.model-checks-advice { margin: 0; padding-left: var(--space-4); }
 .compare-guidance { margin-top: var(--space-1-5); }
 
 /* A library model's failure rate and its spread across plants, in words first. */
