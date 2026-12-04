@@ -19,19 +19,12 @@ export function meanLevels(level) {
   return MEAN_LEVELS.includes(l) || !(l > 0 && l < 100) ? MEAN_LEVELS : [...MEAN_LEVELS, l].sort((a, b) => a - b);
 }
 
-const weibullShape = (result) => {
-  const id = String(result.distribution_id || result.distribution || "").toLowerCase();
-  if (id !== "weibull") return null;
-  const beta = (result.params || []).find((p) => p.name === "beta");
-  return beta && Number.isFinite(Number(beta.value)) ? Number(beta.value) : null;
-};
-
 // What the mean life is: ``mttf`` is the life path's { value, lower, tau,
 // restricted } (a non-parametric estimate's has a horizon, ``tau``).
 //   { kind: "mean", value, lower }               the whole mean (MTTF)
 //   { kind: "restricted", value, lower, tau }    the mean counted to a horizon
 //   { kind: "none", why }                        no finite mean, and why
-// ``caveat``: a line for a mean that's far out (a Weibull shape below 1).
+// ``caveat``: a factual warning when the mean rests on very few failures.
 // Fewer failures than this and a mean life is mostly the fitted shape talking.
 export const FEW_FAILURES = 5;
 
@@ -42,20 +35,17 @@ export function meanLifeAnswer(result, mttf) {
     if (result?.extras?.p != null && Number(result.extras.p) < 1)
       why = "Some units never fail (a limited failure population), so the average time to failure is infinite.";
     else if (np) why = "The estimate gives no mean life up to this time.";
-    else why = "This model has no finite mean life: a few very long lives would pull any average out without limit.";
+    else why = "This model has no finite mean life.";
     return { kind: "none", why };
   }
   const lower = mttf.lower != null && Number.isFinite(Number(mttf.lower)) ? Number(mttf.lower) : null;
   const value = Number(mttf.value);
-  const beta = weibullShape(result);
   // Very few failures: the mean is read off the fitted curve far past the
   // data (a mean of 25,000 h from three failures by 2,240 h).
   const failed = Number(result?.split?.failed);
   const few = !np && result?.method !== "bayesian_update" && Number.isFinite(failed) && failed > 0 && failed < FEW_FAILURES;
   const caveat = few
-    ? `Only ${failed} failure${failed === 1 ? "" : "s"} behind this fit, so the mean (and life well past the data) is a long extrapolation from the curve's shape. Quote a B-life with its lower bound instead, or fit With a prior if a datasheet or similar equipment says more.`
-    : beta != null && beta < 1
-    ? "The shape β is below 1, so a few long-lived units pull the mean far beyond most lives: the median is usually the better figure to quote."
+    ? `Only ${failed} failure${failed === 1 ? "" : "s"} behind this fit: the mean (and life well past the data) is extrapolated from the curve's shape.`
     : null;
   if (np && mttf.tau != null && mttf.restricted !== false) {
     return { kind: "restricted", value, lower, tau: Number(mttf.tau), caveat };

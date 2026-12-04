@@ -139,8 +139,7 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
         <section className="mf-joint-risk-words" id="joint-unit-view" aria-label="A unit's updating prediction">
           {shown && <UnitSummary view={shown} results={results} />}
           <p className="text-muted">
-            Each unit's chance of failing over the next stretch, given its own readings so far. Each new reading
-            moves the curve: a unit whose {results.marker || "reading"} climbs faster than the fleet's carries more risk.
+            Each unit's chance of failing over the next stretch, given its own readings so far.
             {" "}“&gt; 99.9%” means very likely, not certain.
           </p>
           {riskBoundNote(results.risk) && <p className="text-muted">{riskBoundNote(results.risk)}</p>}
@@ -215,7 +214,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
         ) : (
           <>
             <p className="joint-unit-sum">
-              A new unit with typical covariates{life != null ? <>: half fail by <b>{medianText({ median_remaining: life, median_reached: true }, unit)}</b></> : ""}.
+              A new unit with typical covariates{life != null ? <>: median life <b>{medianText({ median_remaining: life, median_reached: true }, unit)}</b></> : ""}.
               {" "}Enter a unit's age and readings to see its own.
             </p>
             <p className="text-muted m-0">The shaded band is a {LEVEL_TEXT} two-sided range; a life bound is {LEVEL_TEXT} one-sided.</p>

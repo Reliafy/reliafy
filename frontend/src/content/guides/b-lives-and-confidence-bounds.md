@@ -29,10 +29,10 @@ Open the model and choose the **Calculator** tab. In its inputs, choose **Time
 at reliability**. A B-life is the time by which reliability falls to a level:
 B10 is the time reliability falls to 90%, B1 to 99% and B50 to 50%. Type the
 reliability you want to keep, or click **B1**, **B5**, **B10** or **B50** under
-it. The answer is stated in words above the curve:
+it. The answer is above the curve, with its bound:
 
-> Time when reliability falls to 90% (the B10 life): **582 hours** — we're 90%
-> sure it's at least 467 hours
+> Time when reliability falls to 90% (the B10 life): **582 hours** — at least
+> 467 hours (90% one-sided)
 
 ![The calculator solving for the B10 life with a lower bound](/guides/img/blife-02-calculator.png)
 

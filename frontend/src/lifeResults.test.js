@@ -30,35 +30,24 @@ test("compareRows: nothing to rank", () => {
   assert.deepEqual(compareRows([{ id: "x", name: "X" }]), []);
 });
 
-test("bestFitSentence: best with its gloss, the ties named, the rest counted or named", () => {
-  assert.equal(
-    bestFitSentence(compareRows(CANDIDATES)),
-    "Rayleigh (a Weibull with β = 2) fits best; Lognormal, Weibull and Gamma are about as good; " +
-      "Normal and Exponential are worse. Rayleigh assumes the Weibull shape is exactly 2; the Weibull " +
-      "estimates it, so its bounds also carry that uncertainty."
-  );
-  const clear = compareRows([
-    { id: "weibull", name: "Weibull", aic: 10 },
-    { id: "exponential", name: "Exponential", aic: 40 },
-  ]);
-  assert.equal(bestFitSentence(clear), "Weibull fits best; Exponential is clearly worse.");
-  const many = compareRows([
-    { id: "weibull", name: "Weibull", aic: 10 },
-    { id: "a", name: "A", aic: 30 }, { id: "b", name: "B", aic: 31 }, { id: "c", name: "C", aic: 32 },
-  ]);
-  assert.equal(bestFitSentence(many), "Weibull fits best; the other 3 are clearly worse.");
-  assert.equal(bestFitSentence(compareRows([{ id: "weibull", name: "Weibull", aic: 1 }])), "Weibull fits best.");
+test("bestFitSentence: the lowest one named, its gloss, no grading of the rest", () => {
+  assert.match(bestFitSentence(compareRows(CANDIDATES)), /^Lowest AIC: /);
+  assert.equal(bestFitSentence(compareRows([{ id: "weibull", name: "Weibull", aic: 1 }, { id: "exponential", name: "Exponential", aic: 30 }])),
+    "Lowest AIC: Weibull.");
+  assert.equal(bestFitSentence(compareRows([{ id: "weibull", name: "Weibull", aic_c: 1 }], "aic_c"), "AICc"), "Lowest AICc: Weibull.");
+  assert.doesNotMatch(bestFitSentence(compareRows(CANDIDATES)), /worse|about as good|fits best/);
   assert.equal(bestFitSentence([]), "");
 });
 
-test("boundWords: one-sided and two-sided bounds in words", () => {
+test("boundWords: one-sided and two-sided bounds as labels", () => {
   const pct = (v) => `${Math.round(v * 100)}%`;
-  assert.equal(boundWords(90, "lower", 0.38, null, pct), "we're 90% sure it's at least 38%");
-  assert.equal(boundWords(95, "upper", null, 0.6, pct), "we're 95% sure it's at most 60%");
-  assert.equal(boundWords(95, "two-sided", 0.29, 0.57, pct), "we're 95% sure it's between 29% and 57%");
+  assert.equal(boundWords(90, "lower", 0.38, null, pct), "at least 38% (90% one-sided)");
+  assert.equal(boundWords(95, "upper", null, 0.6, pct), "at most 60% (95% one-sided)");
+  assert.equal(boundWords(95, "two-sided", 0.29, 0.57, pct), "29% to 57% (95% two-sided)");
   assert.equal(boundWords(90, "lower", null, null, pct), "");
-  assert.equal(boundWords(97.5, "lower", 3, null, String, "B10"), "we're 97.5% sure B10's at least 3");
+  assert.equal(boundWords(97.5, "lower", 3, null, String, "B10"), "B10: at least 3 (97.5% one-sided)");
 });
+
 
 test("timeAtValue: interpolates where a falling curve crosses the target", () => {
   const x = [0, 10, 20, 30];

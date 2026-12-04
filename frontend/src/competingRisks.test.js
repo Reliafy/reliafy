@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ANY_MODE, anyAt, causesAt, effectSentence, effectsByMode, firstReach, incidenceRows, leadSentence, modeSupport, pct,
-  readingAt, stepAt, timeToChance, widestBand, incidenceCsv, bLives,
+  stepAt, timeToChance, widestBand, incidenceCsv, bLives,
 } from "./competingRisks.js";
 
 // A fit payload's shape (backend/competing_risks.py), with round numbers.
@@ -40,29 +40,20 @@ test("causesAt gives each mode's incidence, bounds and share of the failures", (
   assert.equal(causesAt(RESULT, 0)[0].share, null);
 });
 
-test("readingAt says which mode causes most failures, as the backend does", () => {
-  assert.equal(
-    readingAt(RESULT, 5000, "hours"),
-    "Bearing wear causes 67% of failures by 5,000 hours: 40% of units fail from it by then "
-      + "(we're 95% sure it's between 28% and 52%).",
-  );
-  assert.equal(readingAt(RESULT, 50, "hours"), "No unit has failed by 50 hours.");
-  const one = { ...RESULT, causes: [RESULT.causes[0]] };
-  assert.match(readingAt(one, 5000), /^Every failure is bearing wear: 40% of units/);
+test("pct: a probability as a percentage", () => {
   assert.equal(pct(0.062), "6.2%");
   assert.equal(pct(null), "—");
 });
 
-test("leadSentence words a change of lead, and nothing when one mode leads", () => {
-  assert.equal(leadSentence(RESULT.leads, "hours"), "Seal leak leads early; bearing wear overtakes it at about 2,810 hours.");
+test("leadSentence labels a change of the highest mode, and nothing when one mode is highest", () => {
+  assert.equal(leadSentence(RESULT.leads, "hours"), "Seal leak to 2,810 hours, then bearing wear");
   assert.equal(leadSentence([RESULT.leads[0]]), "");
 });
 
-test("effectSentence names the ratio's meaning per model", () => {
+test("effectSentence labels the ratio by its name", () => {
   const c = { cause: "bearing wear", covariate: "duty_pct", ratio: 1.1335 };
-  assert.equal(effectSentence(c, "hazard ratio"), "Each +1 in duty_pct multiplies the bearing wear failure rate by 1.13");
-  assert.equal(effectSentence(c, "subdistribution hazard ratio"),
-    "Each +1 in duty_pct multiplies the chance of failing from bearing wear by 1.13");
+  assert.equal(effectSentence(c, "hazard ratio"), "duty_pct, per +1: hazard ratio 1.13");
+  assert.equal(effectSentence(c, "subdistribution hazard ratio"), "duty_pct, per +1: subdistribution hazard ratio 1.13");
 });
 
 // The calculator and the checks read the same stored curves.
@@ -124,11 +115,13 @@ test("timeToChance is a life: a 90% one-sided lower bound where the fit gives on
 test("modeSupport flags a mode resting on few failures; widestBand names the least certain", () => {
   const s = modeSupport(FULL);
   assert.equal(s.tone, "caveat");
-  assert.match(s.words, /^Seal leak rests on fewer than 5 failures/);
+  assert.equal(s.words, "Fewer than 5 failures: Seal leak.");
   assert.equal(s.rows[0].few, false);
   assert.ok(Math.abs(s.rows[0].width - 0.24) < 1e-9);
-  assert.equal(modeSupport({ causes: [{ name: "a", failures: 12, at: {} }] }).tone, "good");
-  assert.equal(widestBand(FULL, "hours"), "Bearing wear is the least certain: between 28% and 52% of units by 5,000 hours.");
+  const ok = modeSupport({ causes: [{ name: "a", failures: 12, at: {} }] });
+  assert.equal(ok.tone, undefined);
+  assert.equal(ok.words, "Fewest failures in a mode: 12.");
+  assert.equal(widestBand(FULL, "hours"), "Widest band by 5,000 hours: bearing wear, 28% to 52% of units.");
   assert.equal(widestBand({ causes: [{ name: "a", failures: 1, at: { cif: 0.1 } }] }), "");
 });
 
@@ -148,12 +141,12 @@ test("effectsByMode words each mode's coefficients, with the interval", () => {
   });
   assert.equal(out.length, 2);
   assert.equal(out[0].lines[0].text,
-    "Each +1 in duty_pct multiplies the bearing wear failure rate by 1.14 (90% 1.08 to 1.21).");
+    "Bearing wear: duty_pct, per +1: hazard ratio 1.14 (1.08 to 1.21, 90% two-sided)");
   // A fit saved before the 90% rule says its own level.
   assert.match(effectsByMode({ ratio_label: "hazard ratio", coefficients: [
     { cause: "bearing wear", covariate: "duty_pct", ratio: 1.14, ratio_ci: [1.08, 1.21], p_value: 0.0001 }] }, "95%")[0]
-    .lines[0].text, /\(95% 1\.08 to 1\.21\)/);
-  assert.match(out[1].lines[0].text, /can't rule out no effect\.$/);
+    .lines[0].text, /\(1\.08 to 1\.21, 95% two-sided\)/);
+  assert.doesNotMatch(out[1].lines[0].text, /rule out|means/);
   assert.deepEqual(effectsByMode(null), []);
 });
 

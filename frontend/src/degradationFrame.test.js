@@ -121,21 +121,21 @@ test("the path's parameters by name, falling back to letters", () => {
 
 test("do the two routes to a life agree?", () => {
   const close = routesVerdict({ available: true, median: 5000, life_median: 5200 }, "Hours");
-  assert.equal(close.tone, "good");
-  assert.match(close.words, /^Yes: the median 5,000 hours by the path model, 5,200 hours by the crossing times/);
+  assert.equal(close.tone, null);
+  assert.match(close.words, /^Median by the path model: 5,000 hours · by the crossing times: 5,200 hours · gap: /);
   const far = routesVerdict({ available: true, median: 5000, life_median: 8000 }, "Hours");
   assert.equal(far.tone, "caveat");
-  assert.match(far.words, /^Not closely/);
+  assert.doesNotMatch(far.words, /Yes|Not closely|Check/);
   assert.equal(routesVerdict({ available: false }), null);
   assert.equal(routesVerdict({ available: true, median: 5000, life_median: null }), null);
 });
 
 test("which path shape fits best?", () => {
   const r = pathRanking(results);
-  assert.equal(r.tone, "good");
+  assert.equal(r.tone, null);
   assert.equal(r.rows[0].name, "Linear");
   assert.ok(r.rows[0].current);
-  assert.equal(r.words, "Linear fits best; Quadratic and Power are clearly worse.");
+  assert.equal(r.words, "Lowest AICc: Linear.");
   assert.equal(pathRanking({ ...results, path_selection: [results.path_selection[0]] }), null);
 });
 
@@ -145,9 +145,9 @@ test("do the readings scatter evenly about each path?", () => {
   assert.equal(s.odd, 2);
   assert.equal(s.n, 9);
   assert.equal(s.tone, "caveat");
-  assert.match(s.words, /^2 of 9 readings sit more than 2.5 σ from their item's path \(σ = 0.1 mm\)/);
+  assert.equal(s.words, "Readings beyond 2.5 σ of their item's path: 2 of 9 (σ = 0.1 mm).");
   const tidy = { ...results, units: results.units.slice(0, 2) };
-  assert.equal(scatterCheck(tidy).tone, "good");
+  assert.equal(scatterCheck(tidy).tone, null);
   assert.equal(scatterCheck({ ...results, units: [unit("A")] }), null);
   assert.equal(scatterCheck({ ...tidy, measurement_var: 0 }).tone, null);
 });

@@ -7,7 +7,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import Button from "./ui/Button.jsx";
 import { downloadStressStrengthPython, stressStrength } from "../api.js";
 import { latestOnly } from "../modelNext.js";
-import { answerFacts, answerSentence, checkLoads, requestBody } from "../stressStrength.js";
+import { answerFacts, checkLoads, requestBody } from "../stressStrength.js";
 import { unitInText } from "./unitText.js";
 import { InlineError } from "./ui/Callout.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -88,7 +88,6 @@ export default function StressStrength({ modelId, unit = "" }) {
         </Field>
         {busy && !result && <Loading inline as="p" label="Working…" />}
         {error && <InlineError>{error}</InlineError>}
-        {result && !error && <p className="ss-answer" data-testid="ss-answer">{answerSentence(result)}</p>}
       </div>
       {result && !error && (
         <>

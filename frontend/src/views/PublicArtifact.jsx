@@ -8,7 +8,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import ResultView from "../components/ResultView.jsx";
 import JointResultView from "../components/JointResultView.jsx";
 import ModelFrame, { AnswerLine } from "../components/model/ModelFrame.jsx";
-import { answerParts, plainAnswer } from "../modelFrame.js";
+import { answerParts } from "../modelFrame.js";
 import AltResultView from "../components/AltResultView.jsx";
 import FaultTreeResult from "../components/FaultTreeResult.jsx";
 import PredictionResult from "../components/PredictionResult.jsx";
@@ -49,8 +49,8 @@ import Card from "../components/ui/Card.jsx";
 // or footer — because it's what an owner (or their agent) hands to a client
 // or colleague. The one prompt is "Create free account" at the bar's right,
 // for visitors who aren't signed in (never with sign-in off: the self-hosted
-// app has no accounts to create). A model leads with its answer in one plain
-// sentence, for a manager, before any parameter. A report (#30) is several items on one
+// app has no accounts to create). A model leads with its answer line (labelled
+// figures and bounds; no sentence reading them). A report (#30) is several items on one
 // page, each rendered by the same Body. Every share page prints cleanly
 // (PublicPage.css, printFit.js).
 
@@ -68,15 +68,9 @@ const KIND_LABEL = {
   reports: "Report",
 };
 
-// The answer in a sentence, then the answer line (its figures and bounds).
+// The answer line: the model's figures and bounds, labelled (no sentence reading them).
 function ModelAnswer({ result, split = null }) {
-  const sentence = plainAnswer(result);
-  return (
-    <>
-      {sentence && <p className="share-plain" data-testid="plain-answer">{sentence}</p>}
-      <AnswerLine parts={answerParts(result, { split })} />
-    </>
-  );
+  return <AnswerLine parts={answerParts(result, { split })} />;
 }
 
 const art = (data) => data.artifact || {};
@@ -160,15 +154,8 @@ export function Body({ collection, a, token, unlock, framed = false }) {
         ? <JointResultView results={a.results} name={a.name} />
         : <ResultView result={a.results} name={a.name} split={a.results?.split || null} />;
       if (framed) return view;
-      // A model in a report: its answer in a sentence, then the same tabs, in
-      // a card of their own height.
-      const sentence = a.kind === "joint" ? null : plainAnswer(a.results);
-      return (
-        <>
-          {sentence && <p className="share-plain">{sentence}</p>}
-          <Card className="mf-card mf-standalone">{view}</Card>
-        </>
-      );
+      // A model in a report: the same tabs, in a card of their own height.
+      return <Card className="mf-card mf-standalone">{view}</Card>;
     }
     case "alt_models":
       // In a report only: the model's tabs (no Calculator: it asks the server).

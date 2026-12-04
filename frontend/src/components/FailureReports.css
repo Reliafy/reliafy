@@ -135,7 +135,6 @@ button.fr-step-btn:focus-visible {  }
 /* The wide table scrolls inside its own box: nothing here may widen the panel past the screen. */
 .fr-rank-scroll { overflow-x: auto; }
 .fr-rank, .fr-rank > *, .fr-panel:has(> .fr-rank) { min-width: 0; max-width: 100%; }
-.fr-rank-answer { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); color: var(--text); }
 .fr-rank-scroll thead th { white-space: nowrap; }
 /* The table is the shared one (src/table.css); a figure's note sits under it, read from the top. */
 .fr-rank-group td { vertical-align: top; }

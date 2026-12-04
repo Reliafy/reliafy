@@ -86,15 +86,24 @@ export function reportsFilter(row, window) {
   return out.failure_mode_id || out.part_id ? out : null;
 }
 
+// A row's test against the pooled rate, as a label (the server's sentence isn't shown): the Poisson
+// chance of this many failures or more (or this few or fewer) at the pooled rate, or why there's none.
+export function rankTest(r) {
+  if (r?.expected == null || r?.p_value == null) return "No operating hours: no rate or expected count";
+  const p = r.p_value < 0.001 ? "p < 0.001" : `p = ${formatNumber(r.p_value, { sig: 2 })}`;
+  const side = r.direction === "fewer" ? "this few or fewer" : "this many or more";
+  return `Poisson test against the pooled rate (${side}): ${p}${r.too_few ? " · fewer than 3 failures and expected" : ""}`;
+}
+
 // The table as a CSV: the numbers as drawn, plus the unrounded ones.
 export function rankingCsv(data) {
   const head = [groupHeading(data.group_by, data.scope?.kind), "Rank", "Failures", "No fault found",
     "Operating hours", "Rate per 1,000 h", `Rate ${LEVEL_TEXT} lower`, `Rate ${LEVEL_TEXT} upper`, "Expected at the pooled rate",
-    "P-value", "Downtime (h)", "Cost", "Share", "Cumulative share", "What it means"];
+    "P-value", "Downtime (h)", "Cost", "Share", "Cumulative share", "Test"];
   const rows = (data.rows || []).map((r) => [
     r.name, r.rank, r.failures, r.no_fault_found, r.hours ?? "", r.rate_per_1000h?.value ?? "",
     r.rate_per_1000h?.lower ?? "", r.rate_per_1000h?.upper ?? "", r.expected ?? "", r.p_value ?? "",
-    r.downtime_hours ?? "", r.cost ?? "", r.share ?? "", r.cumulative_share ?? "", r.sentence || "",
+    r.downtime_hours ?? "", r.cost ?? "", r.share ?? "", r.cumulative_share ?? "", rankTest(r),
   ]);
   return [head, ...rows];
 }

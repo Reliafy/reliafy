@@ -1,6 +1,6 @@
 // Plain-words helpers for a fitted non-repairable model's results (#288, #292, #293):
-// the distribution comparison and its verdicts, the best-fit sentence, a
-// confidence bound in words, and the time at a reliability read off a curve.
+// the distribution comparison, the lowest-criterion label, a confidence bound
+// as a label, and the time at a reliability read off a curve.
 // Pure functions, so `node --test` covers them.
 import { formatDecimals, formatNumber, formatPercent, formatPercentDecimals, roundSig, singularUnit } from "./format.js";
 
@@ -52,49 +52,28 @@ export function compareRows(candidates, criterion = "aic", currentId = null) {
   });
 }
 
-// "A, B and C"
-function listNames(names) {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
-// The comparison in one sentence: "Rayleigh (a Weibull with β = 2) fits best;
-// Weibull, Gamma and Lognormal are about as good; the other 7 are worse."
-// The worse ones are named when there are one or two, counted otherwise, and
-// called "clearly worse" when every one of them is.
-export function bestFitSentence(rows) {
+// The comparison as a label: "Lowest AIC: Rayleigh (a Weibull with β = 2)". No grading of the
+// others (their Δ is in the table). A fixed-shape special case that ranks first gets the
+// assumption it makes said beside it.
+export function bestFitSentence(rows, criterion = "AIC") {
   if (!rows?.length) return "";
   const [best, ...rest] = rows;
   const gloss = GLOSS[best.id] ? ` (${GLOSS[best.id]})` : "";
-  let s = `${best.name}${gloss} fits best`;
-  if (!rest.length) return `${s}.`;
-  const about = rest.filter((r) => r.verdict === "about");
-  const worse = rest.filter((r) => r.verdict !== "about");
-  if (about.length) s += `; ${listNames(about.map((r) => r.name))} ${about.length === 1 ? "is" : "are"} about as good`;
-  // A special case with a fixed shape (Rayleigh: a Weibull with β = 2) won
-  // only by its one parameter fewer: say what the general one adds.
-  const note = best.id === "rayleigh" && about.some((r) => r.id === "weibull")
+  const note = best.id === "rayleigh" && rest.some((r) => r.id === "weibull")
     ? " Rayleigh assumes the Weibull shape is exactly 2; the Weibull estimates it, so its bounds also carry "
       + "that uncertainty." : "";
-  if (worse.length) {
-    const how = worse.every((r) => r.verdict === "clearly") ? "clearly worse" : "worse";
-    if (worse.length <= 2) {
-      s += `; ${listNames(worse.map((r) => r.name))} ${worse.length === 1 ? "is" : "are"} ${how}`;
-    } else {
-      s += `; the other ${worse.length} are ${how}`;
-    }
-  }
-  return `${s}.${note}`;
+  return `Lowest ${criterion}: ${best.name}${gloss}.${note}`;
 }
 
-// A confidence bound in words: "we're 90% sure it's at least 38%". ``fmt``
-// formats the values; ``noun`` names the quantity ("it" by default).
-export function boundWords(level, bound, lower, upper, fmt = String, noun = "it") {
+// A confidence bound as a label, in the README's sentence form: "at least 38% (90% one-sided)".
+// ``fmt`` formats the values; ``noun`` names the quantity ("B10: at least 3 (97.5% one-sided)").
+export function boundWords(level, bound, lower, upper, fmt = String, noun = "") {
   const lv = levelPct(Number(level) / 100);
+  const head = noun && noun !== "it" ? `${noun}: ` : "";
   if (bound === "two-sided" && lower != null && upper != null)
-    return `we're ${lv} sure ${noun}'s between ${fmt(lower)} and ${fmt(upper)}`;
-  if (bound === "lower" && lower != null) return `we're ${lv} sure ${noun}'s at least ${fmt(lower)}`;
-  if (bound === "upper" && upper != null) return `we're ${lv} sure ${noun}'s at most ${fmt(upper)}`;
+    return `${head}${fmt(lower)} to ${fmt(upper)} (${lv} two-sided)`;
+  if (bound === "lower" && lower != null) return `${head}at least ${fmt(lower)} (${lv} one-sided)`;
+  if (bound === "upper" && upper != null) return `${head}at most ${fmt(upper)} (${lv} one-sided)`;
   return "";
 }
 

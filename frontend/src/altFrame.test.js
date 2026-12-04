@@ -95,11 +95,13 @@ test("diagnostics in words", () => {
     ],
   };
   assert.equal(shapeCheck(diag, FLUID).tone, null);
-  assert.match(lifeCheck(diag, { life_model: "Temperature–nonthermal" }).words, /^No: .*Temperature–nonthermal line \(p = 0.021\)/);
+  const life = lifeCheck(diag, { life_model: "Temperature–nonthermal" });
+  assert.equal(life.words, "Lack-of-fit test against the Temperature–nonthermal line: p = 0.021.");
+  assert.equal(life.tone, "bad");
   const c = compareCheck(diag);
-  assert.equal(c.tone, "caveat");
-  assert.equal(c.words, "Yes: General log-linear fits better (AIC 6.8 lower; not offered here), and so does "
-    + "Dual power (AIC 3.8 lower). Prefer another only where its physics suits the stress.");
+  assert.equal(c.tone, null);
+  assert.equal(c.words, "Lowest AIC: General log-linear (AIC 6.8 lower than this one; not offered here); "
+    + "Dual power: AIC 3.8 lower than this one.");
   const d = distanceCheck(diag);
   assert.equal(d.tone, "caveat");
   assert.match(d.words, /Temperature \(°C\): the use stress is 1.1 times/);
@@ -116,7 +118,7 @@ test("diagnostics in words", () => {
   assert.equal(shapeCheck({ common_shape: { computed: false, detail: "one level has two failures" } }, {}).words,
     "Can't tell: one level has two failures.");
   assert.equal(lifeCheck({ life_stress: { computed: false, detail: "two levels" } }).words, "Can't tell: two levels.");
-  assert.equal(compareCheck({ comparison: [{ current: true, delta: 0 }, { delta: 1.2 }] }).tone, "good");
+  assert.equal(compareCheck({ comparison: [{ current: true, delta: 0 }, { delta: 1.2 }] }).words, "Lowest AIC: this life model.");
 });
 
 test("the shape's interval says its level: 90% by the rule, a fit's own level where it carries one", () => {
@@ -183,8 +185,7 @@ test("shapeCheck: the common-shape test in plain words, with its statistic and t
     left_out: [],
   } }, r);
   assert.equal(same.tone, null);
-  assert.equal(same.words, "The shapes are consistent (p = 0.43): one β fits every tested stress, so extrapolating "
-    + "to the use stress rests on that.");
+  assert.equal(same.words, "Common-shape test (one β at every tested stress): p = 0.43.");
   assert.equal(same.detail, "Likelihood-ratio statistic 1.68 on 2 degrees of freedom (χ²); each level's own β 2.47 "
     + "at 105 °C, 1.69 at 125 °C, 2.6 at 145 °C; one β for all 2.24.");
   assert.equal(same.leftOut, null);
@@ -192,7 +193,7 @@ test("shapeCheck: the common-shape test in plain words, with its statistic and t
     computed: true, p: 0.003, statistic: 9.1, df: 1, shapes: [], left_out: [{ stress: [358.15], failures: 1 }],
   } }, r);
   assert.equal(differ.tone, "caveat");
-  assert.match(differ.words, /^The shapes differ \(p = 0.003\): .* Extrapolation is unreliable\.$/);
+  assert.equal(differ.words, "Common-shape test (one β at every tested stress): p = 0.003.");
   assert.match(differ.detail, /on 1 degree of freedom/);
   assert.equal(differ.leftOut, "Left out of the test: 85 °C (1 failure). A level needs two failures for a shape of its own.");
   // No verdict words.

@@ -101,9 +101,10 @@ in service.
 Fit the seal data with **Weibull PH** (the sample model *Valve seal life —
 Weibull PH on temp & load* is this fit). It opens on the **Effects** tab: a
 chart of each covariate's hazard ratio with its 90% interval (1 means no
-effect), each effect in words, and the baseline beside them. The chart draws
+effect), each effect as a labelled figure (*temp_C, per +1 °C: hazard ratio
+1.15 (1.11 to 1.19, 90% two-sided)*), and the baseline beside them. The chart draws
 each number across its data's range (temp_C from 60 to 100 °C, load from 0.5
-to 0.9), so the effects share one scale; the words give the effect per +1. The **Data** tab
+to 0.9), so the effects share one scale; the list gives the ratio per +1. The **Data** tab
 has every coefficient:
 
 | Covariate | β | 90% interval | Hazard ratio e^β |
@@ -111,7 +112,7 @@ has every coefficient:
 | temp_C | 0.138 | 0.101 to 0.176 | 1.148 |
 | load | 5.32 | 3.39 to 7.26 | 205 |
 
-![The Effects tab: each covariate's hazard ratio with its interval, and the effects in words](/guides/img/cov-02-coefficients.png)
+![The Effects tab: each covariate's hazard ratio with its interval, and each effect listed](/guides/img/cov-02-coefficients.png)
 
 Read the **hazard ratio** as "per +1 of the covariate, the failure rate is
 multiplied by this". So each extra degree multiplies it by 1.148, and 10 °C
@@ -124,10 +125,10 @@ the covariate clearly matters. Both do here. The **Data** tab also gives each
 coefficient's standard error and its p-value (the Wald test that it is 0).
 
 When the only covariate is a grouping (a text column such as a design or a
-supplier, or a 0/1 flag), the **Effects** tab adds **Do the groups really
-differ?**: the log-rank test on the data, in words ("the difference is
-unlikely to be chance: p = 0.018"), and each group's median life from its own
-data. The line under the model's name gives the same p-value.
+supplier, or a 0/1 flag), the **Effects** tab adds **Log-rank test by
+group**: the test's χ² and p-value on the data (p = 0.018 here), and each
+group's median life from its own data. A small p-value means a difference this
+big would rarely arise by chance if the groups had the same life. The line under the model's name gives the same p-value.
 
 A proportional-odds model reports an **odds ratio**: per +1 of the covariate,
 the odds that a unit has already failed are multiplied by this number, and the
@@ -229,8 +230,8 @@ hours) = 36%, at least 26% at 90% confidence.
 
 ![A changing-load model's calculator: 60% load, then 90% from 4,800 hours](/guides/img/cov-03-schedule.png)
 
-Its **Effects** tab says it in words: *every +10% in load_pct multiplies
-the hazard by 1.74 (90% interval 1.26 to 2.4)*, and **Model characteristics**
+Its **Effects** tab lists each covariate's hazard ratio with its 90% interval,
+and **Model characteristics**
 gives the B-lives and the mean life along the Calculator's schedule.
 
 ## Use it elsewhere

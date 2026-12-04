@@ -4,7 +4,7 @@ import { csvFileName, downloadCsv } from "../csv.js";
 import {
   rankingAsked,
   GROUP_BY, METRIC_AXIS, RANK_BY, WINDOWS, downtimeText, groupHeading, hoursText, moneyText,
-  paretoSeries, rangeText, rankingCsv, rankingParams, rateText, reportsFilter, shareText, totalsLine,
+  paretoSeries, rangeText, rankTest, rankingCsv, rankingParams, rateText, reportsFilter, shareText, totalsLine,
 } from "../failureRanking.js";
 import { ACCENT, INK } from "../plotTheme.js";
 import { RowActions } from "./LibRows.jsx";
@@ -116,7 +116,6 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
     const rows = data.rows;
     body = (
       <>
-        <p className="fr-rank-answer">{data.sentence}</p>
         <p className="fr-counts text-muted sm">{totalsLine(data.totals)}</p>
         <Pareto data={data} />
         <div className="maint-scroll fr-rank-scroll">
@@ -135,8 +134,8 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
                 <th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            {/* One tbody a group: its numbers, then what they mean on a line under them (so the table
-                fits a wide screen without its widest cell, and the sentence wraps). */}
+            {/* One tbody a group: its numbers, then its test against the pooled rate on a line under them
+                (so the table fits a wide screen without its widest cell, and the line wraps). */}
               {rows.map((r) => {
                 const filter = reportsFilter(r, data.window);
                 const pos = r.link?.kind === "position" ? r.link.id : null;
@@ -166,7 +165,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
                   </tr>
                   <tr className="fr-rank-means-row">
                     <td />
-                    <td colSpan={9} className="fr-rank-means text-muted sm">{r.sentence}</td>
+                    <td colSpan={9} className="fr-rank-means text-muted sm">{rankTest(r)}</td>
                   </tr>
                   </tbody>
                 );

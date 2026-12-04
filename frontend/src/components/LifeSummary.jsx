@@ -1,11 +1,9 @@
 import { useState } from "react";
 import Modal from "./Modal.jsx";
 import GoodnessOfFit from "./GoodnessOfFit.jsx";
-import Chip from "./ui/Chip.jsx";
 import Panel from "./Panel.jsx";
-import ModelNextSteps, { ReplacementLink } from "./ModelNextSteps.jsx";
+import ModelNextSteps from "./ModelNextSteps.jsx";
 import { openGuide } from "./HelpButton.jsx";
-import { paramMeaning } from "../paramMeaning.js";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import { bestFitSentence, compareRows, criterionLabel, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
@@ -74,15 +72,15 @@ function boundWords(result) {
   return `${ciPct(result)} two-sided`;
 }
 
-// What the fit says, as a short title and one line: the failure pattern when
-// the shape says one (Weibull, exponential), otherwise the median life.
-// ``label`` and ``short`` are the panel row that opens it ("Failure pattern ·
-// Wear-out", "Median life · 1,240 hours"). ``friendly`` (friendlyTime.js):
-// a calendar unit to show the life in as well ("9,730 days (≈ 26.6 years)").
+// One labelled figure beside the parameters, where the parameters alone don't show it: an
+// exponential's mean life, a Rayleigh's fixed shape, otherwise the median life (B50). A Weibull
+// shows only its parameters (β with its interval): no failure-pattern verdict. ``label`` and
+// ``short`` are the panel row; ``text`` opens on click. ``friendly`` (friendlyTime.js): a calendar
+// unit to show the life in as well ("9,730 days (≈ 26.6 years)").
 export function verdict(result, friendly = null) {
   const v = verdictText(result, friendly);
   if (!v) return null;
-  return { label: "Failure pattern", short: v.title, ...v };
+  return { label: v.title, short: v.short, ...v };
 }
 
 // The headline life of a fit, in its own unit: the median (B50), or for an
@@ -101,51 +99,27 @@ function verdictText(result, friendly) {
   };
   const unit = result.unit ? ` ${unitInText(result.unit)}` : "";
   const byName = Object.fromEntries((result.params || []).map((p) => [p.name, p]));
-  if (id === "weibull" && byName.beta) {
-    const beta = byName.beta.value;
-    const v = result.randomness?.verdict;
-    if (v === "wear_out")
-      return { title: "Wear-out", text: `β is above 1 at ${ciPct(result)} confidence: the failure rate rises with age, so preventive replacement can pay off.`,
-               action: "replacement" };
-    if (v === "infant_mortality")
-      return { title: "Early-life failures", text: `β is below 1 at ${ciPct(result)} confidence: the failure rate falls with age, so replacing early does harm.` };
-    if (v === "random" && byName.beta.ci) {
-      const title = Math.abs(beta - 1) < 0.1 ? "Consistent with random failures"
-        : beta > 1 ? "Borderline wear-out" : "Borderline early-life failures";
-      return { title, text: "β's interval includes 1, so a constant failure rate fits these data too." };
-    }
-    return null;
-  }
+  if (id === "weibull") return null;
   if (id === "rayleigh") {
-    // A Weibull with its shape fixed at 2: the failure rate rises in a
-    // straight line with age, by assumption rather than from the data.
-    return { title: "Wear-out (assumed)",
-             text: "Rayleigh is a Weibull with its shape fixed at 2: the failure rate rises steadily with age, so "
-               + "preventive replacement can pay off. The shape is assumed, not estimated; a Weibull fit says how "
-               + "sure the data are about it.",
-             action: "replacement" };
+    // A Weibull with its shape fixed at 2: an assumption of the model, said as such.
+    return { title: "Shape β", short: "2 (fixed)",
+             text: "Rayleigh is a Weibull with its shape fixed at 2: assumed by the model, not estimated from the data." };
   }
   if (id === "exponential" && byName.failure_rate) {
-    return {
-      title: "Random failures",
-      text: <>A constant failure rate: mean life <b>{formatNumber(1 / byName.failure_rate.value)}{unit}{also(1 / byName.failure_rate.value)}</b>.</>,
-    };
+    const mean = 1 / byName.failure_rate.value;
+    const life = `${formatNumber(mean)}${unit}${also(mean)}`;
+    return { title: "Mean life (1/λ)", short: life, text: <>Mean life (1/λ): <b>{life}</b></> };
   }
   // B50 from the fit when it carries its B-lives (#288); else off the curve.
   const median = result.life?.b_lives?.find((b) => b.label === "B50")?.value ?? lifeFromCurve(result, 0.5);
-  if (median != null && id === "lognormal") {
-    // μ and σ are on log time (#292): say what they mean in time.
-    return {
-      title: "Median life", label: "Median life", short: `${formatNumber(median)}${unit}${also(median)}`,
-      text: <><b>{formatNumber(median)}{unit}{also(median)}</b> (e<sup>μ</sup>): half have failed by then. μ and σ are the
-        mean and spread of log(time), not of time.</>,
-    };
+  if (median == null) return null;
+  const life = `${formatNumber(median)}${unit}${also(median)}`;
+  if (id === "lognormal") {
+    // μ and σ are on log time (#292): which scale they are on is a label, not a reading.
+    return { title: "Median life (B50)", short: life,
+             text: <>Median life (B50, e<sup>μ</sup>): <b>{life}</b>. μ and σ are the mean and standard deviation of log(time).</> };
   }
-  if (median != null) {
-    return { title: "Median life", label: "Median life", short: `${formatNumber(median)}${unit}${also(median)}`,
-             text: <><b>{formatNumber(median)}{unit}{also(median)}</b>: half have failed by then.</> };
-  }
-  return null;
+  return { title: "Median life (B50)", short: life, text: <>Median life (B50): <b>{life}</b></> };
 }
 
 // The data in words: failed and still running when the caller counted them,
@@ -212,14 +186,14 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
   return (
     <div className="compare-dists">
       {title && <h3 className="compare-dists-title">{title}</h3>}
-      <p className="compare-sentence">{bestFitSentence(rows)}</p>
+      <p className="compare-sentence">{bestFitSentence(rows, label)}</p>
       {selection.summary && <p className="text-muted">{selection.summary}</p>}
       <ScrollCue className="rs-table-wrap">
         <table className="table table-compact table-numbers">
           <thead>
             <tr>
               <th>{nameHeading}</th><th>Parameters <ColumnTip about="Parameters">Number of parameters fitted</ColumnTip></th><th>{label}</th>
-              <th>Δ{label}</th><th className="lbl">Verdict</th>
+              <th>Δ{label}</th>
               {columns.map((c) => <th key={c.key}>{c.label} <ColumnTip about={c.label}>{c.title}</ColumnTip></th>)}
               {hasAd && <th>Anderson-Darling <ColumnTip about="Anderson-Darling">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}
             </tr>
@@ -238,11 +212,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
                   </td>
                   <td>{r.k ?? "—"}</td>
                   <td>{formatNumber(r.value, { sig: 5 })}</td>
-                  <td>{r.delta === 0 ? "—" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
-                  <td className="lbl">
-                    {r.verdict === "best" ? <Chip tone="success">Best</Chip>
-                      : <span className={r.verdict === "about" ? "" : "text-muted sm"}>{r.verdictLabel}</span>}
-                  </td>
+                  <td>{r.delta === 0 ? "0 (lowest)" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
                   {columns.map((c) => <td key={c.key}>{c.render(r.source)}</td>)}
                   {hasAd && <td>{adOf[r.id] != null ? formatNumber(adOf[r.id], { sig: 3 }) : "—"}</td>}
                 </tr>
@@ -252,7 +222,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
         </table>
       </ScrollCue>
       <p className="text-muted">
-        Lower {label} is better.{key === "neg_ll" ? "" : ` Under 2 apart, the data can't tell two ${nameHeading === "Distribution" ? "distributions" : "models"} apart.`}
+        Lower {label} is better.
         {hasAd ? " AIC only ranks the distributions; Anderson-Darling says how far each sits from the data (lower is closer), and Goodness of fit gives this fit's p-value." : ""}
         {onPick ? " Pick a name to fit that one instead." : ""}
       </p>
@@ -282,7 +252,6 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                                    modelId = null, onUse = null, onStats = null, showUse = true, name = "" }) {
   const [statsOpen, setStatsOpen] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
-  const [meaningOpen, setMeaningOpen] = useState(false);
   const aic = (result.gof || []).find((g) => g.id === "aic") || (result.gof || [])[0];
   const id = distId(result);
   // Shape before scale: the reading turns on the shape.
@@ -291,8 +260,6 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
     order ? order.indexOf(a.name) - order.indexOf(b.name) : 0
   );
   const data = dataText(result, split);
-  // "What do these mean?": each parameter in plain words, read for this fit (paramMeaning.js).
-  const meanings = params.map((p) => paramMeaning(id, p.name, p.value, result.unit)).filter(Boolean);
   const friendly = useFriendlyUnit(result.unit, headlineLife(result));
   const reading = verdict(result, friendly);
   // Maximum likelihood goes without saying; another method is named.
@@ -309,9 +276,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
              aside={nonparametric ? null : (
                <span className="life-head-actions actions inline-flex justify-end gap-1">
                  {/* #292: the guide to reading a fit, in the help drawer. */}
-                 <button type="button" className="link life-help" aria-expanded={meanings.length ? meaningOpen : undefined}
-                         onClick={() => (meanings.length ? setMeaningOpen((o) => !o) : openGuide("fit-your-first-model"))}>
-                   {meaningOpen ? "Hide what these mean" : "What do these mean?"}
+                 <button type="button" className="link life-help" onClick={() => openGuide("fit-your-first-model")}>
+                   What do these mean?
                  </button>
                  {params.length > 0 && (
                    <CsvButton what="the parameters" filename={csvFileName(name || result.distribution, "parameters")}
@@ -344,24 +310,14 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                  const v = extraParamView(p.name, p.value, result.unit, formatNumber);
                  return { key: p.name, label: v.label, value: v.value };
                }),
-               // What the fit says, one quiet row; its reading in words opens on click.
+               // One labelled figure the parameters don't show; its detail opens on click.
                reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),
-                            ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. What this means` },
+                            ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. Details` },
                data && { key: "data", label: "Data", value: data },
                aic && { key: "aic", label: "Fit statistics", value: `AIC ${formatNumber(aic.value, { sig: 5 })}`,
                         onClick: () => (onStats ? onStats() : setStatsOpen(true)),
                         ariaLabel: onStats ? `Fit statistics: AIC ${formatNumber(aic.value, { sig: 5 })}. Open Diagnostics` : undefined },
              ]}>
-        {meaningOpen && meanings.length > 0 && (
-          <div className="life-meanings">
-            <dl>
-              {meanings.map((m) => (
-                <div key={m.name}><dt>{m.name}</dt><dd className="text-muted sm">{m.text}</dd></div>
-              ))}
-            </dl>
-            <button type="button" className="link" onClick={() => openGuide("fit-your-first-model")}>Read the guide to reading a fit</button>
-          </div>
-        )}
       </Panel>
       {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
       {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with
@@ -374,7 +330,6 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                footer={<div className="row m-0 ml-auto">
                  <button type="button" onClick={() => setReadingOpen(false)}>Done</button></div>}>
           <p className="reading-text">{reading.text}</p>
-          {reading.action === "replacement" && <ReplacementLink result={result} modelId={modelId} onUse={onUse} />}
         </Modal>
       )}
       {statsOpen && (

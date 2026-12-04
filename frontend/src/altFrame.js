@@ -317,7 +317,7 @@ const TONE = { ok: "good", warn: "caveat", fail: "bad" };
 // "Is the failure mechanism the same at every stress?" — SurPyval's
 // likelihood-ratio test of one shape at every tested level against a shape
 // for each (common_shape_test(), chi-squared on k − 1 degrees of freedom).
-// The test and what it means, never a verdict word: ``words`` is the line
+// The test's result as numbers, never a reading: ``words`` is the line
 // under the question, ``detail`` the statistic, each level's shape and any
 // level left out. A p-value under 0.05 is flagged to check (tone "caveat").
 export const SHAPE_ALPHA = 0.05;
@@ -332,9 +332,7 @@ export function shapeCheck(diag, results) {
   const p = pWords(s.p);
   const sym = shapeParam(r)?.symbol || s.parameter || "shape";
   const differ = Number.isFinite(s.p) && s.p < SHAPE_ALPHA;
-  const words = differ
-    ? `The shapes differ (${p}): one ${sym} doesn't fit every tested stress, which can mean a different failure mechanism at some of them. Extrapolation is unreliable.`
-    : `The shapes are consistent (${p}): one ${sym} fits every tested stress, so extrapolating to the use stress rests on that.`;
+  const words = `Common-shape test (one ${sym} at every tested stress): ${p}.`;
   const ss = r.stresses || [];
   const parts = [];
   if (Number.isFinite(s.statistic) && Number.isFinite(s.df)) {
@@ -365,9 +363,8 @@ export function lifeCheck(diag, results) {
   if (!s.computed) return { tone: null, words: `Can't tell: ${s.detail}.` };
   const p = pWords(s.p);
   const model = results?.life_model || "life";
-  if (s.verdict === "ok") return { tone: "good", words: `Yes: each level's own life sits on the ${model} line (${p}).` };
-  if (s.verdict === "warn") return { tone: "caveat", words: `Perhaps not: the levels stray a little from the ${model} line (${p}).` };
-  return { tone: "bad", words: `No: the levels' own lives stray from the ${model} line (${p}).` };
+  // The test's result at its level carries the tone; the words are the test and its p-value.
+  return { tone: TONE[s.verdict] || "bad", words: `Lack-of-fit test against the ${model} line: ${p}.` };
 }
 
 // "Would another life model fit better?" — every other life model for the
@@ -375,17 +372,15 @@ export function lifeCheck(diag, results) {
 export function compareCheck(diag) {
   const rows = diag?.comparison || [];
   if (!rows.length) return null;
-  const better = rows.filter((r) => !r.current && Number.isFinite(r.delta) && r.delta < -2)
+  const lowerRows = rows.filter((r) => !r.current && Number.isFinite(r.delta) && r.delta < 0)
     .sort((a, b) => a.delta - b.delta);
-  if (!better.length) {
-    return { tone: "good", words: "No: none of the other life models fits clearly better (AIC lower by more than 2)." };
-  }
-  const lower = (r) => `AIC ${formatNumber(-r.delta, { sig: 2 })} lower`;
-  const best = better[0];
-  const offered = better.find((r) => r.life_model_id);
-  let words = `Yes: ${best.name} fits better (${lower(best)}${best.life_model_id ? "" : "; not offered here"})`;
-  if (!best.life_model_id && offered) words += `, and so does ${offered.name} (${lower(offered)})`;
-  return { tone: "caveat", words: `${words}. Prefer another only where its physics suits the stress.` };
+  if (!lowerRows.length) return { tone: null, words: "Lowest AIC: this life model." };
+  const lower = (r) => `AIC ${formatNumber(-r.delta, { sig: 2 })} lower than this one`;
+  const best = lowerRows[0];
+  const offered = lowerRows.find((r) => r.life_model_id);
+  let words = `Lowest AIC: ${best.name} (${lower(best)}${best.life_model_id ? "" : "; not offered here"})`;
+  if (!best.life_model_id && offered) words += `; ${offered.name}: ${lower(offered)}`;
+  return { tone: null, words: `${words}.` };
 }
 
 // "How far is the use stress from the tested stresses?" — the levels tested
@@ -409,7 +404,7 @@ export function distanceCheck(diag) {
     return { tone: few.length ? "caveat" : null, words: words.join(" ") };
   }
   if (!far.length && !few.length) {
-    return { tone: "good", words: "Close: the use stress is within one range-width of the tested stresses." };
+    return { tone: null, words: "Use stress: within one range-width of the tested stresses." };
   }
   return { tone: "caveat", words: words.join(" ") };
 }

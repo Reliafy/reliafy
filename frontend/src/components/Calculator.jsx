@@ -813,7 +813,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
             <b aria-live="polite">{working ? WORKING
               : tCheck.ok && answer0 ? shownValue(answer0, active) : "—"}</b>
             {tCheck.ok && !working && answer0?.value != null && (() => {
-              // In words (#292): "we're 90% sure it's at least 38%", at exactly the time typed.
+              // The bound as a label (#292): "at least 38% (90% one-sided)", at exactly the time typed.
               if (spreadBand) {
                 const sp = spreadCurves(spread, active, [tNum]);
                 const lo = sp?.lower?.[0];

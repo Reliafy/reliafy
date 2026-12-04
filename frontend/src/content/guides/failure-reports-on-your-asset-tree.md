@@ -125,12 +125,12 @@ never counted as a failure.
 
 Each row gives its operating hours, its rate with a **90% two-sided range**
 (exact Poisson), and how many failures it would have had at the pooled rate of
-everything there, given its hours, with the chance of seeing this many (or this
-few) by chance alone: *"21 failures where 8.9 would be expected at the rate of
-everything here pooled; this many or more would happen by chance less than 1
-time in 1,000."* With fewer than three failures (and fewer than three expected)
-it says the count is too few to tell apart from chance. The ranking never
-calls anything good or bad: you decide what the numbers mean.
+everything there, given its hours (**Expected**), and under each row the Poisson
+test against that pooled rate: *"Poisson test against the pooled rate (this many
+or more): p < 0.001"*. The p-value is the chance of seeing this many failures (or
+this few) at the pooled rate by chance alone; with fewer than three failures (and
+fewer than three expected) the test has little power, and the row says so. The
+ranking never calls anything good or bad: you decide what the numbers mean.
 
 Operating hours come from each position's duty (its operating plan), else the
 recent rate of its hours readings, else running all the time (24 h a day); the

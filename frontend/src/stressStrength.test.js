@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerFacts, answerSentence, checkLoads, requestBody } from "./stressStrength.js";
+import { answerFacts, checkLoads, requestBody } from "./stressStrength.js";
 
 const ONE = {
   n_loads: 1, reliability: 0.99972491, failure_probability: 0.00027509, unit: "kN",
@@ -24,13 +24,6 @@ test("the request names the other side as a saved model or typed parameters", ()
     { role: "stress", other: { distribution_id: "lognormal", params: typed.params }, n_loads: 1 });
   assert.equal(requestBody({ other: null }), null);
   assert.equal(requestBody({ other: { source: "saved", modelId: "m2" }, loads: "x" }), null);
-});
-
-test("the answer says the chance of surviving first, with its one-sided bound, then the odds of failing", () => {
-  assert.equal(answerSentence(ONE),
-    "A part survives one load with a chance of 99.9725% (at least 99.892%, 90% one-sided). It fails at about 1 in 3,640 loads.");
-  const many = { ...ONE, n_loads: 1000, reliability: 0.81446, failure_probability: 0.18554, bound: null };
-  assert.equal(answerSentence(many), "A part survives 1,000 loads in a row with a chance of 81.4%. 18.6% of parts fail by then.");
 });
 
 test("the figures carry the row form of their bounds and each model's unit", () => {

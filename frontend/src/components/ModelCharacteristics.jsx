@@ -29,19 +29,6 @@ import "./ModelCharacteristics.css";
 // the model's life path and kept here, so going back to it doesn't ask again.
 const cache = new Map();
 
-// What the mean is beside the median, and which way round they are here:
-// a long right tail puts the mean later; a mixture's early group, or a
-// left-skewed curve, can put it earlier.
-export function meanVsMedian(noun, answer, median) {
-  const lead = `The average ${noun} to failure. It isn't the median (B50, when half have failed)`;
-  const mean = Number(answer?.value);
-  const med = Number(median);
-  if (!Number.isFinite(mean) || !Number.isFinite(med) || median == null) return `${lead}.`;
-  if (mean > med * 1.005) return `${lead}: a few long-lived units pull the mean up, so here it's the later of the two.`;
-  if (mean < med * 0.995) return `${lead}: a group of early failures pulls the mean down, so here it's the earlier of the two.`;
-  return `${lead}, though here the two are about the same.`;
-}
-
 function useMeanLife(result, level, tau) {
   const path = result.functions?.life_path;
   const stored = result.life || null;
@@ -146,9 +133,6 @@ function BLivesCard({ life, level, pending, unit, noun = "time", credible = fals
           say where within it.{rows.some((b) => b.lower_note) ? ` ${rows.find((b) => b.lower_note).lower_note}` : ""}
         </p>
       )}
-      <p className="text-muted sm mf-pad">
-        B10 is the {noun} by which 10% have failed (90% still running): the usual design life.
-      </p>
     </Panel>
   );
 }
@@ -252,14 +236,11 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
         )}
         {life && (
           <div className="model-chars-what text-muted sm">
-            {answer.kind !== "none" && <p>
-              {answer.kind === "restricted"
-                ? "The average time to failure, counting only up to that time: some units were still running at the end of the data, so the full mean can't be estimated. Move the time to see how the mean grows."
-                : meanVsMedian(noun, answer, median)}
-              {median != null && answer.kind === "mean" && <> Here the median is <b>{withUnit(median)}{also(median)}</b>.</>}
-            </p>}
-            {answer.kind === "none" && median != null && (
-              <p>The median (B50, when half have failed) is <b>{withUnit(median)}{also(median)}</b>: quote that instead.</p>
+            {answer.kind === "restricted" && (
+              <p>Restricted mean: counted up to the time above (some units were still running at the end of the data).</p>
+            )}
+            {median != null && answer.kind !== "restricted" && (
+              <p>Median (B50): <b>{withUnit(median)}{also(median)}</b></p>
             )}
             {answer.caveat && <p className="text-muted">{answer.caveat}</p>}
             {unavailable && <p className="text-muted">{unavailable}</p>}

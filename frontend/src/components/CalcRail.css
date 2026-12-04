@@ -18,11 +18,5 @@
   .pnl.mf-joint-calc-form { overflow: visible; }
 }
 
-/* Stress-strength (StressStrength.jsx): the answer in words over its figures. */
-.ss-panel .ss-answer {
-  margin: 0;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  color: var(--text);
-}
+/* Stress-strength (StressStrength.jsx). */
 .ss-panel .calc-eval-body > .secondary { align-self: flex-start; }
