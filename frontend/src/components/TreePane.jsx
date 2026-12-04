@@ -20,6 +20,7 @@ import "./RedundancyPane.css";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import Reason from "./ui/Reason.jsx";
+import IconButton from "./ui/IconButton.jsx";
 
 // The asset tree as a second-level menu beside the site menu: the outline
 // (indent, arrow, name, at most three markers). Over it, two lines: the title
@@ -929,8 +930,8 @@ export default function TreePane({
   };
 
   const unfold = (
-    <button type="button" className="tp-icon-btn" onClick={() => onCollapse(false)}
-            aria-label="Show the tree" aria-expanded="false" title="Show the tree (Ctrl+\)">»</button>
+    <IconButton variant="secondary" onClick={() => onCollapse(false)}
+                label="Show the tree" aria-expanded="false" title="Show the tree (Ctrl+\)">»</IconButton>
   );
   const dim = (key) => filter && !filter.match.has(key);
   // A tab's own chips (the RCM's, the FME(C)A's) show on that tab only.
@@ -946,9 +947,9 @@ export default function TreePane({
           is the table's first column, so the button stays, greyed, and says
           why: the pane's header looks the same on every tab. */}
       {wide && (
-        <button type="button" className={"tp-icon-btn tp-fold" + (table ? " is-off" : "")} onClick={() => onCollapse(true)}
-                disabled={!!table} aria-label="Fold the tree away" aria-expanded="true"
-                title={table ? `The tree is the first column of the ${table.what || "RCM"} table here, so it stays open` : "Fold the tree away (Ctrl+\\)"}>«</button>
+        <IconButton variant="secondary" className={"tp-fold" + (table ? " is-off" : "")} onClick={() => onCollapse(true)}
+                    disabled={!!table} label="Fold the tree away" aria-expanded="true"
+                    title={table ? `The tree is the first column of the ${table.what || "RCM"} table here, so it stays open` : "Fold the tree away (Ctrl+\\)"}>«</IconButton>
       )}
     </div>
   );
@@ -1075,7 +1076,7 @@ export default function TreePane({
                aria-sort={sorted ? (sorted === -1 ? "descending" : "ascending") : sortable ? "none" : undefined}
                title={c.title ? `${c.label}: ${c.title}` : c.label}>
             {sortable ? (
-              <button type="button" className="tt-sortbtn" onClick={() => table.onSort(c.id)}
+              <button type="button" className="plain tt-sortbtn" onClick={() => table.onSort(c.id)}
                       aria-label={c.sortWords
                         // A column sorted lowest first, then highest (Next due: soonest, then latest), then none.
                         ? `${c.label}: sort${sorted === 1 ? ` ${c.sortWords[1]}` : sorted === -1 ? ": back to the tree's order" : ` ${c.sortWords[0]}`}`

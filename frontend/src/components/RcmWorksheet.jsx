@@ -1076,7 +1076,7 @@ function PanelTitle({ r, name, headingRef, editable, label, help, limit, onCommi
   return (
     <h2 className="pnl-title" tabIndex={-1} ref={headingRef} title={name.length > 80 ? name : undefined}>
       {editable ? (
-        <button type="button" className="rw-title-btn" onClick={() => setEditing(true)}
+        <button type="button" className="plain rw-title-btn" onClick={() => setEditing(true)}
                 aria-description={`Edit the ${label.toLowerCase()}`} title={`Click to edit the ${label.toLowerCase()}`}>
           {name || <span className="rw-blank">(no description yet)</span>}
         </button>

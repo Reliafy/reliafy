@@ -30,7 +30,7 @@ export default function RcmPositionPanel({
             <ul className="rp-fns">
               {functions.map((f) => (
                 <li key={f.key}>
-                  <button type="button" className="rp-fn" onClick={() => onSelect(f.key)}>
+                  <button type="button" className="plain rp-fn" onClick={() => onSelect(f.key)}>
                     <span className="rp-fn-text">{f.text}</span>
                     <span className="rp-fn-meta text-muted sm">
                       {plural(f.standards, "performance standard")}

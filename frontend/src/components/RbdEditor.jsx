@@ -96,6 +96,7 @@ import { useRoles } from "../RolesProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import { choiceAsk } from "../urlAsks.js";
 import { cardClass } from "./ui/Card.jsx";
+import IconButton from "./ui/IconButton.jsx";
 
 // The "Outage history" tab (an observed-history import and charts) loads on
 // first open, so the builder's own bundle doesn't carry it.
@@ -2431,8 +2432,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           )}
         </ToolbarMenu>
         {pane?.onClose && (
-          <button type="button" className="ghost sm rw-x rbd-pane-x" onClick={pane.onClose}
-                  aria-label={pane.closeLabel || "Close"} title="Back to the table (Esc)"><CloseIcon /></button>
+          <IconButton onClick={pane.onClose} label={pane.closeLabel || "Close"} title="Back to the table (Esc)"><CloseIcon /></IconButton>
         )}
       </div>
       {/* In full screen, Exit is the toolbar's last button, always on show.

@@ -21,8 +21,8 @@
 .rw-c .rw-ap, .tt-st .rw-ap { line-height: 18px; padding: 0 var(--space-2); }
 
 /* A sortable column header: a button in the header's own type. */
+/* A plain button (Button.md). */
 .tt-h .tt-sortbtn {
-  all: unset;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);

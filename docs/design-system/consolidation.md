@@ -172,11 +172,11 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Retire:** the `evidence-picker` radio list re-made in ModelTable (three places), RcmStudyEvidencePicker and EvidencePicker.
 - **Size:** medium.
 
-### 18. Icon and close buttons: `planned` (priority 5)
+### 18. Icon and close buttons: `in progress` (priority 5; `IconButton` built)
 
-- **Use:** `IconButton` (planned, [`components/IconButton.md`](components/IconButton.md)) on the control-height tokens.
-- **Done (December 2026):** the ⋯ trigger (`.ovm-trigger`) is on the control grid: `control-md` square (`control-lg` on a phone), not 42×42.
-- **Retire:** `tp-icon-btn` (defined three times), `rw-x` (30px, off the control grid), `rbd-icon-btn`, `chat-iconbtn`, `modal-close` and about 8 more.
+- **Use:** `IconButton` (built, December 2026, [`components/IconButton.md`](components/IconButton.md)): square on `control-md` / `control-sm`, `control-lg` on a phone, a required `label`; `ghost` or `secondary`; `iconButtonClass()` for a shared component that draws its own button.
+- **Done (December 2026):** the ⋯ trigger (`.ovm-trigger`) is on the control grid: `control-md` square (`control-lg` on a phone), not 42×42. On `IconButton` (review round two, job 10): `tp-icon-btn` (the Explorer's « and », the detail panel's ⋯, the tree's Close everything, the heading's Full screen by its class; its three definitions gone), `rw-x` (table pane, RBD pane and maintenance plan close; 30 → 32px), `modal-close` (the dialog and the Help drawer: the × glyph is the app's `CloseIcon`), `chat-iconbtn` (30 → 32px). `more-btn` is `control-md` square.
+- **Left:** `rbd-icon-btn` (shows its words when there's room), `rt-more`, `.lib-acts .act`, `more-btn` as a class of its own, and the Explorer tree's `tt-more`, `tp-unpin`, `rcm-mt-arrow`.
 - **Size:** small to medium.
 
 ### 19. Toasts: `done`
@@ -288,7 +288,7 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 
 - **Done (December 2026):** the two Selects (`components/Select.jsx` and `ui/Controls.jsx`'s) share one look, `control-md` and `control-lg` on a phone by their own rule (the touch rule has no weight); fold heads, Panel section toggles and the Assets disclosure are 40px targets on a phone; the RBD toolbar no longer overlaps at 400px; the Data list's ⋯ column stays on screen; a list's search takes its own row. See [`components/Select.md`](components/Select.md), [`components/Fold.md`](components/Fold.md).
 - **Guard (December 2026):** `frontend/smoke/phonewidth.spec.js` checks the main pages (33, the Explorer's Maintenance tab among them) at 400px: visible controls at least 40px, with 7 allowed (QuantityInput's inner number box and unit, the work order page's date-time and notes boxes; `phonewidth.allow.json`, shrink only), and nothing sticking out outside a scroller. It found one: on the Explorer's Maintenance tab the locked arrangement switch's reason ran 300px past the screen (and pushed the pane's title out); it now wraps under the switch.
-- **Left:** the 7 allowed controls. From the second review: the shared "?" tip (`button.ghost.sm.tip-btn`) is 28px on a phone since `Section` and `Panel` moved onto `Tip` (5 pages and 10 click-through screens; not on the check's 33 pages); and window widths between 721 and about 1100px keep the desktop layout with the 205px sidebar open (at 768px the Data list scrolls sideways, the Explorer's detail pane is about 240px wide and model pages keep two columns; review round two, job 1).
+- **Left:** the 7 allowed controls. From the second review: the shared "?" tip (`button.ghost.sm.tip-btn`) is 28px on a phone since `Section` and `Panel` moved onto `Tip` (5 pages and 10 click-through screens; not on the check's 33 pages) (fixed in round two, job 38: a 40px target); and window widths between 721 and about 1100px keep the desktop layout with the 205px sidebar open (at 768px the Data list scrolls sideways, the Explorer's detail pane is about 240px wide and model pages keep two columns; review round two, job 1).
 - **Size:** small.
 
 ### 32. List pages: one layout, `SectionList`: `done` (review job 3)
@@ -346,13 +346,14 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Not moved:** container queries (`@container`), which measure a pane, not the window.
 - **Guard:** `frontend/src/breakpointGuard.test.js` reads the widths from `tokens.json` and fails on any other width in an `@media` query or a `matchMedia` string.
 
-### 38. Buttons: share the resets, keep the default: `in progress` (branch `ds/docs-plain-tabs`) (review job 14)
+### 38. Buttons: share the resets, keep the default: `in progress` (review job 14; round two job 10)
 
-- **Decision (default):** a bare `<button>` stays the primary style (`index.css`); there are 1,143 raw buttons against 75 `<Button>`s, so changing the default now would restyle the app. One header button height came with job 8's header layout.
-- **Use:** `className="plain"` for a button that draws nothing of its own (a row, a title, a disclosure, a text action), instead of repeating `background: none; border: 0; box-shadow: none; padding: 0; font: inherit`. See [`components/Button.md`](components/Button.md), "Plain buttons".
-- **Done (December 2026):** the `plain` class, and 9 rules moved onto it (a tenth, `linkish`, was retired by the links job) (the failure report rows, the repairable model's cause rows, Assets' "Items of your products", `Fold`'s head, the consent page's sign-out, the RBD cost range toggle, the part type picker's name, the tree's add rows, the libraries' Add… menu), with two hover rules that only undid the primary's hover. `Button.md` now says the heights as they are.
-- **Guard:** `frontend/src/components/plainButtonGuard.test.js` counts, per stylesheet, the rules that still write the reset themselves (all of background none, border none and box-shadow none, or `all: unset`; the review's 86 also counted rules that reset only one or two of them): 43, from 52; a file's count may only go down.
-- **Left:** the 43, as their files are touched (the `all: unset` ones need their own display, alignment and white-space restated when they move); the outlined variants' 30px height (`Button.md`).
+- **Decision (default):** a bare `<button>` stays the primary style (`index.css`); there are 1,141 raw buttons against 77 `<Button>`s, so changing the default now would restyle the app. One header button height came with job 8's header layout.
+- **Use:** `className="plain"` for a button that draws nothing of its own (a row, a title, a disclosure, a text action), instead of repeating `background: none; border: 0; box-shadow: none; padding: 0; font: inherit`; `IconButton` for a button that is only an icon (job 18). See [`components/Button.md`](components/Button.md), "Plain buttons".
+- **Done (December 2026):** the `plain` class, and 9 rules moved onto it (the failure report rows, the repairable model's cause rows, Assets' "Items of your products", `Fold`'s head, the consent page's sign-out, the RBD cost range toggle, the part type picker's name, the tree's add rows, the libraries' Add… menu).
+- **Done (round two):** one height per size. The outlined buttons (secondary, ghost, danger) are `control-md` (32px) and `control-sm` (28px) small, like the primary, from 30px at both sizes; segmented controls are 32 / 28px with every phone segment at `control-lg` (the four that set 44px are 40); the "?" tip is a 40px target on a phone (from 28px); `more-btn` and the tree pane's ⋯ are `control-md`. The list search was already a 32px box (the review's 30px was the input inside its border). 27 more resets gone, most onto `plain` (tabs, the switch, Select's options, the sidebar's sub-menu toggle, the phone menu and help buttons, the tab scroll arrows, breadcrumbs, the Panel's fact link and section toggle, the RCM tree's chevron and add rows, the worksheets' header sort and title, the Explorer table's sort heading, the RCM position functions, the dataset picker's rows, the dataset's model rows, the fault tree's rows, fit options, the readings ⋯, work-order photos, the signals chart's ✕, the sign-in page's links, whose duplicate rule went), the agent's two onto `IconButton`. "Recalculate"'s accent outline is secondary's hover, not a variant (`Button.md`).
+- **Guard:** `frontend/src/components/plainButtonGuard.test.js` counts, per stylesheet, the rules that still write the reset themselves (all of background none, border none and box-shadow none, or `all: unset`): 15, from 43 (52 before round one); a file's count may only go down.
+- **Left:** the 15. Seven aren't buttons (the two search boxes' inputs, two panels drawn bare inside another, the list table's wrapper, an RBD canvas node, a joined field). The buttons: `ovm-item` (about 120 menu items) and the RBD canvas menu's buttons, `button.link` (the variant itself), `.lib-acts .act`, the public page's `Select` trigger, and the Explorer tree's `tt-more`, `tp-unpin`, `rcm-mt-arrow`.
 - **Size:** medium, as touched.
 
 ### 39. Guards from the review: `done` (review "Guards worth adding")

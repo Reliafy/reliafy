@@ -915,7 +915,7 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
                   return (
                     <th key={c.id} scope="col" aria-sort={dir ? (dir < 0 ? "descending" : "ascending") : "none"}
                         title={c.label}>
-                      <button type="button" className="rw-hs" onClick={(e) => tq.setSort(nextSort(tq.sort, c.id, e.shiftKey))}
+                      <button type="button" className="plain rw-hs" onClick={(e) => tq.setSort(nextSort(tq.sort, c.id, e.shiftKey))}
                               aria-label={`${c.label}: sort (Shift-click to add it as a second sort)`}>
                         {c.label}{dir ? <span className="tt-sortarrow" aria-hidden="true">{dir < 0 ? " ▼" : " ▲"}{tq.sort.length > 1 ? at + 1 : ""}</span> : null}
                       </button>

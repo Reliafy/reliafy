@@ -120,7 +120,7 @@ export default function Login() {
           )}
           {mode === "signin" && (
             <div className="login-forgot">
-              <button type="button" onClick={() => switchMode("reset")}>Forgot password?</button>
+              <button type="button" className="plain" onClick={() => switchMode("reset")}>Forgot password?</button>
             </div>
           )}
           {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
@@ -133,11 +133,11 @@ export default function Login() {
         <div className="login-toggle text-muted sm">
           {mode === "signin" ? (
             <>New to Reliafy?{" "}
-              <button type="button" onClick={() => switchMode("signup")}>Create an account</button>
+              <button type="button" className="plain" onClick={() => switchMode("signup")}>Create an account</button>
             </>
           ) : (
             <>Already have an account?{" "}
-              <button type="button" onClick={() => switchMode("signin")}>Sign in</button>
+              <button type="button" className="plain" onClick={() => switchMode("signin")}>Sign in</button>
             </>
           )}
         </div>

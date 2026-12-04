@@ -127,7 +127,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
       )}
 
       <div className="fitopts mt-3">
-        <button type="button" className="fitopts-toggle" onClick={() => setAdvanced((a) => !a)}>
+        <button type="button" className="plain fitopts-toggle" onClick={() => setAdvanced((a) => !a)}>
           {advanced ? "▾" : "▸"} Advanced (offset / LFP / zero-inflation)
         </button>
         {advanced && (

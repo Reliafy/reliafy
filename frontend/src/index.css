@@ -225,10 +225,9 @@ h6 {
   margin: 0;
 }
 
-/* The toggle is the "sidebar" glyph (SidebarIcon) in the same square ghost
-   button as the Explorer pane's fold button (views/AssetExplorer.css,
-   .tp button.tp-icon-btn: control-md, same border, fill and colours), so the
-   two read as one family. */
+/* The toggle is the "sidebar" glyph (SidebarIcon) in the same square button
+   as the Explorer pane's fold button (IconButton, secondary: control-md, the
+   same border, fill and colours), so the two read as one family. */
 .sidebar-toggle {
   flex: 0 0 auto;
   display: grid;
@@ -437,11 +436,7 @@ h6 {
     width: 36px;
     height: 36px;
     margin: 0 var(--space-2) 0 calc(-1 * var(--space-1-5));
-    padding: 0;
-    border: none;
     border-radius: var(--radius-md);
-    background: none;
-    box-shadow: none;
     color: var(--text-secondary);
   }
   .nav-menu-btn svg {
@@ -624,10 +619,6 @@ h6 {
   align-items: center;
   width: 100%;
   gap: var(--space-1-5);
-  background: transparent;
-  box-shadow: none;
-  border: none;
-  font-family: inherit;
   font-weight: 400;
   text-align: left;
   white-space: normal;
@@ -1893,11 +1884,18 @@ button.ghost:hover:not(:disabled) {
   color: var(--text);
 }
 
-/* Outlined buttons lose the 1px their border adds, so every variant is control-md (32px), or control-sm (28px) small. */
+/* One height per size (Button.md): the outlined variants are control-md (32px)
+   like the primary, control-sm (28px) small. Their 1px border would make the
+   primary's padding 30px at both sizes, so they take a minimum height instead,
+   written at no weight (:where) so a button that sets its own size on purpose
+   (the "?" tip, an icon button) keeps it, and the phone's touch rule, later in
+   this file, still lifts them to control-lg. */
+:where(button.secondary, button.ghost) { min-height: var(--control-md); }
+:where(button.secondary.sm, button.ghost.sm) { min-height: var(--control-sm); }
 button.secondary.sm,
 button.ghost.sm {
-  padding-top: var(--space-1);
-  padding-bottom: var(--space-1);
+  padding-top: var(--space-0-5);
+  padding-bottom: var(--space-0-5);
 }
 /* An inline text link that runs an action: the button resets only; the look
    is `.link` (the links block at the top of this file). */
@@ -2140,7 +2138,7 @@ button.tip-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .psec-tipText { margin-top: calc(-1 * var(--space-1)); }
 
 /* ⋯: an item's actions. */
-button.more-btn { width: 30px; height: 30px; padding: 0; justify-content: center; color: var(--text-secondary); }
+button.more-btn { width: var(--control-md); height: var(--control-md); padding: 0; justify-content: center; color: var(--text-secondary); }
 button.more-btn:hover:not(:disabled) { color: var(--text); }
 button.more-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 button.more-btn svg { width: 16px; height: 16px; }
@@ -2148,7 +2146,14 @@ button.more-btn svg { width: 16px; height: 16px; }
   button.more-btn { width: 40px; height: var(--control-lg); }
   button.add-row, button.psec-act { min-height: var(--control-lg); }
   .ctl.ia-box { min-height: var(--control-lg); }
-  button.tip-btn { width: 28px; height: var(--control-sm); }
+  /* The "?" tip: a 40px target round a 24px disc. The disc is drawn inside a
+     transparent border; the negative margin keeps the heading row's height. */
+  button.tip-btn {
+    width: var(--control-lg); height: var(--control-lg); margin-block: calc(-1 * var(--space-2));
+    border: var(--space-2) solid transparent; background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  button.tip-btn[aria-expanded="true"] { border-color: transparent; box-shadow: inset 0 0 0 1px var(--accent-border); }
 }
 
 /* Touch (design system: control-lg on a phone). At phone width (usePhone's
@@ -2201,17 +2206,16 @@ button.more-btn svg { width: 16px; height: 16px; }
 .chip-warning { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
 .chip-danger { color: var(--danger-text); background: var(--danger-bg); border-color: var(--danger-border); }
 /* On/off switch (components/ui/Switch.jsx): a track and knob, label beside. */
+/* A plain button (Button.md) with its own track and label. */
 button.switch {
-  background: none;
   color: var(--text);
-  border: none;
-  box-shadow: none;
   padding: var(--space-1) var(--space-0-5);
   min-height: var(--control-md);
   gap: var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
   font-weight: 500;
 }
-button.switch:hover:not(:disabled) { background: none; }
 .switch-label { min-width: 0; text-align: left; white-space: normal; }
 .switch-track {
   position: relative;
@@ -2303,25 +2307,6 @@ h1 .chip,
   font-size: var(--fs-16);
   line-height: var(--lh-16);
   font-weight: 600;
-}
-
-.modal-close {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-md);
-  display: grid;
-  place-items: center;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--fs-20);
-  line-height: 1;
-  padding: 0;
-  box-shadow: none;
-}
-
-.modal-close:hover:not(:disabled) {
-  background: var(--bg-canvas);
-  color: var(--text);
 }
 
 .modal-head,
@@ -2710,7 +2695,6 @@ h1 .chip,
 .calc-eval-body .calc-blives { margin-top: calc(-1 * var(--space-1)); }
 .calc-eval-body .calc-blives .chip-btn { min-width: 40px; justify-content: center; line-height: 24px; }
 @media (max-width: 720px) {
-  .calc-eval-body .calc-mode .seg-btn { min-height: var(--control-touch); }
   .calc-eval-body .calc-blives .chip-btn { min-height: var(--control-lg); min-width: 52px; }
 }
 /* A Bayesian update's words in the parameters panel: four lines, the rest on hover (in full on Model characteristics). */
@@ -2854,9 +2838,7 @@ h1 .chip,
   box-sizing: border-box;
   height: var(--control-lg);
   white-space: nowrap;
-  background: transparent;
   color: var(--text-secondary);
-  border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   padding: var(--space-0-5) var(--space-4) 0;
@@ -2864,12 +2846,10 @@ h1 .chip,
   line-height: var(--lh-14);
   font-weight: 500;
   cursor: pointer;
-  box-shadow: none;
 }
 
 .tabs .tab:hover {
   color: var(--text);
-  background: transparent;
 }
 
 .tab.active {
@@ -2944,17 +2924,13 @@ h1 .chip,
   bottom: 0;
   z-index: var(--z-raised);
   width: 32px;
-  padding: 0;
   justify-content: center;
-  background: transparent;
   color: var(--text-secondary);
-  border: none;
   border-radius: 0;
-  box-shadow: none;
 }
 .scroll-cue-arrow.start { left: 0; }
 .scroll-cue-arrow.end { right: 0; }
-.scroll-cue-arrow:hover:not(:disabled) { background: transparent; color: var(--accent-text); }
+.scroll-cue-arrow:hover:not(:disabled) { color: var(--accent-text); }
 .scroll-cue-arrow svg { width: 16px; height: 16px; }
 
 /* RBD calculator tab */
@@ -4020,7 +3996,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   .xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 1; }
   .xcn-pick, .xcn-pair .xcn-pick { width: 100%; }
   .xcn-fields > .xcn-end { margin-left: 0; }
-  .xcn-tick, .ds-status-pair .seg-btn { min-height: var(--control-touch); }
+  .xcn-tick { min-height: var(--control-touch); }
 }
 
 /* "Your first row looks like data…" with its Undo (#434). */
@@ -4064,7 +4040,7 @@ button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
   .ds-header-note .link { min-height: var(--control-touch); }
 }
 @media (max-width: 720px) {
-  .ds-status .seg-btn, .fit-step .ds-change { min-height: var(--control-touch); }
+  .fit-step .ds-change { min-height: var(--control-touch); }
 }
 
 /* Wrapped selects are fused into a bordered parent control: no own border,
@@ -4158,10 +4134,7 @@ select:disabled {
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border: none;
   border-bottom: 1px solid var(--border-subtle);
-  background: transparent;
-  box-shadow: none;
   cursor: pointer;
   text-align: left;
 }
@@ -4276,19 +4249,7 @@ select:disabled {
   text-align: center;
 }
 
-.login-toggle button {
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  font: inherit;
-  color: var(--accent-text);
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .login-toggle button:hover {
-  background: none;
   text-decoration: underline;
 }
 
@@ -4622,19 +4583,15 @@ select:disabled {
 
 /* Advanced fit options in the distribution step. */
 .fitopts { margin-top: var(--space-3); }
+/* A plain button (Button.md): the words only. */
 .fitopts-toggle {
-  background: none;
-  border: none;
-  box-shadow: none; /* drop the global button shadow (no pill behind the text) */
-  padding: 0;
   color: var(--text-secondary);
   font-size: var(--fs-13);
   line-height: var(--lh-13);
+  font-weight: 600;
   cursor: pointer;
 }
-/* Text-toggle hover: just darken, never the global dark-blue button fill
-   (:not(:disabled) beats that rule). */
-.fitopts-toggle:hover:not(:disabled) { background: none; color: var(--text); }
+.fitopts-toggle:hover:not(:disabled) { color: var(--text); }
 .fitopts-body {
   margin-top: var(--space-2);
 }
@@ -5590,21 +5547,6 @@ select:disabled {
   line-height: var(--lh-14);
 }
 .chat-title svg { width: 18px; height: 18px; color: var(--accent-text); }
-.chat-iconbtn {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  background: none;
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  cursor: pointer;
-  box-shadow: none;
-}
-.chat-iconbtn:hover { background: var(--bg-canvas); color: var(--text); }
-.chat-iconbtn svg { width: 16px; height: 16px; }
 
 /* Messages */
 .chat-scroll {
@@ -5968,9 +5910,9 @@ select:disabled {
 
 /* Login: forgot-password, reset notice, legal line; landing footer links */
 .login-forgot { display: flex; justify-content: flex-end; margin-top: calc(-1 * var(--space-1-5)); }
+/* Plain buttons (Button.md) drawn as text links. */
 .login-forgot button, .login-toggle button {
-  background: none; border: none; padding: 0; box-shadow: none;
-  color: var(--accent-text); font: inherit; font-size: var(--fs-13); cursor: pointer; text-decoration: underline;
+  color: var(--accent-text); font-size: var(--fs-13); line-height: var(--lh-13); cursor: pointer; text-decoration: underline;
 }
 .login-notice {
   background: var(--success-bg); border: 1px solid var(--success-border); color: var(--success-text);
@@ -6219,8 +6161,10 @@ select:disabled {
   padding-left: var(--space-3);
   border-left: 1px solid var(--border-subtle);
 }
+/* Plain buttons (Button.md); min-height 0 keeps them their own size on a phone. */
 .tree-chevron {
-  all: unset;
+  min-height: 0;
+  border-radius: 0;
   cursor: pointer;
   width: 16px;
   height: 16px;
@@ -6256,7 +6200,8 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
   min-width: min(320px, 100%);
 }
 .tree-add {
-  all: unset;
+  min-height: 0;
+  white-space: normal;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -6592,12 +6537,9 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
   justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
-  border: none;
-  background: none;
-  box-shadow: none;
-  font-family: inherit;
   font-size: var(--fs-13);
   line-height: var(--lh-13);
+  font-weight: 600;
   color: var(--text);
   text-align: left;
   padding: var(--space-2) var(--space-3);
@@ -7175,12 +7117,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* Help trigger in the top bar + inline "how do I…" links */
 .nav-help-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: var(--control-bar); height: var(--control-bar); border-radius: var(--radius-md); background: none; border: none;
-  color: var(--text-secondary); cursor: pointer; box-shadow: none;
-  /* The global `button` padding (11px 17px) exactly consumes the width
-     under border-box, leaving a zero-width content box that collapses the
-     icon. Reset it, and stop the icon shrinking if that ever recurs. */
-  padding: 0;
+  width: var(--control-bar); height: var(--control-bar); border-radius: var(--radius-md);
+  color: var(--text-secondary); cursor: pointer;
 }
 .nav-help-btn svg { width: 19px; height: 19px; flex: none; }
 .nav-help-btn:hover { background: var(--accent-subtle); color: var(--accent-text); }
@@ -7542,7 +7480,7 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 /* A phone: the five window options share the row, tall enough to tap. */
 @media (max-width: 720px) {
   .rbd-window .seg-field, .rbd-window .seg { width: 100%; }
-  .rbd-window .seg-btn { flex: 1 1 auto; min-height: var(--control-touch); padding-inline: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
+  .rbd-window .seg-btn { flex: 1 1 auto; padding-inline: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
 }
 .rbd-basis {
   display: inline-block; margin-left: var(--space-1); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; padding: 0 var(--space-1); border-radius: var(--radius-md); vertical-align: 1px;

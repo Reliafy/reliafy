@@ -123,7 +123,7 @@
       "why": "RBD production: the capacity grid's column-header row."
     },
     "components/RcmWorksheet.css": {
-      "n": 20,
+      "n": 18,
       "why": "Both RCM worksheets (the Explorer's RCM tab and the RCM study page): toolbar icon button, chip count, column header, dimmed rows, row/task/list icons and the notes mark, close button, stale check, +N tasks, blank and empty placeholders, input placeholder, evidence label, the study panel's field label, Markdown blockquote, dropped input, chip-row sublabel. rw-sl is left for role 8 (the way up is ui/Breadcrumbs now)."
     },
     "components/ReadingsTable.css": {
@@ -190,6 +190,10 @@
       "n": 1,
       "why": "Fold: the summary row."
     },
+    "components/ui/IconButton.css": {
+      "n": 1,
+      "why": "IconButton: the icon's grey until hovered (the shared icon-only button's own part)."
+    },
     "components/ui/Loading.css": {
       "n": 1,
       "why": "Loading: the inline wait line."
@@ -203,7 +207,7 @@
       "why": "WhereItLives: the component's note."
     },
     "index.css": {
-      "n": 164,
+      "n": 162,
       "why": "Shared components whose styles live here: sidebar and nav (items, labels, chevrons, sign-out), Field (label, optional mark, aside, help, placeholders, disabled and addon controls, DateTimeInput, InputGroup's reads-as), Select (trigger, placeholder, chevron, option hint, group, no-match row), tabs and Segmented, buttons (ghost, back link, more, modal close, HelpLink, icon buttons), chips and pills, Panel section count and tip, toolbar count, Stepper, drop zone, key figures, ChoiceTile, the card's note variant, the ⋯ row menu, ConfirmProvider's footer and the character count, ResultSummary, the RCM tree's chevron, placeholder and add, the RBD canvas nodes (scaled text) and RBD panel parts (result labels, rank column, fact keys, toolbar caret, save status, disabled states), chart parts (spark axis and caption, plot toolbar), rendered Markdown (blog, chat and guide blockquotes, captions, table heads), chat tool chips and typing status, price unit suffixes and billing table cells, site footer and landing nav links, reference-page chips, ids and fact keys, Excel import parts (row numbers, chips, unset state), reading and fleet off/unused states. Headings and crumbs (header p, page-header meta and description, card-sub, choice-tiles-head, api-fields-h, guide/help group heads, trk-readings-h, rbd-split-sub, blog-back, Markdown h4) are left for role 8."
     },
     "table.css": {
@@ -211,7 +215,7 @@
       "why": "Table: the row-actions cell (lib-acts)."
     },
     "views/AssetExplorer.css": {
-      "n": 20,
+      "n": 19,
       "why": "Explorer tree: toolbar icon and add-row buttons, pin-gap marker, dimmed and no-standard rows, row icons, mini chips, ⋯ button, empty-cell hint, menu group label and counts, unpin button, drag grip and ghost, move dialog status (turns red when refused), here pill, move arrows."
     },
     "views/ForecastTool.css": {

@@ -83,7 +83,7 @@ button.pnl-back {
 /* The way deeper on the row: the value is the button, its hit area the whole row. */
 .pnl-fact.is-link:hover { background: var(--accent-wash); }
 button.pnl-fact-go {
-  all: unset; cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent-text); text-align: right;
+  display: inline; min-height: 0; border-radius: 0; white-space: normal; cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent-text); text-align: right;
 }
 button.pnl-fact-go::after { content: ""; position: absolute; inset: 0; }
 button.pnl-fact-go:focus-visible { outline: none; }
@@ -116,7 +116,7 @@ button.pnl-fact-go:focus-visible { outline: none; }
 .pnl-sec.is-open > .pnl-sec-head > .pnl-sec-label:has(button.pnl-sec-toggle), .pnl-sec.is-folded > .pnl-sec-head > .pnl-sec-label { cursor: pointer; }
 .pnl-sec-label:has(button.pnl-sec-toggle):hover { background: var(--accent-wash); }
 button.pnl-sec-toggle {
-  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-1-5);
+  min-height: 0; white-space: normal; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-1-5);
   border-radius: var(--radius-sm);
 }
 button.pnl-sec-toggle:focus-visible { box-shadow: var(--focus-ring); }

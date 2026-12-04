@@ -2,16 +2,16 @@
 
 The app's buttons: a bare `<button>` is the primary style; the other variants are classes on it, so plain markup and the component look alike.
 
-**The default stays (December 2026).** A bare `<button>` is drawn as the primary (`index.css`, the `button` rule). There are about 1,143 raw `<button>`s against 75 `<Button>`s, so making the bare button quiet would restyle the app at once; it isn't changed now (`consolidation.md`, job 38). Write `<Button>` for an action; give a `<button>` that draws nothing of its own the `plain` class (below).
+**The default stays (December 2026).** A bare `<button>` is drawn as the primary (`index.css`, the `button` rule). There are about 1,141 raw `<button>`s against 77 `<Button>`s, so making the bare button quiet would restyle the app at once; it isn't changed now (`consolidation.md`, job 38). Write `<Button>` for an action; give a `<button>` that draws nothing of its own the `plain` class (below).
 
 ## Variants
 
 - **primary** (no class) — the ONE next-step action in a view: `accent` fill, `text-on-fill` text, `fs-14` at 600, `radius-md`, `shadow-sm`; hover `accent-hover`.
-- **secondary** — every other action: `bg-surface`, a `border-control` outline, 500.
+- **secondary** — every other action: `bg-surface`, a `border-control` outline, 500. Hovered, it takes an `accent` outline on `accent-wash` with `accent-text`: that accent-outlined look (the RBD Calculator's "Recalculate" under the pointer) is secondary's hover, not a variant of its own, and there is no other accent-outlined button.
 - **ghost** — low-emphasis actions in toolbars and rows: a transparent outline, `text-secondary`, 500.
 - **danger** (`secondary danger`) — destructive actions: `danger` text and outline. Never a red fill.
 - **link** — an inline text link that runs an action. With `size="sm"` (`.link.sm`) it's the small text button in a table row or a sentence ("Edit", "remove", "Record the first addition"); never borrow a breadcrumb's `crumb-link` for it. Underlined like every link in text; standing alone add `className="quiet"` (see `Link.md`).
-- `size="sm"` (`.sm`) — the compact size used in toolbars, rows and cards: `fs-13`.
+- `size="sm"` (`.sm`) — the compact size used in toolbars, rows and cards: `fs-13`. In a row of `sm` controls (a `SegmentedControl size="sm"`, a compact field) use `sm` buttons too, so they sit flush.
 
 ## Props
 
@@ -19,19 +19,19 @@ The app's buttons: a bare `<button>` is the primary style; the other variants ar
 
 - **`reason`** — why the button is greyed. While it's `disabled`, the words show beside it as a muted line (`Reason`, `components/Reason.md`), tied to it with `aria-describedby`; enabled, nothing shows. `<Button disabled={!picked} reason="Pick a dataset first">Fit</Button>`.
 
-## Heights, as they are
+## Heights
 
-The aim is one height per size, the same as inputs and selects (`control-md` 32px, `control-sm` 28px, `control-lg` 40px on a phone), so a button and a field sit flush in a row. Today:
+One height per size, the same as inputs, selects, the list search and segmented controls, so a button and a field sit flush in a row:
 
 | Variant | Default | `sm` | Phone (720px and under) |
 | --- | --- | --- | --- |
-| primary | 32px | 28px | at least 40px |
-| secondary, ghost, danger | 30px | 30px | at least 40px |
+| primary, secondary, ghost, danger | 32px (`control-md`) | 28px (`control-sm`) | at least 40px (`control-lg`) |
 | link | its line of text | its line of text | its line of text |
 
-- The outlined variants add their 1px border to padding written for the borderless primary, so they come out 30px at both sizes. Bringing them to 32 / 28 changes every toolbar's height, so it is left for a later pass (`consolidation.md`).
-- The page header's buttons, its ⋯ (`.ovm-trigger`) included, are all `control-md` (`control-lg` on a phone) since the header layout pass (`consolidation.md`, jobs 8 and 18; `PageHeader.md`).
+- The primary's padding makes its height; the outlined variants (secondary, ghost, danger), whose 1px border would make that 30px, take `min-height: control-md` (`control-sm` small). The minimum is written at no weight (`:where`), so a button that sets its own size on purpose (the "?" tip, an `IconButton`) keeps it and the phone's touch rule still wins (December 2026; before, they were 30px at both sizes).
+- The page header's buttons, its ⋯ (`.ovm-trigger`) included, are all `control-md` (`control-lg` on a phone) (`PageHeader.md`). "Read the guide" (`HelpLink`) is a `ghost sm` button on the purpose line, so it is `control-sm`.
 - On a phone the touch rule (`index.css`, at no weight) lifts every button but `link` to at least `control-lg`.
+- A button that is only an icon is an [`IconButton`](IconButton.md): square, on the same heights.
 
 ## Plain buttons
 
@@ -40,6 +40,8 @@ A `<button>` that is a button for the keyboard and screen readers but draws noth
 - `button:where(.plain)` takes away the primary's fill, border, shadow and padding, on hover too, and takes the font and colour from where it sits.
 - It weighs the same as the bare `button` rule, so any single class beats it: the component's own class adds what it needs (its padding, colour, hover, `text-align`, `white-space`).
 - Don't write `background: none; border: 0; box-shadow: none; padding: 0; font: inherit` (or `all: unset`) in a component's rule again. `plainButtonGuard.test.js` counts what's left per stylesheet and may only go down.
+- `plain` takes the font from where the button sits, where the bare button set 14px at 600: a plain button whose words need a size or weight says so in its own rule.
+- Moving an `all: unset` rule onto `plain`: the bare button's `display: inline-flex`, centred items, `white-space: nowrap` and radius stay, so restate what the rule relied on (`display`, `align-items: stretch` in a column, `text-align: left`, `white-space: normal`), and `min-height: 0` where the element was smaller than the phone's touch size on purpose (a tree's chevron).
 - `plain` is not a variant of `Button`: a real action is `Button` (`ghost` for a quiet one, `link` for words in a sentence).
 
 ## Rules

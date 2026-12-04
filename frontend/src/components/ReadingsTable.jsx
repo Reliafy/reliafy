@@ -100,7 +100,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                 </td>
                 {editable && (
                   <td className="rt-menu-cell">
-                    <button type="button" className={"rt-more" + (menu?.row.id === row.id ? " open" : "")} aria-haspopup="menu"
+                    <button type="button" className={"plain rt-more" + (menu?.row.id === row.id ? " open" : "")} aria-haspopup="menu"
                             aria-expanded={menu?.row.id === row.id} aria-label={`Actions for the reading on ${row.date}`} title="Actions"
                             onClick={(e) => openMenu(e, row)}>
                       <MoreIcon />

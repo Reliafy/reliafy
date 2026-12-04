@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import { trapTab, useDialogFocus } from "./focusTrap.js";
 import { useBackdropClose } from "./backdropClose.js";
+import IconButton from "./ui/IconButton.jsx";
+import { CloseIcon } from "./icons.jsx";
 
 // Open modals, oldest first: Escape closes only the topmost one (a sheet
 // picker opened from inside another dialog, say).
@@ -61,14 +63,7 @@ export default function Modal({ title, onClose, locked, children, footer, classN
       >
         <div className="modal-head">
           <h3 id={titleId}>{title}</h3>
-          <button
-            className="modal-close"
-            onClick={onClose}
-            disabled={locked}
-            aria-label="Close"
-          >
-            ×
-          </button>
+          <IconButton className="modal-close" onClick={onClose} disabled={locked} label="Close"><CloseIcon /></IconButton>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}

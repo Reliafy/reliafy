@@ -115,7 +115,7 @@ export function PanelFact({ label, value, bound = null, onClick = null, ariaLabe
       <dt className="pnl-fact-k">{label}</dt>
       <dd className="pnl-fact-v">
         {onClick ? (
-          <button type="button" className="pnl-v pnl-fact-go" onClick={onClick} aria-label={ariaLabel} aria-haspopup={ariaHaspopup}>
+          <button type="button" className="plain pnl-v pnl-fact-go" onClick={onClick} aria-label={ariaLabel} aria-haspopup={ariaHaspopup}>
             {value} ›
           </button>
         ) : <span className="pnl-v">{value}</span>}
@@ -168,7 +168,7 @@ export function PanelSection({
         <div className="pnl-sec-label" onClick={folds ? (e) => { if (!e.target.closest("button")) toggle(); } : undefined}>
           <H className="pnl-sec-title">
             {folds ? (
-              <button type="button" className="pnl-sec-toggle" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+              <button type="button" className="plain pnl-sec-toggle" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
                 <span className="pnl-chev" aria-hidden="true">›</span>{title}
               </button>
             ) : title}

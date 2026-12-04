@@ -56,7 +56,9 @@ export function counts(text) {
     const has = (a) => new RegExp(`(?:^|\\s)${a}(?=[\\s=/]|$)`).test(attrs);
     if (!has("title")) continue;
     if (name === "th") headingTitles++;
-    if (has("disabled") && !/(?:^|\s)disabled=\{false\}/.test(attrs) && !has("aria-label")) disabledTitles++;
+    // Icon-only buttons are named: an aria-label, or IconButton's required `label`.
+    const named = has("aria-label") || (name === "IconButton" && has("label"));
+    if (has("disabled") && !/(?:^|\s)disabled=\{false\}/.test(attrs) && !named) disabledTitles++;
   }
   return { disabledTitles, headingTitles };
 }
@@ -88,6 +90,7 @@ test("reasons and column help aren't hover-only (reasonGuard.baseline.json)", ()
 test("the tag reader sees a tag's own attributes only", () => {
   const c = counts(`<button disabled={x} title="Why">A</button>
     <button disabled aria-label="Undo" title="Undo">↶</button>
+    <IconButton disabled label="Fold" title="Fold (Ctrl+\\)">«</IconButton>
     <Checkbox label={<span title="t">a</span>} disabled={y} />
     <th title="Full name">Abbr</th>
     <th>Plain</th>`);

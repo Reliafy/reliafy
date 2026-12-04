@@ -19,6 +19,7 @@ import "./RbdMaintenancePlan.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import IconButton from "./ui/IconButton.jsx";
 
 // The Maintenance plan of a repairable RBD (D5: the one place its planned work is edited): a table
 // under the canvas, the diagram kept in view, one row per block with its duty, its task, how often,
@@ -87,8 +88,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
                   title="Repair crews shared by planned work and repairs, and each maintenance group's set-up cost">
             Crews and groups…
           </button>
-          <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the maintenance plan"
-                  title="Close the maintenance plan"><CloseIcon /></button>
+          <IconButton onClick={onClose} label="Close the maintenance plan"><CloseIcon /></IconButton>
         </div>
       </div>
       <Fold className="rbd-plan-duty" title="Runs is the share of the time a block runs. Set it when its life is in running hours.">

@@ -270,7 +270,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
           {photos.map((p, i) => (
             <figure key={p.id}>
               {/* A real button, so the keyboard reaches it (Tab, then Enter or Space). */}
-              <button type="button" className="maint-photo-btn" aria-label={photoLabel(i, photos.length, p.caption)}
+              <button type="button" className="plain maint-photo-btn" aria-label={photoLabel(i, photos.length, p.caption)}
                       ref={(el) => { thumbs.current[p.id] = el; }} onClick={() => setOpen(p)}>
                 <AuthImage photoId={p.id} className="maint-photo" alt="" />
               </button>

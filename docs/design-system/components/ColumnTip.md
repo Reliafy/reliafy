@@ -12,7 +12,7 @@ A column heading's help: the one "?" `Tip` after the heading's words, its guidan
 - Children are the words (a string). With none, nothing renders, so a column list can pass `c.help` whether or not a column has any.
 - `about` names the column for a screen reader ("About parameters"); pass the heading's words.
 - Put it after the heading's words and before a `th-unit` line.
-- It's `Tip` underneath (`TipButton` and `TipText`, `components/Tip.md`): the same 20px disc (28px on a phone), the words as its hover title too, the help line in `field-help`. In a heading it wraps (a header cell is otherwise one line) between about 12 and 24 characters' width.
+- It's `Tip` underneath (`TipButton` and `TipText`, `components/Tip.md`): the same 20px disc (a 40px target on a phone), the words as its hover title too, the help line in `field-help`. In a heading it wraps (a header cell is otherwise one line) between about 12 and 24 characters' width.
 
 ## When
 

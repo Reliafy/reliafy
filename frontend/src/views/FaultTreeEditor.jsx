@@ -103,7 +103,7 @@ function OutlineRow({ row, selected, issue, menuAt, onSelect, onMenu, onCloseMen
       style={{ "--depth": row.depth }}
       onContextMenu={actions.readOnlyRows ? undefined : (e) => { e.preventDefault(); onSelect(); onMenu({ x: e.clientX, y: e.clientY }); }}
     >
-      <button type="button" className="ft-row-main" onClick={onSelect} aria-current={selected ? "true" : undefined}>
+      <button type="button" className="plain ft-row-main" onClick={onSelect} aria-current={selected ? "true" : undefined}>
         {gate ? <GateMark node={node} /> : <span className="ft-mark ft-mark-event" aria-hidden="true" />}
         <span className="ft-row-text">
           <span className="ft-row-label">{node.label}{row.depth === 0 && <span className="text-muted xs"> · top event</span>}</span>

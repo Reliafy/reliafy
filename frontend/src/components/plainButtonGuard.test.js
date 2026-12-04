@@ -15,25 +15,19 @@ import { fileURLToPath } from "node:url";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 
-// What's left (December 2026: 43 rules, from 52). May only shrink. Some are
-// not buttons (a search box's input, a card inside a panel); they count all the same.
+// What's left (December 2026: 15 rules, from 52, then 43). May only shrink. Seven are
+// not buttons (a search box's input, a panel drawn bare inside another, a table wrapper, a
+// diagram node, a joined field); the buttons left are the menu items (`ovm-item`, the RBD canvas menu's), the
+// link variant itself (`button.link`), the list's row icons (`.lib-acts .act`), the
+// public page's Select trigger and three of the Explorer's own. They count all the same.
 const BASELINE = {
-  "components/DatasetPicker.css": 1,
-  "components/FmeaPanels.css": 1,
   "components/GlobalSearch.css": 1,
   "components/ListSearch.css": 1,
-  "components/Panel.css": 2,
-  "components/RcmPositionPanel.css": 1,
-  "components/RcmWorksheet.css": 2,
-  "components/ReadingsTable.css": 1,
-  "components/SignalsPanel.css": 1,
   "components/TreeDetail.css": 1,
-  "components/ui/Breadcrumbs.css": 1,
-  "index.css": 21,
+  "index.css": 6,
   "table.css": 1,
   "views/AssetExplorer.css": 3,
-  "views/FaultTree.css": 1,
-  "views/Maintenance.css": 2,
+  "views/Maintenance.css": 1,
   "views/PublicPage.css": 1,
 };
 

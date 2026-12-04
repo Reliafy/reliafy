@@ -61,17 +61,6 @@
 .rw-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex-wrap: wrap; }
 .rw button.rw-btn { min-height: 30px; padding: 0 var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
 
-.rw button.tp-icon-btn {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 var(--space-2);
-  justify-content: center;
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  box-shadow: none;
-}
-.rw button.tp-icon-btn:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text); }
 
 .rw-chips {
   display: flex;
@@ -186,19 +175,14 @@
 .rw-h.num { justify-content: flex-end; }
 .rw-h.rw-name { position: sticky; left: 0; z-index: var(--z-sticky); background: var(--bg-subtle); padding-left: var(--space-3); border-right: 1px solid var(--border); }
 .rw button.rw-hs {
-  border: 0;
-  background: none;
-  box-shadow: none;
   padding: var(--space-1) var(--space-0-5);
   min-height: 0;
-  font: inherit;
-  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.rw button.rw-hs:hover { color: var(--text); background: none; }
+.rw button.rw-hs:hover { color: var(--text); }
 .rw-h[aria-sort] { color: var(--text); }
 .rw-rz {
   position: absolute;
@@ -367,11 +351,6 @@
   font-size: var(--fs-14); line-height: var(--lh-14);
 }
 .rw-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-/* Expand / Back to table and Close: icon buttons, the word in the label and tooltip. */
-.rw button.rw-x { width: 30px; height: 30px; min-height: 0; padding: 0; justify-content: center; color: var(--text-secondary); }
-.rw button.rw-x:hover:not(:disabled) { color: var(--text); }
-.rw button.rw-x:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.rw button.rw-x svg { width: 16px; height: 16px; }
 .rw-inside { margin: 0; }
 .rw-fields { display: flex; flex-direction: column; gap: var(--space-3); }
 /* The study's details panel (`.rw-pnl`, the shared Panel beside the grid; the whole
@@ -583,7 +562,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 /* The head: the kind and its icon buttons; "in ‹the way up›"; the title (the
    description, a click edits it); the status chips. */
 .rw-title-btn {
-  all: unset; box-sizing: border-box; display: block; width: 100%; cursor: text; border-radius: var(--radius-md);
+  box-sizing: border-box; display: block; width: 100%; cursor: text; border-radius: var(--radius-md); text-align: left; white-space: normal;
   margin: calc(-1 * var(--space-0-5)) calc(-1 * var(--space-1-5)); padding: var(--space-0-5) var(--space-1-5); width: calc(100% + 12px);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }

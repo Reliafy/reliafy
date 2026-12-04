@@ -66,27 +66,7 @@
 
 /* The tree pane's small icon buttons (« fold, » unfold), and the panel
    heading's two controls (the "…" menu and Full screen) on every tab: one
-   look, control-md square (control-lg on a phone). */
-.tp button.tp-icon-btn,
-.tt-actions button.tp-icon-btn {
-  min-width: var(--control-md);
-  height: var(--control-md);
-  padding: 0 var(--space-2);
-  justify-content: center;
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  box-shadow: none;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  font-weight: 600;
-}
-
-.tp button.tp-icon-btn:hover:not(:disabled),
-.tt-actions button.tp-icon-btn:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  color: var(--text);
-}
+   look, IconButton secondary (control-md square, control-lg on a phone). */
 
 /* The fold and show-the-tree buttons keep their « and » (Derryn, 8 Nov 2026):
    the menu rail's toggle has the "sidebar" glyph, the tree its chevrons, so
@@ -140,8 +120,8 @@
 .tp button.tp-addrow-several { flex: none; padding: 0 var(--space-3); border-left: 1px solid var(--border-subtle); }
 
 .tp .ovm-trigger {
-  min-height: 30px;
-  height: 30px;
+  min-height: var(--control-md);
+  height: var(--control-md);
   padding: 0 var(--space-1-5);
 }
 
@@ -428,9 +408,9 @@
     font-size: var(--fs-12);
     line-height: var(--lh-12);
   }
-  .tx.phone .tp button.tp-icon-btn,
-  .tx.phone .tt-actions button.tp-icon-btn {
-    min-width: var(--control-lg);
+  .tx.phone .tp button.icon-btn,
+  .tx.phone .tt-actions button.icon-btn {
+    width: var(--control-lg);
     height: var(--control-lg);
   }
   .td .page-header .head-actions {
@@ -650,7 +630,7 @@ button.rw-cklink {
 .tt-name-row > .tt-h1 { flex: 0 0 auto; max-width: 75%; }
 .tt-name-row > .tt-rollup.mt-rollup { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; }
 /* The heading's two controls, the same on every tab: the "…" menu and Full
-   screen (tp-icon-btn, above), 8 px apart. The column chooser the menu opens
+   screen (IconButton, above), 8 px apart. The column chooser the menu opens
    hangs from their right edge. */
 .tt-actions {
   position: relative;
@@ -663,9 +643,6 @@ button.rw-cklink {
   padding: var(--space-1-5) 0;
 }
 .tt-actions > .rw-cols { position: absolute; right: 0; top: 100%; }
-/* Square: the icon centred in 30 × 30, border included (36 on a phone). */
-.tt-actions button.tp-icon-btn { width: 30px; min-height: 30px; padding: 0; gap: 0; }
-.tt-actions button.tp-icon-btn svg { width: 16px; height: 16px; }
 .tt-kind { flex: none; }
 
 /* The Summary tab's heading: the same two slim rows as the RCM tab's (the way

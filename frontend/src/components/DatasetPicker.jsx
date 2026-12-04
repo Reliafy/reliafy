@@ -76,7 +76,7 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      className={"dsp-row" + (on ? " on" : "") + (reason ? " off" : "")}
+                      className={"plain dsp-row" + (on ? " on" : "") + (reason ? " off" : "")}
                       disabled={disabled || !!reason}
                       onClick={() => onPick(d)}
                     >
