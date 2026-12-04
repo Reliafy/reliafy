@@ -34,13 +34,19 @@
   .mf-answer-part { white-space: normal; }
 }
 
-.model-frame .card.mf-card {
+/* What the page holds under its header: the tab row on the page, then the
+   tab's body in its card (Tabs.md, "Where tabs go"). */
+.model-frame > .mf-content {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
   margin-top: var(--space-3);
-  padding: var(--space-0-5) var(--space-5) var(--space-4);
+}
+.card.mf-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-4) var(--space-5);
 }
 /* A notice for every tab (a fit with no finite maximum), compact. */
 /* The frame's notes under the header: muted lines (mf-notice) and Callouts. */
@@ -52,7 +58,7 @@
   display: flex;
   flex-direction: column;
 }
-.mf-result > .tabs-strip.mf-tabs { flex: none; margin: 0 0 var(--space-3); }
+.mf-result > .tabs-strip.mf-tabs { flex: none; margin: 0 0 var(--space-4); }
 .mf-result > .mf-before { flex: none; margin: 0 0 var(--space-2); }
 .mf-body {
   flex: 1 1 auto;
@@ -61,18 +67,18 @@
   flex-direction: column;
   position: relative;
 }
-.mf-body.mf-single { overflow: auto; padding-top: var(--space-3); }
+.mf-body.mf-single { overflow: auto; }
 .mf-body > * { min-height: 0; }
 
 /* The fit wizard's result: a frame inside a page, with a height of its own. */
 .app.model-frame.mf-embedded { padding: 0; }
 @media (min-width: 721px) {
-  .app.model-frame.mf-embedded .card.mf-card {
+  .app.model-frame.mf-embedded > .mf-content {
     height: clamp(540px, calc(100dvh - 200px), 820px);
     flex: none;
   }
 }
-.app.model-frame.mf-embedded .card.mf-card { margin-top: var(--space-2); }
+.app.model-frame.mf-embedded > .mf-content { margin-top: var(--space-2); }
 
 /* A chart that fills its box (Plot fill). */
 .plot-fill { position: relative; flex: 1 1 auto; min-height: 200px; min-width: 0; }
@@ -296,7 +302,7 @@
 /* ---- Phone ---------------------------------------------------------------- */
 @media (max-width: 720px) {
   .app.model-frame { padding: var(--space-5) var(--space-4) 40px; }
-  .model-frame .card.mf-card { padding: var(--space-0-5) var(--space-3) var(--space-3); }
+  .card.mf-card { padding: var(--space-3); }
   .model-frame .mf-header .title-row h1 { font-size: var(--fs-20); line-height: var(--lh-20); }
   .plot-fill { flex: none; height: 55vh; min-height: 300px; }
   .detail-panel.mf-l1 { flex-direction: column; }
@@ -331,17 +337,17 @@
 /* The page's main action: "Use this model", top right. */
 button.use-model-primary { white-space: nowrap; }
 
-/* A model's tabs outside a page frame (an item of a shared report): a
-   height of their own. */
-.card.mf-card.mf-standalone { display: flex; flex-direction: column; padding: var(--space-0-5) var(--space-5) var(--space-4); }
+/* A model's tabs outside a page frame (an item of a shared report): the tabs
+   and their card, a height of their own. */
+.mf-standalone { display: flex; flex-direction: column; }
 @media (min-width: 721px) {
-  .card.mf-card.mf-standalone { height: clamp(540px, 80vh, 780px); }
+  .mf-standalone { height: clamp(540px, 80vh, 780px); }
 }
 
 /* Print (a share page): the open tab, whole, on paper. */
 @media print {
   .app.model-frame, .app.model-frame:not(.mf-embedded) { height: auto !important; overflow: visible !important; }
-  .model-frame .card.mf-card, .mf-result, .mf-body, .mf-l1, .mf-l3, .mf-l5, .mf-l6 { height: auto !important; overflow: visible !important; }
+  .model-frame > .mf-content, .mf-result, .mf-body, .mf-l1, .mf-l3, .mf-l5, .mf-l6 { height: auto !important; overflow: visible !important; }
   .mf-scroll, .mf-side, .mf-l3-side, .mf-l5-side { overflow: visible !important; max-height: none !important; }
   .plot-fill { height: 420px; flex: none; }
 }

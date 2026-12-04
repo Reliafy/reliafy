@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRbdJob, rbdSensitivity } from "../api.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import Tabs from "./ui/Tabs.jsx";
 import RbdMeasure, { TABS } from "./RbdMeasures.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency, workspaceCurrency } from "../money.js";
@@ -14,6 +13,7 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
 import Card from "./ui/Card.jsx";
+import usePhone from "../usePhone.js";
 // "What to improve" on a repairable diagram's availability results (#225):
 // every lever RePyability exposes (a block's mean life and repair time, its
 // other model parameters, maintenance intervals and coverage, one more crew)
@@ -75,6 +75,7 @@ function span(row, unit) {
 // ``onTop`` hears the top lever for the calculator's answer card (#311):
 // {lever, of} once ranked, {pending: true} while working, null when there's none.
 export default function WhatToImprove({ graph, rbdId = null, result: availability, onTop = null }) {
+  const phone = usePhone();
   const [step, setStep] = useState(0.1);
   const [rankBy, setRankBy] = useState("availability");
   const [over, setOver] = useState("long_run"); // long_run | window
@@ -229,8 +230,12 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
   return (
     <div className="rbd-improve">
       <div className="ds-section-h">What to improve</div>
-      <Tabs className="rbd-improve-tabs" label="What to improve" value={tab} onChange={setTab}
-            tabs={TABS.map((t) => ({ id: t.value, label: t.label, title: t.question }))} />
+      {/* Views of one result inside the Calculator tab: a SegmentedControl, never a second
+          row of tabs (Tabs.md, "Inner views"). */}
+      {/* Six views don't fit a phone's width on one line: one per row there (SegmentedControl.md,
+          "When the options don't fit"). */}
+      <SegmentedControl className="rbd-improve-views" label="What to improve" size="sm" stack={phone} value={tab} onChange={setTab}
+                        options={TABS.map((t) => ({ value: t.value, label: t.label }))} />
       <h3 className="rbd-improve-q">{question}</h3>
       {tab !== "levers" ? (
         <RbdMeasure graph={graph} rbdId={rbdId} measure={tab} windowLen={windowLen} over={over}

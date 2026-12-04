@@ -2172,7 +2172,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     {embedded && pane && (
       <h2 className="rbd-pane-title" title={savedRbdName || undefined}>{(savedRbdName || "").replace(SAMPLE_SUFFIX, "") || "Untitled RBD"}</h2>
     )}
+    {/* The tabs on the page, the selected tab's panel in the card under them (Tabs.md, "Where tabs
+        go"); in the Explorer's pane the pane is the frame, so no card. */}
     <Tabs tabs={RBD_TABS} value={tab} onChange={setTab} label="Diagram views" className="rbd-tabs" />
+    <div className={embedded ? "rbd-panels" : cardClass({ className: "rbd-panels rbd-card" })}>
     <div
       ref={builderRef}
       className={"rbd-builder" + (full ? " is-full" : "") + (planOpen && repairable ? " has-plan" : "") + builderWidthClass(builderW)}
@@ -2819,6 +2822,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       </div>
     )}
     </div>
+    </div>
     </RbdVoteFixContext.Provider>
     </RbdRenameContext.Provider>
     </RbdCcfContext.Provider>
@@ -2871,7 +2875,7 @@ const unwiredText = (n) => `${n} block${n === 1 ? " isn't" : "s aren't"} connect
 
 export default function RbdEditor({ embedded = false, ...props }) {
   return (
-    <div className={embedded ? "rbd-wrap rbd-wrap-embedded" : cardClass({ className: "rbd-wrap" })}>
+    <div className={"rbd-wrap" + (embedded ? " rbd-wrap-embedded" : "")}>
       <ReactFlowProvider>
         <Builder embedded={embedded} {...props} />
       </ReactFlowProvider>

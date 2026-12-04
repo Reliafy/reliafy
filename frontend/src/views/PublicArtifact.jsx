@@ -155,11 +155,11 @@ export function Body({ collection, a, token, unlock, framed = false }) {
         : <ResultView result={a.results} name={a.name} split={a.results?.split || null} />;
       if (framed) return view;
       // A model in a report: the same tabs, in a card of their own height.
-      return <Card className="mf-card mf-standalone">{view}</Card>;
+      return <div className="mf-standalone">{view}</div>;
     }
     case "alt_models":
       // In a report only: the model's tabs (no Calculator: it asks the server).
-      return <Card className="mf-card mf-standalone"><AltResultView results={a.results} name={a.name} /></Card>;
+      return <div className="mf-standalone"><AltResultView results={a.results} name={a.name} /></div>;
     case "fault_trees":
       return (
         <Card>
@@ -173,12 +173,12 @@ export function Body({ collection, a, token, unlock, framed = false }) {
       const view = <DegradationResultView results={a.results} name={a.name} />;
       // A shared page: the model frame's tabs; a model in a report: the same
       // tabs, in a card of their own height.
-      return framed ? view : <Card className="mf-card mf-standalone">{view}</Card>;
+      return framed ? view : <div className="mf-standalone">{view}</div>;
     }
     case "recurrent_models": {
       const view = <RecurrentResultView results={a.results} name={a.name} />;
       // Framed on its own share page; in a report, the same tabs in a card of their own height.
-      return framed ? view : <Card className="mf-card mf-standalone">{view}</Card>;
+      return framed ? view : <div className="mf-standalone">{view}</div>;
     }
     case "strategy_analyses":
       return (

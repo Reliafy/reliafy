@@ -863,21 +863,31 @@ h6 {
   flex: 0 0 auto;
 }
 
-/* One card, as on the non-repairable model page: the tabs, then each tab's content
-   directly in it. The Builder's canvas runs to the card's edges. */
-.card.rbd-wrap {
-  --wrap-pad: 1.5rem;
-  padding: 1rem var(--wrap-pad) var(--wrap-pad);
-  overflow: hidden;
+/* As on the model pages: the tabs on the page, then each tab's content in one
+   card under them (Tabs.md, "Where tabs go"). The Builder's canvas runs to the
+   card's edges. */
+.rbd-wrap:not(.rbd-wrap-embedded) {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   margin-top: var(--space-3);
 }
+.rbd-wrap:not(.rbd-wrap-embedded) > .rbd-shell { flex: 1 1 auto; height: auto; }
+.rbd-wrap > .rbd-shell > .rbd-panels { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* In the Explorer's pane the panels sit straight in the shell, as before. */
+.rbd-wrap-embedded > .rbd-shell > .rbd-panels { display: contents; }
+.card.rbd-card {
+  --wrap-pad: var(--space-6);
+  padding: var(--space-4) var(--wrap-pad) var(--wrap-pad);
+  overflow: hidden;
+}
 /* A canvas sized to its diagram: the card is only as tall as it needs. */
-.card.rbd-wrap:has(.rbd-canvas.is-sized) { flex: 0 1 auto; }
+.rbd-wrap:not(.rbd-wrap-embedded):has(.rbd-canvas.is-sized),
+.rbd-wrap > .rbd-shell > .card.rbd-card:has(.rbd-canvas.is-sized) { flex: 0 1 auto; }
 /* ...and lets + Add block's menu run past a short canvas (#282); the canvas
    rounds its own bottom corners instead. */
-.card.rbd-wrap:has(.rbd-builder:not([style*="none"]) .rbd-canvas.is-sized) { overflow: visible; }
+.card.rbd-card:has(.rbd-builder:not([style*="none"]) .rbd-canvas.is-sized) { overflow: visible; }
 .rbd-builder .rbd-canvas.is-sized,
 .rbd-builder .rbd-canvas.is-sized .react-flow { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 
@@ -2835,15 +2845,21 @@ h1 .chip,
   display: none;
 }
 
+/* One tab height everywhere, page and Explorer: control-lg (40px), its 2px
+   underline inside it. */
 .tab {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--control-lg);
   white-space: nowrap;
   background: transparent;
   color: var(--text-secondary);
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-0-5) var(--space-4) 0;
   font-size: var(--fs-14);
   line-height: var(--lh-14);
   font-weight: 500;
@@ -2978,7 +2994,7 @@ h1 .chip,
 /* The result tabs (Calculator, Fault tree, …) scroll with the page (#311);
    only the Builder's canvas fills the frame. */
 .rbd-app.rbd-app-scroll { height: auto; overflow: visible; }
-.rbd-app-scroll .rbd-wrap { overflow: visible; flex: none; }
+.rbd-app-scroll .rbd-wrap, .rbd-app-scroll .rbd-card { overflow: visible; flex: none; }
 
 .rbd-calc-actions {
   display: flex;
@@ -6088,7 +6104,7 @@ select:disabled {
 .ovm-item.ovm-copy-id:hover:not(:disabled) code { color: inherit; }
 /* Pull the result up: less gap under the header, and a tighter top padding so
    the tabs sit near the top of the card. */
-.model-page .card { margin-top: var(--space-3); padding-top: var(--space-4); }
+.model-page .card:not(.mf-card) { margin-top: var(--space-3); padding-top: var(--space-4); }
 
 /* Overflow ("…") menu for secondary actions. */
 .ovm { position: relative; display: inline-flex; }
@@ -7822,9 +7838,9 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
     height: calc(100dvh - 58px);
     padding: var(--space-5) var(--space-4) var(--space-4); /* the top as .app's: one title position */
   }
-  .card.rbd-wrap {
-    --wrap-pad: 1rem;
-    padding: 0.5rem var(--wrap-pad) var(--wrap-pad);
+  .card.rbd-card {
+    --wrap-pad: var(--space-4);
+    padding: var(--space-2) var(--wrap-pad) var(--wrap-pad);
   }
   /* Big enough to tap. (The toolbar's narrow layout goes by the builder's own
      width: .rbd-builder.is-narrow, below.) */
