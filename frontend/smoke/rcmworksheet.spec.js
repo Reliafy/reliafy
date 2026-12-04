@@ -215,7 +215,7 @@ test("on a phone: two-line rows, the details as a sheet, nothing sideways", asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await panel.getByRole("button", { name: "Close the details" }).click();
   await expect(panel).toHaveCount(0);
-  await row(page, "Circulate pool water").locator(".rsw-chev").click();
+  await row(page, "Circulate pool water").locator(".rw-chev").click();
   await expect(r).toHaveCount(0);
   await expectHealthy(page, problems, { label: "the RCM worksheet on a phone" });
 });
@@ -238,8 +238,8 @@ test("a study of about 2,000 rows opens quickly and draws only what's on screen"
   await expect(grid(page)).toHaveAttribute("aria-rowcount", "2021");
   // Scrolled far down, the rows it sits inside stay pinned at the top.
   await grid(page).evaluate((el) => { el.scrollTop = 41000; }); // inside function 12, failure 12.3
-  await expect(page.locator(".rsw-pins .rsw-row.rsw-fn")).toHaveText(/Function 12:/);
-  await expect(page.locator(".rsw-pins .rsw-row.rsw-fail")).toHaveText(/Failure 12.3:/);
+  await expect(page.locator(".rw-pins .rw-row.rw-fn")).toHaveText(/Function 12:/);
+  await expect(page.locator(".rw-pins .rw-row.rw-fail")).toHaveText(/Failure 12.3:/);
   test.info().annotations.push({ type: "timing", description: `first render ${firstRender} ms, open everything ${Math.round(expandAll)} ms, ${drawn} rows in the page` });
   console.log(`RCM worksheet, 2,020 rows: first render ${firstRender} ms, open everything ${Math.round(expandAll)} ms, ${drawn} rows drawn`);
   await expectHealthy(page, problems, { label: "a big RCM study" });

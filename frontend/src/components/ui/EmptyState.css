@@ -24,6 +24,7 @@
 .empty-state kbd {
   font-family: var(--font-mono);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   padding: 0 var(--space-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

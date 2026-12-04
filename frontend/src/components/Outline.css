@@ -10,6 +10,7 @@
 
 .tp-levels-label {
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   color: var(--text-secondary);
 }
 
@@ -59,5 +60,6 @@
   border-radius: var(--radius-full);
   color: var(--text-secondary);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-variant-numeric: tabular-nums;
 }

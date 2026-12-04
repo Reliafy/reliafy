@@ -35,6 +35,7 @@
   color: var(--text);
   padding: var(--space-1-5) var(--space-2);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   font-family: inherit;
 }
 .pred-edit input[type="number"] { width: 4.5rem; text-align: right; }
@@ -74,22 +75,22 @@
 }
 .ptp-item { display: flex; flex-direction: column; gap: var(--space-0-5); padding: var(--space-1-5) var(--space-3); cursor: pointer; }
 .ptp-item.is-active { background: var(--accent-subtle); }
-.ptp-item-name { font-size: var(--fs-14); color: var(--text); }
+.ptp-item-name { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
 .ptp-note { padding: var(--space-1-5) var(--space-3); }
 .ptp-note button.link { font-size: inherit; }
-.ptp-group { padding: var(--space-1-5) var(--space-3) var(--space-0-5); font-size: var(--fs-12); font-weight: 600; color: var(--text-secondary); text-transform: none; border-top: 1px solid var(--border-subtle); }
+.ptp-group { padding: var(--space-1-5) var(--space-3) var(--space-0-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; color: var(--text-secondary); text-transform: none; border-top: 1px solid var(--border-subtle); }
 .ptp-group:first-child { border-top: 0; }
 
 /* A line's type: the picker, a rate of the user's own, or "Not electronic". */
 .ptc { display: flex; flex-direction: column; gap: var(--space-1); min-width: 12rem; }
 .ptc-rate { display: flex; align-items: center; gap: var(--space-1-5); flex-wrap: wrap; }
 .ptc-rate input { width: 6.5rem; }
-.ptc-exclude { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); cursor: pointer; min-height: 28px; }
+.ptc-exclude { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); cursor: pointer; min-height: 28px; }
 .ptc-exclude input { margin: 0; }
 
 /* The result. */
 .pred-result .pred-block { margin-top: var(--space-6); }
-.pred-result .pred-block h3 { font-size: var(--fs-16); margin: 0 0 var(--space-2); }
+.pred-result .pred-block h3 { font-size: var(--fs-16); line-height: var(--lh-16); margin: 0 0 var(--space-2); }
 .pred-pareto { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 @media (min-width: 960px) {
   .pred-pareto { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); }

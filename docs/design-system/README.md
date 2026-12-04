@@ -112,6 +112,10 @@ Series carry a role, not a colour of their own:
 
 IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric readouts. Both load from Google Fonts.
 
+- **The base is `body`:** the page's `body` is 14/20 (`index.css`), so text with no size of its own (a bare `dd`, a link, a list) is on the scale, never the browser's 16px, and anything that sets only a size inherits a 20px line, never `normal`.
+- **Each named style is a class**, `.type-<style>` (`.type-heading-xs`, `.type-small`, `.type-mono`…), generated into `tokens.css` from `type.groups` in `tokens.json` by `npm run tokens`: size, its line height, weight, tracking and family, all from tokens. Use the class on an element that only needs a style; a component's own rule may instead write the same tokens.
+- **A rule that sets a size sets its line height too:** `font-size: var(--fs-N)` always comes with `line-height: var(--lh-N)` in the same rule. A deliberate exception (a one-line pill or badge at `line-height: 1`, a tight title row) says so in a comment.
+
 | Style | Size / line | Weight | Use |
 | --- | --- | --- | --- |
 | `display-lg` | 40/48, -0.02em | 600 | Landing hero only |
@@ -119,7 +123,7 @@ IBM Plex Sans for everything; IBM Plex Mono for IDs, code and dense numeric read
 | `heading-lg` | 24/32, -0.01em | 600 | Page titles; article h2 |
 | `heading` | 20/28, -0.01em | 600 | Section headings; stat values |
 | `heading-sm` | 16/24 | 600 | Card titles |
-| `heading-xs` | 14/20 | 600 | Section titles inside a card or form |
+| `heading-xs` | 14/20 | 600 | Section titles inside a card or form (`Section`, `Panel.Section`: always 14/20) |
 | `body-lg` | 16/24 | 400 | The answer sentence; ledes |
 | `body` | 14/20 | 400 | Default text, controls |
 | `body-strong` | 14/20 | 600 | Buttons, emphasised values |

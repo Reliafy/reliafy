@@ -242,7 +242,7 @@ export default function RcmStudyPage() {
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Views of the study" idPrefix="rcm" />
       <div className="rcm-body" role="tabpanel" id="rcm-panel" aria-labelledby={`rcm-tab-${tab}`}>
         {tab === "worksheet" ? (
-          <div className="card rsw-card">
+          <div className="card rw-card">
             <RcmStudyWorksheet
               studyId={study.id}
               functions={functions}

@@ -17,6 +17,7 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   cursor: pointer;
 }
 .dm-search-result { min-height: 1.2em; margin: var(--space-1) 0 0; }
@@ -27,6 +28,7 @@
   background: var(--warning-bg);
   border-radius: var(--radius-md);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 .dm-updated { margin: var(--space-2) 0 0; }
 
@@ -72,6 +74,7 @@
   text-align: center;
   padding: var(--space-4);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   pointer-events: none;
 }
 .dm-hint { margin: var(--space-2) 0 0; }
@@ -80,7 +83,7 @@
    is-highlighted, the picked row is-selected. Its cells stay on one line. */
 .dm-table-card td { white-space: nowrap; }
 .dm-kind { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-.dm-type, .dm-mono { font-family: var(--font-mono); font-size: var(--fs-12); }
+.dm-type, .dm-mono { font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }
 
 /* The details: the shared Panel (Panel.jsx) beside the diagram or table. */
 .dm-details { min-width: 0; overflow-wrap: anywhere; }
@@ -88,7 +91,7 @@
 .dm-details .pnl-sec-body p { margin: 0; }
 .dm-text { white-space: pre-line; }
 .dm-props, .dm-edges { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
-.dm-props code { font-family: var(--font-mono); font-size: var(--fs-12); }
+.dm-props code { font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }
 
 @media (max-width: 720px) {
   .dm-search { width: 100%; }

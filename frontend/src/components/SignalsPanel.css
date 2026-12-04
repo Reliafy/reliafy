@@ -9,6 +9,7 @@
 .sg h3 {
   margin: 0;
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 
 .sg .card {
@@ -45,11 +46,13 @@
 
 .sg-name {
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 
 .sg-help {
   margin-left: auto;
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .sg-grid {
@@ -86,6 +89,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   background: var(--bg-surface);
   color: var(--text);
   cursor: default;
@@ -158,6 +162,7 @@
 .sg-date {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   color: var(--text);
   min-width: 11ch;
 }
@@ -167,10 +172,12 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .sg-cue {
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   color: var(--accent-text);
   animation: sg-cue 0.45s ease-out;
 }
@@ -217,6 +224,7 @@
   margin: 0;
   padding-left: var(--space-4);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .sg-edit {
@@ -228,6 +236,7 @@
 .sg-edit h4 {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .sg-toggles {
@@ -241,4 +250,5 @@
 .sg-settings {
   margin-top: var(--space-2);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }

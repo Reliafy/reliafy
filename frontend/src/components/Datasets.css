@@ -54,6 +54,7 @@
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-3);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 /* Each column's type, under its name. */
 .table .pv-type {
@@ -78,6 +79,7 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   color: var(--text);
 }
 
@@ -90,7 +92,7 @@
   gap: var(--space-4);
   margin-bottom: var(--space-3);
 }
-.cg-card h2 { display: flex; align-items: center; margin: 0; font-size: var(--fs-16); }
+.cg-card h2 { display: flex; align-items: center; margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
 .cg-about { margin: 0 0 var(--space-4); max-width: 72ch; }
 .cg-warn { margin: 0 0 var(--space-4); }
 .cg-panel {
@@ -112,14 +114,14 @@
 .cg-aside .sel-trigger { width: 100%; box-sizing: border-box; }
 .cg-read-as { margin: 0; }
 .cg-aside .ds-status { margin-top: calc(-1 * var(--space-1)); }
-.cg-aside .cg-invert { margin-top: calc(-1 * var(--space-1)); font-weight: 500; font-size: var(--fs-13); }
+.cg-aside .cg-invert { margin-top: calc(-1 * var(--space-1)); font-weight: 500; font-size: var(--fs-13); line-height: var(--lh-13); }
 .cg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .cg-run { width: 100%; justify-content: center; margin-top: var(--space-1); }
 .cg-before { margin-top: 0; }
 .cg-result > .result-summary:first-child { margin-top: 0; }
 /* "vs [group ▾] (95% CI)": the reference group is chosen in the column head. */
 .cg-ref { display: inline-flex; align-items: center; gap: var(--space-1); }
-.cg-ref .sel-trigger { padding: var(--space-0-5) var(--space-2); font-size: var(--fs-12); font-weight: 600; }
+.cg-ref .sel-trigger { padding: var(--space-0-5) var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; }
 
 @media (max-width: 860px) {
   /* Settings, then the answer, on a narrow screen. */
@@ -143,6 +145,7 @@
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   color: var(--text);
 }
 .ds-file-line .ds-file-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -152,26 +155,26 @@
 .ds-listcount.bad { color: var(--danger-text); font-weight: 600; }
 .ds-fieldwrap .ds-listinput { font-variant-numeric: tabular-nums; }
 .ds-pair > .ds-fieldwrap { flex: 1; min-width: 0; }
-.ds-more { font-size: var(--fs-14); }
+.ds-more { font-size: var(--fs-14); line-height: var(--lh-14); }
 .ds-more-body { display: flex; flex-direction: column; gap: var(--space-2); }
 
 /* What a dataset holds (#261): small tags on one line, the units count, and Fit. */
 .ds-tags { display: flex; flex-wrap: nowrap; gap: var(--space-1); overflow: hidden; }
-.ds-tags .chip { font-size: var(--fs-12); padding: 1px var(--space-1-5); white-space: nowrap; }
+.ds-tags .chip { font-size: var(--fs-12); line-height: var(--lh-12); padding: 1px var(--space-1-5); white-space: nowrap; }
 .section-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-left: var(--space-3); }
-.section-tags .chip { font-size: var(--fs-12); padding: 1px var(--space-2); }
+.section-tags .chip { font-size: var(--fs-12); line-height: var(--lh-12); padding: 1px var(--space-2); }
 .section-tags .linkish { font-size: var(--fs-12); }
 /* The breakdown after a dataset's first two facts wraps beneath them, so one
    long summary (interval data) can't stretch the column and push the page
    sideways. */
-.ds-units-more { font-size: var(--fs-12); margin-top: 1px; }
+.ds-units-more { font-size: var(--fs-12); line-height: var(--lh-12); margin-top: 1px; }
 /* The name is what people scan: it keeps room, and a long unbroken one wraps. */
 .ds-lib .table td:first-child, .ds-lib .table th:first-child { min-width: 220px; }
 .ds-lib .ds-row-link { overflow-wrap: anywhere; }
 .ds-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-dropdown); min-width: 260px;
   display: flex; flex-direction: column; background: var(--bg-surface); border: 1px solid var(--border);
   border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: var(--space-1); text-align: left; }
-.ds-menu button { text-align: left; background: none; border: 0; box-shadow: none; min-height: 0; color: inherit; font-size: var(--fs-13); font-weight: 400; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.ds-menu button { text-align: left; background: none; border: 0; box-shadow: none; min-height: 0; color: inherit; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 400; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
 .ds-menu button:hover, .ds-menu button:focus { background: var(--bg-subtle); }
 .ds-menu-h { padding: var(--space-2) var(--space-3) var(--space-0-5); pointer-events: none; }
 .ds-menu-h + button, .ds-menu-h ~ button:not(.ds-menu-del) { padding-left: var(--space-4); }
@@ -183,7 +186,7 @@
   /* The name gives up its 220px floor, so the ⋯ column stays on screen at 400px. */
   .ds-lib .table td:first-child, .ds-lib .table th:first-child { min-width: 0; }
   .section-tags { margin-left: 0; }
-  .ds-units { font-size: var(--fs-12); }
+  .ds-units { font-size: var(--fs-12); line-height: var(--lh-12); }
 }
 .ds-tu-none { color: var(--text-disabled); }
 

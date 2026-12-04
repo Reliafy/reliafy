@@ -6,7 +6,7 @@
 .pk-member-name { font-weight: 600; overflow-wrap: anywhere; }
 .pk-sub { display: block; overflow-wrap: anywhere; }
 .pk-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
-.pk-when { white-space: nowrap; font-size: var(--fs-13); }
+.pk-when { white-space: nowrap; font-size: var(--fs-13); line-height: var(--lh-13); }
 .pk-back { margin: 0 0 var(--space-2); display: inline-block; align-self: flex-start; }
 .pk-view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); }
 .pk-view-head > div { min-width: 0; }
@@ -23,7 +23,7 @@
 .pk-prow-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .pk-name-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .pk-warn { display: block; color: var(--warning-text); }
-.pk-left-out { margin-top: var(--space-2); font-size: var(--fs-13); }
+.pk-left-out { margin-top: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 /* Package the tasks, in the panel: the heading, then the same fields the drafts need, the two buttons last. */
 .pk-packaging-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .pk-check { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-1) 0; }
@@ -67,7 +67,7 @@
 .pk-task-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: left; }
 
 /* What the ticked tasks (or a package's visit) need together. */
-.lsa-rollup { flex-basis: 100%; font-size: var(--fs-13); min-width: 0; }
+.lsa-rollup { flex-basis: 100%; font-size: var(--fs-13); line-height: var(--lh-13); min-width: 0; }
 .lsa-rollup-title { font-weight: 600; display: block; margin-bottom: var(--space-1); }
 .lsa-rollup dl { margin: 0; display: grid; gap: var(--space-1); }
 .lsa-rollup-line { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); min-width: 0; }
@@ -78,11 +78,11 @@
 
 /* One task's LSA. */
 .lsa-task { max-width: 51.25rem; }
-.lsa-modes { margin: 0 0 var(--space-2); font-size: var(--fs-13); }
+.lsa-modes { margin: 0 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .lsa-modes ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .lsa-total { margin: var(--space-1) 0 var(--space-3); font-weight: 600; }
 .lsa-sec { padding: var(--space-3) 0; border-top: 1px solid var(--border); }
-.lsa-state { font-size: var(--fs-12); font-weight: 400; }
+.lsa-state { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; }
 .lsa-saved { color: var(--success-text); }
 .lsa-err { color: var(--danger-text); }
 .lsa-hint { margin: 0 0 var(--space-2); }
@@ -91,7 +91,7 @@
 .lsa-row input, .lsa-row select, .lsa-duration input, .lsa-row .sel-trigger { min-width: 0; box-sizing: border-box; }
 .lsa-wide { flex: 1 1 11.25rem; }
 .lsa-row select, .lsa-row .sel-trigger { flex: 1 1 10rem; max-width: 100%; }
-.lsa-num { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); white-space: nowrap; }
+.lsa-num { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; }
 .lsa-num input:not(.qty-num) { width: 4.5rem; }
 .lsa-qty { width: 4.5rem; }
 .lsa-unit { width: 4.5rem; }
@@ -107,7 +107,7 @@
 .lsa-full { width: 100%; box-sizing: border-box; }
 
 /* The Maintenance tab (LsaPanel variant "maintenance", MaintenanceTask.jsx). */
-.mt-below { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); white-space: nowrap; }
+.mt-below { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; }
 .mt-add { display: inline-flex; align-items: center; gap: var(--space-1); }
 .mt-pane { max-width: 40rem; }
 .mt-rates { display: flex; flex-direction: column; gap: var(--space-2); }

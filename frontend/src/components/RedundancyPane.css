@@ -8,15 +8,15 @@
 .redundancy-set.is-editing { border-color: var(--accent, var(--border)); }
 .redundancy-set-main { display: flex; flex-direction: column; gap: var(--space-0-5); flex: 1 1 14rem; min-width: 0; }
 .redundancy-set-name { overflow-wrap: anywhere; }
-.redundancy-set-how { font-size: var(--fs-13); }
+.redundancy-set-how { font-size: var(--fs-13); line-height: var(--lh-13); }
 .redundancy-set-members { overflow-wrap: anywhere; }
 .redundancy-set-tools { display: inline-flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .redundancy-set-tools button { min-height: 36px; }
 .redundancy-form { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3) var(--space-3);
   display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; max-width: 46rem; }
-.redundancy-form-title { margin: 0; font-size: var(--fs-14); }
+.redundancy-form-title { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .redundancy-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.redundancy-form legend, .redundancy-mode-h { font-size: var(--fs-13); font-weight: 600; margin-bottom: var(--space-1); padding: 0; }
+.redundancy-form legend, .redundancy-mode-h { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; margin-bottom: var(--space-1); padding: 0; }
 .redundancy-member { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; min-width: 0;
   overflow-wrap: anywhere; }
 .redundancy-mode-h { margin: 0 0 var(--space-1); }

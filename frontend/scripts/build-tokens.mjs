@@ -17,7 +17,9 @@ const HEADER = `/* Reliafy design tokens (design system v2).
    - Roles (bg-*, border*, text*, accent*, success*, warning*, danger*, cat-*,
      chart-*): what rules use. Light is the default; [data-theme="dark"]
      remaps the roles onto the same ramps.
-   - fs-N always goes with lh-N; space-N is N x 4px; one control height per size. */`;
+   - fs-N always goes with lh-N; space-N is N x 4px; one control height per size.
+   - .type-<style> (type.groups): the README's named type styles, one class each,
+     built from the fs/lh/weight tokens. */`;
 
 const ref = (v) => {
   const m = /^\{(.+)\}$/.exec(v);
@@ -44,7 +46,30 @@ export function tokensCss(tokens) {
   }
   for (const [key, stack] of Object.entries(tokens.type.families)) out.push(`  --font-${key}: ${stack};`);
   out.push("}");
+  out.push(...typeStyleCss(tokens));
   return out.join("\n") + "\n";
+}
+
+// One class per named type style: size, its line height, weight, tracking and family,
+// each from a token (a size with no token is an error, so the scale stays eight sizes).
+function typeStyleCss(tokens) {
+  const byValue = (family, value) => tokens[family].tokens.find((t) => t.value === String(value));
+  const out = [];
+  for (const group of tokens.type.groups) {
+    for (const s of group.styles) {
+      const fs = byValue("fontSize", s.fontSize);
+      if (!fs) throw new Error(`type style ${s.name}: ${s.fontSize} is not on the type scale`);
+      const n = fs.name.slice(3);
+      const lh = tokens.lineHeight.tokens.find((t) => t.name === `lh-${n}`);
+      if (!lh || lh.value !== s.lineHeight) throw new Error(`type style ${s.name}: ${s.fontSize} goes with lh-${n} (${lh?.value}), not ${s.lineHeight}`);
+      const w = byValue("fontWeight", s.fontWeight);
+      const decls = [`font-size: var(--fs-${n})`, `line-height: var(--lh-${n})`, `font-weight: ${w ? `var(--${w.name})` : s.fontWeight}`];
+      if (s.letterSpacing) decls.push(`letter-spacing: ${s.letterSpacing}`);
+      if (s.family) decls.push(`font-family: var(--font-${s.family})`, "font-variant-numeric: tabular-nums");
+      out.push(`.type-${s.name} { ${decls.join("; ")}; }`);
+    }
+  }
+  return out;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

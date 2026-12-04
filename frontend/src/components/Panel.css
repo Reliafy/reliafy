@@ -8,7 +8,7 @@
    carry their own spacing. */
 .pnl {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  background: var(--bg-canvas); font-size: var(--fs-14);
+  background: var(--bg-canvas); font-size: var(--fs-14); line-height: var(--lh-14);
 }
 .pnl.rw-panel { padding: 0; gap: 0; border-radius: var(--radius-lg); background: var(--bg-canvas); }
 .pnl.rw-panel.is-expanded { padding: 0; gap: 0; }
@@ -46,7 +46,8 @@ button.pnl-tool svg { width: var(--icon-md); height: var(--icon-md); }
 
 button.pnl-back {
   align-self: flex-start; min-height: var(--control-lg); margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2);
-  font-size: var(--fs-14); font-weight: 500; color: var(--accent-text); gap: var(--space-1);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14); font-weight: 500; color: var(--accent-text); gap: var(--space-1);
 }
 .pnl-titlerow { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-1) var(--space-3); min-width: 0; }
 .pnl-titlerow > :first-child { min-width: 0; flex: 1 1 8rem; }
@@ -120,8 +121,8 @@ button.pnl-sec-toggle:focus-visible { box-shadow: var(--focus-ring); }
 }
 /* Folded, what's inside, under the title. */
 .pnl-sec-sum { flex-basis: 100%; padding-left: var(--space-5); }
-button.pnl-sec-tip { width: var(--space-5); height: var(--space-5); min-height: 0; padding: 0; justify-content: center; border-radius: var(--radius-full); font-size: var(--fs-12); color: var(--text-secondary); }
-button.pnl-sec-act { flex: none; color: var(--accent-text); font-size: var(--fs-13); }
+button.pnl-sec-tip { width: var(--space-5); height: var(--space-5); min-height: 0; padding: 0; justify-content: center; border-radius: var(--radius-full); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+button.pnl-sec-act { flex: none; color: var(--accent-text); font-size: var(--fs-13); line-height: var(--lh-13); }
 button.pnl-sec-act:hover:not(:disabled) { color: var(--accent-text); background: var(--accent-wash); }
 .pnl-sec-tiptext { margin: 0; padding: var(--space-2) var(--space-4) 0; }
 .pnl-sec-body { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

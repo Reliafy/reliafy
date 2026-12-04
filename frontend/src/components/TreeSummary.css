@@ -7,6 +7,7 @@
   gap: var(--space-4);
   max-width: 760px;
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 .td-sum .td-status { display: flex; }
 .td-sum .td-status .chip { white-space: normal; text-align: left; }
@@ -47,7 +48,7 @@
 .td-row-title a:hover { text-decoration: underline; }
 .td-row-meta { overflow-wrap: anywhere; }
 .td-row-chips { flex: 0 1 auto; justify-content: flex-end; margin-top: 1px; }
-.td-row button.td-go { font-size: var(--fs-14); font-weight: 500; color: var(--text); text-align: left; text-decoration: none; padding: 0; overflow-wrap: anywhere; }
+.td-row button.td-go { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 500; color: var(--text); text-align: left; text-decoration: none; padding: 0; overflow-wrap: anywhere; }
 .td-row button.td-go:hover:not(:disabled) { color: var(--accent-text); text-decoration: underline; }
 .td-row a:focus-visible, .td-row button.td-go:focus-visible {  border-radius: var(--radius-sm); }
 /* Where a point below lives (WhereItLives), at the row's end: cut, never wider than a third. */
@@ -56,7 +57,7 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 
 /* The sort beside "Directly inside". */
 .td-sort { margin-left: auto; }
-.td-sort .ctl.td-sort-sel { min-height: var(--control-sm); padding: var(--space-0-5) var(--space-6) var(--space-0-5) var(--space-2); font-size: var(--fs-13); width: auto; max-width: 12rem; }
+.td-sort .ctl.td-sort-sel { min-height: var(--control-sm); padding: var(--space-0-5) var(--space-6) var(--space-0-5) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); width: auto; max-width: 12rem; }
 
 /* The row's own changes: small, at the foot; Retire as red text. */
 .td-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
@@ -71,19 +72,21 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
   .td-row-chips .td-where { max-width: 100%; text-align: left; }
   .td-row-chips:empty { display: none; }
   .td-foot button { min-height: 40px; }
-  .td-sort .ctl.td-sort-sel { min-height: 40px; font-size: var(--fs-16); }
+  .td-sort .ctl.td-sort-sel { min-height: 40px; font-size: var(--fs-16); line-height: var(--lh-16); }
 }
 
 /* The Parts and stock and Classes tabs (TreeDetail): the pages they were, at
    the panel's text size, their tables scrolling inside the panel. */
 .td-tab-page {
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 .td-tab-page .card-head.maint-section {
   margin: var(--space-4) 0 var(--space-2);
 }
 .td-tab-page .td-tab-check {
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   white-space: nowrap;
 }
 .td-tab-page .td-tab-actions {
@@ -93,6 +96,7 @@ a.td-more { align-self: flex-start; font-size: var(--fs-13); }
 }
 .td-tab-page .card {
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 
 /* What's fitted, changed in the panel (#989): Replace… / Remove… / Fit an item…, and its form. */

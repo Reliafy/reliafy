@@ -26,6 +26,7 @@
   align-items: flex-start;
   margin: 0 0 var(--space-2);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   color: var(--text-secondary);
 }
 .mp-split input { margin-top: var(--space-0-5); }
@@ -57,7 +58,7 @@
 .mp-result { margin-top: var(--space-4); }
 .mp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
 .mp-section { margin-top: var(--space-6); }
-.mp-section h3 { margin: 0 0 var(--space-1); font-size: var(--fs-15); }
+.mp-section h3 { margin: 0 0 var(--space-1); font-size: var(--fs-16); line-height: var(--lh-16); }
 .mp-section .text-muted { margin: 0 0 var(--space-2); }
 
 .table .mp-barcol { width: 28%; min-width: 120px; }
@@ -77,6 +78,7 @@
   overflow: auto;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 @media (max-width: 720px) {
